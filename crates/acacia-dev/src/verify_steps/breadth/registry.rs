@@ -1,17 +1,19 @@
-use std::{collections::BTreeSet, str::from_utf8, time::Duration};
-
-use crate::verify::{
-    command_selection, CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection,
-    LibtestSuite, RequiredCapabilityKind, Step, StepId, StepResource,
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+    time::Duration,
 };
 
+use crate::verify::{
+    breadth_batch_assignments, command_selection, enabled_features, CargoInventory,
+    CargoTestTarget, EvidencePolicy, HostPlatform, InventoryKind, InventoryPackage,
+    LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step, StepResource,
+};
 
-const HEADER: &str =
-    "step_id\tname\tpackage\tselection\targs\ttarget\ttimeout\tfixture\tcapability";
-const E9: &[u8] = include_bytes!("e9.tsv");
-const E10: &[u8] = include_bytes!("e10.tsv");
-const E11: &[u8] = include_bytes!("e11.tsv");
-const E12: &[u8] = include_bytes!("e12.tsv");
+#[path = "registry/policy.rs"]
+mod policy;
+use policy::{Capability, Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
+
 const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-build",
     "acacia-editor-cli",
@@ -19,32 +21,9 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-shell",
     "acacia-import",
 ];
-/// Packages whose tests resolve the import worker as a sibling of the running
-/// libtest host instead of through `ACACIA_IMPORT_FIXTURE_WORKER_PATH`.
 const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum SelectionMode {
-    PackageWide,
-    Explicit,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Fixture {
-    None,
-    ImportWorker,
-    SiblingImportWorker,
-    AcceptanceExecutables,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Capability {
-    None,
-    DotnetToolchain,
-    GpuAdapter,
-    AudioOutputDevice,
-    MetalToolchain,
-}
+static GENERATED_STEPS: OnceLock<Result<Vec<Step>, String>> = OnceLock::new();
 
 impl Capability {
     const fn requirement(self) -> Option<RequiredCapabilityKind> {
@@ -62,7 +41,7 @@ struct Row {
     step_id: &'static str,
     name: &'static str,
     package: &'static str,
-    selection: SelectionMode,
+    package_wide: bool,
     args: Vec<&'static str>,
     target_key: &'static str,
     target: CargoTestTarget,
@@ -72,225 +51,397 @@ struct Row {
     capability: Capability,
 }
 
+struct RowGroup {
+    step_id: &'static str,
+    name: &'static str,
+    package: &'static str,
+    package_wide: bool,
+    args: Vec<&'static str>,
+    timeout: u64,
+    fixture: Fixture,
+    capability: Capability,
+}
+
+impl RowGroup {
+    fn row(&self, target: Target) -> Row {
+        Row {
+            step_id: self.step_id,
+            name: self.name,
+            package: self.package,
+            package_wide: self.package_wide,
+            args: self.args.clone(),
+            target_key: target.key,
+            target: target.target,
+            lib_runner: target.lib_runner,
+            timeout: self.timeout,
+            fixture: self.fixture,
+            capability: self.capability,
+        }
+    }
+}
+
 pub(super) fn validate() -> Result<(), String> {
-    parse_all().map(|_| ())
+    cached_steps().as_ref().map(|_| ()).map_err(Clone::clone)
 }
 
 pub(super) fn steps() -> Result<Vec<Step>, String> {
-    build_steps(parse_all()?)
+    cached_steps().clone()
 }
 
-fn parse_all() -> Result<Vec<Row>, String> {
-    let mut rows = Vec::new();
-    for (batch, bytes) in [("e9", E9), ("e10", E10), ("e11", E11), ("e12", E12)] {
-        rows.extend(parse_shard_with(batch, bytes)?);
-    }
-    Ok(rows)
-}
-
-fn parse_shard_with(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
-    let source =
-        from_utf8(bytes).map_err(|error| format!("breadth {batch} registry is not UTF-8: {error}"))?;
-    if !source.ends_with('\n') {
-        return Err(format!(
-            "breadth {batch} registry must end with one newline"
-        ));
-    }
-    let mut lines = source.lines();
-    if lines.next() != Some(HEADER) {
-        return Err(format!(
-            "breadth {batch} registry must start with the exact schema header"
-        ));
-    }
-    let mut rows = Vec::new();
-    let mut previous: Option<(&str, &str)> = None;
-    for (offset, line) in lines.enumerate() {
-        let line_number = offset + 2;
-        if line.is_empty() || line.trim() != line {
-            return Err(format!(
-                "breadth {batch} line {line_number} must be nonempty with no surrounding whitespace"
-            ));
-        }
-        let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != 9 {
-            return Err(format!(
-                "breadth {batch} line {line_number} must contain exactly 9 tab-separated fields"
-            ));
-        }
-        let row = parse_row(batch, line_number, &fields)?;
-        let key = (row.step_id, row.target_key);
-        if previous.is_some_and(|previous| previous >= key) {
-            return Err(format!(
-                "breadth {batch} rows must be strictly sorted by step and target at line {line_number}"
-            ));
-        }
-        previous = Some(key);
-        rows.push(row);
-    }
-    validate_step_groups(batch, &rows)?;
-    Ok(rows)
-}
-
-fn parse_row(batch: &str, line_number: usize, fields: &[&'static str]) -> Result<Row, String> {
-    let step_id = fields[0];
-    if !StepId::new(step_id).is_valid()
-        || !step_id.starts_with(&format!("breadth.{batch}."))
-        || step_id.ends_with('.')
-    {
-        return Err(format!(
-            "breadth {batch} line {line_number} has invalid step ID `{step_id}`"
-        ));
-    }
-    let name = fields[1];
-    if name.is_empty() || name.contains('|') || name.contains(';') {
-        return Err(format!(
-            "breadth {batch} line {line_number} has invalid display name"
-        ));
-    }
-    let package = fields[2];
-    if !valid_package(package) {
-        return Err(format!(
-            "breadth {batch} line {line_number} has invalid package `{package}`"
-        ));
-    }
-    let selection = match fields[3] {
-        "wide" => SelectionMode::PackageWide,
-        "explicit" => SelectionMode::Explicit,
-        value => {
-            return Err(format!(
-                "breadth {batch} line {line_number} has unknown selection `{value}`"
-            ))
-        }
-    };
-    let args = parse_args(batch, line_number, package, fields[4])?;
-    let (target_key, target, lib_runner) = parse_target(batch, line_number, fields[5])?;
-    let timeout = fields[6].parse::<u64>().map_err(|_| {
-        format!(
-            "breadth {batch} line {line_number} has invalid timeout `{}`",
-            fields[6]
-        )
-    })?;
-    if !(30..=1800).contains(&timeout) {
-        return Err(format!(
-            "breadth {batch} line {line_number} timeout must be between 30 and 1800 seconds"
-        ));
-    }
-    let fixture = match fields[7] {
-        "none" => Fixture::None,
-        "import-worker" if IMPORT_WORKER_OWNERS.contains(&package) => Fixture::ImportWorker,
-        "import-worker" => {
-            return Err(format!(
-                "breadth {batch} line {line_number} assigns the import worker to `{package}`"
-            ))
-        }
-        "sibling-import-worker" if SIBLING_IMPORT_WORKER_OWNERS.contains(&package) => {
-            Fixture::SiblingImportWorker
-        }
-        "sibling-import-worker" => {
-            return Err(format!(
-                "breadth {batch} line {line_number} assigns the sibling import worker to `{package}`"
-            ))
-        }
-        "acceptance-executables" if package == "acacia-acceptance" => {
-            Fixture::AcceptanceExecutables
-        }
-        "acceptance-executables" => {
-            return Err(format!(
-                "breadth {batch} line {line_number} assigns acceptance executables to `{package}`"
-            ))
-        }
-        value => {
-            return Err(format!(
-                "breadth {batch} line {line_number} has unknown fixture `{value}`"
-            ))
-        }
-    };
-    let capability = match fields[8] {
-        "none" => Capability::None,
-        "gpu-adapter" => Capability::GpuAdapter,
-        "audio-output-device" => Capability::AudioOutputDevice,
-        "metal-toolchain" => Capability::MetalToolchain,
-        "dotnet-toolchain" => Capability::DotnetToolchain,
-        value => {
-            return Err(format!(
-                "breadth {batch} line {line_number} has unknown capability `{value}`"
-            ))
-        }
-    };
-    Ok(Row {
-        step_id,
-        name,
-        package,
-        selection,
-        args,
-        target_key,
-        target,
-        lib_runner,
-        timeout,
-        fixture,
-        capability,
+fn cached_steps() -> &'static Result<Vec<Step>, String> {
+    GENERATED_STEPS.get_or_init(|| {
+        let root = crate::workspace_root()
+            .map_err(|error| format!("locate Cargo workspace for breadth generation: {error}"))?;
+        let inventory = CargoInventory::workspace(&root)?;
+        let catalog = policy::load(&root)?;
+        let batches = breadth_batch_assignments()?;
+        generate_steps(&inventory, &catalog, &batches)
     })
 }
 
-fn parse_args(
-    batch: &str,
-    line_number: usize,
-    package: &str,
-    value: &'static str,
-) -> Result<Vec<&'static str>, String> {
-    let args = value.split('|').collect::<Vec<_>>();
-    if args.iter().any(|argument| argument.is_empty()) || args.first() != Some(&"test") {
-        return Err(format!(
-            "breadth {batch} line {line_number} has noncanonical Cargo arguments"
-        ));
+fn generate_steps(
+    inventory: &CargoInventory,
+    catalog: &Catalog,
+    batches: &BTreeMap<String, &'static str>,
+) -> Result<Vec<Step>, String> {
+    validate_policy(inventory, catalog, batches)?;
+    let mut rows = Vec::new();
+    for entry in &catalog.explicit {
+        push_declared_rows(&mut rows, entry, false)?;
     }
-    let package_pairs = args
-        .windows(2)
-        .filter(|pair| pair[0] == "-p" && pair[1] == package)
-        .count();
-    if package_pairs != 1 || args.iter().filter(|arg| **arg == "-p").count() != 1 {
-        return Err(format!(
-            "breadth {batch} line {line_number} must select package `{package}` exactly once"
-        ));
+    for entry in &catalog.variants {
+        push_wide_rows(inventory, &mut rows, entry)?;
     }
-    Ok(args)
+    push_default_rows(inventory, catalog, batches, &mut rows)?;
+    rows.sort_by(compare_rows);
+    validate_step_groups(&rows)?;
+    let steps = build_steps(rows)?;
+    inventory.validate_generated_breadth_steps(&steps)?;
+    Ok(steps)
 }
 
-fn parse_target(
-    batch: &str,
-    line_number: usize,
-    value: &'static str,
-) -> Result<(&'static str, CargoTestTarget, Option<&'static str>), String> {
-    if value == "lib" {
-        return Ok((value, CargoTestTarget::Lib, None));
-    }
-    let Some((kind, name)) = value.split_once(':') else {
-        return Err(format!(
-            "breadth {batch} line {line_number} has invalid target `{value}`"
-        ));
-    };
-    if !valid_target_name(name) {
-        return Err(format!(
-            "breadth {batch} line {line_number} has invalid target name `{name}`"
-        ));
-    }
-    if kind == "lib" {
-        return Ok(("lib", CargoTestTarget::Lib, Some(name)));
-    }
-    let target = match kind {
-        "doc" => CargoTestTarget::DocTests(name),
-        "bin" => CargoTestTarget::Bin(name),
-        "test" => CargoTestTarget::IntegrationTest(name),
-        _ => {
+fn validate_policy(
+    inventory: &CargoInventory,
+    catalog: &Catalog,
+    batches: &BTreeMap<String, &'static str>,
+) -> Result<(), String> {
+    let mut step_ids = BTreeSet::new();
+    for entry in catalog.explicit.iter().chain(&catalog.variants) {
+        let package = inventory.packages.get(entry.package).ok_or_else(|| {
+            format!(
+                "breadth policy step `{}` names package `{}` absent from Cargo metadata",
+                entry.step_id, entry.package
+            )
+        })?;
+        validate_step_prefix(entry, batches)?;
+        validate_fixture(entry.package, entry.fixture)?;
+        validate_command(entry.package, package, &entry.args)?;
+        if !step_ids.insert(entry.step_id) {
             return Err(format!(
-                "breadth {batch} line {line_number} has unknown target kind `{kind}`"
-            ))
+                "breadth policy has duplicate step ID `{}`",
+                entry.step_id
+            ));
         }
-    };
-    Ok((value, target, None))
+    }
+    let mut default_packages = BTreeSet::new();
+    for entry in &catalog.defaults {
+        let package = inventory.packages.get(entry.package).ok_or_else(|| {
+            format!(
+                "breadth default policy names package `{}` absent from Cargo metadata",
+                entry.package
+            )
+        })?;
+        if !batches.contains_key(entry.package) {
+            return Err(format!(
+                "breadth default policy package `{}` has no coverage-batch assignment",
+                entry.package
+            ));
+        }
+        if !default_packages.insert(entry.package) {
+            return Err(format!(
+                "breadth policy has duplicate default row for `{}`",
+                entry.package
+            ));
+        }
+        validate_fixture(entry.package, entry.fixture)?;
+        if let Some(args) = &entry.args {
+            validate_command(entry.package, package, args)?;
+        }
+    }
+    Ok(())
 }
 
-fn validate_step_groups(batch: &str, rows: &[Row]) -> Result<(), String> {
+fn validate_step_prefix(
+    entry: &StepPolicy,
+    batches: &BTreeMap<String, &'static str>,
+) -> Result<(), String> {
+    let batch = batches.get(entry.package).ok_or_else(|| {
+        format!(
+            "breadth policy step `{}` has no coverage-batch assignment for `{}`",
+            entry.step_id, entry.package
+        )
+    })?;
+    let prefix = format!("breadth.{batch}.{}", entry.package);
+    if entry.step_id != prefix && !entry.step_id.starts_with(&format!("{prefix}.")) {
+        return Err(format!(
+            "breadth policy step `{}` does not match package `{}` in batch `{batch}`",
+            entry.step_id, entry.package
+        ));
+    }
+    Ok(())
+}
+
+fn validate_command(
+    package_name: &str,
+    package: &InventoryPackage,
+    args: &[&str],
+) -> Result<(), String> {
+    let selection = command_selection(args)
+        .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+    enabled_features(package_name, package, &selection.cargo)
+        .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+    Ok(())
+}
+
+fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
+    let valid = match fixture {
+        Fixture::None => true,
+        Fixture::ImportWorker => IMPORT_WORKER_OWNERS.contains(&package),
+        Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
+        Fixture::AcceptanceExecutables => package == "acacia-acceptance",
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(format!(
+            "breadth policy assigns an invalid fixture to `{package}`"
+        ))
+    }
+}
+
+fn push_declared_rows(
+    rows: &mut Vec<Row>,
+    entry: &StepPolicy,
+    package_wide: bool,
+) -> Result<(), String> {
+    let name = match entry.name {
+        Some(name) => name,
+        None => derived_name(entry.step_id)?,
+    };
+    let group = RowGroup {
+        step_id: entry.step_id,
+        name,
+        package: entry.package,
+        package_wide,
+        args: entry.args.clone(),
+        timeout: entry.timeout,
+        fixture: entry.fixture,
+        capability: entry.capability,
+    };
+    for target in &entry.targets {
+        rows.push(group.row(target.clone()));
+    }
+    Ok(())
+}
+
+fn push_wide_rows(
+    inventory: &CargoInventory,
+    rows: &mut Vec<Row>,
+    entry: &StepPolicy,
+) -> Result<(), String> {
+    let package = &inventory.packages[entry.package];
+    let targets = wide_targets(entry.package, package, &entry.args)?;
+    let group = RowGroup {
+        step_id: entry.step_id,
+        name: derived_name(entry.step_id)?,
+        package: entry.package,
+        package_wide: true,
+        args: entry.args.clone(),
+        timeout: entry.timeout,
+        fixture: entry.fixture,
+        capability: entry.capability,
+    };
+    for target in targets {
+        rows.push(group.row(target));
+    }
+    Ok(())
+}
+
+fn push_default_rows(
+    inventory: &CargoInventory,
+    catalog: &Catalog,
+    batches: &BTreeMap<String, &'static str>,
+    rows: &mut Vec<Row>,
+) -> Result<(), String> {
+    let defaults = catalog
+        .defaults
+        .iter()
+        .map(|entry| (entry.package, entry))
+        .collect::<BTreeMap<_, _>>();
+    let variant_packages = catalog
+        .variants
+        .iter()
+        .map(|entry| entry.package)
+        .collect::<BTreeSet<_>>();
+    let explicit_packages = catalog
+        .explicit
+        .iter()
+        .map(|entry| entry.package)
+        .collect::<BTreeSet<_>>();
+    for (package_name, batch) in batches {
+        let package = inventory.packages.get(package_name.as_str()).ok_or_else(|| {
+            format!(
+                "coverage batch `{batch}` names package `{package_name}` absent from Cargo metadata"
+            )
+        })?;
+        let has_library = package
+            .targets
+            .iter()
+            .any(|target| target.kind == InventoryKind::Library);
+        if variant_packages.contains(package_name.as_str())
+            || (!has_library && explicit_packages.contains(package_name.as_str()))
+        {
+            continue;
+        }
+        let package_policy = defaults.get(package_name.as_str()).copied();
+        push_default_package(rows, package_name, batch, package, package_policy)?;
+    }
+    Ok(())
+}
+
+fn push_default_package(
+    rows: &mut Vec<Row>,
+    package_name: &str,
+    batch: &str,
+    package: &InventoryPackage,
+    policy: Option<&DefaultPolicy>,
+) -> Result<(), String> {
+    let package_name = policy.map_or_else(|| leak(package_name.to_owned()), |entry| entry.package);
+    let args = policy
+        .and_then(|entry| entry.args.clone())
+        .unwrap_or_else(|| vec!["test", "-p", package_name]);
+    let timeout = policy.map_or(600, |entry| entry.timeout);
+    let fixture = policy.map_or(Fixture::None, |entry| entry.fixture);
+    let capability = policy.map_or(Capability::None, |entry| entry.capability);
+    let step_id = leak(format!("breadth.{batch}.{package_name}"));
+    let name = leak(format!(
+        "{} {package_name} breadth tests",
+        batch.to_ascii_uppercase()
+    ));
+    let group = RowGroup {
+        step_id,
+        name,
+        package: package_name,
+        package_wide: true,
+        args,
+        timeout,
+        fixture,
+        capability,
+    };
+    for target in wide_targets(package_name, package, &group.args)? {
+        rows.push(group.row(target));
+    }
+    Ok(())
+}
+
+fn wide_targets(
+    package_name: &str,
+    package: &InventoryPackage,
+    args: &[&str],
+) -> Result<Vec<Target>, String> {
+    let selection = command_selection(args)
+        .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+    if !selection.cargo.targets.is_empty() || selection.filter_before_harness {
+        return Err(format!(
+            "breadth wide policy for `{package_name}` must select the whole package"
+        ));
+    }
+    let enabled = enabled_features(package_name, package, &selection.cargo)?;
+    let mut targets = Vec::new();
+    for target in &package.targets {
+        if !target.tested_by_default || !target.feature_configuration_matches(&enabled) {
+            continue;
+        }
+        match target.kind {
+            InventoryKind::Library if target.uses_libtest_harness => {
+                let name = leak(target.name.clone());
+                if target.doctest {
+                    targets.push(Target {
+                        key: leak(format!("doc:{name}")),
+                        target: CargoTestTarget::DocTests(name),
+                        lib_runner: None,
+                    });
+                }
+                let canonical = package_name.replace('-', "_");
+                targets.push(Target {
+                    key: "lib",
+                    target: CargoTestTarget::Lib,
+                    lib_runner: (target.name != canonical).then_some(name),
+                });
+            }
+            InventoryKind::Binary if target.uses_libtest_harness => {
+                let name = leak(target.name.clone());
+                targets.push(Target {
+                    key: leak(format!("bin:{name}")),
+                    target: CargoTestTarget::Bin(name),
+                    lib_runner: None,
+                });
+            }
+            InventoryKind::IntegrationTest if target.uses_libtest_harness => {
+                let name = leak(target.name.clone());
+                targets.push(Target {
+                    key: leak(format!("test:{name}")),
+                    target: CargoTestTarget::IntegrationTest(name),
+                    lib_runner: None,
+                });
+            }
+            InventoryKind::CustomBuild => {}
+            _ => {
+                return Err(format!(
+                    "breadth wide policy for `{package_name}` selects unsupported {} target `{}`",
+                    target.target_kind, target.name
+                ));
+            }
+        }
+    }
+    targets.sort_by_key(|target| target.key);
+    if targets.is_empty() {
+        return Err(format!(
+            "breadth wide policy for `{package_name}` selects no libtest targets"
+        ));
+    }
+    Ok(targets)
+}
+
+fn derived_name(step_id: &str) -> Result<&'static str, String> {
+    let rest = step_id
+        .strip_prefix("breadth.")
+        .ok_or_else(|| format!("invalid breadth step ID `{step_id}`"))?;
+    let (batch, label) = rest
+        .split_once('.')
+        .ok_or_else(|| format!("invalid breadth step ID `{step_id}`"))?;
+    Ok(leak(format!(
+        "{} {label} breadth tests",
+        batch.to_ascii_uppercase()
+    )))
+}
+
+fn compare_rows(left: &Row, right: &Row) -> std::cmp::Ordering {
+    batch_rank(left.step_id)
+        .cmp(&batch_rank(right.step_id))
+        .then_with(|| left.step_id.cmp(right.step_id))
+        .then_with(|| left.target_key.cmp(right.target_key))
+}
+
+fn batch_rank(step_id: &str) -> u8 {
+    step_id
+        .strip_prefix("breadth.e")
+        .and_then(|rest| rest.split_once('.'))
+        .and_then(|(batch, _)| batch.parse().ok())
+        .unwrap_or(u8::MAX)
+}
+
+fn validate_step_groups(rows: &[Row]) -> Result<(), String> {
     let mut offset = 0;
     while offset < rows.len() {
         let first = &rows[offset];
@@ -301,17 +452,26 @@ fn validate_step_groups(batch: &str, rows: &[Row]) -> Result<(), String> {
         for row in &rows[offset + 1..end] {
             if row.name != first.name
                 || row.package != first.package
-                || row.selection != first.selection
+                || row.package_wide != first.package_wide
                 || row.args != first.args
                 || row.timeout != first.timeout
                 || row.fixture != first.fixture
                 || row.capability != first.capability
             {
                 return Err(format!(
-                    "breadth {batch} step `{}` has inconsistent command fields",
+                    "breadth step `{}` has inconsistent command fields",
                     first.step_id
                 ));
             }
+        }
+        if rows[offset..end]
+            .windows(2)
+            .any(|pair| pair[0].target_key >= pair[1].target_key)
+        {
+            return Err(format!(
+                "breadth step `{}` has duplicate or unsorted targets",
+                first.step_id
+            ));
         }
         offset = end;
     }
@@ -341,9 +501,8 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
                 first.step_id
             ));
         }
-        let selection =
-            LibtestSelection::new(command.filter, command.exact, command.ignored_only)
-            .with_package_wide(first.selection == SelectionMode::PackageWide);
+        let selection = LibtestSelection::new(command.filter, command.exact, command.ignored_only)
+            .with_package_wide(first.package_wide);
         let evidence = match first.capability.requirement() {
             Some(capability) => EvidencePolicy::required_libtest(capability, selection, suites),
             None => EvidencePolicy::libtest(selection, suites),
@@ -373,8 +532,6 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
             Fixture::ImportWorker => step
                 .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", super::IMPORT_FIXTURE_WORKER)
                 .requiring_workspace_executable(super::IMPORT_FIXTURE_WORKER),
-            // The staged sibling has no declarable path, so the worker artifact
-            // plus the staging step's own order edge carry the dependency.
             Fixture::SiblingImportWorker => step
                 .requiring_workspace_executable(super::IMPORT_FIXTURE_WORKER)
                 .after(super::BUILD_IMPORT_WORKER_FIXTURE),
@@ -388,26 +545,13 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
         .map(|step| step.id.as_str())
         .collect::<BTreeSet<_>>();
     if ids.len() != steps.len() {
-        return Err("breadth registry produced duplicate step IDs".to_owned());
+        return Err("breadth policy produced duplicate step IDs".to_owned());
     }
     Ok(steps)
 }
 
-fn valid_package(value: &str) -> bool {
-    (value == "acacia"
-        || value
-            .strip_prefix("acacia-")
-            .is_some_and(|suffix| !suffix.is_empty()))
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-}
-
-fn valid_target_name(value: &str) -> bool {
-    !value.is_empty()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"-_".contains(&byte)
-        })
+fn leak(value: String) -> &'static str {
+    Box::leak(value.into_boxed_str())
 }
 
 #[cfg(test)]

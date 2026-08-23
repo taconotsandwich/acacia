@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 use cargo_metadata::{Metadata, MetadataCommand, Package, Target, TargetKind};
@@ -59,8 +60,20 @@ pub(crate) struct CargoInventory {
     pub(crate) packages: BTreeMap<String, InventoryPackage>,
 }
 
+static WORKSPACE_INVENTORY: OnceLock<(PathBuf, Result<CargoInventory, String>)> = OnceLock::new();
+
 impl CargoInventory {
     pub(crate) fn workspace(root: &Path) -> Result<Self, String> {
+        let (cached_root, inventory) =
+            WORKSPACE_INVENTORY.get_or_init(|| (root.to_path_buf(), Self::load_workspace(root)));
+        if cached_root == root {
+            inventory.clone()
+        } else {
+            Self::load_workspace(root)
+        }
+    }
+
+    fn load_workspace(root: &Path) -> Result<Self, String> {
         let metadata = workspace_metadata(root)?;
         let workspace_packages = metadata
             .packages

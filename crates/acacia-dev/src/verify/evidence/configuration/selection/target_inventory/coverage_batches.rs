@@ -33,6 +33,15 @@ impl CoverageBatch {
             _ => None,
         }
     }
+
+    const fn breadth_label(self) -> &'static str {
+        match self {
+            Self::E9 => "e9",
+            Self::E10 => "e10",
+            Self::E11 => "e11",
+            Self::E12 => "e12",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -67,6 +76,15 @@ pub(crate) fn validate_coverage_batch_registry(
         INCOMPLETE_TARGETS,
         steps,
     )
+}
+
+pub(crate) fn breadth_batch_assignments() -> Result<BTreeMap<String, &'static str>, String> {
+    parse_registry(COVERAGE_BATCHES).map(|assignments| {
+        assignments
+            .into_iter()
+            .map(|(package, batch)| (package, batch.breadth_label()))
+            .collect()
+    })
 }
 
 fn validated_registry(registry: &str, ledger: &str) -> Result<ValidatedCoverageRegistry, String> {

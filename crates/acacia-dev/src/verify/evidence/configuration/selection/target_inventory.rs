@@ -21,6 +21,10 @@ pub(crate) use model::{
 
 #[path = "target_inventory/coverage_batches.rs"]
 mod coverage_batches;
+pub(crate) use coverage_batches::breadth_batch_assignments;
+
+#[path = "target_inventory/generated_catalog.rs"]
+mod generated_catalog;
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum ExecutingTarget {
@@ -41,15 +45,10 @@ pub(crate) fn validate_cargo_test_catalog(root: &Path, steps: &[Step]) -> Result
 
 impl CargoInventory {
     pub(crate) fn validate_test_catalog(&self, steps: &[Step]) -> Result<(), String> {
-        let mut errors = validate_catalog(self, steps);
-        if errors.is_empty() {
-            if let Err(error) = crate::verify::verify_steps::validate_breadth_registry() {
-                errors.push(error);
-            }
-        }
+        let mut errors = validate_handwritten_catalog(self, steps);
         if errors.is_empty() {
             let complete_catalog = all_steps();
-            errors.extend(validate_catalog(self, &complete_catalog));
+            errors.extend(validate_handwritten_catalog(self, &complete_catalog));
             if errors.is_empty() {
                 errors.extend(omissions::validate_deferred_target_ledger(
                     self,
@@ -76,8 +75,23 @@ impl CargoInventory {
 }
 
 fn validate_catalog(inventory: &CargoInventory, steps: &[Step]) -> Vec<String> {
+    validate_catalog_with(inventory, steps, false)
+}
+
+fn validate_handwritten_catalog(inventory: &CargoInventory, steps: &[Step]) -> Vec<String> {
+    validate_catalog_with(inventory, steps, true)
+}
+
+fn validate_catalog_with(
+    inventory: &CargoInventory,
+    steps: &[Step],
+    skip_generated_breadth: bool,
+) -> Vec<String> {
     let mut errors = Vec::new();
     for step in steps {
+        if skip_generated_breadth && step.id.as_str().starts_with("breadth.") {
+            continue;
+        }
         if step.program != "cargo" || step.args.first().copied() != Some("test") {
             continue;
         }

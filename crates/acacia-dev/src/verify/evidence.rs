@@ -24,9 +24,10 @@ use self::configuration::{
     maintenance_command_error,
 };
 pub(crate) use self::configuration::{
-    cargo_command_selection, command_selection, custom_harness_command_selection, enabled_features,
-    target_selected_by, validate_cargo_test_catalog, CargoInventory, CargoSelectionCommand,
-    CargoTargetSelector, CommandSelection, InventoryKind, InventoryPackage, InventoryTarget,
+    breadth_batch_assignments, cargo_command_selection, command_selection,
+    custom_harness_command_selection, enabled_features, target_selected_by,
+    validate_cargo_test_catalog, CargoInventory, CargoSelectionCommand, CargoTargetSelector,
+    CommandSelection, InventoryKind, InventoryPackage, InventoryTarget,
 };
 use self::dotnet::{dotnet_test_configuration_error, qualify_dotnet_test};
 pub(crate) use self::dotnet_contract::{DotnetTestCommand, DotnetTestTarget, DotnetTrxArtifact};

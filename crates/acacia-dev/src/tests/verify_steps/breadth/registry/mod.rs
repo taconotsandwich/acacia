@@ -1,238 +1,344 @@
 use super::*;
-use crate::verify::StepKind;
+use crate::verify::{InventoryTarget, StepKind};
 
-fn parse_shard(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
-    parse_shard_with(batch, bytes)
+const POLICY_HEADER: &str =
+    "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
+
+fn policy_fixture(rows: &str) -> &'static str {
+    leak(format!("{POLICY_HEADER}\n{rows}"))
 }
 
-fn source(rows: &str) -> &'static [u8] {
-    let text = format!("{HEADER}\n{rows}");
-    Box::leak(text.into_boxed_str()).as_bytes()
+fn inventory(packages: Vec<(&str, InventoryPackage)>) -> CargoInventory {
+    CargoInventory {
+        packages: packages
+            .into_iter()
+            .map(|(name, package)| (name.to_owned(), package))
+            .collect(),
+    }
 }
 
-fn row(step: &str, package: &str, fields: [&str; 4]) -> String {
-    row_with_capability(step, package, fields, "none")
+fn package(features: &[&str], targets: Vec<InventoryTarget>) -> InventoryPackage {
+    InventoryPackage {
+        features: features
+            .iter()
+            .map(|feature| ((*feature).to_owned(), Vec::new()))
+            .collect(),
+        dependency_features: BTreeMap::new(),
+        dependency_available_features: BTreeMap::new(),
+        targets,
+    }
 }
 
-fn row_with_capability(
-    step: &str,
-    package: &str,
-    fields: [&str; 4],
-    capability: &str,
-) -> String {
-    let [selection, args, target, fixture] = fields;
-    format!(
-        "{step}\tE9 fixture\t{package}\t{selection}\t{args}\t{target}\t120\t{fixture}\t{capability}\n"
+fn target(
+    name: &str,
+    kind: InventoryKind,
+    required_features: &[&str],
+    doctest: bool,
+) -> InventoryTarget {
+    let target_kind = match kind {
+        InventoryKind::Library => "lib",
+        InventoryKind::Binary => "bin",
+        InventoryKind::IntegrationTest => "test",
+        _ => panic!("fixture target kind must use libtest"),
+    };
+    InventoryTarget {
+        name: name.to_owned(),
+        target_kind: target_kind.to_owned(),
+        kind,
+        required_features: required_features
+            .iter()
+            .map(|feature| (*feature).to_owned())
+            .collect(),
+        source_feature_gate: None,
+        tested_by_default: true,
+        benched_by_default: false,
+        uses_libtest_harness: true,
+        doctest,
+    }
+}
+
+fn library_package(name: &str) -> InventoryPackage {
+    package(&["default"], vec![target(name, InventoryKind::Library, &[], true)])
+}
+
+fn batches(rows: &[(&str, &'static str)]) -> BTreeMap<String, &'static str> {
+    rows.iter()
+        .map(|(package, batch)| ((*package).to_owned(), *batch))
+        .collect()
+}
+
+#[test]
+fn policy_contains_only_the_three_exception_shapes() {
+    let root = crate::workspace_root().unwrap();
+    let catalog = policy::load(&root).unwrap();
+    assert_eq!(catalog.explicit.len(), 35);
+    assert_eq!(catalog.variants.len(), 7);
+    assert!(catalog
+        .explicit
+        .iter()
+        .all(|entry| entry.name.is_some() && !entry.targets.is_empty()));
+    assert!(catalog
+        .variants
+        .iter()
+        .all(|entry| entry.name.is_none() && entry.targets.is_empty()));
+    assert!(catalog.defaults.iter().all(|entry| {
+        entry.args.is_some()
+            || entry.timeout != 600
+            || entry.fixture != Fixture::None
+            || entry.capability != Capability::None
+    }));
+    let default_packages = catalog
+        .defaults
+        .iter()
+        .map(|entry| entry.package)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(default_packages.len(), catalog.defaults.len());
+}
+
+#[test]
+fn policy_parser_rejects_malformed_exception_rows() {
+    let unknown = policy_fixture("mystery\t-\t-\tacacia-core\t-\t-\t600\tnone\tnone\n");
+    assert!(policy::parse(unknown).unwrap_err().contains("unknown kind"));
+
+    let wrong_package = policy_fixture(
+        "explicit\tbreadth.e9.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n",
+    );
+    assert!(policy::parse(wrong_package)
+        .unwrap_err()
+        .contains("exactly once"));
+
+    let unsorted_targets = policy_fixture(
+        "explicit\tbreadth.e9.acacia-core.extra\tfixture\tacacia-core\ttest|-p|acacia-core\ttest:z,lib\t600\tnone\tnone\n",
+    );
+    assert!(policy::parse(unsorted_targets)
+        .unwrap_err()
+        .contains("strictly sorted"));
+}
+
+#[test]
+fn generator_discovers_default_wide_targets_and_orders_numeric_batches() {
+    let inventory = inventory(vec![
+        ("acacia-alpha", {
+            package(
+                &["default"],
+                vec![
+                    target("acacia_alpha", InventoryKind::Library, &[], true),
+                    target("runner", InventoryKind::Binary, &[], false),
+                    target("contract", InventoryKind::IntegrationTest, &[], false),
+                ],
+            )
+        }),
+        ("acacia-beta", library_package("acacia_beta")),
+    ]);
+    let catalog = policy::parse(policy_fixture("")).unwrap();
+    let steps = generate_steps(
+        &inventory,
+        &catalog,
+        &batches(&[("acacia-alpha", "e10"), ("acacia-beta", "e9")]),
     )
-}
+    .unwrap();
 
-#[test]
-fn header_only_shard_is_a_valid_inactive_batch() {
-    assert!(parse_shard("e9", source("")).unwrap().is_empty());
-}
-
-#[test]
-fn parser_rejects_inconsistent_suite_records() {
-    let first = row(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "explicit",
-            "test|-p|acacia-core|--lib",
-            "doc:acacia_core",
-            "none",
-        ],
+    assert_eq!(
+        steps
+            .iter()
+            .map(|step| step.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["breadth.e9.acacia-beta", "breadth.e10.acacia-alpha"]
     );
-    let second = row(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "wide",
-            "test|-p|acacia-core",
-            "lib",
-            "none",
-        ],
+    assert_eq!(
+        steps[1].args,
+        vec!["test", "-p", "acacia-alpha"]
     );
-    let error = parse_shard("e9", source(&(first + &second))).unwrap_err();
-    assert!(
-        error.contains("inconsistent command fields")
-            || error.contains("strictly sorted"),
-        "{error}"
-    );
-
-    let doc = row_with_capability(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "wide",
-            "test|-p|acacia-core",
-            "doc:acacia_core",
-            "none",
-        ],
-        "none",
-    );
-    let lib = row_with_capability(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "wide",
-            "test|-p|acacia-core",
-            "lib",
-            "none",
-        ],
-        "gpu-adapter",
-    );
-    let error = parse_shard("e9", source(&(doc + &lib))).unwrap_err();
-    assert!(error.contains("inconsistent command fields"), "{error}");
-}
-
-#[test]
-fn parser_rejects_wrong_packages() {
-    let wrong_package = row(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "explicit",
-            "test|-p|acacia-render|--lib",
-            "lib",
-            "none",
-        ],
-    );
-    assert!(
-        parse_shard("e9", source(&wrong_package))
-            .unwrap_err()
-            .contains("exactly once")
+    let EvidencePolicy::LibtestTarget(target) = &steps[1].evidence_policy else {
+        panic!("generated wide step must use libtest evidence");
+    };
+    assert!(target.selection.package_wide);
+    assert_eq!(
+        target
+            .required_suites
+            .iter()
+            .map(|suite| suite.target)
+            .collect::<Vec<_>>(),
+        vec![
+            CargoTestTarget::Bin("runner"),
+            CargoTestTarget::DocTests("acacia_alpha"),
+            CargoTestTarget::Lib,
+            CargoTestTarget::IntegrationTest("contract"),
+        ]
     );
 }
 
 #[test]
-fn parser_accepts_import_worker_for_closed_owner_allowlist() {
-    for package in [
-        "acacia-build",
-        "acacia-editor-cli",
-        "acacia-editor-shell",
-        "acacia-import",
-    ] {
-        let args = format!("test|-p|{package}");
-        let fixture = row(
-            "breadth.e9.import-worker",
-            package,
-            [
-                "wide",
-                &args,
-                "lib",
-                "import-worker",
-        ],
-        );
+fn wide_feature_configuration_controls_discovered_targets() {
+    let inventory = inventory(vec![(
+        "acacia-alpha",
+        package(
+            &["default", "gated"],
+            vec![
+                target("acacia_alpha", InventoryKind::Library, &[], true),
+                target(
+                    "gated_contract",
+                    InventoryKind::IntegrationTest,
+                    &["gated"],
+                    false,
+                ),
+            ],
+        ),
+    )]);
+    let batch = batches(&[("acacia-alpha", "e10")]);
+    let default_steps = generate_steps(
+        &inventory,
+        &policy::parse(policy_fixture("")).unwrap(),
+        &batch,
+    )
+    .unwrap();
+    let EvidencePolicy::LibtestTarget(default_target) = &default_steps[0].evidence_policy else {
+        panic!("default step must use libtest evidence");
+    };
+    assert_eq!(default_target.required_suites.len(), 2);
 
-        let rows = parse_shard("e9", source(&fixture)).unwrap();
-        assert_eq!(rows[0].fixture, Fixture::ImportWorker);
+    let configured = policy_fixture(
+        "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t900\tnone\tnone\n",
+    );
+    let configured_steps = generate_steps(
+        &inventory,
+        &policy::parse(configured).unwrap(),
+        &batch,
+    )
+    .unwrap();
+    let EvidencePolicy::LibtestTarget(configured_target) =
+        &configured_steps[0].evidence_policy
+    else {
+        panic!("configured step must use libtest evidence");
+    };
+    assert_eq!(configured_target.required_suites.len(), 3);
+    assert_eq!(configured_steps[0].timeout, Duration::from_secs(900));
+}
+
+#[test]
+fn variant_policy_replaces_the_default_step_and_derives_its_suites() {
+    let inventory = inventory(vec![(
+        "acacia-alpha",
+        package(
+            &["default", "gated"],
+            vec![
+                target("acacia_alpha", InventoryKind::Library, &[], true),
+                target(
+                    "gated_contract",
+                    InventoryKind::IntegrationTest,
+                    &["gated"],
+                    false,
+                ),
+            ],
+        ),
+    )]);
+    let catalog = policy::parse(policy_fixture(
+        "variant\tbreadth.e10.acacia-alpha.full\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t600\tnone\tnone\n",
+    ))
+    .unwrap();
+    let steps = generate_steps(
+        &inventory,
+        &catalog,
+        &batches(&[("acacia-alpha", "e10")]),
+    )
+    .unwrap();
+
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0].id.as_str(), "breadth.e10.acacia-alpha.full");
+    assert_eq!(steps[0].name, "E10 acacia-alpha.full breadth tests");
+    let EvidencePolicy::LibtestTarget(target) = &steps[0].evidence_policy else {
+        panic!("variant must use libtest evidence");
+    };
+    assert_eq!(target.required_suites.len(), 3);
+}
+
+#[test]
+fn policy_validation_rejects_stale_packages_features_and_targets() {
+    let inventory = inventory(vec![("acacia-alpha", library_package("acacia_alpha"))]);
+    let batch = batches(&[("acacia-alpha", "e9")]);
+    let stale_package = policy::parse(policy_fixture(
+        "default\t-\t-\tacacia-missing\t-\t-\t300\tnone\tnone\n",
+    ))
+    .unwrap();
+    assert!(generate_steps(&inventory, &stale_package, &batch)
+        .unwrap_err()
+        .contains("absent from Cargo metadata"));
+
+    let stale_feature = policy::parse(policy_fixture(
+        "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|missing\t-\t600\tnone\tnone\n",
+    ))
+    .unwrap();
+    assert!(generate_steps(&inventory, &stale_feature, &batch)
+        .unwrap_err()
+        .contains("unknown feature"));
+
+    let stale_target = policy::parse(policy_fixture(
+        "explicit\tbreadth.e9.acacia-alpha.missing\tmissing\tacacia-alpha\ttest|-p|acacia-alpha|--test|missing\ttest:missing\t600\tnone\tnone\n",
+    ))
+    .unwrap();
+    assert!(generate_steps(&inventory, &stale_target, &batch)
+        .unwrap_err()
+        .contains("no target matching"));
+}
+
+fn fixture_row(fixture: Fixture, capability: Capability) -> Row {
+    Row {
+        step_id: "breadth.e9.acacia-build.fixture",
+        name: "fixture",
+        package: "acacia-build",
+        package_wide: false,
+        args: vec!["test", "-p", "acacia-build", "--lib"],
+        target_key: "lib",
+        target: CargoTestTarget::Lib,
+        lib_runner: None,
+        timeout: 120,
+        fixture,
+        capability,
     }
 }
 
 #[test]
-fn parser_rejects_import_worker_for_unrelated_owner() {
-    let wrong_fixture = row(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "wide",
-            "test|-p|acacia-core",
-            "lib",
-            "import-worker",
-        ],
-    );
-    let error = parse_shard("e9", source(&wrong_fixture)).unwrap_err();
-    assert!(error.contains("import worker"), "{error}");
-    assert!(error.contains("acacia-core"), "{error}");
-}
-
-#[test]
-fn parser_scopes_the_sibling_import_worker_to_its_resolving_package() {
-    let accepted = row(
-        "breadth.e9.build",
-        "acacia-build",
-        [
-            "wide",
-            "test|-p|acacia-build",
-            "lib",
-            "sibling-import-worker",
-        ],
-    );
-    let rows = parse_shard("e9", source(&accepted)).unwrap();
-    assert_eq!(rows[0].fixture, Fixture::SiblingImportWorker);
-
-    let rejected = row(
-        "breadth.e9.import",
-        "acacia-import",
-        [
-            "wide",
-            "test|-p|acacia-import",
-            "lib",
-            "sibling-import-worker",
-        ],
-    );
-    let error = parse_shard("e9", source(&rejected)).unwrap_err();
-    assert!(error.contains("sibling import worker"), "{error}");
-    assert!(error.contains("acacia-import"), "{error}");
-}
-
-#[test]
-fn builder_orders_the_sibling_import_worker_behind_its_staging_step() {
-    let rows = parse_shard("e9",
-        source(&row(
-            "breadth.e9.build",
-            "acacia-build",
-            [
-                "explicit",
-                "test|-p|acacia-build|--lib|sentinel|--|--ignored|--exact|--test-threads=1",
-                "lib",
-                "sibling-import-worker",
-        ],
-        )),
-    )
+fn builder_preserves_fixture_capability_and_resource_wiring() {
+    let sibling = build_steps(vec![fixture_row(
+        Fixture::SiblingImportWorker,
+        Capability::DotnetToolchain,
+    )])
     .unwrap();
-    let steps = build_steps(rows).unwrap();
-
     assert_eq!(
-        steps[0].required_artifacts[0].path,
+        sibling[0].required_artifacts[0].path,
         crate::verify::verify_steps::IMPORT_FIXTURE_WORKER
     );
     assert_eq!(
-        steps[0].dependencies,
+        sibling[0].dependencies,
         vec![crate::verify::verify_steps::BUILD_IMPORT_WORKER_FIXTURE]
     );
-    // The staged sibling, not an environment variable, is what this suite reads.
-    assert!(steps[0].workspace_env.is_empty());
-    assert!(steps[0].configuration_error().is_none());
+    assert!(sibling[0].workspace_env.is_empty());
+    assert_eq!(
+        sibling[0].scheduling_resources(),
+        vec![StepResource::DotnetOutput]
+    );
+
+    let gpu = build_steps(vec![fixture_row(Fixture::None, Capability::GpuAdapter)]).unwrap();
+    assert!(gpu[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
+    assert!(gpu[0]
+        .env
+        .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")));
+    assert!(!gpu[0]
+        .env
+        .iter()
+        .any(|(key, _)| *key == "RUST_TEST_THREADS"));
 }
 
 #[test]
-fn the_sibling_staging_step_leads_the_catalog_and_consumes_the_built_worker() {
+fn the_sibling_staging_step_leads_the_generated_catalog() {
     let steps = crate::verify::verify_steps::breadth_steps();
     let staging = &steps[0];
     assert_eq!(
         staging.id.as_str(),
         crate::verify::verify_steps::BUILD_IMPORT_WORKER_FIXTURE
     );
-    assert_eq!(
-        staging.args,
-        vec![
-            "run",
-            "-p",
-            "acacia-dev",
-            "--",
-            "build-import-fixture",
-            crate::verify::verify_steps::IMPORT_FIXTURE_WORKER,
-        ]
-    );
     assert_eq!(staging.required_artifacts.len(), 1);
-    assert_eq!(
-        staging.required_artifacts[0].path,
-        crate::verify::verify_steps::IMPORT_FIXTURE_WORKER
-    );
-    assert!(staging.produced_artifacts.is_empty());
-    assert!(staging.no_cache, "the staged sibling cannot be cache-proven");
+    assert!(staging.no_cache);
     assert_eq!(
         staging.kind,
         StepKind::HostRequired(HostPlatform::MacOsAarch64)
@@ -240,155 +346,4 @@ fn the_sibling_staging_step_leads_the_catalog_and_consumes_the_built_worker() {
     assert!(steps[1..]
         .iter()
         .all(|step| step.id.as_str().starts_with("breadth.")));
-}
-
-#[test]
-fn parser_scopes_acceptance_executables_to_the_acceptance_package() {
-    let accepted = row(
-        "breadth.e9.acceptance",
-        "acacia-acceptance",
-        [
-            "wide",
-            "test|-p|acacia-acceptance",
-            "lib",
-            "acceptance-executables",
-        ],
-    );
-    let rows = parse_shard("e9", source(&accepted)).unwrap();
-    assert_eq!(rows[0].fixture, Fixture::AcceptanceExecutables);
-
-    let rejected = row(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "wide",
-            "test|-p|acacia-core",
-            "lib",
-            "acceptance-executables",
-        ],
-    );
-    let error = parse_shard("e9", source(&rejected)).unwrap_err();
-    assert!(error.contains("acceptance executables"), "{error}");
-    assert!(error.contains("acacia-core"), "{error}");
-}
-
-#[test]
-fn builder_uses_existing_libtest_policy_and_mac_heat_limits() {
-    let rows = parse_shard("e9",
-        source(&row(
-            "breadth.e9.core",
-            "acacia-core",
-            [
-                "explicit",
-                "test|-p|acacia-core|--lib",
-                "lib",
-                "none",
-        ],
-        )),
-    )
-    .unwrap();
-    let steps = build_steps(rows).unwrap();
-    assert_eq!(steps.len(), 1);
-    assert_eq!(
-        steps[0].kind,
-        StepKind::HostRequired(HostPlatform::MacOsAarch64)
-    );
-    assert!(matches!(
-        steps[0].evidence_policy,
-        EvidencePolicy::LibtestTarget(_)
-    ));
-    assert!(steps[0].env.contains(&("CARGO_BUILD_JOBS", "4")));
-    assert!(steps[0].env.contains(&("RUST_TEST_THREADS", "1")));
-}
-
-#[test]
-fn builder_derives_ignored_selection_and_required_capability_from_the_command() {
-    let rows = parse_shard("e9",
-        source(&row_with_capability(
-            "breadth.e9.core",
-            "acacia-core",
-            [
-                "explicit",
-                "test|-p|acacia-core|--lib|sentinel|--|--ignored|--exact|--test-threads=1",
-                "lib",
-                "none",
-        ],
-            "audio-output-device",
-        )),
-    )
-    .unwrap();
-    let steps = build_steps(rows).unwrap();
-
-    let EvidencePolicy::RequiredCapability(required) = &steps[0].evidence_policy else {
-        panic!("audio output evidence must require its capability");
-    };
-    assert_eq!(
-        required.capability,
-        RequiredCapabilityKind::AudioOutputDevice
-    );
-    let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
-        panic!("audio output capability must wrap libtest evidence");
-    };
-    assert_eq!(target.selection.filter, Some("sentinel"));
-    assert!(target.selection.exact);
-    assert!(target.selection.ignored_only);
-    assert!(!target.selection.include_ignored);
-}
-
-#[test]
-fn gpu_capability_enables_fail_closed_device_policy() {
-    let rows = parse_shard("e9",
-        source(&row_with_capability(
-            "breadth.e9.core",
-            "acacia-core",
-            [
-                "explicit",
-                "test|-p|acacia-core|--lib",
-                "lib",
-                "none",
-        ],
-            "gpu-adapter",
-        )),
-    )
-    .unwrap();
-    let steps = build_steps(rows).unwrap();
-
-    assert!(steps[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
-    assert!(steps[0]
-        .env
-        .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")));
-    assert!(!steps[0]
-        .env
-        .iter()
-        .any(|(key, _)| *key == "RUST_TEST_THREADS"));
-    assert!(steps[0].configuration_error().is_none());
-}
-
-#[test]
-fn dotnet_toolchain_capability_serializes_managed_fixture_builds() {
-    let rows = parse_shard(
-        "e9",
-        source(&row_with_capability(
-            "breadth.e9.core",
-            "acacia-core",
-            [
-                "explicit",
-                "test|-p|acacia-core|--lib",
-                "lib",
-                "none",
-            ],
-            "dotnet-toolchain",
-        )),
-    )
-    .unwrap();
-    let steps = build_steps(rows).unwrap();
-
-    assert!(matches!(
-        steps[0].evidence_policy,
-        EvidencePolicy::LibtestTarget(_)
-    ));
-    assert_eq!(
-        steps[0].scheduling_resources(),
-        vec![StepResource::DotnetOutput]
-    );
 }

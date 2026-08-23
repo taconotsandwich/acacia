@@ -87,6 +87,20 @@ fn inventory_rejects_missing_required_features() {
         .any(|error| error.contains("requires features")));
 }
 
+#[test]
+fn handwritten_catalog_validation_skips_generated_breadth_steps() {
+    let inventory = fixture_inventory(vec![fixture_test("gated_test", false)]);
+    let mut step = libtest_fixture_step(
+        vec!["test", "-p", "fixture", "--test", "gated_test"],
+        "gated_test",
+        false,
+    );
+    step.id = crate::verify::StepId::new("breadth.e9.fixture");
+
+    assert!(!validate_catalog(&inventory, &[step.clone()]).is_empty());
+    assert!(validate_handwritten_catalog(&inventory, &[step]).is_empty());
+}
+
 fn source_gated_live_step(
     id: &'static str,
     package: &'static str,

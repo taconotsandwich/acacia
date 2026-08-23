@@ -4,8 +4,13 @@ mod breadth_registry;
 pub(crate) const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
 
 pub(crate) fn breadth_steps() -> Vec<Step> {
+    validate_breadth_registry()
+        .expect("Cargo workspace metadata could not be read to generate breadth steps");
     let mut steps = vec![build_import_worker_fixture_step()];
-    steps.extend(breadth_registry::steps().expect("checked-in breadth registry must be valid"));
+    steps.extend(
+        breadth_registry::steps()
+            .expect("validated generated breadth steps must remain cached"),
+    );
     steps
 }
 
