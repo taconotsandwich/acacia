@@ -23,8 +23,8 @@ use glam::Vec2;
 ///
 /// Texture handles target the [`acacia_image::Texture`] asset type so this
 /// crate stays on the asset side of the dependency graph (no GPU/runtime
-/// dep in the foundation slice). The GBuffer pass dereferences the handles
-/// in a later slice once the texture upload path lands.
+/// dependency). The GBuffer pass dereferences the handles through the
+/// texture upload path.
 ///
 /// `Serialize`/`Deserialize` are intentionally omitted: [`Handle`] is not
 /// serde-able. The TOML loader slice introduces a parallel

@@ -77,7 +77,7 @@ pub struct TerrainData {
     /// [`heightmap_resolution`]: TerrainData::heightmap_resolution
     pub splatmap_resolution: u32,
     /// Up to 16 material layers blended via the splatmaps. Validated by
-    /// the loader (later slice).
+    /// the loader.
     pub layers: Vec<TerrainLayer>,
     /// Wire format used for the heightmap blob.
     pub heightmap_format: HeightmapFormat,

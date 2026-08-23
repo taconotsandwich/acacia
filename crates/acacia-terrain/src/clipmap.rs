@@ -10,7 +10,7 @@
 //! This slice (4) lands the CPU-side math:
 //!
 //! - [`ClipmapRingInstance`]: per-ring transform + heightmap UV slot,
-//!   uploaded to the GPU as instance data once the render pass lands.
+//!   uploaded to the GPU as instance data by the render pass.
 //! - [`ClipmapState`]: a snapshot of every ring for a given camera and
 //!   configuration. The render system reads this every frame.
 //! - [`compute_clipmap_state`]: pure function `(camera_xz, levels,

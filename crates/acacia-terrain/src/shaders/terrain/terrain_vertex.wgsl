@@ -61,10 +61,9 @@ struct VertexOutput {
 // Precomputed normal map — per-tile world-space normals encoded in
 // RGB (decoded `(rgb * 2.0 - 1.0)`). One array layer per resident
 // tile slot, indexed by the same `tile_slot_map` as the heightmap.
-// Sampled only when `frame.use_precomputed_normals == 1u`; in the
-// shader-only sub-commit (2a) the render pass binds the heightmap
-// view here as a placeholder, so the precomputed-normals path is
-// not yet usable end-to-end. Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
+// Sampled only when `frame.use_precomputed_normals == 1u`; the render
+// pass binds the dedicated normal texture populated by tile uploads.
+// Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
 @group(2) @binding(9) var terrain_normal_tex: texture_2d_array<f32>;
 
 // `TileLookup` / `lookup_tile` are defined in `terrain_common.wgsl`

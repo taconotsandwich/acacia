@@ -65,7 +65,7 @@ impl Default for TerrainStreamingSource {
 }
 
 /// Root component placed on the terrain's parent entity. Tile children
-/// are spawned dynamically by the streaming system in a later slice.
+/// are spawned dynamically by the streaming system.
 ///
 /// `grid_size` and `tile_world_size` mirror fields from the referenced
 /// [`TerrainData`] asset so streaming/distance code does not have to

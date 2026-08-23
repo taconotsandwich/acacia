@@ -114,8 +114,8 @@ pub enum TileTransition {
     /// Begin an async load. The system follows up by issuing a fresh
     /// [`Handle`] and storing it on the [`TerrainTile`].
     BeginLoading,
-    /// Asset is loaded in CPU memory; advance to `Loaded` (next tick
-    /// the upload system promotes to `Active`).
+    /// Asset is loaded in CPU memory; advance to `Loaded`. A subsequent
+    /// streaming tick promotes the tile to `Active` while it remains in range.
     Promote(TileState),
     /// Camera moved beyond the unload band; drop the handle.
     Unload,
