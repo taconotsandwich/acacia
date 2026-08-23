@@ -457,8 +457,8 @@ dimension = "general"
     assert_eq!(world.alive_count(), 0);
 }
 
-/// Root placement on a 2D-rooted asset is now an explicit error rather than a
-/// silent ignore (a 2D placement override is future work, not a silent miss).
+/// A 3D root placement on a 2D-rooted asset is an explicit error rather than
+/// a silent ignore; `NodeRootPlacement::D2` is the matching 2D override.
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn instantiate_root_transform_on_2d_root_rejected() {
