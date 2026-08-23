@@ -188,8 +188,8 @@ pub fn simulate_emitter<V, S, R>(
     S: FnMut(&mut Rng) -> (V, V),
     R: Fn(V) -> V,
 {
-    // 1. Only CPU-backed, Playing emitters simulate here. The GPU backend is a
-    //    later unit; Paused/Stopped emitters retain their buffers untouched.
+    // 1. Only CPU-backed, Playing emitters simulate here. The render compute path
+    //    advances GPU-backed emitters; Paused/Stopped emitters retain their buffers untouched.
     //    Frustum-culled emitters also skip the step when the effect opts out of
     //    off-screen simulation (`simulate_off_screen = false`): elapsed is
     //    frozen and the buffer is left as-is until the emitter re-enters view.

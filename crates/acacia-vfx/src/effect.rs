@@ -29,8 +29,8 @@
 //!
 //! - The optional `texture` is stored as a bare [`AssetId`]. The concrete
 //!   `Texture` type lives in `acacia-gpu`, which this crate intentionally does
-//!   not depend on (keeping the data layer light); a later unit resolves the id
-//!   into a real texture handle.
+//!   not depend on (keeping the data layer light); the render bridge resolves
+//!   the id through the asset server and uploads the image for particle rendering.
 //! - A `MeshSurface` shape stores its mesh as [`AssetRef<Mesh>`] — `Mesh` is an
 //!   [`Asset`] reachable through the existing `acacia-mesh` dependency, so the
 //!   id can be kept type-safe here.
