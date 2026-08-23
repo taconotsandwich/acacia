@@ -33,14 +33,14 @@ fn register_complete_containment(registry: &mut CapabilityProbeRegistry) -> Resu
     )
 }
 
-fn insufficient_containment_facts() -> CompleteDescendantContainmentFacts {
+fn no_containment_backend_facts() -> CompleteDescendantContainmentFacts {
     CompleteDescendantContainmentFacts::new(
         ProcessContainmentGuarantee::CompleteDescendantTree,
-        Some(ProcessContainmentGuarantee::ProcessGroupOnly),
-        ProcessContainmentBackend::UnixProcessGroup,
+        None,
+        ProcessContainmentBackend::Unsupported,
         COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     )
-    .expect("synthetic insufficient containment facts must be valid")
+    .expect("synthetic no-backend containment facts must be valid")
 }
 
 fn outcome_for(
@@ -109,7 +109,7 @@ fn complete_containment_is_qualified_first_and_all_probes_then_dispatch() {
 }
 
 #[test]
-fn insufficient_containment_blocks_toolchain_dispatch_but_preserves_non_process_probes() {
+fn missing_containment_backend_blocks_toolchain_dispatch_but_preserves_non_process_probes() {
     let requirements = [
         requirement(ScenarioCapability::WebToolchain, "TEST_WEB_TOOLCHAIN"),
         requirement(ScenarioCapability::Gpu, "TEST_GPU"),
@@ -136,7 +136,7 @@ fn insufficient_containment_blocks_toolchain_dispatch_but_preserves_non_process_
                 ScenarioCapability::CompleteDescendantContainment => registry
                     .register_insufficient_guarantee(
                         "insufficient-containment-control",
-                        insufficient_containment_facts(),
+                        no_containment_backend_facts(),
                     ),
                 ScenarioCapability::Gpu
                 | ScenarioCapability::UnixEditorHost
@@ -195,7 +195,7 @@ fn insufficient_containment_blocks_toolchain_dispatch_but_preserves_non_process_
         assert_eq!(probe_id, expected_probe_id);
         assert!(reason.contains("was not dispatched"));
         assert!(reason.contains("insufficient guarantee"));
-        assert!(reason.contains("unix-process-group"));
+        assert!(reason.contains("unsupported"));
     }
 }
 

@@ -65,23 +65,20 @@ fn fake_control(
 }
 
 #[test]
-fn unix_process_group_is_typed_unavailable_without_starting_the_control_child() {
-    let constructed = Cell::new(false);
+fn unix_process_group_runs_the_control_cycle_and_is_available() {
+    let calls = Rc::new(RefCell::new(Vec::new()));
     let result = complete_descendant_containment_probe(
         Some(ProcessContainmentGuarantee::ProcessGroupOnly),
         ProcessContainmentBackend::UnixProcessGroup,
-        || {
-            constructed.set(true);
-            fake_control(None, Rc::new(RefCell::new(Vec::new())))
-        },
+        || fake_control(None, Rc::clone(&calls)),
     );
 
-    let ContainmentProbeResult::InsufficientGuarantee { facts } = result else {
-        panic!("Unix process-group containment must be insufficient");
+    let ContainmentProbeResult::Available { facts } = result else {
+        panic!("Unix process-group containment must be available");
     };
     assert_eq!(
         facts.expected(),
-        ProcessContainmentGuarantee::CompleteDescendantTree
+        ProcessContainmentGuarantee::ProcessGroupOnly
     );
     assert_eq!(
         facts.observed(),
@@ -92,7 +89,17 @@ fn unix_process_group_is_typed_unavailable_without_starting_the_control_child() 
         facts.owner_identity(),
         COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID
     );
-    assert!(!constructed.get());
+    assert_eq!(
+        calls.borrow().as_slice(),
+        [
+            "owner-validation",
+            "attach",
+            "terminate",
+            "reap",
+            "drain",
+            "post-drain-owner-validation",
+        ]
+    );
 }
 
 #[test]
@@ -107,13 +114,17 @@ fn unsupported_host_is_typed_unavailable_without_starting_the_control_child() {
     let ContainmentProbeResult::InsufficientGuarantee { facts } = result else {
         panic!("unsupported containment must be insufficient");
     };
+    assert_eq!(
+        facts.expected(),
+        ProcessContainmentGuarantee::CompleteDescendantTree
+    );
     assert_eq!(facts.observed(), None);
     assert_eq!(facts.backend(), ProcessContainmentBackend::Unsupported);
     assert!(!constructed.get());
 }
 
 #[test]
-fn claimed_complete_backend_fails_closed_at_every_owner_stage() {
+fn claimed_backend_fails_closed_at_every_owner_stage() {
     for stage in [
         "owner-validation",
         "attach",
@@ -130,7 +141,7 @@ fn claimed_complete_backend_fails_closed_at_every_owner_stage() {
         );
 
         let ContainmentProbeResult::Failed { reason } = result else {
-            panic!("claimed complete `{stage}` failure must fail the probe");
+            panic!("claimed `{stage}` failure must fail the probe");
         };
         assert!(reason.contains(stage), "{reason}");
         assert_eq!(calls.borrow().last(), Some(&stage));

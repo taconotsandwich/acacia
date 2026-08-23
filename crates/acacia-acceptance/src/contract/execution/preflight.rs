@@ -76,9 +76,9 @@ impl CapabilityProbeRegistry {
     ) -> Result<(), String> {
         let probe_id = validated_probe_id(probe_id)?;
         facts.validate()?;
-        if facts.is_complete() {
+        if facts.observed().is_some() {
             return Err(
-                "insufficient-guarantee probe result reports a complete descendant tree".to_owned(),
+                "insufficient-guarantee probe result reports a containment backend".to_owned(),
             );
         }
         self.insert(

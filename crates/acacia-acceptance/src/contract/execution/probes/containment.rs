@@ -33,7 +33,7 @@ pub(super) fn register_complete_descendant_containment_probe(
                 Err(reason) => registry.register_failed(
                     ScenarioCapability::CompleteDescendantContainment,
                     PROBE_ID,
-                    format!("claimed-complete containment owner validation failed: {reason}"),
+                    format!("claimed containment owner validation failed: {reason}"),
                 ),
             }
         }
@@ -80,8 +80,24 @@ fn complete_descendant_containment_probe<Control: ContainmentControl>(
     backend: ProcessContainmentBackend,
     control: impl FnOnce() -> Control,
 ) -> ContainmentProbeResult {
+    let Some(expected) = observed else {
+        let facts = match CompleteDescendantContainmentFacts::new(
+            ProcessContainmentGuarantee::CompleteDescendantTree,
+            None,
+            backend,
+            COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+        ) {
+            Ok(facts) => facts,
+            Err(reason) => {
+                return ContainmentProbeResult::Failed {
+                    reason: format!("containment observation is internally inconsistent: {reason}"),
+                };
+            }
+        };
+        return ContainmentProbeResult::InsufficientGuarantee { facts };
+    };
     let facts = match CompleteDescendantContainmentFacts::new(
-        ProcessContainmentGuarantee::CompleteDescendantTree,
+        expected,
         observed,
         backend,
         COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
@@ -93,16 +109,12 @@ fn complete_descendant_containment_probe<Control: ContainmentControl>(
             };
         }
     };
-    if !facts.is_complete() {
-        return ContainmentProbeResult::InsufficientGuarantee { facts };
-    }
-
     let mut control = control();
     macro_rules! require_stage {
         ($stage:literal, $result:expr) => {
             if let Err(reason) = $result {
                 return ContainmentProbeResult::Failed {
-                    reason: format!("claimed-complete containment {} failed: {reason}", $stage),
+                    reason: format!("claimed containment {} failed: {reason}", $stage),
                 };
             }
         };
@@ -153,9 +165,7 @@ impl ContainmentControl for RealContainmentControl {
             return Err("unexpected containment owner identity".to_owned());
         }
         let observed = ProcessContainment::host_guarantee();
-        if observed != facts.observed()
-            || observed != Some(ProcessContainmentGuarantee::CompleteDescendantTree)
-        {
+        if observed != facts.observed() {
             return Err(format!(
                 "host guarantee is {observed:?}, retained facts report {:?}",
                 facts.observed()

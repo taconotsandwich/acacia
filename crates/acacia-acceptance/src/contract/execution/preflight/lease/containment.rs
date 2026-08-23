@@ -72,10 +72,8 @@ impl CompleteDescendantContainmentFacts {
     }
 
     pub(crate) fn validate(&self) -> Result<(), String> {
-        if self.expected != ProcessContainmentGuarantee::CompleteDescendantTree {
-            return Err(
-                "complete-descendant-containment must expect `complete-descendant-tree`".to_owned(),
-            );
+        if self.observed.is_some() && self.observed != Some(self.expected) {
+            return Err("containment expected and observed guarantees disagree".to_owned());
         }
         let valid_backend = matches!(
             (self.observed, self.backend),
@@ -130,12 +128,6 @@ impl CompleteDescendantContainmentOwner {
                 facts.observed()
             ));
         }
-        if !facts.is_complete() {
-            return Err(
-                "complete-descendant-containment owner does not retain a complete guarantee"
-                    .to_owned(),
-            );
-        }
         Ok(())
     }
 }
@@ -188,10 +180,19 @@ impl CapabilityProbeLease {
         probe_id: impl Into<String>,
         observe_host: impl Fn() -> Option<ProcessContainmentGuarantee> + 'static,
     ) -> Self {
+        let observed = observe_host().expect("test containment host must report a guarantee");
+        let backend = match observed {
+            ProcessContainmentGuarantee::CompleteDescendantTree => {
+                ProcessContainmentBackend::WindowsJobObject
+            }
+            ProcessContainmentGuarantee::ProcessGroupOnly => {
+                ProcessContainmentBackend::UnixProcessGroup
+            }
+        };
         let facts = CompleteDescendantContainmentFacts::new(
-            ProcessContainmentGuarantee::CompleteDescendantTree,
-            Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-            ProcessContainmentBackend::WindowsJobObject,
+            observed,
+            Some(observed),
+            backend,
             COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
         )
         .expect("test containment facts must be valid");

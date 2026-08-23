@@ -42,8 +42,8 @@ fn android_wire_facts_reject_a_different_rust_target() {
 fn insufficient_facts() -> CompleteDescendantContainmentFacts {
     CompleteDescendantContainmentFacts::new(
         ProcessContainmentGuarantee::CompleteDescendantTree,
-        Some(ProcessContainmentGuarantee::ProcessGroupOnly),
-        ProcessContainmentBackend::UnixProcessGroup,
+        None,
+        ProcessContainmentBackend::Unsupported,
         COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     )
     .unwrap()
@@ -51,13 +51,21 @@ fn insufficient_facts() -> CompleteDescendantContainmentFacts {
 
 #[test]
 fn containment_facts_round_trip_with_typed_expected_observed_backend_and_owner() {
-    let facts = CapabilityProbeFacts::CompleteDescendantContainment(insufficient_facts());
+    let facts = CapabilityProbeFacts::CompleteDescendantContainment(
+        CompleteDescendantContainmentFacts::new(
+            ProcessContainmentGuarantee::ProcessGroupOnly,
+            Some(ProcessContainmentGuarantee::ProcessGroupOnly),
+            ProcessContainmentBackend::UnixProcessGroup,
+            COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+        )
+        .unwrap(),
+    );
     let wire = WireCapabilityFacts::from_facts(&facts).unwrap();
     wire.validate().unwrap();
 
     let value = serde_json::to_value(&wire).unwrap();
     assert_eq!(value["kind"], "complete-descendant-containment");
-    assert_eq!(value["expected"], "complete-descendant-tree");
+    assert_eq!(value["expected"], "process-group-only");
     assert_eq!(value["observed"], "process-group-only");
     assert_eq!(value["backend"], "unix-process-group");
     assert_eq!(
@@ -80,8 +88,8 @@ fn insufficient_guarantee_reason_round_trips_without_flattening_facts_into_text(
     let value = serde_json::to_value(&wire).unwrap();
     assert_eq!(value["kind"], "insufficient-guarantee");
     assert_eq!(value["expected"], "complete-descendant-tree");
-    assert_eq!(value["observed"], "process-group-only");
-    assert_eq!(value["backend"], "unix-process-group");
+    assert_eq!(value["observed"], serde_json::Value::Null);
+    assert_eq!(value["backend"], "unsupported");
     assert!(value.get("reason").is_none());
     let decoded: WireCapabilityReason = serde_json::from_value(value).unwrap();
     assert_eq!(decoded, wire);

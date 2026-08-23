@@ -357,7 +357,7 @@ fn failed_outcome_has_precedence_over_unavailable_for_one_execution_only() {
 }
 
 #[test]
-fn unavailable_complete_containment_never_invokes_the_selected_execution_closure() {
+fn missing_containment_backend_never_invokes_the_selected_execution_closure() {
     let contained = metadata(
         "capability-containment-unavailable-001",
         [ScenarioAdapter::RuntimePlay],
@@ -369,8 +369,8 @@ fn unavailable_complete_containment_never_invokes_the_selected_execution_closure
             .expect("containment partition must be valid");
     let facts = CompleteDescendantContainmentFacts::new(
         ProcessContainmentGuarantee::CompleteDescendantTree,
-        Some(ProcessContainmentGuarantee::ProcessGroupOnly),
-        ProcessContainmentBackend::UnixProcessGroup,
+        None,
+        ProcessContainmentBackend::Unsupported,
         COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     )
     .unwrap();

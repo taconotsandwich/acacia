@@ -206,7 +206,7 @@ fn validate_preflight_reason(
             if requirement.capability != ScenarioCapability::CompleteDescendantContainment
                 || probe_id.trim().is_empty()
                 || facts.validate().is_err()
-                || facts.is_complete()
+                || facts.observed().is_some()
             {
                 return Err(CapabilityDecisionEvidenceError::EmptyProbeIssue);
             }

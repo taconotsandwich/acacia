@@ -25,7 +25,7 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
     )
     .unwrap();
     let observed = Rc::new(Cell::new(Some(
-        ProcessContainmentGuarantee::CompleteDescendantTree,
+        ProcessContainmentGuarantee::ProcessGroupOnly,
     )));
     let lease_observation = Rc::clone(&observed);
     let lease =
@@ -57,7 +57,7 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     install_planned_workspace(&mut scope);
-    observed.set(Some(ProcessContainmentGuarantee::ProcessGroupOnly));
+    observed.set(Some(ProcessContainmentGuarantee::CompleteDescendantTree));
 
     let report = scope.complete().unwrap();
 

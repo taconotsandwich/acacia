@@ -380,23 +380,58 @@ fn runner_declaration_can_be_rejected_before_capability_collection() {
     );
 }
 
-fn insufficient_containment_facts() -> CompleteDescendantContainmentFacts {
+fn no_containment_backend_facts() -> CompleteDescendantContainmentFacts {
     CompleteDescendantContainmentFacts::new(
         acacia_process_supervisor::ProcessContainmentGuarantee::CompleteDescendantTree,
-        Some(acacia_process_supervisor::ProcessContainmentGuarantee::ProcessGroupOnly),
-        ProcessContainmentBackend::UnixProcessGroup,
+        None,
+        ProcessContainmentBackend::Unsupported,
         COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     )
     .unwrap()
 }
 
 #[test]
-fn containment_insufficient_guarantee_is_typed_unavailable() {
+fn unix_process_group_yields_an_available_lease_that_revalidates() {
+    let observed = Rc::new(Cell::new(Some(
+        acacia_process_supervisor::ProcessContainmentGuarantee::ProcessGroupOnly,
+    )));
+    let lease_observation = Rc::clone(&observed);
+    let lease = CapabilityProbeLease::complete_descendant_containment_for_test(
+        "complete-descendant-containment",
+        move || lease_observation.get(),
+    );
+
+    assert!(lease.validate_complete_descendant_containment().is_ok());
+    let CapabilityProbeFacts::CompleteDescendantContainment(facts) = lease.facts() else {
+        panic!("containment lease must retain typed facts");
+    };
+    assert_eq!(
+        facts.expected(),
+        acacia_process_supervisor::ProcessContainmentGuarantee::ProcessGroupOnly
+    );
+    assert_eq!(
+        facts.observed(),
+        Some(acacia_process_supervisor::ProcessContainmentGuarantee::ProcessGroupOnly)
+    );
+    assert_eq!(facts.backend(), ProcessContainmentBackend::UnixProcessGroup);
+
+    let mut probes = CapabilityProbeRegistry::default();
+    probes.register_available(lease).unwrap();
     let requirement = requirement(
         ScenarioCapability::CompleteDescendantContainment,
         COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
     );
-    let facts = insufficient_containment_facts();
+    let summary = preflight_runner_capability_values(&[requirement], &probes, |_| Some("1".into()));
+    assert_eq!(summary.status(), CapabilityPreflightStatus::Available);
+}
+
+#[test]
+fn no_containment_backend_is_typed_unavailable() {
+    let requirement = requirement(
+        ScenarioCapability::CompleteDescendantContainment,
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
+    );
+    let facts = no_containment_backend_facts();
     let mut probes = CapabilityProbeRegistry::default();
     probes
         .register_insufficient_guarantee("complete-descendant-containment", facts.clone())
@@ -440,7 +475,7 @@ fn declared_containment_with_missing_probe_is_failed_not_available_or_skipped() 
 }
 
 #[test]
-fn malformed_containment_declaration_fails_before_an_insufficient_probe_can_count() {
+fn malformed_containment_declaration_fails_before_a_no_backend_probe_can_count() {
     let requirement = requirement(
         ScenarioCapability::CompleteDescendantContainment,
         COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
@@ -449,7 +484,7 @@ fn malformed_containment_declaration_fails_before_an_insufficient_probe_can_coun
     probes
         .register_insufficient_guarantee(
             "complete-descendant-containment",
-            insufficient_containment_facts(),
+            no_containment_backend_facts(),
         )
         .unwrap();
     let summary =

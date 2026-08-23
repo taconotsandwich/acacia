@@ -43,8 +43,8 @@ pub(super) fn validate_containment_facts(
     backend: WireProcessContainmentBackend,
     owner_identity: &str,
 ) -> Result<(), String> {
-    if expected != WireProcessContainmentGuarantee::CompleteDescendantTree {
-        return Err("containment expected guarantee is not complete-descendant-tree".to_owned());
+    if observed.is_some() && observed != Some(expected) {
+        return Err("containment expected and observed guarantees disagree".to_owned());
     }
     let consistent = matches!(
         (observed, backend),

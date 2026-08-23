@@ -334,13 +334,13 @@ fn platform_case_metadata_matches_the_closed_feature_identity() {
 }
 
 #[test]
-fn typed_unavailable_containment_cannot_reach_platform_scenario_spawn() {
+fn missing_containment_backend_cannot_reach_platform_scenario_spawn() {
     let case = PlatformBuildCase::AndroidRelease;
     let requirement = runner_capability(case.capability());
     let containment_facts = crate::CompleteDescendantContainmentFacts::new(
         crate::ProcessContainmentGuarantee::CompleteDescendantTree,
-        Some(crate::ProcessContainmentGuarantee::ProcessGroupOnly),
-        crate::ProcessContainmentBackend::UnixProcessGroup,
+        None,
+        crate::ProcessContainmentBackend::Unsupported,
         crate::COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     )
     .unwrap();

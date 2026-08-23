@@ -409,8 +409,8 @@ impl WireCapabilityReason {
             } => {
                 require_text(probe_id, "capability probe ID")?;
                 validate_containment_facts(*expected, *observed, *backend, owner_identity)?;
-                if *observed == Some(WireProcessContainmentGuarantee::CompleteDescendantTree) {
-                    return Err("insufficient guarantee reports complete containment".to_owned());
+                if observed.is_some() {
+                    return Err("insufficient guarantee reports a containment backend".to_owned());
                 }
             }
             Self::ProbeResultMissing => {}
