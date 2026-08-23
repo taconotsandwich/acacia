@@ -15,17 +15,16 @@ use crate::{
 };
 
 use super::{
-    bindings::{
-        action_binding_records, step_binding_records, ActionBindingRecord, StepBindingRecord,
-    },
-    catalog::live_catalog,
+    bindings::{action_binding_records, formal_evidence_id, ActionBindingRecord},
+    catalog::live_catalog_at_root,
 };
 
 pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
+    let root = crate::workspace_root()?;
+    let steps = all_steps();
     build_projection(
-        &live_catalog()?,
-        &all_steps(),
-        step_binding_records()?,
+        &live_catalog_at_root(&root, &steps)?,
+        &steps,
         action_binding_records()?,
     )
 }
@@ -33,13 +32,12 @@ pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
 pub(crate) fn build_projection(
     catalog: &ValidationCatalog,
     steps: &[Step],
-    step_records: Vec<StepBindingRecord>,
     action_records: Vec<ActionBindingRecord>,
 ) -> Result<CatalogProjection, String> {
     catalog
         .validate()
         .map_err(|error| format!("live formal catalog is invalid: {error}"))?;
-    let step_bindings = exact_step_bindings(catalog, steps, step_records)?;
+    let step_bindings = exact_step_bindings(catalog, steps)?;
     let action_bindings = exact_action_bindings(action_records)?;
     CatalogProjection::build(catalog, step_bindings, action_bindings)
         .map_err(|error| format!("build live formal projection: {error}"))
@@ -60,23 +58,9 @@ pub(crate) fn projection_fingerprint_for_step(
 fn exact_step_bindings(
     catalog: &ValidationCatalog,
     steps: &[Step],
-    records: Vec<StepBindingRecord>,
 ) -> Result<Vec<VerifierStepBinding>, String> {
-    let mut record_by_step = records
-        .into_iter()
-        .map(|record| (record.step_id, record))
-        .collect::<BTreeMap<_, _>>();
     let mut live_ids = BTreeSet::new();
-    let mut bindings = Vec::new();
-    let mut registry_issues = Vec::new();
-    let evidence_environments = catalog
-        .requirements
-        .iter()
-        .flat_map(|requirement| &requirement.evidence)
-        .map(|evidence| (&evidence.id, evidence.environment.as_str()))
-        .collect::<BTreeMap<_, _>>();
-
-    for (index, step) in steps.iter().enumerate() {
+    for step in steps {
         if !live_ids.insert(step.id.as_str()) {
             return Err(format!(
                 "duplicate live verifier step ID `{}`",
@@ -89,46 +73,43 @@ fn exact_step_bindings(
                 step.id.as_str()
             ));
         }
+    }
+
+    let mut bindings = Vec::new();
+    let mut catalog_issues = Vec::new();
+    let evidence_environments = catalog
+        .requirements
+        .iter()
+        .flat_map(|requirement| &requirement.evidence)
+        .map(|evidence| (&evidence.id, evidence.environment.as_str()))
+        .collect::<BTreeMap<_, _>>();
+
+    for (index, step) in steps.iter().enumerate() {
         if !is_test_bearing(&step.evidence_policy) {
             continue;
         }
-        let Some(record) = record_by_step.remove(step.id.as_str()) else {
-            registry_issues.push(format!(
-                "test-bearing verifier step `{}` has no exact formal binding",
-                step.id.as_str()
-            ));
-            continue;
-        };
-        let expected_evidence_id = format!("formal.{}", step.id.as_str());
-        if record.evidence_id.as_str() != expected_evidence_id {
-            registry_issues.push(format!(
-                "test-bearing verifier step `{}` must bind exact evidence `{expected_evidence_id}`, found `{}`",
-                step.id.as_str(),
-                record.evidence_id
-            ));
-            continue;
-        }
-        let Some(evidence_environment) = evidence_environments.get(&record.evidence_id) else {
-            registry_issues.push(format!(
+        let evidence_id = formal_evidence_id(step.id.as_str())?;
+        let Some(evidence_environment) = evidence_environments.get(&evidence_id) else {
+            catalog_issues.push(format!(
                 "test-bearing verifier step `{}` references unknown evidence `{}`",
                 step.id.as_str(),
-                record.evidence_id
+                evidence_id
             ));
             continue;
         };
         if *evidence_environment != step.required_environment() {
-            registry_issues.push(format!(
+            catalog_issues.push(format!(
                 "test-bearing verifier step `{}` requires environment `{}`, but evidence `{}` declares `{evidence_environment}`",
                 step.id.as_str(),
                 step.required_environment(),
-                record.evidence_id
+                evidence_id
             ));
             continue;
         }
         bindings.push(VerifierStepBinding {
             step_id: step.id.as_str().to_owned(),
             command: verifier_command(step),
-            evidence_ids: vec![record.evidence_id],
+            evidence_ids: vec![evidence_id],
             inputs: {
                 let mut inputs = vec![
                     projection_input(
@@ -147,13 +128,10 @@ fn exact_step_bindings(
             },
         });
     }
-    registry_issues.extend(record_by_step.keys().map(|stale| {
-        format!("formal verifier binding `{stale}` does not name a live test-bearing step")
-    }));
-    if !registry_issues.is_empty() {
+    if !catalog_issues.is_empty() {
         return Err(format!(
-            "formal verifier registry differs from the live catalog:\n- {}",
-            registry_issues.join("\n- ")
+            "formal catalog differs from the live verifier steps:\n- {}",
+            catalog_issues.join("\n- ")
         ));
     }
     let mut executions = BTreeMap::<(VerifierCommand, Vec<ProjectionInput>), Vec<String>>::new();

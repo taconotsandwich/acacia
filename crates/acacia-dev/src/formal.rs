@@ -24,11 +24,10 @@ pub(crate) use artifacts::{
 };
 #[cfg(test)]
 pub(crate) use bindings::{
-    action_binding_records, parse_action_bindings, parse_catalog_evidence, parse_step_bindings,
-    step_binding_records,
+    action_binding_records, catalog_evidence_records, parse_action_bindings,
 };
 #[cfg(test)]
-pub(crate) use catalog::live_catalog;
+pub(crate) use catalog::{declared_domain_ids, live_catalog};
 #[cfg(test)]
 pub(crate) use inventory::{exact_cargo_package, live_completeness_inventory};
 #[cfg(test)]

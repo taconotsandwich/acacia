@@ -2,8 +2,10 @@ use std::collections::BTreeSet;
 
 use acacia_validation::{ActionBinding, ActionDisposition, EvidenceDefinitionId};
 
-const CATALOG_EVIDENCE: &str = include_str!("registry/catalog_evidence.tsv");
-const STEP_BINDINGS: &str = include_str!("registry/step_bindings.tsv");
+use crate::verify::Step;
+
+use super::projection::is_test_bearing;
+
 const ACTION_BINDINGS: &str = include_str!("registry/action_bindings.tsv");
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -13,68 +15,48 @@ pub(crate) struct CatalogEvidenceRecord {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct StepBindingRecord {
-    pub(crate) step_id: &'static str,
-    pub(crate) evidence_id: EvidenceDefinitionId,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ActionBindingRecord {
     pub(crate) category: &'static str,
     pub(crate) action: &'static str,
     pub(crate) binding: ActionBinding,
 }
 
-pub(crate) fn catalog_evidence_records() -> Result<Vec<CatalogEvidenceRecord>, String> {
-    parse_catalog_evidence(CATALOG_EVIDENCE)
+/// One catalog evidence definition per test-bearing verifier step, in
+/// `all_steps()` order: the evidence ID is `formal.<step id>` and the
+/// environment is the step's required environment. Derived from the live
+/// steps, so the catalog cannot drift from the verifier.
+pub(crate) fn catalog_evidence_records(
+    steps: &[Step],
+) -> Result<Vec<CatalogEvidenceRecord>, String> {
+    let mut live_ids = BTreeSet::new();
+    let mut records = Vec::new();
+    for step in steps {
+        let step_id = step.id.as_str();
+        if !live_ids.insert(step_id) {
+            return Err(format!("duplicate live verifier step ID `{step_id}`"));
+        }
+        if !is_test_bearing(&step.evidence_policy) {
+            continue;
+        }
+        records.push(CatalogEvidenceRecord {
+            id: formal_evidence_id(step_id)?,
+            environment: step.required_environment(),
+        });
+    }
+    if records.is_empty() {
+        return Err("live verifier catalog has no test-bearing steps".to_owned());
+    }
+    Ok(records)
 }
 
-pub(crate) fn step_binding_records() -> Result<Vec<StepBindingRecord>, String> {
-    parse_step_bindings(STEP_BINDINGS)
+/// The exact formal evidence ID a test-bearing verifier step binds.
+pub(super) fn formal_evidence_id(step_id: &str) -> Result<EvidenceDefinitionId, String> {
+    EvidenceDefinitionId::parse(format!("formal.{step_id}"))
+        .map_err(|error| format!("derive formal evidence ID for step `{step_id}`: {error}"))
 }
 
 pub(crate) fn action_binding_records() -> Result<Vec<ActionBindingRecord>, String> {
     parse_action_bindings(ACTION_BINDINGS)
-}
-
-pub(crate) fn parse_catalog_evidence(
-    source: &'static str,
-) -> Result<Vec<CatalogEvidenceRecord>, String> {
-    let mut ids = BTreeSet::new();
-    let mut records = Vec::new();
-    for (index, line) in nonempty_lines(source).enumerate() {
-        let fields = line.split('\t').collect::<Vec<_>>();
-        let [id, domain, environment] = fields.as_slice() else {
-            return Err(format!(
-                "catalog evidence row {} must have three tab-separated fields",
-                index + 1
-            ));
-        };
-        validate_label("catalog evidence domain", domain)?;
-        validate_label("catalog evidence environment", environment)?;
-        let derived_domain = formal_evidence_domain(id).map_err(|error| {
-            format!(
-                "invalid catalog evidence domain identity on row {}: {error}",
-                index + 1
-            )
-        })?;
-        if *domain != derived_domain {
-            return Err(format!(
-                "catalog evidence `{id}` declares domain `{domain}`, but its ID derives exact domain `{derived_domain}`"
-            ));
-        }
-        let id = EvidenceDefinitionId::parse(*id).map_err(|error| {
-            format!("invalid catalog evidence ID on row {}: {error}", index + 1)
-        })?;
-        if !ids.insert(id.clone()) {
-            return Err(format!("duplicate catalog evidence definition `{id}`"));
-        }
-        records.push(CatalogEvidenceRecord { id, environment });
-    }
-    if records.is_empty() {
-        return Err("catalog evidence registry is empty".to_owned());
-    }
-    Ok(records)
 }
 
 pub(super) fn formal_evidence_domain(id: &str) -> Result<&str, String> {
@@ -85,36 +67,6 @@ pub(super) fn formal_evidence_domain(id: &str) -> Result<&str, String> {
             "catalog evidence ID `{id}` must have exact `formal.<domain>.<identity>` form"
         )),
     }
-}
-
-pub(crate) fn parse_step_bindings(source: &'static str) -> Result<Vec<StepBindingRecord>, String> {
-    let mut steps = BTreeSet::new();
-    let mut records = Vec::new();
-    for (index, line) in nonempty_lines(source).enumerate() {
-        let fields = line.split('\t').collect::<Vec<_>>();
-        let [step_id, evidence_id] = fields.as_slice() else {
-            return Err(format!(
-                "step binding row {} must have two tab-separated fields",
-                index + 1
-            ));
-        };
-        validate_binding_id("verifier step", step_id)?;
-        if !steps.insert(*step_id) {
-            return Err(format!(
-                "duplicate formal verifier step binding `{step_id}`"
-            ));
-        }
-        let evidence_id = EvidenceDefinitionId::parse(*evidence_id)
-            .map_err(|error| format!("invalid step evidence ID on row {}: {error}", index + 1))?;
-        records.push(StepBindingRecord {
-            step_id,
-            evidence_id,
-        });
-    }
-    if records.is_empty() {
-        return Err("formal verifier step registry is empty".to_owned());
-    }
-    Ok(records)
 }
 
 pub(crate) fn parse_action_bindings(

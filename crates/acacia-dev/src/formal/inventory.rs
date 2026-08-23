@@ -7,9 +7,7 @@ use acacia_validation::{
 use crate::verify::{all_steps, CargoInventory, InventoryKind, InventoryTarget, Step};
 
 use super::{
-    bindings::{action_binding_records, step_binding_records},
-    catalog::live_catalog_at_root,
-    projection::build_projection,
+    bindings::action_binding_records, catalog::live_catalog_at_root, projection::build_projection,
 };
 
 #[path = "inventory/coverage.rs"]
@@ -34,17 +32,12 @@ pub(super) fn live_completeness_inventory_at_root(
     root: &std::path::Path,
 ) -> Result<CompletenessInventory, String> {
     let inventory = CargoInventory::workspace(root)?;
-    let catalog = live_catalog_at_root(root)?;
+    let steps = all_steps();
+    let catalog = live_catalog_at_root(root, &steps)?;
     let catalog_digest = catalog
         .digest()
         .map_err(|error| format!("digest live formal catalog: {error}"))?;
-    let steps = all_steps();
-    let projection = build_projection(
-        &catalog,
-        &steps,
-        step_binding_records()?,
-        action_binding_records()?,
-    )?;
+    let projection = build_projection(&catalog, &steps, action_binding_records()?)?;
     build_inventory(&inventory, &projection, &catalog_digest, &steps)
 }
 

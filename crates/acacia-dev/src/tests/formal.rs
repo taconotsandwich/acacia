@@ -1,10 +1,23 @@
 #[test]
 fn live_formal_projection_maps_every_and_only_test_bearing_step() {
     let steps = all_steps();
-    let projection = formal::live_projection().unwrap();
-    let test_bearing = steps
+    let test_bearing_steps = steps
         .iter()
         .filter(|step| formal::is_test_bearing(&step.evidence_policy))
+        .collect::<Vec<_>>();
+    let catalog_records = formal::catalog_evidence_records(&steps).unwrap();
+    assert_eq!(catalog_records.len(), test_bearing_steps.len());
+    for (step, evidence) in test_bearing_steps.iter().zip(&catalog_records) {
+        assert_eq!(
+            evidence.id.as_str(),
+            format!("formal.{}", step.id.as_str())
+        );
+        assert_eq!(evidence.environment, step.required_environment());
+    }
+
+    let projection = formal::live_projection().unwrap();
+    let test_bearing = test_bearing_steps
+        .iter()
         .map(|step| step.id.as_str())
         .collect::<std::collections::BTreeSet<_>>();
     let projected = projection
@@ -13,10 +26,21 @@ fn live_formal_projection_maps_every_and_only_test_bearing_step() {
         .map(|step| step.step_id.as_str())
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(projected, test_bearing);
-    assert_eq!(
-        projected.len(),
-        formal::step_binding_records().unwrap().len()
-    );
+    assert_eq!(projected.len(), catalog_records.len());
+
+    let catalog = formal::live_catalog().unwrap();
+    let catalog_domains = catalog
+        .requirements
+        .iter()
+        .map(|requirement| {
+            requirement
+                .id
+                .as_str()
+                .strip_prefix("testing.verifier.")
+                .unwrap()
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(catalog_domains, formal::declared_domain_ids());
 }
 
 #[test]
@@ -71,65 +95,6 @@ fn live_test_bearing_steps_require_fresh_execution_and_reject_cache_reuse() {
 }
 
 #[test]
-fn formal_step_registry_rejects_unknown_duplicate_and_substituted_bindings() {
-    let duplicate = formal::parse_step_bindings(
-        "fast.dev-tests\tformal.fast.dev-tests\n\
-         fast.dev-tests\tformal.fast.editor-tests\n",
-    )
-    .unwrap_err();
-    assert!(duplicate.contains("duplicate formal verifier step binding"));
-
-    let malformed = formal::parse_step_bindings("invented\tformal.fast.dev-tests\n").unwrap_err();
-    assert!(malformed.contains("invalid formal verifier step ID"));
-
-    let mut substituted = formal::step_binding_records().unwrap();
-    let binding = substituted
-        .iter_mut()
-        .find(|binding| binding.step_id == "fast.dev-tests")
-        .unwrap();
-    binding.evidence_id =
-        acacia_validation::EvidenceDefinitionId::parse("formal.fast.editor-tests").unwrap();
-    let error = formal::build_projection(
-        &formal::live_catalog().unwrap(),
-        &all_steps(),
-        substituted,
-        formal::action_binding_records().unwrap(),
-    )
-    .unwrap_err();
-    assert!(
-        error.contains(
-            "must bind exact evidence `formal.fast.dev-tests`, found `formal.fast.editor-tests`"
-        ),
-        "{error}"
-    );
-}
-
-#[test]
-fn formal_step_registry_rejects_pairwise_evidence_substitution() {
-    let mut records = formal::step_binding_records().unwrap();
-    let first = records
-        .iter()
-        .position(|record| record.step_id == "fast.dev-tests")
-        .unwrap();
-    let second = records
-        .iter()
-        .position(|record| record.step_id == "fast.editor-tests")
-        .unwrap();
-    let first_evidence = records[first].evidence_id.clone();
-    records[first].evidence_id = records[second].evidence_id.clone();
-    records[second].evidence_id = first_evidence;
-
-    let error = formal::build_projection(
-        &formal::live_catalog().unwrap(),
-        &all_steps(),
-        records,
-        formal::action_binding_records().unwrap(),
-    )
-    .unwrap_err();
-    assert!(error.contains("must bind exact evidence `formal.fast.dev-tests`"));
-}
-
-#[test]
 fn formal_projection_rejects_step_policy_configuration_errors() {
     let mut steps = all_steps();
     let step = steps
@@ -144,7 +109,6 @@ fn formal_projection_rejects_step_policy_configuration_errors() {
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
         &steps,
-        formal::step_binding_records().unwrap(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap_err();
@@ -168,65 +132,12 @@ fn formal_projection_rejects_catalog_environment_relabeling() {
     let error = formal::build_projection(
         &catalog,
         &all_steps(),
-        formal::step_binding_records().unwrap(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap_err();
     assert!(
         error.contains(
             "step `fast.dev-tests` requires environment `unix-desktop`, but evidence `formal.fast.dev-tests` declares `macos`"
-        ),
-        "{error}"
-    );
-}
-
-#[test]
-fn formal_catalog_registry_rejects_duplicate_evidence_definitions() {
-    let error = formal::parse_catalog_evidence(
-        "formal.fast.dev-tests\tfast\theadless\n\
-         formal.fast.dev-tests\tfast\theadless\n",
-    )
-    .unwrap_err();
-    assert!(error.contains("duplicate catalog evidence definition"));
-}
-
-#[test]
-fn formal_catalog_rejects_cross_domain_evidence_id_swaps() {
-    let error = formal::parse_catalog_evidence(
-        "formal.gpu.runtime-offscreen-render\tfast\theadless\n\
-         formal.fast.dev-tests\tgpu\theadless\n",
-    )
-    .unwrap_err();
-    assert!(
-        error.contains(
-            "catalog evidence `formal.gpu.runtime-offscreen-render` declares domain `fast`, but its ID derives exact domain `gpu`"
-        ),
-        "{error}"
-    );
-}
-
-#[test]
-fn formal_catalog_rejects_cross_domain_id_and_environment_pair_swaps() {
-    let error = formal::parse_catalog_evidence(
-        "formal.mac.editor-build-streaming\tfast\tmacos\n\
-         formal.fast.dev-tests\tmac\theadless\n",
-    )
-    .unwrap_err();
-    assert!(
-        error.contains(
-            "catalog evidence `formal.mac.editor-build-streaming` declares domain `fast`, but its ID derives exact domain `mac`"
-        ),
-        "{error}"
-    );
-}
-
-#[test]
-fn formal_catalog_rejects_domain_only_relabeling() {
-    let error =
-        formal::parse_catalog_evidence("formal.fast.dev-tests\tgpu\theadless\n").unwrap_err();
-    assert!(
-        error.contains(
-            "catalog evidence `formal.fast.dev-tests` declares domain `gpu`, but its ID derives exact domain `fast`"
         ),
         "{error}"
     );
@@ -250,7 +161,6 @@ fn formal_action_registry_rejects_pairwise_stable_id_substitution() {
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
         &all_steps(),
-        formal::step_binding_records().unwrap(),
         actions,
     )
     .unwrap_err();
@@ -267,7 +177,6 @@ fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_iden
     let baseline = formal::build_projection(
         &catalog,
         &steps,
-        formal::step_binding_records().unwrap(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap();
@@ -284,7 +193,6 @@ fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_iden
     let oracle_projection = formal::build_projection(
         &changed_oracle,
         &steps,
-        formal::step_binding_records().unwrap(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap();
@@ -308,7 +216,6 @@ fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_iden
     let policy_projection = formal::build_projection(
         &catalog,
         &changed_steps,
-        formal::step_binding_records().unwrap(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap();
@@ -332,7 +239,6 @@ fn formal_oracle_mutation_changes_runner_cache_salt() {
     let baseline_projection = formal::build_projection(
         &catalog,
         &steps,
-        formal::step_binding_records().expect("formal step bindings"),
         formal::action_binding_records().expect("formal action bindings"),
     )
     .expect("baseline formal projection");
@@ -352,7 +258,6 @@ fn formal_oracle_mutation_changes_runner_cache_salt() {
     let changed_projection = formal::build_projection(
         &catalog,
         &steps,
-        formal::step_binding_records().expect("formal step bindings"),
         formal::action_binding_records().expect("formal action bindings"),
     )
     .expect("changed formal projection");
@@ -406,7 +311,6 @@ fn formal_projection_rejects_synthetic_duplicate_live_executions() {
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
         &steps,
-        formal::step_binding_records().unwrap(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap_err();

@@ -11,6 +11,8 @@ use acacia_validation::{
     VerificationBoundary,
 };
 
+use crate::verify::{all_steps, Step};
+
 use super::bindings::{catalog_evidence_records, formal_evidence_domain, CatalogEvidenceRecord};
 
 const CATALOG_REVISION: &str = "acacia-dev-formal-registry-v1";
@@ -97,11 +99,14 @@ const DOMAINS: &[DomainDefinition] = &[
 
 pub(crate) fn live_catalog() -> Result<ValidationCatalog, String> {
     let root = crate::workspace_root()?;
-    live_catalog_at_root(&root)
+    live_catalog_at_root(&root, &all_steps())
 }
 
-pub(super) fn live_catalog_at_root(root: &Path) -> Result<ValidationCatalog, String> {
-    let mut verifier = catalog_from_records(catalog_evidence_records()?)?;
+pub(super) fn live_catalog_at_root(
+    root: &Path,
+    steps: &[Step],
+) -> Result<ValidationCatalog, String> {
+    let mut verifier = catalog_from_records(catalog_evidence_records(steps)?)?;
     let feature_path = root.join("crates/acacia-acceptance/tests/features");
     let snapshot = FeatureCorpusSnapshot::capture(feature_path)
         .map_err(|error| format!("capture reviewed feature corpus for formal catalog: {error}"))?;
@@ -145,6 +150,11 @@ pub(super) fn live_catalog_at_root(root: &Path) -> Result<ValidationCatalog, Str
         .validate()
         .map_err(|error| format!("live release formal catalog is invalid: {error}"))?;
     Ok(verifier)
+}
+
+#[cfg(test)]
+pub(crate) fn declared_domain_ids() -> BTreeSet<&'static str> {
+    DOMAINS.iter().map(|definition| definition.id).collect()
 }
 
 pub(crate) fn catalog_from_records(

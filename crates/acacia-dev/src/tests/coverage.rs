@@ -176,7 +176,6 @@ fn action_binding_parser_rejects_unknown_duplicate_and_substituted_bindings() {
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
         &all_steps(),
-        formal::step_binding_records().unwrap(),
         records,
     )
     .unwrap_err();
