@@ -8,9 +8,9 @@
 //
 // The HiZ occlusion test is enabled by the HAS_HIZ preprocessor define.
 // When enabled, instances that survive frustum culling are tested against
-// the previous frame's HiZ pyramid. This is a single-phase approach with
-// one-frame lag for disocclusion. See GpuCullFeature for details on the
-// planned two-phase approach.
+// the previous frame's HiZ pyramid. The opt-in TwoPhaseCull path provides
+// cs_phase1 and cs_phase2 to recover disocclusions in the same frame.
+// Production dispatch uses the single-phase cs_main entry point.
 
 #import "../common/instance.wgsl"
 #import "hiz_test.wgsl"

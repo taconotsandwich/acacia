@@ -7,9 +7,9 @@
 //! Approach: drive the public CPU surfaces that produce the draw count -- the
 //! `InstanceBuffer` resource (empty), the `IndirectDrawBuffer` resource
 //! (cleared), and the `dispatch_indirect_draws` helper. The render graph's
-//! `gpu_cull` build closure is currently a stub on the GPU path (no shader is
-//! dispatched), so a "real" zero-instance dispatch lives entirely in the
-//! buffer state we can drive on the CPU.
+//! `gpu_cull` build closure dispatches `cs_main`; this test exercises the
+//! zero-instance contract through CPU-visible buffer state without submitting
+//! GPU work.
 //!
 //! This makes the failure-mode visible at the contract level: with zero
 //! instances the indirect path is a no-op and never emits a draw call.
