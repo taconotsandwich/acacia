@@ -33,7 +33,7 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
 
     for id in expected_lint_ids
         .into_iter()
-        .chain(std::iter::once("fast.line-cap"))
+        .chain(["fast.line-cap", "fast.complexity"])
     {
         let step = steps
             .iter()
@@ -51,6 +51,14 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
     assert_eq!(
         line_cap.args,
         vec!["run", "-p", "acacia-dev", "--", "line-cap"]
+    );
+    let complexity = steps
+        .iter()
+        .find(|step| step.id.as_str() == "fast.complexity")
+        .expect("complexity gate");
+    assert_eq!(
+        complexity.args,
+        vec!["run", "-p", "acacia-dev", "--", "complexity"]
     );
 }
 

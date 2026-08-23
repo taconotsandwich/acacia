@@ -30,6 +30,9 @@ inspect *args:
 line-cap:
     @cargo run --quiet -p acacia-dev -- line-cap
 
+complexity:
+    @cargo run --quiet -p acacia-dev -- complexity
+
 
 warnings *args:
     @cargo run --quiet -p acacia-dev -- warnings {{args}}

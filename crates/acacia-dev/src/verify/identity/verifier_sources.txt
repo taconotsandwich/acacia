@@ -276,6 +276,7 @@ crates/acacia-dev/src/actions.rs
 crates/acacia-dev/src/actions/catalog.rs
 crates/acacia-dev/src/actions/catalog/first.rs
 crates/acacia-dev/src/actions/catalog/second.rs
+crates/acacia-dev/src/complexity.rs
 crates/acacia-dev/src/formal.rs
 crates/acacia-dev/src/formal/artifacts.rs
 crates/acacia-dev/src/formal/bindings.rs
@@ -294,6 +295,7 @@ crates/acacia-dev/src/main.rs
 crates/acacia-dev/src/managed_artifacts.rs
 crates/acacia-dev/src/process_helpers.rs
 crates/acacia-dev/src/test_artifacts.rs
+crates/acacia-dev/src/tests/complexity/mod.rs
 crates/acacia-dev/src/ui_session.rs
 crates/acacia-dev/src/verify.rs
 crates/acacia-dev/src/verify/artifact.rs

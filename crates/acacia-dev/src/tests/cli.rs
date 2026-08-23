@@ -336,6 +336,19 @@ fn fast_tier_is_a_baseline_repository_gate() {
         line_cap.kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
+    let complexity = steps
+        .iter()
+        .find(|step| step.name == "source cyclomatic complexity check")
+        .expect("fast verification must enforce the cyclomatic complexity ceiling");
+    assert_eq!(complexity.program, "cargo");
+    assert_eq!(
+        complexity.args,
+        vec!["run", "-p", "acacia-dev", "--", "complexity"]
+    );
+    assert_eq!(
+        complexity.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
     assert!(steps
         .iter()
         .any(|step| step.name == "editor baseline clippy"));

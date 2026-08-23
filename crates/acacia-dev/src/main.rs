@@ -13,6 +13,7 @@ mod acceptance_artifacts;
 mod acceptance_catalog;
 mod actions;
 mod bench;
+mod complexity;
 mod coverage;
 mod deny;
 mod engine_packages;
@@ -89,6 +90,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "bench-list" => bench::list(args),
         "check" => verify::check(args),
         "check-bindgen" => check_bindgen(),
+        "complexity" => complexity::complexity(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "coverage" => coverage::coverage(args),
         "deny" => deny::deny(args),

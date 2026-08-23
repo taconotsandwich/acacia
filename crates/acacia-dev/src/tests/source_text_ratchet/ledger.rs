@@ -14,6 +14,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-cli/src/tests/lib/mod.rs", "tests::default_features_expose_build_and_run_commands"),
     ("crates/acacia-cli/src/tests/lib/mod.rs", "tests::full_feature_exposes_every_optional_command_family"),
     ("crates/acacia-dev-bundle/src/tests/dev_bundle/mod.rs", "dev_bundle::tests::package_artifact_plan_is_split_from_command_runner"),
+    ("crates/acacia-dev/src/tests/complexity/mod.rs", "complexity::tests::workspace_measurement_respects_live_ratchet"),
     ("crates/acacia-editor-host/src/tests/managed_editor/mod.rs", "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root"),
     ("crates/acacia-editor-host/src/tests/viewport/canvas_picking.rs", "viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module"),
     ("crates/acacia-editor-host/src/tests/viewport/drawing/mod.rs", "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split"),
