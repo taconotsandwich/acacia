@@ -175,7 +175,6 @@ impl NodeLoadOperation {
 
     /// Called by the node load tick system to advance state based on
     /// asset loading progress.
-    #[allow(dead_code)]
     pub(crate) fn tick(&self) {
         let current = self.inner.state.load(Ordering::Acquire);
         if current != NodeLoadOpState::Loading as u8 {
@@ -194,7 +193,6 @@ impl NodeLoadOperation {
     }
 
     /// Called by the loaded-node system after successfully activating the node.
-    #[allow(dead_code)]
     pub(crate) fn mark_complete(&self) {
         self.inner
             .state

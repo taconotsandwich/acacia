@@ -83,7 +83,6 @@ impl PassDescriptor {
     }
 
     /// All resources this pass writes to.
-    #[allow(dead_code)]
     pub(crate) fn all_writes(&self) -> impl Iterator<Item = VirtualResourceId> + '_ {
         self.color_outputs
             .iter()

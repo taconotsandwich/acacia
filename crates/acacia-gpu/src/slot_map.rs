@@ -67,7 +67,6 @@ impl<T> SlotMap<T> {
         })
     }
 
-    #[allow(dead_code)]
     pub fn get_mut(&mut self, handle: Handle<T>) -> Result<&mut T, GpuError> {
         let index = handle.index() as usize;
         let entry = self.entries.get_mut(index).ok_or(GpuError::InvalidHandle {
