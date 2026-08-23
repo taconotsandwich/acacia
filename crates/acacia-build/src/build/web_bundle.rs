@@ -1,10 +1,30 @@
-use std::path::Path;
+use std::path::{Component, Path};
 
 use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
+use serde::Serialize;
 
 use super::{
-    runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files, BuildContext, CliError,
+    fs::walk_files, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files,
+    BuildContext, CliError,
 };
+
+const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";
+
+#[derive(Serialize)]
+#[cfg_attr(test, derive(Debug, serde::Deserialize, PartialEq))]
+pub(super) struct WebAssetManifest {
+    pub(super) schema: String,
+    pub(super) version: u32,
+    pub(super) files: Vec<WebAssetManifestEntry>,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(test, derive(Debug, serde::Deserialize, PartialEq))]
+pub(super) struct WebAssetManifestEntry {
+    pub(super) path: String,
+    pub(super) byte_length: u64,
+    pub(super) digest: String,
+}
 
 pub(super) fn bundle_web(
     ctx: &BuildContext,
@@ -21,7 +41,81 @@ pub(super) fn bundle_web(
     copy_payload_dir(&linked_dir.join("scripts"), &output_dir.join("scripts"))?;
     copy_web_public_assets(ctx, output_dir)?;
     let player_config = load_player_config(ctx)?;
-    write_web_bundle_files(output_dir, app_name, &player_config)
+    write_web_bundle_files(output_dir, app_name, &player_config)?;
+    // The manifest binds every other bundle file's length and digest, so it can
+    // only be written after the bundle is complete.
+    write_web_asset_manifest(output_dir)
+}
+
+pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError> {
+    let manifest_path = output_dir.join(WEB_ASSET_MANIFEST_FILE);
+    let mut files = Vec::new();
+    for path in walk_files(output_dir).map_err(|err| {
+        CliError::Other(format!(
+            "failed to walk Web bundle {}: {err}",
+            output_dir.display()
+        ))
+    })? {
+        if path == manifest_path {
+            continue;
+        }
+        let relative = path.strip_prefix(output_dir).map_err(|err| {
+            CliError::Other(format!(
+                "failed to make Web bundle path {} relative to {}: {err}",
+                path.display(),
+                output_dir.display()
+            ))
+        })?;
+        let mut components = Vec::new();
+        for component in relative.components() {
+            let Component::Normal(component) = component else {
+                return Err(CliError::Other(format!(
+                    "failed to encode Web bundle relative path {}",
+                    relative.display()
+                )));
+            };
+            components.push(component.to_str().ok_or_else(|| {
+                CliError::Other(format!(
+                    "failed to encode non-UTF-8 Web bundle path {}",
+                    relative.display()
+                ))
+            })?);
+        }
+        let relative_path = components.join("/");
+        let byte_length = std::fs::metadata(&path)
+            .map_err(|err| {
+                CliError::Other(format!(
+                    "failed to read Web bundle file metadata {}: {err}",
+                    path.display()
+                ))
+            })?
+            .len();
+        let digest = acacia_asset::hash_file(&path).map_err(|err| {
+            CliError::Other(format!(
+                "failed to hash Web bundle file {}: {err}",
+                path.display()
+            ))
+        })?;
+        files.push(WebAssetManifestEntry {
+            path: relative_path,
+            byte_length,
+            digest: format!("sha256:{digest}"),
+        });
+    }
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    let manifest = WebAssetManifest {
+        schema: "acacia-web-asset-manifest".to_string(),
+        version: 1,
+        files,
+    };
+    let bytes = serde_json::to_vec(&manifest)
+        .map_err(|err| CliError::Other(format!("failed to encode Web asset manifest: {err}")))?;
+    std::fs::write(&manifest_path, bytes).map_err(|err| {
+        CliError::Other(format!(
+            "failed to write Web asset manifest {}: {err}",
+            manifest_path.display()
+        ))
+    })
 }
 
 pub(super) fn copy_web_public_assets(

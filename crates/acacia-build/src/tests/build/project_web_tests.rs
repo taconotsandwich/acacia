@@ -1,4 +1,49 @@
 #[test]
+fn web_asset_manifest_binds_every_staged_file_in_canonical_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let staged: &[(&str, &[u8])] = &[
+        ("index.html", b"index"),
+        ("main.js", b"boot"),
+        ("pkg/acacia_runtime.js", b"runtime"),
+    ];
+    for (relative, bytes) in staged {
+        let path = dir.path().join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    write_web_asset_manifest(dir.path()).unwrap();
+
+    let bytes = std::fs::read(dir.path().join("asset-manifest.json")).unwrap();
+    let manifest: WebAssetManifest = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(bytes, serde_json::to_vec(&manifest).unwrap());
+    assert_eq!(manifest.schema, "acacia-web-asset-manifest");
+    assert_eq!(manifest.version, 1);
+    let expected = staged
+        .iter()
+        .map(|(path, contents)| WebAssetManifestEntry {
+            path: (*path).to_string(),
+            byte_length: contents.len() as u64,
+            digest: format!("sha256:{}", acacia_asset::hash_bytes(contents)),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(manifest.files, expected);
+    assert!(manifest
+        .files
+        .windows(2)
+        .all(|pair| pair[0].path < pair[1].path));
+    assert!(manifest
+        .files
+        .iter()
+        .any(|entry| entry.path == "pkg/acacia_runtime.js"));
+    for entry in &manifest.files {
+        let digest = entry.digest.strip_prefix("sha256:").unwrap();
+        assert_eq!(digest.len(), 64);
+        assert!(digest.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)));
+    }
+}
+
+#[test]
 fn web_bundle_browser_policy_adopts_viewport() {
     let dir = tempfile::tempdir().unwrap();
     let config = PlayerConfig {

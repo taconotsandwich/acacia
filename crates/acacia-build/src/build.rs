@@ -134,7 +134,10 @@ use web_boot::write_dotnet_boot_config;
 #[cfg(test)]
 use web_bridge::emit_web_browser_exports_cs;
 #[cfg(test)]
-use web_bundle::{copy_web_public_assets, write_web_bundle_files};
+use web_bundle::{
+    copy_web_public_assets, write_web_asset_manifest, write_web_bundle_files, WebAssetManifest,
+    WebAssetManifestEntry,
+};
 
 fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, CliError> {
     acacia_scripting_build::ensure_pinned_dotnet_sdk()
