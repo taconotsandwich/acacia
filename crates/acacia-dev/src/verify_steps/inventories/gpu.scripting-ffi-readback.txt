@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-gpu.scripting-ffi-readback	acacia-scripting-ffi	lib		ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer

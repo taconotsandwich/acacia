@@ -364,11 +364,7 @@ fn zero_byte_evidence_cannot_qualify_a_successful_process() {
         "dotnet",
         command.args(),
     )
-    .with_evidence(EvidencePolicy::dotnet_test(
-        command,
-        vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-        None,
-    ))
+    .with_evidence(EvidencePolicy::dotnet_test(command))
     .producing_workspace_evidence(TRX_PATH)
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
     .with_env("PATH", path);

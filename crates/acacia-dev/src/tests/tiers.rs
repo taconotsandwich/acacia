@@ -17,14 +17,10 @@ fn shell_viewport_model_link_has_the_editor_shell_timeout() {
     let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
         panic!("shell viewport model must qualify exact libtest output");
     };
-    let outcome = target.required_suites[0]
+    assert!(target.required_suites[0]
         .expectations
         .macos_aarch64
-        .as_ref()
-        .expect("shell viewport model must bind Apple Silicon outcomes");
-    assert!(!outcome
-        .required_tests
-        .contains(&"required_gpu_mode_classifies_missing_adapter_as_failure"));
+        .is_some());
 }
 
 #[test]
@@ -500,6 +496,8 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "quality.warnings-editor",
             "quality.cargo-machete",
             "quality.cargo-deny",
+            "quality.coverage-floor",
+            "quality.mutation-score",
             "quality.nativeaot-link",
         ]
     );

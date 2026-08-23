@@ -402,7 +402,7 @@ fn import_cli_default_negative_test_step() -> Step {
         ],
         LibtestSelection::new(Some(TEST), true, false),
         vec![
-            LibtestSuite::new("acacia-import-cli", CargoTestTarget::Lib, vec![TEST])
+            LibtestSuite::new("acacia-import-cli", CargoTestTarget::Lib)
                 ,
         ],
     )

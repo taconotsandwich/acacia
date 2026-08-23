@@ -1,5 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-import-support.base	acacia-import-support	doc-tests:acacia_import_support		
-breadth.e10.acacia-import-support.base	acacia-import-support	lib		terrain_settings::tests::largest_power_of_two_plus_one_under_the_runtime_cap_is_valid
-breadth.e10.acacia-import-support.base	acacia-import-support	lib		terrain_settings::tests::maximum_grid_axis_split_is_valid_for_two_vertex_tiles
-breadth.e10.acacia-import-support.base	acacia-import-support	lib		terrain_settings::tests::resolution_contract_matches_the_runtime_loader

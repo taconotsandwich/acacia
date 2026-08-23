@@ -1,230 +1,230 @@
-step_id	name	package	selection	args	target	required	ignored	timeout	fixture	capability
-breadth.e10.acacia-animation2d	E10 acacia-animation2d breadth tests	acacia-animation2d	wide	test|-p|acacia-animation2d	doc:acacia_animation2d	-	-	600	none	none
-breadth.e10.acacia-animation2d	E10 acacia-animation2d breadth tests	acacia-animation2d	wide	test|-p|acacia-animation2d	lib	animator::tests::component_name_matches_2d_public_api	-	600	none	none
-breadth.e10.acacia-animation2d	E10 acacia-animation2d breadth tests	acacia-animation2d	wide	test|-p|acacia-animation2d	test:effective_sprite	collect_clones_animator_resolved_sprite	-	600	none	none
-breadth.e10.acacia-animation3d	E10 acacia-animation3d breadth tests	acacia-animation3d	wide	test|-p|acacia-animation3d	doc:acacia_animation3d	-	-	600	none	none
-breadth.e10.acacia-animation3d	E10 acacia-animation3d breadth tests	acacia-animation3d	wide	test|-p|acacia-animation3d	lib	curve::tests::test_find_segment_basic	-	600	none	none
-breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	doc:acacia_aseprite	-	-	600	none	none
-breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	lib	composite::blend::tests::multiply_matches_current_integer_channel_product	-	600	none	none
-breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	test:importer	analyzer_accepts_complete_settings	-	600	none	none
-breadth.e10.acacia-asset	E10 acacia-asset breadth tests	acacia-asset	wide	test|-p|acacia-asset	doc:acacia_asset	-	-	600	none	none
-breadth.e10.acacia-asset	E10 acacia-asset breadth tests	acacia-asset	wide	test|-p|acacia-asset	lib	acaciadata::tests::parses_top_level_type	project_import_store::fence_tests::project_import_write_fence_subprocess_helper	600	none	none
-breadth.e10.acacia-audio	E10 acacia-audio breadth tests	acacia-audio	wide	test|-p|acacia-audio	doc:acacia_audio	-	-	600	none	none
-breadth.e10.acacia-audio	E10 acacia-audio breadth tests	acacia-audio	wide	test|-p|acacia-audio	lib	clip::tests::audio_clip_is_asset	output::tests::audio_output_device_smoke_opens_default_stream	600	none	none
-breadth.e10.acacia-audio	E10 acacia-audio breadth tests	acacia-audio	wide	test|-p|acacia-audio	test:integration	part1::audio_error_flag_readable	-	600	none	none
-breadth.e10.acacia-audio.device	E10 acacia-audio.device breadth tests	acacia-audio	explicit	test|-p|acacia-audio|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact|--test-threads=1	lib	output::tests::audio_output_device_smoke_opens_default_stream	-	600	none	audio-output-device
-breadth.e10.acacia-audio.ffi	E10 acacia-audio ffi breadth tests	acacia-audio	explicit	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d|--test|ffi	test:ffi	domain_table_registers_every_no_mangle_export	-	600	none	none
-breadth.e10.acacia-behavior	E10 acacia-behavior breadth tests	acacia-behavior	wide	test|-p|acacia-behavior	doc:acacia_behavior	-	-	600	none	none
-breadth.e10.acacia-behavior	E10 acacia-behavior breadth tests	acacia-behavior	wide	test|-p|acacia-behavior	lib	bt::tests::composites::parallel_does_not_retick_completed_children	-	600	none	none
-breadth.e10.acacia-cloth	E10 acacia-cloth breadth tests	acacia-cloth	wide	test|-p|acacia-cloth|--no-default-features|--features|runtime	doc:acacia_cloth	-	-	600	none	none
-breadth.e10.acacia-cloth	E10 acacia-cloth breadth tests	acacia-cloth	wide	test|-p|acacia-cloth|--no-default-features|--features|runtime	lib	cloth_data::tests::component_name_matches_3d_public_api	-	600	none	none
-breadth.e10.acacia-cloth.ffi	E10 acacia-cloth ffi breadth tests	acacia-cloth	explicit	test|-p|acacia-cloth|--no-default-features|--features|ffi|--test|ffi	test:ffi	cloth_ffi_rejects_invalid_values_before_world_access	-	600	none	none
-breadth.e10.acacia-fbx.base	E10 acacia-fbx.base breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features	doc:acacia_fbx	-	-	600	none	none
-breadth.e10.acacia-fbx.base	E10 acacia-fbx.base breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features	lib	-	-	600	none	none
-breadth.e10.acacia-fbx.base	E10 acacia-fbx.base breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features	test:import	cube_material_values	real_file_smoke_test	600	none	none
-breadth.e10.acacia-fbx.full	E10 acacia-fbx.full breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	doc:acacia_fbx	-	-	600	none	none
-breadth.e10.acacia-fbx.full	E10 acacia-fbx.full breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	lib	-	-	600	none	none
-breadth.e10.acacia-fbx.full	E10 acacia-fbx.full breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	test:import	cube_material_values	real_file_smoke_test	600	none	none
-breadth.e10.acacia-gizmos	E10 acacia-gizmos breadth tests	acacia-gizmos	wide	test|-p|acacia-gizmos	doc:acacia_gizmos	-	-	600	none	none
-breadth.e10.acacia-gizmos	E10 acacia-gizmos breadth tests	acacia-gizmos	wide	test|-p|acacia-gizmos	lib	math::tests::linear_gizmo_hit_test_selects_every_axis_for_move_and_scale	-	600	none	none
-breadth.e10.acacia-gltf.base	E10 acacia-gltf.base breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features	doc:acacia_gltf	-	-	600	none	none
-breadth.e10.acacia-gltf.base	E10 acacia-gltf.base breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features	lib	frontend::tests::clearcoat_and_sheen_texture_samplers_are_preserved_per_slot	-	600	none	none
-breadth.e10.acacia-gltf.base	E10 acacia-gltf.base breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features	test:import	cases::cc0_fixtures_all_import	cases::real_file_smoke_test	600	none	none
-breadth.e10.acacia-gltf.full	E10 acacia-gltf.full breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	doc:acacia_gltf	-	-	600	none	none
-breadth.e10.acacia-gltf.full	E10 acacia-gltf.full breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	lib	frontend::tests::clearcoat_and_sheen_texture_samplers_are_preserved_per_slot	-	600	none	none
-breadth.e10.acacia-gltf.full	E10 acacia-gltf.full breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	test:import	cases::animated_non_joint_ancestor_precedes_and_parents_skin_joint	cases::real_file_smoke_test	600	none	none
-breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	doc:acacia_gpu	-	-	1200	none	gpu-adapter
-breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	lib	bind_group_store::tests::create_bind_group_with_buffer	-	1200	none	gpu-adapter
-breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:gpu_phase_gate	gpu_device_new_returns_result_without_panicking	-	1200	none	gpu-adapter
-breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:gpu_stress	buffer_pool_thrash_and_eviction_keep_live_handles_valid	-	1200	none	gpu-adapter
-breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:ordered_backend_recording	linked_backend_preserves_concurrently_recorded_packet_order	-	1200	none	gpu-adapter
-breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:texture_readback	read_texture_rgba8_strips_row_padding	-	1200	none	gpu-adapter
-breadth.e10.acacia-gpu-test-support	E10 acacia-gpu-test-support breadth tests	acacia-gpu-test-support	wide	test|-p|acacia-gpu-test-support	doc:acacia_gpu_test_support	-	-	600	none	none
-breadth.e10.acacia-gpu-test-support	E10 acacia-gpu-test-support breadth tests	acacia-gpu-test-support	wide	test|-p|acacia-gpu-test-support	lib	tests::every_failure_class_skips_only_when_gpu_is_optional	-	600	none	none
-breadth.e10.acacia-gpu-test-support	E10 acacia-gpu-test-support breadth tests	acacia-gpu-test-support	wide	test|-p|acacia-gpu-test-support	test:downlevel_storage_buffers	-	four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five	600	none	none
-breadth.e10.acacia-image	E10 acacia-image breadth tests	acacia-image	wide	test|-p|acacia-image	doc:acacia_image	-	-	600	none	none
-breadth.e10.acacia-image	E10 acacia-image breadth tests	acacia-image	wide	test|-p|acacia-image	lib	tests::image_format_storage_layout	-	600	none	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	bin:acacia-import-worker	-	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	doc:acacia_import	-	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	lib	acaciadata_graph::tests::compiler_cannot_publish_graph_as_a_runtime_type	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:graph_pipeline	graph_route_remains_reserved_when_domain_runtime_package_is_disabled	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:integration	asset_id_stable_on_reimport_same_content	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:model_dirty_tracking	animation_package_transitions_invalidate_without_rewriting_model_settings	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:model_parity	animation_clip_count_and_durations_match	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:native_importer_workflow	native_importer_abort_terminates_the_worker_without_a_retry	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:strict_contract	project_service_reimports_when_an_exact_output_disappears	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:tiled_full_pipeline	tiled_map_round_trips_through_acacia_node_loader	-	1200	import-worker	none
-breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:worker_process	aseprite_catalog_owner_requires_the_aseprite_package	-	1200	import-worker	none
-breadth.e10.acacia-import-protocol	E10 acacia-import-protocol breadth tests	acacia-import-protocol	wide	test|-p|acacia-import-protocol	doc:acacia_import_protocol	-	-	600	none	none
-breadth.e10.acacia-import-protocol	E10 acacia-import-protocol breadth tests	acacia-import-protocol	wide	test|-p|acacia-import-protocol	lib	failure::tests::action_context_requires_the_exact_failure_target	-	600	none	none
-breadth.e10.acacia-import-support.base	E10 acacia-import-support.base breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features	doc:acacia_import_support	-	-	600	none	none
-breadth.e10.acacia-import-support.base	E10 acacia-import-support.base breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features	lib	terrain_settings::tests::largest_power_of_two_plus_one_under_the_runtime_cap_is_valid	-	600	none	none
-breadth.e10.acacia-import-support.sprite-texture	E10 acacia-import-support.sprite-texture breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features|--features|sprite,texture	doc:acacia_import_support	-	-	600	none	none
-breadth.e10.acacia-import-support.sprite-texture	E10 acacia-import-support.sprite-texture breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features|--features|sprite,texture	lib	compression::tests::alpha_edge_case_halo_free_mips	-	600	none	none
-breadth.e10.acacia-import-test-support	E10 acacia-import-test-support breadth tests	acacia-import-test-support	wide	test|-p|acacia-import-test-support	doc:acacia_import_test_support	-	-	600	none	none
-breadth.e10.acacia-import-test-support	E10 acacia-import-test-support breadth tests	acacia-import-test-support	wide	test|-p|acacia-import-test-support	lib	tests::execute_request_hashes_primary_and_existing_secondary_sources	-	600	none	none
-breadth.e10.acacia-light2d	E10 acacia-light2d breadth tests	acacia-light2d	wide	test|-p|acacia-light2d	doc:acacia_light2d	-	-	1200	none	gpu-adapter
-breadth.e10.acacia-light2d	E10 acacia-light2d breadth tests	acacia-light2d	wide	test|-p|acacia-light2d	lib	frame_prep::tests::ambient_gpu_light_fields	-	1200	none	gpu-adapter
-breadth.e10.acacia-light2d	E10 acacia-light2d breadth tests	acacia-light2d	wide	test|-p|acacia-light2d	test:plugin	gpu_light2d_ambient_field_encoding	-	1200	none	gpu-adapter
-breadth.e10.acacia-light2d.shader	E10 acacia-light2d.shader breadth tests	acacia-light2d	explicit	test|-p|acacia-light2d|--no-default-features|--features|shader-authoring|--test|shader_compile	test:shader_compile	every_registered_variant_validates	-	600	none	none
-breadth.e10.acacia-light3d	E10 acacia-light3d breadth tests	acacia-light3d	wide	test|-p|acacia-light3d	doc:acacia_light3d	-	-	600	none	none
-breadth.e10.acacia-light3d	E10 acacia-light3d breadth tests	acacia-light3d	wide	test|-p|acacia-light3d	lib	bake::tests::bakes_one_sample_per_probe	-	600	none	none
-breadth.e10.acacia-light3d.shader	E10 acacia-light3d.shader breadth tests	acacia-light3d	explicit	test|-p|acacia-light3d|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	content_keys_are_unique_across_variants	-	600	none	none
-breadth.e10.acacia-line	E10 acacia-line breadth tests	acacia-line	wide	test|-p|acacia-line	doc:acacia_line	-	-	600	none	none
-breadth.e10.acacia-line	E10 acacia-line breadth tests	acacia-line	wide	test|-p|acacia-line	lib	draw::tests::collect_draws_copies_cached_mesh	-	600	none	none
-breadth.e10.acacia-line.ffi	E10 acacia-line ffi breadth tests	acacia-line	explicit	test|-p|acacia-line|--no-default-features|--features|ffi|--test|ffi	test:ffi	domain_table_registers_every_no_mangle_export	-	600	none	none
-breadth.e10.acacia-line.shader	E10 acacia-line.shader breadth tests	acacia-line	explicit	test|-p|acacia-line|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	every_registered_variant_validates	-	600	none	none
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	doc:acacia_material	-	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	lib	advanced_plugin::tests::all_features_enabled_registers_full_set	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:advanced_graph	full_advanced_pipeline_compiles	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:advanced_plugin	plugin_registers_expected_feature_count	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:authored_merge	additive_2d_config_merges_onto_combined_viewport_pipeline	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:failure_overlapping_decals	collect_render_order_is_stable_across_repeated_runs	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:failure_ssao_without_lighting	ssao_with_consumer_survives_compilation	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:failure_zero_froxel_grid	zero_grid_volumetric_compile_does_not_dispatch_at_build_time	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:snapshot_lod_dither	dither_mask_16x16_at_factor_half_snapshot	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:snapshot_render_graph_topology	full_advanced_pipeline_pass_order_snapshot	-	1200	none	gpu-adapter
-breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:sort_key_round_trip	entity_index_above_24_bits_is_masked_consistently	-	1200	none	gpu-adapter
-breadth.e10.acacia-material.advanced-graph	E10 acacia-material.advanced-graph breadth tests	acacia-material	explicit	test|-p|acacia-material|--test|advanced_graph	test:advanced_graph	full_advanced_pipeline_compiles	-	600	none	none
-breadth.e10.acacia-material.shader	E10 acacia-material.shader breadth tests	acacia-material	explicit	test|-p|acacia-material|--no-default-features|--features|shader-authoring|--test|lighting_ibl_variant	test:lighting_ibl_variant	lighting_shader_all_four_variants_validate	-	600	none	none
-breadth.e10.acacia-mesh	E10 acacia-mesh breadth tests	acacia-mesh	wide	test|-p|acacia-mesh	doc:acacia_mesh	-	-	600	none	none
-breadth.e10.acacia-mesh	E10 acacia-mesh breadth tests	acacia-mesh	wide	test|-p|acacia-mesh	lib	lod::tests::generate_lods_disabled_returns_empty	-	600	none	none
-breadth.e10.acacia-model-import	E10 acacia-model-import breadth tests	acacia-model-import	wide	test|-p|acacia-model-import	doc:acacia_model_import	-	-	600	none	none
-breadth.e10.acacia-model-import	E10 acacia-model-import breadth tests	acacia-model-import	wide	test|-p|acacia-model-import	lib	material::tests::writes_extensions_only_when_set_and_samplers_inline	-	600	none	none
-breadth.e10.acacia-model-import.full	E10 acacia-model-import.full breadth tests	acacia-model-import	explicit	test|-p|acacia-model-import|--no-default-features|--features|mesh,animation|--test|emit	test:emit	emitted_node_fragment_expands_through_instance_expansion	-	600	none	none
-breadth.e10.acacia-model-import.mesh	E10 acacia-model-import.mesh breadth tests	acacia-model-import	explicit	test|-p|acacia-model-import|--no-default-features|--features|mesh|--test|static_emit	test:static_emit	mesh_only_emission_omits_animation_owned_assets_and_components	-	600	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	doc:acacia_navigation_core	-	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	lib	agent_type::tests::default_agent_type_matches_spec	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:area_modifier_bake	area_modifier_applies_area_to_overlapping_cells	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:bake_progress	bake_async_progress_callback_runs_on_worker_thread	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:bake_tiled	bake_single_mesh_obstacle_at_seam_allows_diagonal_path	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:baking_end_to_end	bake_async_resolves_to_same_result_as_sync	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:baking_smoke	bake_flat_grid_yields_walkable_via_query	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:binary_format	rejects_bad_magic	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:ffi	domain_table_registers_every_no_mangle_export	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:incremental_rebake	rebake_full_coverage_matches_full_bake	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:multi_agent_type_bake	bake_all_from_config_loads_navmeshes_into_world	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:obstacle_carving_3d	obstacle_above_navmesh_does_not_carve	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:obstacle_carving_retriangulation	path_around_retriangulated_obstacle_tracks_boundary	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:obstacle_carving_static	carved_navmesh_has_no_walkable_area_inside_box_obstacle	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:off_mesh_link_bake_input	add_off_mesh_links_from_world_picks_up_components	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_async	find_path_async_resolves_to_same_result_as_sync	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_hand_authored	find_path_on_flat_grid_returns_smoothed_waypoints	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_hierarchical	clusters::cross_cluster_path_on_dumbbell_baked_mesh	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_phase_gate	astar_finds_optimal_path_on_known_navmesh	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:stress_pathological	bake_then_immediately_recarve_with_no_obstacles_returns_original	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:stress_proptest	proptest_a_star_optimality_against_brute_force	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:tile_streaming	concurrency::tick_streaming_concurrent_ticks_serialize	-	1200	none	none
-breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:tiled_navmesh	from_navmesh_round_trip_path_matches_single_mesh	-	1200	none	none
-breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	doc:acacia_navigation2d	-	-	1200	none	none
-breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	lib	node_descriptors::tests::obstacle_2d_descriptor_uses_navigation2d_shape_namespace	-	1200	none	none
-breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	test:ffi	scripting_access_mutates_navigation_agent_2d	-	1200	none	none
-breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	test:plugin_registration	plugin_registers_2d_components_and_descriptors	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	doc:acacia_navigation3d	-	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	lib	node_descriptors::tests::obstacle_3d_descriptor_uses_terminal_dimension_shape_key	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:agent_movement	agent_reaches_destination_on_flat_navmesh	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:agent_tiled	agent_paths_against_registered_tiled_navmesh	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:config_area_costs	config_area_costs_apply_to_loaded_query_after_tick	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:debug_draw	debug_buffer_cleared_each_tick	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:debug_draw_preferred_velocity	preferred_vs_actual_emits_both_velocity_arrows	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:node_serialization	nav_mesh_agent_roundtrips_through_toml	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:obstacle_carving_dynamic	carve_false_obstacle_does_not_carve_navmesh	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:obstacle_carving_smoke	agent_navigates_around_dynamically_placed_obstacle	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:off_mesh_link	agent_current_off_mesh_link_exposes_full_link_data	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:path_invalidation	agent_path_auto_invalidates_when_navmesh_recarved	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:plugin_registration	navigation_plugin_lazily_creates_node_registry	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:rvo_integration	rvo_add_remove_agent_preserves_other_agents	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:rvo_phase_gate	two_agents_on_collision_course_do_not_overlap_at_tau	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:rvo_symmetric_square	four_agents_in_symmetric_square_velocity_snapshot	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:stress_adversarial	bake::bake_with_backward_facing_triangles_produces_no_walkable_area	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:stress_lifecycle	agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry	-	1200	none	none
-breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:two_agents_avoidance	two_agents_walking_through_each_other_avoid	-	1200	none	none
-breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	doc:acacia_obj	-	-	600	none	none
-breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	lib	obj_importer::tests::analysis_declares_material_library_source	-	600	none	none
-breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	test:import	mesh_feature::obj_splits_into_two_mesh_assets	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	doc:acacia_post	-	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	lib	anti_aliasing::tests::anti_aliasing_builds_expected_pass_names	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:froxel_coverage_property	every_cell_center_round_trips_to_its_own_index	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_2d_chain	installing_fullscreen_pipelines_is_a_no_op_without_a_gpu_context	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_3d_chain	renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssao_kernel_property	every_kernel_sample_dot_normal_is_non_negative	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssao_temporal_reproject	known_translation_shifts_reprojected_uv_as_expected	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssr_ray_property	flat_mirror_normal_neg_z_reflects_view_dir_to_pos_z	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssr_temporal_reproject	camera_dolly_shifts_reprojected_uv_as_expected	-	600	none	none
-breadth.e10.acacia-post.shader	E10 acacia-post.shader breadth tests	acacia-post	explicit	test|-p|acacia-post|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	content_keys_are_unique_across_variants	-	600	none	none
-breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	doc:acacia_render	-	-	1200	none	gpu-adapter
-breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	lib	allocator::tests::buffer_allocation	-	1200	none	gpu-adapter
-breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	test:advanced_dag_acyclic	full_advanced_pass_set_compiles_without_cycle	-	1200	none	gpu-adapter
-breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	test:render_graph_phase_gate	build_compile_dot_export	-	1200	none	gpu-adapter
-breadth.e10.acacia-render.shader	E10 acacia-render.shader breadth tests	acacia-render	explicit	test|-p|acacia-render|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	content_keys_are_unique_across_variants	-	600	none	none
-breadth.e10.acacia-render2d	E10 acacia-render2d breadth tests	acacia-render2d	wide	test|-p|acacia-render2d	doc:acacia_render2d	-	-	600	none	none
-breadth.e10.acacia-render2d	E10 acacia-render2d breadth tests	acacia-render2d	wide	test|-p|acacia-render2d	lib	atlas_loader::tests::loader_preserves_atlas_metadata_and_texture_dependency	-	600	none	none
-breadth.e10.acacia-render2d	E10 acacia-render2d breadth tests	acacia-render2d	wide	test|-p|acacia-render2d	test:pipeline_registration	render2d_plugin_no_op_when_render_pipeline_missing	-	600	none	none
-breadth.e10.acacia-render2d.ffi	E10 acacia-render2d ffi breadth tests	acacia-render2d	explicit	test|-p|acacia-render2d|--no-default-features|--features|ffi|--test|ffi	test:ffi	deferred_sprite_renderer_read_through_and_flush	-	600	none	none
-breadth.e10.acacia-render2d.lighting	E10 acacia-render2d.lighting breadth tests	acacia-render2d	explicit	test|-p|acacia-render2d|--no-default-features|--features|lighting-2d|--test|light2d_mrt	test:light2d_mrt	frame_prep_both_sprites_land_in_prepared_frame	-	600	none	none
-breadth.e10.acacia-render2d.shader	E10 acacia-render2d.shader breadth tests	acacia-render2d	explicit	test|-p|acacia-render2d|--no-default-features|--features|shader-authoring|--test|shader_parse	test:shader_parse	every_registered_variant_composes_and_validates	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	doc:acacia_render3d	-	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	lib	camera3d::tests::current_camera_output_state_tracks_skybox_clear	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:advanced_integration_lod	hysteresis_prevents_oscillation_at_lod_boundary	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:extract_instance_buffer	buffer_is_cleared_between_frames	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:failure_gpu_cull_zero_instances	empty_instance_buffer_implies_zero_indirect_draw_count	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:failure_indirect_fallback_equivalence	fallback_and_optimal_paths_sum_to_same_total_instance_count	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:gpu_cull_cpu_parity	batch_count_matches_per_instance_reference	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:indirect_fallback	count_one_uses_direct_draw_even_when_feature_present	-	600	none	none
-breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:lod_monotonicity_proptest	lod_screen_size_linear_in_radius	-	600	none	none
-breadth.e10.acacia-render3d.shader	E10 acacia-render3d.shader breadth tests	acacia-render3d	explicit	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	content_keys_are_unique_across_variants	-	600	none	none
-breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	doc:acacia_rhi	-	-	600	none	none
-breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	lib	adapter::tests::backend_ids_are_stable_and_nonzero;shader::tests::shader_abi_validate_common_rejects_the_shared_failures	-	600	none	none
-breadth.e10.acacia-rhi-ash	E10 acacia-rhi-ash breadth tests	acacia-rhi-ash	wide	test|-p|acacia-rhi-ash	doc:acacia_rhi_ash	-	-	600	none	none
-breadth.e10.acacia-rhi-ash	E10 acacia-rhi-ash breadth tests	acacia-rhi-ash	wide	test|-p|acacia-rhi-ash	lib	abi::codec::tests::codec_round_trips_canonical_abi	vulkan::bindings::tests::live_bind_group_retains_a_destroyed_buffer;vulkan::device::tests::live_device_creation_uses_advertised_adapter;vulkan::pipelines::render_tests::live_render_pipeline_creates_and_resolves;vulkan::pipelines::tests::live_compute_pipeline_creates_and_resolves;vulkan::queries::tests::live_timestamp_query_resolves_into_a_buffer;vulkan::readback::tests::live_written_buffer_reads_back_the_submitted_bytes;vulkan::resources::tests::live_resources_create_destroy_and_cascade_views;vulkan::shaders::tests::live_validated_spirv_creates_a_shader_module;vulkan::submission_tests::live_buffer_copy_submits_and_waits;vulkan::submission_tests::live_compute_dispatch_writes_a_storage_buffer_and_waits	600	none	none
-breadth.e10.acacia-rhi-metal	E10 acacia-rhi-metal breadth tests	acacia-rhi-metal	wide	test|-p|acacia-rhi-metal	doc:acacia_rhi_metal	-	-	600	none	none
-breadth.e10.acacia-rhi-metal	E10 acacia-rhi-metal breadth tests	acacia-rhi-metal	wide	test|-p|acacia-rhi-metal	lib	abi::codec::tests::codec_round_trips_canonical_abi	-	600	none	none
-breadth.e10.acacia-rhi-wgpu	E10 acacia-rhi-wgpu breadth tests	acacia-rhi-wgpu	wide	test|-p|acacia-rhi-wgpu	doc:acacia_rhi_wgpu	-	-	600	none	none
-breadth.e10.acacia-rhi-wgpu	E10 acacia-rhi-wgpu breadth tests	acacia-rhi-wgpu	wide	test|-p|acacia-rhi-wgpu	lib	abi::codec::tests::codec_round_trips_canonical_abi	headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control	600	none	none
-breadth.e10.acacia-shader	E10 acacia-shader breadth tests	acacia-shader	wide	test|-p|acacia-shader	doc:acacia_shader	-	-	1200	none	gpu-adapter
-breadth.e10.acacia-shader	E10 acacia-shader breadth tests	acacia-shader	wide	test|-p|acacia-shader	lib	asset::tests::baked_shader_asset_round_trips	-	1200	none	gpu-adapter
-breadth.e10.acacia-shader	E10 acacia-shader breadth tests	acacia-shader	wide	test|-p|acacia-shader	test:graph_feature_boundary	graph_authoring_dependency_and_modules_remain_explicitly_gated	-	1200	none	gpu-adapter
-breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	doc:acacia_shader_aot	-	-	600	none	none
-breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	lib	emit::tests::broken_set_aggregates_pre_codegen_failure	package::tests::engine_metal_library_covers_the_validated_corpus	600	none	none
-breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	test:emission	artifact_tree_round_trips	-	600	none	none
-breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	test:runtime_graph	absent_from_shipped_runtime_graph	-	600	none	none
-breadth.e10.acacia-shader-aot.metal	E10 acacia-shader-aot.metal breadth tests	acacia-shader-aot	explicit	test|-p|acacia-shader-aot|--lib|package::tests::engine_metal_library_covers_the_validated_corpus|--|--ignored|--exact|--test-threads=1	lib	package::tests::engine_metal_library_covers_the_validated_corpus	-	1800	none	metal-toolchain
-breadth.e10.acacia-shader.graph	E10 acacia-shader.graph breadth tests	acacia-shader	explicit	test|-p|acacia-shader|--no-default-features|--features|graph-authoring|--test|graph_authoring	test:graph_authoring	compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes	-	600	none	none
-breadth.e10.acacia-shader.phase	E10 acacia-shader.phase breadth tests	acacia-shader	explicit	test|-p|acacia-shader|--no-default-features|--features|authoring,compute|--test|shader_phase_gate	test:shader_phase_gate	baked_asset_instantiates_compute_package_from_same_library_key	-	600	none	none
-breadth.e10.acacia-terrain-import	E10 acacia-terrain-import breadth tests	acacia-terrain-import	wide	test|-p|acacia-terrain-import	bin:acacia-terrain-import	-	-	600	none	none
-breadth.e10.acacia-terrain-import	E10 acacia-terrain-import breadth tests	acacia-terrain-import	wide	test|-p|acacia-terrain-import	doc:acacia_terrain_import	-	-	600	none	none
-breadth.e10.acacia-terrain-import	E10 acacia-terrain-import breadth tests	acacia-terrain-import	wide	test|-p|acacia-terrain-import	lib	tests::encode_heightmap_16bit_passes_through_r16unorm	-	600	none	none
-breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:end_to_end	binary_loader_extension_is_acaciadata	-	600	none	none
-breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:end_to_end_asset_io	terrain_tile_round_trips_through_disk	-	600	none	none
-breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:node_descriptor	deserialise_full_terrain_node_component	-	600	none	none
-breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:streaming_asset_io	streaming_handles_missing_tile_blob_gracefully	-	600	none	none
-breadth.e10.acacia-terrain.ffi	E10 acacia-terrain ffi breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring|--test|ffi	test:ffi	add_height_accumulates	-	600	none	none
-breadth.e10.acacia-terrain.physics	E10 acacia-terrain.physics breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|physics-3d|--test|streaming_collider_integration	test:streaming_collider_integration	camera_move_past_unload_removes_collider_for_far_tile	-	600	none	none
-breadth.e10.acacia-terrain.physics-render	E10 acacia-terrain.physics-render breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,runtime-render|--test|multi_terrain|--test|terrain_despawn_cleanup	test:multi_terrain	despawning_terrain_drops_gpu_storage_without_panic	-	600	none	none
-breadth.e10.acacia-terrain.physics-render	E10 acacia-terrain.physics-render breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,runtime-render|--test|multi_terrain|--test|terrain_despawn_cleanup	test:terrain_despawn_cleanup	cleanup_only_targets_orphans_of_the_dead_terrain	-	600	none	none
-breadth.e10.acacia-terrain.runtime	E10 acacia-terrain.runtime breadth tests	acacia-terrain	wide	test|-p|acacia-terrain|--no-default-features|--features|runtime	doc:acacia_terrain	crates/acacia-terrain/src/data.rs - data::TerrainData::tile_centre_xz (line 159)	-	600	none	none
-breadth.e10.acacia-terrain.runtime	E10 acacia-terrain.runtime breadth tests	acacia-terrain	wide	test|-p|acacia-terrain|--no-default-features|--features|runtime	lib	blend::tests::all_zero_weights_pass_through_as_all_zero	-	600	none	none
-breadth.e10.acacia-terrain.shader	E10 acacia-terrain.shader breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|shader-authoring|--test|shader_parse	test:shader_parse	every_registered_variant_composes_and_validates	-	600	none	none
-breadth.e10.acacia-terrain.source	E10 acacia-terrain.source breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|source|--test|directory_loader	test:directory_loader	directory_loader_produces_deterministic_layer_ids	-	600	none	none
-breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	doc:acacia_tilemap	-	-	600	none	none
-breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	lib	collision::dependencies::tests::current_state_matches_without_scanning_tiles	-	600	none	none
-breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	test:collision_integration	dynamic_body_lands_on_tilemap_via_compound_collider	-	600	none	none
-breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	test:collision_invalidation	custom_polygons_remain_one_child_per_tile_across_chunks	-	600	none	none
-breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	test:headless_asset_server	authored_tileset_dependency_chain_hydrates_and_generates_collision	-	600	none	none
-breadth.e10.acacia-tilemap.ffi	E10 acacia-tilemap ffi breadth tests	acacia-tilemap	explicit	test|-p|acacia-tilemap|--no-default-features|--features|ffi|--test|ffi	test:ffi	collision_queries_read_the_tileset_defs	-	600	none	none
-breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	doc:acacia_tween	-	-	600	none	none
-breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	lib	completion::tests::reserve_on_full_table_returns_sentinel	-	600	none	none
-breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	test:ease_tests	boundary_conditions_at_endpoints	-	600	none	none
-breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	test:pool_tests	alloc_then_free_reuses_slot_with_bumped_generation	-	600	none	none
-breadth.e10.acacia-tween.dimension-3d	E10 acacia-tween dimension-3d breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|property_tests|--test|snapshot_tests|--test|system_tests	test:property_tests	color_writes_at_byte_offset	-	600	none	none
-breadth.e10.acacia-tween.dimension-3d	E10 acacia-tween dimension-3d breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|property_tests|--test|snapshot_tests|--test|system_tests	test:snapshot_tests	out_bounce_position_trace_60_ticks	-	600	none	none
-breadth.e10.acacia-tween.dimension-3d	E10 acacia-tween dimension-3d breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|property_tests|--test|snapshot_tests|--test|system_tests	test:system_tests	integration_dead_entity_reap	-	600	none	none
-breadth.e10.acacia-tween.ffi	E10 acacia-tween ffi breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|ffi,dimension-3d|--test|ffi	test:ffi	active_count_matches_live	-	600	none	none
-breadth.e10.acacia-tween.profiler	E10 acacia-tween.profiler breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|profiler_tests	test:profiler_tests	profiler_spans_recorded_for_tick	-	600	none	none
-breadth.e10.acacia-ufbx	E10 acacia-ufbx breadth tests	acacia-ufbx	wide	test|-p|acacia-ufbx	doc:acacia_ufbx	-	-	600	none	none
-breadth.e10.acacia-ufbx	E10 acacia-ufbx breadth tests	acacia-ufbx	wide	test|-p|acacia-ufbx	lib	frontend::tests::distinct_fbx_specular_sources_report_combined_slot_data_loss	-	600	none	none
-breadth.e10.acacia-vfx	E10 acacia-vfx breadth tests	acacia-vfx	wide	test|-p|acacia-vfx	doc:acacia_vfx	-	-	1200	none	gpu-adapter
-breadth.e10.acacia-vfx	E10 acacia-vfx breadth tests	acacia-vfx	wide	test|-p|acacia-vfx	lib	budget::tests::account_subtracts_existing_without_spawning	-	1200	none	gpu-adapter
-breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	doc:acacia_video	-	-	600	none	none
-breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	lib	clip::tests::lightweight_probe_validates_video_and_reports_audio_metadata	-	600	none	none
-breadth.e10.acacia-wgsl-minify	E10 acacia-wgsl-minify breadth tests	acacia-wgsl-minify	wide	test|-p|acacia-wgsl-minify	lib	minify::tests::blank_and_whitespace_only_lines_stay_as_lines	-	600	none	none
+step_id	name	package	selection	args	target	timeout	fixture	capability
+breadth.e10.acacia-animation2d	E10 acacia-animation2d breadth tests	acacia-animation2d	wide	test|-p|acacia-animation2d	doc:acacia_animation2d	600	none	none
+breadth.e10.acacia-animation2d	E10 acacia-animation2d breadth tests	acacia-animation2d	wide	test|-p|acacia-animation2d	lib	600	none	none
+breadth.e10.acacia-animation2d	E10 acacia-animation2d breadth tests	acacia-animation2d	wide	test|-p|acacia-animation2d	test:effective_sprite	600	none	none
+breadth.e10.acacia-animation3d	E10 acacia-animation3d breadth tests	acacia-animation3d	wide	test|-p|acacia-animation3d	doc:acacia_animation3d	600	none	none
+breadth.e10.acacia-animation3d	E10 acacia-animation3d breadth tests	acacia-animation3d	wide	test|-p|acacia-animation3d	lib	600	none	none
+breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	doc:acacia_aseprite	600	none	none
+breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	lib	600	none	none
+breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	test:importer	600	none	none
+breadth.e10.acacia-asset	E10 acacia-asset breadth tests	acacia-asset	wide	test|-p|acacia-asset	doc:acacia_asset	600	none	none
+breadth.e10.acacia-asset	E10 acacia-asset breadth tests	acacia-asset	wide	test|-p|acacia-asset	lib	600	none	none
+breadth.e10.acacia-audio	E10 acacia-audio breadth tests	acacia-audio	wide	test|-p|acacia-audio	doc:acacia_audio	600	none	none
+breadth.e10.acacia-audio	E10 acacia-audio breadth tests	acacia-audio	wide	test|-p|acacia-audio	lib	600	none	none
+breadth.e10.acacia-audio	E10 acacia-audio breadth tests	acacia-audio	wide	test|-p|acacia-audio	test:integration	600	none	none
+breadth.e10.acacia-audio.device	E10 acacia-audio.device breadth tests	acacia-audio	explicit	test|-p|acacia-audio|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact|--test-threads=1	lib	600	none	audio-output-device
+breadth.e10.acacia-audio.ffi	E10 acacia-audio ffi breadth tests	acacia-audio	explicit	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-behavior	E10 acacia-behavior breadth tests	acacia-behavior	wide	test|-p|acacia-behavior	doc:acacia_behavior	600	none	none
+breadth.e10.acacia-behavior	E10 acacia-behavior breadth tests	acacia-behavior	wide	test|-p|acacia-behavior	lib	600	none	none
+breadth.e10.acacia-cloth	E10 acacia-cloth breadth tests	acacia-cloth	wide	test|-p|acacia-cloth|--no-default-features|--features|runtime	doc:acacia_cloth	600	none	none
+breadth.e10.acacia-cloth	E10 acacia-cloth breadth tests	acacia-cloth	wide	test|-p|acacia-cloth|--no-default-features|--features|runtime	lib	600	none	none
+breadth.e10.acacia-cloth.ffi	E10 acacia-cloth ffi breadth tests	acacia-cloth	explicit	test|-p|acacia-cloth|--no-default-features|--features|ffi|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-fbx.base	E10 acacia-fbx.base breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features	doc:acacia_fbx	600	none	none
+breadth.e10.acacia-fbx.base	E10 acacia-fbx.base breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features	lib	600	none	none
+breadth.e10.acacia-fbx.base	E10 acacia-fbx.base breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features	test:import	600	none	none
+breadth.e10.acacia-fbx.full	E10 acacia-fbx.full breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	doc:acacia_fbx	600	none	none
+breadth.e10.acacia-fbx.full	E10 acacia-fbx.full breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	lib	600	none	none
+breadth.e10.acacia-fbx.full	E10 acacia-fbx.full breadth tests	acacia-fbx	wide	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	test:import	600	none	none
+breadth.e10.acacia-gizmos	E10 acacia-gizmos breadth tests	acacia-gizmos	wide	test|-p|acacia-gizmos	doc:acacia_gizmos	600	none	none
+breadth.e10.acacia-gizmos	E10 acacia-gizmos breadth tests	acacia-gizmos	wide	test|-p|acacia-gizmos	lib	600	none	none
+breadth.e10.acacia-gltf.base	E10 acacia-gltf.base breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features	doc:acacia_gltf	600	none	none
+breadth.e10.acacia-gltf.base	E10 acacia-gltf.base breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features	lib	600	none	none
+breadth.e10.acacia-gltf.base	E10 acacia-gltf.base breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features	test:import	600	none	none
+breadth.e10.acacia-gltf.full	E10 acacia-gltf.full breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	doc:acacia_gltf	600	none	none
+breadth.e10.acacia-gltf.full	E10 acacia-gltf.full breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	lib	600	none	none
+breadth.e10.acacia-gltf.full	E10 acacia-gltf.full breadth tests	acacia-gltf	wide	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	test:import	600	none	none
+breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	doc:acacia_gpu	1200	none	gpu-adapter
+breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	lib	1200	none	gpu-adapter
+breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:gpu_phase_gate	1200	none	gpu-adapter
+breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:gpu_stress	1200	none	gpu-adapter
+breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:ordered_backend_recording	1200	none	gpu-adapter
+breadth.e10.acacia-gpu	E10 acacia-gpu breadth tests	acacia-gpu	wide	test|-p|acacia-gpu	test:texture_readback	1200	none	gpu-adapter
+breadth.e10.acacia-gpu-test-support	E10 acacia-gpu-test-support breadth tests	acacia-gpu-test-support	wide	test|-p|acacia-gpu-test-support	doc:acacia_gpu_test_support	600	none	none
+breadth.e10.acacia-gpu-test-support	E10 acacia-gpu-test-support breadth tests	acacia-gpu-test-support	wide	test|-p|acacia-gpu-test-support	lib	600	none	none
+breadth.e10.acacia-gpu-test-support	E10 acacia-gpu-test-support breadth tests	acacia-gpu-test-support	wide	test|-p|acacia-gpu-test-support	test:downlevel_storage_buffers	600	none	none
+breadth.e10.acacia-image	E10 acacia-image breadth tests	acacia-image	wide	test|-p|acacia-image	doc:acacia_image	600	none	none
+breadth.e10.acacia-image	E10 acacia-image breadth tests	acacia-image	wide	test|-p|acacia-image	lib	600	none	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	bin:acacia-import-worker	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	doc:acacia_import	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	lib	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:graph_pipeline	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:integration	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:model_dirty_tracking	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:model_parity	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:native_importer_workflow	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:strict_contract	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:tiled_full_pipeline	1200	import-worker	none
+breadth.e10.acacia-import	E10 acacia-import breadth tests	acacia-import	wide	test|-p|acacia-import|--features|import-worker-fixtures	test:worker_process	1200	import-worker	none
+breadth.e10.acacia-import-protocol	E10 acacia-import-protocol breadth tests	acacia-import-protocol	wide	test|-p|acacia-import-protocol	doc:acacia_import_protocol	600	none	none
+breadth.e10.acacia-import-protocol	E10 acacia-import-protocol breadth tests	acacia-import-protocol	wide	test|-p|acacia-import-protocol	lib	600	none	none
+breadth.e10.acacia-import-support.base	E10 acacia-import-support.base breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features	doc:acacia_import_support	600	none	none
+breadth.e10.acacia-import-support.base	E10 acacia-import-support.base breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features	lib	600	none	none
+breadth.e10.acacia-import-support.sprite-texture	E10 acacia-import-support.sprite-texture breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features|--features|sprite,texture	doc:acacia_import_support	600	none	none
+breadth.e10.acacia-import-support.sprite-texture	E10 acacia-import-support.sprite-texture breadth tests	acacia-import-support	wide	test|-p|acacia-import-support|--no-default-features|--features|sprite,texture	lib	600	none	none
+breadth.e10.acacia-import-test-support	E10 acacia-import-test-support breadth tests	acacia-import-test-support	wide	test|-p|acacia-import-test-support	doc:acacia_import_test_support	600	none	none
+breadth.e10.acacia-import-test-support	E10 acacia-import-test-support breadth tests	acacia-import-test-support	wide	test|-p|acacia-import-test-support	lib	600	none	none
+breadth.e10.acacia-light2d	E10 acacia-light2d breadth tests	acacia-light2d	wide	test|-p|acacia-light2d	doc:acacia_light2d	1200	none	gpu-adapter
+breadth.e10.acacia-light2d	E10 acacia-light2d breadth tests	acacia-light2d	wide	test|-p|acacia-light2d	lib	1200	none	gpu-adapter
+breadth.e10.acacia-light2d	E10 acacia-light2d breadth tests	acacia-light2d	wide	test|-p|acacia-light2d	test:plugin	1200	none	gpu-adapter
+breadth.e10.acacia-light2d.shader	E10 acacia-light2d.shader breadth tests	acacia-light2d	explicit	test|-p|acacia-light2d|--no-default-features|--features|shader-authoring|--test|shader_compile	test:shader_compile	600	none	none
+breadth.e10.acacia-light3d	E10 acacia-light3d breadth tests	acacia-light3d	wide	test|-p|acacia-light3d	doc:acacia_light3d	600	none	none
+breadth.e10.acacia-light3d	E10 acacia-light3d breadth tests	acacia-light3d	wide	test|-p|acacia-light3d	lib	600	none	none
+breadth.e10.acacia-light3d.shader	E10 acacia-light3d.shader breadth tests	acacia-light3d	explicit	test|-p|acacia-light3d|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	600	none	none
+breadth.e10.acacia-line	E10 acacia-line breadth tests	acacia-line	wide	test|-p|acacia-line	doc:acacia_line	600	none	none
+breadth.e10.acacia-line	E10 acacia-line breadth tests	acacia-line	wide	test|-p|acacia-line	lib	600	none	none
+breadth.e10.acacia-line.ffi	E10 acacia-line ffi breadth tests	acacia-line	explicit	test|-p|acacia-line|--no-default-features|--features|ffi|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-line.shader	E10 acacia-line.shader breadth tests	acacia-line	explicit	test|-p|acacia-line|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	600	none	none
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	doc:acacia_material	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	lib	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:advanced_graph	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:advanced_plugin	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:authored_merge	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:failure_overlapping_decals	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:failure_ssao_without_lighting	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:failure_zero_froxel_grid	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:snapshot_lod_dither	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:snapshot_render_graph_topology	1200	none	gpu-adapter
+breadth.e10.acacia-material	E10 acacia-material breadth tests	acacia-material	wide	test|-p|acacia-material	test:sort_key_round_trip	1200	none	gpu-adapter
+breadth.e10.acacia-material.advanced-graph	E10 acacia-material.advanced-graph breadth tests	acacia-material	explicit	test|-p|acacia-material|--test|advanced_graph	test:advanced_graph	600	none	none
+breadth.e10.acacia-material.shader	E10 acacia-material.shader breadth tests	acacia-material	explicit	test|-p|acacia-material|--no-default-features|--features|shader-authoring|--test|lighting_ibl_variant	test:lighting_ibl_variant	600	none	none
+breadth.e10.acacia-mesh	E10 acacia-mesh breadth tests	acacia-mesh	wide	test|-p|acacia-mesh	doc:acacia_mesh	600	none	none
+breadth.e10.acacia-mesh	E10 acacia-mesh breadth tests	acacia-mesh	wide	test|-p|acacia-mesh	lib	600	none	none
+breadth.e10.acacia-model-import	E10 acacia-model-import breadth tests	acacia-model-import	wide	test|-p|acacia-model-import	doc:acacia_model_import	600	none	none
+breadth.e10.acacia-model-import	E10 acacia-model-import breadth tests	acacia-model-import	wide	test|-p|acacia-model-import	lib	600	none	none
+breadth.e10.acacia-model-import.full	E10 acacia-model-import.full breadth tests	acacia-model-import	explicit	test|-p|acacia-model-import|--no-default-features|--features|mesh,animation|--test|emit	test:emit	600	none	none
+breadth.e10.acacia-model-import.mesh	E10 acacia-model-import.mesh breadth tests	acacia-model-import	explicit	test|-p|acacia-model-import|--no-default-features|--features|mesh|--test|static_emit	test:static_emit	600	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	doc:acacia_navigation_core	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	lib	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:area_modifier_bake	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:bake_progress	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:bake_tiled	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:baking_end_to_end	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:baking_smoke	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:binary_format	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:ffi	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:incremental_rebake	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:multi_agent_type_bake	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:obstacle_carving_3d	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:obstacle_carving_retriangulation	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:obstacle_carving_static	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:off_mesh_link_bake_input	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_async	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_hand_authored	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_hierarchical	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:pathfind_phase_gate	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:stress_pathological	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:stress_proptest	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:tile_streaming	1200	none	none
+breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core|--features|ffi	test:tiled_navmesh	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	doc:acacia_navigation2d	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	lib	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	test:ffi	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	test:plugin_registration	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	doc:acacia_navigation3d	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	lib	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:agent_movement	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:agent_tiled	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:config_area_costs	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:debug_draw	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:debug_draw_preferred_velocity	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:node_serialization	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:obstacle_carving_dynamic	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:obstacle_carving_smoke	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:off_mesh_link	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:path_invalidation	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:plugin_registration	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:rvo_integration	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:rvo_phase_gate	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:rvo_symmetric_square	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:stress_adversarial	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:stress_lifecycle	1200	none	none
+breadth.e10.acacia-navigation3d	E10 acacia-navigation3d breadth tests	acacia-navigation3d	wide	test|-p|acacia-navigation3d|--features|ffi	test:two_agents_avoidance	1200	none	none
+breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	doc:acacia_obj	600	none	none
+breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	lib	600	none	none
+breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	test:import	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	doc:acacia_post	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	lib	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:froxel_coverage_property	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_2d_chain	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_3d_chain	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssao_kernel_property	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssao_temporal_reproject	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssr_ray_property	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssr_temporal_reproject	600	none	none
+breadth.e10.acacia-post.shader	E10 acacia-post.shader breadth tests	acacia-post	explicit	test|-p|acacia-post|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	600	none	none
+breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	doc:acacia_render	1200	none	gpu-adapter
+breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	lib	1200	none	gpu-adapter
+breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	test:advanced_dag_acyclic	1200	none	gpu-adapter
+breadth.e10.acacia-render	E10 acacia-render breadth tests	acacia-render	wide	test|-p|acacia-render	test:render_graph_phase_gate	1200	none	gpu-adapter
+breadth.e10.acacia-render.shader	E10 acacia-render.shader breadth tests	acacia-render	explicit	test|-p|acacia-render|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	600	none	none
+breadth.e10.acacia-render2d	E10 acacia-render2d breadth tests	acacia-render2d	wide	test|-p|acacia-render2d	doc:acacia_render2d	600	none	none
+breadth.e10.acacia-render2d	E10 acacia-render2d breadth tests	acacia-render2d	wide	test|-p|acacia-render2d	lib	600	none	none
+breadth.e10.acacia-render2d	E10 acacia-render2d breadth tests	acacia-render2d	wide	test|-p|acacia-render2d	test:pipeline_registration	600	none	none
+breadth.e10.acacia-render2d.ffi	E10 acacia-render2d ffi breadth tests	acacia-render2d	explicit	test|-p|acacia-render2d|--no-default-features|--features|ffi|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-render2d.lighting	E10 acacia-render2d.lighting breadth tests	acacia-render2d	explicit	test|-p|acacia-render2d|--no-default-features|--features|lighting-2d|--test|light2d_mrt	test:light2d_mrt	600	none	none
+breadth.e10.acacia-render2d.shader	E10 acacia-render2d.shader breadth tests	acacia-render2d	explicit	test|-p|acacia-render2d|--no-default-features|--features|shader-authoring|--test|shader_parse	test:shader_parse	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	doc:acacia_render3d	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	lib	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:advanced_integration_lod	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:extract_instance_buffer	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:failure_gpu_cull_zero_instances	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:failure_indirect_fallback_equivalence	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:gpu_cull_cpu_parity	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:indirect_fallback	600	none	none
+breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:lod_monotonicity_proptest	600	none	none
+breadth.e10.acacia-render3d.shader	E10 acacia-render3d.shader breadth tests	acacia-render3d	explicit	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	600	none	none
+breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	doc:acacia_rhi	600	none	none
+breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	lib	600	none	none
+breadth.e10.acacia-rhi-ash	E10 acacia-rhi-ash breadth tests	acacia-rhi-ash	wide	test|-p|acacia-rhi-ash	doc:acacia_rhi_ash	600	none	none
+breadth.e10.acacia-rhi-ash	E10 acacia-rhi-ash breadth tests	acacia-rhi-ash	wide	test|-p|acacia-rhi-ash	lib	600	none	none
+breadth.e10.acacia-rhi-metal	E10 acacia-rhi-metal breadth tests	acacia-rhi-metal	wide	test|-p|acacia-rhi-metal	doc:acacia_rhi_metal	600	none	none
+breadth.e10.acacia-rhi-metal	E10 acacia-rhi-metal breadth tests	acacia-rhi-metal	wide	test|-p|acacia-rhi-metal	lib	600	none	none
+breadth.e10.acacia-rhi-wgpu	E10 acacia-rhi-wgpu breadth tests	acacia-rhi-wgpu	wide	test|-p|acacia-rhi-wgpu	doc:acacia_rhi_wgpu	600	none	none
+breadth.e10.acacia-rhi-wgpu	E10 acacia-rhi-wgpu breadth tests	acacia-rhi-wgpu	wide	test|-p|acacia-rhi-wgpu	lib	600	none	none
+breadth.e10.acacia-shader	E10 acacia-shader breadth tests	acacia-shader	wide	test|-p|acacia-shader	doc:acacia_shader	1200	none	gpu-adapter
+breadth.e10.acacia-shader	E10 acacia-shader breadth tests	acacia-shader	wide	test|-p|acacia-shader	lib	1200	none	gpu-adapter
+breadth.e10.acacia-shader	E10 acacia-shader breadth tests	acacia-shader	wide	test|-p|acacia-shader	test:graph_feature_boundary	1200	none	gpu-adapter
+breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	doc:acacia_shader_aot	600	none	none
+breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	lib	600	none	none
+breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	test:emission	600	none	none
+breadth.e10.acacia-shader-aot	E10 acacia-shader-aot breadth tests	acacia-shader-aot	wide	test|-p|acacia-shader-aot	test:runtime_graph	600	none	none
+breadth.e10.acacia-shader-aot.metal	E10 acacia-shader-aot.metal breadth tests	acacia-shader-aot	explicit	test|-p|acacia-shader-aot|--lib|package::tests::engine_metal_library_covers_the_validated_corpus|--|--ignored|--exact|--test-threads=1	lib	1800	none	metal-toolchain
+breadth.e10.acacia-shader.graph	E10 acacia-shader.graph breadth tests	acacia-shader	explicit	test|-p|acacia-shader|--no-default-features|--features|graph-authoring|--test|graph_authoring	test:graph_authoring	600	none	none
+breadth.e10.acacia-shader.phase	E10 acacia-shader.phase breadth tests	acacia-shader	explicit	test|-p|acacia-shader|--no-default-features|--features|authoring,compute|--test|shader_phase_gate	test:shader_phase_gate	600	none	none
+breadth.e10.acacia-terrain-import	E10 acacia-terrain-import breadth tests	acacia-terrain-import	wide	test|-p|acacia-terrain-import	bin:acacia-terrain-import	600	none	none
+breadth.e10.acacia-terrain-import	E10 acacia-terrain-import breadth tests	acacia-terrain-import	wide	test|-p|acacia-terrain-import	doc:acacia_terrain_import	600	none	none
+breadth.e10.acacia-terrain-import	E10 acacia-terrain-import breadth tests	acacia-terrain-import	wide	test|-p|acacia-terrain-import	lib	600	none	none
+breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:end_to_end	600	none	none
+breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:end_to_end_asset_io	600	none	none
+breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:node_descriptor	600	none	none
+breadth.e10.acacia-terrain.authoring	E10 acacia-terrain.authoring breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|end_to_end|--test|end_to_end_asset_io|--test|streaming_asset_io|--test|node_descriptor	test:streaming_asset_io	600	none	none
+breadth.e10.acacia-terrain.ffi	E10 acacia-terrain ffi breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-terrain.physics	E10 acacia-terrain.physics breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|physics-3d|--test|streaming_collider_integration	test:streaming_collider_integration	600	none	none
+breadth.e10.acacia-terrain.physics-render	E10 acacia-terrain.physics-render breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,runtime-render|--test|multi_terrain|--test|terrain_despawn_cleanup	test:multi_terrain	600	none	none
+breadth.e10.acacia-terrain.physics-render	E10 acacia-terrain.physics-render breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,runtime-render|--test|multi_terrain|--test|terrain_despawn_cleanup	test:terrain_despawn_cleanup	600	none	none
+breadth.e10.acacia-terrain.runtime	E10 acacia-terrain.runtime breadth tests	acacia-terrain	wide	test|-p|acacia-terrain|--no-default-features|--features|runtime	doc:acacia_terrain	600	none	none
+breadth.e10.acacia-terrain.runtime	E10 acacia-terrain.runtime breadth tests	acacia-terrain	wide	test|-p|acacia-terrain|--no-default-features|--features|runtime	lib	600	none	none
+breadth.e10.acacia-terrain.shader	E10 acacia-terrain.shader breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|shader-authoring|--test|shader_parse	test:shader_parse	600	none	none
+breadth.e10.acacia-terrain.source	E10 acacia-terrain.source breadth tests	acacia-terrain	explicit	test|-p|acacia-terrain|--no-default-features|--features|source|--test|directory_loader	test:directory_loader	600	none	none
+breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	doc:acacia_tilemap	600	none	none
+breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	lib	600	none	none
+breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	test:collision_integration	600	none	none
+breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	test:collision_invalidation	600	none	none
+breadth.e10.acacia-tilemap	E10 acacia-tilemap breadth tests	acacia-tilemap	wide	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	test:headless_asset_server	600	none	none
+breadth.e10.acacia-tilemap.ffi	E10 acacia-tilemap ffi breadth tests	acacia-tilemap	explicit	test|-p|acacia-tilemap|--no-default-features|--features|ffi|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	doc:acacia_tween	600	none	none
+breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	lib	600	none	none
+breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	test:ease_tests	600	none	none
+breadth.e10.acacia-tween	E10 acacia-tween breadth tests	acacia-tween	wide	test|-p|acacia-tween	test:pool_tests	600	none	none
+breadth.e10.acacia-tween.dimension-3d	E10 acacia-tween dimension-3d breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|property_tests|--test|snapshot_tests|--test|system_tests	test:property_tests	600	none	none
+breadth.e10.acacia-tween.dimension-3d	E10 acacia-tween dimension-3d breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|property_tests|--test|snapshot_tests|--test|system_tests	test:snapshot_tests	600	none	none
+breadth.e10.acacia-tween.dimension-3d	E10 acacia-tween dimension-3d breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|property_tests|--test|snapshot_tests|--test|system_tests	test:system_tests	600	none	none
+breadth.e10.acacia-tween.ffi	E10 acacia-tween ffi breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|ffi,dimension-3d|--test|ffi	test:ffi	600	none	none
+breadth.e10.acacia-tween.profiler	E10 acacia-tween.profiler breadth tests	acacia-tween	explicit	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|profiler_tests	test:profiler_tests	600	none	none
+breadth.e10.acacia-ufbx	E10 acacia-ufbx breadth tests	acacia-ufbx	wide	test|-p|acacia-ufbx	doc:acacia_ufbx	600	none	none
+breadth.e10.acacia-ufbx	E10 acacia-ufbx breadth tests	acacia-ufbx	wide	test|-p|acacia-ufbx	lib	600	none	none
+breadth.e10.acacia-vfx	E10 acacia-vfx breadth tests	acacia-vfx	wide	test|-p|acacia-vfx	doc:acacia_vfx	1200	none	gpu-adapter
+breadth.e10.acacia-vfx	E10 acacia-vfx breadth tests	acacia-vfx	wide	test|-p|acacia-vfx	lib	1200	none	gpu-adapter
+breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	doc:acacia_video	600	none	none
+breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	lib	600	none	none
+breadth.e10.acacia-wgsl-minify	E10 acacia-wgsl-minify breadth tests	acacia-wgsl-minify	wide	test|-p|acacia-wgsl-minify	lib	600	none	none

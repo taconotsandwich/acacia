@@ -1,3 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e11.acacia-net-derive	acacia-net-derive	doc-tests:acacia_net_derive		
-breadth.e11.acacia-net-derive	acacia-net-derive	lib		tests::version_attributes_are_rejected

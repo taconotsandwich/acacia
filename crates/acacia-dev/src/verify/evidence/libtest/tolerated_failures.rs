@@ -116,17 +116,6 @@ pub(super) fn reconcile_with<'a>(
     Ok(tolerated)
 }
 
-pub(super) fn is_listed(
-    ledger: &[ToleratedFailure],
-    step: StepId,
-    suite: &str,
-    test: &str,
-) -> bool {
-    ledger
-        .iter()
-        .any(|entry| entry.step == step && entry.suite == suite && entry.test == test)
-}
-
 fn validate_ledger(ledger: &[ToleratedFailure]) -> Result<(), LibtestError> {
     let mut previous = None;
     for entry in ledger {

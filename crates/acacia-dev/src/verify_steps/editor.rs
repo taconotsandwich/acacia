@@ -61,9 +61,7 @@ fn editor_workflow_test_step() -> Step {
         LibtestSelection::new(None, false, false),
         LibtestSuite::new(
             "acacia-editor",
-            CargoTestTarget::IntegrationTest("workflows"),
-            vec!["headless_world::headless_host_world_asset_and_console_routes_workflow"]
-        )
+            CargoTestTarget::IntegrationTest("workflows"))
         ,
         Duration::from_secs(180),
     )
@@ -85,8 +83,7 @@ fn editor_ux_snapshot_test_step() -> Step {
         LibtestSelection::new(None, false, false),
         LibtestSuite::new(
             "acacia-editor",
-            CargoTestTarget::IntegrationTest("ux_snapshots"),
-            vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"],
+            CargoTestTarget::IntegrationTest("ux_snapshots")
         ),
         Duration::from_secs(180),
     )
@@ -107,9 +104,7 @@ fn editor_cli_test_step() -> Step {
         LibtestSelection::new(None, false, false),
         LibtestSuite::new(
             "acacia-editor-cli",
-            CargoTestTarget::Lib,
-            vec!["editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample"]
-        )
+            CargoTestTarget::Lib)
         ,
         // Covers queueing on cargo's artifact-directory lock while
         // concurrent steps hold it.
@@ -137,9 +132,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             vec![
                 LibtestSuite::new(
                     "acacia-editor",
-                    CargoTestTarget::Lib,
-                    vec!["protocol::tests::session_dispatch_rejects_old_and_bad_shapes"]
-                )
+                    CargoTestTarget::Lib)
                 ,
                 empty_libtest_suite(
                     "acacia-editor",
@@ -166,9 +159,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-editor-protocol",
-                CargoTestTarget::IntegrationTest("registry_contract"),
-                vec!["live_render_dimensions_are_an_all_or_none_pair"]
-            )
+                CargoTestTarget::IntegrationTest("registry_contract"))
             ],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -185,9 +176,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-editor-protocol",
-                CargoTestTarget::IntegrationTest("registry_architecture"),
-                vec!["production_rust_route_literals_live_only_in_the_protocol_registry"]
-            )
+                CargoTestTarget::IntegrationTest("registry_architecture"))
             ],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -207,9 +196,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             LibtestSelection::new(Some("route_schema_and_session_replay"), false, false),
             LibtestSuite::new(
                 "acacia-editor",
-                CargoTestTarget::IntegrationTest("ux_snapshots"),
-                vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"]
-            ),
+                CargoTestTarget::IntegrationTest("ux_snapshots")),
             Duration::from_secs(180),
         ),
         fixture_backed_editor_package_test(
@@ -231,9 +218,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             .with_package_wide(true),
             vec![LibtestSuite::new(
                 "acacia-editor-cli",
-                CargoTestTarget::Lib,
-                vec!["editor::tests::session_log_records_replayable_requests_and_responses"]
-            )],
+                CargoTestTarget::Lib)],
             Duration::from_secs(180),
         ),
     ]
@@ -258,9 +243,7 @@ pub(crate) fn ui_doc_steps() -> Vec<Step> {
             LibtestSelection::new(Some("ui_document_style"), false, false),
             LibtestSuite::new(
                 "acacia-editor",
-                CargoTestTarget::IntegrationTest("ux_snapshots"),
-                vec!["ui_style::ui_document_style_route_validation_snapshot"]
-            ),
+                CargoTestTarget::IntegrationTest("ux_snapshots")),
             Duration::from_secs(180),
         ),
     ]
@@ -285,9 +268,7 @@ pub(crate) fn input_steps() -> Vec<Step> {
             LibtestSelection::new(Some("input_route"), false, false),
             LibtestSuite::new(
                 "acacia-editor",
-                CargoTestTarget::IntegrationTest("ux_snapshots"),
-                vec!["input::input_route_validation_snapshot"]
-            ),
+                CargoTestTarget::IntegrationTest("ux_snapshots")),
             Duration::from_secs(180),
         ),
         coreclr_no_run_step(
@@ -317,11 +298,7 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
             .with_package_wide(true),
             vec![LibtestSuite::new(
                 "acacia-ui",
-                CargoTestTarget::Lib,
-                vec![
-                    "systems::tests::scaled_overlay_pointer_maps_viewport_position_to_canvas_layout",
-                ]
-            )],
+                CargoTestTarget::Lib)],
         )
         .with_timeout(Duration::from_secs(180))
         .no_cache(),
@@ -345,9 +322,7 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
             ),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
-                CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["reload_world_does_not_accumulate_entities"]
-            )],
+                CargoTestTarget::IntegrationTest("viewport_render"))],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600))
@@ -372,9 +347,7 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
             ),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
-                CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["play_overlay::execute_command_runs_builtins_on_preview_world"]
-            )],
+                CargoTestTarget::IntegrationTest("viewport_render"))],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180))

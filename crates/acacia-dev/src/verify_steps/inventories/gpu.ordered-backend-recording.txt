@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-gpu.ordered-backend-recording	acacia-gpu	test:ordered_backend_recording		linked_backend_preserves_concurrently_recorded_packet_order

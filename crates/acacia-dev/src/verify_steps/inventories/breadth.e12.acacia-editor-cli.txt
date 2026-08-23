@@ -1,9 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e12.acacia-editor-cli	acacia-editor-cli	doc-tests:acacia_editor_cli		
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::tests::agent_session_bakes_navmesh_from_geometry
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::tests::agent_session_lists_new_subsystem_components_as_attachable
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::tests::navmesh_bake_rejects_malformed_geometry
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::tests::session_log_records_replayable_requests_and_responses
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::tests::session_persists_state_across_requests_and_saves_to_disk
-breadth.e12.acacia-editor-cli	acacia-editor-cli	lib		editor::tests::session_survives_malformed_lines_and_keeps_going

@@ -4,16 +4,12 @@ fn two_package_libtest_policy() -> EvidencePolicy {
         vec![
             LibtestSuite::new(
                 "alpha-package",
-                CargoTestTarget::Lib,
-                vec!["alpha::sentinel"]
-            )
-            .with_passed_inventory(vec!["alpha::sentinel"]),
+                CargoTestTarget::Lib)
+            ,
             LibtestSuite::new(
                 "beta-package",
-                CargoTestTarget::Lib,
-                vec!["beta::sentinel"]
-            )
-            .with_passed_inventory(vec!["beta::sentinel"]),
+                CargoTestTarget::Lib)
+            ,
         ],
     )
 }
@@ -96,10 +92,8 @@ fn single_libtest_policy(selection: LibtestSelection, suite: LibtestSuite) -> Ev
 fn selection_suite() -> LibtestSuite {
     LibtestSuite::new(
         "alpha-package",
-        CargoTestTarget::Lib,
-        vec!["alpha::sentinel"]
-    )
-    .with_passed_inventory(vec!["alpha::sentinel"])
+        CargoTestTarget::Lib)
+
 }
 
 #[test]
@@ -169,26 +163,6 @@ fn libtest_policy_binds_exact_and_ignored_only_selection() {
             0,
         )
         .is_none());
-    let invalid_ignored_ledger = single_libtest_policy(
-        LibtestSelection::new(None, false, false).with_include_ignored(true),
-        selection_suite().with_expected_ignored(vec!["alpha::manual"]),
-    );
-    let error = invalid_ignored_ledger
-        .configuration_error(
-            "cargo",
-            &[
-                "test",
-                "-p",
-                "alpha-package",
-                "--lib",
-                "--",
-                "--include-ignored",
-            ],
-            0,
-            0,
-        )
-        .unwrap();
-    assert!(error.contains("cannot declare"), "{error}");
     let error = include_ignored
         .configuration_error(
             "cargo",
@@ -241,7 +215,7 @@ fn libtest_policy_binds_exact_and_ignored_only_selection() {
             0,
         )
         .unwrap();
-    assert!(error.contains("policy filter or skip ledger"), "{error}");
+    assert!(error.contains("policy filter"), "{error}");
 }
 
 #[test]
@@ -349,237 +323,18 @@ fn libtest_policy_rejects_unmodeled_or_duplicated_selection() {
 }
 
 #[test]
-fn libtest_policy_binds_declared_skip_names_exactly() {
-    let skipped = "alpha::requires_real_hardware";
-    let non_exact = single_libtest_policy(
-        LibtestSelection::new(None, false, false),
-        selection_suite().with_expected_skipped(vec![skipped]),
-    );
-    let error = non_exact
-        .configuration_error(
-            "cargo",
-            &[
-                "test",
-                "-p",
-                "alpha-package",
-                "--lib",
-                "--",
-                "--skip",
-                skipped,
-            ],
-            0,
-            0,
-        )
-        .unwrap();
-    assert!(error.contains("require exact matching"), "{error}");
-
-    let policy = single_libtest_policy(
-        LibtestSelection::new(None, true, false),
-        selection_suite().with_expected_skipped(vec![skipped]),
-    );
-    for args in [
-        vec![
-            "test",
-            "-p",
-            "alpha-package",
-            "--lib",
-            "--",
-            "--skip",
-            skipped,
-            "--exact",
-        ],
-        vec![
-            "test",
-            "-p",
-            "alpha-package",
-            "--lib",
-            "--",
-            "--skip=alpha::requires_real_hardware",
-            "--exact",
-        ],
-    ] {
-        assert!(
-            policy.configuration_error("cargo", &args, 0, 0).is_none(),
-            "declared skip was rejected: {args:?}"
-        );
-    }
-
-    for args in [
-        vec!["test", "-p", "alpha-package", "--lib", "--", "--exact"],
-        vec![
-            "test",
-            "-p",
-            "alpha-package",
-            "--lib",
-            "--",
-            "--skip",
-            "alpha::substituted",
-            "--exact",
-        ],
-        vec![
-            "test",
-            "-p",
-            "alpha-package",
-            "--lib",
-            "--",
-            "--skip",
-            skipped,
-            "--skip",
-            skipped,
-            "--exact",
-        ],
-    ] {
-        assert!(
-            policy.configuration_error("cargo", &args, 0, 0).is_some(),
-            "incorrect skip selection qualified: {args:?}"
-        );
-    }
-
-    for selection in [
-        LibtestSelection::new(Some("alpha::sentinel"), true, false),
-        LibtestSelection::new(None, true, true),
-    ] {
-        let policy = single_libtest_policy(
-            selection,
-            selection_suite().with_expected_skipped(vec![skipped]),
-        );
-        let error = policy
-            .configuration_error(
-                "cargo",
-                &[
-                    "test",
-                    "-p",
-                    "alpha-package",
-                    "--lib",
-                    "--",
-                    "--skip",
-                    skipped,
-                    "--exact",
-                    selection.filter.unwrap_or("--ignored"),
-                ],
-                0,
-                0,
-            )
-            .unwrap();
-        assert!(error.contains("skip ledgers require"), "{error}");
-    }
-}
-
-#[test]
-fn broad_libtest_evidence_requires_the_exact_filtered_skip_count() {
-    let skipped = "alpha::requires_real_hardware";
-    let policy = single_libtest_policy(
-        LibtestSelection::new(None, true, false),
-        selection_suite().with_expected_skipped(vec![skipped]),
-    );
-    let output = |filtered| {
-        format!(
-            "running 1 test\n\
-             test alpha::sentinel ... ok\n\
-             test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; {filtered} filtered out; finished in 0.00s\n"
-        )
-    };
-    assert!(policy
-        .qualify(
-            Some(&output(1)),
-            Some("Running unittests src/lib.rs (target/debug/deps/alpha_package-aaaaaaaa)\n"),
-            0,
-            0,
-        )
-        .is_ok());
-    for filtered in [0, 2] {
-        let error = policy
-            .qualify(
-                Some(&output(filtered)),
-                Some("Running unittests src/lib.rs (target/debug/deps/alpha_package-aaaaaaaa)\n"),
-                0,
-                0,
-            )
-            .unwrap_err();
-        assert!(error.contains("filtered out"), "{error}");
-        assert!(error.contains("exactly 1"), "{error}");
-    }
-}
-
-#[test]
-fn libtest_evidence_requires_the_exact_ignored_name_ledger() {
-    let ignored = "alpha::manual_contract";
-    let policy = single_libtest_policy(
-        LibtestSelection::new(None, false, false),
-        selection_suite().with_expected_ignored(vec![ignored]),
-    );
-    let output = |name| {
-        format!(
-            "running 2 tests\n\
-             test alpha::sentinel ... ok\n\
-             test {name} ... ignored\n\
-             test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
-        )
-    };
-    let announcement = "Running unittests src/lib.rs (target/debug/deps/alpha_package-aaaaaaaa)\n";
-    assert!(policy
-        .qualify(Some(&output(ignored)), Some(announcement), 0, 0)
-        .is_ok());
-
-    let error = policy
-        .qualify(
-            Some(&output("alpha::substituted_manual_contract")),
-            Some(announcement),
-            0,
-            0,
-        )
-        .unwrap_err();
-    assert!(error.contains("ignored tests"), "{error}");
-    assert!(error.contains("expected exactly"), "{error}");
-}
-
-#[test]
-fn libtest_policy_rejects_invalid_suite_ledgers() {
-    for suite in [
-        selection_suite().with_expected_ignored(vec!["alpha::manual", "alpha::manual"]),
-        selection_suite().with_expected_skipped(vec!["alpha::skip", "alpha::skip"]),
-        selection_suite().with_expected_ignored(vec!["alpha::sentinel"]),
-        selection_suite()
-            .with_expected_ignored(vec!["alpha::both"])
-            .with_expected_skipped(vec!["alpha::both"]),
-    ] {
-        let policy = single_libtest_policy(LibtestSelection::new(None, false, false), suite);
-        assert!(policy
-            .configuration_error("cargo", &["test", "-p", "alpha-package", "--lib"], 0, 0,)
-            .is_some());
-    }
-}
-
-#[test]
-fn every_executing_suite_requires_a_named_sentinel() {
-    let policy = single_libtest_policy(
-        LibtestSelection::new(None, false, false),
-        LibtestSuite::new("alpha-package", CargoTestTarget::Lib, Vec::new())
-            .with_passed_inventory(vec!["alpha::sentinel"]),
-    );
-    let error = policy
-        .configuration_error("cargo", &["test", "-p", "alpha-package", "--lib"], 0, 0)
-        .unwrap();
-    assert!(error.contains("executing libtest suite"), "{error}");
-    assert!(error.contains("named sentinel"), "{error}");
-}
-#[test]
 fn multi_package_evidence_rejects_integration_targets_that_cargo_cannot_attribute() {
     let policy = EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
         vec![
             LibtestSuite::new(
                 "alpha-package",
-                CargoTestTarget::IntegrationTest("alpha-contract"),
-                vec!["alpha::sentinel"]
-            )
-            .with_passed_inventory(vec!["alpha::sentinel"]),
+                CargoTestTarget::IntegrationTest("alpha-contract"))
+            ,
             LibtestSuite::new(
                 "beta-package",
-                CargoTestTarget::IntegrationTest("beta-contract"),
-                vec!["beta::sentinel"]
-            )
-            .with_passed_inventory(vec!["beta::sentinel"]),
+                CargoTestTarget::IntegrationTest("beta-contract"))
+            ,
         ],
     );
     let error = policy

@@ -5,42 +5,10 @@ use std::{
 
 use syn::Item;
 
-use super::{
-    functions_with_declared_modules, repository_parsed_sources, source_scope, FunctionFacts,
-    ParsedSource,
-};
+use super::{source_scope, ParsedSource};
 
 // Seven levels need propagation plus a stability check; failure to converge means redirects cycle.
 const MAX_OVERRIDE_PASSES: usize = 16;
-
-pub(super) fn repository_test_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let sources = repository_parsed_sources(root)?;
-    let overrides = include_module_overrides(&sources);
-    let functions = functions_with_declared_modules(&sources, &overrides);
-    let mut inventory = direct_test_inventory(&functions);
-    for source in &sources {
-        let (_, default_module) = source_scope(&source.path);
-        let modules = source_modules(&source.path, &default_module, &overrides);
-        for module in modules {
-            collect_macro_tests(&source.path, &module, &source.syntax.items, &mut inventory);
-        }
-    }
-    Ok(inventory.into_iter().collect())
-}
-
-fn direct_test_inventory(functions: &[FunctionFacts]) -> BTreeSet<(String, String)> {
-    let mut inventory = BTreeSet::new();
-    for function in functions {
-        let Some(call_site) = function.test_call_site.as_deref() else {
-            continue;
-        };
-        let Some((path, test)) = call_site.split_once("::") else {
-            continue;
-        };
-        inventory.insert((path.to_string(), test.to_string()));
-    }
-    inventory
-}
 
 pub(super) fn source_modules(
     path: &Path,
@@ -189,52 +157,6 @@ fn normalized_path(path: PathBuf) -> PathBuf {
         }
     }
     normalized
-}
-
-fn collect_macro_tests(
-    path: &Path,
-    module: &[String],
-    items: &[Item],
-    inventory: &mut BTreeSet<(String, String)>,
-) {
-    for item in items {
-        match item {
-            Item::Macro(item_macro) if item_macro.ident.is_none() => {
-                for name in macro_test_names(&item_macro.mac.tokens.to_string()) {
-                    let mut qualified = module.to_vec();
-                    qualified.push(name);
-                    inventory.insert((path.display().to_string(), qualified.join("::")));
-                }
-            }
-            Item::Mod(item_mod) => {
-                let Some((_, nested_items)) = &item_mod.content else {
-                    continue;
-                };
-                let mut nested = module.to_vec();
-                nested.push(item_mod.ident.to_string());
-                collect_macro_tests(path, &nested, nested_items, inventory);
-            }
-            _ => {}
-        }
-    }
-}
-
-fn macro_test_names(tokens: &str) -> Vec<String> {
-    let marker = "# [test] fn ";
-    let mut names = Vec::new();
-    let mut remaining = tokens;
-    while let Some(offset) = remaining.find(marker) {
-        let after_marker = &remaining[offset + marker.len()..];
-        let name = after_marker
-            .chars()
-            .take_while(|character| character.is_ascii_alphanumeric() || *character == '_')
-            .collect::<String>();
-        if !name.is_empty() {
-            names.push(name);
-        }
-        remaining = after_marker;
-    }
-    names
 }
 
 #[cfg(test)]

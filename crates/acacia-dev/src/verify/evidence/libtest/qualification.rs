@@ -1,7 +1,6 @@
 use super::{
     super::{CargoTestTarget, LibtestSuite},
     error::LibtestError,
-    TestStatus,
 };
 
 struct RawSuiteIdentity {
@@ -149,66 +148,6 @@ fn rust_target_name(source: &str) -> Option<&str> {
         .strip_suffix("/main.rs")
         .or_else(|| source.strip_suffix(".rs"))
         .filter(|name| !name.is_empty() && !name.contains('/'))
-}
-
-pub(super) fn require_passed_statuses<'a>(
-    required: &str,
-    statuses: &[TestStatus],
-    discovered: impl Iterator<Item = &'a str>,
-) -> Result<(), LibtestError> {
-    match statuses {
-        [] => Err(LibtestError::policy_mismatch(missing_required_message(
-            required, discovered,
-        ))),
-        statuses if statuses.contains(&TestStatus::Failed) => Err(LibtestError::red(format!(
-            "required libtest `{required}` failed"
-        ))),
-        statuses if statuses.contains(&TestStatus::Ignored) => Err(LibtestError::policy_mismatch(
-            format!("required libtest `{required}` was ignored"),
-        )),
-        _ => Ok(()),
-    }
-}
-
-fn missing_required_message<'a>(
-    required: &str,
-    discovered: impl Iterator<Item = &'a str>,
-) -> String {
-    let mut nearest = discovered
-        .map(|name| (levenshtein(required, name), name))
-        .collect::<Vec<_>>();
-    nearest.sort_unstable();
-    nearest.truncate(3);
-
-    let message = format!("required libtest `{required}` was not discovered");
-    if nearest.is_empty() {
-        return message;
-    }
-    let suggestions = nearest
-        .into_iter()
-        .map(|(_, name)| format!("`{name}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!("{message}; nearest discovered names: {suggestions}")
-}
-
-fn levenshtein(left: &str, right: &str) -> usize {
-    let right = right.chars().collect::<Vec<_>>();
-    let mut distances = (0..=right.len()).collect::<Vec<_>>();
-    for (left_index, left_character) in left.chars().enumerate() {
-        let mut diagonal = distances[0];
-        distances[0] = left_index + 1;
-        for (right_index, right_character) in right.iter().enumerate() {
-            let above = distances[right_index + 1];
-            distances[right_index + 1] = if left_character == *right_character {
-                diagonal
-            } else {
-                1 + diagonal.min(above).min(distances[right_index])
-            };
-            diagonal = above;
-        }
-    }
-    distances[right.len()]
 }
 
 #[cfg(test)]

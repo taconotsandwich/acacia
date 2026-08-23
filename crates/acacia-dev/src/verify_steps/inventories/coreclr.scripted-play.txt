@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-coreclr.scripted-play	acacia-editor-runtime	test:scripted_play		coreclr_script_executes_and_mutates_transform

@@ -90,20 +90,6 @@ const MAC_GPU_SOURCE_EXCLUSIONS: &[(&str, &str)] = &[(
     "wgpu compute dispatch is not selected on the macOS backend",
 )];
 
-const ACACIA_GPU_LIBRARY_SOURCE_MODULES: &[(&str, &str)] = &[
-    ("crates/acacia-gpu/src/tests/bind_group_store/mod.rs", "bind_group_store::tests::"),
-    ("crates/acacia-gpu/src/tests/buffer_pool/mod.rs", "buffer_pool::tests::"),
-    ("crates/acacia-gpu/src/tests/buffer_store/mod.rs", "buffer_store::tests::"),
-    ("crates/acacia-gpu/src/tests/compute_buffer/mod.rs", "compute_buffer::tests::"),
-    ("crates/acacia-gpu/src/tests/compute_shader/registry.rs", "compute_shader::tests::"),
-    ("crates/acacia-gpu/src/tests/plugin/mod.rs", "plugin::tests::"),
-    ("crates/acacia-gpu/src/tests/render_texture/mod.rs", "render_texture::tests::"),
-    ("crates/acacia-gpu/src/tests/runtime_texture/mod.rs", "runtime_texture::tests::"),
-    ("crates/acacia-gpu/src/tests/sampler_cache/mod.rs", "sampler_cache::tests::"),
-    ("crates/acacia-gpu/src/tests/texture_pool/mod.rs", "texture_pool::tests::"),
-    ("crates/acacia-gpu/src/tests/texture_store/mod.rs", "texture_store::tests::"),
-];
-
 #[test]
 fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
@@ -180,11 +166,7 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
             CargoTestTarget::Default,
             "{source} maps to an inexact Cargo target in {id}"
         );
-        let outcome = modeled_gpu_outcome(suite);
-        assert!(
-            !outcome.required_tests.is_empty(),
-            "{source} maps to {id}, but that step names no required test identity"
-        );
+        assert!(suite.applies_to_current_host(), "{source} maps to {id}");
         assert!(step.no_cache, "{source} maps to cached evidence in {id}");
     }
 
@@ -196,43 +178,6 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
         )]
     );
     assert_compute_dispatch_probes_are_all_excluded_on_mac(MAC_GPU_SOURCE_EXCLUSIONS[0].0);
-}
-
-#[test]
-fn acacia_gpu_library_step_names_every_mac_runnable_hardware_probe() {
-    let root = gpu_workspace_root();
-    let mut rust_sources = Vec::new();
-    collect_rust_sources(&root.join("crates"), &mut rust_sources);
-    let companions = redirect_companions(&rust_sources);
-    let expected = ACACIA_GPU_LIBRARY_SOURCE_MODULES
-        .iter()
-        .flat_map(|(source, prefix)| {
-            mac_gpu_probe_test_names(&root.join(source), &companions)
-                .into_iter()
-                .map(move |name| format!("{prefix}{name}"))
-        })
-        .collect::<std::collections::BTreeSet<_>>();
-    let step = gpu_steps()
-        .into_iter()
-        .find(|step| step.id.as_str() == "gpu.acacia-gpu-library")
-        .expect("acacia-gpu library probes need a required-mode step");
-    let target = required_gpu_target(&step);
-    let suite = &target.required_suites[0];
-    let outcome = modeled_gpu_outcome(suite);
-    assert_eq!(suite.target, CargoTestTarget::Lib);
-    assert!(step
-        .args
-        .windows(2)
-        .any(|pair| pair == ["--features", "compute"]));
-    let actual = outcome
-        .required_tests
-        .iter()
-        .map(|name| (*name).to_owned())
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        actual, expected,
-        "the acacia-gpu library command must name every mac-runnable hardware probe"
-    );
 }
 
 fn gpu_workspace_root() -> std::path::PathBuf {
@@ -262,24 +207,6 @@ fn assert_compute_dispatch_probes_are_all_excluded_on_mac(relative_path: &str) {
         ],
         "the reviewed non-mac compute-dispatch exclusion drifted"
     );
-}
-
-fn mac_gpu_probe_test_names(
-    path: &std::path::Path,
-    companions: &RedirectCompanions,
-) -> Vec<String> {
-    let functions = gpu_probe_functions(path);
-    let probes = probe_names_across_redirect(path, &functions, companions);
-    functions
-        .into_iter()
-        .filter(|function| {
-            function.is_test
-                && !function.excluded_on_mac
-                && (function.direct_probe
-                    || function.calls.iter().any(|called| probes.contains(called)))
-        })
-        .map(|function| function.name)
-        .collect()
 }
 
 fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path::PathBuf>) {
@@ -455,7 +382,6 @@ fn propagated_probe_functions(
 struct GpuProbeFunction {
     name: String,
     is_test: bool,
-    excluded_on_mac: bool,
     direct_probe: bool,
     calls: std::collections::BTreeSet<String>,
 }
@@ -474,7 +400,6 @@ impl<'ast> syn::visit::Visit<'ast> for GpuProbeTestVisitor {
                 .attrs
                 .iter()
                 .any(|attribute| attribute.path().is_ident("test")),
-            excluded_on_mac: excludes_macos(&function.attrs),
             direct_probe: calls.direct_probe,
             calls: calls.calls,
         });

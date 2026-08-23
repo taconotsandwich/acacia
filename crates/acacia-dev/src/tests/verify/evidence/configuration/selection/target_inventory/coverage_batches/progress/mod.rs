@@ -10,11 +10,7 @@ fn breadth_step(id: &'static str, package: &'static str) -> Step {
     )
     .with_evidence(EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
-        vec![LibtestSuite::new(
-            package,
-            CargoTestTarget::Lib,
-            vec!["sentinel"],
-        )],
+        vec![LibtestSuite::new(package, CargoTestTarget::Lib)],
     ))
     .requiring_host(HostPlatform::MacOsAarch64)
 }

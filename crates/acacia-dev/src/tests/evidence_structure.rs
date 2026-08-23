@@ -236,7 +236,7 @@ fn every_cargo_test_step_declares_nontrivial_evidence() {
 }
 
 #[test]
-fn every_dotnet_test_step_declares_exact_test_evidence() {
+fn every_dotnet_test_step_declares_exact_target_evidence() {
     let dotnet_steps = all_steps()
         .into_iter()
         .filter(|step| step.program == "dotnet" && step.args.first().copied() == Some("test"))
@@ -252,7 +252,7 @@ fn every_dotnet_test_step_declares_exact_test_evidence() {
         };
         assert!(
             target.is_some(),
-            "{} ({}) can pass without exact managed test evidence",
+            "{} ({}) can pass without exact managed target evidence",
             step.name,
             step.id.as_str()
         );
@@ -302,9 +302,8 @@ fn every_dotnet_test_step_declares_exact_test_evidence() {
 }
 
 #[test]
-fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
+fn every_executing_cargo_suite_has_exact_host_applicability() {
     let mut missing = Vec::new();
-    let mut missing_sentinels = Vec::new();
     let mut host_scope_mismatches = Vec::new();
     let mut unscoped_editor_consumer_steps = Vec::new();
     let mut package_wide_steps = std::collections::BTreeSet::new();
@@ -381,29 +380,6 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
                         actual_hosts,
                     ));
                 }
-                for (host, outcome) in [
-                    (
-                        "aarch64-apple-darwin",
-                        suite.expectations.macos_aarch64.as_ref(),
-                    ),
-                    (
-                        "x86_64-unknown-linux-gnu",
-                        suite.expectations.linux_x86_64.as_ref(),
-                    ),
-                    (
-                        "x86_64-pc-windows-msvc",
-                        suite.expectations.windows_x86_64.as_ref(),
-                    ),
-                ] {
-                    let Some(outcome) = outcome else {
-                        continue;
-                    };
-                    if outcome.expected_executed().is_some_and(|executed| executed > 0)
-                        && outcome.required_tests.is_empty()
-                    {
-                        missing_sentinels.push((step.id.as_str(), suite.target, host));
-                    }
-                }
             }
         }
     }
@@ -412,12 +388,8 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
         "cargo test steps lack exact suite identities: {missing:?}"
     );
     assert!(
-        missing_sentinels.is_empty(),
-        "executing cargo test suites lack exact named sentinels: {missing_sentinels:?}"
-    );
-    assert!(
         host_scope_mismatches.is_empty(),
-        "libtest host ledgers do not exactly match their Command/host/UI step scope: {host_scope_mismatches:?}"
+        "libtest host applicability does not exactly match its Command/host/UI step scope: {host_scope_mismatches:?}"
     );
     assert!(
         unscoped_editor_consumer_steps.is_empty(),

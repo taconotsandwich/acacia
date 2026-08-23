@@ -34,63 +34,6 @@ impl CargoTestTarget {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct LibtestOutcome {
-    pub(crate) required_tests: Vec<&'static str>,
-    pub(crate) expected_ignored: Vec<&'static str>,
-    pub(crate) expected_skipped: Vec<&'static str>,
-    /// Every test name the suite was recorded passing, or `None` when the
-    /// inventory files carry no section for it.
-    ///
-    /// `None` is not "no tests": a suite that genuinely runs none is recorded
-    /// as an empty list. It means nobody has run this suite on this host since
-    /// the pin was retired, so there is nothing to compare against and the
-    /// gate has to say so.
-    pub(crate) passed_inventory: Option<Vec<String>>,
-}
-
-impl LibtestOutcome {
-    pub(crate) fn new(required_tests: Vec<&'static str>) -> Self {
-        Self {
-            required_tests,
-            expected_ignored: Vec::new(),
-            expected_skipped: Vec::new(),
-            passed_inventory: None,
-        }
-    }
-
-    pub(crate) fn with_expected_ignored(mut self, tests: Vec<&'static str>) -> Self {
-        self.expected_ignored = tests;
-        self
-    }
-
-    /// Records this host's passed inventory for a test fixture.
-    ///
-    /// Host-divergent fixtures set each outcome directly instead of applying
-    /// one list to every host through [`LibtestSuite::with_passed_inventory`].
-    #[cfg(test)]
-    pub(crate) fn with_passed_inventory(mut self, names: Vec<&'static str>) -> Self {
-        self.passed_inventory = Some(names.into_iter().map(str::to_owned).collect());
-        self
-    }
-
-    /// How many tests the suite must execute, which is just how many it was
-    /// recorded running. Absent a recording there is no expectation to state.
-    pub(crate) fn expected_executed(&self) -> Option<usize> {
-        self.passed_inventory.as_ref().map(Vec::len)
-    }
-
-    fn to_json(&self) -> Value {
-        json!({
-            "requiredTests": self.required_tests,
-            "expectedIgnored": self.expected_ignored,
-            "expectedSkipped": self.expected_skipped,
-            "expectedExecuted": self.expected_executed(),
-            "passedInventoryRecorded": self.passed_inventory.is_some(),
-        })
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct HostExpectations<T> {
     pub(crate) macos_aarch64: Option<T>,
     pub(crate) linux_x86_64: Option<T>,
@@ -106,21 +49,6 @@ pub(crate) enum ModeledHostScope {
 
 /// The host triples a scope covers, or every modeled host when there is no
 /// scope.
-///
-/// Built by narrowing a full set of expectations, so this and the per-host
-/// outcomes a suite carries cannot disagree about which hosts a scope means.
-pub(crate) fn modeled_hosts(scope: Option<ModeledHostScope>) -> Vec<&'static str> {
-    let mut expectations = HostExpectations::uniform(());
-    if let Some(scope) = scope {
-        expectations.retain_scope(scope);
-    }
-    expectations
-        .values()
-        .into_iter()
-        .filter_map(|(host, present)| present.map(|()| host))
-        .collect()
-}
-
 impl<T> HostExpectations<T> {
     pub(crate) const fn new(macos_aarch64: T, linux_x86_64: T, windows_x86_64: T) -> Self {
         Self {
@@ -194,34 +122,6 @@ impl<T: Clone> HostExpectations<T> {
             windows_x86_64: Some(value),
         }
     }
-
-    fn map(mut self, update: impl Fn(&mut T)) -> Self {
-        for value in [
-            &mut self.macos_aarch64,
-            &mut self.linux_x86_64,
-            &mut self.windows_x86_64,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            update(value);
-        }
-        self
-    }
-
-    /// Like [`Self::map`], but tells the update which host it is filling in.
-    fn map_hosts(mut self, update: impl Fn(&'static str, &mut T)) -> Self {
-        for (host, value) in [
-            ("aarch64-apple-darwin", &mut self.macos_aarch64),
-            ("x86_64-unknown-linux-gnu", &mut self.linux_x86_64),
-            ("x86_64-pc-windows-msvc", &mut self.windows_x86_64),
-        ] {
-            if let Some(value) = value {
-                update(host, value);
-            }
-        }
-        self
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -229,26 +129,21 @@ pub(crate) struct LibtestSuite {
     pub(crate) package: &'static str,
     pub(crate) target: CargoTestTarget,
     pub(crate) lib_runner: Option<&'static str>,
-    pub(crate) expectations: HostExpectations<LibtestOutcome>,
+    /// Which modeled hosts this target is expected to run on. The payload is
+    /// unit because a suite says only that the target exists and executes here;
+    /// whether its tests pass is libtest's own exit status to report.
+    pub(crate) expectations: HostExpectations<()>,
 }
 
 impl LibtestSuite {
-    pub(crate) fn new(
-        package: &'static str,
-        target: CargoTestTarget,
-        required_tests: Vec<&'static str>,
-    ) -> Self {
-        Self::for_hosts(
-            package,
-            target,
-            HostExpectations::uniform(LibtestOutcome::new(required_tests)),
-        )
+    pub(crate) fn new(package: &'static str, target: CargoTestTarget) -> Self {
+        Self::for_hosts(package, target, HostExpectations::uniform(()))
     }
 
     pub(crate) const fn for_hosts(
         package: &'static str,
         target: CargoTestTarget,
-        expectations: HostExpectations<LibtestOutcome>,
+        expectations: HostExpectations<()>,
     ) -> Self {
         Self {
             package,
@@ -263,50 +158,6 @@ impl LibtestSuite {
         self
     }
 
-    pub(crate) fn with_expected_ignored(mut self, tests: Vec<&'static str>) -> Self {
-        self.expectations = self.expectations.map(|outcome| {
-            outcome.expected_ignored.clone_from(&tests);
-        });
-        self
-    }
-
-    /// Fills each applicable host's expectation from the recorded inventory.
-    ///
-    /// The lookup is passed in rather than called here: the inventory files are
-    /// step-catalog data, and this module sits underneath the catalog.
-    pub(crate) fn with_recorded_inventory(
-        mut self,
-        lookup: impl Fn(&'static str, &str, &'static str) -> Option<Vec<String>>,
-    ) -> Self {
-        let package = self.package;
-        let target_key = self.target.descriptor();
-        self.expectations = self.expectations.map_hosts(|host, outcome| {
-            outcome.passed_inventory = lookup(package, &target_key, host);
-        });
-        self
-    }
-
-    /// Records the same inventory on every applicable host.
-    ///
-    /// Test fixtures know their own name list outright, so they set it directly
-    /// rather than routing through the checked-in files.
-    #[cfg(test)]
-    pub(crate) fn with_passed_inventory(mut self, names: Vec<&'static str>) -> Self {
-        let names = names.into_iter().map(str::to_owned).collect::<Vec<_>>();
-        self.expectations = self.expectations.map(|outcome| {
-            outcome.passed_inventory = Some(names.clone());
-        });
-        self
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_expected_skipped(mut self, tests: Vec<&'static str>) -> Self {
-        self.expectations = self.expectations.map(|outcome| {
-            outcome.expected_skipped.clone_from(&tests);
-        });
-        self
-    }
-
     pub(crate) fn unix_only(mut self) -> Self {
         self.expectations
             .retain_scope(ModeledHostScope::UnixDesktop);
@@ -317,8 +168,8 @@ impl LibtestSuite {
         self.expectations.retain_scope(scope);
     }
 
-    pub(crate) fn current_outcome(&self) -> Option<&LibtestOutcome> {
-        self.expectations.current()
+    pub(crate) fn applies_to_current_host(&self) -> bool {
+        self.expectations.current().is_some()
     }
 
     pub(crate) fn descriptor(&self) -> String {
@@ -326,33 +177,21 @@ impl LibtestSuite {
     }
 
     fn to_json(&self) -> Value {
-        let selected = self.current_outcome();
         json!({
             "package": self.package,
             "target": self.target.to_json(),
             "selectedHost": selected_host_triple(),
-            "requiredTests": selected.map(|outcome| &outcome.required_tests),
-            "expectedIgnored": selected.map(|outcome| &outcome.expected_ignored),
-            "expectedSkipped": selected.map(|outcome| &outcome.expected_skipped),
-            "expectedExecuted": selected.and_then(LibtestOutcome::expected_executed),
-            "passedInventoryRecorded": selected.map(|outcome| outcome.passed_inventory.is_some()),
             "expectations": {
-                "aarch64-apple-darwin": host_outcome_json(self.expectations.macos_aarch64.as_ref()),
-                "x86_64-unknown-linux-gnu": host_outcome_json(self.expectations.linux_x86_64.as_ref()),
-                "x86_64-pc-windows-msvc": host_outcome_json(self.expectations.windows_x86_64.as_ref()),
+                "aarch64-apple-darwin": host_applicable_json(self.expectations.macos_aarch64.as_ref()),
+                "x86_64-unknown-linux-gnu": host_applicable_json(self.expectations.linux_x86_64.as_ref()),
+                "x86_64-pc-windows-msvc": host_applicable_json(self.expectations.windows_x86_64.as_ref()),
             },
         })
     }
 }
 
-fn host_outcome_json(outcome: Option<&LibtestOutcome>) -> Value {
-    match outcome {
-        Some(outcome) => json!({
-            "applicable": true,
-            "outcome": outcome.to_json(),
-        }),
-        None => json!({ "applicable": false }),
-    }
+fn host_applicable_json(applicable: Option<&()>) -> Value {
+    json!({ "applicable": applicable.is_some() })
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -415,23 +254,14 @@ impl LibtestTarget {
         }
     }
 
-    pub(crate) fn current_expected_executed(&self) -> Option<usize> {
-        self.required_suites
-            .iter()
-            .try_fold(0usize, |total, suite| {
-                total.checked_add(suite.current_outcome()?.expected_executed()?)
-            })
-    }
-
     pub(super) fn descriptor(&self) -> String {
         format!(
-            "package={}:target={}:selection={:?}:suites={:?}:selected-host={}:expected={:?}",
+            "package={}:target={}:selection={:?}:suites={:?}:selected-host={}",
             self.packages.join(","),
             self.cargo_target().descriptor(),
             self.selection,
             self.required_suites,
-            selected_host_triple(),
-            self.current_expected_executed()
+            selected_host_triple()
         )
     }
 
@@ -444,7 +274,6 @@ impl LibtestTarget {
             "selectedHost": selected_host_triple(),
             "selection": self.selection.to_json(),
             "requiredSuites": self.required_suites.iter().map(LibtestSuite::to_json).collect::<Vec<_>>(),
-            "expectedExecuted": self.current_expected_executed(),
         })
     }
 }

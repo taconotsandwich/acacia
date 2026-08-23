@@ -1,5 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-render3d.shader	acacia-render3d	test:shader_registry		content_keys_are_unique_across_variants
-breadth.e10.acacia-render3d.shader	acacia-render3d	test:shader_registry		every_registered_variant_validates
-breadth.e10.acacia-render3d.shader	acacia-render3d	test:shader_registry		gpu_cull_define_sets_select_expected_entry_points
-breadth.e10.acacia-render3d.shader	acacia-render3d	test:shader_registry		set_names_are_unique

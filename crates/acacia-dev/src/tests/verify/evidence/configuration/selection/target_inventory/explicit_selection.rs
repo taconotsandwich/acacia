@@ -11,13 +11,7 @@ fn explicit_step(args: Vec<&'static str>, claimed_targets: Vec<&'static str>) ->
         LibtestSelection::new(None, false, false),
         claimed_targets
             .into_iter()
-            .map(|target| {
-                LibtestSuite::new(
-                    "fixture",
-                    CargoTestTarget::IntegrationTest(target),
-                    vec!["sentinel"],
-                )
-            })
+            .map(|target| LibtestSuite::new("fixture", CargoTestTarget::IntegrationTest(target)))
             .collect(),
     ))
 }

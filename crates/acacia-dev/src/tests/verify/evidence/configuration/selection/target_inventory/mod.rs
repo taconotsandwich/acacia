@@ -42,7 +42,6 @@ fn libtest_fixture_step(args: Vec<&'static str>, target: &'static str, package_w
         vec![LibtestSuite::new(
             "fixture",
             CargoTestTarget::IntegrationTest(target),
-            vec!["sentinel"],
         )],
     ))
 }
@@ -100,9 +99,7 @@ fn source_gated_live_step(
             vec![LibtestSuite::new(
                 package,
                 CargoTestTarget::IntegrationTest(target),
-                vec!["sentinel"],
-            )
-            .with_passed_inventory(vec!["sentinel"])],
+            )],
         ),
     )
 }

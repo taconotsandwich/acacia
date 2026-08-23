@@ -1,9 +1,0 @@
-acacia-passed-inventory-v2
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::boot_and_frame_passes_report_one_unroutable_script_once
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::boot_warns_once_and_skips_an_unroutable_authored_script
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::quarantined_pending_script_fields_survive_for_retry
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_warning_over_three_frames
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::unrelated_warning_does_not_match_the_pending_script_diagnostic_contract
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems
-fast.runtime-pending-script-diagnostics	acacia-runtime	lib		pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry

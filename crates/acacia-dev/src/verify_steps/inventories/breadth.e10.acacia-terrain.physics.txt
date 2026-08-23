@@ -1,6 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-terrain.physics	acacia-terrain	test:streaming_collider_integration		camera_move_past_unload_removes_collider_for_far_tile
-breadth.e10.acacia-terrain.physics	acacia-terrain	test:streaming_collider_integration		scripted_tile_gets_a_rebuilt_collider_from_supplied_heights
-breadth.e10.acacia-terrain.physics	acacia-terrain	test:streaming_collider_integration		stroke_end_rebuild_covers_multiple_affected_tiles
-breadth.e10.acacia-terrain.physics	acacia-terrain	test:streaming_collider_integration		stroke_end_rebuilds_collider_with_new_heights
-breadth.e10.acacia-terrain.physics	acacia-terrain	test:streaming_collider_integration		two_by_two_grid_reaches_four_active_colliders

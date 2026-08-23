@@ -15,7 +15,6 @@ pub(super) fn assess(
     process_failure: Option<&str>,
     log_files: Option<&mut StepLogFiles>,
     required_before: &BTreeMap<String, String>,
-    review_path: Option<&Path>,
 ) -> (StepOutcome, Option<String>) {
     if !process_success && !step.evidence_policy.inspects_failed_process() {
         return (
@@ -73,7 +72,6 @@ pub(super) fn assess(
                     artifacts: &artifacts,
                     produced_artifacts: step.produced_artifacts.len(),
                     required_artifacts: step.required_artifacts.len(),
-                    review_path,
                 },
             )
         }

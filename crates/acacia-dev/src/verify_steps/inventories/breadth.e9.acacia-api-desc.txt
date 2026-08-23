@@ -1,9 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e9.acacia-api-desc	acacia-api-desc	doc-tests:acacia_api_desc		
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::descriptor_id_is_deterministic_from_key
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::descriptor_key_padding_is_ascii_whitespace_only
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::descriptor_rejects_wrong_id
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::dimension_defaults_to_any
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::reference_contract_implementers_must_be_strictly_ordered
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::reference_contract_order_matches_dotnet_utf16_ordinal_order
-breadth.e9.acacia-api-desc	acacia-api-desc	lib		tests::reference_contract_rejects_malformed_dotted_type_names

@@ -158,11 +158,7 @@ fn stale_trx_evidence_does_not_satisfy_a_successful_dotnet_process() {
         "dotnet",
         args,
     )
-    .with_evidence(EvidencePolicy::dotnet_test(
-        command,
-        vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-        None,
-    ))
+    .with_evidence(EvidencePolicy::dotnet_test(command))
     .producing_workspace_evidence(TRX_PATH)
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
     .with_env("PATH", path);

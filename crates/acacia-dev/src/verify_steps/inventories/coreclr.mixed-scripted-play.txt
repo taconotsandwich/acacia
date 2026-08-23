@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-coreclr.mixed-scripted-play	acacia-editor-runtime	test:mixed_scripted_play		managed_and_native_scripts_run_in_one_session

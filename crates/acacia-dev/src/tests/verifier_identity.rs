@@ -213,32 +213,6 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-acceptance/src"),
         &mut expected,
     );
-    let inventory_directory = Path::new("crates/acacia-dev/src/verify_steps/inventories");
-    let source_list = std::fs::read_to_string(
-        root.join("crates/acacia-dev/src/verify/identity/verifier_sources.txt"),
-    )
-    .unwrap();
-    assert!(
-        source_list
-            .lines()
-            .all(|path| !Path::new(path).starts_with(inventory_directory)),
-        "verifier_sources.txt must not list passed inventories"
-    );
-    let mut inventory_count = 0;
-    for entry in std::fs::read_dir(root.join(inventory_directory)).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_some_and(|extension| extension == "txt") {
-            let relative = path.strip_prefix(&root).unwrap().to_path_buf();
-            assert!(
-                actual.contains(&relative),
-                "compiled identity inventory is missing {}",
-                relative.display()
-            );
-            expected.insert(relative);
-            inventory_count += 1;
-        }
-    }
-    assert!(inventory_count > 0, "passed inventory directory must not be empty");
     for relative in [
         ".cargo/config.toml",
         "Cargo.lock",

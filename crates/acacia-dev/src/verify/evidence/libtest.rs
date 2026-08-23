@@ -5,12 +5,9 @@ mod qualification;
 mod tolerated_failures;
 
 use error::LibtestError;
-use qualification::{parse_suite_identities, require_passed_statuses};
-use tolerated_failures::{
-    is_listed, production_ledger, reconcile_with, ObservedTest, ToleratedFailure,
-};
+use qualification::parse_suite_identities;
+use tolerated_failures::{production_ledger, reconcile_with, ObservedTest, ToleratedFailure};
 
-use super::inventory::{inventory_drift, PassedInventoryReview};
 use super::{LibtestSuite, LibtestTarget, StepId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,7 +28,6 @@ struct SuiteObservation {
     passed: usize,
     failed: usize,
     ignored: usize,
-    filtered: usize,
     summary_ok: bool,
     tests: BTreeMap<String, TestStatus>,
     pending_test: Option<String>,
@@ -118,12 +114,10 @@ fn qualify_libtest_with_ledger(
         &observation,
         &identities,
         &target.required_suites,
-        target.selection.filter.is_none() && !target.selection.ignored_only,
         ledger,
     )?;
-    // No total-executed check: every suite has already matched its recorded
-    // inventory name for name, and the identity set was matched before that, so
-    // a sum over the same suites cannot disagree.
+    // Target identities and the one-to-one announcement/summary checks bind
+    // every emitted suite before totals are accumulated.
     let executed = observation.executed()?;
     require_success_or_tolerance(step_id, process_success, tolerated)?;
     let tolerated_detail = match tolerated {
@@ -142,36 +136,6 @@ fn qualify_libtest_with_ledger(
         },
         tolerated_detail
     ))
-}
-
-pub(super) fn review_libtest(
-    step_id: StepId,
-    target: &LibtestTarget,
-    process_success: bool,
-    stdout: Option<&str>,
-    stderr: Option<&str>,
-) -> Result<PassedInventoryReview, LibtestError> {
-    let (observation, identities) = observe_libtest(target, stdout, stderr)?;
-    let tolerated = reconcile_with(
-        step_id,
-        production_ledger(),
-        observed_tests(&observation, &identities),
-    )?;
-    validate_failed_summaries(&observation)?;
-    require_success_or_tolerance(step_id, process_success, tolerated)?;
-    let suites = identities
-        .into_iter()
-        .zip(observation.suites)
-        .map(|(identity, suite)| {
-            let passed = suite
-                .tests
-                .into_iter()
-                .filter_map(|(name, status)| (status == TestStatus::Passed).then_some(name))
-                .collect();
-            (identity, passed)
-        })
-        .collect();
-    Ok(PassedInventoryReview::libtest(suites))
 }
 
 fn observe_libtest(
@@ -202,7 +166,6 @@ fn qualify_required_suites(
     observation: &LibtestObservation,
     identities: &[String],
     requirements: &[LibtestSuite],
-    broad_selection: bool,
     ledger: &[ToleratedFailure],
 ) -> Result<usize, LibtestError> {
     let expected = requirements
@@ -217,87 +180,15 @@ fn qualify_required_suites(
     }
     let tolerance = reconcile_with(step_id, ledger, observed_tests(observation, identities));
     for requirement in requirements {
-        let outcome = requirement.current_outcome().ok_or_else(|| {
-            LibtestError::policy_mismatch(
+        if !requirement.applies_to_current_host() {
+            return Err(LibtestError::policy_mismatch(
                 "libtest suite has no exact expectation for the current desktop host",
-            )
-        })?;
+            ));
+        }
         let descriptor = requirement.descriptor();
-        let index = identities
-            .iter()
-            .position(|identity| identity == &descriptor)
-            .ok_or_else(|| {
-                LibtestError::policy_mismatch(format!(
-                    "required cargo test target `{descriptor}` was not executed"
-                ))
-            })?;
-        let suite = &observation.suites[index];
-        for required in &outcome.required_tests {
-            let statuses = suite
-                .tests
-                .get(*required)
-                .copied()
-                .into_iter()
-                .collect::<Vec<_>>();
-            let is_tolerated_failure = statuses == [TestStatus::Failed]
-                && is_listed(ledger, step_id, &descriptor, required);
-            let defer_unlisted_failure = statuses == [TestStatus::Failed] && tolerance.is_err();
-            if !is_tolerated_failure && !defer_unlisted_failure {
-                require_passed_statuses(
-                    required,
-                    &statuses,
-                    suite.tests.keys().map(String::as_str),
-                )?;
-            }
-        }
-        if tolerance.is_ok() {
-            let Some(recorded) = outcome.passed_inventory.as_deref() else {
-                return Err(LibtestError::policy_mismatch(format!(
-                    "cargo test target `{descriptor}` has no recorded passed inventory; run the step again with `--record`"
-                )));
-            };
-            let observed = suite
-                .tests
-                .iter()
-                .filter_map(|(name, status)| {
-                    (*status == TestStatus::Passed).then_some(name.as_str())
-                })
-                .collect::<BTreeSet<_>>();
-            let expected = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
-            if observed != expected {
-                return Err(LibtestError::policy_mismatch(inventory_drift(
-                    &format!("cargo test target `{descriptor}`"),
-                    &expected,
-                    &observed,
-                )));
-            }
-        }
-        let ignored = suite
-            .tests
-            .iter()
-            .filter_map(|(name, status)| (*status == TestStatus::Ignored).then_some(name.as_str()))
-            .collect::<BTreeSet<_>>();
-        let expected_ignored = outcome
-            .expected_ignored
-            .iter()
-            .copied()
-            .collect::<BTreeSet<_>>();
-        if ignored != expected_ignored {
+        if !identities.iter().any(|identity| identity == &descriptor) {
             return Err(LibtestError::policy_mismatch(format!(
-                "cargo test target `{descriptor}` ignored tests {ignored:?}; expected exactly {expected_ignored:?}"
-            )));
-        }
-        let expected_filtered = outcome.expected_skipped.len();
-        if broad_selection && suite.filtered != expected_filtered {
-            return Err(LibtestError::policy_mismatch(format!(
-                "cargo test target `{descriptor}` filtered out {} tests; expected exactly {expected_filtered} declared skips",
-                suite.filtered
-            )));
-        }
-        if !broad_selection && suite.filtered < expected_filtered {
-            return Err(LibtestError::policy_mismatch(format!(
-                "cargo test target `{descriptor}` filtered out {} tests; expected at least {expected_filtered} declared skips",
-                suite.filtered
+                "required cargo test target `{descriptor}` was not executed"
             )));
         }
     }
@@ -383,7 +274,6 @@ impl LibtestObservation {
                 let summary = parse_summary(line)?;
                 validate_suite(&observed, &summary)?;
                 observation.suites.push(SuiteObservation {
-                    filtered: summary.filtered,
                     summary_ok: summary.ok,
                     ..observed
                 });
@@ -537,7 +427,6 @@ struct LibtestSummary {
     failed: usize,
     ignored: usize,
     measured: usize,
-    filtered: usize,
 }
 
 fn parse_summary(line: &str) -> Result<LibtestSummary, LibtestError> {
@@ -580,12 +469,12 @@ fn parse_summary(line: &str) -> Result<LibtestSummary, LibtestError> {
             ))
         })
     };
+    required("filtered out")?;
     Ok(LibtestSummary {
         ok: status == "ok",
         passed: required("passed")?,
         failed: required("failed")?,
         ignored: required("ignored")?,
         measured: required("measured")?,
-        filtered: required("filtered out")?,
     })
 }

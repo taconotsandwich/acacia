@@ -24,12 +24,8 @@ use super::{
 mod cache_identity;
 #[path = "runner/catalog.rs"]
 mod catalog;
-#[path = "runner/evidence_report.rs"]
-mod evidence_report;
 #[path = "runner/presentation.rs"]
 mod presentation;
-#[path = "runner/record.rs"]
-mod record;
 #[path = "runner/reports.rs"]
 mod reports;
 #[path = "runner/scheduler.rs"]
@@ -39,13 +35,9 @@ use cache_identity::{cache_input_stability_error, source_stability_error, step_f
 #[cfg(test)]
 pub(crate) use cache_identity::{step_cache_salt, step_fingerprint};
 use catalog::select_steps;
-pub(crate) use evidence_report::evidence;
-#[cfg(test)]
-pub(crate) use evidence_report::{format_rows, tier_rows, unrecorded_error};
 pub(crate) use presentation::{
     format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
 };
-use record::record_passed_inventories;
 use reports::{cached_report, source_stability_report, step_source_stability_report};
 use scheduler::execute_schedule;
 
@@ -288,8 +280,7 @@ fn run_with_output(
     )?;
     // --all keeps the cache open for writing and only stops it answering, so a
     // full run leaves every step warm; --no-cache still neither reads nor writes.
-    // --record joins it: a reused step produces no review to record from.
-    let reuse_recorded = !options.all && !options.record;
+    let reuse_recorded = !options.all;
 
     // Compile the tier's binaries untimed up front so each step's timeout only
     // ever measures execution, never a cold-cache compile.
@@ -404,12 +395,6 @@ fn run_with_output(
             false,
         )?;
     }
-    let recordable = options.record.then(|| {
-        indexed_reports
-            .iter()
-            .map(|(index, report)| (*index, report.outcome.clone()))
-            .collect::<Vec<_>>()
-    });
     let mut reports = indexed_reports
         .into_iter()
         .map(|(_, report)| report)
@@ -432,19 +417,6 @@ fn run_with_output(
             }
             reports.push(report);
         }
-    }
-
-    // Recording writes into the very tree the run measured, so a tree that moved
-    // under the run has nothing trustworthy left to record.
-    if let Some(recordable) = recordable.filter(|_| unstable_sources.is_none()) {
-        record_passed_inventories(
-            &root,
-            &log_dir,
-            &steps,
-            &recordable,
-            options.record_removals,
-            output,
-        )?;
     }
 
     let summary = VerifySummary {

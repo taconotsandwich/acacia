@@ -30,11 +30,7 @@ fn libtest_step(id: &'static str, package: &'static str) -> Step {
     Step::command(id, "fixture", "cargo", vec!["test", "-p", package]).with_evidence(
         EvidencePolicy::libtest(
             LibtestSelection::new(None, false, false).with_package_wide(true),
-            vec![LibtestSuite::new(
-                package,
-                CargoTestTarget::Lib,
-                vec!["sentinel"],
-            )],
+            vec![LibtestSuite::new(package, CargoTestTarget::Lib)],
         ),
     )
 }

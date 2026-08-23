@@ -1,4 +1,0 @@
-acacia-passed-inventory-v2
-gpu.material-light-upload	acacia-material	lib		lit_plugin::tests::prepare_lights_concentrates_spot_power_as_cone_narrows
-gpu.material-light-upload	acacia-material	lib		lit_plugin::tests::prepare_lights_preserves_directional_illuminance
-gpu.material-light-upload	acacia-material	lib		lit_plugin::tests::prepare_lights_uploads_point_lumens_as_candela

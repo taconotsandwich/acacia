@@ -4,10 +4,8 @@ fn libtest_evidence_maps_hyphenated_binary_names_to_rust_crate_names() {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-scripting-build",
-            CargoTestTarget::Bin("acacia-build"),
-            vec!["binary::sentinel"]
-        )
-        .with_passed_inventory(vec!["binary::sentinel"])],
+            CargoTestTarget::Bin("acacia-build"))
+        ],
     );
     let stdout = "running 1 test\n\
         test binary::sentinel ... ok\n\
@@ -26,10 +24,8 @@ fn libtest_evidence_rejects_a_different_normalized_binary_name() {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-scripting-build",
-            CargoTestTarget::Bin("acacia-build"),
-            vec!["binary::sentinel"]
-        )
-        .with_passed_inventory(vec!["binary::sentinel"])],
+            CargoTestTarget::Bin("acacia-build"))
+        ],
     );
     let stdout = "running 1 test\n\
         test binary::sentinel ... ok\n\

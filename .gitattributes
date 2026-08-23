@@ -1,5 +1,0 @@
-# Each step has its own recorded test inventory, so branches recording different
-# steps never touch the same file. A union merge only combines two recordings of
-# the same step. Every row carries its own key, and the recorder rewrites the
-# file sorted while the parser accepts whatever order a merge leaves behind.
-crates/acacia-dev/src/verify_steps/inventories/*.txt merge=union

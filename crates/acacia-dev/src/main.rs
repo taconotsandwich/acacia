@@ -95,7 +95,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "editor-build-plan" => editor_build_plan(args),
         "engine-package-report" => engine_package_report(args),
         "engine-package-sync" => engine_package_sync(args),
-        "evidence" => verify::evidence(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,

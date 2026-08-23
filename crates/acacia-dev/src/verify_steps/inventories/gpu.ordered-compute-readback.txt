@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-gpu.ordered-compute-readback	acacia-rhi-wgpu	lib		headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control

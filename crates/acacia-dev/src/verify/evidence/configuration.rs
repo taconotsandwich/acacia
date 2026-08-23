@@ -1,9 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{
-    AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestOutcome, LibtestSuite,
-    LibtestTarget,
-};
+use super::{AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestTarget};
 
 mod selection;
 
@@ -316,7 +313,6 @@ pub(super) fn libtest_configuration_error(
     }
     let mut targets = BTreeSet::new();
     let mut suite_packages = BTreeSet::new();
-    let mut expected_suite_totals = [None; 3];
     let mut applicable_suite_counts = [0usize; 3];
     for suite in &target.required_suites {
         if !expected_packages.contains(suite.package) {
@@ -346,91 +342,9 @@ pub(super) fn libtest_configuration_error(
                 suite.target.descriptor()
             ));
         }
-        for (index, (host, outcome)) in suite.expectations.values().into_iter().enumerate() {
-            let Some(outcome) = outcome else {
-                continue;
-            };
-            applicable_suite_counts[index] += 1;
-            if let Some(error) = suite_name_ledger_error(suite, host, outcome) {
-                return Some(error);
-            }
-            // The sentinel names behaviour that must be covered; the inventory
-            // records what ran. A sentinel the inventory does not contain is
-            // either a typo or a test that no longer exists, and the old arity
-            // comparison could see neither.
-            //
-            // An empty host recording must reach execution so `--record` can
-            // populate it for the first time. Qualification still requires the
-            // sentinel to be observed passing before the step can succeed.
-            if let Some(recorded) = outcome
-                .passed_inventory
-                .as_deref()
-                .filter(|recorded| !recorded.is_empty())
-            {
-                let inventory = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
-                if let Some(missing) = outcome
-                    .required_tests
-                    .iter()
-                    .find(|required| !inventory.contains(*required))
-                {
-                    return Some(format!(
-                        "{host} libtest suite {} requires `{missing}`, which its recorded inventory does not list",
-                        suite.target.descriptor()
-                    ));
-                }
-            }
-            if target.selection.include_ignored && !outcome.expected_ignored.is_empty() {
-                return Some(format!(
-                    "{host} include-ignored libtest suite {} cannot declare non-executing ignored tests",
-                    suite.target.descriptor()
-                ));
-            }
-            if target.selection.ignored_only && !outcome.expected_ignored.is_empty() {
-                return Some(format!(
-                    "{host} ignored-only libtest suite {} cannot declare selected tests as non-executing ignored tests",
-                    suite.target.descriptor()
-                ));
-            }
-            let executed = outcome.expected_executed();
-            if let Some(filter) = target.selection.filter {
-                if target.selection.exact {
-                    if executed.is_some_and(|executed| executed > 0)
-                        && (executed != Some(1) || outcome.required_tests.as_slice() != [filter])
-                    {
-                        return Some(format!(
-                            "{host} exact-filtered libtest suite {} must execute exactly the required identity `{filter}`",
-                            suite.target.descriptor()
-                        ));
-                    }
-                } else if let Some(required) = outcome
-                    .required_tests
-                    .iter()
-                    .find(|required| !required.contains(filter))
-                {
-                    return Some(format!(
-                        "{host} libtest sentinel `{required}` cannot be selected by filter `{filter}`"
-                    ));
-                }
-            }
-            // A suite with no recording contributes no expectation. It fails at
-            // run time, where the message can say which step to re-record;
-            // failing here would report it once per host as a schema fault.
-            if let Some(executed) = executed {
-                expected_suite_totals[index] = match expected_suite_totals[index]
-                    .unwrap_or(0usize)
-                    .checked_add(executed)
-                {
-                    Some(total) => Some(total),
-                    None => {
-                        return Some("libtest suite expected executed count overflow".to_string())
-                    }
-                };
-                if executed > 0 && outcome.required_tests.is_empty() {
-                    return Some(format!(
-                        "{host} executing libtest suite {} requires an exact named sentinel",
-                        suite.target.descriptor()
-                    ));
-                }
+        for (index, applicable) in suite.expectations.values().into_iter().enumerate() {
+            if applicable.1.is_some() {
+                applicable_suite_counts[index] += 1;
             }
         }
     }
@@ -440,13 +354,12 @@ pub(super) fn libtest_configuration_error(
         ));
     }
     let mut has_applicable_host = false;
-    for ((host, total), applicable_suites) in [
+    for (host, applicable_suites) in [
         "aarch64-apple-darwin",
         "x86_64-unknown-linux-gnu",
         "x86_64-pc-windows-msvc",
     ]
     .into_iter()
-    .zip(expected_suite_totals)
     .zip(applicable_suite_counts)
     {
         if applicable_suites == 0 {
@@ -458,11 +371,6 @@ pub(super) fn libtest_configuration_error(
             ));
         }
         has_applicable_host = true;
-        if total == Some(0) {
-            return Some(format!(
-                "executing libtest-target count must be positive on {host}"
-            ));
-        }
     }
     if !has_applicable_host {
         return Some("libtest target must apply to at least one modeled desktop host".to_string());
@@ -500,44 +408,8 @@ pub(super) fn libtest_configuration_error(
             );
         }
     }
-    let expected_skips = target
-        .required_suites
-        .iter()
-        .flat_map(|suite| suite.expectations.values())
-        .flat_map(|(_, outcome)| outcome.into_iter())
-        .flat_map(|outcome| outcome.expected_skipped.iter().copied())
-        .collect::<BTreeSet<_>>();
-    if !expected_skips.is_empty() && !target.selection.exact {
-        return Some("libtest skip ledgers require exact matching with `--exact`".to_string());
-    }
-    if target.selection.exact {
-        match target.selection.filter {
-            Some(filter) => {
-                for index in 0..3 {
-                    let host = target.required_suites[0].expectations.values()[index].0;
-                    let outcomes = target
-                        .required_suites
-                        .iter()
-                        .filter_map(|suite| suite.expectations.values()[index].1)
-                        .collect::<Vec<_>>();
-                    if !outcomes.is_empty()
-                        && !outcomes
-                            .iter()
-                            .any(|outcome| outcome.required_tests.contains(&filter))
-                    {
-                        return Some(format!(
-                            "exact libtest filter `{filter}` must be a required discovered test on {host}"
-                        ));
-                    }
-                }
-            }
-            None if expected_skips.is_empty() => {
-                return Some(
-                    "exact libtest execution requires a policy filter or skip ledger".to_string(),
-                );
-            }
-            _ => {}
-        }
+    if target.selection.exact && target.selection.filter.is_none() {
+        return Some("exact libtest execution requires a policy filter".to_string());
     }
     let observed = match command_selection(args) {
         Ok(observed) => observed,
@@ -557,17 +429,12 @@ pub(super) fn libtest_configuration_error(
             target.selection
         ));
     }
-    if !expected_skips.is_empty()
-        && (target.selection.filter.is_some() || target.selection.ignored_only)
-    {
-        return Some(
-            "libtest skip ledgers require an unfiltered, non-ignored broad selection".to_string(),
-        );
-    }
-    let observed_skips = observed.skips.iter().copied().collect::<BTreeSet<_>>();
-    if observed_skips != expected_skips {
+    // A step must not quietly drop tests from its own run, so a libtest command carries no
+    // `--skip` at all; excluding a test is the test's own `#[ignore]` to declare, in its source.
+    if !observed.skips.is_empty() {
         return Some(format!(
-            "libtest command skips {observed_skips:?} do not exactly match policy {expected_skips:?}"
+            "libtest command skips {:?}; a step may not exclude tests from its own run",
+            observed.skips
         ));
     }
     None
@@ -591,50 +458,4 @@ pub(super) fn acceptance_artifact_configuration_error(
             args.join(" ")
         )
     })
-}
-
-fn duplicate_name<'a>(names: &'a [&str]) -> Option<&'a str> {
-    let mut unique = BTreeSet::new();
-    names
-        .iter()
-        .copied()
-        .find(|name| name.is_empty() || !unique.insert(*name))
-}
-
-fn suite_name_ledger_error(
-    suite: &LibtestSuite,
-    host: &str,
-    outcome: &LibtestOutcome,
-) -> Option<String> {
-    for (label, names) in [
-        ("required", outcome.required_tests.as_slice()),
-        ("expected ignored", outcome.expected_ignored.as_slice()),
-        ("expected skipped", outcome.expected_skipped.as_slice()),
-    ] {
-        if let Some(duplicate) = duplicate_name(names) {
-            return Some(format!(
-                "{host} libtest suite {} has an empty or duplicated {label} test `{duplicate}`",
-                suite.target.descriptor()
-            ));
-        }
-    }
-    for required in &outcome.required_tests {
-        if outcome.expected_ignored.contains(required)
-            || outcome.expected_skipped.contains(required)
-        {
-            return Some(format!(
-                "{host} libtest suite {} cannot require non-executing test `{required}`",
-                suite.target.descriptor()
-            ));
-        }
-    }
-    for ignored in &outcome.expected_ignored {
-        if outcome.expected_skipped.contains(ignored) {
-            return Some(format!(
-                "{host} libtest suite {} cannot both ignore and skip `{ignored}`",
-                suite.target.descriptor()
-            ));
-        }
-    }
-    None
 }

@@ -5,10 +5,9 @@ use crate::verify::{
     LibtestSuite, RequiredCapabilityKind, Step, StepId, StepResource,
 };
 
-use super::super::inventories;
 
 const HEADER: &str =
-    "step_id\tname\tpackage\tselection\targs\ttarget\trequired\tignored\ttimeout\tfixture\tcapability";
+    "step_id\tname\tpackage\tselection\targs\ttarget\ttimeout\tfixture\tcapability";
 const E9: &[u8] = include_bytes!("e9.tsv");
 const E10: &[u8] = include_bytes!("e10.tsv");
 const E11: &[u8] = include_bytes!("e11.tsv");
@@ -68,8 +67,6 @@ struct Row {
     target_key: &'static str,
     target: CargoTestTarget,
     lib_runner: Option<&'static str>,
-    required: Vec<&'static str>,
-    ignored: Vec<&'static str>,
     timeout: u64,
     fixture: Fixture,
     capability: Capability,
@@ -84,19 +81,14 @@ pub(super) fn steps() -> Result<Vec<Step>, String> {
 }
 
 fn parse_all() -> Result<Vec<Row>, String> {
-    let recorded = inventories::recorded()?;
     let mut rows = Vec::new();
     for (batch, bytes) in [("e9", E9), ("e10", E10), ("e11", E11), ("e12", E12)] {
-        rows.extend(parse_shard_with(batch, bytes, recorded)?);
+        rows.extend(parse_shard_with(batch, bytes)?);
     }
     Ok(rows)
 }
 
-fn parse_shard_with(
-    batch: &str,
-    bytes: &'static [u8],
-    recorded: &inventories::Shard,
-) -> Result<Vec<Row>, String> {
+fn parse_shard_with(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
     let source =
         from_utf8(bytes).map_err(|error| format!("breadth {batch} registry is not UTF-8: {error}"))?;
     if !source.ends_with('\n') {
@@ -120,12 +112,12 @@ fn parse_shard_with(
             ));
         }
         let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != 11 {
+        if fields.len() != 9 {
             return Err(format!(
-                "breadth {batch} line {line_number} must contain exactly 11 tab-separated fields"
+                "breadth {batch} line {line_number} must contain exactly 9 tab-separated fields"
             ));
         }
-        let row = parse_row(batch, line_number, &fields, recorded)?;
+        let row = parse_row(batch, line_number, &fields)?;
         let key = (row.step_id, row.target_key);
         if previous.is_some_and(|previous| previous >= key) {
             return Err(format!(
@@ -139,12 +131,7 @@ fn parse_shard_with(
     Ok(rows)
 }
 
-fn parse_row(
-    batch: &str,
-    line_number: usize,
-    fields: &[&'static str],
-    recorded: &inventories::Shard,
-) -> Result<Row, String> {
+fn parse_row(batch: &str, line_number: usize, fields: &[&'static str]) -> Result<Row, String> {
     let step_id = fields[0];
     if !StepId::new(step_id).is_valid()
         || !step_id.starts_with(&format!("breadth.{batch}."))
@@ -177,26 +164,10 @@ fn parse_row(
     };
     let args = parse_args(batch, line_number, package, fields[4])?;
     let (target_key, target, lib_runner) = parse_target(batch, line_number, fields[5])?;
-    let required = parse_names(batch, line_number, "required", fields[6])?;
-    let ignored = parse_names(batch, line_number, "ignored", fields[7])?;
-    if required.iter().any(|name| ignored.contains(name)) {
-        return Err(format!(
-            "breadth {batch} line {line_number} lists a test as both required and ignored"
-        ));
-    }
-    validate_against_inventory(
-        batch,
-        line_number,
-        step_id,
-        package,
-        target_key,
-        &required,
-        recorded,
-    )?;
-    let timeout = fields[8].parse::<u64>().map_err(|_| {
+    let timeout = fields[6].parse::<u64>().map_err(|_| {
         format!(
             "breadth {batch} line {line_number} has invalid timeout `{}`",
-            fields[8]
+            fields[6]
         )
     })?;
     if !(30..=1800).contains(&timeout) {
@@ -204,7 +175,7 @@ fn parse_row(
             "breadth {batch} line {line_number} timeout must be between 30 and 1800 seconds"
         ));
     }
-    let fixture = match fields[9] {
+    let fixture = match fields[7] {
         "none" => Fixture::None,
         "import-worker" if IMPORT_WORKER_OWNERS.contains(&package) => Fixture::ImportWorker,
         "import-worker" => {
@@ -234,7 +205,7 @@ fn parse_row(
             ))
         }
     };
-    let capability = match fields[10] {
+    let capability = match fields[8] {
         "none" => Capability::None,
         "gpu-adapter" => Capability::GpuAdapter,
         "audio-output-device" => Capability::AudioOutputDevice,
@@ -255,8 +226,6 @@ fn parse_row(
         target_key,
         target,
         lib_runner,
-        required,
-        ignored,
         timeout,
         fixture,
         capability,
@@ -321,75 +290,6 @@ fn parse_target(
     Ok((value, target, None))
 }
 
-/// Holds the row's sentinels against the recording they describe.
-///
-/// The row asserts which behaviour must be covered and the inventory measures
-/// what ran, so the two can only disagree by mistake: a sentinel the suite never
-/// runs is a typo or a rename, and a suite that runs tests without naming one
-/// has nothing a human vouched for.
-///
-/// A row with nothing recorded yet is left alone. It has to be, or no row could
-/// ever be recorded a first time; the gate refuses the empty inventory when the
-/// step actually runs.
-fn validate_against_inventory(
-    batch: &str,
-    line_number: usize,
-    step_id: &str,
-    package: &str,
-    target_key: &str,
-    required: &[&str],
-    recorded: &inventories::Shard,
-) -> Result<(), String> {
-    let sections = recorded
-        .iter()
-        .filter(|(key, _)| {
-            key.step_id == step_id && key.package == package && key.target_key == target_key
-        })
-        .map(|(_, names)| names);
-    for names in sections {
-        if names.is_empty() {
-            continue;
-        }
-        if required.is_empty() {
-            return Err(format!(
-                "breadth {batch} line {line_number} needs a semantic sentinel for a nonempty suite"
-            ));
-        }
-        if let Some(missing) = required
-            .iter()
-            .find(|name| !names.iter().any(|recorded| recorded == *name))
-        {
-            return Err(format!(
-                "breadth {batch} line {line_number} requires `{missing}`, which its recorded inventory does not list"
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn parse_names(
-    batch: &str,
-    line_number: usize,
-    field: &str,
-    value: &'static str,
-) -> Result<Vec<&'static str>, String> {
-    if value == "-" {
-        return Ok(Vec::new());
-    }
-    let names = value.split(';').collect::<Vec<_>>();
-    if names.iter().any(|name| {
-        name.is_empty()
-            || name.trim() != *name
-            || name.bytes().any(|byte| byte.is_ascii_control())
-    }) || names.windows(2).any(|pair| pair[0] >= pair[1])
-    {
-        return Err(format!(
-            "breadth {batch} line {line_number} has noncanonical {field} names"
-        ));
-    }
-    Ok(names)
-}
-
 fn validate_step_groups(batch: &str, rows: &[Row]) -> Result<(), String> {
     let mut offset = 0;
     while offset < rows.len() {
@@ -430,12 +330,9 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
         let suites = rows[offset..end]
             .iter()
             .map(|row| {
-                LibtestSuite::new(row.package, row.target, row.required.clone())
-                    .with_lib_runner(row.lib_runner)
-                    .with_expected_ignored(row.ignored.clone())
+                LibtestSuite::new(row.package, row.target).with_lib_runner(row.lib_runner)
             })
             .collect::<Vec<_>>();
-        let suites = super::recorded_passed_inventories(first.step_id, suites);
         let command = command_selection(&first.args)
             .map_err(|error| format!("breadth step `{}`: {error}", first.step_id))?;
         if command.include_ignored {

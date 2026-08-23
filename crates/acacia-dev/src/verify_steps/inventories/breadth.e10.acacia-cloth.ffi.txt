@@ -1,5 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-cloth.ffi	acacia-cloth	test:ffi		cloth_colliders_are_removed_by_the_entity_they_reference
-breadth.e10.acacia-cloth.ffi	acacia-cloth	test:ffi		cloth_ffi_rejects_invalid_values_before_world_access
-breadth.e10.acacia-cloth.ffi	acacia-cloth	test:ffi		cloth_refuses_a_collider_reference_to_a_dead_entity
-breadth.e10.acacia-cloth.ffi	acacia-cloth	test:ffi		domain_table_registers_every_no_mangle_export

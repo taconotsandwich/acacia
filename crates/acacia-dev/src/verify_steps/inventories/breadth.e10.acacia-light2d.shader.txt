@@ -1,3 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-light2d.shader	acacia-light2d	test:shader_compile		every_registered_variant_validates
-breadth.e10.acacia-light2d.shader	acacia-light2d	test:shader_compile		set_names_are_unique

@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-coreclr.input-injection	acacia-editor-runtime	test:input_injection		injected_keys_reach_a_script_via_the_keyboard_api

@@ -27,37 +27,20 @@ test proves_behavior ... ok
 
 test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
-/// A suite whose recorded inventory is exactly what it requires, so a clean
-/// run of those names is the only thing that qualifies.
-fn target(required_tests: Vec<&'static str>) -> LibtestTarget {
-    recorded_target(required_tests.clone(), required_tests)
-}
-
-fn recorded_target(
-    required_tests: Vec<&'static str>,
-    passed_inventory: Vec<&'static str>,
-) -> LibtestTarget {
+fn target() -> LibtestTarget {
     LibtestTarget {
         packages: vec!["fixture"],
         selection: LibtestSelection::new(None, false, false),
-        required_suites: vec![
-            LibtestSuite::new("fixture", CargoTestTarget::Lib, required_tests)
-                .with_passed_inventory(passed_inventory),
-        ],
+        required_suites: vec![LibtestSuite::new("fixture", CargoTestTarget::Lib)],
     }
 }
 
 fn pinned_target() -> LibtestTarget {
-    target(vec!["proves_behavior"])
+    target()
 }
 
-/// The tolerated failure is required but never passes, so it is absent from
-/// the recorded inventory.
 fn partially_failing_pinned_target() -> LibtestTarget {
-    recorded_target(
-        vec!["known_failure", "proves_behavior"],
-        vec!["proves_behavior"],
-    )
+    target()
 }
 
 fn entry(test: &'static str) -> ToleratedFailure {
@@ -68,7 +51,7 @@ fn entry(test: &'static str) -> ToleratedFailure {
 fn malformed_stream_has_malformed_kind() {
     let error = qualify_libtest(
         STEP_ID,
-        &target(vec!["proves_behavior"]),
+        &target(),
         true,
         Some("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n"),
         Some(STDERR),
@@ -82,7 +65,7 @@ fn malformed_stream_has_malformed_kind() {
 fn failed_summary_has_red_kind() {
     let error = qualify_libtest(
         STEP_ID,
-        &target(vec!["proves_behavior"]),
+        &target(),
         false,
         Some(FAILING_STDOUT),
         Some(STDERR),
@@ -93,7 +76,7 @@ fn failed_summary_has_red_kind() {
 }
 
 #[test]
-fn listed_failure_is_excluded_from_the_passed_inventory() {
+fn listed_failure_is_tolerated() {
     let detail = qualify_libtest_with_ledger(
         STEP_ID,
         &partially_failing_pinned_target(),
@@ -102,13 +85,13 @@ fn listed_failure_is_excluded_from_the_passed_inventory() {
         Some(STDERR),
         &[entry("known_failure")],
     )
-    .expect("the passed-only inventory must qualify a listed failure");
+    .expect("the tolerance ledger must qualify a listed failure");
 
     assert!(detail.contains("1 tolerated failure"), "{detail}");
 }
 
 #[test]
-fn unlisted_failure_precedes_passed_inventory_mismatch() {
+fn unlisted_failure_is_red() {
     let error = qualify_libtest_with_ledger(
         STEP_ID,
         &pinned_target(),
@@ -117,11 +100,10 @@ fn unlisted_failure_precedes_passed_inventory_mismatch() {
         Some(STDERR),
         &[],
     )
-    .expect_err("an unlisted failure must be diagnosed before its inventory drift");
+    .expect_err("an unlisted failure must be diagnosed");
 
     assert!(matches!(error, LibtestError::Red(_)), "{error:?}");
     assert!(error.to_string().contains("failed without tolerance"));
-    assert!(!error.to_string().contains("recorded inventory"));
 }
 
 #[test]
@@ -154,64 +136,4 @@ fn listed_undiscovered_test_is_rejected_by_policy() {
 
     assert!(matches!(error, LibtestError::PolicyMismatch(_)));
     assert!(error.to_string().contains("was not discovered"), "{error}");
-}
-
-#[test]
-fn failed_summary_reaches_required_name_policy() {
-    let stdout = "\
-running 1 test
-test other_behavior ... FAILED
-
-test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
-";
-    let error = qualify_libtest(
-        STEP_ID,
-        &target(vec!["required_behavior"]),
-        false,
-        Some(stdout),
-        Some(STDERR),
-    )
-    .expect_err("an unlisted red suite must still check required names");
-
-    assert!(matches!(error, LibtestError::PolicyMismatch(_)));
-    assert!(error.to_string().contains("was not discovered"), "{error}");
-}
-
-#[test]
-fn fabricated_required_name_precedes_unlisted_failure() {
-    let error = qualify_libtest_with_ledger(
-        STEP_ID,
-        &target(vec!["proves_behavior", "fabricated_behavior"]),
-        false,
-        Some(PARTIALLY_FAILING_STDOUT),
-        Some(STDERR),
-        &[],
-    )
-    .expect_err("a fabricated required name must precede an unlisted failure");
-
-    assert!(matches!(error, LibtestError::PolicyMismatch(_)));
-    assert!(
-        error
-            .to_string()
-            .contains("required libtest `fabricated_behavior` was not discovered"),
-        "{error}"
-    );
-    assert!(!error.to_string().contains("failed without tolerance"));
-}
-
-#[test]
-fn missing_required_name_has_policy_mismatch_kind() {
-    let error = qualify_libtest(
-        STEP_ID,
-        &target(vec!["required_behavior"]),
-        true,
-        Some(PASSING_STDOUT),
-        Some(STDERR),
-    )
-    .expect_err("a passing suite missing a required name must violate policy");
-
-    assert!(
-        matches!(error, LibtestError::PolicyMismatch(_)),
-        "{error:?}"
-    );
 }

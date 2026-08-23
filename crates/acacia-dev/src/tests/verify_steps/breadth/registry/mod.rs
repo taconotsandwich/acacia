@@ -1,10 +1,8 @@
 use super::*;
 use crate::verify::StepKind;
 
-/// Most fixture rows describe a step nothing has recorded yet, which is the
-/// state every row is authored in.
 fn parse_shard(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
-    parse_shard_with(batch, bytes, &inventories::Shard::new())
+    parse_shard_with(batch, bytes)
 }
 
 fn source(rows: &str) -> &'static [u8] {
@@ -12,81 +10,25 @@ fn source(rows: &str) -> &'static [u8] {
     Box::leak(text.into_boxed_str()).as_bytes()
 }
 
-fn row(step: &str, package: &str, fields: [&str; 6]) -> String {
+fn row(step: &str, package: &str, fields: [&str; 4]) -> String {
     row_with_capability(step, package, fields, "none")
 }
 
 fn row_with_capability(
     step: &str,
     package: &str,
-    fields: [&str; 6],
+    fields: [&str; 4],
     capability: &str,
 ) -> String {
-    let [selection, args, target, required, ignored, fixture] = fields;
+    let [selection, args, target, fixture] = fields;
     format!(
-        "{step}\tE9 fixture\t{package}\t{selection}\t{args}\t{target}\t{required}\t{ignored}\t120\t{fixture}\t{capability}\n"
+        "{step}\tE9 fixture\t{package}\t{selection}\t{args}\t{target}\t120\t{fixture}\t{capability}\n"
     )
 }
 
 #[test]
 fn header_only_shard_is_a_valid_inactive_batch() {
     assert!(parse_shard("e9", source("")).unwrap().is_empty());
-}
-
-/// A recorded section for `breadth.e9.core`, so the sentinel rules have a
-/// measurement to check the row against.
-fn core_inventory(names: &[&str]) -> inventories::Shard {
-    inventories::Shard::from([(
-        inventories::InventoryKey {
-            step_id: "breadth.e9.core".to_owned(),
-            package: "acacia-core".to_owned(),
-            target_key: "lib".to_owned(),
-            host: None,
-        },
-        names.iter().map(|name| (*name).to_owned()).collect(),
-    )])
-}
-
-#[test]
-fn parser_holds_sentinels_against_the_recorded_inventory() {
-    let no_sentinel = row(
-        "breadth.e9.core",
-        "acacia-core",
-        ["wide", "test|-p|acacia-core", "lib", "-", "-", "none"],
-    );
-    let error = parse_shard_with(
-        "e9",
-        source(&no_sentinel),
-        &core_inventory(&["core::tests::alpha"]),
-    )
-    .unwrap_err();
-    assert!(error.contains("semantic sentinel"), "{error}");
-
-    let unrecorded_sentinel = row(
-        "breadth.e9.core",
-        "acacia-core",
-        ["wide", "test|-p|acacia-core", "lib", "sentinel", "-", "none"],
-    );
-    let error = parse_shard_with(
-        "e9",
-        source(&unrecorded_sentinel),
-        &core_inventory(&["core::tests::alpha"]),
-    )
-    .unwrap_err();
-    assert!(error.contains("requires `sentinel`"), "{error}");
-
-    parse_shard_with(
-        "e9",
-        source(&unrecorded_sentinel),
-        &core_inventory(&["sentinel"]),
-    )
-    .expect("a sentinel the inventory lists is exactly what the row must assert");
-
-    parse_shard_with("e9", source(&no_sentinel), &core_inventory(&[]))
-        .expect("a suite that runs nothing has nothing to vouch for");
-
-    parse_shard_with("e9", source(&unrecorded_sentinel), &core_inventory(&[]))
-        .expect("an empty recording must reach its first execution");
 }
 
 #[test]
@@ -98,8 +40,6 @@ fn parser_rejects_inconsistent_suite_records() {
             "explicit",
             "test|-p|acacia-core|--lib",
             "doc:acacia_core",
-            "-",
-            "-",
             "none",
         ],
     );
@@ -110,8 +50,6 @@ fn parser_rejects_inconsistent_suite_records() {
             "wide",
             "test|-p|acacia-core",
             "lib",
-            "sentinel",
-            "-",
             "none",
         ],
     );
@@ -129,8 +67,6 @@ fn parser_rejects_inconsistent_suite_records() {
             "wide",
             "test|-p|acacia-core",
             "doc:acacia_core",
-            "-",
-            "-",
             "none",
         ],
         "none",
@@ -142,8 +78,6 @@ fn parser_rejects_inconsistent_suite_records() {
             "wide",
             "test|-p|acacia-core",
             "lib",
-            "sentinel",
-            "-",
             "none",
         ],
         "gpu-adapter",
@@ -153,7 +87,7 @@ fn parser_rejects_inconsistent_suite_records() {
 }
 
 #[test]
-fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
+fn parser_rejects_wrong_packages() {
     let wrong_package = row(
         "breadth.e9.core",
         "acacia-core",
@@ -161,8 +95,6 @@ fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
             "explicit",
             "test|-p|acacia-render|--lib",
             "lib",
-            "sentinel",
-            "-",
             "none",
         ],
     );
@@ -170,24 +102,6 @@ fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
         parse_shard("e9", source(&wrong_package))
             .unwrap_err()
             .contains("exactly once")
-    );
-
-    let overlap = row(
-        "breadth.e9.core",
-        "acacia-core",
-        [
-            "explicit",
-            "test|-p|acacia-core|--test|phase_gate",
-            "test:phase_gate",
-            "sentinel",
-            "sentinel",
-            "none",
-        ],
-    );
-    assert!(
-        parse_shard("e9", source(&overlap))
-            .unwrap_err()
-            .contains("both required and ignored")
     );
 }
 
@@ -207,8 +121,6 @@ fn parser_accepts_import_worker_for_closed_owner_allowlist() {
                 "wide",
                 &args,
                 "lib",
-                "sentinel",
-                "-",
                 "import-worker",
         ],
         );
@@ -227,8 +139,6 @@ fn parser_rejects_import_worker_for_unrelated_owner() {
             "wide",
             "test|-p|acacia-core",
             "lib",
-            "sentinel",
-            "-",
             "import-worker",
         ],
     );
@@ -246,8 +156,6 @@ fn parser_scopes_the_sibling_import_worker_to_its_resolving_package() {
             "wide",
             "test|-p|acacia-build",
             "lib",
-            "sentinel",
-            "-",
             "sibling-import-worker",
         ],
     );
@@ -261,8 +169,6 @@ fn parser_scopes_the_sibling_import_worker_to_its_resolving_package() {
             "wide",
             "test|-p|acacia-import",
             "lib",
-            "sentinel",
-            "-",
             "sibling-import-worker",
         ],
     );
@@ -281,8 +187,6 @@ fn builder_orders_the_sibling_import_worker_behind_its_staging_step() {
                 "explicit",
                 "test|-p|acacia-build|--lib|sentinel|--|--ignored|--exact|--test-threads=1",
                 "lib",
-                "sentinel",
-                "-",
                 "sibling-import-worker",
         ],
         )),
@@ -347,8 +251,6 @@ fn parser_scopes_acceptance_executables_to_the_acceptance_package() {
             "wide",
             "test|-p|acacia-acceptance",
             "lib",
-            "sentinel",
-            "-",
             "acceptance-executables",
         ],
     );
@@ -362,37 +264,12 @@ fn parser_scopes_acceptance_executables_to_the_acceptance_package() {
             "wide",
             "test|-p|acacia-core",
             "lib",
-            "sentinel",
-            "-",
             "acceptance-executables",
         ],
     );
     let error = parse_shard("e9", source(&rejected)).unwrap_err();
     assert!(error.contains("acceptance executables"), "{error}");
     assert!(error.contains("acacia-core"), "{error}");
-}
-
-#[test]
-fn parser_accepts_exact_ignored_doctest_names() {
-    let ignored =
-        "crates/acacia-core/src/lib.rs - first (line 10);crates/acacia-core/src/lib.rs - second (line 20)";
-    let rows = parse_shard("e9",
-        source(&row(
-            "breadth.e9.core",
-            "acacia-core",
-            [
-                "wide",
-                "test|-p|acacia-core",
-                "doc:acacia_core",
-                "-",
-                ignored,
-                "none",
-        ],
-        )),
-    )
-    .unwrap();
-
-    assert_eq!(rows[0].ignored.join(";"), ignored);
 }
 
 #[test]
@@ -405,8 +282,6 @@ fn builder_uses_existing_libtest_policy_and_mac_heat_limits() {
                 "explicit",
                 "test|-p|acacia-core|--lib",
                 "lib",
-                "sentinel",
-                "-",
                 "none",
         ],
         )),
@@ -436,8 +311,6 @@ fn builder_derives_ignored_selection_and_required_capability_from_the_command() 
                 "explicit",
                 "test|-p|acacia-core|--lib|sentinel|--|--ignored|--exact|--test-threads=1",
                 "lib",
-                "sentinel",
-                "-",
                 "none",
         ],
             "audio-output-device",
@@ -472,8 +345,6 @@ fn gpu_capability_enables_fail_closed_device_policy() {
                 "explicit",
                 "test|-p|acacia-core|--lib",
                 "lib",
-                "sentinel",
-                "-",
                 "none",
         ],
             "gpu-adapter",
@@ -504,8 +375,6 @@ fn dotnet_toolchain_capability_serializes_managed_fixture_builds() {
                 "explicit",
                 "test|-p|acacia-core|--lib",
                 "lib",
-                "sentinel",
-                "-",
                 "none",
             ],
             "dotnet-toolchain",

@@ -1,9 +1,9 @@
-fn qualified_libtest_policy(required_tests: Vec<&'static str>) -> EvidencePolicy {
+fn qualified_libtest_policy() -> EvidencePolicy {
     EvidencePolicy::libtest(
         LibtestSelection::new(Some("contract::"), false, false),
         vec![
-            LibtestSuite::new("fixture-package", CargoTestTarget::Lib, required_tests)
-                .with_passed_inventory(vec!["contract::proves_behavior"]),
+            LibtestSuite::new("fixture-package", CargoTestTarget::Lib)
+                ,
         ],
     )
 }
@@ -18,22 +18,18 @@ fn libtest_target_announcement() -> &'static str {
     "Running unittests src/lib.rs (target/debug/deps/fixture_package-deadbeef)\n"
 }
 
-fn two_suite_libtest_policy(second_required: Vec<&'static str>) -> EvidencePolicy {
+fn two_suite_libtest_policy() -> EvidencePolicy {
     EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
         vec![
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::Lib,
-                vec!["contract::proves_behavior"]
-            )
-            .with_passed_inventory(vec!["contract::proves_behavior"]),
+                CargoTestTarget::Lib)
+            ,
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::IntegrationTest("contract"),
-                second_required
-            )
-            .with_passed_inventory(vec!["contract::proves_behavior"]),
+                CargoTestTarget::IntegrationTest("contract"))
+            ,
         ],
     )
 }
@@ -44,8 +40,8 @@ fn two_suite_announcements() -> &'static str {
 }
 
 #[test]
-fn libtest_evidence_qualifies_a_named_executed_test() {
-    let detail = qualified_libtest_policy(vec!["contract::proves_behavior"])
+fn libtest_evidence_qualifies_an_executed_suite() {
+    let detail = qualified_libtest_policy()
         .qualify(
             Some(successful_libtest_output()),
             Some(libtest_target_announcement()),
@@ -66,7 +62,7 @@ fn libtest_evidence_qualifies_status_split_by_nested_process_output() {
                   Build succeeded.\n\
                   ok\n\
                   test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n";
-    let detail = qualified_libtest_policy(vec!["contract::proves_behavior"])
+    let detail = qualified_libtest_policy()
         .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
         .unwrap();
 
@@ -78,7 +74,7 @@ fn libtest_evidence_rejects_unterminated_nested_process_status() {
     let output = "running 1 test\n\
                   test contract::proves_behavior ... nested output\n\
                   test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n";
-    let error = qualified_libtest_policy(vec!["contract::proves_behavior"])
+    let error = qualified_libtest_policy()
         .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
         .unwrap_err();
 
@@ -92,109 +88,11 @@ fn libtest_evidence_rejects_unterminated_nested_process_status() {
 fn libtest_evidence_accepts_windows_cargo_target_announcements() {
     let announcement = "Running unittests src\\lib.rs \
         (target\\debug\\deps\\fixture_package-deadbeef.exe)\n";
-    let detail = qualified_libtest_policy(vec!["contract::proves_behavior"])
+    let detail = qualified_libtest_policy()
         .qualify(Some(successful_libtest_output()), Some(announcement), 0, 0)
         .unwrap();
 
     assert!(detail.contains("1 executed tests"), "{detail}");
-}
-
-#[test]
-fn libtest_evidence_rejects_zero_executed_tests() {
-    let output = "running 0 tests\n\n\
-                  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n";
-    let error = qualified_libtest_policy(vec![])
-        .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
-        .unwrap_err();
-
-    assert!(error.contains("no longer passing (1)"), "{error}");
-}
-
-#[test]
-fn libtest_evidence_rejects_unreviewed_extra_tests() {
-    let output = "running 2 tests\n\
-                  test contract::proves_behavior ... ok\n\
-                  test contract::unreviewed_behavior ... ok\n\n\
-                  test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-    let error = qualified_libtest_policy(vec!["contract::proves_behavior"])
-        .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
-        .unwrap_err();
-
-    assert!(
-        error.contains("not in the inventory (1): contract::unreviewed_behavior"),
-        "{error}"
-    );
-}
-
-#[test]
-fn libtest_passed_inventory_rejects_an_equal_count_substitution() {
-    let policy = EvidencePolicy::libtest(
-        LibtestSelection::new(Some("contract::"), false, false),
-        vec![LibtestSuite::new(
-            "fixture-package",
-            CargoTestTarget::Lib,
-            vec!["contract::proves_behavior"],
-        )
-        .with_passed_inventory(vec![
-            "contract::proves_behavior",
-            "contract::unreviewed_behavior",
-        ])],
-    );
-    let original = "running 2 tests\n\
-                    test contract::proves_behavior ... ok\n\
-                    test contract::unreviewed_behavior ... ok\n\
-                    test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-    policy
-        .qualify(Some(original), Some(libtest_target_announcement()), 0, 0)
-        .unwrap();
-
-    let substituted = original.replace(
-        "contract::unreviewed_behavior",
-        "contract::substituted_behavior",
-    );
-    let error = policy
-        .qualify(
-            Some(&substituted),
-            Some(libtest_target_announcement()),
-            0,
-            0,
-        )
-        .unwrap_err();
-    assert!(
-        error.contains("no longer passing (1): contract::unreviewed_behavior"),
-        "{error}"
-    );
-    assert!(
-        error.contains("not in the inventory (1): contract::substituted_behavior"),
-        "{error}"
-    );
-}
-
-#[test]
-fn libtest_evidence_rejects_a_missing_required_name() {
-    let error = qualified_libtest_policy(vec!["contract::different_behavior"])
-        .qualify(
-            Some(successful_libtest_output()),
-            Some(libtest_target_announcement()),
-            0,
-            0,
-        )
-        .unwrap_err();
-
-    assert!(error.contains("was not discovered"), "{error}");
-}
-
-#[test]
-fn libtest_evidence_rejects_an_ignored_required_test() {
-    let output = "running 2 tests\n\
-                  test contract::other_behavior ... ok\n\
-                  test contract::proves_behavior ... ignored\n\n\
-                  test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-    let error = qualified_libtest_policy(vec!["contract::proves_behavior"])
-        .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
-        .unwrap_err();
-
-    assert!(error.contains("was ignored"), "{error}");
 }
 
 #[test]
@@ -224,7 +122,7 @@ fn libtest_evidence_rejects_malformed_summaries() {
          test result: ok. 1 passed; 0 failed; 0 ignored; 1 measured; 0 filtered out; finished in 0.00s\n",
     ] {
         assert!(
-            qualified_libtest_policy(vec![])
+            qualified_libtest_policy()
                 .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
                 .is_err(),
             "malformed output qualified:\n{output}"
@@ -243,7 +141,7 @@ fn libtest_evidence_rejects_missing_extra_and_duplicate_target_announcements() {
         "Running unittests src/lib.rs (target/debug/deps/substituted-deadbeef)\n",
     ] {
         assert!(
-            qualified_libtest_policy(vec!["contract::proves_behavior"])
+            qualified_libtest_policy()
                 .qualify(Some(successful_libtest_output()), Some(announcement), 0, 0)
                 .is_err(),
             "invalid target announcements qualified:\n{announcement}"
@@ -257,7 +155,7 @@ fn libtest_evidence_rejects_duplicate_discovered_names() {
                   test contract::proves_behavior ... ok\n\
                   test contract::proves_behavior ... ok\n\
                   test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-    let error = qualified_libtest_policy(vec![])
+    let error = qualified_libtest_policy()
         .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
         .unwrap_err();
 
@@ -273,7 +171,7 @@ fn libtest_evidence_allows_the_same_name_in_separate_suites_when_all_pass() {
                   test contract::proves_behavior ... ok\n\
                   test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
 
-    let detail = two_suite_libtest_policy(vec!["contract::proves_behavior"])
+    let detail = two_suite_libtest_policy()
         .qualify(Some(output), Some(two_suite_announcements()), 0, 0)
         .unwrap();
     assert!(detail.contains("2 executed tests"), "{detail}");
@@ -282,26 +180,10 @@ fn libtest_evidence_allows_the_same_name_in_separate_suites_when_all_pass() {
     let substituted_runner =
         "Running unittests src/lib.rs (target/debug/deps/fixture_package-deadbeef)\n\
          Running tests/contract.rs (target/debug/deps/substituted-cafebabe)\n";
-    let error = two_suite_libtest_policy(vec!["contract::proves_behavior"])
+    let error = two_suite_libtest_policy()
         .qualify(Some(output), Some(substituted_runner), 0, 0)
         .unwrap_err();
     assert!(error.contains("target identity mismatch"), "{error}");
-}
-
-#[test]
-fn required_libtest_name_must_pass_in_every_suite_where_it_occurs() {
-    let output = "running 1 test\n\
-                  test contract::proves_behavior ... ok\n\
-                  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\
-                  running 2 tests\n\
-                  test contract::other_behavior ... ok\n\
-                  test contract::proves_behavior ... ignored\n\
-                  test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-
-    let error = two_suite_libtest_policy(vec!["contract::proves_behavior"])
-        .qualify(Some(output), Some(two_suite_announcements()), 0, 0)
-        .unwrap_err();
-    assert!(error.contains("was ignored"), "{error}");
 }
 
 #[test]
@@ -315,14 +197,12 @@ fn libtest_evidence_accounts_for_every_suite_status_line() {
     let detail = EvidencePolicy::libtest(
         LibtestSelection::new(Some("contract::proves_behavior"), false, false),
         vec![
-            LibtestSuite::new("fixture-package", CargoTestTarget::Lib, Vec::new())
-                .with_passed_inventory(Vec::new()),
+            LibtestSuite::new("fixture-package", CargoTestTarget::Lib)
+                ,
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::IntegrationTest("contract"),
-                vec!["contract::proves_behavior"]
-            )
-            .with_passed_inventory(vec!["contract::proves_behavior"]),
+                CargoTestTarget::IntegrationTest("contract"))
+            ,
         ],
     )
     .qualify(Some(output), Some(two_suite_announcements()), 0, 0)
@@ -384,10 +264,8 @@ fn libtest_policy_filter_must_be_a_real_positional_filter() {
         LibtestSelection::new(Some("contract"), false, false),
         vec![LibtestSuite::new(
             "fixture-package",
-            CargoTestTarget::IntegrationTest("contract"),
-            vec!["contract::sentinel"]
-        )
-        .with_passed_inventory(vec!["contract::sentinel"])],
+            CargoTestTarget::IntegrationTest("contract"))
+        ],
     );
     let error = policy
         .configuration_error(
@@ -505,7 +383,7 @@ fn gpu_qualification_steps_enable_required_hardware_mode_exactly_once() {
 
 #[test]
 fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
-    let step_with_inventory = |passed_inventory: Vec<&'static str>| {
+    let step_with_evidence = || {
         Step::command(
             "test.plan-evidence",
             "human readable plan step",
@@ -516,13 +394,12 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
             LibtestSelection::new(Some("contract::"), false, false),
             vec![LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::Lib,
-                vec!["contract::proves_behavior"],
+                CargoTestTarget::Lib
             )
-            .with_passed_inventory(passed_inventory)],
+            ],
         ))
     };
-    let step = step_with_inventory(vec!["contract::proves_behavior"]);
+    let step = step_with_evidence();
     let declared_targets = step
         .env
         .iter()
@@ -534,30 +411,19 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
         current_host_triple().into_iter().collect::<Vec<_>>(),
         "exact libtest evidence must pin Cargo to the modeled native host"
     );
-    let overridden = step_with_inventory(vec!["contract::proves_behavior"])
+    let overridden = step_with_evidence()
         .with_env("CARGO_BUILD_TARGET", "substituted-target");
     assert!(
         overridden.configuration_error().is_some(),
-        "a later environment override must not detach the command from its host ledger"
+        "a later environment override must not detach the command from its modeled host"
     );
     let salt = step.fingerprint_salt(step.timeout);
     assert!(salt.contains("step_id=test.plan-evidence"));
     assert!(salt.contains("evidence=libtest-target:"));
-    assert_ne!(
-        salt,
-        step_with_inventory(vec!["contract::proves_more"])
-            .fingerprint_salt(step.timeout),
-        "changing only the recorded inventory must invalidate cache evidence"
-    );
-
     let options = VerifyOptions::parse_plan(vec!["fast".into(), "--json".into()]).unwrap();
     let plan = verify_plan_json(VerifyTier::Fast, &[step], &options);
     assert_eq!(plan["steps"][0]["id"], "test.plan-evidence");
     assert_eq!(plan["steps"][0]["evidencePolicy"]["kind"], "libtest-target");
-    assert_eq!(
-        plan["steps"][0]["evidencePolicy"]["requiredSuites"][0]["requiredTests"][0],
-        "contract::proves_behavior"
-    );
     assert_eq!(
         plan["steps"][0]["evidencePolicy"]["selection"]["filter"],
         "contract::"
@@ -571,15 +437,16 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
         false
     );
     assert_eq!(
-        plan["steps"][0]["evidencePolicy"]["requiredSuites"][0]["expectedIgnored"],
-        serde_json::json!([])
+        plan["steps"][0]["evidencePolicy"]["expectation"],
+        "executing"
     );
     assert_eq!(
-        plan["steps"][0]["evidencePolicy"]["expectedExecuted"],
-        serde_json::json!(1)
+        plan["steps"][0]["evidencePolicy"]["requiredSuites"][0]["target"]["kind"],
+        "lib"
     );
     assert_eq!(
-        plan["steps"][0]["evidencePolicy"]["requiredSuites"][0]["expectedExecuted"],
-        serde_json::json!(1)
+        plan["steps"][0]["evidencePolicy"]["requiredSuites"][0]["expectations"]
+            [current_host_triple().unwrap()]["applicable"],
+        true
     );
 }

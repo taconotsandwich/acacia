@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-shader-aot.metal	acacia-shader-aot	lib		package::tests::engine_metal_library_covers_the_validated_corpus

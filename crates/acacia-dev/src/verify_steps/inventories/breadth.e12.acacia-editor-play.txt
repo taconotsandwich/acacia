@@ -1,8 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e12.acacia-editor-play	acacia-editor-play	doc-tests:acacia_editor_play		
-breadth.e12.acacia-editor-play	acacia-editor-play	lib		tests::default_backend_optional_capabilities_report_specific_errors
-breadth.e12.acacia-editor-play	acacia-editor-play	lib		tests::default_backend_ui_snapshot_capability_is_empty
-breadth.e12.acacia-editor-play	acacia-editor-play	lib		tests::default_session_state_is_stopped_and_enterable
-breadth.e12.acacia-editor-play	acacia-editor-play	lib		tests::document_lookup_returns_the_first_exact_identifier_match
-breadth.e12.acacia-editor-play	acacia-editor-play	lib		tests::pause_toggle_round_trips_only_between_playing_and_paused
-breadth.e12.acacia-editor-play	acacia-editor-play	lib		tests::session_state_capabilities_and_editor_modes_match_each_phase

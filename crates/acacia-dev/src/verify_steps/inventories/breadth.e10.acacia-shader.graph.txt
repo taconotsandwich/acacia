@@ -1,6 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-shader.graph	acacia-shader	test:graph_authoring		compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes
-breadth.e10.acacia-shader.graph	acacia-shader	test:graph_authoring		missing_input_diagnostic_points_to_source_port
-breadth.e10.acacia-shader.graph	acacia-shader	test:graph_authoring		repeated_compilation_is_deterministic
-breadth.e10.acacia-shader.graph	acacia-shader	test:graph_authoring		source_declaration_order_does_not_change_output
-breadth.e10.acacia-shader.graph	acacia-shader	test:graph_authoring		texture_sample_can_feed_pbr_output

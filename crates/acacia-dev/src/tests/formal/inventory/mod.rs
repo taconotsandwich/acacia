@@ -99,7 +99,6 @@ fn standalone_inventory_rejects_a_gated_suite_without_its_required_feature() {
         vec![LibtestSuite::new(
             "fixture",
             CargoTestTarget::IntegrationTest("gated_test"),
-            vec!["sentinel"],
         )],
     ));
 
@@ -164,11 +163,7 @@ fn standalone_inventory_rejects_nonexecuting_test_evidence() {
     )
     .with_evidence(EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
-        vec![LibtestSuite::new(
-            "fixture",
-            CargoTestTarget::Lib,
-            vec!["sentinel"],
-        )],
+        vec![LibtestSuite::new("fixture", CargoTestTarget::Lib)],
     ));
 
     let projection = crate::formal::live_projection().unwrap();

@@ -1,9 +1,0 @@
-acacia-passed-inventory-v2
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		gpu_device_new_returns_result_without_panicking
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		headless_buffer_write_and_readback_roundtrip
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		mapped_staging_buffer_reads_without_a_second_copy
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		mapped_staging_buffer_uses_the_latest_submission_when_unspecified
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		offscreen_clear_roundtrips_through_acacia_commands
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		stale_handle_returns_invalid_handle_error
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		texture_pool_reuses_released_textures
-gpu.phase-gate	acacia-gpu	test:gpu_phase_gate		texture_recreate_and_adapter_snapshot_use_backend_neutral_data

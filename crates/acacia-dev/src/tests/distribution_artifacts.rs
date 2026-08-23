@@ -73,10 +73,11 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
             ],
             HostPlatform::LinuxX86_64 => unreachable!("not an E7 distribution host"),
         };
-        for outcome in modeled {
-            let outcome = outcome
-                .unwrap_or_else(|| panic!("`{id}` must model every host its requirement admits"));
-            assert_eq!(outcome.required_tests, vec![test]);
+        for applicable in modeled {
+            assert!(
+                applicable.is_some(),
+                "`{id}` must model every host its requirement admits"
+            );
         }
         assert!(
             suite.expectations.windows_x86_64.is_none(),

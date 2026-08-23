@@ -1,9 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	doc-tests:acacia_process_supervisor		
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	lib		
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	test:process_tree		child_exit_probe_does_not_reap_the_child
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	test:process_tree		containment_empty_requires_root_reap
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	test:process_tree		containment_terminates_the_root_and_its_descendant
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	test:process_tree		process_group_can_report_empty_while_a_setsid_descendant_lives
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	test:process_tree		reaped_wait_errors_are_classified_without_consuming_other_errors
-breadth.e12.acacia-process-supervisor	acacia-process-supervisor	test:process_tree		spawn_errors_are_classified_before_containment

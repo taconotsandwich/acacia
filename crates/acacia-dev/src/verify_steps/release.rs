@@ -7,29 +7,7 @@ pub(crate) fn release_steps() -> Vec<Step> {
             LibtestSelection::new(Some("platform::tests::"), false, false),
             vec![LibtestSuite::new(
                 "acacia-build",
-                CargoTestTarget::Lib,
-                vec![
-                    "platform::tests::parse_all_valid_platforms",
-                    "platform::tests::rejects_noncanonical_platform_tokens",
-                    "platform::tests::server_builds_are_limited_to_desktop_targets",
-                    "platform::tests::native_host_identity_requires_platform_and_architecture",
-                    "platform::tests::native_host_detection_matches_compiling_architecture",
-                    "platform::tests::unknown_target_errors_with_valid_list",
-                    "platform::tests::detect_host_returns_valid_platform",
-                    "platform::tests::rust_target_mappings",
-                    "platform::tests::player_backend_is_fixed_by_target_platform",
-                    "platform::tests::windows_target_uses_one_gnu_abi_for_native_and_cross_builds",
-                    "platform::tests::dotnet_rid_mappings",
-                    "platform::tests::device_targets_require_nativeaot",
-                    "platform::tests::profile_flags",
-                    "platform::tests::parse_profiles",
-                    "platform::tests::dist_profile_is_gone",
-                    "platform::tests::unknown_profile_lists_valid_profiles",
-                    "platform::tests::desktop_platforms_produce_exact_targets",
-                    "platform::tests::mobile_platform_produces_exact_target",
-                    "platform::tests::web_platform_produces_exact_target",
-                ]
-            )],
+                CargoTestTarget::Lib)],
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -45,21 +23,7 @@ pub(crate) fn release_steps() -> Vec<Step> {
             LibtestSelection::new(Some("bundle::tests::test_bundle_"), false, false),
             vec![LibtestSuite::new(
                 "acacia-build",
-                CargoTestTarget::Lib,
-                vec![
-                    "bundle::tests::test_bundle_macos",
-                    "bundle::tests::test_bundle_windows",
-                    "bundle::tests::test_bundle_linux",
-                    "bundle::tests::test_bundle_ios",
-                    "bundle::tests::test_bundle_ios_simulator",
-                    "bundle::tests::test_bundle_ios_statically_links_managed_archive",
-                    "bundle::tests::test_bundle_android",
-                    "bundle::tests::test_bundle_android_missing_runtime_preserves_previous_payload",
-                    "bundle::tests::test_bundle_macos_missing_executable",
-                    "bundle::tests::test_bundle_windows_missing_executable",
-                    "bundle::tests::test_bundle_linux_missing_executable",
-                ]
-            )],
+                CargoTestTarget::Lib)],
         )
         .with_timeout(Duration::from_secs(180)),
         real_macos_distribution_step(),
@@ -70,9 +34,7 @@ pub(crate) fn release_steps() -> Vec<Step> {
             vec!["test", "-p", "acacia-editor", "run_streaming_command"],
             LibtestSelection::new(Some("run_streaming_command"), false, false)
                 .with_package_wide(true),
-            editor_filtered_suites(vec![
-                "project::tests::run_streaming_command_streams_lines_in_order",
-            ]),
+            editor_filtered_suites(),
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
@@ -149,7 +111,7 @@ fn real_macos_distribution_step() -> Step {
         RequiredCapabilityKind::MacOsCodesignHdiutil,
         LibtestSelection::new(Some(TEST), true, false),
         vec![
-            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST])
+            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib)
                 ,
         ],
     )
@@ -178,7 +140,7 @@ fn real_unix_tarball_step() -> Step {
         RequiredCapabilityKind::UnixTar,
         LibtestSelection::new(Some(TEST), true, false),
         vec![
-            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST])
+            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib)
                 ,
         ],
     )

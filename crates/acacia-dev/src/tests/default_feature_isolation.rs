@@ -103,10 +103,7 @@ fn import_cli_default_surface_executes_the_unsupported_format_negative_test() {
         evidence.required_suites[0].target,
         CargoTestTarget::Lib
     );
-    let outcome = evidence.required_suites[0]
-        .current_outcome()
-        .expect("import CLI negative-test evidence must cover the current host");
-    assert_eq!(outcome.required_tests, vec![TEST]);
+    assert!(evidence.required_suites[0].applies_to_current_host());
 }
 
 #[test]

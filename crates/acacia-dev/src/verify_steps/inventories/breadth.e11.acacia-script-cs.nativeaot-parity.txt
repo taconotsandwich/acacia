@@ -1,2 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e11.acacia-script-cs.nativeaot-parity	acacia-script-cs	test:script_lifecycle		nativeaot_parity_scenario

@@ -1,5 +1,0 @@
-acacia-passed-inventory-v2
-breadth.e10.acacia-shader.phase	acacia-shader	test:shader_phase_gate		baked_asset_instantiates_compute_package_from_same_library_key
-breadth.e10.acacia-shader.phase	acacia-shader	test:shader_phase_gate		baked_asset_round_trips_through_registered_loader
-breadth.e10.acacia-shader.phase	acacia-shader	test:shader_phase_gate		plugin_installs_the_exact_baked_library
-breadth.e10.acacia-shader.phase	acacia-shader	test:shader_phase_gate		raw_wgsl_cannot_enter_the_runtime_asset_loader

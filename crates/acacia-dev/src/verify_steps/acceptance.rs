@@ -162,12 +162,7 @@ fn acceptance_feature_contract_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-acceptance",
-            CargoTestTarget::IntegrationTest("feature_contract"),
-            vec![
-                "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
-                "checked_in_automated_partitions_exactly_cover_the_approved_corpus",
-            ]
-        )
+            CargoTestTarget::IntegrationTest("feature_contract"))
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)

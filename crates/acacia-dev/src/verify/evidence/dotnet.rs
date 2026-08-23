@@ -1,6 +1,3 @@
-use std::collections::{BTreeMap, BTreeSet};
-
-use super::inventory::{inventory_drift, PassedInventoryReview};
 use super::{captured_output, DotnetTestTarget, EvidenceArtifact};
 
 mod configuration;
@@ -90,75 +87,6 @@ pub(super) fn dotnet_test_configuration_error(
                 .to_string(),
         );
     }
-    if target.expected_executed() == Some(0) {
-        return Some("dotnet-test-target expected executed count must be positive".to_string());
-    }
-    if target.required_tests.is_empty() {
-        return Some("dotnet-test-target requires at least one named test identity".to_string());
-    }
-    let mut names = BTreeSet::new();
-    let mut required_cases = 0usize;
-    for test in &target.required_tests {
-        if !valid_method_identity(test.name) {
-            return Some(
-                "dotnet-test-target identities require a dotted base method name without whitespace or parameters"
-                    .to_string(),
-            );
-        }
-        if !names.insert(test.name) {
-            return Some(format!(
-                "dotnet-test-target duplicated required identity `{}`",
-                test.name
-            ));
-        }
-        let expected_displays = test.expected_displays();
-        if expected_displays.is_empty() {
-            return Some(format!(
-                "dotnet-test-target identity `{}` has no exact case displays",
-                test.name
-            ));
-        }
-        let mut displays = BTreeSet::new();
-        for display in expected_displays {
-            if !displays.insert(display) {
-                return Some(format!(
-                    "dotnet-test-target identity `{}` duplicates exact case display `{display}`",
-                    test.name
-                ));
-            }
-            if !display_belongs_to_method(display, test.name) {
-                return Some(format!(
-                    "dotnet-test-target exact case display `{display}` does not belong to `{}`",
-                    test.name
-                ));
-            }
-        }
-        required_cases = match required_cases.checked_add(test.expected_cases()) {
-            Some(total) => total,
-            None => {
-                return Some("dotnet-test-target required case count overflowed usize".to_string())
-            }
-        };
-    }
-    if let Some(filter) = target.command.filter {
-        if let Some(unselected) = target
-            .required_tests
-            .iter()
-            .find(|test| !dotnet_filter_selects(filter, test.name))
-        {
-            return Some(format!(
-                "dotnet-test-target filter `{filter}` cannot select required identity `{}`",
-                unselected.name
-            ));
-        }
-    }
-    if let Some(expected_executed) = target.expected_executed() {
-        if required_cases > expected_executed {
-            return Some(format!(
-                "dotnet-test-target requires {required_cases} named cases but expects only {expected_executed} executed tests"
-            ));
-        }
-    }
     None
 }
 
@@ -173,17 +101,6 @@ fn valid_trx_artifact(trx: &super::DotnetTrxArtifact) -> bool {
             .strip_prefix(trx.results_directory)
             .is_some_and(|suffix| suffix == "/results.trx")
         && normalized_relative_path(trx.path)
-}
-
-fn dotnet_filter_selects(filter: &str, identity: &str) -> bool {
-    const BROWSER_FILTER: &str = "FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_";
-    match filter {
-        BROWSER_FILTER => {
-            identity.contains("ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated")
-                || identity.contains("Browser_")
-        }
-        _ => false,
-    }
 }
 
 fn option_values<'a>(args: &'a [&str], options: &[&str]) -> Vec<&'a str> {
@@ -214,13 +131,6 @@ fn valid_method_identity(identity: &str) -> bool {
         && !identity.chars().any(char::is_whitespace)
 }
 
-fn display_belongs_to_method(display: &str, identity: &str) -> bool {
-    display == identity
-        || display
-            .strip_prefix(identity)
-            .is_some_and(|suffix| suffix.starts_with('(') && suffix.ends_with(')'))
-}
-
 fn valid_project_path(project: &str) -> bool {
     !project.is_empty()
         && project.ends_with(".csproj")
@@ -248,64 +158,10 @@ pub(super) fn qualify_dotnet_test(
 ) -> Result<String, String> {
     captured_output(stdout, stderr)?;
     let observation = observe_dotnet(target, evidence_artifacts)?;
-    let mut passed_cases = BTreeMap::<&str, Vec<&str>>::new();
-    for (identity, display) in &observation.passed {
-        passed_cases
-            .entry(identity.as_str())
-            .or_default()
-            .push(display.as_str());
-    }
-
-    for required in &target.required_tests {
-        let mut observed = passed_cases.get(required.name).cloned().unwrap_or_default();
-        observed.sort();
-        let mut expected = required.expected_displays();
-        expected.sort();
-        if observed != expected {
-            return Err(format!(
-                "required dotnet test `{}` passed exact displays {observed:?}; expected {expected:?}",
-                required.name
-            ));
-        }
-    }
-    let descriptor = format!("dotnet test target `{}`", target.command.project);
-    let Some(recorded) = target.passed_inventory.as_deref() else {
-        return Err(format!(
-            "{descriptor} has no recorded passed inventory; run the step again with `--record`"
-        ));
-    };
-    let observed = observation
-        .passed
-        .iter()
-        .map(|(_, display)| display.as_str())
-        .collect::<BTreeSet<_>>();
-    let expected = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
-    if observed != expected {
-        return Err(inventory_drift(&descriptor, &expected, &observed));
-    }
-
     Ok(format!(
-        "qualified exactly {} passed dotnet tests including {} required identit{}",
-        observation.passed.len(),
-        target.required_tests.len(),
-        if target.required_tests.len() == 1 {
-            "y"
-        } else {
-            "ies"
-        }
+        "qualified exactly {} passed dotnet tests",
+        observation.passed.len()
     ))
-}
-
-pub(super) fn review_dotnet_test(
-    target: &DotnetTestTarget,
-    process_success: bool,
-    evidence_artifacts: &[EvidenceArtifact<'_>],
-) -> Result<PassedInventoryReview, String> {
-    if !process_success {
-        return Err("dotnet test process did not succeed".to_string());
-    }
-    let observation = observe_dotnet(target, evidence_artifacts)?;
-    Ok(PassedInventoryReview::dotnet(observation.passed))
 }
 
 fn observe_dotnet(

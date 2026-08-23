@@ -1,3 +1,0 @@
-acacia-passed-inventory-v2
-gpu.texture-readback	acacia-gpu	test:texture_readback		read_texture_rgba8_strips_row_padding
-gpu.texture-readback	acacia-gpu	test:texture_readback		runtime_srgb_texture_allocates_srgb_and_roundtrips

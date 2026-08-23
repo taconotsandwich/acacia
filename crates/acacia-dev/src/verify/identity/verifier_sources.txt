@@ -230,6 +230,7 @@ crates/acacia-acceptance/src/scenario/reviewed_managed/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/protocol.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed_sdk.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/fixture.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/fixture/tar.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/negative_control.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts.rs
@@ -323,7 +324,6 @@ crates/acacia-dev/src/verify/evidence/dotnet/configuration.rs
 crates/acacia-dev/src/verify/evidence/dotnet/trx.rs
 crates/acacia-dev/src/verify/evidence/dotnet_contract.rs
 crates/acacia-dev/src/verify/evidence/error.rs
-crates/acacia-dev/src/verify/evidence/inventory.rs
 crates/acacia-dev/src/verify/evidence/libtest.rs
 crates/acacia-dev/src/verify/evidence/libtest/error.rs
 crates/acacia-dev/src/verify/evidence/libtest/qualification.rs
@@ -344,9 +344,7 @@ crates/acacia-dev/src/verify/run_lock.rs
 crates/acacia-dev/src/verify/runner.rs
 crates/acacia-dev/src/verify/runner/cache_identity.rs
 crates/acacia-dev/src/verify/runner/catalog.rs
-crates/acacia-dev/src/verify/runner/evidence_report.rs
 crates/acacia-dev/src/verify/runner/presentation.rs
-crates/acacia-dev/src/verify/runner/record.rs
 crates/acacia-dev/src/verify/runner/reports.rs
 crates/acacia-dev/src/verify/runner/scheduler.rs
 crates/acacia-dev/src/verify/schedule.rs
@@ -369,7 +367,6 @@ crates/acacia-dev/src/verify_steps/breadth/registry.rs
 crates/acacia-dev/src/verify_steps/coreclr.rs
 crates/acacia-dev/src/verify_steps/editor.rs
 crates/acacia-dev/src/verify_steps/gpu_inventory.rs
-crates/acacia-dev/src/verify_steps/inventories.rs
 crates/acacia-dev/src/verify_steps/isolation.rs
 crates/acacia-dev/src/verify_steps/managed_tests.rs
 crates/acacia-dev/src/verify_steps/package_tests.rs

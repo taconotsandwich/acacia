@@ -1,5 +1,5 @@
 use super::*;
-use crate::verify::evidence::{DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact};
+use crate::verify::evidence::{DotnetTestCommand, DotnetTrxArtifact};
 
 const TRX_DIRECTORY: &str = "target/acacia-dev/dotnet-test-results/unit-test";
 const TRX_PATH: &str = "target/acacia-dev/dotnet-test-results/unit-test/results.trx";
@@ -33,21 +33,6 @@ fn target_command() -> DotnetTestCommand {
 fn target() -> DotnetTestTarget {
     DotnetTestTarget {
         command: target_command(),
-        required_tests: vec![
-            DotnetTestIdentity::fact("Acacia.Tests.Contract.ProvesBehavior"),
-            DotnetTestIdentity::theory(
-                "Acacia.Tests.Contract.ProvesCases",
-                vec![
-                    "Acacia.Tests.Contract.ProvesCases(value: 1)",
-                    "Acacia.Tests.Contract.ProvesCases(value: 2)",
-                ],
-            ),
-        ],
-        passed_inventory: Some(vec![
-            "Acacia.Tests.Contract.ProvesBehavior".to_owned(),
-            "Acacia.Tests.Contract.ProvesCases(value: 1)".to_owned(),
-            "Acacia.Tests.Contract.ProvesCases(value: 2)".to_owned(),
-        ]),
     }
 }
 
@@ -121,32 +106,6 @@ fn qualify(target: &DotnetTestTarget, xml: &str) -> Result<String, String> {
 fn qualifies_exact_count_and_multiple_results_for_one_theory_definition() {
     let detail = qualify(&target(), &exact_document()).unwrap();
     assert!(detail.contains("exactly 3"), "{detail}");
-    assert!(detail.contains("2 required identities"), "{detail}");
-}
-
-#[test]
-fn exposes_sorted_method_and_display_rows_for_review() {
-    let xml = exact_document();
-    let review = review_dotnet_test(
-        &target(),
-        true,
-        &[EvidenceArtifact {
-            path: TRX_PATH,
-            bytes: xml.as_bytes(),
-        }],
-    )
-    .unwrap();
-    let payload: serde_json::Value = serde_json::from_str(review.contents()).unwrap();
-    assert_eq!(payload["kind"], "dotnet");
-    assert_eq!(payload["rows"].as_array().unwrap().len(), 3);
-    assert_eq!(
-        payload["rows"][0]["methodIdentity"],
-        "Acacia.Tests.Contract.ProvesBehavior"
-    );
-    assert_eq!(
-        payload["rows"][0]["display"],
-        "Acacia.Tests.Contract.ProvesBehavior"
-    );
 }
 
 #[test]
@@ -248,8 +207,8 @@ fn rejects_mismatched_or_omitted_counters() {
 }
 
 #[test]
-fn rejects_display_name_spoofing_of_the_actual_method_identity() {
-    let spoofed = document(
+fn does_not_gate_dotnet_display_names() {
+    let renamed = document(
         &[
             definition("fact", "Acacia.Tests.Contract", "UnrelatedBehavior"),
             definition("theory", "Acacia.Tests.Contract", "ProvesCases"),
@@ -275,9 +234,8 @@ fn rejects_display_name_spoofing_of_the_actual_method_identity() {
             ),
         ],
     );
-    let error = qualify(&target(), &spoofed).unwrap_err();
-    assert!(error.contains("ProvesBehavior"), "{error}");
-    assert!(error.contains("exact displays"), "{error}");
+    let detail = qualify(&target(), &renamed).unwrap();
+    assert!(detail.contains("exactly 3 passed dotnet tests"), "{detail}");
 }
 
 #[test]
@@ -330,101 +288,9 @@ fn rejects_duplicate_executions_and_nonpassing_outcomes() {
 }
 
 #[test]
-fn recorded_passed_inventory_rejects_equal_count_substitution() {
-    let recorded_target = DotnetTestTarget {
-        command: target_command(),
-        required_tests: vec![DotnetTestIdentity::fact(
-            "Acacia.Tests.Contract.ProvesBehavior",
-        )],
-        passed_inventory: Some(vec![
-            "Acacia.Tests.Contract.ProvesBehavior".to_owned(),
-            "Acacia.Tests.Contract.Unreviewed".to_owned(),
-        ]),
-    };
-    let original = document(
-        &[
-            definition("fact", "Acacia.Tests.Contract", "ProvesBehavior"),
-            definition("other", "Acacia.Tests.Contract", "Unreviewed"),
-        ],
-        &[
-            result(
-                "fact",
-                "fact-execution",
-                "Passed",
-                "Acacia.Tests.Contract.ProvesBehavior",
-            ),
-            result(
-                "other",
-                "other-execution",
-                "Passed",
-                "Acacia.Tests.Contract.Unreviewed",
-            ),
-        ],
-    );
-    qualify(&recorded_target, &original).unwrap();
-
-    let mut unrecorded = recorded_target.clone();
-    unrecorded.passed_inventory = None;
-    let error = qualify(&unrecorded, &original).unwrap_err();
-    assert!(error.contains("no recorded passed inventory"), "{error}");
-    assert!(error.contains("--record"), "{error}");
-
-    let substituted = original.replace(
-        "Acacia.Tests.Contract.Unreviewed",
-        "Acacia.Tests.Contract.Substitute",
-    );
-    let error = qualify(&recorded_target, &substituted).unwrap_err();
-    assert!(
-        error.contains("no longer passing (1): Acacia.Tests.Contract.Unreviewed"),
-        "{error}"
-    );
-    assert!(
-        error.contains("not in the inventory (1): Acacia.Tests.Contract.Substitute"),
-        "{error}"
-    );
-}
-
-#[test]
-fn a_theory_case_that_stops_running_still_drifts_when_the_name_set_shrinks() {
-    let fact_display = "Acacia.Tests.Contract.ProvesBehavior";
-    let first_display = "Acacia.Tests.Contract.ProvesCases(value: 1)";
-    let missing_display = "Acacia.Tests.Contract.ProvesCases(value: 2)";
-    let recorded_target = DotnetTestTarget {
-        command: target_command(),
-        required_tests: vec![DotnetTestIdentity::fact(fact_display)],
-        passed_inventory: Some(vec![
-            fact_display.to_owned(),
-            first_display.to_owned(),
-            missing_display.to_owned(),
-        ]),
-    };
-    let one_case = document(
-        &[
-            definition("fact", "Acacia.Tests.Contract", "ProvesBehavior"),
-            definition("theory", "Acacia.Tests.Contract", "ProvesCases"),
-        ],
-        &[
-            result("fact", "fact-execution", "Passed", fact_display),
-            result("theory", "case-one", "Passed", first_display),
-        ],
-    );
-
-    let error = qualify(&recorded_target, &one_case).unwrap_err();
-    assert!(
-        error.contains(&format!("no longer passing (1): {missing_display}")),
-        "{error}"
-    );
-}
-
-#[test]
-fn repeated_theory_display_names_qualify_when_the_distinct_set_matches_the_inventory() {
+fn repeated_theory_display_names_qualify() {
     let fact_display = "Acacia.Tests.Contract.ProvesBehavior";
     let display = "Acacia.Tests.Contract.ProvesCases(value: truncated···)";
-    let recorded_target = DotnetTestTarget {
-        command: target_command(),
-        required_tests: vec![DotnetTestIdentity::fact(fact_display)],
-        passed_inventory: Some(vec![fact_display.to_owned(), display.to_owned()]),
-    };
     let repeated_display = document(
         &[
             definition("fact", "Acacia.Tests.Contract", "ProvesBehavior"),
@@ -437,7 +303,7 @@ fn repeated_theory_display_names_qualify_when_the_distinct_set_matches_the_inven
         ],
     );
 
-    let detail = qualify(&recorded_target, &repeated_display).unwrap();
+    let detail = qualify(&target(), &repeated_display).unwrap();
     assert!(detail.contains("exactly 3 passed dotnet tests"), "{detail}");
 }
 

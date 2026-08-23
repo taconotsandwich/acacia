@@ -37,18 +37,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
                 "acacia-gpu",
-                CargoTestTarget::IntegrationTest("gpu_phase_gate"),
-                vec![
-                    "gpu_device_new_returns_result_without_panicking",
-                    "headless_buffer_write_and_readback_roundtrip",
-                    "mapped_staging_buffer_reads_without_a_second_copy",
-                    "mapped_staging_buffer_uses_the_latest_submission_when_unspecified",
-                    "stale_handle_returns_invalid_handle_error",
-                    "texture_pool_reuses_released_textures",
-                    "offscreen_clear_roundtrips_through_acacia_commands",
-                    "texture_recreate_and_adapter_snapshot_use_backend_neutral_data",
-                ]
-            ),
+                CargoTestTarget::IntegrationTest("gpu_phase_gate")),
             300,
         ),
         required_gpu_step(
@@ -65,14 +54,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
                 "acacia-gpu",
-                CargoTestTarget::IntegrationTest("gpu_stress"),
-                vec![
-                    "buffer_store_churn_never_revalidates_stale_handles",
-                    "texture_pool_thrash_reuses_one_allocation_set",
-                    "buffer_pool_thrash_and_eviction_keep_live_handles_valid",
-                    "ordered_packet_burst_keeps_explicit_submission_order",
-                ]
-            ),
+                CargoTestTarget::IntegrationTest("gpu_stress")),
             600,
         ),
         required_gpu_step(
@@ -89,20 +71,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(Some("allocator::tests::"), false, false),
             LibtestSuite::new(
                 "acacia-render",
-                CargoTestTarget::Lib,
-                vec![
-                    "allocator::tests::viewport_relative_allocation",
-                    "allocator::tests::half_scale_allocation",
-                    "allocator::tests::fixed_size_allocation",
-                    "allocator::tests::camera_resources_allocate_msaa_attachments_and_single_sampled_resolves",
-                    "allocator::tests::post_resources_stay_single_sampled_when_graph_uses_msaa",
-                    "allocator::tests::buffer_allocation",
-                    "allocator::tests::buffer_allocation_reuses_buffer_pool",
-                    "allocator::tests::imported_passthrough",
-                    "allocator::tests::release_returns_to_pool",
-                    "allocator::tests::usage_flag_accumulation",
-                ]
-            )
+                CargoTestTarget::Lib)
             ,
             600,
         ),
@@ -120,16 +89,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(Some("execute::tests::"), false, false),
             LibtestSuite::new(
                 "acacia-render",
-                CargoTestTarget::Lib,
-                vec![
-                    "execute::tests::minimal_clear_pass_executes",
-                    "execute::tests::compute_pass_executes",
-                    "execute::tests::msaa_color_pass_resolves_for_later_single_sample_pass",
-                    "execute::tests::two_pass_chain_executes_in_order",
-                    "execute::tests::overdraw_uses_load_not_clear",
-                    "execute::tests::orphan_pass_callback_never_invoked",
-                ]
-            ),
+                CargoTestTarget::Lib),
             600,
         ),
         required_gpu_step(
@@ -146,17 +106,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
                 "acacia-render",
-                CargoTestTarget::IntegrationTest("render_graph_phase_gate"),
-                vec![
-                    "gpu_minimal_clear_pass",
-                    "gpu_two_pass_pipeline",
-                    "gpu_pixel_readback_proves_clear",
-                    "gpu_orphan_pass_callback_dropped_not_invoked",
-                    "missing_mesh_no_crash",
-                    "invalid_shader_no_crash",
-                    "zero_index_mesh_skip",
-                ]
-            )
+                CargoTestTarget::IntegrationTest("render_graph_phase_gate"))
             ,
             600,
         ),
@@ -174,15 +124,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(Some("gpu::buffers::tests::"), false, false),
             LibtestSuite::new(
                 "acacia-vfx",
-                CargoTestTarget::Lib,
-                vec![
-                    "gpu::buffers::tests::pool_reuse_returns_same_handle_no_realloc",
-                    "gpu::buffers::tests::pool_distinct_keys_do_not_alias",
-                    "gpu::buffers::tests::pool_cool_reclaim_after_idle_frames",
-                    "gpu::buffers::tests::buffer_set_byte_size_matches_components",
-                    "gpu::buffers::tests::ping_pong_swaps_read_write",
-                ]
-            )
+                CargoTestTarget::Lib)
             ,
             600,
         ),
@@ -202,12 +144,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(Some("mesh_output::tests::gpu_"), false, false),
             LibtestSuite::new(
                 "acacia-cloth",
-                CargoTestTarget::Lib,
-                vec![
-                    "mesh_output::tests::gpu_upload_creates_vertex_buffer_and_clears_dirty",
-                    "mesh_output::tests::gpu_store_cleanup_destroys_stale_buffer",
-                ]
-            ),
+                CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -224,12 +161,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(Some("variant_cache::tests::"), false, false),
             LibtestSuite::new(
                 "acacia-shader",
-                CargoTestTarget::Lib,
-                vec![
-                    "variant_cache::tests::cache_reuses_baked_module_and_clear_releases_it",
-                    "variant_cache::tests::different_baked_variants_create_different_modules",
-                ]
-            )
+                CargoTestTarget::Lib)
             ,
             300,
         ),
@@ -247,12 +179,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(Some("gpu_frame::tests::"), false, false),
             LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::Lib,
-                vec![
-                    "gpu_frame::tests::shared_view_layout_clone_preserves_pipeline_identity",
-                    "gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads",
-                ]
-            )
+                CargoTestTarget::Lib)
             ,
             300,
         ),
@@ -278,11 +205,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-gpu-test-support",
-                CargoTestTarget::IntegrationTest("downlevel_storage_buffers"),
-                vec![
-                    "four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five",
-                ]
-            ),
+                CargoTestTarget::IntegrationTest("downlevel_storage_buffers")),
             600,
         ),
     ]
@@ -310,9 +233,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-gpu",
-                CargoTestTarget::IntegrationTest("ordered_backend_recording"),
-                vec!["linked_backend_preserves_concurrently_recorded_packet_order"]
-            ),
+                CargoTestTarget::IntegrationTest("ordered_backend_recording")),
             300,
         ),
         required_gpu_step(
@@ -330,48 +251,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
                 "acacia-gpu",
-                CargoTestTarget::Lib,
-                vec![
-                    "bind_group_store::tests::create_bind_group_with_buffer",
-                    "bind_group_store::tests::invalid_buffer_handle_returns_error",
-                    "buffer_pool::tests::acquire_creates_buffer",
-                    "buffer_pool::tests::different_sizes_separate_pools",
-                    "buffer_pool::tests::different_usages_separate_pools",
-                    "buffer_pool::tests::eviction_destroys_stale",
-                    "buffer_pool::tests::in_use_not_evicted",
-                    "buffer_pool::tests::release_returns_to_pool",
-                    "buffer_pool::tests::reuse_released_buffer",
-                    "buffer_store::tests::create_buffer",
-                    "buffer_store::tests::create_init_and_write",
-                    "buffer_store::tests::destroy_and_stale_handle",
-                    "compute_buffer::tests::dirty_gpu_upload_handles_unaligned_size",
-                    "compute_buffer::tests::sync_gpu_to_cpu_handles_unaligned_size",
-                    "compute_buffer::tests::sync_gpu_to_cpu_preserves_dirty_cpu_data",
-                    "compute_buffer::tests::sync_gpu_to_cpu_without_gpu_buffer_is_noop",
-                    "compute_shader::tests::load_package_rejects_corrupted_backend_artifact",
-                    "plugin::tests::compute_plugin_installs_compute_and_readback_resources",
-                    "plugin::tests::evict_system_runs_without_panic",
-                    "plugin::tests::plugin_inserts_only_rendering_resources",
-                    "plugin::tests::plugin_preserves_an_injected_device_and_stores",
-                    "plugin::tests::try_build_reports_failure_or_inserts_resources",
-                    "render_texture::tests::create_with_gpu_allocates_and_destroy_releases_texture",
-                    "render_texture::tests::multisampled_render_texture_omits_the_copy_usages",
-                    "runtime_texture::tests::cpu_destroy_rejects_gpu_backed_texture",
-                    "sampler_cache::tests::different_desc_different_handle",
-                    "sampler_cache::tests::sampler_dedup",
-                    "texture_pool::tests::acquire_creates_texture",
-                    "texture_pool::tests::different_formats_separate_pools",
-                    "texture_pool::tests::different_usage_flags_separate_pools",
-                    "texture_pool::tests::eviction_destroys_stale",
-                    "texture_pool::tests::in_use_not_evicted",
-                    "texture_pool::tests::release_returns_to_pool",
-                    "texture_pool::tests::reuse_released_texture",
-                    "texture_store::tests::create_texture_and_view",
-                    "texture_store::tests::destroy_texture_stale_handle",
-                    "texture_store::tests::release_keeps_external_texture_clones_alive",
-                    "texture_store::tests::write_mip_rejects_out_of_range_level",
-                ]
-            )
+                CargoTestTarget::Lib)
             ,
             600,
         ),
@@ -398,11 +278,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-animation3d",
-                CargoTestTarget::Lib,
-                vec![
-                    "systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer",
-                ]
-            ),
+                CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -419,13 +295,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSelection::new(Some("lit_plugin::tests::prepare_lights_"), false, false),
             LibtestSuite::new(
                 "acacia-material",
-                CargoTestTarget::Lib,
-                vec![
-                    "lit_plugin::tests::prepare_lights_concentrates_spot_power_as_cone_narrows",
-                    "lit_plugin::tests::prepare_lights_preserves_directional_illuminance",
-                    "lit_plugin::tests::prepare_lights_uploads_point_lumens_as_candela",
-                ]
-            ),
+                CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -447,11 +317,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-material",
-                CargoTestTarget::Lib,
-                vec![
-                    "systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks",
-                ]
-            ),
+                CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -473,9 +339,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-material",
-                CargoTestTarget::Lib,
-                vec![UNLIT_VERTEX_OVERRIDE_PROBE]
-            ),
+                CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -498,9 +362,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-light2d",
-                CargoTestTarget::IntegrationTest("plugin"),
-                vec!["light2d_plugin_bootstraps_gpu_resources_when_device_present"]
-            ),
+                CargoTestTarget::IntegrationTest("plugin")),
             300,
         ),
         required_gpu_step(
@@ -525,12 +387,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-editor-shell",
-                CargoTestTarget::Bin("acacia-editor-shell"),
-                vec![
-                    "app::background_work::model_thumbnails::tests::gpu_tests::framed_fragment_instance_thumbnail_renders_non_blank",
-                    "app::background_work::model_thumbnails::tests::gpu_tests::framed_model_thumbnail_renders_non_blank",
-                ]
-            )
+                CargoTestTarget::Bin("acacia-editor-shell"))
             .unix_only(),
             // 476s observed on the software adapter while sharing the host
             // with the rest of the tier; leave headroom for scheduling jitter.
@@ -558,11 +415,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-scripting-ffi",
-                CargoTestTarget::Lib,
-                vec![
-                    "ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer",
-                ]
-            ),
+                CargoTestTarget::Lib),
             300,
         ),
     ]

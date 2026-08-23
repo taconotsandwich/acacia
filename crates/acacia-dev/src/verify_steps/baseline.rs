@@ -142,11 +142,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ),
             vec![LibtestSuite::new(
                 "acacia-import",
-                CargoTestTarget::Lib,
-                vec![
-                    "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
-                ]
-            )],
+                CargoTestTarget::Lib)],
         )
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
@@ -166,15 +162,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             LibtestSelection::new(Some("managed::tests::"), false, false),
             vec![LibtestSuite::new(
                 "acacia-engine-packages",
-                CargoTestTarget::Lib,
-                vec![
-                    "managed::tests::accepts_managed_pe_with_exact_editor_engine_identity",
-                    "managed::tests::rejects_marker_text_disguised_as_a_dll",
-                    "managed::tests::rejects_managed_engine_without_reload_bridge",
-                    "managed::tests::rejects_reload_bridge_from_another_assembly",
-                    "managed::tests::path_validator_fails_closed_for_missing_and_truncated_files",
-                ]
-            )],
+                CargoTestTarget::Lib)],
         )
         // Concurrent steps share one target directory and serialize on
         // cargo's artifact-directory lock; the budget covers the wait, the
@@ -200,18 +188,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ),
             vec![LibtestSuite::new(
                 "acacia-runtime",
-                CargoTestTarget::Lib,
-                vec![
-                    "pending_script_diagnostics::tests::boot_and_frame_passes_report_one_unroutable_script_once",
-                    "pending_script_diagnostics::tests::boot_warns_once_and_skips_an_unroutable_authored_script",
-                    "pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again",
-                    "pending_script_diagnostics::tests::quarantined_pending_script_fields_survive_for_retry",
-                    "pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_warning_over_three_frames",
-                    "pending_script_diagnostics::tests::unrelated_warning_does_not_match_the_pending_script_diagnostic_contract",
-                    "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
-                    "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
-                ]
-            )],
+                CargoTestTarget::Lib)],
         )
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
@@ -232,22 +209,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
-                CargoTestTarget::Bin("acacia-editor-shell"),
-                vec![
-                    "tests::help_text_is_stable",
-                    "app::screenshot_harness::callback::headless_slint_callbacks_drive_exact_product_state_transitions",
-                    "app::tests::floating_wiring::every_panel_action_is_installed_through_the_shared_action_surface",
-                    "app::tests::inspector_wiring::equal_value_selection_swap_keeps_edits_on_the_captured_identity",
-                    "app::tests::inspector_wiring::inspector_authoring_matches_the_shared_world_driver_contract",
-                    "app::tests::inspector_wiring::missing_inspector_target_fails_without_mutating_the_live_selection",
-                    "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
-                    "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
-                ]
-            )
-            .with_expected_ignored(vec![
-                "app::screenshot_harness::build::render_build_panel_screenshot",
-                "app::screenshot_harness::editor::render_editor_screenshot",
-            ])
+                CargoTestTarget::Bin("acacia-editor-shell"))
+
             .unix_only(),
             ],
         )
@@ -271,9 +234,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false).with_package_wide(true),
             vec![LibtestSuite::new(
                 "acacia-editor-mcp",
-                CargoTestTarget::Bin("acacia-editor-mcp"),
-                vec!["tests::initialize_echoes_protocol_version_and_advertises_tools"]
-            )
+                CargoTestTarget::Bin("acacia-editor-mcp"))
             ],
         )
         .requiring_host(HostPlatform::UnixDesktop)
@@ -411,9 +372,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             "tilemap visible range tests",
             vec!["test", "-p", "acacia-tilemap", "--lib", "visible_range"],
             LibtestSelection::new(Some("visible_range"), false, false),
-            tilemap_filtered_lib_suite(vec![
-                "visible_range::tests::iso_visible_range_brute_force_covers_intersecting_cells",
-            ]),
+            tilemap_filtered_lib_suite(),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -421,9 +380,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             "tilemap frame prep tests",
             vec!["test", "-p", "acacia-tilemap", "--lib", "frame_prep"],
             LibtestSelection::new(Some("frame_prep"), false, false),
-            tilemap_filtered_lib_suite(vec![
-                "frame_prep::tests::empty_tilemap_yields_no_collected_draw",
-            ]),
+            tilemap_filtered_lib_suite(),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -441,9 +398,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 false,
                 false,
             ),
-            tilemap_filtered_lib_suite(vec![
-                "tilemap::tests::isometric_cell_from_local_picks_the_containing_diamond",
-            ]),
+            tilemap_filtered_lib_suite(),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -461,9 +416,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("end_to_end"),
-                vec!["tilemap_plugins_drive_a_visible_tilemap_through_one_frame"]
-            )
+                CargoTestTarget::IntegrationTest("end_to_end"))
             ],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -482,9 +435,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("collision_integration"),
-                vec!["mixed_pattern_covers_every_solid_tile_and_misses_every_empty"]
-            )
+                CargoTestTarget::IntegrationTest("collision_integration"))
             ],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -503,14 +454,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("collision_invalidation"),
-                vec![
-                    "custom_polygons_remain_one_child_per_tile_across_chunks",
-                    "edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only",
-                    "full_dependencies_and_bulk_data_replace_all_children",
-                    "one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry",
-                ]
-            )],
+                CargoTestTarget::IntegrationTest("collision_invalidation"))],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -528,9 +472,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("shader_parse"),
-                vec!["registry_covers_the_tilemap_shader"]
-            )
+                CargoTestTarget::IntegrationTest("shader_parse"))
             ],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -544,11 +486,7 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             "physics 3D API tests",
             vec!["test", "-p", "acacia-physics3d"],
             LibtestSelection::new(None, false, false).with_package_wide(true),
-            library_and_docs_suites(
-                "acacia-physics3d",
-                "acacia_physics3d",
-                vec!["components::character::tests::character_shape_variants"],
-            ),
+            library_and_docs_suites("acacia-physics3d", "acacia_physics3d"),
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -567,9 +505,7 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-physics3d",
-                CargoTestTarget::IntegrationTest("ffi"),
-                vec!["character::character_move_dead_entity_returns_entity_dead"]
-            )
+                CargoTestTarget::IntegrationTest("ffi"))
             ],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -578,11 +514,7 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             "physics 2D API tests",
             vec!["test", "-p", "acacia-physics2d"],
             LibtestSelection::new(None, false, false).with_package_wide(true),
-            library_and_docs_suites(
-                "acacia-physics2d",
-                "acacia_physics2d",
-                vec!["components::character::tests::character_shape_variants"],
-            ),
+            library_and_docs_suites("acacia-physics2d", "acacia_physics2d"),
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -601,9 +533,7 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-physics2d",
-                CargoTestTarget::IntegrationTest("ffi"),
-                vec!["physics::collider_props_2d_round_trip"]
-            )
+                CargoTestTarget::IntegrationTest("ffi"))
             ],
         )
         .with_timeout(Duration::from_secs(240)),

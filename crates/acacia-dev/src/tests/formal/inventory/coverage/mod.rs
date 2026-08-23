@@ -50,7 +50,7 @@ fn subjects_for_suite(
     let target = LibtestTarget {
         packages: vec!["fixture"],
         selection: LibtestSelection::new(None, false, false),
-        required_suites: vec![LibtestSuite::new("fixture", suite_target, Vec::new())],
+        required_suites: vec![LibtestSuite::new("fixture", suite_target)],
     };
     let step = Step::command(
         "fixture.coverage",
@@ -84,7 +84,7 @@ fn unit_library_coverage_cannot_satisfy_doctest_coverage() {
 #[test]
 fn doctest_coverage_rejects_a_library_with_doctests_disabled() {
     let targets = fixture_inventory(false);
-    let suite = LibtestSuite::new("fixture", CargoTestTarget::DocTests("fixture"), Vec::new());
+    let suite = LibtestSuite::new("fixture", CargoTestTarget::DocTests("fixture"));
     let error = exact_suite_target(&suite, &targets).unwrap_err();
     assert!(error.contains("doctests disabled"), "{error}");
 }
@@ -102,11 +102,7 @@ fn libtest_coverage_cannot_relabel_a_custom_harness() {
             },
         )]),
     };
-    let suite = LibtestSuite::new(
-        "fixture",
-        CargoTestTarget::IntegrationTest("fixture"),
-        Vec::new(),
-    );
+    let suite = LibtestSuite::new("fixture", CargoTestTarget::IntegrationTest("fixture"));
     let error = exact_suite_target(&suite, &targets).unwrap_err();
     assert!(error.contains("0 Cargo targets"), "{error}");
 }

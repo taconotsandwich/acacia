@@ -14,8 +14,6 @@ mod child_stdio;
 mod file_walk;
 #[path = "ledger.rs"]
 mod ledger;
-#[path = "required_tests.rs"]
-mod required_tests;
 #[path = "test_inventory.rs"]
 mod test_inventory;
 

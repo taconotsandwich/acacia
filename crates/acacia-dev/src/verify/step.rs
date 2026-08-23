@@ -386,7 +386,6 @@ impl Step {
         let log_paths = config
             .log_dir
             .map(|log_dir| step_log_paths(log_dir, config.index, self.id.as_str()));
-        let review_path = review::prepare(self, config)?;
         let mut command = Command::new(self.program);
         command.current_dir(root);
         command.args(self.args.iter().map(OsStr::new));
@@ -477,7 +476,6 @@ impl Step {
             process_failure.as_deref(),
             log_files.as_mut(),
             &required_before,
-            review_path.as_deref(),
         );
         Ok(self.report(
             started.elapsed(),

@@ -9,7 +9,7 @@ fn integration_and_doctest_policies_bind_the_sole_command_package() {
     ] {
         let policy = single_libtest_policy(
             LibtestSelection::new(None, false, false),
-            LibtestSuite::new("alpha-package", target, vec!["alpha::sentinel"]),
+            LibtestSuite::new("alpha-package", target),
         );
         let mut args = vec!["test", "-p", "alpha-package"];
         args.extend(target_args.iter().copied());
@@ -24,9 +24,7 @@ fn integration_and_doctest_policies_bind_the_sole_command_package() {
         LibtestSelection::new(None, false, false).with_package_wide(true),
         LibtestSuite::new(
             "bin-only-package",
-            CargoTestTarget::Bin("bin-only-package"),
-            vec!["tests::sentinel"]
-        ),
+            CargoTestTarget::Bin("bin-only-package")),
     );
     assert!(
         package_wide
@@ -53,22 +51,19 @@ fn integration_and_doctest_policies_bind_the_sole_command_package() {
 
 #[test]
 fn harness_option_values_cannot_impersonate_test_filters() {
-    for (filter, sentinel, harness_args, expected_error) in [
+    for (filter, harness_args, expected_error) in [
         (
             "evidence.log",
-            "alpha::evidence.log",
             vec!["--logfile", "evidence.log"],
             "unmodeled harness output mode",
         ),
         (
             "42",
-            "alpha::case_42",
             vec!["--shuffle-seed", "42"],
             "does not exactly match policy",
         ),
         (
             "unstable-options",
-            "alpha::unstable-options",
             vec!["-Z", "unstable-options"],
             "unmodeled harness output mode",
         ),
@@ -77,9 +72,7 @@ fn harness_option_values_cannot_impersonate_test_filters() {
             LibtestSelection::new(Some(filter), false, false),
             LibtestSuite::new(
                 "alpha-package",
-                CargoTestTarget::Lib,
-                vec![sentinel]
-            ),
+                CargoTestTarget::Lib),
         );
         let mut args = vec!["test", "-p", "alpha-package", "--lib", "--"];
         args.extend(harness_args);
@@ -96,9 +89,7 @@ fn libtest_evidence_rejects_external_lockfile_overrides() {
         LibtestSelection::new(None, false, false),
         LibtestSuite::new(
             "alpha-package",
-            CargoTestTarget::Lib,
-            vec!["alpha::sentinel"]
-        ),
+            CargoTestTarget::Lib),
     );
     for args in [
         vec![

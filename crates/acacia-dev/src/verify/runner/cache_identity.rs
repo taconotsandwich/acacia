@@ -27,14 +27,6 @@ pub(super) fn source_stability_error(root: &Path, expected: &str) -> Option<Stri
     }
 }
 
-/// Whether a step's failure reason is the tree moving under it rather than
-/// anything the step itself measured. Recording copies a step's measurement
-/// into the tree, so a measurement taken while the tree was in flux is the one
-/// thing the recorder must not keep.
-pub(super) fn is_source_stability_failure(reason: &str) -> bool {
-    reason == SOURCES_MOVED || reason.starts_with(SOURCES_UNCHECKABLE)
-}
-
 pub(super) fn cache_input_stability_error(
     root: &Path,
     step: &Step,

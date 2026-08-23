@@ -1,92 +1,92 @@
-step_id	name	package	selection	args	target	required	ignored	timeout	fixture	capability
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	doc:acacia	-	-	600	none	none
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	lib	-	-	600	none	none
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	test:core_vertical	core_node_registry_contains_initial_authoring_components	-	600	none	none
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	test:physics_2d_3d_parallel	physics_2d_and_3d_step_independently_in_one_app	-	600	none	none
-breadth.e11.acacia-app	E11 acacia-app breadth tests	acacia-app	wide	test|-p|acacia-app	doc:acacia_app	-	-	600	none	none
-breadth.e11.acacia-app	E11 acacia-app breadth tests	acacia-app	wide	test|-p|acacia-app	lib	app::tests::add_event_registers_event	-	600	none	none
-breadth.e11.acacia-console	E11 acacia-console breadth tests	acacia-console	wide	test|-p|acacia-console	doc:acacia_console	-	-	600	none	none
-breadth.e11.acacia-console	E11 acacia-console breadth tests	acacia-console	wide	test|-p|acacia-console	lib	builtin::tests::clear_command_returns_marker	-	600	none	none
-breadth.e11.acacia-dylib	E11 acacia-dylib breadth tests	acacia-dylib	wide	test|-p|acacia-dylib|--features|loader	doc:acacia_dylib	-	crates/acacia-dylib/src/lib.rs - export_lib (line 48)	600	none	none
-breadth.e11.acacia-dylib	E11 acacia-dylib breadth tests	acacia-dylib	wide	test|-p|acacia-dylib|--features|loader	lib	error::tests::load_failed_display_surfaces_os_level_detail	-	600	none	none
-breadth.e11.acacia-dylib	E11 acacia-dylib breadth tests	acacia-dylib	wide	test|-p|acacia-dylib|--features|loader	test:phase_gate	test_abi_mismatch	-	600	none	none
-breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	doc:acacia_http	-	-	600	none	none
-breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	lib	route::tests::catch_all_captures_the_remaining_path	-	600	none	none
-breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	test:ffi	http_abi_marker_is_locked	-	600	none	none
-breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	test:http_server	bind_failure_is_synchronous_and_the_server_can_retry	-	600	none	none
-breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	doc:acacia_input	-	-	600	none	none
-breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	lib	accessibility::tests::auto_repeat_canceled_emits_canceled_and_clears_timer	-	600	none	none
-breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	test:input_phase_gate	double_consume_is_noop	-	600	none	none
-breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	test:provider_conformance_feature	provider_conformance_feature_is_publicly_usable	-	600	none	none
-breadth.e11.acacia-input-core	E11 acacia-input-core breadth tests	acacia-input-core	wide	test|-p|acacia-input-core	doc:acacia_input_core	-	-	600	none	none
-breadth.e11.acacia-input-core	E11 acacia-input-core breadth tests	acacia-input-core	wide	test|-p|acacia-input-core	lib	provider::tests::registry_skips_device_refresh_when_descriptors_are_unchanged	-	600	none	none
-breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	doc:acacia_loader	-	-	600	none	none
-breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	lib	binary_catalog::tests::binary_and_toml_catalog_agree	-	600	none	none
-breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	test:integration	dlc::catalog::dlc_binary_catalog_round_trip	-	600	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	doc:acacia_net	-	crates/acacia-net/src/interest/mod.rs - interest (line 28);crates/acacia-net/src/interest/plugin.rs - interest::plugin (line 21);crates/acacia-net/src/interpolation/plugin.rs - interpolation::plugin (line 5);crates/acacia-net/src/plugins.rs - plugins::AllPlugins (line 36);crates/acacia-net/src/replication/plugin.rs - replication::plugin (line 6);crates/acacia-net/src/rpc/authority.rs - rpc::authority (line 8)	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	lib	authority::baseline::tests::distinct_types_have_distinct_keys	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:authority	auth_reject_closes_connection_before_connected_event	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:core	codec::codec_rejects_oversize_payload_len_header	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:ffi	bridge::authenticated_abi_marker_is_locked	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:integration	composition::authority_clamped_value_replicates_not_raw	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:interpolation	buffer::extrapolation_cap_single_snapshot_freezes	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:managed_play_admission	managed_play_blocks_every_session_start_path	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:prediction	prediction_plugin_installs_resources_and_runs	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:replication	acks::ack_progression_advances_baseline	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:replication_budget	temporary_frame_budget_defers_then_recovers_without_mutation	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:rpc	client_rpc_broadcast_to_all_clients	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:schedule_ordering	all_plugins_builds_with_every_module_enabled	-	1200	none	none
-breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:w45_review	auth_reject_reason_surfaces_on_client_disconnect	-	1200	none	none
-breadth.e11.acacia-net-derive	E11 acacia-net-derive breadth tests	acacia-net-derive	wide	test|-p|acacia-net-derive	doc:acacia_net_derive	-	-	600	none	none
-breadth.e11.acacia-net-derive	E11 acacia-net-derive breadth tests	acacia-net-derive	wide	test|-p|acacia-net-derive	lib	tests::version_attributes_are_rejected	-	600	none	none
-breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	doc:acacia_node	-	-	600	none	none
-breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	lib	binary::tests::binary_header_magic_and_version	-	600	none	none
-breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:dimension_boundary	packed_transformless_2d_dimension_loads_when_2d_is_selected	-	600	none	none
-breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:phase_gate	all_node_uuids_unique	-	600	none	none
-breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:rust_scripting_boundary	native_reference_metadata_remaps_reusable_node_targets	-	600	none	none
-breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:transform_2d_node	conflicting_transforms_on_same_node_rejected	-	600	none	none
-breadth.e11.acacia-profiler	E11 acacia-profiler breadth tests	acacia-profiler	wide	test|-p|acacia-profiler	doc:acacia_profiler	-	-	600	none	none
-breadth.e11.acacia-profiler	E11 acacia-profiler breadth tests	acacia-profiler	wide	test|-p|acacia-profiler	lib	config::tests::profiler_is_opt_in_by_default	-	600	none	none
-breadth.e11.acacia-run	E11 acacia-run breadth tests	acacia-run	wide	test|-p|acacia-run	doc:acacia_run	-	-	600	none	none
-breadth.e11.acacia-run	E11 acacia-run breadth tests	acacia-run	wide	test|-p|acacia-run	lib	run::tests::server_run_accepts_only_host_compatible_desktop_targets	-	600	none	none
-breadth.e11.acacia-runtime	E11 acacia-runtime breadth tests	acacia-runtime	wide	test|-p|acacia-runtime	bin:acacia-runtime	-	-	600	none	dotnet-toolchain
-breadth.e11.acacia-runtime	E11 acacia-runtime breadth tests	acacia-runtime	wide	test|-p|acacia-runtime	doc:acacia_runtime	-	-	600	none	dotnet-toolchain
-breadth.e11.acacia-runtime	E11 acacia-runtime breadth tests	acacia-runtime	wide	test|-p|acacia-runtime	lib	coreclr_host::tests::managed_play_lease_rejects_a_second_session_until_release	-	600	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	doc:acacia_script_cs	-	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	lib	hosting::abi::tests::player_host_rejects_an_editor_managed_build	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:dotnet_hosting	assembly_not_found_error	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:ffi_safety	component_registration_uniqueness	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:nativeaot_hosting	nativeaot_load_nonexistent	nativeaot_build_produces_library;nativeaot_load_and_init;nativeaot_version	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:parity	handle_marshalling_proptest	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:script_lifecycle	already_started_script_skips_on_start	hot_reload_preserves_state_and_applies_new_speed;nativeaot_parity_scenario	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs.nativeaot	E11 acacia-script-cs.nativeaot breadth tests	acacia-script-cs	explicit	test|-p|acacia-script-cs|--features|dotnet|--test|nativeaot_hosting|--|--ignored|--test-threads=1	test:nativeaot_hosting	nativeaot_build_produces_library	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-cs.nativeaot-parity	E11 acacia-script-cs.nativeaot-parity breadth tests	acacia-script-cs	explicit	test|-p|acacia-script-cs|--features|dotnet|--test|script_lifecycle|nativeaot_parity_scenario|--|--ignored|--exact|--test-threads=1	test:script_lifecycle	nativeaot_parity_scenario	-	1800	none	dotnet-toolchain
-breadth.e11.acacia-script-rs	E11 acacia-script-rs breadth tests	acacia-script-rs	wide	test|-p|acacia-script-rs	doc:acacia_script_rs	-	crates/acacia-script-rs/src/ctx/events.rs - ctx::events (line 8);crates/acacia-script-rs/src/lib.rs - (line 38)	600	none	none
-breadth.e11.acacia-script-rs	E11 acacia-script-rs breadth tests	acacia-script-rs	wide	test|-p|acacia-script-rs	lib	abi::tests::abi_revision_is_pinned	-	600	none	none
-breadth.e11.acacia-script-rs	E11 acacia-script-rs breadth tests	acacia-script-rs	wide	test|-p|acacia-script-rs	test:plugin	construct_and_drop_thunks_round_trip	-	600	none	none
-breadth.e11.acacia-script-rs-derive	E11 acacia-script-rs-derive breadth tests	acacia-script-rs-derive	wide	test|-p|acacia-script-rs-derive	doc:acacia_script_rs_derive	-	-	600	none	none
-breadth.e11.acacia-script-rs-derive	E11 acacia-script-rs-derive breadth tests	acacia-script-rs-derive	wide	test|-p|acacia-script-rs-derive	lib	parse::tests::reserved_script_metadata_field_is_rejected	-	600	none	none
-breadth.e11.acacia-scripting-build	E11 acacia-scripting-build breadth tests	acacia-scripting-build	wide	test|-p|acacia-scripting-build	bin:acacia-build	-	-	600	none	none
-breadth.e11.acacia-scripting-build	E11 acacia-scripting-build breadth tests	acacia-scripting-build	wide	test|-p|acacia-scripting-build	doc:acacia_scripting_build	-	-	600	none	none
-breadth.e11.acacia-scripting-build	E11 acacia-scripting-build breadth tests	acacia-scripting-build	wide	test|-p|acacia-scripting-build	lib	manifest::tests::test_deleted_file_is_stale	-	600	none	none
-breadth.e11.acacia-scripting-core	E11 acacia-scripting-core breadth tests	acacia-scripting-core	wide	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	doc:acacia_scripting_core	-	-	1200	none	none
-breadth.e11.acacia-scripting-core	E11 acacia-scripting-core breadth tests	acacia-scripting-core	wide	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	lib	authored_fields::tests::absent_field_is_none_not_error	-	1200	none	none
-breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	doc:acacia_scripting_ffi	-	-	1200	none	none
-breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	lib	conversions::tests::conversion_domains_are_split_by_engine_package	-	1200	none	none
-breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	test:collections_ffi_smoke	bvh_tree_build_insert_query_raycast_round_trip	-	1200	none	none
-breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	test:production_script_invariants	production_ffi_attachment_is_structurally_neutral_and_phase_dispatch_is_batched	-	1200	none	none
-breadth.e11.acacia-ui	E11 acacia-ui breadth tests	acacia-ui	wide	test|-p|acacia-ui	doc:acacia_ui	-	-	600	none	none
-breadth.e11.acacia-ui	E11 acacia-ui breadth tests	acacia-ui	wide	test|-p|acacia-ui	lib	geometry_cache::tests::clear_all	-	600	none	none
-breadth.e11.acacia-ui-controls	E11 acacia-ui-controls breadth tests	acacia-ui-controls	wide	test|-p|acacia-ui-controls	doc:acacia_ui_controls	-	-	600	none	none
-breadth.e11.acacia-ui-controls	E11 acacia-ui-controls breadth tests	acacia-ui-controls	wide	test|-p|acacia-ui-controls	lib	format::tests::canonical_matches_display_formatting	-	600	none	none
-breadth.e11.acacia-ui-core	E11 acacia-ui-core breadth tests	acacia-ui-core	wide	test|-p|acacia-ui-core	doc:acacia_ui_core	-	-	600	none	none
-breadth.e11.acacia-ui-core	E11 acacia-ui-core breadth tests	acacia-ui-core	wide	test|-p|acacia-ui-core	lib	boundary_tests::manifest_has_no_render_window_input_or_gpu_runtime_dependencies	-	600	none	none
-breadth.e11.acacia-ui-layout	E11 acacia-ui-layout breadth tests	acacia-ui-layout	wide	test|-p|acacia-ui-layout	doc:acacia_ui_layout	-	-	600	none	none
-breadth.e11.acacia-ui-layout	E11 acacia-ui-layout breadth tests	acacia-ui-layout	wide	test|-p|acacia-ui-layout	lib	tests::absolute_child_uses_insets_without_consuming_flex_space	-	600	none	none
-breadth.e11.acacia-ui-paint	E11 acacia-ui-paint breadth tests	acacia-ui-paint	wide	test|-p|acacia-ui-paint|--features|shader-authoring	doc:acacia_ui_paint	-	-	600	none	none
-breadth.e11.acacia-ui-paint	E11 acacia-ui-paint breadth tests	acacia-ui-paint	wide	test|-p|acacia-ui-paint|--features|shader-authoring	lib	authored_features::tests::registers_exactly_the_ui_catalog_features	-	600	none	none
-breadth.e11.acacia-ui-paint	E11 acacia-ui-paint breadth tests	acacia-ui-paint	wide	test|-p|acacia-ui-paint|--features|shader-authoring	test:shader_registry	every_registered_variant_validates	-	600	none	none
-breadth.e11.acacia-ui-style	E11 acacia-ui-style breadth tests	acacia-ui-style	wide	test|-p|acacia-ui-style	doc:acacia_ui_style	-	-	600	none	none
-breadth.e11.acacia-ui-style	E11 acacia-ui-style breadth tests	acacia-ui-style	wide	test|-p|acacia-ui-style	lib	cascade::tests::border_image_longhands_flow_into_computed_style	-	600	none	none
-breadth.e11.acacia-ui-text	E11 acacia-ui-text breadth tests	acacia-ui-text	wide	test|-p|acacia-ui-text	doc:acacia_ui_text	-	-	600	none	none
-breadth.e11.acacia-ui-text	E11 acacia-ui-text breadth tests	acacia-ui-text	wide	test|-p|acacia-ui-text	lib	atlas::tests::atlas_caches_repeated_lookups	-	600	none	none
+step_id	name	package	selection	args	target	timeout	fixture	capability
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	doc:acacia	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	lib	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	test:core_vertical	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	test:physics_2d_3d_parallel	600	none	none
+breadth.e11.acacia-app	E11 acacia-app breadth tests	acacia-app	wide	test|-p|acacia-app	doc:acacia_app	600	none	none
+breadth.e11.acacia-app	E11 acacia-app breadth tests	acacia-app	wide	test|-p|acacia-app	lib	600	none	none
+breadth.e11.acacia-console	E11 acacia-console breadth tests	acacia-console	wide	test|-p|acacia-console	doc:acacia_console	600	none	none
+breadth.e11.acacia-console	E11 acacia-console breadth tests	acacia-console	wide	test|-p|acacia-console	lib	600	none	none
+breadth.e11.acacia-dylib	E11 acacia-dylib breadth tests	acacia-dylib	wide	test|-p|acacia-dylib|--features|loader	doc:acacia_dylib	600	none	none
+breadth.e11.acacia-dylib	E11 acacia-dylib breadth tests	acacia-dylib	wide	test|-p|acacia-dylib|--features|loader	lib	600	none	none
+breadth.e11.acacia-dylib	E11 acacia-dylib breadth tests	acacia-dylib	wide	test|-p|acacia-dylib|--features|loader	test:phase_gate	600	none	none
+breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	doc:acacia_http	600	none	none
+breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	lib	600	none	none
+breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	test:ffi	600	none	none
+breadth.e11.acacia-http	E11 acacia-http breadth tests	acacia-http	wide	test|-p|acacia-http|--features|ffi	test:http_server	600	none	none
+breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	doc:acacia_input	600	none	none
+breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	lib	600	none	none
+breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	test:input_phase_gate	600	none	none
+breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	test:provider_conformance_feature	600	none	none
+breadth.e11.acacia-input-core	E11 acacia-input-core breadth tests	acacia-input-core	wide	test|-p|acacia-input-core	doc:acacia_input_core	600	none	none
+breadth.e11.acacia-input-core	E11 acacia-input-core breadth tests	acacia-input-core	wide	test|-p|acacia-input-core	lib	600	none	none
+breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	doc:acacia_loader	600	none	none
+breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	lib	600	none	none
+breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	test:integration	600	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	doc:acacia_net	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	lib	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:authority	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:core	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:ffi	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:integration	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:interpolation	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:managed_play_admission	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:prediction	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:replication	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:replication_budget	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:rpc	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:schedule_ordering	1200	none	none
+breadth.e11.acacia-net	E11 acacia-net breadth tests	acacia-net	wide	test|-p|acacia-net|--features|ffi	test:w45_review	1200	none	none
+breadth.e11.acacia-net-derive	E11 acacia-net-derive breadth tests	acacia-net-derive	wide	test|-p|acacia-net-derive	doc:acacia_net_derive	600	none	none
+breadth.e11.acacia-net-derive	E11 acacia-net-derive breadth tests	acacia-net-derive	wide	test|-p|acacia-net-derive	lib	600	none	none
+breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	doc:acacia_node	600	none	none
+breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	lib	600	none	none
+breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:dimension_boundary	600	none	none
+breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:phase_gate	600	none	none
+breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:rust_scripting_boundary	600	none	none
+breadth.e11.acacia-node	E11 acacia-node breadth tests	acacia-node	wide	test|-p|acacia-node|--features|authoring	test:transform_2d_node	600	none	none
+breadth.e11.acacia-profiler	E11 acacia-profiler breadth tests	acacia-profiler	wide	test|-p|acacia-profiler	doc:acacia_profiler	600	none	none
+breadth.e11.acacia-profiler	E11 acacia-profiler breadth tests	acacia-profiler	wide	test|-p|acacia-profiler	lib	600	none	none
+breadth.e11.acacia-run	E11 acacia-run breadth tests	acacia-run	wide	test|-p|acacia-run	doc:acacia_run	600	none	none
+breadth.e11.acacia-run	E11 acacia-run breadth tests	acacia-run	wide	test|-p|acacia-run	lib	600	none	none
+breadth.e11.acacia-runtime	E11 acacia-runtime breadth tests	acacia-runtime	wide	test|-p|acacia-runtime	bin:acacia-runtime	600	none	dotnet-toolchain
+breadth.e11.acacia-runtime	E11 acacia-runtime breadth tests	acacia-runtime	wide	test|-p|acacia-runtime	doc:acacia_runtime	600	none	dotnet-toolchain
+breadth.e11.acacia-runtime	E11 acacia-runtime breadth tests	acacia-runtime	wide	test|-p|acacia-runtime	lib	600	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	doc:acacia_script_cs	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	lib	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:dotnet_hosting	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:ffi_safety	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:nativeaot_hosting	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:parity	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs	E11 acacia-script-cs breadth tests	acacia-script-cs	wide	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	test:script_lifecycle	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs.nativeaot	E11 acacia-script-cs.nativeaot breadth tests	acacia-script-cs	explicit	test|-p|acacia-script-cs|--features|dotnet|--test|nativeaot_hosting|--|--ignored|--test-threads=1	test:nativeaot_hosting	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-cs.nativeaot-parity	E11 acacia-script-cs.nativeaot-parity breadth tests	acacia-script-cs	explicit	test|-p|acacia-script-cs|--features|dotnet|--test|script_lifecycle|nativeaot_parity_scenario|--|--ignored|--exact|--test-threads=1	test:script_lifecycle	1800	none	dotnet-toolchain
+breadth.e11.acacia-script-rs	E11 acacia-script-rs breadth tests	acacia-script-rs	wide	test|-p|acacia-script-rs	doc:acacia_script_rs	600	none	none
+breadth.e11.acacia-script-rs	E11 acacia-script-rs breadth tests	acacia-script-rs	wide	test|-p|acacia-script-rs	lib	600	none	none
+breadth.e11.acacia-script-rs	E11 acacia-script-rs breadth tests	acacia-script-rs	wide	test|-p|acacia-script-rs	test:plugin	600	none	none
+breadth.e11.acacia-script-rs-derive	E11 acacia-script-rs-derive breadth tests	acacia-script-rs-derive	wide	test|-p|acacia-script-rs-derive	doc:acacia_script_rs_derive	600	none	none
+breadth.e11.acacia-script-rs-derive	E11 acacia-script-rs-derive breadth tests	acacia-script-rs-derive	wide	test|-p|acacia-script-rs-derive	lib	600	none	none
+breadth.e11.acacia-scripting-build	E11 acacia-scripting-build breadth tests	acacia-scripting-build	wide	test|-p|acacia-scripting-build	bin:acacia-build	600	none	none
+breadth.e11.acacia-scripting-build	E11 acacia-scripting-build breadth tests	acacia-scripting-build	wide	test|-p|acacia-scripting-build	doc:acacia_scripting_build	600	none	none
+breadth.e11.acacia-scripting-build	E11 acacia-scripting-build breadth tests	acacia-scripting-build	wide	test|-p|acacia-scripting-build	lib	600	none	none
+breadth.e11.acacia-scripting-core	E11 acacia-scripting-core breadth tests	acacia-scripting-core	wide	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	doc:acacia_scripting_core	1200	none	none
+breadth.e11.acacia-scripting-core	E11 acacia-scripting-core breadth tests	acacia-scripting-core	wide	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	lib	1200	none	none
+breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	doc:acacia_scripting_ffi	1200	none	none
+breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	lib	1200	none	none
+breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	test:collections_ffi_smoke	1200	none	none
+breadth.e11.acacia-scripting-ffi	E11 acacia-scripting-ffi breadth tests	acacia-scripting-ffi	wide	test|-p|acacia-scripting-ffi|--features|acacia-collections	test:production_script_invariants	1200	none	none
+breadth.e11.acacia-ui	E11 acacia-ui breadth tests	acacia-ui	wide	test|-p|acacia-ui	doc:acacia_ui	600	none	none
+breadth.e11.acacia-ui	E11 acacia-ui breadth tests	acacia-ui	wide	test|-p|acacia-ui	lib	600	none	none
+breadth.e11.acacia-ui-controls	E11 acacia-ui-controls breadth tests	acacia-ui-controls	wide	test|-p|acacia-ui-controls	doc:acacia_ui_controls	600	none	none
+breadth.e11.acacia-ui-controls	E11 acacia-ui-controls breadth tests	acacia-ui-controls	wide	test|-p|acacia-ui-controls	lib	600	none	none
+breadth.e11.acacia-ui-core	E11 acacia-ui-core breadth tests	acacia-ui-core	wide	test|-p|acacia-ui-core	doc:acacia_ui_core	600	none	none
+breadth.e11.acacia-ui-core	E11 acacia-ui-core breadth tests	acacia-ui-core	wide	test|-p|acacia-ui-core	lib	600	none	none
+breadth.e11.acacia-ui-layout	E11 acacia-ui-layout breadth tests	acacia-ui-layout	wide	test|-p|acacia-ui-layout	doc:acacia_ui_layout	600	none	none
+breadth.e11.acacia-ui-layout	E11 acacia-ui-layout breadth tests	acacia-ui-layout	wide	test|-p|acacia-ui-layout	lib	600	none	none
+breadth.e11.acacia-ui-paint	E11 acacia-ui-paint breadth tests	acacia-ui-paint	wide	test|-p|acacia-ui-paint|--features|shader-authoring	doc:acacia_ui_paint	600	none	none
+breadth.e11.acacia-ui-paint	E11 acacia-ui-paint breadth tests	acacia-ui-paint	wide	test|-p|acacia-ui-paint|--features|shader-authoring	lib	600	none	none
+breadth.e11.acacia-ui-paint	E11 acacia-ui-paint breadth tests	acacia-ui-paint	wide	test|-p|acacia-ui-paint|--features|shader-authoring	test:shader_registry	600	none	none
+breadth.e11.acacia-ui-style	E11 acacia-ui-style breadth tests	acacia-ui-style	wide	test|-p|acacia-ui-style	doc:acacia_ui_style	600	none	none
+breadth.e11.acacia-ui-style	E11 acacia-ui-style breadth tests	acacia-ui-style	wide	test|-p|acacia-ui-style	lib	600	none	none
+breadth.e11.acacia-ui-text	E11 acacia-ui-text breadth tests	acacia-ui-text	wide	test|-p|acacia-ui-text	doc:acacia_ui_text	600	none	none
+breadth.e11.acacia-ui-text	E11 acacia-ui-text breadth tests	acacia-ui-text	wide	test|-p|acacia-ui-text	lib	600	none	none

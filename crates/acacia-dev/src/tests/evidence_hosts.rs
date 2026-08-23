@@ -1,18 +1,14 @@
 #[test]
-fn host_specific_libtest_outcomes_emit_every_applicable_inventory() {
+fn host_specific_libtest_expectations_emit_applicability() {
     let policy = EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::for_hosts(
             "fixture-package",
             CargoTestTarget::Lib,
             HostExpectations::unix(
-                LibtestOutcome::new(vec!["mac-arm::sentinel"])
-                    .with_passed_inventory(vec!["mac-arm::sentinel"]),
-                LibtestOutcome::new(vec!["linux::sentinel"]).with_passed_inventory(vec![
-                    "linux::first",
-                    "linux::second",
-                    "linux::sentinel",
-                ]),
+                ()
+                    ,
+                (),
             ),
         )],
     );
@@ -29,14 +25,12 @@ fn host_specific_libtest_outcomes_emit_every_applicable_inventory() {
 
     let json = policy.to_json();
     assert_eq!(
-        json["requiredSuites"][0]["expectations"]["aarch64-apple-darwin"]["outcome"]
-            ["expectedExecuted"],
-        1
+        json["requiredSuites"][0]["expectations"]["aarch64-apple-darwin"]["applicable"],
+        true
     );
     assert_eq!(
-        json["requiredSuites"][0]["expectations"]["x86_64-unknown-linux-gnu"]["outcome"]
-            ["expectedExecuted"],
-        3
+        json["requiredSuites"][0]["expectations"]["x86_64-unknown-linux-gnu"]["applicable"],
+        true
     );
     assert_eq!(
         json["requiredSuites"][0]["expectations"]["x86_64-pc-windows-msvc"]["applicable"],
@@ -45,22 +39,20 @@ fn host_specific_libtest_outcomes_emit_every_applicable_inventory() {
 }
 
 #[test]
-fn empty_recorded_inventory_allows_first_recording() {
+fn package_wide_selection_allows_multiple_exact_targets() {
     let policy = EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::Lib,
-                vec!["lib::sentinel"],
+                CargoTestTarget::Lib
             )
-            .with_passed_inventory(Vec::new()),
+            ,
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::IntegrationTest("contract"),
-                vec!["contract::sentinel"],
+                CargoTestTarget::IntegrationTest("contract")
             )
-            .with_passed_inventory(vec!["contract::sentinel"]),
+            ,
         ],
     );
 
@@ -68,51 +60,21 @@ fn empty_recorded_inventory_allows_first_recording() {
         policy
             .configuration_error("cargo", &["test", "-p", "fixture-package"], 0, 0)
             .is_none(),
-        "an empty inventory must not block the execution that records it"
+        "package-wide execution must accept its exact target set"
     );
 }
 
 #[test]
-fn every_applicable_host_outcome_must_have_a_valid_sentinel_ledger() {
-    let policy = EvidencePolicy::libtest(
-        LibtestSelection::new(None, false, false),
-        vec![LibtestSuite::for_hosts(
-            "fixture-package",
-            CargoTestTarget::Lib,
-            HostExpectations::new(
-                LibtestOutcome::new(vec!["mac-arm::sentinel"])
-                    .with_passed_inventory(vec!["mac-arm::sentinel"]),
-                LibtestOutcome::new(Vec::new())
-                    .with_passed_inventory(vec!["linux::passing"]),
-                LibtestOutcome::new(vec!["windows::sentinel"])
-                    .with_passed_inventory(vec!["windows::sentinel"]),
-            ),
-        )],
-    );
-    let error = policy
-        .configuration_error(
-            "cargo",
-            &["test", "-p", "fixture-package", "--lib"],
-            0,
-            0,
-        )
-        .unwrap();
-    assert!(error.contains("x86_64-unknown-linux-gnu"), "{error}");
-    assert!(error.contains("named sentinel"), "{error}");
-
+fn host_expectations_reject_mixed_or_empty_applicability() {
     let mixed = EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
         vec![
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::Lib,
-                vec!["lib::sentinel"]
-            ),
+                CargoTestTarget::Lib),
             LibtestSuite::new(
                 "fixture-package",
-                CargoTestTarget::IntegrationTest("contract"),
-                vec!["contract::sentinel"]
-            )
+                CargoTestTarget::IntegrationTest("contract"))
             .unix_only(),
         ],
     );

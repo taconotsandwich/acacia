@@ -1,7 +1,0 @@
-acacia-passed-inventory-v2
-gpu.render-execute	acacia-render	lib		execute::tests::compute_pass_executes
-gpu.render-execute	acacia-render	lib		execute::tests::minimal_clear_pass_executes
-gpu.render-execute	acacia-render	lib		execute::tests::msaa_color_pass_resolves_for_later_single_sample_pass
-gpu.render-execute	acacia-render	lib		execute::tests::orphan_pass_callback_never_invoked
-gpu.render-execute	acacia-render	lib		execute::tests::overdraw_uses_load_not_clear
-gpu.render-execute	acacia-render	lib		execute::tests::two_pass_chain_executes_in_order

@@ -8,7 +8,6 @@ mod configuration;
 mod dotnet;
 mod dotnet_contract;
 mod error;
-mod inventory;
 mod libtest;
 mod libtest_contract;
 mod step_id;
@@ -29,17 +28,13 @@ pub(crate) use self::configuration::{
     target_selected_by, validate_cargo_test_catalog, CargoInventory, CargoSelectionCommand,
     CargoTargetSelector, CommandSelection, InventoryKind, InventoryPackage, InventoryTarget,
 };
-use self::dotnet::{dotnet_test_configuration_error, qualify_dotnet_test, review_dotnet_test};
-pub(crate) use self::dotnet_contract::{
-    DotnetTestCommand, DotnetTestIdentity, DotnetTestTarget, DotnetTrxArtifact,
-};
+use self::dotnet::{dotnet_test_configuration_error, qualify_dotnet_test};
+pub(crate) use self::dotnet_contract::{DotnetTestCommand, DotnetTestTarget, DotnetTrxArtifact};
 pub(crate) use self::error::EvidenceError;
-use self::inventory::PassedInventoryReview;
-pub(crate) use self::inventory::{parse_dotnet_review, parse_libtest_review};
-use self::libtest::{qualify_libtest, review_libtest};
+use self::libtest::qualify_libtest;
 pub(crate) use self::libtest_contract::{
-    current_host_triple, modeled_hosts, CargoTestTarget, HostExpectations, LibtestOutcome,
-    LibtestSelection, LibtestSuite, LibtestTarget, ModeledHostScope,
+    current_host_triple, CargoTestTarget, HostExpectations, LibtestSelection, LibtestSuite,
+    LibtestTarget, ModeledHostScope,
 };
 pub(crate) use self::step_id::{valid_step_id, StepId};
 use super::capability::RequiredCapabilityKind;
@@ -179,16 +174,8 @@ impl EvidencePolicy {
         })
     }
 
-    pub(crate) fn dotnet_test(
-        command: DotnetTestCommand,
-        required_tests: Vec<DotnetTestIdentity>,
-        passed_inventory: Option<Vec<String>>,
-    ) -> Self {
-        Self::DotnetTestTarget(DotnetTestTarget {
-            command,
-            required_tests,
-            passed_inventory,
-        })
+    pub(crate) fn dotnet_test(command: DotnetTestCommand) -> Self {
+        Self::DotnetTestTarget(DotnetTestTarget { command })
     }
 
     pub(crate) const fn acceptance_artifact(
@@ -563,34 +550,6 @@ impl EvidencePolicy {
                     required_artifacts,
                 })
                 .map(|detail| format!("{} capability: {detail}", required.capability.as_str())),
-        }
-    }
-
-    pub(crate) fn passed_inventory_review(
-        &self,
-        input: CompletedProcessEvidence<'_>,
-    ) -> Result<Option<PassedInventoryReview>, EvidenceError> {
-        match self {
-            Self::LibtestTarget(target) => review_libtest(
-                input.step_id,
-                target,
-                input.process_success,
-                input.stdout,
-                input.stderr,
-            )
-            .map(Some)
-            .map_err(Into::into),
-            Self::DotnetTestTarget(target) => {
-                review_dotnet_test(target, input.process_success, input.artifacts)
-                    .map(Some)
-                    .map_err(Into::into)
-            }
-            Self::RequiredCapability(required) => required.oracle.passed_inventory_review(input),
-            Self::MaintenanceCommand
-            | Self::CompileOnly
-            | Self::AcceptanceArtifact(_)
-            | Self::AcceptanceCatalog(_)
-            | Self::ArtifactInspection(_) => Ok(None),
         }
     }
 }
