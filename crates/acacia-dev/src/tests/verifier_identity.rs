@@ -247,14 +247,12 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/process_helpers.rs",
         "crates/acacia-dev/src/test_artifacts.rs",
         "crates/acacia-dev/src/ui_session.rs",
-        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches.tsv",
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
         "crates/acacia-dev/src/verify/identity/verifier_sources.txt",
         "crates/acacia-dev/src/verify.rs",
         "crates/acacia-dev/src/verify_steps/breadth/policy.tsv",
         "crates/acacia-dev/src/verify_steps.rs",
         "crates/acacia-dev/src/warnings.rs",
-        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/incomplete_targets.tsv",
     ] {
         expected.insert(PathBuf::from(relative));
     }

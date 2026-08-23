@@ -19,9 +19,9 @@ pub(crate) use model::{
     CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
 };
 
-#[path = "target_inventory/coverage_batches.rs"]
-mod coverage_batches;
-pub(crate) use coverage_batches::breadth_batch_assignments;
+#[path = "target_inventory/package_coverage.rs"]
+mod package_coverage;
+pub(crate) use package_coverage::breadth_packages;
 
 #[path = "target_inventory/generated_catalog.rs"]
 mod generated_catalog;
@@ -57,7 +57,7 @@ impl CargoInventory {
             }
             if errors.is_empty() {
                 if let Err(error) =
-                    coverage_batches::validate_coverage_batch_registry(self, &complete_catalog)
+                    package_coverage::validate_package_coverage(self, &complete_catalog)
                 {
                     errors.push(error);
                 }

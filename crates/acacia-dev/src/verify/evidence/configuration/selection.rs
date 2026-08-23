@@ -269,6 +269,6 @@ pub(super) fn args_before_harness<'a>(args: &'a [&str]) -> &'a [&'a str] {
 #[path = "selection/target_inventory.rs"]
 mod target_inventory;
 pub(crate) use target_inventory::{
-    breadth_batch_assignments, enabled_features, target_selected_by, validate_cargo_test_catalog,
+    breadth_packages, enabled_features, target_selected_by, validate_cargo_test_catalog,
     CargoInventory, InventoryKind, InventoryPackage, InventoryTarget,
 };

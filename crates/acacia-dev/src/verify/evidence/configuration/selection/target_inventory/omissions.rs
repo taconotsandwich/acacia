@@ -67,7 +67,11 @@ fn parse_deferred_target_ledger(ledger: &str) -> Result<BTreeMap<String, String>
                 "deferred-target ledger line {line_number} must contain one tab-separated rationale"
             ));
         };
-        if target.is_empty() || rationale.is_empty() || rationale.contains('\t') {
+        if target.is_empty()
+            || rationale.is_empty()
+            || rationale.trim() != rationale
+            || rationale.contains('\t')
+        {
             return Err(format!(
                 "deferred-target ledger line {line_number} must contain one target and one nonempty rationale"
             ));

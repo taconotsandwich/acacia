@@ -23,7 +23,7 @@ pub(super) use self::{
     artifact::{resolve_workspace_path, ArtifactKind},
     capability::RequiredCapabilityKind,
     evidence::{
-        breadth_batch_assignments, cargo_command_selection, command_selection, current_host_triple,
+        breadth_packages, cargo_command_selection, command_selection, current_host_triple,
         custom_harness_command_selection, enabled_features, target_selected_by, valid_step_id,
         AcceptancePartition, CargoInventory, CargoSelectionCommand, CargoTargetSelector,
         CargoTestTarget, CommandSelection, DotnetTestCommand, DotnetTrxArtifact, EvidencePolicy,

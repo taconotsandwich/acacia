@@ -1,12 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use super::super::{
     command_selection, custom_harness_command_selection, is_custom_harness, libtest_target,
 };
-use super::{valid_package, CargoInventory, CoverageBatch};
+use super::{valid_package, CargoInventory};
 use crate::verify::Step;
 
-/// Packages whose test coverage comes from named steps instead of a breadth row.
+/// Packages whose test coverage comes from named steps instead of breadth steps.
 ///
 /// Every entry must be executed by at least one named non-breadth `cargo test`
 /// step with exact libtest or custom-harness evidence, so the list cannot decay
@@ -28,15 +28,34 @@ const EXCLUDED_PACKAGES: &[(&str, &str)] = &[];
 
 pub(super) fn validate(
     inventory: &CargoInventory,
-    assignments: &BTreeMap<String, CoverageBatch>,
     steps: &[Step],
-) -> Result<(), String> {
-    let batches = assignments.keys().cloned().collect::<BTreeSet<_>>();
-    let named = validated_list(NAMED_STEP_PACKAGES, "named-step coverage list")?;
-    let excluded = validated_exclusions(EXCLUDED_PACKAGES)?;
-    validate_disjoint(&batches, &named, &excluded)?;
+) -> Result<BTreeSet<String>, String> {
+    let (breadth, named) = coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES)?;
     validate_named_step_execution(&named, steps)?;
-    validate_workspace_partition(inventory, &batches, &named, &excluded)
+    Ok(breadth)
+}
+
+pub(super) fn breadth_packages(inventory: &CargoInventory) -> Result<BTreeSet<String>, String> {
+    coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES)
+        .map(|(breadth, _)| breadth)
+}
+
+fn coverage_partition(
+    inventory: &CargoInventory,
+    named_rows: &[&str],
+    excluded_rows: &[(&str, &str)],
+) -> Result<(BTreeSet<String>, BTreeSet<String>), String> {
+    let named = validated_list(named_rows, "named-step coverage list")?;
+    let excluded = validated_exclusions(excluded_rows)?;
+    validate_disjoint(&named, &excluded)?;
+    validate_claims_live(inventory, &named, &excluded)?;
+    let breadth = inventory
+        .packages
+        .keys()
+        .filter(|package| !named.contains(*package) && !excluded.contains(*package))
+        .cloned()
+        .collect();
+    Ok((breadth, named))
 }
 
 fn validated_list(packages: &[&str], label: &str) -> Result<BTreeSet<String>, String> {
@@ -75,37 +94,32 @@ fn validated_exclusions(rows: &[(&str, &str)]) -> Result<BTreeSet<String>, Strin
     Ok(validated)
 }
 
-fn validate_disjoint(
-    batches: &BTreeSet<String>,
+fn validate_disjoint(named: &BTreeSet<String>, excluded: &BTreeSet<String>) -> Result<(), String> {
+    let shared = named.intersection(excluded).cloned().collect::<Vec<_>>();
+    if !shared.is_empty() {
+        return Err(format!(
+            "workspace package coverage must claim each package once; the named-step coverage list and the package exclusion ledger both claim {shared:?}"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_claims_live(
+    inventory: &CargoInventory,
     named: &BTreeSet<String>,
     excluded: &BTreeSet<String>,
 ) -> Result<(), String> {
-    for (left_label, left, right_label, right) in [
-        (
-            "durable coverage-batch registry",
-            batches,
-            "named-step coverage list",
-            named,
-        ),
-        (
-            "durable coverage-batch registry",
-            batches,
-            "package exclusion ledger",
-            excluded,
-        ),
-        (
-            "named-step coverage list",
-            named,
-            "package exclusion ledger",
-            excluded,
-        ),
-    ] {
-        let shared = left.intersection(right).cloned().collect::<Vec<_>>();
-        if !shared.is_empty() {
-            return Err(format!(
-                "workspace package coverage must claim each package once; the {left_label} and the {right_label} both claim {shared:?}"
-            ));
-        }
+    let live = inventory.packages.keys().cloned().collect::<BTreeSet<_>>();
+    let stale = named
+        .iter()
+        .chain(excluded)
+        .filter(|package| !live.contains(*package))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !stale.is_empty() {
+        return Err(format!(
+            "workspace package coverage claims packages absent from live Cargo metadata: {stale:?}"
+        ));
     }
     Ok(())
 }
@@ -156,34 +170,6 @@ fn executing_named_step_packages(steps: &[Step]) -> BTreeSet<String> {
     executed
 }
 
-fn validate_workspace_partition(
-    inventory: &CargoInventory,
-    batches: &BTreeSet<String>,
-    named: &BTreeSet<String>,
-    excluded: &BTreeSet<String>,
-) -> Result<(), String> {
-    let claimed = batches
-        .iter()
-        .chain(named)
-        .chain(excluded)
-        .cloned()
-        .collect::<BTreeSet<_>>();
-    let live = inventory.packages.keys().cloned().collect::<BTreeSet<_>>();
-    let unclaimed = live.difference(&claimed).cloned().collect::<Vec<_>>();
-    if !unclaimed.is_empty() {
-        return Err(format!(
-            "every workspace package must be claimed by a coverage batch, the named-step coverage list, or a reasoned exclusion; unclaimed={unclaimed:?}"
-        ));
-    }
-    let stale = claimed.difference(&live).cloned().collect::<Vec<_>>();
-    if !stale.is_empty() {
-        return Err(format!(
-            "workspace package coverage claims packages absent from live Cargo metadata: {stale:?}"
-        ));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
-#[path = "../../../../../../tests/verify/evidence/configuration/selection/target_inventory/coverage_batches/partition/mod.rs"]
+#[path = "../../../../../../tests/verify/evidence/configuration/selection/target_inventory/package_coverage/partition/mod.rs"]
 mod tests;

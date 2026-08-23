@@ -11,9 +11,9 @@ fn inventory(packages: &[&str]) -> CargoInventory {
                 (
                     (*package).to_owned(),
                     InventoryPackage {
-                        features: BTreeMap::new(),
-                        dependency_features: BTreeMap::new(),
-                        dependency_available_features: BTreeMap::new(),
+                        features: std::collections::BTreeMap::new(),
+                        dependency_features: std::collections::BTreeMap::new(),
+                        dependency_available_features: std::collections::BTreeMap::new(),
                         targets: Vec::new(),
                     },
                 )
@@ -36,36 +36,28 @@ fn libtest_step(id: &'static str, package: &'static str) -> Step {
 }
 
 #[test]
-fn every_workspace_package_is_claimed_exactly_once() {
-    let batches = packages(&["acacia-core"]);
-    let named = packages(&["acacia-dev"]);
-    let excluded = packages(&["acacia-pkg"]);
+fn breadth_packages_are_derived_from_live_packages_and_policy_exceptions() {
     let live = inventory(&["acacia-core", "acacia-dev", "acacia-pkg"]);
-    validate_workspace_partition(&live, &batches, &named, &excluded).unwrap();
+    let exclusions = &[(
+        "acacia-pkg",
+        "acacia-pkg is excluded from package coverage in this fixture.",
+    )];
+    let (breadth, named) = coverage_partition(&live, &["acacia-dev"], exclusions).unwrap();
+    assert_eq!(breadth, packages(&["acacia-core"]));
+    assert_eq!(named, packages(&["acacia-dev"]));
 
-    let joined = inventory(&["acacia-core", "acacia-dev", "acacia-pkg", "acacia-net"]);
-    let error = validate_workspace_partition(&joined, &batches, &named, &excluded).unwrap_err();
-    assert!(error.contains("unclaimed=[\"acacia-net\"]"), "{error}");
-
-    let retired = inventory(&["acacia-core", "acacia-dev"]);
-    let error = validate_workspace_partition(&retired, &batches, &named, &excluded).unwrap_err();
-    assert!(error.contains("absent from live Cargo metadata"), "{error}");
+    let stale = coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev"], &[]).unwrap_err();
+    assert!(stale.contains("absent from live Cargo metadata"), "{stale}");
 }
 
 #[test]
 fn overlapping_coverage_claims_fail_closed() {
-    let batches = packages(&["acacia-core", "acacia-dev"]);
     let named = packages(&["acacia-dev"]);
-    let excluded = packages(&["acacia-core"]);
-    let error = validate_disjoint(&batches, &named, &BTreeSet::new()).unwrap_err();
+    let excluded = packages(&["acacia-dev"]);
+    let error = validate_disjoint(&named, &excluded).unwrap_err();
     assert!(error.contains("named-step coverage list"), "{error}");
-    assert!(error.contains("acacia-dev"), "{error}");
-
-    let error = validate_disjoint(&batches, &BTreeSet::new(), &excluded).unwrap_err();
     assert!(error.contains("package exclusion ledger"), "{error}");
-    assert!(error.contains("acacia-core"), "{error}");
-
-    validate_disjoint(&batches, &BTreeSet::new(), &BTreeSet::new()).unwrap();
+    assert!(error.contains("acacia-dev"), "{error}");
 }
 
 #[test]
@@ -74,7 +66,7 @@ fn named_step_coverage_requires_an_executing_cargo_test_step() {
     let error = validate_named_step_execution(&named, &[]).unwrap_err();
     assert!(error.contains("acacia-editor-mcp"), "{error}");
 
-    let breadth = libtest_step("breadth.e9.acacia-editor-mcp", "acacia-editor-mcp");
+    let breadth = libtest_step("breadth.acacia-editor-mcp", "acacia-editor-mcp");
     let error = validate_named_step_execution(&named, &[breadth]).unwrap_err();
     assert!(
         error.contains("no named non-breadth cargo test step executes"),

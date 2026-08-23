@@ -348,7 +348,9 @@ fn every_executing_cargo_suite_has_exact_host_applicability() {
             missing.push(step.id.as_str());
         }
         if let Some(target) = policy {
-            if target.selection.package_wide {
+            // Generated breadth steps are validated against the Cargo inventory by the generator.
+            let review_handwritten_boundaries = !step.id.as_str().starts_with("breadth.");
+            if review_handwritten_boundaries && target.selection.package_wide {
                 package_wide_steps.insert(step.id.as_str());
             }
             let expected_hosts = match step.kind {
@@ -364,8 +366,10 @@ fn every_executing_cargo_suite_has_exact_host_applicability() {
                     .entry(step.id.as_str())
                     .or_default()
                     .push(suite.target);
-                if let CargoTestTarget::DocTests(crate_name) = suite.target {
-                    doc_suites.insert((step.id.as_str(), crate_name));
+                if review_handwritten_boundaries {
+                    if let CargoTestTarget::DocTests(crate_name) = suite.target {
+                        doc_suites.insert((step.id.as_str(), crate_name));
+                    }
                 }
                 let actual_hosts = [
                     suite.expectations.macos_aarch64.is_some(),

@@ -95,7 +95,7 @@ fn handwritten_catalog_validation_skips_generated_breadth_steps() {
         "gated_test",
         false,
     );
-    step.id = crate::verify::StepId::new("breadth.e9.fixture");
+    step.id = crate::verify::StepId::new("breadth.fixture");
 
     assert!(!validate_catalog(&inventory, &[step.clone()]).is_empty());
     assert!(validate_handwritten_catalog(&inventory, &[step]).is_empty());

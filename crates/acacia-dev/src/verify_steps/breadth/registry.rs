@@ -5,9 +5,9 @@ use std::{
 };
 
 use crate::verify::{
-    breadth_batch_assignments, command_selection, enabled_features, CargoInventory,
-    CargoTestTarget, EvidencePolicy, HostPlatform, InventoryKind, InventoryPackage,
-    LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step, StepResource,
+    breadth_packages, command_selection, enabled_features, CargoInventory, CargoTestTarget,
+    EvidencePolicy, HostPlatform, InventoryKind, InventoryPackage, LibtestSelection, LibtestSuite,
+    RequiredCapabilityKind, Step, StepResource,
 };
 
 #[path = "registry/policy.rs"]
@@ -94,17 +94,17 @@ fn cached_steps() -> &'static Result<Vec<Step>, String> {
             .map_err(|error| format!("locate Cargo workspace for breadth generation: {error}"))?;
         let inventory = CargoInventory::workspace(&root)?;
         let catalog = policy::load(&root)?;
-        let batches = breadth_batch_assignments()?;
-        generate_steps(&inventory, &catalog, &batches)
+        let packages = breadth_packages(&inventory)?;
+        generate_steps(&inventory, &catalog, &packages)
     })
 }
 
 fn generate_steps(
     inventory: &CargoInventory,
     catalog: &Catalog,
-    batches: &BTreeMap<String, &'static str>,
+    breadth_packages: &BTreeSet<String>,
 ) -> Result<Vec<Step>, String> {
-    validate_policy(inventory, catalog, batches)?;
+    validate_policy(inventory, catalog, breadth_packages)?;
     let mut rows = Vec::new();
     for entry in &catalog.explicit {
         push_declared_rows(&mut rows, entry, false)?;
@@ -112,7 +112,7 @@ fn generate_steps(
     for entry in &catalog.variants {
         push_wide_rows(inventory, &mut rows, entry)?;
     }
-    push_default_rows(inventory, catalog, batches, &mut rows)?;
+    push_default_rows(inventory, catalog, breadth_packages, &mut rows)?;
     rows.sort_by(compare_rows);
     validate_step_groups(&rows)?;
     let steps = build_steps(rows)?;
@@ -123,7 +123,7 @@ fn generate_steps(
 fn validate_policy(
     inventory: &CargoInventory,
     catalog: &Catalog,
-    batches: &BTreeMap<String, &'static str>,
+    breadth_packages: &BTreeSet<String>,
 ) -> Result<(), String> {
     let mut step_ids = BTreeSet::new();
     for entry in catalog.explicit.iter().chain(&catalog.variants) {
@@ -133,7 +133,7 @@ fn validate_policy(
                 entry.step_id, entry.package
             )
         })?;
-        validate_step_prefix(entry, batches)?;
+        validate_step_prefix(entry, breadth_packages)?;
         validate_fixture(entry.package, entry.fixture)?;
         validate_command(entry.package, package, &entry.args)?;
         if !step_ids.insert(entry.step_id) {
@@ -151,9 +151,9 @@ fn validate_policy(
                 entry.package
             )
         })?;
-        if !batches.contains_key(entry.package) {
+        if !breadth_packages.contains(entry.package) {
             return Err(format!(
-                "breadth default policy package `{}` has no coverage-batch assignment",
+                "breadth default policy package `{}` is a named-step or excluded package, not a breadth package",
                 entry.package
             ));
         }
@@ -173,18 +173,18 @@ fn validate_policy(
 
 fn validate_step_prefix(
     entry: &StepPolicy,
-    batches: &BTreeMap<String, &'static str>,
+    breadth_packages: &BTreeSet<String>,
 ) -> Result<(), String> {
-    let batch = batches.get(entry.package).ok_or_else(|| {
-        format!(
-            "breadth policy step `{}` has no coverage-batch assignment for `{}`",
+    if !breadth_packages.contains(entry.package) {
+        return Err(format!(
+            "breadth policy step `{}` names `{}`, which is a named-step or excluded package, not a breadth package",
             entry.step_id, entry.package
-        )
-    })?;
-    let prefix = format!("breadth.{batch}.{}", entry.package);
+        ));
+    }
+    let prefix = format!("breadth.{}", entry.package);
     if entry.step_id != prefix && !entry.step_id.starts_with(&format!("{prefix}.")) {
         return Err(format!(
-            "breadth policy step `{}` does not match package `{}` in batch `{batch}`",
+            "breadth policy step `{}` does not match package `{}`",
             entry.step_id, entry.package
         ));
     }
@@ -270,7 +270,7 @@ fn push_wide_rows(
 fn push_default_rows(
     inventory: &CargoInventory,
     catalog: &Catalog,
-    batches: &BTreeMap<String, &'static str>,
+    breadth_packages: &BTreeSet<String>,
     rows: &mut Vec<Row>,
 ) -> Result<(), String> {
     let defaults = catalog
@@ -288,10 +288,10 @@ fn push_default_rows(
         .iter()
         .map(|entry| entry.package)
         .collect::<BTreeSet<_>>();
-    for (package_name, batch) in batches {
+    for package_name in breadth_packages {
         let package = inventory.packages.get(package_name.as_str()).ok_or_else(|| {
             format!(
-                "coverage batch `{batch}` names package `{package_name}` absent from Cargo metadata"
+                "breadth package `{package_name}` is absent from Cargo metadata"
             )
         })?;
         let has_library = package
@@ -304,7 +304,7 @@ fn push_default_rows(
             continue;
         }
         let package_policy = defaults.get(package_name.as_str()).copied();
-        push_default_package(rows, package_name, batch, package, package_policy)?;
+        push_default_package(rows, package_name, package, package_policy)?;
     }
     Ok(())
 }
@@ -312,7 +312,6 @@ fn push_default_rows(
 fn push_default_package(
     rows: &mut Vec<Row>,
     package_name: &str,
-    batch: &str,
     package: &InventoryPackage,
     policy: Option<&DefaultPolicy>,
 ) -> Result<(), String> {
@@ -323,11 +322,8 @@ fn push_default_package(
     let timeout = policy.map_or(600, |entry| entry.timeout);
     let fixture = policy.map_or(Fixture::None, |entry| entry.fixture);
     let capability = policy.map_or(Capability::None, |entry| entry.capability);
-    let step_id = leak(format!("breadth.{batch}.{package_name}"));
-    let name = leak(format!(
-        "{} {package_name} breadth tests",
-        batch.to_ascii_uppercase()
-    ));
+    let step_id = leak(format!("breadth.{package_name}"));
+    let name = leak(format!("{package_name} breadth tests"));
     let group = RowGroup {
         step_id,
         name,
@@ -417,28 +413,13 @@ fn derived_name(step_id: &str) -> Result<&'static str, String> {
     let rest = step_id
         .strip_prefix("breadth.")
         .ok_or_else(|| format!("invalid breadth step ID `{step_id}`"))?;
-    let (batch, label) = rest
-        .split_once('.')
-        .ok_or_else(|| format!("invalid breadth step ID `{step_id}`"))?;
-    Ok(leak(format!(
-        "{} {label} breadth tests",
-        batch.to_ascii_uppercase()
-    )))
+    Ok(leak(format!("{rest} breadth tests")))
 }
 
 fn compare_rows(left: &Row, right: &Row) -> std::cmp::Ordering {
-    batch_rank(left.step_id)
-        .cmp(&batch_rank(right.step_id))
-        .then_with(|| left.step_id.cmp(right.step_id))
+    left.step_id
+        .cmp(right.step_id)
         .then_with(|| left.target_key.cmp(right.target_key))
-}
-
-fn batch_rank(step_id: &str) -> u8 {
-    step_id
-        .strip_prefix("breadth.e")
-        .and_then(|rest| rest.split_once('.'))
-        .and_then(|(batch, _)| batch.parse().ok())
-        .unwrap_or(u8::MAX)
 }
 
 fn validate_step_groups(rows: &[Row]) -> Result<(), String> {

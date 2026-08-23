@@ -61,10 +61,8 @@ fn library_package(name: &str) -> InventoryPackage {
     package(&["default"], vec![target(name, InventoryKind::Library, &[], true)])
 }
 
-fn batches(rows: &[(&str, &'static str)]) -> BTreeMap<String, &'static str> {
-    rows.iter()
-        .map(|(package, batch)| ((*package).to_owned(), *batch))
-        .collect()
+fn packages(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|package| (*package).to_owned()).collect()
 }
 
 #[test]
@@ -101,14 +99,14 @@ fn policy_parser_rejects_malformed_exception_rows() {
     assert!(policy::parse(unknown).unwrap_err().contains("unknown kind"));
 
     let wrong_package = policy_fixture(
-        "explicit\tbreadth.e9.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n",
+        "explicit\tbreadth.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n",
     );
     assert!(policy::parse(wrong_package)
         .unwrap_err()
         .contains("exactly once"));
 
     let unsorted_targets = policy_fixture(
-        "explicit\tbreadth.e9.acacia-core.extra\tfixture\tacacia-core\ttest|-p|acacia-core\ttest:z,lib\t600\tnone\tnone\n",
+        "explicit\tbreadth.acacia-core.extra\tfixture\tacacia-core\ttest|-p|acacia-core\ttest:z,lib\t600\tnone\tnone\n",
     );
     assert!(policy::parse(unsorted_targets)
         .unwrap_err()
@@ -116,7 +114,7 @@ fn policy_parser_rejects_malformed_exception_rows() {
 }
 
 #[test]
-fn generator_discovers_default_wide_targets_and_orders_numeric_batches() {
+fn generator_discovers_default_wide_targets_and_orders_step_ids() {
     let inventory = inventory(vec![
         ("acacia-alpha", {
             package(
@@ -134,7 +132,7 @@ fn generator_discovers_default_wide_targets_and_orders_numeric_batches() {
     let steps = generate_steps(
         &inventory,
         &catalog,
-        &batches(&[("acacia-alpha", "e10"), ("acacia-beta", "e9")]),
+        &packages(&["acacia-alpha", "acacia-beta"]),
     )
     .unwrap();
 
@@ -143,13 +141,10 @@ fn generator_discovers_default_wide_targets_and_orders_numeric_batches() {
             .iter()
             .map(|step| step.id.as_str())
             .collect::<Vec<_>>(),
-        vec!["breadth.e9.acacia-beta", "breadth.e10.acacia-alpha"]
+        vec!["breadth.acacia-alpha", "breadth.acacia-beta"]
     );
-    assert_eq!(
-        steps[1].args,
-        vec!["test", "-p", "acacia-alpha"]
-    );
-    let EvidencePolicy::LibtestTarget(target) = &steps[1].evidence_policy else {
+    assert_eq!(steps[0].args, vec!["test", "-p", "acacia-alpha"]);
+    let EvidencePolicy::LibtestTarget(target) = &steps[0].evidence_policy else {
         panic!("generated wide step must use libtest evidence");
     };
     assert!(target.selection.package_wide);
@@ -185,11 +180,11 @@ fn wide_feature_configuration_controls_discovered_targets() {
             ],
         ),
     )]);
-    let batch = batches(&[("acacia-alpha", "e10")]);
+    let breadth = packages(&["acacia-alpha"]);
     let default_steps = generate_steps(
         &inventory,
         &policy::parse(policy_fixture("")).unwrap(),
-        &batch,
+        &breadth,
     )
     .unwrap();
     let EvidencePolicy::LibtestTarget(default_target) = &default_steps[0].evidence_policy else {
@@ -203,7 +198,7 @@ fn wide_feature_configuration_controls_discovered_targets() {
     let configured_steps = generate_steps(
         &inventory,
         &policy::parse(configured).unwrap(),
-        &batch,
+        &breadth,
     )
     .unwrap();
     let EvidencePolicy::LibtestTarget(configured_target) =
@@ -233,19 +228,19 @@ fn variant_policy_replaces_the_default_step_and_derives_its_suites() {
         ),
     )]);
     let catalog = policy::parse(policy_fixture(
-        "variant\tbreadth.e10.acacia-alpha.full\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t600\tnone\tnone\n",
+        "variant\tbreadth.acacia-alpha.full\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t600\tnone\tnone\n",
     ))
     .unwrap();
     let steps = generate_steps(
         &inventory,
         &catalog,
-        &batches(&[("acacia-alpha", "e10")]),
+        &packages(&["acacia-alpha"]),
     )
     .unwrap();
 
     assert_eq!(steps.len(), 1);
-    assert_eq!(steps[0].id.as_str(), "breadth.e10.acacia-alpha.full");
-    assert_eq!(steps[0].name, "E10 acacia-alpha.full breadth tests");
+    assert_eq!(steps[0].id.as_str(), "breadth.acacia-alpha.full");
+    assert_eq!(steps[0].name, "acacia-alpha.full breadth tests");
     let EvidencePolicy::LibtestTarget(target) = &steps[0].evidence_policy else {
         panic!("variant must use libtest evidence");
     };
@@ -255,12 +250,12 @@ fn variant_policy_replaces_the_default_step_and_derives_its_suites() {
 #[test]
 fn policy_validation_rejects_stale_packages_features_and_targets() {
     let inventory = inventory(vec![("acacia-alpha", library_package("acacia_alpha"))]);
-    let batch = batches(&[("acacia-alpha", "e9")]);
+    let breadth = packages(&["acacia-alpha"]);
     let stale_package = policy::parse(policy_fixture(
         "default\t-\t-\tacacia-missing\t-\t-\t300\tnone\tnone\n",
     ))
     .unwrap();
-    assert!(generate_steps(&inventory, &stale_package, &batch)
+    assert!(generate_steps(&inventory, &stale_package, &breadth)
         .unwrap_err()
         .contains("absent from Cargo metadata"));
 
@@ -268,22 +263,46 @@ fn policy_validation_rejects_stale_packages_features_and_targets() {
         "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|missing\t-\t600\tnone\tnone\n",
     ))
     .unwrap();
-    assert!(generate_steps(&inventory, &stale_feature, &batch)
+    assert!(generate_steps(&inventory, &stale_feature, &breadth)
         .unwrap_err()
         .contains("unknown feature"));
 
     let stale_target = policy::parse(policy_fixture(
-        "explicit\tbreadth.e9.acacia-alpha.missing\tmissing\tacacia-alpha\ttest|-p|acacia-alpha|--test|missing\ttest:missing\t600\tnone\tnone\n",
+        "explicit\tbreadth.acacia-alpha.missing\tmissing\tacacia-alpha\ttest|-p|acacia-alpha|--test|missing\ttest:missing\t600\tnone\tnone\n",
     ))
     .unwrap();
-    assert!(generate_steps(&inventory, &stale_target, &batch)
+    assert!(generate_steps(&inventory, &stale_target, &breadth)
         .unwrap_err()
         .contains("no target matching"));
 }
 
+#[test]
+fn policy_validation_rejects_non_breadth_packages() {
+    let inventory = inventory(vec![
+        ("acacia-alpha", library_package("acacia_alpha")),
+        ("acacia-named", library_package("acacia_named")),
+    ]);
+    let breadth = packages(&["acacia-alpha"]);
+    let explicit = policy::parse(policy_fixture(
+        "explicit\tbreadth.acacia-named.extra\textra\tacacia-named\ttest|-p|acacia-named|--lib\tlib\t600\tnone\tnone\n",
+    ))
+    .unwrap();
+    let error = generate_steps(&inventory, &explicit, &breadth).unwrap_err();
+    assert!(error.contains("acacia-named"), "{error}");
+    assert!(error.contains("named-step or excluded"), "{error}");
+
+    let default = policy::parse(policy_fixture(
+        "default\t-\t-\tacacia-named\t-\t-\t300\tnone\tnone\n",
+    ))
+    .unwrap();
+    let error = generate_steps(&inventory, &default, &breadth).unwrap_err();
+    assert!(error.contains("acacia-named"), "{error}");
+    assert!(error.contains("named-step or excluded"), "{error}");
+}
+
 fn fixture_row(fixture: Fixture, capability: Capability) -> Row {
     Row {
-        step_id: "breadth.e9.acacia-build.fixture",
+        step_id: "breadth.acacia-build.fixture",
         name: "fixture",
         package: "acacia-build",
         package_wide: false,
