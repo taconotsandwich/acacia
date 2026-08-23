@@ -1,0 +1,4 @@
+acacia-passed-inventory-v2
+ui-mac.preflight	acacia-dev	bin:acacia-dev		tests::mac_ui_preflight
+ui-mac.preflight	acacia-dev	test:backend_conformance		
+ui-mac.preflight	acacia-dev	test:dependency_contract		

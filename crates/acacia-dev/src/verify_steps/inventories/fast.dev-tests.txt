@@ -545,6 +545,9 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::process::supervisor::tests::process_supervisor_admits_capacity_before_queueing
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::process::supervisor::tests::process_supervisor_serves_queued_waiters_fifo_at_capacity
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::process::supervisor::tests::process_supervisor_taint_wakes_waiters_while_siblings_release
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::process::unix::tests::a_process_owned_by_another_user_is_disowned_rather_than_reported_as_an_error
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::process::unix::tests::a_vacant_process_number_is_disowned_rather_than_reported_as_an_error
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::process::unix::tests::signalling_our_own_process_reports_a_delivered_signal
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::run_lock::tests::acquire_succeeds_again_after_release
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::run_lock::tests::cross_process_contention_reaches_the_os_lock_and_drop_releases_it
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::run_lock::tests::deleting_target_cannot_bypass_cross_process_exclusion
@@ -605,6 +608,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::step::revi
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::builder_derives_ignored_selection_and_required_capability_from_the_command
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::builder_orders_the_sibling_import_worker_behind_its_staging_step
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::builder_uses_existing_libtest_policy_and_mac_heat_limits
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::dotnet_toolchain_capability_serializes_managed_fixture_builds
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::gpu_capability_enables_fail_closed_device_policy
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::header_only_shard_is_a_valid_inactive_batch
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::breadth_registry::tests::parser_accepts_exact_ignored_doctest_names

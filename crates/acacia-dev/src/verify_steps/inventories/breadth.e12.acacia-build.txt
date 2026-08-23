@@ -200,6 +200,7 @@ breadth.e12.acacia-build	acacia-build	lib		build::tests::step6_bundle_linux_serv
 breadth.e12.acacia-build	acacia-build	lib		build::tests::step6_bundle_macos_creates_app_bundle
 breadth.e12.acacia-build	acacia-build	lib		build::tests::submit_validation_knob_controls_the_runtime_in_every_profile
 breadth.e12.acacia-build	acacia-build	lib		build::tests::tracing_level_knob_maps_only_sub_info_levels_to_features
+breadth.e12.acacia-build	acacia-build	lib		build::tests::web_asset_manifest_binds_every_staged_file_in_canonical_order
 breadth.e12.acacia-build	acacia-build	lib		build::tests::web_bridge_and_boot_config_are_split_from_web_managed_orchestrator
 breadth.e12.acacia-build	acacia-build	lib		build::tests::web_browser_exports_match_the_independent_inventory_and_signatures
 breadth.e12.acacia-build	acacia-build	lib		build::tests::web_browser_exports_use_uniform_reverse_dispatch

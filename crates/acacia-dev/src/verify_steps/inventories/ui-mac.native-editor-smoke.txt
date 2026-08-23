@@ -1,0 +1,4 @@
+acacia-passed-inventory-v2
+ui-mac.native-editor-smoke	acacia-dev	bin:acacia-dev		tests::mac_ui_native_editor_smoke
+ui-mac.native-editor-smoke	acacia-dev	test:backend_conformance		
+ui-mac.native-editor-smoke	acacia-dev	test:dependency_contract		
