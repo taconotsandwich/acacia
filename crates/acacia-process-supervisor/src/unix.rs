@@ -40,16 +40,7 @@ pub(super) fn abort_prepared(child: &Child) -> std::io::Result<()> {
             "child process identifier does not fit the platform PID type",
         )
     })?;
-    let result = unsafe { libc::kill(-process_id, libc::SIGKILL) };
-    if result == 0 {
-        return Ok(());
-    }
-    let error = std::io::Error::last_os_error();
-    if error.raw_os_error() == Some(libc::ESRCH) {
-        Ok(())
-    } else {
-        Err(error)
-    }
+    signal_group(process_id, libc::SIGKILL)
 }
 
 pub(super) fn prepared_is_empty(process_id: u32) -> std::io::Result<bool> {
@@ -77,7 +68,17 @@ impl ProcessGroup {
         })?;
         let process_group = unsafe { libc::getpgid(child_id) };
         if process_group == -1 {
-            return Err(std::io::Error::last_os_error());
+            let error = std::io::Error::last_os_error();
+            // A child that has exited but has not been reaped yet is refused
+            // here: macOS answers `getpgid` for live processes only, and a
+            // short-lived child routinely finishes before the parent asks. Its
+            // group needs no lookup, because `prepare` makes the child its own
+            // group leader before it execs, so the group is the child's own
+            // identifier and holds nothing beyond the child.
+            if error.raw_os_error() == Some(libc::ESRCH) {
+                return Ok(Self { id: child_id });
+            }
+            return Err(error);
         }
         if process_group != child_id {
             return Err(std::io::Error::new(
@@ -91,16 +92,7 @@ impl ProcessGroup {
     }
 
     pub(super) fn terminate(&self) -> std::io::Result<()> {
-        let result = unsafe { libc::kill(-self.id, libc::SIGKILL) };
-        if result == 0 {
-            return Ok(());
-        }
-        let error = std::io::Error::last_os_error();
-        if error.raw_os_error() == Some(libc::ESRCH) {
-            Ok(())
-        } else {
-            Err(error)
-        }
+        signal_group(self.id, libc::SIGKILL)
     }
 
     pub(super) fn is_empty(&self) -> std::io::Result<bool> {
@@ -116,3 +108,24 @@ impl ProcessGroup {
         }
     }
 }
+
+fn signal_group(process_group: libc::pid_t, signal: libc::c_int) -> std::io::Result<()> {
+    let result = unsafe { libc::kill(-process_group, signal) };
+    if result == 0 {
+        return Ok(());
+    }
+    let error = std::io::Error::last_os_error();
+    // The group is gone when no process holds the identifier, and it holds
+    // nothing this process can act on when the kernel refuses: every process
+    // spawned here inherits this process's real user id, so a refusal means the
+    // group has only exits waiting to be reaped, or its identifier has been
+    // recycled by another owner. Neither leaves anything to terminate.
+    match error.raw_os_error() {
+        Some(libc::ESRCH) | Some(libc::EPERM) => Ok(()),
+        _ => Err(error),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/unix.rs"]
+mod tests;
