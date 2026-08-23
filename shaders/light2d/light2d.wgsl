@@ -12,7 +12,7 @@
 //   group(2) binding(0) — LightViewUniform (cam_uniform for world-pos reconstruction)
 //
 // Types inlined here; must stay in sync with `GpuLight2D` in
-// `crates/acacia-light2d/src/light_buffer.rs` and `shaders/light2d/types.wgsl`.
+// `crates/acacia-light2d/src/light_buffer.rs`.
 //
 // Shadow encoding (Phase 5): `light.spot_angles[1]` carries the shadow-map
 // row index for point lights — `-1.0` if the light is not shadow-casting,

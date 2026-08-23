@@ -253,7 +253,7 @@ fn gpu_light2d_size_is_64_bytes() {
     assert_eq!(std::mem::size_of::<GpuLight2D>(), 64);
 }
 
-/// Verify the light type constants match the values in `shaders/light2d/types.wgsl`.
+/// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.
 #[test]
 fn gpu_light2d_type_constants() {
     use acacia_light2d::light_buffer::{

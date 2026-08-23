@@ -9,13 +9,13 @@ pub const MAX_LIGHTS_2D: usize = 256;
 /// Buffer size: 16-byte header + MAX_LIGHTS_2D * 64 bytes per light.
 const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_2D as u64) * 64;
 
-/// GPU-side 2D light data. Must match `GpuLight2D` in `shaders/light2d/types.wgsl`.
+/// GPU-side 2D light data. Must match `GpuLight2D` in `shaders/light2d/light2d.wgsl`.
 ///
 /// Each field is a `[f32; 4]` (vec4) for GPU alignment:
 /// - `position_range`: xy = world position (point), z = 0, w = radius (0 for ambient/directional)
 /// - `direction_type`: xyz = normalized direction (directional), w = type (0 = ambient, 1 = directional, 2 = point)
 /// - `color_intensity`: xyz = color (linear RGB), w = intensity
-/// - `spot_angles`: slot for shadow metadata / falloff; zero-filled in Phase 2
+/// - `spot_angles`: `[falloff, shadow_slot_index, 0, 0]` for point lights, zero for ambient/directional
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight2D {
