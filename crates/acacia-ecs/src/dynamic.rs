@@ -15,7 +15,6 @@ pub struct DynamicComponents {
     data: HashMap<String, Table>,
 }
 
-#[allow(dead_code)]
 impl DynamicComponents {
     pub fn register(world: &mut crate::World) -> acacia_core::ComponentTypeId {
         let id = world.register_clonable_component::<Self>("DynamicComponents");

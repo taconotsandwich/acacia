@@ -61,7 +61,7 @@ impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
 }
 
 // ---------------------------------------------------------------------------
-// Temporary World helper methods for query iteration (testing API)
+// World query iteration helpers (`World::query_each*`)
 // ---------------------------------------------------------------------------
 
 impl World {
@@ -70,8 +70,9 @@ impl World {
     /// This takes `&self` and therefore only supports read-only queries.
     /// For mutable queries, use `query_each_mut`.
     ///
-    /// This is a convenience method for testing. Production systems will use
-    /// `SystemParam`-based injection.
+    /// Production systems iterate the world through these helpers: the render2d,
+    /// render3d, terrain, navigation, material, post-processing and UI crates all
+    /// call them.
     pub fn query_each<Q: ReadOnlyWorldQuery, F: QueryFilter>(&self, f: impl FnMut(Q::Item<'_>)) {
         let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
         Query::<Q, F>::acquire(self.archetypes(), None, read, ChangeCursor::START).each(f);
