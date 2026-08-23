@@ -86,6 +86,23 @@ fn graph_context_menus_add_clipboard_actions_and_publish_edit_context() {
         canvas_menu.contains("(root.menu-anchor-x - root.pan-x) / root.zoom / 1px"),
         "canvas Paste must convert the recorded menu anchor to surface space"
     );
+    assert!(
+        canvas_menu.contains("title: \"Select All\";")
+            && canvas_menu.contains("GraphContract.graph-select-all()"),
+        "the canvas menu must route Select All through GraphContract"
+    );
+
+    let actions = include_str!("../../app/graph_actions.rs");
+    let select_all_start = actions
+        .find("graph.on_graph_select_all")
+        .expect("the select-all handler must be wired");
+    let select_all = &actions[select_all_start
+        ..actions[select_all_start..]
+            .find("graph.on_graph_delete_selection")
+            .map(|offset| select_all_start + offset)
+            .unwrap_or(actions.len())];
+    assert!(actions.contains("graph_selectable_elements_surface"));
+    assert!(select_all.contains("session.select_graph_elements"));
 
     // The node menu's Copy and Duplicate act on the current selection.
     let wire_pos = panel

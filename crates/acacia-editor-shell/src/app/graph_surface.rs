@@ -372,6 +372,14 @@ pub(super) fn graph_elements_in_rect_surface(
     state.elements_in_rect(band)
 }
 
+/// Return every selectable top-level element from the last pushed projection.
+/// Pure with respect to the editor: this reads only application-owned geometry,
+/// never touches the session, and never reprojects. Returns an empty set when no
+/// document is projected.
+pub(super) fn graph_selectable_elements_surface(state: &GraphSurfaceState) -> Vec<GraphElementId> {
+    state.selectable_elements()
+}
+
 /// Snap a dragged node against the last pushed projection. `dragged` is the node
 /// id string the `graph-drag-preview` callback carries; `desired` is the surface
 /// top-left the raw drag would place it at. Pure with respect to the editor -- it

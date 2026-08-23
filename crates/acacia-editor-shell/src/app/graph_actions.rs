@@ -13,7 +13,8 @@ use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::graph_surface::{
     graph_drag_snap_surface, graph_elements_in_rect_surface, graph_guide_rows,
-    graph_hit_at_surface, open_graph_enum_popover, refresh_graph_create_rows,
+    graph_hit_at_surface, graph_selectable_elements_surface, open_graph_enum_popover,
+    refresh_graph_create_rows,
 };
 use super::ActionContext;
 
@@ -49,6 +50,20 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let elements = graph_elements_in_rect_surface(actions.ui().graph_surface(), x, y, w, h);
             run_command(&actions, &window, |session| {
                 session.select_graph_elements(elements, additive)
+            });
+        }
+    });
+
+    graph.on_graph_select_all({
+        let weak = window.as_weak();
+        let actions = actions.clone();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let elements = graph_selectable_elements_surface(actions.ui().graph_surface());
+            run_command(&actions, &window, |session| {
+                session.select_graph_elements(elements, false)
             });
         }
     });

@@ -83,6 +83,29 @@ impl GraphSurfaceState {
             .unwrap_or_default()
     }
 
+    pub(super) fn selectable_elements(&self) -> Vec<GraphElementId> {
+        self.hit_projection
+            .borrow()
+            .as_ref()
+            .map(|projection| {
+                // Match graph_elements_in_rect's top-level rule and stable id order.
+                projection
+                    .element_rects
+                    .keys()
+                    .copied()
+                    .filter(|element| {
+                        matches!(
+                            element,
+                            GraphElementId::Node(_)
+                                | GraphElementId::Group(_)
+                                | GraphElementId::Note(_)
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub(super) fn drag_snap(&self, dragged: &str, desired: [f32; 2]) -> GraphSnap {
         let projection = self.hit_projection.borrow();
         let Some(projection) = projection.as_ref() else {

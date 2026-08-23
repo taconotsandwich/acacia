@@ -494,6 +494,24 @@ fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
 fn graph_marquee_commits_selection_only_on_release() {
     let panel = include_str!("../../../ui/panels/graph.slint");
 
+    let focus_start = panel
+        .find("focus-scope := FocusScope")
+        .expect("the canvas FocusScope must exist");
+    let keys_start = panel[focus_start..]
+        .find("key-pressed(event) => {")
+        .map(|offset| focus_start + offset)
+        .expect("the canvas FocusScope must handle keys");
+    let keys_end = panel[keys_start..]
+        .find("Timer {")
+        .map(|offset| keys_start + offset)
+        .expect("the focus timer must follow the canvas key handler");
+    let keys = &panel[keys_start..keys_end];
+    assert!(
+        keys.contains("event.modifiers.control && (event.text == \"a\" || event.text == \"A\")")
+            && keys.contains("GraphContract.graph-select-all()"),
+        "Ctrl/Cmd+A must route through the graph select-all callback"
+    );
+
     // Pointer-down region: the down-target disambiguation arms the marquee, but
     // must not commit or reproject. Bounded to nav's pointer-up branch.
     let down_start = panel
@@ -554,9 +572,7 @@ fn graph_marquee_commits_selection_only_on_release() {
         .find("graph.on_graph_marquee_select")
         .expect("the marquee handler must be wired");
     let rest = &actions[handler + "graph.on_graph_marquee_select".len()..];
-    let end = rest
-        .find("graph.on_graph_delete_selection")
-        .unwrap_or(rest.len());
+    let end = rest.find("graph.on_graph_select_all").unwrap_or(rest.len());
     let body = &rest[..end];
     assert!(
         body.contains("graph_elements_in_rect_surface"),
@@ -565,6 +581,15 @@ fn graph_marquee_commits_selection_only_on_release() {
     assert!(
         body.contains("session.select_graph_elements"),
         "the marquee handler must commit the set selection through the session"
+    );
+
+    let select_all = &actions[actions.find("graph.on_graph_select_all").unwrap()..];
+    let select_all = &select_all[..select_all
+        .find("graph.on_graph_delete_selection")
+        .unwrap_or(select_all.len())];
+    assert!(
+        select_all.contains("session.select_graph_elements(elements, false)"),
+        "select-all must replace selection through one non-additive transaction"
     );
 }
 

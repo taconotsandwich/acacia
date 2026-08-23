@@ -478,9 +478,12 @@ export component GraphPanel inherits Rectangle {
                             (root.menu-anchor-y - root.pan-y) / root.zoom / 1px);
                     }
                 }
-                // "Select All" is deferred to commit 10 (set-based selection);
-                // the shell has no select-all route yet, so the entry is omitted
-                // rather than half-wired.
+                MenuItem {
+                    title: "Select All";
+                    activated => {
+                        GraphContract.graph-select-all();
+                    }
+                }
             }
         }
         node-ctx := ContextMenuArea {
@@ -693,17 +696,17 @@ export component GraphPanel inherits Rectangle {
             focus-scope := FocusScope {
                 width: 100%;
                 height: 100%;
-                // The canvas is the "active edit context" whenever its FocusScope
-                // holds focus -- the same signal that already gates the graph
-                // keyboard Delete/Frame handlers below. The shared Edit-menu
-                // Copy/Paste/Duplicate items read this to decide whether to route
-                // to the graph callbacks or keep their existing node behavior.
+                // Canvas focus publishes the active edit context, which gates graph
+                // keys and routes shared Edit-menu actions to graph callbacks.
                 changed has-focus => {
                     EditorBridge.graph-edit-context-active = self.has-focus;
                 }
                 key-pressed(event) => {
                     if (event.text == Key.Delete || event.text == Key.Backspace) {
                         GraphContract.graph-delete-selection();
+                        accept
+                    } else if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                        GraphContract.graph-select-all();
                         accept
                     } else if (event.text == "f" || event.text == "F") {
                         GraphContract.graph-frame-selection();
@@ -712,13 +715,10 @@ export component GraphPanel inherits Rectangle {
                         root.open-create-at(root.width / 2, root.canvas-height / 2);
                         accept
                     } else if (event.text == Key.Escape) {
-                        // This branch fires only while the canvas FocusScope itself
-                        // holds focus: an open create popover keeps focus on its
-                        // search field, whose Escape closes through the field's own
-                        // `cancelled` handler instead. Focus therefore stays on this
-                        // live scope, so no window-root re-home is needed here --
-                        // adding one would steal canvas focus and break the
-                        // F/Space/Delete keys after merely clearing a pending port.
+                        // This fires only while the canvas FocusScope owns focus; an
+                        // open create popover handles Escape in its search field.
+                        // Do not re-home window focus here: that would steal canvas
+                        // focus and break F/Space/Delete after clearing a pending port.
                         root.create-open = false;
                         GraphContract.graph-pending-port-id = "";
                         accept

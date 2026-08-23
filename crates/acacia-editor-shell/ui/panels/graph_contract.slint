@@ -99,6 +99,9 @@ export global GraphContract {
         float /* surface w */,
         float /* surface h */,
         bool /* additive */);
+    // Replace selection with every top-level canvas element -- nodes, groups,
+    // and notes -- the same set a marquee over the whole canvas would pick.
+    callback graph-select-all();
     callback graph-delete-selection();
     callback graph-create-node(string, float, float);
     callback graph-create-filter-changed(string);

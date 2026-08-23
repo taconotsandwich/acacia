@@ -198,6 +198,7 @@ fn expected_owner_methods(owner: &str) -> &'static [&'static str] {
             "new",
             "ranked_create_options",
             "replace_create_source",
+            "selectable_elements",
             "set_projection",
         ],
         "ThumbnailCache" => &[
