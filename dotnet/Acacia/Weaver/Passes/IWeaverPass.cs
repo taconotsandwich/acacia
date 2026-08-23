@@ -4,10 +4,9 @@ namespace Acacia.Weaver.Passes;
 /// One transformation applied to a game assembly's IL.
 /// </summary>
 /// <remarks>
-/// The weaver runs an ordered list of passes over each assembly. This skeleton
-/// ships only <see cref="MarkerPass"/>; later stages add field- and
-/// property-access rewriting passes behind this same interface, so the driver,
-/// resolver, symbol handling, and build integration never change again.
+/// The weaver runs an ordered list of passes over each assembly. Compile-time
+/// weaving applies field and lifecycle transformations before <see cref="MarkerPass"/>,
+/// while import weaving applies facade and lifecycle transformations before the marker.
 /// </remarks>
 public interface IWeaverPass
 {

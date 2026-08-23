@@ -170,8 +170,8 @@ internal static class NativeLibraryResolver
     /// assembly, this MUST be called from EACH assembly that declares native imports
     /// against a native plugin -- the engine assembly's resolver does not cover imports
     /// in test or user game/script assemblies.
-    /// User game/script assemblies wire this through a source-generated module
-    /// initializer (a follow-up).
+    /// User game/script assemblies install this resolver through a source-generated
+    /// module initializer.
     /// </summary>
     internal static void EnsureInstalledFor(System.Reflection.Assembly assembly)
     {

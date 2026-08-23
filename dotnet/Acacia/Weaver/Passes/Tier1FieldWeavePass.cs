@@ -88,7 +88,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     /// entity's native <c>DynamicScriptFields</c> payload; the weaver rewrites
     /// element loads/stores, length reads, and whole-array assignments into calls to
     /// per-field forwarders that go straight to native storage element-by-element.
-    /// Dictionaries (kind 3) are not yet woven.
+    /// Dictionaries (kind 3) and sets (kind 4) use their own live native-backed views.
     /// </summary>
     private const int DynamicArrayKind = 1;
 
@@ -109,11 +109,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private const int DynamicSetKind = 4;
 
     /// <summary>
-    /// The largest woven array element tag. An array element is woven when its
+    /// The largest scalar array element tag. An array element takes the scalar path when its
     /// dynamic element tag is a fixed unmanaged scalar (0..12, plus sbyte 14,
     /// ushort 15, char 16) or a string (13) — the same scalars a top-level dynamic
     /// string field or a value blob field is woven from. Reference-element arrays
-    /// (tags 17/18) are not yet woven.
+    /// (tags 17/18) are classified separately and woven through typed reference helpers.
     /// </summary>
     private const byte MaxDynamicScalarTag = 16;
 

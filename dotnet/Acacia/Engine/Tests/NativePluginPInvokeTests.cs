@@ -23,8 +23,8 @@ public partial class NativePluginPInvokeTests
     // `NativeLibrary.SetDllImportResolver` is per-assembly, so the engine's
     // own resolver does not cover this declaration -- the test must call
     // `EnsureInstalledFor(thisAssembly)` for it to resolve. Production user
-    // game/script assemblies need the same wiring, supplied via a
-    // source-generated module initializer (C7 follow-up).
+    // game/script assemblies receive the same wiring from a
+    // source-generated module initializer.
     [LibraryImport(PluginName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int add(int a, int b);
