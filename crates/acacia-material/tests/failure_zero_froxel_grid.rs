@@ -8,11 +8,10 @@
 //!   - `VolumetricFeature::build` declares both compute passes regardless of
 //!     grid size; the `volumetric_scatter` callback has an early-return that
 //!     logs `"volumetric: grid size is zero, skipping scatter"` and exits
-//!     before any dispatch is recorded (see `volumetric.rs:91`).
+//!     before any dispatch is recorded.
 //!   - The `volumetric_scatter` and `volumetric_integrate` callbacks are
-//!     themselves stubbed (the GPU dispatch path is `let _ = (...)` -- see
-//!     `volumetric.rs:175`), so "skipped" is the de-facto behaviour at the
-//!     CPU level regardless of grid size today.
+//!     real GPU compute paths that bind their pipelines and dispatch workgroups
+//!     for non-zero dimensions.
 //!
 //! This test asserts:
 //!   1. Building the graph with a zero grid does not panic.
@@ -21,14 +20,9 @@
 //!   3. Strict compilation rejects an unconsumed volumetric output.
 //!
 //! SPEC GAP (minor): the spec asks for a runtime warning. The warning is
-//! emitted only when the scatter callback runs against the real (still
-//! stubbed) GPU dispatch path; without a live wgpu device the callback is
-//! never invoked. The spec's "no dispatch" property is satisfied trivially
-//! because the dispatch is currently a no-op for ALL grid sizes; the
-//! zero-grid early-return is a defensive guard rather than the load-bearing
-//! behaviour. Once the volumetric pass is wired to a real dispatch, this
-//! test should be extended to drive the callback through the GPU surface
-//! and assert the warning is logged.
+//! emitted when the scatter callback runs; without a live wgpu device the
+//! callback is never invoked by this test. The zero-grid early-return prevents
+//! the callback from reaching its GPU resource setup and dispatch path.
 
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;

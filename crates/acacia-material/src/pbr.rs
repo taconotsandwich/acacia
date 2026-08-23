@@ -137,8 +137,8 @@ pub struct PbrMaterial {
     /// G-buffer routing and byte-identical output. Any lobe bit set here routes
     /// the opaque draw to the forward-extended path and is OR'd into the
     /// shader's `texture_flags.y` word so the corresponding lobe branch runs.
-    /// The forward extension commits set these bits when their parameters are
-    /// authored; until then the field stays 0.
+    /// The loader sets these bits from authored extension parameters and
+    /// textures.
     pub lobe_flags: u32,
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
