@@ -18,7 +18,7 @@
 //!   derived per effect asset and inserted into the baked library.
 //! * [`emit_corpus`] / [`write_artifact_tree`] — per-target AOT emission of
 //!   the validated corpus (MSL source, SPIR-V words) and the staging
-//!   primitive that lays artifacts out on disk for a later pack step.
+//!   primitive used only by `tests/emission.rs` to lay artifacts out on disk.
 //!
 //! This is a build-tool library. It must never enter the shipped runtime
 //! dependency graph; `tests/runtime_graph.rs` pins that invariant.
