@@ -232,8 +232,7 @@ fn compute_world_normal(world_xz: vec2<f32>, texel_size: f32) -> vec3<f32> {
 // Three world-projected samples (YZ / XZ / XY planes) blended by
 // `pow(abs(normal), sharpness)` so the dominant axis wins. World
 // coordinates are divided by the per-layer `tiling` so the texture
-// repeat density matches the tiling the planar path would use once
-// `LayerParams.tiling` lands in the planar fallback. See
+// repeat density matches the planar path's world-space convention. See
 // `triplanar_blend_weights` in `terrain_common.wgsl` for the weight
 // math and the axis-to-blend convention.
 fn sample_layer_albedo_triplanar(
@@ -366,8 +365,7 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     } else {
         world_normal = vec3<f32>(0.0, 1.0, 0.0);
     }
-    // Roughness: per-layer roughness via the LayerParams uniform lands
-    // in slice 5b; default to mid-rough for now.
+    // Mid-roughness is the fallback when no material layer contributes.
     let roughness = 0.5;
     let metallic = 0.0;
 
@@ -460,6 +458,8 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // §5 / §11 Triplanar).
     let triplanar_active = use_triplanar(world_normal);
     var blended_albedo: vec3<f32> = vec3<f32>(0.0);
+    var blended_roughness = 0.0;
+    var total_material_weight = 0.0;
     for (var layer: u32 = 0u; layer < frame.num_layers; layer = layer + 1u) {
         let w = blended_weights[layer];
         // Skip layers the blend squashed to zero: saves one
@@ -478,22 +478,26 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         // material layer.
         //
         // Triplanar path samples three projections (world YZ / XZ /
-        // XY) and blends by `pow(abs(normal), sharpness)`; planar
-        // fallback keeps the existing within-tile splatmap UV.
-        // `LayerParams.tiling` controls the triplanar repeat
-        // density in world units per texture cycle; the planar
-        // fallback tiling lands with the LayerParams.tiling wiring
-        // slice.
+        // XY) and blends by `pow(abs(normal), sharpness)`; the planar
+        // path samples world XZ. Both use `LayerParams.tiling` as the
+        // world units per texture cycle.
+        let tiling = layer_params_array.params[layer].tiling;
         var albedo: vec3<f32>;
         if (triplanar_active) {
-            let tiling = layer_params_array.params[layer].tiling;
             albedo = sample_layer_albedo_triplanar(
                 layer, in.world_position, world_normal, tiling,
             );
         } else {
-            albedo = textureSample(layer_albedo, layer_samp, in.splatmap_uv, i32(layer)).rgb;
+            albedo = textureSample(
+                layer_albedo, layer_samp, in.world_position.xz / tiling, i32(layer),
+            ).rgb;
         }
         blended_albedo = blended_albedo + albedo * w;
+        blended_roughness = blended_roughness + layer_params_array.params[layer].roughness * w;
+        total_material_weight = total_material_weight + w;
+    }
+    if (total_material_weight > 0.0) {
+        out.metallic_roughness.y = blended_roughness / total_material_weight;
     }
 
     // Final per-fragment albedo. The inline LOD-color overlay (spec
