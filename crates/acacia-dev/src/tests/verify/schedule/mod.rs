@@ -107,6 +107,14 @@ fn scheduling_resources_include_implicit_and_explicit_exclusions() {
         vec![StepResource::DotnetOutput]
     );
 
+    let dotnet_required =
+        Step::command("fixture.dotnet-required", "dotnet required", "true", vec![])
+            .with_env("ACACIA_REQUIRE_DOTNET", "1");
+    assert_eq!(
+        dotnet_required.scheduling_resources(),
+        vec![StepResource::DotnetOutput]
+    );
+
     let gpu_device = Step::command("fixture.gpu", "gpu", "true", vec![])
         .with_env("ACACIA_REQUIRE_GPU", "1")
         .with_env("ACACIA_REQUIRE_TARGET_DEVICE", "1")

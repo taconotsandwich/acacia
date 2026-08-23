@@ -492,3 +492,34 @@ fn gpu_capability_enables_fail_closed_device_policy() {
         .any(|(key, _)| *key == "RUST_TEST_THREADS"));
     assert!(steps[0].configuration_error().is_none());
 }
+
+#[test]
+fn dotnet_toolchain_capability_serializes_managed_fixture_builds() {
+    let rows = parse_shard(
+        "e9",
+        source(&row_with_capability(
+            "breadth.e9.core",
+            "acacia-core",
+            [
+                "explicit",
+                "test|-p|acacia-core|--lib",
+                "lib",
+                "sentinel",
+                "-",
+                "none",
+            ],
+            "dotnet-toolchain",
+        )),
+    )
+    .unwrap();
+    let steps = build_steps(rows).unwrap();
+
+    assert!(matches!(
+        steps[0].evidence_policy,
+        EvidencePolicy::LibtestTarget(_)
+    ));
+    assert_eq!(
+        steps[0].scheduling_resources(),
+        vec![StepResource::DotnetOutput]
+    );
+}

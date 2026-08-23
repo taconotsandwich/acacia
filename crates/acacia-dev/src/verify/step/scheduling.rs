@@ -48,6 +48,18 @@ impl Step {
         if matches!(self.kind, StepKind::UiSessionRequired(_)) {
             resources.insert(StepResource::UiSession);
         }
+        // The managed fixture builds share one MSBuild output tree, so two of
+        // them running at once corrupt each other's intermediate files. Step
+        // configuration already requires every managed fixture step to set
+        // this, so deriving the exclusion here covers the whole catalog and
+        // cannot be forgotten by a step added later.
+        if self
+            .env
+            .iter()
+            .any(|(key, value)| *key == "ACACIA_REQUIRE_DOTNET" && *value == "1")
+        {
+            resources.insert(StepResource::DotnetOutput);
+        }
         // A host has one adapter, so two GPU steps running at once contend for
         // it: they oversubscribe the rasterizer on a software adapter and can
         // wedge each other on a hardware one. Step configuration already

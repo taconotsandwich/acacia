@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, str::from_utf8, time::Duration};
 
 use crate::verify::{
     command_selection, CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection,
-    LibtestSuite, RequiredCapabilityKind, Step, StepId,
+    LibtestSuite, RequiredCapabilityKind, Step, StepId, StepResource,
 };
 
 use super::super::inventories;
@@ -41,6 +41,7 @@ enum Fixture {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Capability {
     None,
+    DotnetToolchain,
     GpuAdapter,
     AudioOutputDevice,
     MetalToolchain,
@@ -49,7 +50,7 @@ enum Capability {
 impl Capability {
     const fn requirement(self) -> Option<RequiredCapabilityKind> {
         match self {
-            Self::None => None,
+            Self::None | Self::DotnetToolchain => None,
             Self::GpuAdapter => Some(RequiredCapabilityKind::GpuAdapter),
             Self::AudioOutputDevice => Some(RequiredCapabilityKind::AudioOutputDevice),
             Self::MetalToolchain => Some(RequiredCapabilityKind::MetalToolchain),
@@ -238,6 +239,7 @@ fn parse_row(
         "gpu-adapter" => Capability::GpuAdapter,
         "audio-output-device" => Capability::AudioOutputDevice,
         "metal-toolchain" => Capability::MetalToolchain,
+        "dotnet-toolchain" => Capability::DotnetToolchain,
         value => {
             return Err(format!(
                 "breadth {batch} line {line_number} has unknown capability `{value}`"
@@ -465,6 +467,9 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
                 .with_env("ACACIA_GPU_TEST_ADAPTER", "hardware");
         } else {
             step = step.with_env("RUST_TEST_THREADS", "1");
+        }
+        if first.capability == Capability::DotnetToolchain {
+            step = step.using_exclusive_resource(StepResource::DotnetOutput);
         }
         step = match first.fixture {
             Fixture::None => step,
