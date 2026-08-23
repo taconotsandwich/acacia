@@ -1,7 +1,8 @@
 //! `.tilesetimport` importer.
 //!
 //! Reads a standalone TOML descriptor that describes a sibling source PNG,
-//! slices it into a uniform grid (or, later, a Tiled JSON tileset), and emits:
+//! slices it with a uniform grid, explicit rectangles or a Tiled JSON tileset,
+//! and emits:
 //! - one packed `Texture` (the atlas) at the primary `asset_id`
 //! - one `Sprite` per tile
 //! - one `TextureAtlas` subasset aggregating the per-tile sprites

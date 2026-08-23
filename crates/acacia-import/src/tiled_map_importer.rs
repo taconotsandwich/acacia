@@ -317,9 +317,8 @@ impl Importer for TiledMapImporter {
                     components.insert(collider_key, collider_payload);
                 }
 
-                // Properties: emit as a passthrough component.
-                // Placeholder for a real property component in a follow-on.
-                // For now we emit an info-level trace if properties are present.
+                // Object properties are reported with an info-level trace but are not emitted.
+                // Layer properties are also not emitted.
                 if !obj.properties.is_empty() {
                     tracing::info!(
                         "Object '{}' (id={}) in layer '{}' has {} custom properties; \

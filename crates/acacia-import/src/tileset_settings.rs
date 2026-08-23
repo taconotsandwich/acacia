@@ -41,12 +41,7 @@ pub enum TilesetSettingsError {
     #[error("failed to parse tileset import settings: {0}")]
     TomlParse(#[from] toml::de::Error),
 
-    /// A grid cell partially or fully exceeds the image bounds.
-    ///
-    /// Not returned by [`crate::tileset_slicing::slice_grid`] (the cols/rows
-    /// math guarantees every cell is in-bounds). Reserved for future slicing
-    /// strategies such as `TiledJson`, which may produce arbitrary per-tile
-    /// rects.
+    /// An explicit tile rectangle is empty or extends beyond the image bounds.
     #[error("tile {id} rect {rect:?} is out of image bounds")]
     TileOutOfBounds { id: u16, rect: [u32; 4] },
 
