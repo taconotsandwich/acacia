@@ -1,8 +1,8 @@
 //! Sort-related marker components and the project-level sort layer list.
 //!
-//! The systems that interpret these markers (sprite batcher's sort key
-//! derivation, parallax `PreRender` adjustment) ship with the `2d/sprite`
-//! branch. Foundation only defines the data.
+//! The sprite batcher derives sort keys from these markers, and the parallax
+//! system (`parallax.rs`) turns `ParallaxLayer` into a `ParallaxOffset` that
+//! the sprite feature applies when it emits instances.
 
 use acacia_core::Resource;
 use acacia_ecs::{Component, World};
