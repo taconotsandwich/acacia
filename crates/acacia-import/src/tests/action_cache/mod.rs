@@ -487,7 +487,15 @@ struct ReceivedRequest {
 fn accept_before(listener: &TcpListener, deadline: Instant) -> TcpStream {
     loop {
         match listener.accept() {
-            Ok((stream, _)) => return stream,
+            Ok((stream, _)) => {
+                // BSD-derived hosts hand the accepted socket the listener's
+                // non-blocking flag, which would make every read here report
+                // that it would block instead of waiting for the request.
+                stream
+                    .set_nonblocking(false)
+                    .expect("blocking mock cache connection");
+                return stream;
+            }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 assert!(Instant::now() < deadline, "mock cache request timed out");
                 std::thread::sleep(Duration::from_millis(5));

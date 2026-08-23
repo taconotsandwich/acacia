@@ -394,6 +394,12 @@ fn serve_archive(
     requests: &AtomicU64,
     reject_requests: &AtomicBool,
 ) -> Result<(), String> {
+    // BSD-derived hosts hand the accepted socket the listener's non-blocking
+    // flag, which would make the read below report that it would block instead
+    // of honouring the timeout, and one such answer ends the worker for good.
+    stream
+        .set_nonblocking(false)
+        .map_err(|error| format!("configure managed SDK request socket: {error}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .map_err(|error| format!("set managed SDK request read timeout: {error}"))?;

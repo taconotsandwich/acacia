@@ -62,7 +62,13 @@ fn serve(listener: TcpListener, root: &Path, smoke: Option<Duration>) -> Result<
             let deadline = Instant::now() + duration;
             while Instant::now() < deadline {
                 match listener.accept() {
-                    Ok((stream, _)) => log_connection_error(serve_connection(stream, root)),
+                    Ok((stream, _)) => {
+                        // BSD-derived hosts hand the accepted socket the
+                        // listener's non-blocking flag, and serving a
+                        // connection reads it as an ordinary blocking stream.
+                        stream.set_nonblocking(false)?;
+                        log_connection_error(serve_connection(stream, root));
+                    }
                     Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(10));
                     }
