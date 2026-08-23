@@ -3,7 +3,6 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use acacia_app::{App, Plugin};
-use acacia_ecs::Phase;
 use acacia_loader::server::AssetServer;
 
 use crate::clock::DspClock;
@@ -147,7 +146,6 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     spatial_systems::ensure_resources(app);
 
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
-        app.add_system(Phase::EarlyUpdate, audio_command_drain);
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);
     }
@@ -308,12 +306,6 @@ fn stop_voice_once(
     state.voice_pool.free(voice_id);
     1
 }
-
-/// EarlyUpdate: drain any pending back-channel data from the audio thread.
-/// Currently a no-op placeholder -- the audio thread pushes commands rather
-/// than pulling. When a metering back-channel is added this system will read
-/// peak levels and update the `DspClock` resource.
-fn audio_command_drain() {}
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "tests/plugin/mod.rs"]
