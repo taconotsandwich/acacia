@@ -15,17 +15,13 @@
 //!
 //! ## Scope of this module
 //!
-//! This is v1 of tiled streaming. It introduces the data model and the cross-
-//! tile query path; it deliberately stops short of:
+//! This module holds the data model and the cross-tile query path; the
+//! streaming policy (eviction, prefetch, asynchronous loading) lives in
+//! `tiled_streaming`. One gap remains:
 //!
-//! * **Streaming policy.** [`TiledNavMesh3D::load_tile`] is synchronous and
-//!   takes a fully-deserialized tile. LRU eviction, distance-based prefetch,
-//!   and async loading are downstream concerns.
-//! * **Tile-aware baking.** Production tile baking is a follow-up. For
+//! * **Tile-aware baking.** Production tile baking is still open. For
 //!   testing and tooling, [`NavMeshTile3D::from_navmesh`] partitions an
 //!   already-baked monolithic mesh by tile bounds.
-//! * **Agent tile-awareness.** Dimension-owned agent systems consume this
-//!   shared tiled query API.
 //!
 //! Single-mesh behavior is untouched: [`NavMesh3D`] and [`NavMeshQuery3D`]
 //! continue to be the primary API. [`TiledNavMesh3D`] is a peer type rather

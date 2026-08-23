@@ -1,10 +1,9 @@
 //! Engine-layer debug-draw scaffolding for the navigation overlay. Mirrors
 //! the `acacia-physics3d` debug convention (`PhysicsDebugConfig3D` +
-//! `DebugDrawBuffer3D` + `physics_debug_draw` system) so the future editor
-//! framework can render both overlays through the same pattern.
+//! `DebugDrawBuffer3D` + `physics_debug_draw` system) so the Slint editor can
+//! render both overlays through the same pattern.
 //!
-//! The editor host itself is intentionally not built here -- the editor
-//! framework (Tauri / Qt / Slint) is still in flux. This module exposes:
+//! The editor host itself is intentionally not built here. This module exposes:
 //!
 //! * [`NavDebugConfig`] -- bitfield of which layers to draw, plus per-area
 //!   colors and overlay alpha. Inserted as a resource by
