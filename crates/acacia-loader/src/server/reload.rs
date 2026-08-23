@@ -3,9 +3,10 @@ impl AssetServer {
     /// `new_bytes`. Finds the existing handle, decodes via the registered loader,
     /// swaps in the new data, and pushes a `Reloaded` event.
     ///
-    /// Reloads do not currently park decoded data while new dependencies load.
-    /// If the reload produces dependencies that are not already loaded, this
-    /// returns an error and leaves the existing asset data in place.
+    /// If the reload produces dependencies that are not loaded yet, the decoded
+    /// data is parked in a pending load and the swap completes through
+    /// `PendingCompletion::Reload` once they arrive; the existing asset data
+    /// stays in place until then.
     ///
     /// Returns `Ok(())` if the reload succeeded or the asset was not tracked.
     pub fn perform_reload(&self, asset_id: AssetId, new_bytes: &[u8]) -> Result<(), AssetError> {
