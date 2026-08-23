@@ -336,18 +336,10 @@ impl RequiredExecutableArtifact {
         &self.identity.canonical_path
     }
 
-    #[allow(
-        dead_code,
-        reason = "scenario-owned code fixtures expose retained identity to acceptance bindings"
-    )]
     pub(crate) const fn sha256(&self) -> &Sha256Digest {
         &self.identity.sha256
     }
 
-    #[allow(
-        dead_code,
-        reason = "scenario-owned code fixtures expose retained identity to acceptance bindings"
-    )]
     pub(crate) const fn byte_length(&self) -> u64 {
         self.identity.byte_length
     }

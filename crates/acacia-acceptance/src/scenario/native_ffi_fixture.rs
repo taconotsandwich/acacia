@@ -181,10 +181,6 @@ impl NativeFfiFixture {
         })
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the native-script acceptance binding landed after fixture ownership"
-    )]
     pub(crate) fn command(&self) -> Result<Command, String> {
         let executable = {
             let state = self
@@ -203,10 +199,6 @@ impl NativeFfiFixture {
         Ok(command)
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the native-script acceptance binding landed after fixture ownership"
-    )]
     pub(crate) fn plugin_root(&self) -> Result<PathBuf, String> {
         let state = self
             .state
@@ -219,10 +211,6 @@ impl NativeFfiFixture {
         Ok(self.plugin_root.clone())
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the native-script acceptance binding landed after fixture ownership"
-    )]
     pub(crate) fn identity(&self) -> Result<NativeFfiFixtureIdentity, String> {
         let state = self
             .state
@@ -286,10 +274,6 @@ impl ScenarioScope {
         Ok(())
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the native-script acceptance binding landed after fixture ownership"
-    )]
     pub(crate) fn native_ffi_fixture(&self) -> Result<&NativeFfiFixture, String> {
         self.native_ffi_fixture
             .as_ref()

@@ -12,10 +12,10 @@ pub(super) const TARGET_DEVICE_TIMESTEP_BITS_ENV: &str =
 /// Exact target-runner facts retained by an available target-device probe.
 ///
 /// This configuration is evidence that a probe selected one runner and one
-/// device. The timestep is the adapter control that a later runner binding must
-/// pass and verify from target evidence; retaining it is not proof that a target
-/// consumed it. The configuration does not assert that the runner is available
-/// on hosts where target-device preflight is unavailable.
+/// device. The target runtime request passes the timestep from this
+/// configuration, and its projection verifies the reported bits against the
+/// retained authority. The configuration does not assert that the runner is
+/// available on hosts where target-device preflight is unavailable.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TargetDeviceConfiguration {
     target: PlatformTarget,

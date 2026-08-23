@@ -450,10 +450,6 @@ impl CapabilityProbeLease {
         Ok(Rc::clone(device))
     }
 
-    #[allow(
-        dead_code,
-        reason = "used by native FFI acceptance adapters that consume the retained marker"
-    )]
     pub(crate) fn native_ffi_marker(&self) -> Result<Rc<NativeFfiMarker>, String> {
         self.validate_access(ScenarioCapability::NativeFfi)?;
         let CapabilityLeaseOwner::NativeFfi(marker) = &self.owner else {
@@ -463,10 +459,6 @@ impl CapabilityProbeLease {
         Ok(Rc::clone(marker))
     }
 
-    #[allow(
-        dead_code,
-        reason = "used by editor acceptance adapters that consume the retained host qualification"
-    )]
     pub(crate) fn unix_editor_host(&self) -> Result<(String, String), String> {
         self.validate_access(ScenarioCapability::UnixEditorHost)?;
         let CapabilityLeaseOwner::UnixEditorHost(owner) = &self.owner else {
@@ -476,10 +468,6 @@ impl CapabilityProbeLease {
         Ok((owner.operating_system.clone(), owner.architecture.clone()))
     }
 
-    #[allow(
-        dead_code,
-        reason = "used by managed acceptance adapters that consume the retained hostfxr"
-    )]
     pub(crate) fn hostfxr(&self) -> Result<Rc<Hostfxr>, String> {
         self.validate_access(ScenarioCapability::Dotnet)?;
         let CapabilityLeaseOwner::Dotnet(hostfxr) = &self.owner else {
