@@ -4,20 +4,11 @@
 //! resources are installed, systems are registered, and the plugin's
 //! per-tick loop runs without panicking.
 //!
-//! **Wire-level integration is not exercised here**: the W3 loopback
-//! transport's `LoopbackTransport::send` requires a populated
-//! `local_conn_to_peer` map, which only the *connecting* side has after
-//! the handshake. The accepting side can receive but cannot send. The
-//! prediction module's per-direction model (client sends inputs, server
-//! sends snapshots) exposes this latent core/transport gap for the
-//! first time. It is out of scope for W4; the deterministic-reconciliation
-//! and snap-and-reapply properties are exercised in the lib's unit tests
-//! (`src/prediction/systems.rs`) which inject inbox messages directly
-//! via the crate-private `NetInbox::handle()` API.
-//!
-//! When the loopback transport gains bidirectional support (W5 follow-up
-//! on `acacia-net::core::transport::loopback`), the snapshot-receive
-//! branch can be exercised here too.
+//! **Wire-level integration is not exercised here**: this test verifies
+//! resource installation and drives the local prediction loop without a
+//! server connection. Reconciliation behavior is covered by the unit tests
+//! in `src/prediction/systems.rs`, while bidirectional loopback composition
+//! is covered by `tests/integration/composition.rs`.
 
 #![cfg(feature = "prediction")]
 

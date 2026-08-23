@@ -48,14 +48,8 @@
 //! ## Disconnect cleanup
 //!
 //! [`SnapshotBuffer<T>`] is keyed by `Entity` only — not by
-//! `ConnectionId`. A client typically holds a single connection to the
-//! server, and remote entities are addressed by their server-assigned
-//! `Entity` bits. When the connection drops, the spawned entities
-//! should be despawned by game code (via the despawn signal the
-//! interest module emits in W4, or by manual cleanup). When the entity
-//! despawns, the buffer entry becomes orphaned but harmless: a tiny
-//! fixed-size `(Entity, [Snapshot; 2])` record per type. Tests cover
-//! the despawn path; full GC is a W7 polish item.
+//! `ConnectionId`. Despawn and disconnect cleanup remove each entity's
+//! entries from every registered snapshot buffer.
 //!
 //! ## Schedule placement
 //!

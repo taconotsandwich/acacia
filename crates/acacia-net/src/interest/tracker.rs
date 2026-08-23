@@ -33,10 +33,9 @@
 //!
 //! # Spawn/despawn payload contract
 //!
-//! In W4, `SpawnMessage` carries an empty `payload: Vec<u8>`. The sibling
-//! replication module will replace it with serialized component state once
-//! `ReplicatedState::dump(entity, world) -> Vec<u8>` is stabilised. The
-//! contract is:
+//! `SpawnMessage` starts with an empty `payload: Vec<u8>`. A replication
+//! consumer can populate it with serialized component state from
+//! `ReplicationRegistry::dump_full` before sending it. The contract is:
 //!
 //! 1. Tracker detects entry  → pushes `(conn, entity)` onto `spawn_queue`.
 //! 2. Tracker detects exit   → pushes `(conn, entity)` onto `despawn_queue`.
@@ -81,16 +80,15 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // Stub message types
 // ---------------------------------------------------------------------------
 
-/// Stub spawn notification (W4).
+/// Spawn notification queued for a replication consumer.
 ///
-/// The `payload` field will be populated by the replication module once it
-/// exposes `ReplicatedState::dump`. Until then, callers should treat it as
-/// an empty hint that a spawn event occurred.
+/// The `payload` starts empty and can carry serialized component state from
+/// `ReplicationRegistry::dump_full` before the notification is sent.
 #[derive(Debug, Clone)]
 pub struct SpawnMessage {
     pub conn: ConnectionId,
     pub entity: Entity,
-    /// Reserved for W5 replication: will carry serialized component state.
+    /// Serialized component state attached by the replication consumer.
     pub payload: Vec<u8>,
 }
 

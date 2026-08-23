@@ -11,12 +11,9 @@
 //! The trait is intentionally minimal. Anything more (interpolation
 //! coefficients, per-axis tolerances, etc.) belongs in W5+.
 //!
-//! Mapping to the spec's replication attribute (5h ~line 692): a component
-//! annotated `[Replicated(predict: true)]` (C#) or, equivalently, a Rust
-//! `#[derive(Replicated)] #[replicated(predict)]` (replication module, sibling
-//! agent) implies the type also implements `Predicted`. The replication
-//! module wires per-component derives; `Predicted` is what prediction reads.
-//! Until replication ships its derive, users hand-implement `Predicted`.
+//! `#[derive(Replicated)]` handles component serialization. Prediction remains
+//! explicit: users implement `Predicted` for the state type consumed by
+//! `PredictionPlugin`.
 
 /// A component whose state the client predicts ahead of server confirmation.
 ///
