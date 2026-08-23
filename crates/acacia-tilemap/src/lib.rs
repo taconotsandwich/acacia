@@ -34,10 +34,6 @@
 //!     against a hydrated tilemap with a `Rigidbody2D` and asserts the
 //!     generated collider children cover every solid cell and miss every
 //!     empty cell, plus a runtime-edit triggering regeneration.
-//!
-//! Still pending on follow-on branches:
-//! - Tiled `.tmx`/`.tmj` importer — its own branch per the scaffold's
-//!   original guidance and CONTRIBUTING.md.
 
 #[cfg(feature = "render")]
 pub mod atlas_upload;
