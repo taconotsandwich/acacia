@@ -10,6 +10,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_machete_step(),
         quality_deny_step(),
         quality_coverage_floor_step(),
+        quality_mutation_score_step(),
         quality_nativeaot_link_step(),
     ]);
     steps
@@ -132,6 +133,20 @@ fn quality_coverage_floor_step() -> Step {
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(2_880))
+}
+
+// The whole-workspace mutation sweep is an overnight run, so the gate uses a fixed scope that
+// fits a tier's budget and can be widened as that budget allows.
+fn quality_mutation_score_step() -> Step {
+    Step::command(
+        "quality.mutation-score",
+        "ratcheted mutation-score floor for the pinned render scope",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "mutants"],
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(600))
 }
 
 fn quality_nativeaot_link_step() -> Step {
