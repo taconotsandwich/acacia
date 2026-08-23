@@ -1,5 +1,6 @@
 acacia-passed-inventory-v2
 breadth.e10.acacia-model-import	acacia-model-import	doc-tests:acacia_model_import		
+breadth.e10.acacia-model-import	acacia-model-import	lib		material::tests::catalog_type_name_is_the_envelope_type_header
 breadth.e10.acacia-model-import	acacia-model-import	lib		material::tests::writes_extensions_only_when_set_and_samplers_inline
 breadth.e10.acacia-model-import	acacia-model-import	lib		node_build::tests::directional_light_import_preserves_intensity
 breadth.e10.acacia-model-import	acacia-model-import	lib		node_build::tests::point_light_imports_candela_as_lumens

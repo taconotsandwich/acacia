@@ -9,5 +9,6 @@ gpu.render-allocator	acacia-render	lib		allocator::tests::imported_passthrough
 gpu.render-allocator	acacia-render	lib		allocator::tests::mixed_render_and_compute_writers_union_usage_flags
 gpu.render-allocator	acacia-render	lib		allocator::tests::post_resources_stay_single_sampled_when_graph_uses_msaa
 gpu.render-allocator	acacia-render	lib		allocator::tests::release_returns_to_pool
+gpu.render-allocator	acacia-render	lib		allocator::tests::render_scale_scales_viewport_relative_allocation_but_not_imported_output
 gpu.render-allocator	acacia-render	lib		allocator::tests::usage_flag_accumulation
 gpu.render-allocator	acacia-render	lib		allocator::tests::viewport_relative_allocation

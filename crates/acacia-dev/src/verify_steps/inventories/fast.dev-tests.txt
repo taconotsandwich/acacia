@@ -535,6 +535,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::error::tests::malformed_stream_has_malformed_kind
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::error::tests::missing_required_name_has_policy_mismatch_kind
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::error::tests::unlisted_failure_precedes_passed_inventory_mismatch
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::qualification::tests::custom_lib_runner_qualifies_only_its_declared_suite
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::qualification::tests::renamed_required_test_suggests_its_original_name
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::tolerated_failures::tests::listed_observed_failure_is_tolerated
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::evidence::libtest::tolerated_failures::tests::listed_observed_pass_fails_as_stale
@@ -560,6 +561,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::ca
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::catalog::tests::filtering_out_an_artifact_producer_names_it_and_the_only_argument
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::catalog::tests::skipping_a_declared_predecessor_is_refused_the_same_way
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::a_refused_removal_holds_back_an_addition_in_another_shard
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::creates_a_step_file_on_its_first_recording
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::drops_a_recorded_name_once_authorised
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::fills_the_current_host_of_a_suite_the_file_splits
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::grows_a_recorded_section_without_being_authorised
@@ -568,6 +570,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::re
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::records_an_unknown_suite_once_rather_than_per_host
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::records_from_a_step_that_failed_on_drift
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::records_the_names_a_passing_step_reported
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::records_two_changed_steps_in_exactly_two_files
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::refuses_to_drop_a_recorded_name_without_being_authorised
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::refuses_when_a_declared_cargo_target_did_not_execute
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::runner::record::tests::refuses_when_an_undeclared_cargo_target_executed
@@ -629,8 +632,8 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_ste
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::inventories::tests::rejects_an_unknown_host
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::inventories::tests::rejects_mixing_host_independent_and_per_host_records
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::inventories::tests::renders_the_text_a_shard_was_parsed_from
-fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::inventories::tests::routes_every_step_to_the_shard_that_owns_it
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::inventories::tests::separates_hosts_that_run_different_tests
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	verify::verify_steps::inventories::tests::shard_path_names_the_step_file
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	warnings::tests::editor_run_targets_every_editor_package_with_its_features
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	warnings::tests::gated_target_features_project_every_required_features_target
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	warnings::tests::runtime_run_selects_every_runtime_package

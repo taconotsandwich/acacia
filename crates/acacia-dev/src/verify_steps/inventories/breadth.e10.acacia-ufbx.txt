@@ -7,5 +7,6 @@ breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::orthographic_camera_us
 breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::sheared_uv_to_texture_matrix_is_rejected
 breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::texture_only_anisotropy_is_preserved_without_authored_scalar
 breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::third_axis_uv_to_texture_matrix_is_rejected
+breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::transmission_semantics_are_limited_to_physical_shader_types
 breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering
 breadth.e10.acacia-ufbx	acacia-ufbx	lib		frontend::tests::uv_to_texture_matrix_decomposes_to_shared_material_transform

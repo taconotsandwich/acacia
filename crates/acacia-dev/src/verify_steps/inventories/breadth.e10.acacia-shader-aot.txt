@@ -1,8 +1,15 @@
 acacia-passed-inventory-v2
 breadth.e10.acacia-shader-aot	acacia-shader-aot	doc-tests:acacia_shader_aot		
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::backends::tests::spirv_declares_runtime_arrays_and_polyfills_f16_io
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::backends::tests::spirv_emits_point_size_for_vertex_entry_points
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::backends::tests::spirv_only_declares_used_non_uniform_capabilities
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::backends::tests::spirv_restricts_buffer_accesses
 breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::tests::broken_set_aggregates_pre_codegen_failure
 breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::tests::emits_both_targets_with_real_bindings
 breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		emit::tests::reflection_captures_resource_shapes_and_visibility
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		package::ash::tests::ash_library_contains_spirv_and_decodable_metadata
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		package::ash::tests::ash_rejects_unexpanded_pipeline_overrides
+breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		package::ash::tests::wgpu_and_ash_artifacts_survive_library_round_trip
 breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		package::tests::artifact_digest_changes_with_backend_payload
 breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		package::tests::backend_selection_must_be_nonempty_and_unique
 breadth.e10.acacia-shader-aot	acacia-shader-aot	lib		package::tests::engine_wgpu_library_covers_the_validated_corpus

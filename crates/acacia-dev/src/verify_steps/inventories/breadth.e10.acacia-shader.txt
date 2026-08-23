@@ -3,6 +3,11 @@ breadth.e10.acacia-shader	acacia-shader	doc-tests:acacia_shader
 breadth.e10.acacia-shader	acacia-shader	lib		asset::tests::baked_shader_asset_round_trips
 breadth.e10.acacia-shader	acacia-shader	lib		asset::tests::base_decoder_rejects_compute_metadata
 breadth.e10.acacia-shader	acacia-shader	lib		asset::tests::raw_wgsl_is_not_a_baked_shader_asset
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::compresses_a_repetitive_library_and_round_trips_it
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::encodes_an_empty_library_to_the_fallback_constant
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::rejects_a_body_length_that_disagrees_with_the_payload
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::rejects_a_minor_version_it_does_not_know
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::rejects_an_unknown_compression_tag
 breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::rejects_truncation_and_trailing_bytes
 breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::round_trip_is_deterministic_and_shares_blobs
 breadth.e10.acacia-shader	acacia-shader	lib		tests::plugin_registers_baked_variant_cache

@@ -34,6 +34,7 @@ breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_c_header::tests::include_gua
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_c_header::tests::snapshot_c_header
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_c_header::tests::struct_uses_stdint
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_c_header::tests::void_params_in_c
+breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::native::tests::cross_namespace_using_is_guarded_by_the_requesting_function_package
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::actual_physics_ffi_types_use_managed_names_and_aligned_entity_fields
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::actual_physics_native_methods_use_query_structs
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::behavior_bindings_use_library_import_package_guards
@@ -49,6 +50,7 @@ breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::native_method
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::pointer_params_become_intptr
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::reserved_keyword_params_escaped
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_csharp::tests::snapshot_native_methods
+breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_editor_routes::tests::emits_every_protocol_route_once
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_layout_hashes::tests::different_fields_produce_different_hashes
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_layout_hashes::tests::layout_hash_contains_component
 breadth.e12.acacia-bindgen	acacia-bindgen	lib		emit_layout_hashes::tests::layout_hash_deterministic

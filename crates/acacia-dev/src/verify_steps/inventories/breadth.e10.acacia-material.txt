@@ -168,6 +168,11 @@ breadth.e10.acacia-material	acacia-material	lib		systems::camera_job_tests::empt
 breadth.e10.acacia-material	acacia-material	lib		systems::camera_job_tests::excludes_disabled_camera
 breadth.e10.acacia-material	acacia-material	lib		systems::camera_job_tests::excludes_disabled_overlay_in_stack
 breadth.e10.acacia-material	acacia-material	lib		systems::camera_job_tests::excludes_overlay_without_stack_resource
+breadth.e10.acacia-material	acacia-material	lib		systems::material_assets::tests::a_material_absent_from_the_catalog_is_reported_once
+breadth.e10.acacia-material	acacia-material	lib		systems::material_assets::tests::an_unclaimed_material_catalog_type_name_is_reported_once
+breadth.e10.acacia-material	acacia-material	lib		systems::material_assets::tests::imported_pbr_material_hydrates_into_the_store
+breadth.e10.acacia-material	acacia-material	lib		systems::material_assets::tests::imported_stylized_material_hydrates_into_the_store
+breadth.e10.acacia-material	acacia-material	lib		systems::material_assets::tests::imported_unlit_material_hydrates_into_the_store
 breadth.e10.acacia-material	acacia-material	lib		systems::tests::active_camera_output_carries_render_texture_handle
 breadth.e10.acacia-material	acacia-material	lib		systems::tests::active_camera_output_draws_skybox_only_for_skybox_clear
 breadth.e10.acacia-material	acacia-material	lib		systems::tests::active_camera_output_honors_depth_only_and_dont_clear

@@ -12,8 +12,13 @@ breadth.e11.acacia-script-cs	acacia-script-cs	lib		hosting::nativeaot::tests::di
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		assembly_not_found_error
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		call_managed_add
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		call_managed_pong
+breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		coreclr_host_explicit_path_does_not_consult_the_runtime_marker
+breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_has_no_implicit_system_fallback
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_prefers_bundled_app_dir
-breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_succeeds
+breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_rejects_malformed_marker
+breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_rejects_missing_recorded_library
+breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_tooling_probe_uses_explicit_dotnet_root
+breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		discover_hostfxr_uses_exact_recorded_path
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		function_not_found_error
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		init_runtime_succeeds
 breadth.e11.acacia-script-cs	acacia-script-cs	test:dotnet_hosting		load_hostfxr_succeeds

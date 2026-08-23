@@ -1,10 +1,14 @@
 acacia-passed-inventory-v2
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		color_writes_at_byte_offset
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		dead_entity_returns_false
+breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		float_write_against_byte_registered_dynamic_id_round_trips
+breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		float_write_aimed_at_present_typed_component_returns_false
+breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		float_write_out_of_bounds_returns_false
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		float_writes_at_byte_offset
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		position_at_t_one_equals_to
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		position_at_t_zero_equals_from
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		position_lerps_to_target_at_t_05
+breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		property_variant_mismatch_returns_false
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		registry_round_trip
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		rotation_slerps_quaternions
 breadth.e10.acacia-tween.dimension-3d	acacia-tween	test:property_tests		scale_lerps_vec3

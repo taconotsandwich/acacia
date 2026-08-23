@@ -13,6 +13,7 @@ breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::frustum_reject
 breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::frustum_rejects_sphere_far_left
 breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::near_far_accessors
 breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::orthographic_projection_matrix_is_finite
+breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::perspective_projection_keeps_ndc_y_up
 breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::perspective_projection_matrix_is_finite
 breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::projection_matches_glam_reference
 breadth.e10.acacia-render3d	acacia-render3d	lib		camera3d::tests::view_matrix_at_origin_looking_pos_z

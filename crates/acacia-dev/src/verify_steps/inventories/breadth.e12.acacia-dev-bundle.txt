@@ -1,6 +1,7 @@
 acacia-passed-inventory-v2
 breadth.e12.acacia-dev-bundle	acacia-dev-bundle	doc-tests:acacia_dev_bundle		
 breadth.e12.acacia-dev-bundle	acacia-dev-bundle	lib		dev_bundle::cargo::tests::import_worker_build_is_exact_and_feature_scoped
+breadth.e12.acacia-dev-bundle	acacia-dev-bundle	lib		dev_bundle::dotnet::tests::managed_editor_bundle_does_not_copy_the_build_machine_hostfxr_marker
 breadth.e12.acacia-dev-bundle	acacia-dev-bundle	lib		dev_bundle::options::tests::accepts_just_option_separator
 breadth.e12.acacia-dev-bundle	acacia-dev-bundle	lib		dev_bundle::options::tests::defaults_to_staging_without_packaging
 breadth.e12.acacia-dev-bundle	acacia-dev-bundle	lib		dev_bundle::options::tests::help_is_a_build_selector_not_a_positional_help_alias

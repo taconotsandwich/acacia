@@ -92,6 +92,9 @@ gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	slot_map::tests::len_
 gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	slot_map::tests::out_of_bounds_index
 gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	slot_map::tests::remove_returns_value
 gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	slot_map::tests::stale_handle_returns_error
+gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	surface::tests::ordinary_surface_prefers_opaque_alpha
+gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	surface::tests::transparent_surface_prefers_premultiplied_alpha
+gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	surface::tests::window_transparency_maps_onto_the_alpha_intent
 gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	test_helpers::tests::adapter_parser_defaults_to_hardware_and_accepts_only_named_policies
 gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	test_helpers::tests::every_failure_class_skips_only_when_gpu_is_optional
 gpu.acacia-gpu-library	acacia-gpu	lib	aarch64-apple-darwin	test_helpers::tests::gpu_error_categories_preserve_failure_meaning

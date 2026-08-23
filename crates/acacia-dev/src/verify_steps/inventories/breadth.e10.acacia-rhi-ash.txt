@@ -46,6 +46,7 @@ breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::barriers::tests::storage_
 breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::barriers::tests::texture_layout_persists_between_submissions
 breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::barriers::tests::transfer_destination_then_vertex_read_emits_buffer_barrier
 breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::barriers::tests::write_after_read_and_write_after_write_both_emit_barriers
+breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::barriers::validation::tests::rejects_storage_hazard_between_draws_with_resource_and_command_indices
 breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::bindings::tests::descriptor_types_and_pool_sizes_follow_logical_bindings
 breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::device::tests::device_wrapper_is_send_and_sync
 breadth.e10.acacia-rhi-ash	acacia-rhi-ash	lib		vulkan::device::tests::memory_allocation_reservations_stop_at_the_native_limit

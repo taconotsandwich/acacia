@@ -34,6 +34,14 @@ breadth.e9.acacia-binary	acacia-binary	lib		binary_value::tests::round_trip_nega
 breadth.e9.acacia-binary	acacia-binary	lib		binary_value::tests::round_trip_nested_table
 breadth.e9.acacia-binary	acacia-binary	lib		binary_value::tests::round_trip_string_larger_than_u16_ceiling
 breadth.e9.acacia-binary	acacia-binary	lib		binary_value::tests::round_trip_unicode_string
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::decode_rejects_bad_magic
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::decode_rejects_short_buffer
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::decode_rejects_trailing_bytes
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::decode_rejects_type_name_mismatch
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::decode_rejects_unsupported_version
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::payload_forms_reject_each_others_magic
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::round_trip_large_f32_vector_uses_four_bytes_per_sample
+breadth.e9.acacia-binary	acacia-binary	lib		typed_payload::tests::round_trip_representative_struct
 breadth.e9.acacia-binary	acacia-binary	lib		value::tests::absent_array_elements_are_rejected_instead_of_changing_positions
 breadth.e9.acacia-binary	acacia-binary	lib		value::tests::absent_struct_fields_are_omitted_without_adding_a_null_variant
 breadth.e9.acacia-binary	acacia-binary	lib		value::tests::direct_serializer_rejects_values_the_binary_tree_cannot_represent

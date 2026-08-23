@@ -68,6 +68,9 @@ breadth.e10.acacia-gpu	acacia-gpu	lib		slot_map::tests::len_tracks_live_entries
 breadth.e10.acacia-gpu	acacia-gpu	lib		slot_map::tests::out_of_bounds_index
 breadth.e10.acacia-gpu	acacia-gpu	lib		slot_map::tests::remove_returns_value
 breadth.e10.acacia-gpu	acacia-gpu	lib		slot_map::tests::stale_handle_returns_error
+breadth.e10.acacia-gpu	acacia-gpu	lib		surface::tests::ordinary_surface_prefers_opaque_alpha
+breadth.e10.acacia-gpu	acacia-gpu	lib		surface::tests::transparent_surface_prefers_premultiplied_alpha
+breadth.e10.acacia-gpu	acacia-gpu	lib		surface::tests::window_transparency_maps_onto_the_alpha_intent
 breadth.e10.acacia-gpu	acacia-gpu	lib		test_helpers::tests::adapter_parser_defaults_to_hardware_and_accepts_only_named_policies
 breadth.e10.acacia-gpu	acacia-gpu	lib		test_helpers::tests::every_failure_class_skips_only_when_gpu_is_optional
 breadth.e10.acacia-gpu	acacia-gpu	lib		test_helpers::tests::gpu_error_categories_preserve_failure_meaning

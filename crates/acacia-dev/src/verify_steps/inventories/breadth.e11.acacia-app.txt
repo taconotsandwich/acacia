@@ -56,6 +56,7 @@ breadth.e11.acacia-app	acacia-app	lib		settings::tests::registry_register_reject
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_does_not_read_legacy_directory
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_excludes_user_scope
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_finds_files
+breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_keeps_a_stem_of_non_ascii_whitespace
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_missing_dir
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_rejects_empty_setting_stems
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::scan_settings_dir_rejects_invalid_binary_without_partial_results
@@ -63,6 +64,7 @@ breadth.e11.acacia-app	acacia-app	lib		settings::tests::scoped_tables_reject_a_p
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::settings_asset_id_format
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::settings_batch_rejects_all_files_before_world_mutation
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::settings_batch_rejects_empty_keys_before_world_mutation
+breadth.e11.acacia-app	acacia-app	lib		settings::tests::settings_batch_treats_a_non_ascii_space_key_as_unregistered
 breadth.e11.acacia-app	acacia-app	lib		settings::tests::value_table_round_trip
 breadth.e11.acacia-app	acacia-app	lib		time::tests::explicit_advance_is_consumed_without_resampling
 breadth.e11.acacia-app	acacia-app	lib		time::tests::explicit_seconds_advance_preserves_the_canonical_f32_value

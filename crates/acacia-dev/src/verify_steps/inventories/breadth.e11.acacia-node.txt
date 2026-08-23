@@ -228,8 +228,8 @@ breadth.e11.acacia-node	acacia-node	lib		save::output_tests::atomic_write_no_par
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::binary_header_snapshot
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::float_cleanup_does_not_rewrite_strings
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_dimensional_nodes_round_trip
+breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_excludes_entities_without_authored_identity
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_general_node_round_trip
-breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_missing_entity_uuid_returns_error
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_rejects_3d_marker_without_transform
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_rejects_entity_without_dimension_marker
 breadth.e11.acacia-node	acacia-node	lib		save::output_tests::save_rejects_general_marker_with_transform

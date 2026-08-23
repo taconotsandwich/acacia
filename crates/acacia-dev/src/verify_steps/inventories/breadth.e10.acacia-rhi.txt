@@ -1,6 +1,6 @@
 acacia-passed-inventory-v2
 breadth.e10.acacia-rhi	acacia-rhi	doc-tests:acacia_rhi		
-breadth.e10.acacia-rhi	acacia-rhi	lib		access::tests::attachments::absent_depth_ops_leave_depth_read_only_while_stencil_is_writable
+breadth.e10.acacia-rhi	acacia-rhi	lib		access::tests::attachments::color_and_depth_stencil_attachments_are_recorded_once_per_aspect
 breadth.e10.acacia-rhi	acacia-rhi	lib		access::tests::attachments::color_load_role_is_held_across_the_pass_regardless_of_store
 breadth.e10.acacia-rhi	acacia-rhi	lib		access::tests::attachments::resolve_target_is_written_only_at_pass_end
 breadth.e10.acacia-rhi	acacia-rhi	lib		access::tests::bindings::buffer_array_elements_expand_at_the_dispatch

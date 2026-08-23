@@ -161,7 +161,7 @@ breadth.e10.acacia-import	acacia-import	lib		pipeline::tests::skipped_import_pre
 breadth.e10.acacia-import	acacia-import	lib		pipeline::tests::stale_assets_returns_sources_with_changed_primary_inputs
 breadth.e10.acacia-import	acacia-import	lib		pipeline::tests::stored_custom_settings_reach_analysis_and_execution_unchanged
 breadth.e10.acacia-import	acacia-import	lib		pipeline::tests::unchanged_import_skips_only_when_the_complete_action_matches
-breadth.e10.acacia-import	acacia-import	lib		pipeline::tests::unsupported_extension_rejection_preserves_source_key
+breadth.e10.acacia-import	acacia-import	lib		pipeline::tests::unsupported_extension_rejection_has_no_source_key
 breadth.e10.acacia-import	acacia-import	lib		plugin::tests::no_op_without_asset_server
 breadth.e10.acacia-import	acacia-import	lib		plugin::tests::no_op_without_import_service
 breadth.e10.acacia-import	acacia-import	lib		plugin::tests::on_disk_change_reloads_asset_and_emits_reloaded_event
@@ -199,6 +199,7 @@ breadth.e10.acacia-import	acacia-import	lib		rename_detect::tests::no_false_posi
 breadth.e10.acacia-import	acacia-import	lib		shader_importer::tests::extensions_contains_wgsl
 breadth.e10.acacia-import	acacia-import	lib		shader_importer::tests::import_copies_wgsl_to_cache
 breadth.e10.acacia-import	acacia-import	lib		shader_importer::tests::import_rejects_empty_shader
+breadth.e10.acacia-import	acacia-import	lib		sprite_atlas_importer::tests::atlas_descriptor_sets_pixels_per_unit
 breadth.e10.acacia-import	acacia-import	lib		sprite_atlas_importer::tests::pack_four_pngs_fits_and_no_overlap
 breadth.e10.acacia-import	acacia-import	lib		sprite_atlas_importer::tests::strict_import_input_paths_do_not_fall_back_to_atlas_descriptor_directory
 breadth.e10.acacia-import	acacia-import	lib		sprite_atlas_importer::tests::strict_import_input_paths_reject_atlas_absolute_and_parent_paths
@@ -211,7 +212,6 @@ breadth.e10.acacia-import	acacia-import	lib		systems::tests::changed_paths_impor
 breadth.e10.acacia-import	acacia-import	lib		terrain_data_importer::tests::complete_settings_drive_r32_import
 breadth.e10.acacia-import	acacia-import	lib		terrain_data_importer::tests::terrain_tile_files_are_typed_for_runtime_loader
 breadth.e10.acacia-import	acacia-import	lib		tile_data_importer::tests::passes_through_canonical_tile_data
-breadth.e10.acacia-import	acacia-import	lib		tile_data_importer::tests::rejects_two_byte_tile_data
 breadth.e10.acacia-import	acacia-import	lib		tiled_map::tests::objects::custom_properties_round_trip_all_types
 breadth.e10.acacia-import	acacia-import	lib		tiled_map::tests::objects::custom_properties_round_trip_all_types_tmx
 breadth.e10.acacia-import	acacia-import	lib		tiled_map::tests::objects::object_layer_tmx_all_shapes
@@ -284,8 +284,10 @@ breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::source_ima
 breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::strict_import_input_paths_use_only_the_active_tileset_mode
 breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::tiled_metadata::standalone_image_collection_error_is_explicit
 breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::tiled_metadata::tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable
+breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::tiled_metadata::tiled_metadata_tileset_honors_descriptor_pixels_per_unit
 breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::tiled_metadata::tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions
 breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::tiled_metadata::tsx_metadata_resolves_its_image_and_emits_real_assets
+breadth.e10.acacia-import	acacia-import	lib		tileset_importer::tests::tileset_descriptor_sets_pixels_per_unit
 breadth.e10.acacia-import	acacia-import	lib		tileset_settings::tests::explicit_mode_parses_from_toml
 breadth.e10.acacia-import	acacia-import	lib		tileset_settings::tests::explicit_mode_without_cell_size_parses_to_none_cell_size
 breadth.e10.acacia-import	acacia-import	lib		tileset_settings::tests::minimal_grid_sidecar_applies_texture_defaults
@@ -325,6 +327,7 @@ breadth.e10.acacia-import	acacia-import	lib		worker::capabilities::tests::catalo
 breadth.e10.acacia-import	acacia-import	lib		worker::config::tests::configuration_rejects_unbounded_zero_deadlines
 breadth.e10.acacia-import	acacia-import	lib		worker::executable::tests::missing_sibling_is_a_hard_error
 breadth.e10.acacia-import	acacia-import	lib		worker::executable::tests::resolves_only_the_exact_sibling
+breadth.e10.acacia-import	acacia-import	lib		worker::executable::tests::resolves_through_a_symlinked_host
 breadth.e10.acacia-import	acacia-import	lib		worker::process::tests::invalid_explicit_worker_path_is_a_hard_startup_failure
 breadth.e10.acacia-import	acacia-import	lib		worker::process::tests::worker_authenticates_as_a_distinct_process_and_shuts_down
 breadth.e10.acacia-import	acacia-import	lib		worker::runtime::tests::settings_validation_rejection_preserves_source_key

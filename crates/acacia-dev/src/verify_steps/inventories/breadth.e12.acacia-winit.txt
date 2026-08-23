@@ -16,6 +16,7 @@ breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::native_frame_inter
 breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::native_frame_interval_does_not_manual_limit_vsync
 breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::native_frame_interval_positive_target_wins
 breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::native_frame_interval_uncaps_only_when_vsync_is_disabled
+breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::prepare_app_queues_input_only_for_a_registered_consumer
 breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::requested_exit_code_observes_the_first_published_request
 breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::slot_assignment_is_stable_across_a_contact_lifetime
 breadth.e12.acacia-winit	acacia-winit	lib		event_loop::tests::slot_table_exhaustion_drops_extra_contacts

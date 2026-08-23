@@ -46,6 +46,9 @@ breadth.e12.acacia-build	acacia-build	lib		build::size_report::tests::resolve_la
 breadth.e12.acacia-build	acacia-build	lib		build::size_report::tests::scan_app_layout_reads_contents_tree
 breadth.e12.acacia-build	acacia-build	lib		build::size_report::tests::scan_plain_layout_categorizes_components_and_groups
 breadth.e12.acacia-build	acacia-build	lib		build::size_report::tests::scan_tolerates_missing_scripts_and_data
+breadth.e12.acacia-build	acacia-build	lib		build::tests::a_path_dependency_that_is_not_an_engine_crate_is_ignored
+breadth.e12.acacia-build	acacia-build	lib		build::tests::a_plugin_anchored_to_another_checkout_names_both_checkouts
+breadth.e12.acacia-build	acacia-build	lib		build::tests::a_plugin_anchored_to_this_checkout_earns_no_engine_checkout_note
 breadth.e12.acacia-build	acacia-build	lib		build::tests::already_canonical_node_stages_unchanged
 breadth.e12.acacia-build	acacia-build	lib		build::tests::async_loading_knob_controls_the_runtime_in_every_profile
 breadth.e12.acacia-build	acacia-build	lib		build::tests::browser_managed_builds_are_owned_by_web_managed_module
@@ -100,6 +103,7 @@ breadth.e12.acacia-build	acacia-build	lib		build::tests::import_preserves_preass
 breadth.e12.acacia-build	acacia-build	lib		build::tests::imported_name_form_node_stages_canonical
 breadth.e12.acacia-build	acacia-build	lib		build::tests::imported_node_with_disabled_package_fails
 breadth.e12.acacia-build	acacia-build	lib		build::tests::ios_bundle_xcode_project_generation_is_split_from_staging
+breadth.e12.acacia-build	acacia-build	lib		build::tests::library_runtime_targets_use_the_wrapper_package_and_parent_features
 breadth.e12.acacia-build	acacia-build	lib		build::tests::locked_wasm_bindgen_version_reads_cargo_lock_package
 breadth.e12.acacia-build	acacia-build	lib		build::tests::managed_engine_package_defines_are_msbuild_safe
 breadth.e12.acacia-build	acacia-build	lib		build::tests::managed_window_sources_follow_the_explicit_package_define
@@ -117,8 +121,8 @@ breadth.e12.acacia-build	acacia-build	lib		build::tests::native_plugin_server_bu
 breadth.e12.acacia-build	acacia-build	lib		build::tests::native_plugin_snapshots_isolate_client_and_server_artifacts
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_2d_tree_round_trip_as_acnd
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_accepts_component_when_owning_package_enabled
+breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_accepts_registered_root_subasset_and_unset_references
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_bakes_binary_particle_effect_variant
-breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_bakes_particle_effect_runtime_type_aliases
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_complex_tree_round_trip
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_content_groups_default_group_for_unassigned
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_content_groups_empty_project
@@ -137,6 +141,7 @@ breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_nodes_expands_impo
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_preserves_zero_field_behavior_metadata
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_rejects_component_from_disabled_engine_package
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_rejects_compute_wgsl_without_compute_package
+breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_rejects_node_reference_to_unregistered_asset
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_rejects_unsupported_field_map_version
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_replaces_project_wgsl_with_baked_shader_asset
 breadth.e12.acacia-build	acacia-build	lib		build::tests::pack_resolves_imports_across_packed_shaders

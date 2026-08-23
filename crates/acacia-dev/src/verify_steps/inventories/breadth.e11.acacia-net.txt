@@ -169,7 +169,7 @@ breadth.e11.acacia-net	acacia-net	lib		prediction::seq::tests::next_wraps_around
 breadth.e11.acacia-net	acacia-net	lib		prediction::seq::tests::u16_style_wraparound_sequence
 breadth.e11.acacia-net	acacia-net	lib		prediction::snapshot::tests::different_inner_state_types_produce_different_ids
 breadth.e11.acacia-net	acacia-net	lib		prediction::snapshot::tests::same_inner_state_type_produces_stable_id
-breadth.e11.acacia-net	acacia-net	lib		prediction::snapshot::tests::snapshot_round_trip_via_bincode
+breadth.e11.acacia-net	acacia-net	lib		prediction::snapshot::tests::snapshot_round_trip_via_postcard
 breadth.e11.acacia-net	acacia-net	lib		prediction::systems::tests::deterministic_reconciliation_property
 breadth.e11.acacia-net	acacia-net	lib		prediction::systems::tests::empty_buffer_snapshot_does_not_panic
 breadth.e11.acacia-net	acacia-net	lib		prediction::systems::tests::input_envelope_message_type_id_is_stable_and_unique
@@ -392,10 +392,11 @@ breadth.e11.acacia-net	acacia-net	lib		replication::ticks::tests::dead_entity_ti
 breadth.e11.acacia-net	acacia-net	lib		replication::ticks::tests::removed_component_tick_is_pruned_from_live_entity
 breadth.e11.acacia-net	acacia-net	lib		replication::ticks::tests::ticks_are_stable_per_entity_and_component
 breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::component_removal_round_trips_in_v1_message
-breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::encoded_size_estimator_matches_bincode
+breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::encoded_size_estimator_matches_wire_payload
 breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::network_entity_id_rejects_zero_on_the_wire
 breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::replicated_type_id_is_deterministic
 breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::replication_message_is_a_net_message
+breadth.e11.acacia-net	acacia-net	lib		replication::wire::tests::varint_len_matches_postcard_at_boundaries
 breadth.e11.acacia-net	acacia-net	test:authority		auth_reject_closes_connection_before_connected_event
 breadth.e11.acacia-net	acacia-net	test:authority		health_negative_clamps_to_zero
 breadth.e11.acacia-net	acacia-net	test:authority		two_quic_clients_receive_distinct_authoritative_server_ids
@@ -441,7 +442,7 @@ breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::ffi_rejects_payload_ab
 breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::message_type_id_rejects_bad_utf8
 breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::message_type_id_round_trips_through_ffi
 breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::net_missing_when_plugin_not_installed
-breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::raw_bytes_match_typed_bincode
+breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::raw_bytes_match_typed_payload
 breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::register_recv_rejects_channel_conflict_even_when_inbox_exists
 breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::send_recv_raw_bytes_round_trip
 breadth.e11.acacia-net	acacia-net	test:ffi		raw_messages::world_unavailable_when_pointer_not_set

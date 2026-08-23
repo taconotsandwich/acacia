@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-runtime-cdylib	acacia-runtime-cdylib	lib		tests::facade_reexports_the_parent_surface

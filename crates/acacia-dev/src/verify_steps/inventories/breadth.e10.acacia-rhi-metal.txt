@@ -1,8 +1,10 @@
 acacia-passed-inventory-v2
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	doc-tests:acacia_rhi_metal		
+breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		abi::codec::tests::codec_accepts_a_mapped_buffer_with_no_size_requirement_of_its_own
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		abi::codec::tests::codec_round_trips_canonical_abi
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		abi::codec::tests::codec_round_trips_final_entry_with_only_a_binding_collection
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		abi::codec::tests::decoder_rejects_trailing_bytes
+breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		abi::codec::tests::encoder_rejects_a_buffer_binding_requirement_for_an_unmapped_buffer
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		abi::codec::tests::encoder_rejects_noncanonical_maps_and_baked_constants
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		macos::bindings::tests::immediate_writes_preserve_unwritten_bytes
 breadth.e10.acacia-rhi-metal	acacia-rhi-metal	lib		macos::capabilities::tests::topology_is_not_reduced_to_two_kinds
