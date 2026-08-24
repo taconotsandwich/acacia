@@ -21,7 +21,7 @@ fn overridden_knobs_render_cargo_syntax() {
         opt_level: OptLevel::O3,
         lto: Lto::ThinLocal,
         strip: StripMode::None,
-        panic: PanicStrategy::Abort,
+        panic: Some(PanicStrategy::Abort),
         ..BuildReleaseSection::default()
     };
     let toml = release_profile_tables_toml(&release);

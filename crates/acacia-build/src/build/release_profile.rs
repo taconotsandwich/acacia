@@ -39,7 +39,7 @@ pub(super) fn release_profile_cargo_env(
         ),
         (
             "CARGO_PROFILE_RELEASE_PANIC",
-            release.panic.as_cargo_str().to_string(),
+            release.panic_strategy().as_cargo_str().to_string(),
         ),
     ]
 }
@@ -169,7 +169,7 @@ where
                 .to_string(),
         ));
     }
-    if release.panic_immediate_abort && release.panic != PanicStrategy::Abort {
+    if release.panic_immediate_abort && release.panic_strategy() != PanicStrategy::Abort {
         return Err(CliError::Other(
             "`panic_immediate_abort = true` requires `panic = \"abort\"`; set the release panic strategy to abort or disable immediate-abort panics"
                 .to_string(),
@@ -224,7 +224,10 @@ pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> Stri
     toml.push_str(&format!("lto = {}\n", release.lto.as_toml_value()));
     toml.push_str("codegen-units = 1\n");
     toml.push_str(&format!("strip = \"{}\"\n", release.strip.as_cargo_str()));
-    toml.push_str(&format!("panic = \"{}\"\n", release.panic.as_cargo_str()));
+    toml.push_str(&format!(
+        "panic = \"{}\"\n",
+        release.panic_strategy().as_cargo_str()
+    ));
     toml
 }
 

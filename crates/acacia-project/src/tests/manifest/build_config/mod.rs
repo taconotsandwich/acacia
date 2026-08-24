@@ -8,13 +8,18 @@ fn parse_features(toml: &str) -> Result<BuildFeaturesSection, toml::de::Error> {
     toml::from_str(toml)
 }
 
+fn parse_host(toml: &str) -> Result<BuildHostSection, toml::de::Error> {
+    toml::from_str(toml)
+}
+
 #[test]
 fn release_defaults_match_the_size_tuned_shipping_profile() {
     let release = parse_release("").unwrap();
     assert_eq!(release.opt_level, OptLevel::S);
     assert_eq!(release.lto, Lto::Fat);
     assert_eq!(release.strip, StripMode::Symbols);
-    assert_eq!(release.panic, PanicStrategy::Unwind);
+    assert_eq!(release.panic, None);
+    assert_eq!(release.panic_strategy(), PanicStrategy::Unwind);
     assert!(!release.build_std);
     assert!(!release.panic_immediate_abort);
     assert!(!release.optimize_for_size);
@@ -42,12 +47,162 @@ pack_compression = "lz4"
     assert_eq!(release.opt_level, OptLevel::O3);
     assert_eq!(release.lto, Lto::Thin);
     assert_eq!(release.strip, StripMode::None);
-    assert_eq!(release.panic, PanicStrategy::Abort);
+    assert_eq!(release.panic, Some(PanicStrategy::Abort));
     assert!(release.build_std);
     assert!(release.panic_immediate_abort);
     assert!(release.optimize_for_size);
     assert_eq!(release.toolchain.as_deref(), Some("nightly"));
     assert_eq!(release.pack_compression, PackCompression::Lz4);
+}
+
+#[test]
+fn release_panic_is_unset_until_written() {
+    let unset = parse_release("").unwrap();
+    assert_eq!(unset.panic, None);
+    assert_eq!(unset.panic_strategy(), PanicStrategy::Unwind);
+
+    let explicit = parse_release("panic = \"unwind\"").unwrap();
+    assert_eq!(explicit.panic, Some(PanicStrategy::Unwind));
+    assert_eq!(explicit.panic_strategy(), PanicStrategy::Unwind);
+}
+
+#[test]
+fn host_profile_defaults_to_the_std_kind() {
+    let host = parse_host(
+        r#"
+[desktop]
+target = "x86_64-unknown-linux-gnu"
+"#,
+    )
+    .unwrap();
+    let profile = &host.profiles["desktop"];
+    assert_eq!(profile.kind, BuildHostKind::Std);
+    assert!(!profile.kind.is_no_std());
+    assert_eq!(profile.kind.as_str(), "std");
+    assert_eq!(profile.heap_bytes, None);
+    assert_eq!(profile.heap_bytes_or_default(), DEFAULT_BARE_HEAP_BYTES);
+}
+
+#[test]
+fn host_profile_parses_kind_target_and_heap_bytes() {
+    let host = parse_host(
+        r#"
+[handheld]
+kind = "no-std"
+target = "aarch64-unknown-none"
+heap_bytes = 4194304
+"#,
+    )
+    .unwrap();
+    let profile = &host.profiles["handheld"];
+    assert_eq!(profile.kind, BuildHostKind::NoStd);
+    assert!(profile.kind.is_no_std());
+    assert_eq!(profile.kind.as_str(), "no-std");
+    assert_eq!(profile.target.as_deref(), Some("aarch64-unknown-none"));
+    assert_eq!(profile.heap_bytes, Some(4 * 1024 * 1024));
+    assert_eq!(profile.heap_bytes_or_default(), 4 * 1024 * 1024);
+}
+
+#[test]
+fn host_rejects_unknown_kind_tokens() {
+    for kind in ["nostd", "no_std"] {
+        let toml = format!("[handheld]\nkind = \"{kind}\"\n");
+        assert!(parse_host(&toml).is_err(), "{kind}");
+    }
+}
+
+#[test]
+fn host_profile_rejects_unknown_keys() {
+    let error = parse_host(
+        r#"
+[handheld]
+kind = "no-std"
+heap_size = 8388608
+"#,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("unknown field `heap_size`"), "{error}");
+}
+
+#[test]
+fn host_rejects_the_reserved_profile_names() {
+    for (name, toml) in [("std", "[std]\n"), ("default", "[default]\n")] {
+        let error = parse_host(toml).unwrap_err().to_string();
+        assert!(
+            error.contains(&format!("host profile name '{name}' is reserved")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn host_rejects_invalid_profile_names() {
+    for name in ["", "UPPER", "-leading", "trailing-", "double--dash"] {
+        let toml = format!("[\"{name}\"]\n");
+        let error = parse_host(&toml).unwrap_err().to_string();
+        assert!(
+            error.contains("expected a non-empty kebab-case identifier"),
+            "{name}: {error}"
+        );
+    }
+}
+
+#[test]
+fn host_default_must_name_a_declared_profile() {
+    let error = parse_host("default = \"missing\"\n")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("default host profile 'missing' is not declared"),
+        "{error}"
+    );
+}
+
+#[test]
+fn host_select_prefers_the_flag_over_the_manifest_default() {
+    let host = parse_host(
+        r#"
+default = "desktop"
+
+[desktop]
+
+[handheld]
+kind = "no-std"
+"#,
+    )
+    .unwrap();
+    let HostSelection::Profile(name, profile) = host.select(Some("handheld")).unwrap() else {
+        panic!("expected the flag-selected profile");
+    };
+    assert_eq!(name, "handheld");
+    assert_eq!(profile.kind, BuildHostKind::NoStd);
+}
+
+#[test]
+fn host_select_falls_back_to_the_builtin_std_host() {
+    let host = BuildHostSection::default();
+    assert_eq!(host.select(None), Ok(HostSelection::Std));
+
+    let builtin_default = parse_host("default = \"std\"\n").unwrap();
+    assert_eq!(builtin_default.select(None), Ok(HostSelection::Std));
+    assert_eq!(builtin_default.select(Some("std")), Ok(HostSelection::Std));
+}
+
+#[test]
+fn host_select_rejects_unknown_names_listing_declared_ones() {
+    let host = parse_host(
+        r#"
+[zeta]
+
+[alpha]
+"#,
+    )
+    .unwrap();
+    assert_eq!(
+        host.select(Some("missing")).unwrap_err(),
+        "unknown host profile 'missing'; declared profiles: alpha, zeta (or the builtin 'std')"
+    );
 }
 
 #[test]
