@@ -25,5 +25,8 @@ pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Res
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
 pub use entity::{ArchetypeId, Entity, EntityId, EntityMeta};
 
-#[cfg(not(feature = "std"))]
 pub use __private::set_fresh_id_seed;
+
+#[cfg(test)]
+#[path = "tests/lib/mod.rs"]
+mod tests;

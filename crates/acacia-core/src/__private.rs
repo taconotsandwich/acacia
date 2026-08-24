@@ -159,16 +159,24 @@ pub fn fresh_uuid() -> uuid::Uuid {
 
 /// Sets the deterministic source used for fresh IDs without `std`.
 ///
+/// Builds with `std` seed fresh IDs from the operating system, so this call is
+/// accepted and ignored.
+///
 /// Bare-metal hosts should call this once at boot with hardware entropy so IDs
 /// differ between runs. The default seed is zero. Generated IDs are v4-shaped
 /// but are not random.
-#[cfg(not(feature = "std"))]
 pub fn set_fresh_id_seed(seed: [u8; 16]) {
-    let hi = u64::from_be_bytes(seed[..8].try_into().expect("seed half has fixed length"));
-    let lo = u64::from_be_bytes(seed[8..].try_into().expect("seed half has fixed length"));
-    SEED_HI.store(hi, Ordering::Relaxed);
-    SEED_LO.store(lo, Ordering::Relaxed);
-    COUNTER.store(0, Ordering::Relaxed);
+    #[cfg(feature = "std")]
+    let _ = seed;
+
+    #[cfg(not(feature = "std"))]
+    {
+        let hi = u64::from_be_bytes(seed[..8].try_into().expect("seed half has fixed length"));
+        let lo = u64::from_be_bytes(seed[8..].try_into().expect("seed half has fixed length"));
+        SEED_HI.store(hi, Ordering::Relaxed);
+        SEED_LO.store(lo, Ordering::Relaxed);
+        COUNTER.store(0, Ordering::Relaxed);
+    }
 }
 
 #[cfg(test)]
