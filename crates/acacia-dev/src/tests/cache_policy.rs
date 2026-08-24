@@ -85,18 +85,25 @@ fn artifact_reset_steps_never_reuse_passes() {
         [
             "isolation.runtime-wasm-web-reset",
             "isolation.runtime-wasm-scaffold-reset",
+            "isolation.nostd-host-desktop-reset",
+            "isolation.nostd-host-bare-reset",
         ]
     );
     for step in resets {
-        assert_eq!(
-            step.args,
-            [
+        let expected = match step.id.as_str() {
+            "isolation.runtime-wasm-web-reset" | "isolation.runtime-wasm-scaffold-reset" => vec![
                 "-f",
                 "target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm",
             ],
-            "{}",
-            step.id.as_str()
-        );
+            "isolation.nostd-host-desktop-reset" => {
+                vec!["-rf", "target/acacia-dev/nostd-host/desktop"]
+            }
+            "isolation.nostd-host-bare-reset" => {
+                vec!["-rf", "target/acacia-dev/nostd-host/bare"]
+            }
+            other => panic!("unexpected reset step {other}"),
+        };
+        assert_eq!(step.args, expected, "{}", step.id.as_str());
         assert!(step.no_cache, "{} must always remove stale output", step.id.as_str());
         assert!(!step.cache_eligible(), "{} must reject cached passes", step.id.as_str());
     }

@@ -10,6 +10,16 @@ fn artifact_inspection_is_bound_to_a_supported_exact_oracle() {
     .requiring_workspace_artifact("target/module.wasm");
     assert!(inspection.configuration_error().is_none());
 
+    let text_inspection = Step::command(
+        "test.text-artifact-inspection",
+        "text artifact inspection",
+        "grep",
+        vec!["-q", "^status=ok$", "target/receipt.txt"],
+    )
+    .with_artifact_evidence()
+    .requiring_workspace_artifact("target/receipt.txt");
+    assert!(text_inspection.configuration_error().is_none());
+
     let mut substituted_program = inspection.clone();
     substituted_program.program = "true";
     substituted_program.args.clear();

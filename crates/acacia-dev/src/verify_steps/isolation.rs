@@ -449,6 +449,70 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             "isolation.runtime-wasm-scaffold-tripwire",
             "runtime wasm32 scaffold web export tripwire",
         ),
+        nostd_host_reset_step(
+            "isolation.nostd-host-desktop-reset",
+            "no_std desktop host probe reset",
+            NOSTD_HOST_DESKTOP_OUT,
+        ),
+        Step::command(
+            "isolation.nostd-host-desktop-build",
+            "no_std desktop host end-to-end build",
+            "cargo",
+            vec![
+                "run",
+                "-p",
+                "acacia-dev",
+                "--",
+                "nostd-host-probe",
+                "desktop",
+                "--out",
+                NOSTD_HOST_DESKTOP_OUT,
+            ],
+        )
+        .with_artifact_evidence()
+        .producing_workspace_artifact(NOSTD_HOST_DESKTOP_RECEIPT)
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(1_800)),
+        nostd_host_receipt_tripwire_step(
+            "isolation.nostd-host-desktop-tripwire",
+            "no_std desktop host receipt tripwire",
+            NOSTD_HOST_DESKTOP_RECEIPT,
+        ),
+        nostd_host_reset_step(
+            "isolation.nostd-host-bare-reset",
+            "no_std bare host probe reset",
+            NOSTD_HOST_BARE_OUT,
+        ),
+        Step::command(
+            "isolation.nostd-host-bare-build",
+            "no_std bare host end-to-end build",
+            "cargo",
+            vec![
+                "run",
+                "-p",
+                "acacia-dev",
+                "--",
+                "nostd-host-probe",
+                "bare",
+                "--out",
+                NOSTD_HOST_BARE_OUT,
+            ],
+        )
+        .with_artifact_evidence()
+        .producing_workspace_artifact(NOSTD_HOST_BARE_RECEIPT)
+        .producing_workspace_artifact(NOSTD_HOST_BARE_STATICLIB)
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(1_800)),
+        Step::command(
+            "isolation.nostd-host-bare-tripwire",
+            "no_std bare host staticlib symbol tripwire",
+            "grep",
+            vec!["-q", "-a", "acacia_host_init", NOSTD_HOST_BARE_STATICLIB],
+        )
+        .with_artifact_evidence()
+        .requiring_workspace_artifact(NOSTD_HOST_BARE_STATICLIB)
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(30)),
         Step::command(
             "isolation.runtime-render3d-build",
             "runtime render3d-without-animation link",
@@ -470,6 +534,9 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         .map(|step| {
             if step.id.as_str().starts_with("isolation.runtime-wasm-") {
                 step.using_exclusive_resource(StepResource::RuntimeWasm)
+            } else if step.id.as_str().starts_with("isolation.nostd-host-") {
+                step.with_env("CARGO_BUILD_JOBS", "4")
+                    .using_exclusive_resource(StepResource::NoStdHost)
             } else {
                 step
             }
@@ -510,6 +577,33 @@ const RUNTIME_WASM32_TARGET_DIR: &str = "target/acacia-dev/runtime-wasm32";
 
 const RUNTIME_WASM32_CDYLIB: &str =
     "target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm";
+
+const NOSTD_HOST_DESKTOP_OUT: &str = "target/acacia-dev/nostd-host/desktop";
+const NOSTD_HOST_DESKTOP_RECEIPT: &str =
+    "target/acacia-dev/nostd-host/desktop/receipt.txt";
+const NOSTD_HOST_BARE_OUT: &str = "target/acacia-dev/nostd-host/bare";
+const NOSTD_HOST_BARE_RECEIPT: &str = "target/acacia-dev/nostd-host/bare/receipt.txt";
+const NOSTD_HOST_BARE_STATICLIB: &str =
+    "target/acacia-dev/nostd-host/bare/staged/libacacia_host.a";
+
+fn nostd_host_reset_step(id: &'static str, name: &'static str, out: &'static str) -> Step {
+    Step::command(id, name, "rm", vec!["-rf", out])
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(30))
+}
+
+fn nostd_host_receipt_tripwire_step(
+    id: &'static str,
+    name: &'static str,
+    receipt: &'static str,
+) -> Step {
+    Step::command(id, name, "grep", vec!["-q", "^status=ok$", receipt])
+        .with_artifact_evidence()
+        .requiring_workspace_artifact(receipt)
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(30))
+}
 
 // Both wasm32 web builds write the same artifact path with different feature
 // sets, and a build that fails before relinking would otherwise leave the

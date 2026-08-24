@@ -293,6 +293,7 @@ crates/acacia-dev/src/git_source_files.rs
 crates/acacia-dev/src/import_artifacts.rs
 crates/acacia-dev/src/main.rs
 crates/acacia-dev/src/managed_artifacts.rs
+crates/acacia-dev/src/nostd_host_probe.rs
 crates/acacia-dev/src/process_helpers.rs
 crates/acacia-dev/src/test_artifacts.rs
 crates/acacia-dev/src/tests/complexity/mod.rs

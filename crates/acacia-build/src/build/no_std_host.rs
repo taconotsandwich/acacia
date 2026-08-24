@@ -123,10 +123,8 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         .profile()
         .expect("a no_std build always selects a named host profile");
     let features = no_std_host_cargo_features(&ctx.engine_packages, shape, profile_name)?;
-    let pinned_triple = profile.target.as_deref();
-    let triple = pinned_triple
-        .unwrap_or_else(|| ctx.rust_target())
-        .to_string();
+    let pinned_triple = profile_pinned_triple(ctx.target, profile.target.as_deref());
+    let triple = ctx.rust_target().to_string();
     let spec = NoStdHostSpec {
         shape,
         plugin: ctx.embedded_native_plugin.clone(),
@@ -242,6 +240,12 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     )?;
     eprintln!("  runtime compiled to {}", snapshot_dir.display());
     Ok(snapshot_dir)
+}
+
+fn profile_pinned_triple(target: TargetPlatform, profile_target: Option<&str>) -> Option<&str> {
+    (target == TargetPlatform::Bare)
+        .then_some(profile_target)
+        .flatten()
 }
 
 fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), CliError> {

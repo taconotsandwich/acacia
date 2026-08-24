@@ -145,6 +145,22 @@ fn no_std_features_map_script_rs_and_shape() {
 }
 
 #[test]
+fn only_bare_builds_pin_the_host_profile_target() {
+    assert_eq!(
+        profile_pinned_triple(TargetPlatform::Bare, Some("aarch64-unknown-none")),
+        Some("aarch64-unknown-none")
+    );
+    assert_eq!(
+        profile_pinned_triple(TargetPlatform::MacOS, Some("aarch64-unknown-none")),
+        None
+    );
+    assert_eq!(
+        profile_pinned_triple(TargetPlatform::Linux, Some("aarch64-unknown-none")),
+        None
+    );
+}
+
+#[test]
 fn generated_no_std_crate_has_no_build_script() {
     let temp = tempfile::tempdir().unwrap();
     let host_dir = temp.path().join("runtime-host");
