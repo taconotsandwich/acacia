@@ -18,6 +18,7 @@ pub(crate) fn report_initialization_failure(
         name: name.to_string(),
         command: vec!["internal verifier initialization".to_string()],
         evidence_policy: "verifier-initialization".to_string(),
+        optional_capability: false,
         evidence: None,
         duration: Duration::ZERO,
         outcome: StepOutcome::Failed(reason),

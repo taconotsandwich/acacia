@@ -183,6 +183,12 @@ impl Step {
         self
     }
 
+    pub(crate) fn requires_target_device(&self) -> bool {
+        self.env
+            .iter()
+            .any(|(key, value)| *key == "ACACIA_REQUIRE_TARGET_DEVICE" && *value == "1")
+    }
+
     pub(crate) fn without_env(mut self, key: &'static str) -> Self {
         self.removed_env.push(key);
         self
@@ -499,6 +505,7 @@ impl Step {
             name: self.name.to_string(),
             command: self.command_words(),
             evidence_policy: self.evidence_policy.descriptor(),
+            optional_capability: self.requires_target_device(),
             evidence,
             duration,
             outcome,

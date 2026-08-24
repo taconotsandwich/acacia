@@ -1,6 +1,16 @@
 use super::*;
 use crate::verify::evidence::{EvidencePolicy, RequiredCapability};
 
+fn target_device_step() -> Step {
+    Step::command(
+        "fixture.target-device",
+        "target-device fixture",
+        "true",
+        Vec::new(),
+    )
+    .with_env("ACACIA_REQUIRE_TARGET_DEVICE", "1")
+}
+
 #[test]
 fn capability_names_are_closed_and_canonical() {
     let names = [
@@ -79,6 +89,84 @@ fn non_gpu_capabilities_do_not_invoke_the_gpu_probe() {
 }
 
 #[test]
+fn configured_target_device_capability_is_ready() {
+    let root = tempfile::tempdir().unwrap();
+    let result = target_device_step().validate_required_artifacts_and_capability_with(
+        root.path(),
+        || panic!("unexpected GPU probe"),
+        |name| match name {
+            TARGET_DEVICE_RUNNER_PATH_ENV | TARGET_DEVICE_ID_ENV => Some(OsString::new()),
+            _ => panic!("unexpected environment lookup: {name}"),
+        },
+    );
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn unconfigured_target_device_capability_is_unavailable() {
+    let root = tempfile::tempdir().unwrap();
+    let Err(StepOutcome::Unavailable(reason)) = target_device_step()
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU probe"),
+            |_| None,
+        )
+    else {
+        panic!("an unconfigured target-device runner must be unavailable");
+    };
+
+    assert!(reason.contains(TARGET_DEVICE_RUNNER_PATH_ENV));
+    assert!(reason.contains(TARGET_DEVICE_ID_ENV));
+}
+
+#[test]
+fn target_device_runner_without_device_id_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let Err(StepOutcome::Failed(reason)) = target_device_step()
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU probe"),
+            |name| (name == TARGET_DEVICE_RUNNER_PATH_ENV).then(OsString::new),
+        )
+    else {
+        panic!("a target-device runner without a device ID must fail");
+    };
+
+    assert!(reason.contains(TARGET_DEVICE_ID_ENV));
+}
+
+#[test]
+fn target_device_id_without_runner_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let Err(StepOutcome::Failed(reason)) = target_device_step()
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU probe"),
+            |name| (name == TARGET_DEVICE_ID_ENV).then(OsString::new),
+        )
+    else {
+        panic!("a target-device ID without a runner must fail");
+    };
+
+    assert!(reason.contains(TARGET_DEVICE_RUNNER_PATH_ENV));
+}
+
+#[test]
+fn steps_without_target_device_marker_do_not_read_target_device_environment() {
+    let root = tempfile::tempdir().unwrap();
+    let step = Step::command("fixture.command", "command fixture", "true", Vec::new());
+
+    assert!(step
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU probe"),
+            |_| panic!("unexpected target-device environment lookup"),
+        )
+        .is_ok());
+}
+
+#[test]
 fn required_artifact_failure_precedes_gpu_unavailability() {
     let root = tempfile::tempdir().unwrap();
     let step = Step::command("fixture.gpu", "GPU fixture", "true", Vec::new())
@@ -87,11 +175,11 @@ fn required_artifact_failure_precedes_gpu_unavailability() {
             oracle: Box::new(EvidencePolicy::MaintenanceCommand),
         }))
         .requiring_workspace_executable("target/missing-fixture");
-    let Err(StepOutcome::Failed(reason)) = step
-        .validate_required_artifacts_and_capability_with(root.path(), || {
-            panic!("GPU probe must not run before required artifact validation")
-        })
-    else {
+    let Err(StepOutcome::Failed(reason)) = step.validate_required_artifacts_and_capability_with(
+        root.path(),
+        || panic!("GPU probe must not run before required artifact validation"),
+        |_| panic!("environment lookup must not run before required artifact validation"),
+    ) else {
         panic!("missing required artifact must fail");
     };
     assert!(reason.contains("required artifact is invalid"));

@@ -19,7 +19,7 @@ impl VerifySummary {
     pub(crate) fn passed(&self) -> bool {
         self.reports
             .iter()
-            .all(|report| !report.outcome.blocks_success(self.tier))
+            .all(|report| !report.blocks_success(self.tier))
     }
 
     fn cached_count(&self) -> usize {
@@ -50,7 +50,7 @@ impl VerifySummary {
         let failures = self
             .reports
             .iter()
-            .filter(|report| report.outcome.blocks_success(self.tier))
+            .filter(|report| report.blocks_success(self.tier))
             .map(|report| format!("{} {}", report.name, report.outcome.label()))
             .collect::<Vec<_>>();
         format!(
@@ -191,6 +191,7 @@ pub(crate) struct StepReport {
     pub(crate) name: String,
     pub(crate) command: Vec<String>,
     pub(crate) evidence_policy: String,
+    pub(crate) optional_capability: bool,
     pub(crate) evidence: Option<String>,
     pub(crate) duration: Duration,
     pub(crate) outcome: StepOutcome,
@@ -199,12 +200,20 @@ pub(crate) struct StepReport {
 }
 
 impl StepReport {
+    pub(crate) fn blocks_success(&self, tier: VerifyTier) -> bool {
+        if self.optional_capability && matches!(self.outcome, StepOutcome::Unavailable(_)) {
+            return false;
+        }
+        self.outcome.blocks_success(tier)
+    }
+
     fn to_json(&self) -> Value {
         json!({
             "id": &self.id,
             "name": &self.name,
             "command": &self.command,
             "evidencePolicy": &self.evidence_policy,
+            "optionalCapability": self.optional_capability,
             "evidence": &self.evidence,
             "status": self.outcome.label(),
             "detail": self.outcome.detail(),

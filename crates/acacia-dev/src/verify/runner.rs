@@ -471,7 +471,7 @@ pub(crate) fn should_stop_after_step(
 ) -> bool {
     let qualified_acceptance_red =
         step.evidence_policy.is_acceptance_artifact() && report.evidence.is_some();
-    report.outcome.blocks_success(tier) && !keep_going && !qualified_acceptance_red
+    report.blocks_success(tier) && !keep_going && !qualified_acceptance_red
 }
 
 #[cfg(test)]

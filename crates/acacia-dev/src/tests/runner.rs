@@ -144,6 +144,7 @@ fn qualified_acceptance_red_does_not_hide_later_partitions() {
         name: step.name.to_owned(),
         command: step.command_words(),
         evidence_policy: step.evidence_policy.descriptor(),
+        optional_capability: false,
         evidence: Some("canonical red document qualified".to_owned()),
         duration: Duration::ZERO,
         outcome: StepOutcome::Failed("product observations differ".to_owned()),
@@ -188,6 +189,7 @@ fn compact_passed_step_status_is_one_line_and_omits_log_paths() {
         name: "focused check".to_string(),
         command: vec!["cargo".to_string(), "check".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: Some("qualified by command exit contract".to_string()),
         duration: Duration::from_millis(12),
         outcome: StepOutcome::Passed,
@@ -210,6 +212,7 @@ fn compact_cached_step_status_is_one_line_without_duration_or_logs() {
         name: "focused check".to_string(),
         command: vec!["cargo".to_string(), "check".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: None,
         duration: Duration::ZERO,
         outcome: StepOutcome::Cached,
@@ -233,6 +236,7 @@ fn compact_failed_step_status_includes_its_log_paths() {
         name: "focused check".to_string(),
         command: vec!["cargo".to_string(), "check".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: None,
         duration: Duration::from_millis(12),
         outcome: StepOutcome::Failed("exit status 7".to_string()),
@@ -261,6 +265,7 @@ fn compact_successful_summary_prints_only_the_final_log_directory() {
             name: "focused check".to_string(),
             command: vec!["cargo".to_string(), "check".to_string()],
             evidence_policy: "maintenance-command".to_string(),
+            optional_capability: false,
             evidence: Some("qualified by command exit contract".to_string()),
             duration: Duration::from_secs(1),
             outcome: StepOutcome::Passed,
@@ -281,6 +286,10 @@ fn compact_successful_summary_prints_only_the_final_log_directory() {
     assert!(!output.contains("focused check"));
     assert!(!output.contains("stdout.log"));
     assert!(!output.contains("summary:"));
+    assert_eq!(
+        summary.to_json()["steps"][0]["optionalCapability"],
+        false
+    );
 }
 
 #[test]
@@ -290,6 +299,7 @@ fn summary_states_the_cached_count_only_when_steps_were_reused() {
         name: name.to_string(),
         command: vec!["cargo".to_string(), "check".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: None,
         duration: Duration::ZERO,
         outcome: StepOutcome::Cached,
@@ -301,6 +311,7 @@ fn summary_states_the_cached_count_only_when_steps_were_reused() {
         name: "fresh check".to_string(),
         command: vec!["cargo".to_string(), "check".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: Some("qualified by command exit contract".to_string()),
         duration: Duration::from_millis(12),
         outcome: StepOutcome::Passed,
@@ -359,6 +370,7 @@ fn summary_splits_executed_cached_and_unavailable_steps() {
         name: name.to_string(),
         command: vec!["cargo".to_string(), "check".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: None,
         duration: Duration::from_millis(3),
         outcome,
@@ -413,6 +425,7 @@ fn tolerated_unavailable_summary_names_the_step_id_that_did_not_run() {
             name: "unavailable breadth fixture".to_string(),
             command: vec!["cargo".to_string(), "test".to_string()],
             evidence_policy: "required-capability".to_string(),
+            optional_capability: false,
             evidence: None,
             duration: Duration::from_millis(1),
             outcome: StepOutcome::Unavailable("not on this host".to_string()),

@@ -74,11 +74,9 @@ impl Step {
         {
             resources.insert(StepResource::Gpu);
         }
-        if self
-            .env
-            .iter()
-            .any(|(key, value)| *key == "ACACIA_REQUIRE_TARGET_DEVICE" && *value == "1")
-        {
+        // A configured runner owns one target device, so target-device steps
+        // must not overlap.
+        if self.requires_target_device() {
             resources.insert(StepResource::TargetDevice);
         }
         resources.into_iter().collect()

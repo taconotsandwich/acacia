@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, path::Path, sync::OnceLock};
+use std::{collections::BTreeMap, ffi::OsString, path::Path, sync::OnceLock};
 
 use acacia_gpu::{
     test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
@@ -50,6 +50,8 @@ enum CapabilityPreflight {
 
 static HARDWARE_GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
 static SOFTWARE_GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
+const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
+const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
 
 impl CapabilityPreflight {
     fn into_outcome(self) -> Option<StepOutcome> {
@@ -74,26 +76,61 @@ impl Step {
         &self,
         root: &Path,
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
-        self.validate_required_artifacts_and_capability_with(root, || cached_gpu_probe(self))
+        self.validate_required_artifacts_and_capability_with(
+            root,
+            || cached_gpu_probe(self),
+            std::env::var_os,
+        )
     }
 
     fn validate_required_artifacts_and_capability_with(
         &self,
         root: &Path,
         gpu_probe: impl FnOnce() -> Result<(), GpuProbeFailure>,
+        mut environment: impl FnMut(&'static str) -> Option<OsString>,
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
         let digests =
             snapshot_artifact_digests(root, &self.required_artifacts).map_err(|reason| {
                 StepOutcome::Failed(format!("required artifact is invalid: {reason}"))
             })?;
-        let outcome = self
+        if let Some(outcome) = self
             .evidence_policy
             .required_capability()
-            .and_then(|capability| preflight_with(capability, gpu_probe).into_outcome());
-        match outcome {
-            Some(outcome) => Err(outcome),
-            None => Ok(digests),
+            .and_then(|capability| preflight_with(capability, gpu_probe).into_outcome())
+        {
+            return Err(outcome);
         }
+        // The verifier claims ACACIA_REQUIRE_TARGET_DEVICE to the acceptance
+        // harness, so it first checks for a host runner; optional peripherals
+        // are unavailable when absent rather than failed.
+        if self.requires_target_device() {
+            if let Some(outcome) = preflight_target_device(&mut environment).into_outcome() {
+                return Err(outcome);
+            }
+        }
+        Ok(digests)
+    }
+}
+
+fn preflight_target_device(
+    environment: &mut impl FnMut(&'static str) -> Option<OsString>,
+) -> CapabilityPreflight {
+    match (
+        environment(TARGET_DEVICE_RUNNER_PATH_ENV),
+        environment(TARGET_DEVICE_ID_ENV),
+    ) {
+        (Some(_), Some(_)) => CapabilityPreflight::Ready,
+        (None, None) => CapabilityPreflight::Unavailable(format!(
+            "required target-device capability is unavailable: {TARGET_DEVICE_RUNNER_PATH_ENV} \
+             and {TARGET_DEVICE_ID_ENV} are not configured"
+        )),
+        (Some(_), None) => CapabilityPreflight::Failed(format!(
+            "target-device capability preflight failed: {TARGET_DEVICE_ID_ENV} is not configured"
+        )),
+        (None, Some(_)) => CapabilityPreflight::Failed(format!(
+            "target-device capability preflight failed: {TARGET_DEVICE_RUNNER_PATH_ENV} is not \
+             configured"
+        )),
     }
 }
 

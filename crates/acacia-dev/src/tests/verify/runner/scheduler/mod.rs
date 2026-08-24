@@ -20,6 +20,7 @@ fn report(name: &str) -> StepReport {
         name: name.to_string(),
         command: vec!["true".to_string()],
         evidence_policy: "maintenance-command".to_string(),
+        optional_capability: false,
         evidence: None,
         duration: Duration::ZERO,
         outcome: StepOutcome::Passed,
