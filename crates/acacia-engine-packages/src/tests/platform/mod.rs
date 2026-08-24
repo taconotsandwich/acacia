@@ -11,3 +11,14 @@ fn web_platform_is_package_gated_and_runnable() {
     assert!(targets[0].run_supported);
     assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
 }
+
+#[test]
+fn bare_platform_is_package_gated_and_not_runnable() {
+    let target = platform_build_target("bare").unwrap();
+    assert_eq!(target.package_id, "acacia-platform-bare");
+    assert!(!target.run_supported);
+
+    let resolved = resolve_engine_packages([target.package_id]).unwrap();
+    assert_eq!(enabled_platform_build_targets(&resolved), [target]);
+    assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
+}
