@@ -7,6 +7,7 @@ publish = false
 [features]
 default = ["std"]
 bare = []
+desktop = ["dep:libc"]
 std = [
     "acacia-app/std",
     "acacia-binary/std",
@@ -43,6 +44,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["scripting"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"] }
+libc = { workspace = true, optional = true }
 spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex"] }
 tracing = { version = "=0.1.44", default-features = false }
 

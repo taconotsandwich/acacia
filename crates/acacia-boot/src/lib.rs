@@ -17,6 +17,8 @@ pub mod ffi;
 mod host;
 mod image;
 mod scripts;
+#[cfg(all(feature = "desktop", any(target_os = "macos", target_os = "linux")))]
+pub mod shell_libc;
 mod world;
 
 pub use acacia_script_rs::ScriptManifest;
@@ -30,6 +32,40 @@ pub use scripts::{
     NativeScriptRegistryHandle,
 };
 pub use world::load_startup_node;
+
+#[cfg(all(
+    not(feature = "std"),
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux")
+))]
+#[global_allocator]
+static GLOBAL: shell_libc::LibcAllocator = shell_libc::LibcAllocator;
+
+#[cfg(all(
+    not(feature = "std"),
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux")
+))]
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
+    shell_libc::panic_abort(info)
+}
+
+#[cfg(all(
+    not(feature = "std"),
+    feature = "bare",
+    not(all(feature = "desktop", any(target_os = "macos", target_os = "linux")))
+))]
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
+    ffi::report_panic(info)
+}
+
+#[cfg(not(feature = "std"))]
+#[no_mangle]
+pub extern "C" fn rust_eh_personality() {
+    // The linker decides whether this stays; panic=abort and prebuilt alloc may reference it.
+}
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

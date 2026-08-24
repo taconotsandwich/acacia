@@ -331,6 +331,7 @@ dependencies = [
  "acacia-node",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "libc",
  "spin",
  "tempfile",
  "tracing",

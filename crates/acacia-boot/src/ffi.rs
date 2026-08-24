@@ -1,5 +1,4 @@
 use core::fmt::{self, Write};
-use core::panic::PanicInfo;
 use core::slice;
 use core::time::Duration;
 
@@ -166,24 +165,12 @@ pub extern "C" fn acacia_host_exit_code() -> i32 {
     host.exit_code().unwrap_or(0)
 }
 
-pub fn report_panic(info: &PanicInfo<'_>) -> ! {
+pub fn report_panic(info: &core::panic::PanicInfo<'_>) -> ! {
     let message = format_panic_message(info);
     hooks::on_panic(message.as_bytes());
     loop {
         core::hint::spin_loop();
     }
-}
-
-#[cfg(all(feature = "bare", not(feature = "std")))]
-#[panic_handler]
-fn panic(info: &PanicInfo<'_>) -> ! {
-    report_panic(info)
-}
-
-#[cfg(all(feature = "bare", not(feature = "std")))]
-#[no_mangle]
-pub extern "C" fn rust_eh_personality() {
-    // The bare linkcheck decides whether this stays; panic=abort and prebuilt alloc may reference it.
 }
 
 #[cfg(test)]

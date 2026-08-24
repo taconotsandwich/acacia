@@ -35,6 +35,7 @@ explicit	breadth.acacia-tween.dimension-3d	acacia-tween dimension-3d breadth tes
 explicit	breadth.acacia-tween.ffi	acacia-tween ffi breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|ffi,dimension-3d|--test|ffi	test:ffi	600	none	none
 explicit	breadth.acacia-tween.profiler	acacia-tween.profiler breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|profiler_tests	test:profiler_tests	600	none	none
 variant	breadth.acacia-boot.bare	-	acacia-boot	test|-p|acacia-boot|--features|bare	-	600	none	none
+variant	breadth.acacia-boot.desktop	-	acacia-boot	test|-p|acacia-boot|--features|desktop	-	600	none	none
 variant	breadth.acacia-fbx.base	-	acacia-fbx	test|-p|acacia-fbx|--no-default-features	-	600	none	none
 variant	breadth.acacia-fbx.full	-	acacia-fbx	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	-	600	none	none
 variant	breadth.acacia-gltf.base	-	acacia-gltf	test|-p|acacia-gltf|--no-default-features	-	600	none	none
