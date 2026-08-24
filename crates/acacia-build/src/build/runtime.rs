@@ -42,11 +42,11 @@ pub(super) fn step_compile_runtime(
     ctx: &mut BuildContext,
     shader_library: Option<&Path>,
 ) -> Result<PathBuf, CliError> {
-    if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostPending);
-    }
     if ctx.host_kind().is_no_std() {
         return super::no_std_host::compile_no_std_host(ctx);
+    }
+    if ctx.target == TargetPlatform::Bare {
+        return Err(CliError::BareHostPending);
     }
     if let Some(plugin) = ctx.embedded_native_plugin.clone() {
         return super::embedded_host::compile_embedded_host_runtime(ctx, &plugin, shader_library);

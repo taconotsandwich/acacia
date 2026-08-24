@@ -19,9 +19,6 @@ use super::{
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
-    if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostPending);
-    }
     eprintln!("step 6/14: building native plugins...");
     ctx.script_reference_fields = ScriptReferenceFieldRegistry::new();
     ctx.native_plugin_outputs.clear();

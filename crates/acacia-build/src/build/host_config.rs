@@ -48,9 +48,6 @@ pub(super) fn validate_host_build_config_parts(
                 target: target.package_token().to_string(),
             });
         }
-        if target == TargetPlatform::Bare {
-            return Err(BuildError::BareHostPending);
-        }
         if server {
             return Err(BuildError::NoStdServer);
         }

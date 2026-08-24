@@ -118,10 +118,6 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
             ctx.target.package_token()
         ))
     })?;
-    if shape == NoStdHostShape::BareStaticlib {
-        return Err(CliError::BareHostPending);
-    }
-
     let (profile_name, profile) = ctx
         .host_selection
         .profile()
@@ -178,22 +174,25 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         .arg(host_dir.join("Cargo.toml"))
         .arg("--profile")
         .arg(ctx.profile.cargo_profile())
-        .arg("--bin")
-        .arg("acacia-runtime")
         .arg("--target-dir")
         .arg(&host_target_dir);
+    if shape == NoStdHostShape::DesktopShell {
+        command.arg("--bin").arg("acacia-runtime");
+    }
     if let Some(target_args) = target_args {
         command.args(target_args);
     } else {
         command.env_remove("CARGO_BUILD_TARGET");
     }
     append_explicit_jobs(&mut command);
-    let cargo_target = if pinned_triple.is_some() {
-        ctx.target
-    } else {
-        TargetPlatform::detect_host()
-    };
-    configure_runtime_build_env(cargo_target, &triple, &mut command)?;
+    if shape == NoStdHostShape::DesktopShell {
+        let cargo_target = if pinned_triple.is_some() {
+            ctx.target
+        } else {
+            TargetPlatform::detect_host()
+        };
+        configure_runtime_build_env(cargo_target, &triple, &mut command)?;
+    }
     if ctx.profile == BuildProfile::Release {
         for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
         {
@@ -226,7 +225,14 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     }
 
     let snapshot_dir = ctx.build_dir.join("runtime");
-    snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;
+    match shape {
+        NoStdHostShape::DesktopShell => {
+            snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;
+        }
+        NoStdHostShape::BareStaticlib => {
+            snapshot_bare_host_artifacts(&cargo_artifact_dir, &snapshot_dir)?;
+        }
+    }
     let cargo_features = (!spec.features.is_empty()).then(|| spec.features.join(","));
     write_runtime_build_receipt(
         &ctx.build_dir,
@@ -239,15 +245,8 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
 }
 
 fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), CliError> {
-    if spec.shape == NoStdHostShape::BareStaticlib {
-        return Err(CliError::BareHostPending);
-    }
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
-    let obsolete_bins = src_dir.join("bin");
-    if obsolete_bins.is_dir() {
-        std::fs::remove_dir_all(obsolete_bins)?;
-    }
     let obsolete_build_script = host_dir.join("build.rs");
     if obsolete_build_script.exists() {
         std::fs::remove_file(obsolete_build_script)?;
@@ -255,12 +254,61 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
     let cargo_config_dir = host_dir.join(".cargo");
     std::fs::create_dir_all(&cargo_config_dir)?;
     std::fs::write(host_dir.join("Cargo.toml"), render::cargo_toml(spec))?;
-    std::fs::write(
-        src_dir.join("main.rs"),
-        render::main_rs(spec.plugin.as_ref()),
-    )?;
+    match spec.shape {
+        NoStdHostShape::DesktopShell => {
+            let obsolete_lib = src_dir.join("lib.rs");
+            if obsolete_lib.exists() {
+                std::fs::remove_file(obsolete_lib)?;
+            }
+            let obsolete_bins = src_dir.join("bin");
+            if obsolete_bins.is_dir() {
+                std::fs::remove_dir_all(obsolete_bins)?;
+            }
+            std::fs::write(
+                src_dir.join("main.rs"),
+                render::main_rs(spec.plugin.as_ref()),
+            )?;
+        }
+        NoStdHostShape::BareStaticlib => {
+            let obsolete_main = src_dir.join("main.rs");
+            if obsolete_main.exists() {
+                std::fs::remove_file(obsolete_main)?;
+            }
+            let bin_dir = src_dir.join("bin");
+            std::fs::create_dir_all(&bin_dir)?;
+            std::fs::write(src_dir.join("lib.rs"), render::lib_rs(spec))?;
+            std::fs::write(
+                bin_dir.join("acacia-runtime-linkcheck.rs"),
+                render::linkcheck_rs(),
+            )?;
+        }
+    }
     std::fs::write(cargo_config_dir.join("config.toml"), HOST_CARGO_CONFIG)?;
     copy_workspace_cargo_lock(host_dir)?;
+    Ok(())
+}
+
+fn snapshot_bare_host_artifacts(
+    cargo_artifact_dir: &Path,
+    snapshot_dir: &Path,
+) -> Result<(), CliError> {
+    let artifacts = ["libacacia_host.a", "acacia-runtime-linkcheck"];
+    for artifact in artifacts {
+        let source = cargo_artifact_dir.join(artifact);
+        if !source.is_file() {
+            return Err(CliError::Other(format!(
+                "bare host artifact not found at {}",
+                source.display()
+            )));
+        }
+    }
+    std::fs::create_dir_all(snapshot_dir)?;
+    for artifact in artifacts {
+        std::fs::copy(
+            cargo_artifact_dir.join(artifact),
+            snapshot_dir.join(artifact),
+        )?;
+    }
     Ok(())
 }
 

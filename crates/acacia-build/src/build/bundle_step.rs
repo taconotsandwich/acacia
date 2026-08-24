@@ -4,9 +4,6 @@ use super::{web_bundle, BuildContext, CliError};
 use crate::platform::TargetPlatform;
 
 pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
-    if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostPending);
-    }
     eprintln!("step 14/14: bundling for {}...", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("bundle");
@@ -54,7 +51,10 @@ pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathB
             web_bundle::bundle_web(ctx, linked_dir, &output_dir, &product_name)?;
             eprintln!("  bundled web app to {}", output_dir.display());
         }
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+        TargetPlatform::Bare => {
+            crate::bundle::bundle_bare(&output_dir, &product_name, linked_dir)?;
+            eprintln!("  bundled bare host to {}", output_dir.display());
+        }
     }
 
     Ok(output_dir)

@@ -55,17 +55,13 @@ fn no_std_is_limited_to_desktop_and_bare_targets() {
         "host profile 'handheld' is no-std and supports the macos, linux and bare targets; 'windows' needs a std host"
     );
 
-    let bare = validate_host_build_config_parts(
+    validate_host_build_config_parts(
         TargetPlatform::Bare,
         &selected(BuildHostKind::NoStd, None),
         false,
         false,
     )
-    .unwrap_err();
-    assert_eq!(
-        bare.to_string(),
-        "bare hosts land with the bare staticlib host"
-    );
+    .unwrap();
 }
 
 #[test]

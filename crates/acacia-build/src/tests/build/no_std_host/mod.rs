@@ -24,6 +24,18 @@ fn desktop_spec(plugin: Option<EmbeddedNativePlugin>) -> NoStdHostSpec {
     }
 }
 
+fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHostSpec {
+    NoStdHostSpec {
+        shape: NoStdHostShape::BareStaticlib,
+        plugin,
+        acacia_boot_dir: PathBuf::from("/engine/crates/acacia-boot"),
+        triple: "aarch64-unknown-none".to_string(),
+        release: BuildReleaseSection::default(),
+        heap_bytes,
+        features: vec!["bare".to_string(), "tracing-max-off".to_string()],
+    }
+}
+
 #[test]
 fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
     let manifest = render::cargo_toml(&desktop_spec(Some(plugin())));
@@ -55,6 +67,55 @@ fn host_without_scripts_returns_a_null_manifest() {
 
     assert!(!main.contains("extern crate game_scripts;"));
     assert!(main.contains("core::ptr::null()"));
+}
+
+#[test]
+fn bare_cargo_toml_declares_staticlib_and_linkcheck() {
+    let manifest = render::cargo_toml(&bare_spec(Some(plugin()), 8 * 1024 * 1024));
+
+    assert!(
+        manifest.contains("[lib]\nname = \"acacia_host\"\ncrate-type = [\"staticlib\", \"rlib\"]")
+    );
+    assert!(manifest.contains(
+        "[[bin]]\nname = \"acacia-runtime-linkcheck\"\npath = \"src/bin/acacia-runtime-linkcheck.rs\""
+    ));
+    assert!(manifest.contains(
+        "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"bare\", \"tracing-max-off\"] }"
+    ));
+    assert!(manifest
+        .contains("game-scripts = { path = \"/project/game-scripts\", default-features = false }"));
+}
+
+#[test]
+fn bare_lib_sizes_the_arena_from_heap_bytes() {
+    let lib = render::lib_rs(&bare_spec(Some(plugin()), 1_234_567));
+
+    assert_eq!(
+        lib,
+        "#![no_std]\n\
+extern crate game_scripts;\n\
+const ACACIA_HOST_HEAP_BYTES: usize = 1234567;\n\
+#[global_allocator]\n\
+static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n\
+#[no_mangle]\n\
+pub extern \"C\" fn acacia_host_scripts_manifest() -> *const acacia_boot::ScriptManifest {\n\
+\x20   game_scripts::_acacia_scripts()\n\
+}\n"
+    );
+}
+
+#[test]
+fn bare_linkcheck_defines_start_and_stub_hooks() {
+    let linkcheck = render::linkcheck_rs();
+
+    assert!(linkcheck.starts_with("#![no_std]\n#![no_main]\nextern crate acacia_host;"));
+    assert!(linkcheck.contains("extern \"C\" fn acacia_host_on_panic("));
+    assert!(linkcheck.contains("extern \"C\" fn acacia_host_log("));
+    assert!(linkcheck.contains("extern \"C\" fn _start() -> !"));
+    assert!(linkcheck.contains("acacia_host_init(core::ptr::null(), 0, core::ptr::null())"));
+    assert!(linkcheck.contains("acacia_host_tick(0)"));
+    assert!(linkcheck.contains("acacia_host_shutdown()"));
+    assert!(!linkcheck.contains("unsafe"));
 }
 
 #[test]

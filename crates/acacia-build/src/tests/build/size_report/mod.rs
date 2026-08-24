@@ -135,3 +135,40 @@ fn resolve_layout_prefers_app_when_present() {
     assert!(layout.exe.ends_with("Contents/MacOS/MyGame"));
     assert!(layout.data.ends_with("Contents/Resources/data"));
 }
+
+#[test]
+fn scan_bare_layout_reports_the_staticlib_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("BareGame");
+    write_file(&root.join("acacia-runtime-linkcheck"), 4_000);
+    write_file(&root.join("libacacia_host.a"), 7_000);
+    write_file(&root.join("acacia_host.h"), 300);
+    write_file(&root.join("data/content.image"), 2_000);
+
+    let layout = resolve_layout(dir.path(), "BareGame", TargetPlatform::Bare);
+    let scan = scan_bundle(&layout).unwrap();
+    let table = render_full_table(&scan, &SizeReportOptions::default());
+
+    assert_eq!(scan.exe_bytes, 4_000);
+    assert_eq!(scan.staticlib_bytes, Some(7_000));
+    assert_eq!(scan.data_bytes, 2_000);
+    assert_eq!(scan.other_bytes, 300);
+    assert!(table.lines().any(|line| {
+        let columns: Vec<&str> = line.split_whitespace().collect();
+        columns == ["staticlib", "7,000", "7.0", "KB", "52.6%"]
+    }));
+}
+
+#[test]
+fn render_table_omits_staticlib_for_desktop_layouts() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("MyGame");
+    write_file(&root.join("MyGame"), 4_000);
+
+    let layout = resolve_layout(dir.path(), "MyGame", TargetPlatform::Linux);
+    let scan = scan_bundle(&layout).unwrap();
+    let table = render_full_table(&scan, &SizeReportOptions::default());
+
+    assert_eq!(scan.staticlib_bytes, None);
+    assert!(!table.lines().any(|line| line.contains("staticlib")));
+}
