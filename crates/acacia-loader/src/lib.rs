@@ -17,6 +17,7 @@ pub mod binary_manifest;
 pub mod catalog;
 #[cfg(feature = "std")]
 pub mod compress;
+pub mod content_image;
 #[cfg(feature = "development")]
 pub mod development;
 pub mod error;
@@ -51,6 +52,9 @@ pub use catalog::{
 pub use compress::decompress;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use compress::{compress, compress_with_level, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
+#[cfg(any(feature = "authoring", test))]
+pub use content_image::ContentImageBuilder;
+pub use content_image::{ContentImage, ContentImageError, ImageEntry};
 #[cfg(feature = "development")]
 pub use development::{DevelopmentCatalog, DevelopmentProvider};
 pub use error::AssetError;
