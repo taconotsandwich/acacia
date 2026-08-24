@@ -1,0 +1,200 @@
+use alloc::string::{String, ToString};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
+use acacia_app::App;
+use acacia_ecs::{Phase, Resource, World};
+use acacia_script_rs::{
+    attach_pending_native_scripts, install_declared_script_nodes,
+    install_native_script_teardown_observer, native_script_fixed_update_key,
+    native_script_late_update_key, native_script_update_key, register_native_manifest,
+    register_script_components, resolve_script_access, run_native_fixed_update,
+    run_native_late_update, run_native_update, EventAccessRegistry, NativeDataRegistry,
+    NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+    NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE, SCRIPT_ABI_REVISION,
+};
+use acacia_scripting_core::schedule_sets::{
+    NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+};
+use acacia_scripting_core::time::{install_script_time, TimeResource};
+use acacia_scripting_core::{
+    NativeScriptClaims, PendingScriptFields, ScriptReferenceFieldRegistry,
+};
+
+use crate::BootError;
+
+pub struct NativeScriptRegistryHandle(pub Arc<NativeScriptRegistry>);
+impl Resource for NativeScriptRegistryHandle {}
+
+pub struct NativeDataRegistryHandle(pub Arc<NativeDataRegistry>);
+impl Resource for NativeDataRegistryHandle {}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AttachFailures(pub Vec<String>);
+impl Resource for AttachFailures {}
+
+pub fn wire_scripts(app: &mut App, manifest: &'static ScriptManifest) -> Result<(), BootError> {
+    if manifest.abi_revision != SCRIPT_ABI_REVISION {
+        return Err(BootError::Scripts(alloc::format!(
+            "script ABI revision mismatch: expected {SCRIPT_ABI_REVISION:#010x}, found {:#010x}",
+            manifest.abi_revision
+        )));
+    }
+
+    let mut registry = NativeScriptRegistry::new();
+    let mut data_registry = NativeDataRegistry::new();
+    // SAFETY: the caller supplies a static manifest from the statically linked
+    // game image. Its records and thunks remain live for the host lifetime.
+    unsafe { register_native_manifest(&mut registry, &mut data_registry, manifest, None) }
+        .map_err(|error| BootError::Scripts(error.to_string()))?;
+
+    let data_handle = Arc::new(data_registry);
+    if registry.is_empty() {
+        app.world
+            .insert_resource(NativeDataRegistryHandle(data_handle));
+        ensure_attach_failures(&mut app.world);
+        return Ok(());
+    }
+
+    let mut claims = NativeScriptClaims::new();
+    for entry in registry.iter() {
+        claims.insert(entry.type_id(), entry.name().as_str());
+    }
+    app.world.insert_resource(claims);
+
+    let native_reference_fields = registry
+        .script_reference_fields()
+        .map_err(|error| BootError::Scripts(error.to_string()))?;
+    let mut reference_fields = app
+        .world
+        .get_resource::<ScriptReferenceFieldRegistry>()
+        .map(|fields| fields.clone())
+        .unwrap_or_default();
+    reference_fields
+        .merge(&native_reference_fields)
+        .map_err(BootError::Scripts)?;
+
+    register_script_components(&mut app.world, &mut registry)
+        .map_err(|error| BootError::Scripts(error.to_string()))?;
+    let mut resources = ResourceAccessRegistry::new();
+    resources.register::<TimeResource>();
+    registry.set_resource_access(resources);
+    registry.set_event_access(EventAccessRegistry::new());
+    resolve_script_access(&app.world, &mut registry)
+        .map_err(|error| BootError::Scripts(error.to_string()))?;
+    app.world.insert_resource(reference_fields);
+
+    install_script_time(app);
+    install_declared_script_nodes(&mut app.schedule, &registry);
+
+    let handle = Arc::new(registry);
+    install_native_script_teardown_observer(&mut app.world, handle.clone());
+    install_lifecycle_systems(app, &handle);
+    app.world
+        .insert_resource(NativeScriptRegistryHandle(handle));
+    app.world
+        .insert_resource(NativeDataRegistryHandle(data_handle));
+    ensure_attach_failures(&mut app.world);
+    Ok(())
+}
+
+fn install_lifecycle_systems(app: &mut App, handle: &Arc<NativeScriptRegistry>) {
+    let update = handle.clone();
+    app.schedule.upsert_exclusive_system(
+        NATIVE_SCRIPT_UPDATE_PHASE,
+        native_script_update_key(),
+        NATIVE_SCRIPTS_UPDATE_SET,
+        move |world| {
+            run_native_update(world, &update);
+        },
+    );
+
+    let fixed = handle.clone();
+    app.schedule.upsert_exclusive_system(
+        NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        native_script_fixed_update_key(),
+        NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+        move |world| {
+            run_native_fixed_update(world, &fixed);
+        },
+    );
+
+    let late = handle.clone();
+    app.schedule.upsert_exclusive_system(
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+        native_script_late_update_key(),
+        NATIVE_SCRIPTS_LATE_UPDATE_SET,
+        move |world| {
+            run_native_late_update(world, &late);
+        },
+    );
+}
+
+pub fn route_pending_scripts(world: &mut World) {
+    ensure_attach_failures(world);
+    let handle = world
+        .get_resource::<NativeScriptRegistryHandle>()
+        .map(|handle| handle.0.clone());
+    if let Some(handle) = handle {
+        let report = attach_pending_native_scripts(world, &handle);
+        for failure in report.failures {
+            record_failure(
+                world,
+                alloc::format!(
+                    "{} on entity {:?}: {:?}",
+                    failure.script,
+                    failure.entity,
+                    failure.error
+                ),
+            );
+        }
+    }
+
+    let mut unknown = Vec::new();
+    world.for_each_component::<PendingScriptFields>(|entity, pending| {
+        for name in pending.scripts.keys() {
+            unknown.push(alloc::format!(
+                "unknown authored script '{name}' on entity {entity:?}"
+            ));
+        }
+    });
+    unknown.sort();
+    for failure in unknown {
+        record_failure(world, failure);
+    }
+}
+
+struct PendingScriptAttachPass;
+
+pub fn install_pending_script_attach_pass(app: &mut App) {
+    ensure_attach_failures(&mut app.world);
+    if app.schedule.insert_marker::<PendingScriptAttachPass>() {
+        app.add_exclusive_system(Phase::PostRender, route_pending_scripts);
+    }
+}
+
+pub fn native_script_registry(app: &App) -> Option<Arc<NativeScriptRegistry>> {
+    app.world
+        .get_resource::<NativeScriptRegistryHandle>()
+        .map(|handle| handle.0.clone())
+}
+
+pub fn native_data_registry(app: &App) -> Option<Arc<NativeDataRegistry>> {
+    app.world
+        .get_resource::<NativeDataRegistryHandle>()
+        .map(|handle| handle.0.clone())
+}
+
+fn ensure_attach_failures(world: &mut World) {
+    if world.get_resource::<AttachFailures>().is_none() {
+        world.insert_resource(AttachFailures::default());
+    }
+}
+
+fn record_failure(world: &mut World, failure: String) {
+    let failures = world.resource_mut::<AttachFailures>();
+    if !failures.0.contains(&failure) {
+        tracing::warn!("{failure}");
+        failures.0.push(failure);
+    }
+}

@@ -303,6 +303,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-scripting-core",
                 "-p",
                 "acacia-dylib",
+                "-p",
+                "acacia-boot",
                 "--no-default-features",
                 "--features",
                 "acacia-script-rs/plugin",

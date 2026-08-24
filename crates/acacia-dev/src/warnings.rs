@@ -18,6 +18,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-benchmark-support",
     "acacia-binary",
     "acacia-bindgen",
+    "acacia-boot",
     "acacia-build",
     "acacia-cli",
     "acacia-cloth",

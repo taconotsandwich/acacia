@@ -320,6 +320,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-boot"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "spin",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-build"
 version = "0.1.0"
 dependencies = [

@@ -9,6 +9,7 @@ members = [
     "crates/acacia-node",
     "crates/acacia-binary",
     "crates/acacia-loader",
+    "crates/acacia-boot",
     "crates/acacia-asset",
     "crates/acacia-storage",
     "crates/acacia-behavior",
@@ -195,6 +196,7 @@ semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.22.27"
 dirs = "=6.0.0"
 tempfile = "=3.27.0"
+libc = { version = "=0.2.189", default-features = false }
 tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 # No env-filter here: the RUST_LOG matcher drags regex-automata/regex-syntax
 # into every consumer. Crates that want it opt in (acacia-editor-shell's edge,
