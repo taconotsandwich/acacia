@@ -21,6 +21,9 @@ pub enum BuildError {
     Asset(#[from] acacia_loader::AssetError),
 
     #[error(transparent)]
+    ContentImage(#[from] acacia_loader::ContentImageError),
+
+    #[error(transparent)]
     NativeAot(#[from] acacia_scripting_build::NativeAotError),
 
     #[error(transparent)]
@@ -44,6 +47,9 @@ pub enum BuildError {
 
     #[error("no no-std host shape exists yet; bare hosts land with the bare staticlib host")]
     NoStdHostShapeUnavailable,
+
+    #[error("content image runtime manifest not found at {}", path.display())]
+    ContentImageRuntimeMissing { path: std::path::PathBuf },
 
     #[error("generated no_std host graph contains forbidden std widening: {finding}")]
     GeneratedNoStdHostGraphStdWidening { finding: String },

@@ -26,6 +26,9 @@ mod content_group_assets;
 mod content_group_format;
 #[path = "build/content_groups.rs"]
 mod content_groups;
+#[cfg_attr(not(test), allow(dead_code))]
+#[path = "build/content_image.rs"]
+mod content_image;
 #[path = "build/context.rs"]
 mod context;
 #[path = "build/dotnet_command.rs"]
