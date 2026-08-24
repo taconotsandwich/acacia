@@ -373,6 +373,23 @@ pub(crate) fn filter_steps(
     only: &[String],
     skip: &[String],
 ) -> Result<Vec<Step>, String> {
+    let unmatched = only
+        .iter()
+        .filter(|filter| !steps.iter().any(|step| step_matches(step, filter)))
+        .map(|filter| format!("`--only={filter}`"))
+        .chain(
+            skip.iter()
+                .filter(|filter| !steps.iter().any(|step| step_matches(step, filter)))
+                .map(|filter| format!("`--skip={filter}`")),
+        )
+        .collect::<Vec<_>>();
+    if !unmatched.is_empty() {
+        return Err(format!(
+            "step filters did not match any verifier step in the catalog: {}",
+            unmatched.join(", ")
+        ));
+    }
+
     let steps = steps
         .into_iter()
         .filter(|step| only.is_empty() || only.iter().any(|filter| step_matches(step, filter)))

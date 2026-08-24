@@ -489,11 +489,9 @@ fn filters_verify_steps_only_by_stable_id() {
             filter_steps(steps.clone(), &[unstable_text.into()], &[]).is_err(),
             "unstable step text `{unstable_text}` selected a step"
         );
-        let unchanged = filter_steps(steps.clone(), &[], &[unstable_text.into()]).unwrap();
-        assert_eq!(
-            unchanged.len(),
-            steps.len(),
-            "unstable step text `{unstable_text}` skipped a step"
+        assert!(
+            filter_steps(steps.clone(), &[], &[unstable_text.into()]).is_err(),
+            "unmatched unstable step text `{unstable_text}` was accepted as a skip filter"
         );
     }
 }

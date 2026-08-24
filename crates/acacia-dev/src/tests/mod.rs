@@ -5,6 +5,7 @@ include!("support.rs");
 include!("macos_support.rs");
 include!("cli.rs");
 include!("runner.rs");
+include!("selection_filters.rs");
 include!("process.rs");
 include!("process_signals.rs");
 include!("evidence.rs");
