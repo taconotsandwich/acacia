@@ -45,6 +45,9 @@ pub enum BuildError {
     #[error("no no-std host shape exists yet; bare hosts land with the bare staticlib host")]
     NoStdHostShapeUnavailable,
 
+    #[error("generated no_std host graph contains forbidden std widening: {finding}")]
+    GeneratedNoStdHostGraphStdWidening { finding: String },
+
     #[error("[build.host.{profile}].heap_bytes must be greater than zero")]
     ZeroHostHeap { profile: String },
 

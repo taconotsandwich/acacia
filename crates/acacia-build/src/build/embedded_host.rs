@@ -122,7 +122,7 @@ pub(super) fn compile_embedded_host_runtime(
     // The generated host is the one graph that carries this CLI's engine crates
     // and the plugin's side by side, so a plugin anchored to another acacia
     // checkout collides here rather than in the plugin's own build.
-    super::cargo_graph::validate_release_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
+    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
         |error| super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
     )?;
 

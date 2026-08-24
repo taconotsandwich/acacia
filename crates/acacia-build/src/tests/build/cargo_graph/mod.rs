@@ -58,6 +58,28 @@ fn metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> Metadata {
     .unwrap()
 }
 
+fn graph_from_metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> ReleaseGraph {
+    let packages = resolved_packages(&metadata(packages, nodes)).unwrap();
+    ReleaseGraph {
+        packages: packages.clone(),
+        resolved_packages: packages,
+    }
+}
+
+fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
+    let error = validate_release_graph(graph, target, BuildHostKind::NoStd).unwrap_err();
+    assert!(matches!(
+        &error,
+        CliError::GeneratedNoStdHostGraphStdWidening {
+            finding: actual_finding
+        } if actual_finding == finding
+    ));
+    assert_eq!(
+        error.to_string(),
+        format!("generated no_std host graph contains forbidden std widening: {finding}")
+    );
+}
+
 #[test]
 fn direct_dependency_uses_resolved_package_identity_not_dependency_key() {
     let graph = metadata(
@@ -161,8 +183,9 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
             ("acacia-rhi-metal".to_string(), BTreeSet::new()),
             ("acacia-runtime-host".to_string(), BTreeSet::new()),
         ]),
+        ..ReleaseGraph::default()
     };
-    validate_release_graph(&valid, TargetPlatform::MacOS).unwrap();
+    validate_release_graph(&valid, TargetPlatform::MacOS, BuildHostKind::Std).unwrap();
 
     let widened = ReleaseGraph {
         packages: BTreeMap::from([
@@ -173,8 +196,9 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
             ("acacia-runtime-host".to_string(), BTreeSet::new()),
             ("libloading".to_string(), BTreeSet::new()),
         ]),
+        ..ReleaseGraph::default()
     };
-    assert!(validate_release_graph(&widened, TargetPlatform::MacOS).is_err());
+    assert!(validate_release_graph(&widened, TargetPlatform::MacOS, BuildHostKind::Std).is_err());
 }
 
 #[test]
@@ -185,8 +209,102 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
             ("acacia-rhi-wgpu".to_string(), BTreeSet::new()),
             ("acacia-runtime-host".to_string(), BTreeSet::new()),
         ]),
+        ..ReleaseGraph::default()
     };
-    assert!(validate_release_graph(&graph, TargetPlatform::MacOS).is_err());
-    validate_release_graph(&graph, TargetPlatform::Linux).unwrap();
-    validate_release_graph(&graph, TargetPlatform::Ios).unwrap();
+    assert!(validate_release_graph(&graph, TargetPlatform::MacOS, BuildHostKind::Std).is_err());
+    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).unwrap();
+    validate_release_graph(&graph, TargetPlatform::Ios, BuildHostKind::Std).unwrap();
+}
+
+#[test]
+fn no_std_graph_rejects_the_std_runtime() {
+    let graph = graph_from_metadata(
+        &[
+            ("host", "acacia-runtime-host"),
+            ("runtime", "acacia-runtime"),
+        ],
+        &[("host", &[], &[]), ("runtime", &[], &[])],
+    );
+
+    assert_no_std_error(&graph, TargetPlatform::Linux, "package 'acacia-runtime'");
+}
+
+#[test]
+fn no_std_graph_rejects_tokio() {
+    let graph = graph_from_metadata(
+        &[("host", "acacia-runtime-host"), ("tokio", "tokio")],
+        &[("host", &[], &[]), ("tokio", &[], &[])],
+    );
+
+    assert_no_std_error(&graph, TargetPlatform::Linux, "package 'tokio'");
+}
+
+#[test]
+fn no_std_graph_rejects_std_features_on_engine_crates() {
+    let graph = graph_from_metadata(
+        &[("host", "acacia-runtime-host"), ("engine", "acacia-engine")],
+        &[("host", &[], &[]), ("engine", &[], &["alloc", "std"])],
+    );
+
+    assert_no_std_error(
+        &graph,
+        TargetPlatform::Linux,
+        "feature 'acacia-engine::std'",
+    );
+}
+
+#[test]
+fn no_std_graph_allows_libc_for_desktop_shells_only() {
+    let graph = graph_from_metadata(
+        &[("host", "acacia-runtime-host"), ("libc", "libc")],
+        &[("host", &[], &[]), ("libc", &[], &[])],
+    );
+
+    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::NoStd).unwrap();
+    assert_no_std_error(
+        &graph,
+        TargetPlatform::Bare,
+        "package 'libc' for bare target",
+    );
+}
+
+#[test]
+fn std_graph_rules_are_unchanged() {
+    let no_std_only_findings = graph_from_metadata(
+        &[
+            ("host", "acacia-runtime-host"),
+            ("runtime", "acacia-runtime"),
+            ("tokio", "tokio"),
+            ("engine", "acacia-engine"),
+            ("libc", "libc"),
+        ],
+        &[
+            ("host", &[], &[]),
+            ("runtime", &[], &[]),
+            ("tokio", &[], &[]),
+            ("engine", &[], &["std"]),
+            ("libc", &[], &[]),
+        ],
+    );
+    validate_release_graph(
+        &no_std_only_findings,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+    )
+    .unwrap();
+
+    let existing_widening = graph_from_metadata(
+        &[("host", "acacia-runtime-host"), ("loader", "libloading")],
+        &[("host", &[], &[]), ("loader", &[], &[])],
+    );
+    assert_eq!(
+        validate_release_graph(
+            &existing_widening,
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+        )
+        .unwrap_err()
+        .to_string(),
+        "generated release host graph contains forbidden runtime widening: dynamic library loading package 'libloading'"
+    );
 }
