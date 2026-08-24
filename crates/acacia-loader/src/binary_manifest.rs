@@ -9,6 +9,10 @@ use crate::error::AssetError;
 use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, read_u32};
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
 // ---------------------------------------------------------------------------
 // Binary format constants

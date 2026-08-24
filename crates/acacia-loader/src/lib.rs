@@ -12,7 +12,6 @@ extern crate std;
 
 #[cfg(feature = "std")]
 pub mod binary_catalog;
-#[cfg(feature = "std")]
 pub mod binary_manifest;
 #[cfg(feature = "std")]
 pub mod catalog;
@@ -39,7 +38,6 @@ pub mod server;
 pub use binary_catalog::generate_catalog;
 #[cfg(feature = "std")]
 pub use binary_catalog::BinaryCatalog;
-#[cfg(feature = "std")]
 pub use binary_manifest::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
 };
