@@ -184,7 +184,7 @@ pub struct StreamingConfig {
     ///
     /// Default `false` (production / play-mode): edits stay in
     /// memory until the editor explicitly saves them. Editor builds
-    /// (Tauri host) flip this to `true` so the brush tools feel
+    /// (Slint shell) flip this to `true` so the brush tools feel
     /// like a normal paint app where mouse-up = persisted.
     /// Persistence is also OPT-IN at the data level: a terrain
     /// without a `tile_path_prefix` (synthetic / programmatic

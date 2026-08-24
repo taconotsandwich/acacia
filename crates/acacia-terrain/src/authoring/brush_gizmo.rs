@@ -14,7 +14,7 @@
 //! The gizmo emits line segments through a [`GizmoSink`] trait rather
 //! than calling [`acacia_render::ImmediateDrawQueue`] directly. This
 //! keeps the terrain crate's authoring layer testable without spinning
-//! up a render-graph fixture and lets a Tauri / C# editor route the
+//! up a render-graph fixture and lets the Slint / C# editor route the
 //! same draw calls to whatever overlay surface it prefers (a Skia
 //! 2D canvas, a separate gizmo pass, etc.). The blanket impl on
 //! [`acacia_render::ImmediateDrawQueue`] keeps the production path

@@ -2,7 +2,7 @@
 //!
 //! Spec the design notes section 8 ("Authoring (Editor Tools)").
 //! The authoring layer lives entirely on the CPU side of the runtime
-//! and is consumed by the editor (Tauri + C#). It is intentionally
+//! and is consumed by the editor (Slint shell + C#). It is intentionally
 //! decoupled from the streaming/render systems so authoring code can
 //! be unit-tested without a GPU or asset server.
 //!
