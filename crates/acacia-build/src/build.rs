@@ -57,6 +57,8 @@ mod managed_source_generator;
 mod managed_weaver;
 #[path = "build/native_plugins.rs"]
 mod native_plugins;
+#[path = "build/no_std_host.rs"]
+mod no_std_host;
 #[path = "build/package_dependencies.rs"]
 mod package_dependencies;
 #[path = "build/packages.rs"]
@@ -201,7 +203,7 @@ pub fn cmd_build_with_options(
         )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
-    validate_host_build_config(&ctx)?;
+    validate_host_build_config(&ctx, options.managed_mode.is_some())?;
     if ctx.profile == BuildProfile::Release {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(

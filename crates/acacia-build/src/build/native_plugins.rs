@@ -47,16 +47,20 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
 
     let release = ctx.profile == BuildProfile::Release;
+    let embedded = release || ctx.host_kind().is_no_std();
     let profile_subdir = if release { "release" } else { "debug" };
     let target_triple = ctx.rust_target().to_string();
 
-    if release && ctx.manifest.native_plugins.len() > 1 {
+    if embedded && ctx.manifest.native_plugins.len() > 1 {
         return Err(CliError::Other(format!(
-            "release embedded hosts support exactly one native plugin because plugin ABI entry symbols share one process namespace, but {} were declared",
+            "embedded hosts support exactly one native plugin because plugin ABI entry symbols share one process namespace, but {} were declared",
             ctx.manifest.native_plugins.len()
         )));
     }
-    if release && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server()) {
+    if release
+        && !ctx.host_kind().is_no_std()
+        && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server())
+    {
         return Err(CliError::Other(format!(
             "release native plugins require the native desktop host target; '{}' cannot use the embedded host cargo graph",
             ctx.target.package_token()
@@ -104,7 +108,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let package_name = plugin.package_name.as_str();
         let library_name = plugin.library_name.as_str();
 
-        if release {
+        if embedded {
             let plugin_crate_dir =
                 std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
             embedded_plugin = Some(super::embedded_host::EmbeddedNativePlugin {
@@ -116,22 +120,38 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
             });
             embedded_names.push(key.clone());
-            eprintln!("  selected native plugin '{key}' for the release embedded host cargo graph");
+            eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
             if carries_rust_scripts {
+                let (metadata_target, metadata_triple) = if ctx.host_kind().is_no_std() {
+                    let metadata_target = TargetPlatform::detect_native_host()
+                        .ok_or(CliError::NoStdMetadataHostUnavailable)?;
+                    let metadata_triple = metadata_target
+                        .fixed_rust_target()
+                        .expect("native desktop hosts have fixed Rust targets")
+                        .to_string();
+                    (metadata_target, metadata_triple)
+                } else {
+                    (ctx.target, target_triple.clone())
+                };
                 let artifact_lock =
-                    acquire_native_plugin_build_lock(crate_dir, &target_triple, profile_subdir)?;
+                    acquire_native_plugin_build_lock(crate_dir, &metadata_triple, profile_subdir)?;
                 let mut command = std::process::Command::new("cargo");
+                command.arg("rustc");
+                if release {
+                    command.arg("--release");
+                }
                 command
-                    .arg("rustc")
-                    .arg("--release")
                     .arg("--target")
-                    .arg(&target_triple)
+                    .arg(&metadata_triple)
                     .arg("--crate-type")
                     .arg("cdylib");
+                if ctx.host_kind().is_no_std() {
+                    configure_no_std_probe_features(&mut command, parsed)?;
+                }
                 super::cargo_jobs::append_explicit_jobs(&mut command);
                 configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
                 command.current_dir(crate_dir);
-                configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
+                configure_runtime_build_env(metadata_target, &metadata_triple, &mut command)?;
                 let output = command.output().map_err(|error| {
                     CliError::Other(format!(
                         "native plugin '{key}': failed to run metadata artifact build: {error}"
@@ -146,8 +166,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 let dylib = native_plugin_dylib_output_path(
                     crate_dir,
                     library_name,
-                    ctx.target,
-                    &target_triple,
+                    metadata_target,
+                    &metadata_triple,
                     profile_subdir,
                 )?;
                 merge_script_reference_fields_from_dylib(
@@ -216,6 +236,46 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     ctx.native_plugin_outputs = outputs;
     ctx.embedded_native_plugins = embedded_names;
     ctx.embedded_native_plugin = embedded_plugin;
+    Ok(())
+}
+
+pub(super) fn rust_script_dependency_key(manifest: &toml::Value) -> Option<&str> {
+    dependency_key_for_package(manifest, "acacia-script-rs")
+}
+
+fn dylib_dependency_key(manifest: &toml::Value) -> Option<&str> {
+    dependency_key_for_package(manifest, "acacia-dylib")
+}
+
+fn dependency_key_for_package<'a>(manifest: &'a toml::Value, package: &str) -> Option<&'a str> {
+    manifest
+        .get("dependencies")?
+        .as_table()?
+        .iter()
+        .find_map(|(key, dependency)| {
+            let declared_package = dependency
+                .as_table()
+                .and_then(|dependency| dependency.get("package"))
+                .and_then(toml::Value::as_str)
+                .unwrap_or(key);
+            (declared_package == package).then_some(key.as_str())
+        })
+}
+
+pub(super) fn configure_no_std_probe_features(
+    command: &mut std::process::Command,
+    manifest: &toml::Value,
+) -> Result<(), CliError> {
+    let script_key = rust_script_dependency_key(manifest).ok_or_else(|| {
+        CliError::Other(
+            "Rust-script plugin manifest has no direct acacia-script-rs dependency".to_string(),
+        )
+    })?;
+    let mut features = vec![format!("{script_key}/std")];
+    if let Some(dylib_key) = dylib_dependency_key(manifest) {
+        features.push(format!("{dylib_key}/std"));
+    }
+    command.arg("--features").arg(features.join(","));
     Ok(())
 }
 

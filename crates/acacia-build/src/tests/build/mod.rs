@@ -305,6 +305,7 @@ include!("content_group_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
 include!("nativeaot_e2e_tests.rs");
+include!("no_std_e2e_tests.rs");
 include!("rust_embedded_e2e_tests.rs");
 include!("scripting_package_tests.rs");
 include!("shader_validation_tests.rs");

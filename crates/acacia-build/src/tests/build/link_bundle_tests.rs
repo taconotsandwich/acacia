@@ -80,6 +80,62 @@ enabled = []
 }
 
 #[test]
+fn step13_link_no_std_desktop_writes_only_the_content_image() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+
+[build.host]
+default = "shell"
+
+[build.host.shell]
+kind = "no-std"
+"#,
+    )
+    .unwrap();
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    let data_dir = ctx.build_dir.join("data");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::create_dir_all(data_dir.join("worlds")).unwrap();
+    std::fs::write(runtime_dir.join("acacia-runtime"), "fake-runtime").unwrap();
+    std::fs::write(data_dir.join("runtime.bin"), "runtime-manifest").unwrap();
+    std::fs::write(data_dir.join("worlds/main.bin"), "world").unwrap();
+    std::fs::write(data_dir.join("catalog.bin"), "catalog").unwrap();
+    std::fs::write(scripts_dir.join("GameAssembly.dll"), "managed").unwrap();
+
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let mut linked_files = walk_files(&linked_dir)
+        .unwrap()
+        .into_iter()
+        .map(|path| {
+            path.strip_prefix(&linked_dir)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+        .collect::<Vec<_>>();
+    linked_files.sort();
+
+    assert_eq!(linked_files, ["data/content.image", "test"]);
+    assert!(acacia_loader::ContentImage::from_bytes(
+        &std::fs::read(linked_dir.join("data/content.image")).unwrap()
+    )
+    .is_ok());
+}
+
+#[test]
 fn step5_link_failure_preserves_the_last_runnable_server() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

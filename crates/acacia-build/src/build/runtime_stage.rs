@@ -4,8 +4,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::platform::TargetPlatform;
 
 use super::{
+    content_image::write_content_image,
     fs::{copy_dir_recursive, walk_files},
     managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
+    no_std_host::NoStdHostShape,
     wasm, BuildContext, CliError,
 };
 
@@ -28,6 +30,33 @@ pub(super) fn step_link(
     let output_dir = ctx.build_dir.join("linked");
     let product_name = ctx.product_name();
     replace_linked_dir(&output_dir, |staging_dir| {
+        if ctx.host_kind().is_no_std() {
+            if NoStdHostShape::for_target(ctx.target) != Some(NoStdHostShape::DesktopShell) {
+                return Err(CliError::BareHostPending);
+            }
+            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+            let exe_path = staging_dir.join(&product_name);
+            std::fs::copy(runtime, &exe_path)?;
+            make_executable(&exe_path)?;
+
+            let staged_data = staging_dir.join("data");
+            copy_payload_dir(&ctx.build_dir.join("data"), &staged_data)?;
+            let temporary_image = staging_dir.join("content.image");
+            let summary = write_content_image(&staged_data, &temporary_image)?;
+            std::fs::remove_dir_all(&staged_data)?;
+            std::fs::create_dir_all(&staged_data)?;
+            std::fs::rename(temporary_image, staged_data.join("content.image"))?;
+            eprintln!(
+                "  staged executable: {}",
+                output_dir.join(&product_name).display()
+            );
+            eprintln!(
+                "  content image: {} entries, {} bytes",
+                summary.entries, summary.bytes
+            );
+            return Ok(());
+        }
+
         copy_payload_dir(&ctx.build_dir.join("data"), &staging_dir.join("data"))?;
         copy_payload_dir(scripts_dir, &staging_dir.join("scripts"))?;
         prune_non_runtime_script_artifacts(&staging_dir.join("scripts"))?;
