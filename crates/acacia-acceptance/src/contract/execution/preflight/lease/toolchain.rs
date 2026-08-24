@@ -1,3 +1,5 @@
+mod bare;
+
 use std::{
     path::{Path, PathBuf},
     rc::Rc,
@@ -10,6 +12,8 @@ use crate::{
     contract::ScenarioCapability,
     executable_artifact::{executable_identity_token, ExecutableFileIdentity},
 };
+
+pub(crate) use bare::BareToolchainOwner;
 
 #[cfg(test)]
 const MAX_RUSTLIB_HOST_ENTRIES: usize = 4_096;
@@ -478,6 +482,21 @@ impl CapabilityProbeLease {
         Ok(lease)
     }
 
+    pub(crate) fn from_bare_toolchain_probe(
+        probe_id: impl Into<String>,
+        facts: CapabilityProbeFacts,
+        owner: BareToolchainOwner,
+    ) -> Result<Self, String> {
+        let lease = Self::from_typed_probe(
+            ScenarioCapability::BareToolchain,
+            probe_id,
+            facts,
+            CapabilityLeaseOwner::BareToolchain(Rc::new(owner)),
+        )?;
+        lease.validate_bare_toolchain_facts()?;
+        Ok(lease)
+    }
+
     pub(crate) fn android_toolchain(&self) -> Result<Rc<AndroidToolchainOwner>, String> {
         self.validate_access(ScenarioCapability::AndroidToolchain)?;
         let CapabilityLeaseOwner::AndroidToolchain(owner) = &self.owner else {
@@ -493,6 +512,15 @@ impl CapabilityProbeLease {
             return Err(self.wrong_owner_error(ScenarioCapability::WebToolchain));
         };
         self.validate_web_toolchain_facts()?;
+        Ok(Rc::clone(owner))
+    }
+
+    pub(crate) fn bare_toolchain(&self) -> Result<Rc<BareToolchainOwner>, String> {
+        self.validate_access(ScenarioCapability::BareToolchain)?;
+        let CapabilityLeaseOwner::BareToolchain(owner) = &self.owner else {
+            return Err(self.wrong_owner_error(ScenarioCapability::BareToolchain));
+        };
+        self.validate_bare_toolchain_facts()?;
         Ok(Rc::clone(owner))
     }
 
@@ -539,5 +567,31 @@ impl CapabilityProbeLease {
             ));
         }
         Ok(())
+    }
+
+    fn validate_bare_toolchain_facts(&self) -> Result<(), String> {
+        let (
+            CapabilityProbeFacts::BareToolchain {
+                rustup_path,
+                rustc_path,
+                llvm_nm_path,
+                target,
+            },
+            CapabilityLeaseOwner::BareToolchain(owner),
+        ) = (&self.facts, &self.owner)
+        else {
+            return Err(self.wrong_owner_error(ScenarioCapability::BareToolchain));
+        };
+        if rustup_path != owner.rustup_path()
+            || rustc_path != owner.rustc_path()
+            || llvm_nm_path != owner.llvm_nm_path()
+            || target != owner.target()
+        {
+            return Err(format!(
+                "capability probe `{}` bare toolchain facts do not exactly describe its retained owner",
+                self.probe_id
+            ));
+        }
+        owner.validate_executables_unchanged()
     }
 }

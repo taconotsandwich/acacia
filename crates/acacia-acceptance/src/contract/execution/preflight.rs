@@ -6,7 +6,8 @@ use super::RunnerCapability;
 use crate::contract::ScenarioCapability;
 
 pub(crate) use lease::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner,
+    WebToolchainOwner,
 };
 pub use lease::{
     CapabilityProbeFacts, CapabilityProbeLease, CompleteDescendantContainmentFacts,

@@ -34,7 +34,8 @@ pub use preflight::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
 };
 pub(crate) use preflight::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner,
+    WebToolchainOwner,
 };
 pub use probes::{collect_host_capability_probes, HostCapabilityProbeCollectionError};
 
@@ -53,6 +54,7 @@ pub const DOTNET_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_DOTNET";
 pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
 pub const ANDROID_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
 pub const WEB_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
+pub const BARE_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_BARE_TOOLCHAIN";
 pub const TARGET_DEVICE_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
 pub const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
 pub const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
@@ -336,6 +338,7 @@ pub(crate) fn runner_capability(capability: ScenarioCapability) -> RunnerCapabil
         ScenarioCapability::Nativeaot => NATIVEAOT_CAPABILITY_ENV,
         ScenarioCapability::AndroidToolchain => ANDROID_TOOLCHAIN_CAPABILITY_ENV,
         ScenarioCapability::WebToolchain => WEB_TOOLCHAIN_CAPABILITY_ENV,
+        ScenarioCapability::BareToolchain => BARE_TOOLCHAIN_CAPABILITY_ENV,
         ScenarioCapability::TargetDevice => TARGET_DEVICE_CAPABILITY_ENV,
     };
     RunnerCapability {

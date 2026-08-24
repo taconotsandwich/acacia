@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 
-const ALL_CAPABILITIES: [ScenarioCapability; 9] = [
+const ALL_CAPABILITIES: [ScenarioCapability; 10] = [
     ScenarioCapability::Gpu,
     ScenarioCapability::UnixEditorHost,
     ScenarioCapability::CompleteDescendantContainment,
@@ -10,6 +10,7 @@ const ALL_CAPABILITIES: [ScenarioCapability; 9] = [
     ScenarioCapability::Dotnet,
     ScenarioCapability::Nativeaot,
     ScenarioCapability::AndroidToolchain,
+    ScenarioCapability::BareToolchain,
     ScenarioCapability::WebToolchain,
     ScenarioCapability::TargetDevice,
 ];

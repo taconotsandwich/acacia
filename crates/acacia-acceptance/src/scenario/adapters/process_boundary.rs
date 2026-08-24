@@ -34,14 +34,14 @@ pub(super) fn validate_sealed_process_installation(
     }
 }
 
-pub(super) fn validate_optionally_contained_process_installation(
+pub(super) fn validate_cli_process_installation(
     adapter_name: &str,
     clock: ClockControl,
     randomness: RandomnessControl,
     filesystem_root: &Path,
     scenario_root: &Path,
     decision: &CapabilityExecutionDecision,
-) -> Result<Option<CapabilityProbeLease>, String> {
+) -> Result<Vec<CapabilityProbeLease>, String> {
     validate_process_workspace_installation(
         adapter_name,
         clock,
@@ -50,24 +50,28 @@ pub(super) fn validate_optionally_contained_process_installation(
         scenario_root,
     )?;
     require_available_decision(adapter_name, decision)?;
-    let leases = decision.available_leases().collect::<Vec<_>>();
-    match leases.as_slice() {
-        [] => Ok(None),
-        [containment]
-            if containment.capability()
-                == ScenarioCapability::CompleteDescendantContainment =>
-        {
-            containment.validate_complete_descendant_containment()?;
-            Ok(Some((*containment).clone()))
+    let mut retained = Vec::new();
+    for lease in decision.available_leases() {
+        match lease.capability() {
+            ScenarioCapability::CompleteDescendantContainment => {
+                lease.validate_complete_descendant_containment()?;
+            }
+            ScenarioCapability::NativeFfi => {
+                lease.native_ffi_marker()?;
+            }
+            ScenarioCapability::BareToolchain => {
+                lease.bare_toolchain()?;
+            }
+            capability => {
+                return Err(format!(
+                    "{adapter_name} does not accept the `{}` capability lease",
+                    capability.as_str()
+                ));
+            }
         }
-        _ => Err(format!(
-            "{adapter_name} accepts only one optional complete-descendant-containment lease, observed {:?}",
-            leases
-                .iter()
-                .map(|lease| lease.capability().as_str())
-                .collect::<Vec<_>>()
-        )),
+        retained.push(lease.clone());
     }
+    Ok(retained)
 }
 
 fn validate_process_workspace_installation(

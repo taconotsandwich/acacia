@@ -275,6 +275,15 @@ fn all_primary_environments_and_capabilities_parse_exactly() {
             Some("web-wasm32"),
         ),
         (
+            "cli-process",
+            &["bare-toolchain", "complete-descendant-containment"][..],
+            BTreeSet::from([
+                ScenarioCapability::BareToolchain,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
+            None,
+        ),
+        (
             "platform-build",
             &["complete-descendant-containment", "target-device"][..],
             BTreeSet::from([

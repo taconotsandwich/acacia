@@ -8,11 +8,11 @@ use std::{
 };
 
 use super::{
-    cargo_process::outer_owner::RetainedOuterProcessOwner,
+    cargo_process::{outer_owner::RetainedOuterProcessOwner, RetainedRustToolchain},
     platform_build::environment::{
         prepare_command_environment_with_verifier_token, set_controlled_command_path,
     },
-    process_boundary::validate_optionally_contained_process_installation,
+    process_boundary::validate_cli_process_installation,
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     ScenarioAdapterResources,
 };
@@ -24,6 +24,13 @@ use crate::{
 };
 
 const RESOURCE_NAME: &str = "cli-process";
+const RETAINED_CARGO_BYTE_LENGTH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_BYTE_LENGTH");
+const RETAINED_CARGO_HOME: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_HOME");
+const RETAINED_CARGO_PATH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_PATH");
+const RETAINED_CARGO_SHA256: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_SHA256");
+const RETAINED_RUSTC_BYTE_LENGTH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_BYTE_LENGTH");
+const RETAINED_RUSTC_PATH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_PATH");
+const RETAINED_RUSTC_SHA256: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_SHA256");
 
 struct CliProcessState {
     retained_cli: RequiredExecutableArtifact,
@@ -31,16 +38,34 @@ struct CliProcessState {
     retained_import_worker: RequiredExecutableArtifact,
     hosted_import_worker: HostedExecutableArtifact,
     outer_owner: RetainedOuterProcessOwner,
-    containment: Option<CapabilityProbeLease>,
+    capability_leases: Vec<CapabilityProbeLease>,
+    toolchain: RetainedRustToolchain,
     closed: bool,
 }
 
 impl CliProcessState {
     fn validate(&self) -> Result<(), String> {
         self.outer_owner.validate_unchanged()?;
-        if let Some(containment) = &self.containment {
-            containment.validate_complete_descendant_containment()?;
+        for lease in &self.capability_leases {
+            match lease.capability() {
+                crate::ScenarioCapability::CompleteDescendantContainment => {
+                    lease.validate_complete_descendant_containment()?;
+                }
+                crate::ScenarioCapability::NativeFfi => {
+                    lease.native_ffi_marker()?;
+                }
+                crate::ScenarioCapability::BareToolchain => {
+                    lease.bare_toolchain()?;
+                }
+                capability => {
+                    return Err(format!(
+                        "cli-process retained unexpected `{}` capability lease",
+                        capability.as_str()
+                    ));
+                }
+            }
         }
+        self.toolchain.validate_unchanged()?;
         self.retained_cli
             .validate_unchanged()
             .map_err(|error| format!("validate retained Acacia CLI: {error}"))?;
@@ -118,7 +143,7 @@ impl CliProcessAdapter {
         resources: &mut ScenarioAdapterResources,
         outer_owner: RetainedOuterProcessOwner,
     ) -> Result<Self, String> {
-        let containment = validate_optionally_contained_process_installation(
+        let capability_leases = validate_cli_process_installation(
             RESOURCE_NAME,
             clock,
             randomness,
@@ -127,6 +152,14 @@ impl CliProcessAdapter {
             decision,
         )?;
         outer_owner.validate_unchanged()?;
+        let toolchain = RetainedRustToolchain::capture_expected(
+            PathBuf::from(RETAINED_CARGO_PATH),
+            PathBuf::from(RETAINED_RUSTC_PATH),
+            RETAINED_CARGO_BYTE_LENGTH,
+            RETAINED_CARGO_SHA256,
+            RETAINED_RUSTC_BYTE_LENGTH,
+            RETAINED_RUSTC_SHA256,
+        )?;
         let retained_cli = RequiredExecutableArtifact::from_environment(ExecutableRole::AcaciaCli)
             .map_err(|error| format!("capture exact Acacia CLI: {error}"))?;
         let hosted_cli = retained_cli
@@ -144,7 +177,8 @@ impl CliProcessAdapter {
             retained_import_worker,
             hosted_import_worker,
             outer_owner,
-            containment,
+            capability_leases,
+            toolchain,
             closed: false,
         }));
         let close_state = Rc::clone(&state);
@@ -172,7 +206,7 @@ impl CliProcessAdapter {
     }
 
     pub fn command(&self) -> Result<Command, String> {
-        let (executable, import_worker, outer_process_token) = {
+        let (executable, import_worker, outer_process_token, toolchain_directories) = {
             let state = self
                 .state
                 .try_borrow()
@@ -185,6 +219,7 @@ impl CliProcessAdapter {
                 state.hosted_cli.canonical_path().to_path_buf(),
                 state.hosted_import_worker.canonical_path().to_path_buf(),
                 state.outer_owner.token().map(OsStr::to_os_string),
+                state.toolchain.command_directories()?,
             )
         };
         let mut command = Command::new(executable);
@@ -197,7 +232,43 @@ impl CliProcessAdapter {
             ExecutableRole::ImportWorker.environment_variable(),
             import_worker,
         );
-        set_controlled_command_path(&mut command, &[])?;
+        command
+            .env("CARGO_HOME", RETAINED_CARGO_HOME)
+            .env("CARGO_BUILD_JOBS", "4")
+            .env("CARGO_NET_OFFLINE", "true")
+            .env("RUSTC", RETAINED_RUSTC_PATH);
+        set_controlled_command_path(&mut command, &toolchain_directories)?;
+        Ok(command)
+    }
+
+    pub(in crate::scenario) fn cargo_command(&self) -> Result<Command, String> {
+        let (cargo, outer_process_token, toolchain_directories) = {
+            let state = self
+                .state
+                .try_borrow()
+                .map_err(|_| "scenario cli-process executable is mutably borrowed".to_owned())?;
+            if state.closed {
+                return Err("scenario cli-process adapter is closed".to_owned());
+            }
+            state.validate()?;
+            (
+                state.toolchain.cargo_path().to_path_buf(),
+                state.outer_owner.token().map(OsStr::to_os_string),
+                state.toolchain.command_directories()?,
+            )
+        };
+        let mut command = Command::new(cargo);
+        prepare_command_environment_with_verifier_token(
+            &mut command,
+            &self.filesystem_root,
+            outer_process_token.as_deref(),
+        )?;
+        command
+            .env("CARGO_HOME", RETAINED_CARGO_HOME)
+            .env("CARGO_BUILD_JOBS", "4")
+            .env("CARGO_NET_OFFLINE", "true")
+            .env("RUSTC", RETAINED_RUSTC_PATH);
+        set_controlled_command_path(&mut command, &toolchain_directories)?;
         Ok(command)
     }
 

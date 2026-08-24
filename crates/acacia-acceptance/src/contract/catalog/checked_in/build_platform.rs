@@ -58,6 +58,37 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             controls: &[],
         }),
         entry(ScenarioSpec {
+            scenario: "build-host-invalid-request-001",
+            requirement: "build.host.invalid-rollback",
+            criticality: RequirementCriticality::Required,
+            oracle_class: OracleClass::StateTransition,
+            independence: OracleIndependence::IndependentlyDerived,
+            clock: ClockSpec::None,
+            environment: AcceptanceEnvironment::Headless,
+            platform_target: None,
+            adapters: &[ScenarioAdapter::CliProcess],
+            capabilities: &[ScenarioCapability::CompleteDescendantContainment],
+            observations: &[
+                text(
+                    "build.error",
+                    "the exact typed host rejection selected by the reviewed example row",
+                ),
+                text(
+                    "project.inventory",
+                    "byte-for-byte identical to the captured pre-build inventory",
+                ),
+                text(
+                    "output.inventory",
+                    "byte-for-byte identical to the captured empty output inventory",
+                ),
+                count("published-artifact.count", 0),
+                count("published-manifest.count", 0),
+                count("published-lockfile.count", 0),
+                count("partial-staging-tree.count", 0),
+            ],
+            controls: &[],
+        }),
+        entry(ScenarioSpec {
             scenario: "build-android-staging-001",
             requirement: "build.android.staging",
             criticality: RequirementCriticality::Required,

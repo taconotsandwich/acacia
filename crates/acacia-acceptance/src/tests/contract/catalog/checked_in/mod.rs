@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
     let entries = checked_in_scenario_catalog().entries();
-    assert_eq!(entries.len(), 54);
+    assert_eq!(entries.len(), 57);
     assert_eq!(
         entries
             .iter()

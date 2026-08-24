@@ -80,7 +80,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         &default_shared_samples_path(),
     )
     .unwrap();
-    assert_eq!(fixtures.len(), 38);
+    assert_eq!(fixtures.len(), 39);
     assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
     assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "core");
     assert_eq!(
@@ -280,8 +280,14 @@ fn scenario_catalog_and_feature_inventory_match() {
             "build-invalid-request-001",
             "build.request.invalid-rollback",
         ),
+        (
+            "build-host-invalid-request-001",
+            "build.host.invalid-rollback",
+        ),
         ("build-android-staging-001", "build.android.staging"),
         ("build-web-export-001", "build.web.export"),
+        ("build-nostd-desktop-001", "build.nostd.desktop-packaging"),
+        ("build-nostd-bare-001", "build.nostd.bare-packaging"),
         (
             "package-diamond-resolution-001",
             "packages.resolution.diamond",
@@ -331,14 +337,14 @@ fn scenario_catalog_and_feature_inventory_match() {
         catalog.entries().len(),
         "the feature inventory and closed scenario catalog must have the same cardinality"
     );
-    assert_eq!(metadata.len(), 54);
+    assert_eq!(metadata.len(), 57);
     assert_eq!(
         metadata
             .iter()
             .map(|scenario| scenario.execution_ids().len())
             .sum::<usize>(),
-        75,
-        "the 54 scenario definitions must expand to exactly 75 executable cases"
+        84,
+        "the 57 scenario definitions must expand to exactly 84 executable cases"
     );
 }
 

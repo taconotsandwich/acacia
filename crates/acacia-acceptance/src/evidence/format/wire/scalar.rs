@@ -241,6 +241,7 @@ pub(super) enum WireCapability {
     Nativeaot,
     AndroidToolchain,
     WebToolchain,
+    BareToolchain,
     TargetDevice,
 }
 
@@ -257,6 +258,7 @@ impl From<ScenarioCapability> for WireCapability {
             ScenarioCapability::Nativeaot => Self::Nativeaot,
             ScenarioCapability::AndroidToolchain => Self::AndroidToolchain,
             ScenarioCapability::WebToolchain => Self::WebToolchain,
+            ScenarioCapability::BareToolchain => Self::BareToolchain,
             ScenarioCapability::TargetDevice => Self::TargetDevice,
         }
     }
@@ -275,6 +277,7 @@ impl WireCapability {
             Self::Nativeaot => ScenarioCapability::Nativeaot,
             Self::AndroidToolchain => ScenarioCapability::AndroidToolchain,
             Self::WebToolchain => ScenarioCapability::WebToolchain,
+            Self::BareToolchain => ScenarioCapability::BareToolchain,
             Self::TargetDevice => ScenarioCapability::TargetDevice,
         }
     }

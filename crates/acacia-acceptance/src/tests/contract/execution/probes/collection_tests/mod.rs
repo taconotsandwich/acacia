@@ -147,7 +147,9 @@ fn missing_containment_backend_blocks_toolchain_dispatch_but_preserves_non_proce
                     format!("synthetic-{}", capability.as_str()),
                     "synthetic non-process probe result",
                 ),
-                ScenarioCapability::AndroidToolchain | ScenarioCapability::WebToolchain => {
+                ScenarioCapability::AndroidToolchain
+                | ScenarioCapability::BareToolchain
+                | ScenarioCapability::WebToolchain => {
                     panic!("a subprocess-spawning toolchain probe must not be dispatched")
                 }
                 ScenarioCapability::Nativeaot => {

@@ -16,6 +16,7 @@ crates/acacia-acceptance/src/contract/catalog/checked_in/editor.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/managed_gpu.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/managed_sdk.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/navigation.rs
+crates/acacia-acceptance/src/contract/catalog/checked_in/nostd_host.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_core.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_io.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/rust_facade.rs
@@ -29,10 +30,13 @@ crates/acacia-acceptance/src/contract/execution/capability_plan.rs
 crates/acacia-acceptance/src/contract/execution/preflight.rs
 crates/acacia-acceptance/src/contract/execution/preflight/lease.rs
 crates/acacia-acceptance/src/contract/execution/preflight/lease/containment.rs
+crates/acacia-acceptance/src/contract/execution/preflight/lease/identity.rs
 crates/acacia-acceptance/src/contract/execution/preflight/lease/target_device.rs
 crates/acacia-acceptance/src/contract/execution/preflight/lease/toolchain.rs
+crates/acacia-acceptance/src/contract/execution/preflight/lease/toolchain/bare.rs
 crates/acacia-acceptance/src/contract/execution/probes.rs
 crates/acacia-acceptance/src/contract/execution/probes/android.rs
+crates/acacia-acceptance/src/contract/execution/probes/bare.rs
 crates/acacia-acceptance/src/contract/execution/probes/collection.rs
 crates/acacia-acceptance/src/contract/execution/probes/containment.rs
 crates/acacia-acceptance/src/contract/execution/probes/target_device.rs
@@ -67,6 +71,7 @@ crates/acacia-acceptance/src/evidence/format.rs
 crates/acacia-acceptance/src/evidence/format/codec.rs
 crates/acacia-acceptance/src/evidence/format/wire/capability.rs
 crates/acacia-acceptance/src/evidence/format/wire/capability/containment.rs
+crates/acacia-acceptance/src/evidence/format/wire/capability/toolchain.rs
 crates/acacia-acceptance/src/evidence/format/wire/control.rs
 crates/acacia-acceptance/src/evidence/format/wire/document.rs
 crates/acacia-acceptance/src/evidence/format/wire/document/error.rs
@@ -240,6 +245,8 @@ crates/acacia-acceptance/src/scenario/reviewed_native_scripts/lifecycle.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/retry.rs
 crates/acacia-acceptance/src/scenario/reviewed_navigation.rs
 crates/acacia-acceptance/src/scenario/reviewed_navigation/oracle.rs
+crates/acacia-acceptance/src/scenario/reviewed_nostd.rs
+crates/acacia-acceptance/src/scenario/reviewed_nostd/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_persistence.rs
 crates/acacia-acceptance/src/scenario/reviewed_persistence/driver.rs
 crates/acacia-acceptance/src/scenario/reviewed_persistence/driver/observations.rs

@@ -278,6 +278,7 @@ fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume()
                 ACCEPTANCE_NATIVE_SCRIPT_PROBE,
             ],
             BTreeSet::from([
+                "ACACIA_REQUIRE_BARE_TOOLCHAIN",
                 "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
                 "ACACIA_REQUIRE_NATIVE_FFI",
             ]),

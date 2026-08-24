@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, ffi::OsString};
 
 use super::{
     CapabilityProbeRegistry, ExecutionTarget, HostCapabilityProbeCollectionError, RunnerCapability,
-    ANDROID_TOOLCHAIN_PROBE_ID, WEB_TOOLCHAIN_PROBE_ID,
+    ANDROID_TOOLCHAIN_PROBE_ID, BARE_TOOLCHAIN_PROBE_ID, WEB_TOOLCHAIN_PROBE_ID,
 };
 use crate::contract::{
     execution::{
@@ -166,6 +166,7 @@ const fn subprocess_probe_id(capability: ScenarioCapability) -> Option<&'static 
     match capability {
         ScenarioCapability::AndroidToolchain => Some(ANDROID_TOOLCHAIN_PROBE_ID),
         ScenarioCapability::WebToolchain => Some(WEB_TOOLCHAIN_PROBE_ID),
+        ScenarioCapability::BareToolchain => Some(BARE_TOOLCHAIN_PROBE_ID),
         ScenarioCapability::Gpu
         | ScenarioCapability::UnixEditorHost
         | ScenarioCapability::CompleteDescendantContainment
@@ -186,6 +187,7 @@ pub(super) const fn is_supported_host_capability(capability: ScenarioCapability)
             | ScenarioCapability::Dotnet
             | ScenarioCapability::AndroidToolchain
             | ScenarioCapability::WebToolchain
+            | ScenarioCapability::BareToolchain
             | ScenarioCapability::TargetDevice
     )
 }

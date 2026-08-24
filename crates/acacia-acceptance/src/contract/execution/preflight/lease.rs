@@ -1,9 +1,9 @@
 mod containment;
+mod identity;
 mod target_device;
 mod toolchain;
 
 use std::{
-    fmt,
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -19,7 +19,7 @@ pub use containment::{
 };
 pub(crate) use target_device::TargetDeviceOwner;
 pub(crate) use toolchain::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, WebToolchainOwner,
 };
 
 pub(crate) type NativeFfiMarker = extern "C" fn() -> u32;
@@ -65,6 +65,12 @@ pub enum CapabilityProbeFacts {
         rustc_path: PathBuf,
         target: String,
     },
+    BareToolchain {
+        rustup_path: PathBuf,
+        rustc_path: PathBuf,
+        llvm_nm_path: PathBuf,
+        target: String,
+    },
     TargetDevice {
         target: PlatformTarget,
         runner: String,
@@ -86,6 +92,7 @@ impl CapabilityProbeFacts {
             Self::Nativeaot { .. } => ScenarioCapability::Nativeaot,
             Self::AndroidToolchain { .. } => ScenarioCapability::AndroidToolchain,
             Self::WebToolchain { .. } => ScenarioCapability::WebToolchain,
+            Self::BareToolchain { .. } => ScenarioCapability::BareToolchain,
             Self::TargetDevice { .. } => ScenarioCapability::TargetDevice,
         }
     }
@@ -177,6 +184,12 @@ impl CapabilityProbeFacts {
                 }
                 Ok(())
             }
+            Self::BareToolchain {
+                rustup_path,
+                rustc_path,
+                llvm_nm_path,
+                target,
+            } => BareToolchainOwner::validate_facts(rustup_path, rustc_path, llvm_nm_path, target),
             Self::TargetDevice {
                 target,
                 runner,
@@ -227,6 +240,7 @@ enum CapabilityLeaseOwner {
     Dotnet(Rc<Hostfxr>),
     AndroidToolchain(Rc<AndroidToolchainOwner>),
     WebToolchain(Rc<WebToolchainOwner>),
+    BareToolchain(Rc<BareToolchainOwner>),
     TargetDevice(Rc<TargetDeviceOwner>),
     #[cfg(test)]
     Synthetic {
@@ -247,6 +261,7 @@ impl CapabilityLeaseOwner {
             Self::Dotnet(_) => ScenarioCapability::Dotnet,
             Self::AndroidToolchain(_) => ScenarioCapability::AndroidToolchain,
             Self::WebToolchain(_) => ScenarioCapability::WebToolchain,
+            Self::BareToolchain(_) => ScenarioCapability::BareToolchain,
             Self::TargetDevice(_) => ScenarioCapability::TargetDevice,
             #[cfg(test)]
             Self::Synthetic { capability, .. } => *capability,
@@ -262,6 +277,7 @@ impl CapabilityLeaseOwner {
             Self::Dotnet(owner) => Rc::strong_count(owner),
             Self::AndroidToolchain(owner) => Rc::strong_count(owner),
             Self::WebToolchain(owner) => Rc::strong_count(owner),
+            Self::BareToolchain(owner) => Rc::strong_count(owner),
             Self::TargetDevice(owner) => Rc::strong_count(owner),
             #[cfg(test)]
             Self::Synthetic { owner, .. } => Rc::strong_count(owner),
@@ -282,6 +298,7 @@ impl CapabilityLeaseOwner {
                 Rc::ptr_eq(left, right)
             }
             (Self::WebToolchain(left), Self::WebToolchain(right)) => Rc::ptr_eq(left, right),
+            (Self::BareToolchain(left), Self::BareToolchain(right)) => Rc::ptr_eq(left, right),
             (Self::TargetDevice(left), Self::TargetDevice(right)) => Rc::ptr_eq(left, right),
             #[cfg(test)]
             (
@@ -597,26 +614,3 @@ impl CapabilityProbeLease {
         Ok(Rc::clone(owner))
     }
 }
-
-impl fmt::Debug for CapabilityProbeLease {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("CapabilityProbeLease")
-            .field("capability", &self.capability)
-            .field("probe_id", &self.probe_id)
-            .field("facts", &self.facts)
-            .field("lease_owners", &self.owner.strong_count())
-            .finish()
-    }
-}
-
-impl PartialEq for CapabilityProbeLease {
-    fn eq(&self, other: &Self) -> bool {
-        self.capability == other.capability
-            && self.probe_id == other.probe_id
-            && self.facts == other.facts
-            && self.owner.ptr_eq(&other.owner)
-    }
-}
-
-impl Eq for CapabilityProbeLease {}

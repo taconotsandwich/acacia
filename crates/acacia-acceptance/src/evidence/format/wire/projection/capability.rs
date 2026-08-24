@@ -57,6 +57,12 @@ pub(crate) enum QualificationCapabilityFacts {
         rustc_path: String,
         target: String,
     },
+    BareToolchain {
+        rustup_path: String,
+        rustc_path: String,
+        llvm_nm_path: String,
+        target: String,
+    },
     TargetDevice {
         target: PlatformTarget,
         runner: String,
@@ -230,6 +236,17 @@ fn capability_facts(value: &WireCapabilityFacts) -> QualificationCapabilityFacts
                 target: target.clone(),
             }
         }
+        WireCapabilityFacts::BareToolchain {
+            rustup_path,
+            rustc_path,
+            llvm_nm_path,
+            target,
+        } => QualificationCapabilityFacts::BareToolchain {
+            rustup_path: rustup_path.clone(),
+            rustc_path: rustc_path.clone(),
+            llvm_nm_path: llvm_nm_path.clone(),
+            target: target.clone(),
+        },
         WireCapabilityFacts::TargetDevice {
             target,
             runner,
@@ -310,6 +327,7 @@ pub(super) const fn capability(value: WireCapability) -> ScenarioCapability {
         WireCapability::Nativeaot => ScenarioCapability::Nativeaot,
         WireCapability::AndroidToolchain => ScenarioCapability::AndroidToolchain,
         WireCapability::WebToolchain => ScenarioCapability::WebToolchain,
+        WireCapability::BareToolchain => ScenarioCapability::BareToolchain,
         WireCapability::TargetDevice => ScenarioCapability::TargetDevice,
     }
 }
