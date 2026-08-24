@@ -1,7 +1,7 @@
+use core::time::Duration;
 use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
-use core::time::Duration;
 
 use acacia_core::AssetId;
 
