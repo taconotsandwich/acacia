@@ -200,7 +200,12 @@ pub fn cmd_build_with_options(
     };
     validate_host_build_config(&ctx)?;
     if ctx.profile == BuildProfile::Release {
-        validate_release_build_config(&ctx.manifest.build.release)?;
+        let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
+        validate_release_build_config(
+            &ctx.manifest.build.release,
+            ctx.host_kind(),
+            host_profile_name,
+        )?;
     }
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,

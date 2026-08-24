@@ -149,13 +149,18 @@ pub(super) fn step_compile_runtime(
     // reshapes the profile without touching the engine workspace manifest,
     // and default knobs (equal to the manifest values) change nothing.
     if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
+        {
             command.env(key, value);
         }
-        for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
+        for (key, value) in release_build_std_env(&ctx.manifest.build.release, ctx.host_kind()) {
             command.env(key, value);
         }
-        apply_release_rustflags(&ctx.manifest.build.release, &target_triple, &mut command);
+        apply_release_rustflags(
+            &ctx.manifest.build.release,
+            &ctx.resolved_target,
+            &mut command,
+        );
     }
 
     let output = command

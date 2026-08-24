@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_project::manifest::BuildReleaseSection;
+use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
 use acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR;
 
 use crate::platform::{BuildProfile, TargetPlatform};
@@ -21,8 +21,8 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use super::{
     cargo_jobs::append_explicit_jobs,
     release_profile::{
-        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
-        release_profile_cargo_env, release_profile_tables_toml,
+        apply_release_rustflags, cargo_uses_host_default_layout, host_profile_tables_toml,
+        release_build_std_env, release_profile_cargo_env, release_profile_tables_toml,
     },
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
@@ -116,6 +116,7 @@ pub(super) fn compile_embedded_host_runtime(
         &host_dir,
         &features,
         &ctx.manifest.build.release,
+        ctx.host_kind(),
         ctx.is_server(),
     )?;
     // The generated host is the one graph that carries this CLI's engine crates
@@ -178,13 +179,18 @@ pub(super) fn compile_embedded_host_runtime(
     // runtime. Recompiling std requires an explicit target, which selects the
     // triple-qualified artifact layout above.
     if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
+        {
             command.env(key, value);
         }
-        for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
+        for (key, value) in release_build_std_env(&ctx.manifest.build.release, ctx.host_kind()) {
             command.env(key, value);
         }
-        apply_release_rustflags(&ctx.manifest.build.release, target_triple, &mut command);
+        apply_release_rustflags(
+            &ctx.manifest.build.release,
+            &ctx.resolved_target,
+            &mut command,
+        );
     }
 
     let output = command
@@ -220,6 +226,7 @@ fn generate_embedded_host_crate(
     host_dir: &Path,
     features: &[String],
     release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
     server: bool,
 ) -> Result<(), CliError> {
     let src_dir = host_dir.join("src");
@@ -234,7 +241,14 @@ fn generate_embedded_host_crate(
     let acacia_runtime_dir = workspace_root().join("crates").join("acacia-runtime");
     std::fs::write(
         host_dir.join("Cargo.toml"),
-        render_host_cargo_toml(&acacia_runtime_dir, plugin, features, release, server),
+        render_host_cargo_toml(
+            &acacia_runtime_dir,
+            plugin,
+            features,
+            release,
+            host_kind,
+            server,
+        ),
     )?;
     std::fs::write(
         src_dir.join("main.rs"),
@@ -261,6 +275,7 @@ fn render_host_cargo_toml(
     plugin: &EmbeddedNativePlugin,
     features: &[String],
     release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
     server: bool,
 ) -> String {
     let feature_list = features
@@ -274,7 +289,11 @@ fn render_host_cargo_toml(
     // of truth), so the two graphs can never drift. The size knobs (`lto`,
     // `opt-level`, `strip`) apply to the complete graph without hidden
     // per-package optimization exceptions.
-    let profiles = release_profile_tables_toml(release);
+    let profiles = if host_kind.is_no_std() {
+        host_profile_tables_toml(release, host_kind)
+    } else {
+        release_profile_tables_toml(release)
+    };
     let plugin_dependency = if server && plugin.server_feature {
         format!(
             "{{ path = \"{}\", default-features = false, features = [\"server\"] }}",

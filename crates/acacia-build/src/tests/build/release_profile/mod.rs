@@ -29,13 +29,13 @@ fn overridden_knobs_render_cargo_syntax() {
     assert!(toml.contains("lto = false\n"));
     assert!(toml.contains("strip = \"none\"\n"));
     assert!(toml.contains("panic = \"abort\"\n"));
-    assert!(release_profile_cargo_env(&release)
+    assert!(release_profile_cargo_env(&release, BuildHostKind::Std)
         .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string())));
 }
 
 #[test]
 fn default_knobs_inject_the_manifest_equal_env_overrides() {
-    let env = release_profile_cargo_env(&BuildReleaseSection::default());
+    let env = release_profile_cargo_env(&BuildReleaseSection::default(), BuildHostKind::Std);
     assert_eq!(
         env,
         vec![
@@ -48,13 +48,22 @@ fn default_knobs_inject_the_manifest_equal_env_overrides() {
 }
 
 #[test]
+fn no_std_hosts_force_abort_in_env_and_tables() {
+    let release = BuildReleaseSection::default();
+    assert!(release_profile_cargo_env(&release, BuildHostKind::NoStd)
+        .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string())));
+    assert!(host_profile_tables_toml(&release, BuildHostKind::NoStd)
+        .contains("[profile.release]\nopt-level = \"s\"\nlto = \"fat\"\ncodegen-units = 1\nstrip = \"symbols\"\npanic = \"abort\"\n"));
+}
+
+#[test]
 fn build_std_emits_only_the_unstable_cargo_env() {
     let mut release = BuildReleaseSection::default();
-    assert!(release_build_std_env(&release).is_empty());
+    assert!(release_build_std_env(&release, BuildHostKind::Std).is_empty());
 
     release.build_std = true;
     assert_eq!(
-        release_build_std_env(&release),
+        release_build_std_env(&release, BuildHostKind::Std),
         vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
     );
 
@@ -62,14 +71,14 @@ fn build_std_emits_only_the_unstable_cargo_env() {
     // turning it on must leave this emission alone.
     release.panic_immediate_abort = true;
     assert_eq!(
-        release_build_std_env(&release),
+        release_build_std_env(&release, BuildHostKind::Std),
         vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
     );
 
     release.optimize_for_size = true;
     release.toolchain = Some("nightly".to_string());
     assert_eq!(
-        release_build_std_env(&release),
+        release_build_std_env(&release, BuildHostKind::Std),
         vec![
             ("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string()),
             (
@@ -80,6 +89,18 @@ fn build_std_emits_only_the_unstable_cargo_env() {
         ]
     );
     assert!(!release_profile_tables_toml(&release).contains("build-std"));
+}
+
+#[test]
+fn no_std_hosts_build_core_and_alloc_only() {
+    let release = BuildReleaseSection {
+        build_std: true,
+        ..BuildReleaseSection::default()
+    };
+    assert_eq!(
+        release_build_std_env(&release, BuildHostKind::NoStd),
+        vec![("CARGO_UNSTABLE_BUILD_STD", "core,alloc".to_string())]
+    );
 }
 
 #[test]
@@ -146,23 +167,79 @@ fn target_rustflags_key_matches_cargos_spelling() {
 }
 
 #[test]
+fn bare_rustflags_keep_linkme_sections() {
+    let target = ResolvedBuildTarget {
+        platform: TargetPlatform::Bare,
+        triple: "aarch64-unknown-none".to_string(),
+        architecture: "aarch64".to_string(),
+    };
+    let target_key = target_rustflags_key(&target.triple);
+    let mut command = Command::new("cargo");
+    command.env(&target_key, "-C target-feature=+strict-align");
+    apply_release_rustflags(&BuildReleaseSection::default(), &target, &mut command);
+    let rustflags = command
+        .get_envs()
+        .find(|(key, _)| *key == OsStr::new(&target_key))
+        .and_then(|(_, value)| value)
+        .expect("bare target rustflags are set")
+        .to_string_lossy();
+    assert_eq!(
+        rustflags,
+        "-C target-feature=+strict-align -C link-arg=-znostart-stop-gc"
+    );
+
+    let non_bare_target = ResolvedBuildTarget {
+        platform: TargetPlatform::Linux,
+        ..target
+    };
+    let mut non_bare_command = Command::new("cargo");
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &non_bare_target,
+        &mut non_bare_command,
+    );
+    assert!(!non_bare_command
+        .get_envs()
+        .any(|(key, _)| key == OsStr::new(&target_key)));
+}
+
+#[test]
+fn no_std_tables_pin_the_dev_profile_to_abort() {
+    let toml = host_profile_tables_toml(&BuildReleaseSection::default(), BuildHostKind::NoStd);
+    assert!(toml.contains("[profile.dev]\npanic = \"abort\"\n"));
+    assert!(
+        !release_profile_tables_toml(&BuildReleaseSection::default()).contains("[profile.dev]")
+    );
+}
+
+#[test]
 fn build_std_size_knobs_require_build_std() {
     let immediate_abort = BuildReleaseSection {
         panic_immediate_abort: true,
         ..BuildReleaseSection::default()
     };
-    let error = validate_release_build_config_with_probe(&immediate_abort, |_| Ok(true))
-        .unwrap_err()
-        .to_string();
+    let error = validate_release_build_config_with_probe(
+        &immediate_abort,
+        BuildHostKind::Std,
+        "std",
+        |_| Ok(true),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(error.contains("both require `build_std = true`"));
 
     let size_optimized = BuildReleaseSection {
         optimize_for_size: true,
         ..BuildReleaseSection::default()
     };
-    let error = validate_release_build_config_with_probe(&size_optimized, |_| Ok(true))
-        .unwrap_err()
-        .to_string();
+    let error = validate_release_build_config_with_probe(
+        &size_optimized,
+        BuildHostKind::Std,
+        "std",
+        |_| Ok(true),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(error.contains("both require `build_std = true`"));
 }
 
@@ -173,10 +250,44 @@ fn panic_immediate_abort_requires_abort_profile() {
         panic_immediate_abort: true,
         ..BuildReleaseSection::default()
     };
-    let error = validate_release_build_config_with_probe(&release, |_| Ok(true))
-        .unwrap_err()
-        .to_string();
+    let error =
+        validate_release_build_config_with_probe(&release, BuildHostKind::Std, "std", |_| Ok(true))
+            .unwrap_err()
+            .to_string();
     assert!(error.contains("requires `panic = \"abort\"`"));
+}
+
+#[test]
+fn no_std_hosts_reject_an_explicit_unwind_panic() {
+    let release = BuildReleaseSection {
+        panic: Some(PanicStrategy::Unwind),
+        ..BuildReleaseSection::default()
+    };
+    let error = validate_release_build_config_with_probe(
+        &release,
+        BuildHostKind::NoStd,
+        "handheld",
+        |_| Ok(true),
+    )
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        error,
+        "host profile 'handheld' is no-std and requires [build.release] panic = \"abort\" (or leaving panic unset); no_std hosts cannot unwind"
+    );
+}
+
+#[test]
+fn immediate_abort_is_satisfied_by_the_no_std_forced_abort() {
+    let release = BuildReleaseSection {
+        build_std: true,
+        panic_immediate_abort: true,
+        ..BuildReleaseSection::default()
+    };
+    validate_release_build_config_with_probe(&release, BuildHostKind::NoStd, "handheld", |_| {
+        Ok(true)
+    })
+    .expect("the forced abort strategy satisfies immediate abort");
 }
 
 #[test]
@@ -186,10 +297,15 @@ fn build_std_rejects_a_toolchain_without_unstable_flag_support() {
         toolchain: Some("stable".to_string()),
         ..BuildReleaseSection::default()
     };
-    let error = validate_release_build_config_with_probe(&release, |toolchain| {
-        assert_eq!(toolchain, Some("stable"));
-        Ok(false)
-    })
+    let error = validate_release_build_config_with_probe(
+        &release,
+        BuildHostKind::Std,
+        "std",
+        |toolchain| {
+            assert_eq!(toolchain, Some("stable"));
+            Ok(false)
+        },
+    )
     .unwrap_err()
     .to_string();
     assert!(error.contains("accept `-Z` flags"));
