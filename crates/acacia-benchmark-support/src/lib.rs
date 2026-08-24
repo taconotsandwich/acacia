@@ -11,7 +11,13 @@ pub mod counting_alloc;
 pub use counting_alloc::{allocations_during, ThreadCountingAllocator};
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
-const SAMPLE_IDS: [&str; 4] = ["core", "2d-minimal", "3d-minimal", "rust-minimal"];
+const SAMPLE_IDS: [&str; 5] = [
+    "core",
+    "2d-minimal",
+    "3d-minimal",
+    "rust-minimal",
+    "nostd-minimal",
+];
 const NODE_FILE_FORMAT: i64 = 1;
 
 #[macro_export]

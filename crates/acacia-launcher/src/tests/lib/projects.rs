@@ -112,6 +112,10 @@ fn template_presets_resolve_to_project_package_sets() {
         packages_for_template("rust-minimal").unwrap(),
         ["acacia-script-rs"]
     );
+    assert_eq!(
+        packages_for_template("nostd-minimal").unwrap(),
+        ["acacia-script-rs"]
+    );
 }
 
 #[test]

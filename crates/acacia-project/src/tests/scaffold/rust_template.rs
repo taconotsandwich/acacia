@@ -94,6 +94,55 @@ fn template_rust_minimal_plugin_links_into_the_embedded_host() {
 }
 
 #[test]
+fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("template-nostd");
+
+    create_project(
+        &project_path,
+        "template-nostd",
+        ScaffoldOptions {
+            template_id: "nostd-minimal".to_string(),
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+    assert_eq!(manifest.build.host.default.as_deref(), Some("handheld"));
+    let host = &manifest.build.host.profiles["handheld"];
+    assert_eq!(host.kind, crate::manifest::BuildHostKind::NoStd);
+    assert_eq!(host.target.as_deref(), Some("aarch64-unknown-none"));
+    assert_eq!(host.heap_bytes, Some(8 * 1024 * 1024));
+
+    let crate_manifest = toml::from_str::<toml::Value>(
+        &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(manifest_string_array(&crate_manifest["features"]["default"]), ["std"]);
+    assert_eq!(
+        manifest_string_array(&crate_manifest["features"]["std"]),
+        ["acacia-script-rs/std", "acacia-dylib/std"]
+    );
+    assert_eq!(
+        crate_manifest["dependencies"]["acacia-script-rs"]["default-features"].as_bool(),
+        Some(false)
+    );
+    assert_eq!(
+        manifest_string_array(
+            &crate_manifest["dependencies"]["acacia-script-rs"]["features"],
+        ),
+        ["plugin"]
+    );
+
+    let source = std::fs::read_to_string(project_path.join("game-scripts/src/lib.rs")).unwrap();
+    assert!(source.contains("#![cfg_attr(not(feature = \"std\"), no_std)]"));
+    assert!(source.contains("request_with_code(0)"));
+    assert!(!source.contains("println!"));
+}
+
+#[test]
 fn package_driven_script_rs_scaffold_keeps_the_plugin_crate() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("package-driven-rust");
@@ -132,6 +181,15 @@ fn scaffold_script_dependency(project_path: &Path) -> toml::Value {
     )
     .unwrap();
     crate_manifest["dependencies"]["acacia-script-rs"].clone()
+}
+
+fn manifest_string_array(value: &toml::Value) -> Vec<&str> {
+    value
+        .as_array()
+        .expect("manifest value must be an array")
+        .iter()
+        .map(|entry| entry.as_str().expect("manifest array entry must be a string"))
+        .collect()
 }
 
 fn scaffold_script_features(project_path: &Path) -> Vec<String> {
@@ -243,5 +301,30 @@ fn reapplying_the_dimensions_replaces_the_array_instead_of_growing_it() {
     assert_eq!(
         scaffold_script_features(&project_path),
         ["dimension-2d", "dimension-3d"]
+    );
+}
+
+#[test]
+fn dimension_features_preserve_the_plugin_feature() {
+    let dir = tempfile::tempdir().unwrap();
+    let crate_dir = dir.path().join("game-scripts");
+    std::fs::create_dir_all(&crate_dir).unwrap();
+    std::fs::write(
+        crate_dir.join("Cargo.toml"),
+        r#"[dependencies]
+acacia-script-rs = { path = "engine", default-features = false, features = ["plugin", "dimension-2d"] }
+"#,
+    )
+    .unwrap();
+
+    rust_project::apply_crate_features(&crate_dir, &["dimension-3d"]).unwrap();
+
+    let manifest = toml::from_str::<toml::Value>(
+        &std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        manifest_string_array(&manifest["dependencies"]["acacia-script-rs"]["features"]),
+        ["plugin", "dimension-3d"]
     );
 }
