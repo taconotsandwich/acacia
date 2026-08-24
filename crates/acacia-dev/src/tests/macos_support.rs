@@ -148,6 +148,20 @@ fn launch_macos_editor_app(
     let home = std::env::temp_dir().join(format!("acacia-ui-home-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("create isolated mac UI smoke HOME");
+    // The isolated HOME starts with no caches, so a cold editor boot would
+    // download the pinned .NET SDK inside the step budget. That cache is
+    // machine-level and content-addressed, so share the host's copy instead;
+    // without one the editor still falls back to downloading.
+    if let Some(real_home) = std::env::var_os("HOME") {
+        let host_sdk_cache =
+            PathBuf::from(real_home).join("Library/Caches/acacia/toolchains/dotnet");
+        if host_sdk_cache.is_dir() {
+            let staged = home.join("Library/Caches/acacia/toolchains");
+            std::fs::create_dir_all(&staged).expect("stage isolated toolchain cache dir");
+            std::os::unix::fs::symlink(&host_sdk_cache, staged.join("dotnet"))
+                .expect("share host .NET SDK cache with isolated HOME");
+        }
+    }
     // The launcher is the bundle's front door and the only thing that spawns the
     // editor shell (with ACACIA_EDITOR_PROJECT); this harness targets the editor's
     // native window, so it mirrors that spawn against the staged bundle's sibling
