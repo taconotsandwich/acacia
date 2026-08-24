@@ -70,7 +70,7 @@ fn policy_contains_only_the_three_exception_shapes() {
     let root = crate::workspace_root().unwrap();
     let catalog = policy::load(&root).unwrap();
     assert_eq!(catalog.explicit.len(), 35);
-    assert_eq!(catalog.variants.len(), 7);
+    assert_eq!(catalog.variants.len(), 8);
     assert!(catalog
         .explicit
         .iter()

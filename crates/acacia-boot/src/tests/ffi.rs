@@ -1,0 +1,113 @@
+use alloc::string::String;
+
+use spin::Mutex;
+
+use crate::ffi::{
+    __format_panic_message_for_tests, __record_panic_for_tests, __request_exit_for_tests,
+    __reset_for_tests, acacia_host_exit_code, acacia_host_init, acacia_host_shutdown,
+    acacia_host_tick, ACACIA_HOST_ERR_ALREADY_INIT, ACACIA_HOST_ERR_NOT_INIT, ACACIA_HOST_ERR_NULL,
+    ACACIA_HOST_OK,
+};
+
+use super::fixtures::empty_image;
+
+static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+fn init(image: &[u8]) -> i32 {
+    acacia_host_init(image.as_ptr(), image.len(), core::ptr::null())
+}
+
+#[test]
+fn init_twice_is_an_error() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    let image = empty_image();
+    assert_eq!(init(&image), ACACIA_HOST_OK);
+    assert_eq!(init(&image), ACACIA_HOST_ERR_ALREADY_INIT);
+    assert_eq!(acacia_host_shutdown(), ACACIA_HOST_OK);
+    __reset_for_tests();
+}
+
+#[test]
+fn tick_before_init_is_an_error() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    assert_eq!(acacia_host_tick(0), ACACIA_HOST_ERR_NOT_INIT);
+}
+
+#[test]
+fn shutdown_before_init_is_an_error() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    assert_eq!(acacia_host_shutdown(), ACACIA_HOST_ERR_NOT_INIT);
+}
+
+#[test]
+fn init_null_content_is_an_error() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    assert_eq!(
+        acacia_host_init(core::ptr::null(), 1, core::ptr::null()),
+        ACACIA_HOST_ERR_NULL
+    );
+    let byte = 0u8;
+    assert_eq!(
+        acacia_host_init(&byte, 0, core::ptr::null()),
+        ACACIA_HOST_ERR_NULL
+    );
+}
+
+#[test]
+fn init_tick_shutdown_round_trip_returns_ok() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    let image = empty_image();
+    assert_eq!(init(&image), ACACIA_HOST_OK);
+    assert_eq!(acacia_host_tick(16_000_000), ACACIA_HOST_OK);
+    assert_eq!(acacia_host_exit_code(), 0);
+    assert_eq!(acacia_host_shutdown(), ACACIA_HOST_OK);
+    __reset_for_tests();
+}
+
+#[test]
+fn tick_reports_exit_request() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    let image = empty_image();
+    assert_eq!(init(&image), ACACIA_HOST_OK);
+    __request_exit_for_tests(23);
+    assert_eq!(acacia_host_tick(0), 1);
+    assert_eq!(acacia_host_exit_code(), 23);
+    assert_eq!(acacia_host_shutdown(), ACACIA_HOST_OK);
+    __reset_for_tests();
+}
+
+#[test]
+fn format_panic_message_truncates() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    let message = String::from_utf8(vec![b'x'; 300]).expect("fixture should be valid UTF-8");
+    let formatted = __format_panic_message_for_tests(&message);
+    assert_eq!(formatted.len(), 256);
+    assert!(formatted.iter().all(|byte| *byte == b'x'));
+    let recorded = __record_panic_for_tests(&formatted);
+    assert_eq!(recorded, vec!["x".repeat(256)]);
+    __reset_for_tests();
+}
+
+#[test]
+fn header_names_every_exported_symbol() {
+    let header = include_str!("../../include/acacia_host.h");
+    for symbol in [
+        "acacia_host_init",
+        "acacia_host_tick",
+        "acacia_host_shutdown",
+        "acacia_host_exit_code",
+        "acacia_host_on_panic",
+        "acacia_host_log",
+        "acacia_host_scripts_manifest",
+        "rust_eh_personality",
+    ] {
+        assert!(header.contains(symbol), "header is missing {symbol}");
+    }
+}

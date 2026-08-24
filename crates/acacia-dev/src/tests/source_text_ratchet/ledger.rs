@@ -2,6 +2,7 @@
 // identities, not a total: removal is allowed, while renaming, replacement, or
 // addition fails. Keep sorted by path and then test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
+    ("crates/acacia-boot/src/tests/ffi.rs", "tests::ffi::header_names_every_exported_symbol"),
     ("crates/acacia-build/src/tests/build/link_bundle_tests.rs", "build::tests::ios_bundle_xcode_project_generation_is_split_from_staging"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::browser_managed_builds_are_owned_by_web_managed_module"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::content_group_asset_lookup_and_format_are_split_from_orchestrator"),

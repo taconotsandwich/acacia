@@ -6,6 +6,7 @@ publish = false
 
 [features]
 default = ["std"]
+bare = []
 std = [
     "acacia-app/std",
     "acacia-binary/std",

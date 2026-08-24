@@ -10,12 +10,17 @@ extern crate alloc;
 #[cfg(all(test, not(feature = "std")))]
 extern crate std;
 
+mod alloc_arena;
 mod error;
+#[cfg(feature = "bare")]
+pub mod ffi;
 mod host;
 mod image;
 mod scripts;
 mod world;
 
+pub use acacia_script_rs::ScriptManifest;
+pub use alloc_arena::ArenaAllocator;
 pub use error::{BootError, RunError, ShutdownError, TickError};
 pub use host::{run_headless_once, run_ticks, Host, TickStatus};
 pub use image::{decode_boot_content, scoped_setting_identity, BootContent};

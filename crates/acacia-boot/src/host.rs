@@ -63,6 +63,10 @@ impl Host {
         &mut self.app
     }
 
+    pub fn exit_code(&self) -> Option<i32> {
+        self.exit_code
+    }
+
     pub fn tick(&mut self, delta: Duration) -> Result<TickStatus, TickError> {
         if let Some(code) = self.exit_code {
             return Err(TickError::Exited(code));
