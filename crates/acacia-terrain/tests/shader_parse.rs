@@ -60,9 +60,8 @@ fn every_registered_variant_composes_and_validates() {
         source.contains("let roughness = 0.5;")
             && source.contains("layer_params_array.params[layer].roughness * w")
             && source.contains("if (total_material_weight > 0.0)")
-            && source.contains(
-                "out.metallic_roughness.y = blended_roughness / total_material_weight"
-            ),
+            && source
+                .contains("out.metallic_roughness.y = blended_roughness / total_material_weight"),
         "gbuffer fragment must blend per-layer roughness and preserve the no-weight fallback"
     );
     assert!(
