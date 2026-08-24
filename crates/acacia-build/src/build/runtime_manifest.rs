@@ -173,7 +173,7 @@ fn load_project_import_store(ctx: &BuildContext) -> Result<ProjectImportStore, C
     let store = ProjectImportStore::open(&ctx.project_dir).map_err(|error| {
         CliError::Other(format!("failed to load project import store: {error}"))
     })?;
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target()?;
     if store.manifest(&target).is_none() {
         return Err(CliError::Other(format!(
             "project import store has no manifest for target '{}'",

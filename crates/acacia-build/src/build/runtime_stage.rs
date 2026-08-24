@@ -17,6 +17,9 @@ pub(super) fn step_link(
     runtime_dir: &Path,
     scripts_dir: &Path,
 ) -> Result<PathBuf, CliError> {
+    if ctx.target == TargetPlatform::Bare {
+        return Err(CliError::BareHostPending);
+    }
     eprintln!(
         "step 13/14: staging runtime + scripts for {}...",
         ctx.target.as_str()
@@ -81,6 +84,7 @@ pub(super) fn step_link(
                     output_dir.join("pkg").display()
                 );
             }
+            TargetPlatform::Bare => return Err(CliError::BareHostPending),
         }
         Ok(())
     })?;
@@ -175,6 +179,7 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
         TargetPlatform::Android => "libacacia_runtime.so",
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "libacacia_runtime.a",
         TargetPlatform::Web => "acacia_runtime.wasm",
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
     };
 
     // Fast path: cargo places the top-level binary directly in the artifact

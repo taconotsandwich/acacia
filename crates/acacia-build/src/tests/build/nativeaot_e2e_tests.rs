@@ -228,7 +228,8 @@ fn host_platform_package(host: TargetPlatform) -> &'static str {
         TargetPlatform::Android
         | TargetPlatform::Ios
         | TargetPlatform::IosSimulator
-        | TargetPlatform::Web => {
+        | TargetPlatform::Web
+        | TargetPlatform::Bare => {
             unreachable!("NativeAOT qualification accepts desktop hosts only")
         }
     }

@@ -15,11 +15,11 @@ pub(super) fn plugin_directly_depends_on_rust_scripts(
     crate_dir: &Path,
     package_name: &str,
     cargo_manifest: &toml::Value,
-    target: TargetPlatform,
+    target_triple: &str,
     server: bool,
 ) -> Result<bool, CliError> {
     let manifest_path = crate_dir.join("Cargo.toml");
-    let mut command = cargo_metadata_command(&manifest_path, target);
+    let mut command = cargo_metadata_command(&manifest_path, target_triple);
     acacia_project::native_plugins::configure_native_plugin_server_build(
         &mut command,
         cargo_manifest,
@@ -38,15 +38,15 @@ pub(super) fn validate_release_host_graph(
     ctx: &BuildContext,
     host_manifest_path: &Path,
 ) -> Result<(), CliError> {
-    let mut command = cargo_metadata_command(host_manifest_path, ctx.target);
+    let mut command = cargo_metadata_command(host_manifest_path, ctx.rust_target());
     let metadata = run_cargo_metadata(&mut command, "generated release host graph")?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
-    let graph = release_graph_from_cargo_tree(host_manifest_path, ctx.target)?;
+    let graph = release_graph_from_cargo_tree(host_manifest_path, ctx.rust_target())?;
     validate_release_graph(&graph, ctx.target)?;
     Ok(())
 }
 
-fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Command {
+fn cargo_metadata_command(manifest_path: &Path, target_triple: &str) -> Command {
     let mut command = cargo_command();
     command
         .arg("metadata")
@@ -55,7 +55,7 @@ fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Comma
         .arg("--manifest-path")
         .arg(manifest_path)
         .arg("--filter-platform")
-        .arg(target.rust_target());
+        .arg(target_triple);
     command
 }
 
@@ -66,7 +66,7 @@ fn cargo_command() -> Command {
 
 fn release_graph_from_cargo_tree(
     manifest_path: &Path,
-    target: TargetPlatform,
+    target_triple: &str,
 ) -> Result<ReleaseGraph, CliError> {
     let description = "generated release host graph";
     let mut command = cargo_command();
@@ -75,7 +75,7 @@ fn release_graph_from_cargo_tree(
         .arg("--manifest-path")
         .arg(manifest_path)
         .arg("--target")
-        .arg(target.rust_target())
+        .arg(target_triple)
         .arg("--edges")
         .arg("normal")
         .arg("--prefix")

@@ -75,7 +75,7 @@ pub(super) fn step_pack_content_groups(
     let content_groups = &ctx.manifest.assets.content_groups;
     let label_map = &ctx.manifest.assets.labels;
 
-    let import_target = ctx.target.import_target(ctx.role);
+    let import_target = ctx.import_target()?;
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
     let registry = output_index.registry().clone();
 

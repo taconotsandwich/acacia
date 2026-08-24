@@ -62,7 +62,9 @@ pub fn cmd_run_server(
         )));
     }
     if !server_target_runs_on_host(target) {
-        let target_arch = target.architecture();
+        let target_arch = target
+            .fixed_architecture()
+            .expect("detected host platforms have a fixed architecture");
         return Err(CliError::Other(format!(
             "cannot run server target '{}' ({target_arch}) on this {} host; use `acacia build --server --target {}` for cross-platform builds",
             target.package_token(),

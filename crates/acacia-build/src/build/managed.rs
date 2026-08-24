@@ -186,7 +186,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
                 publish_coreclr_self_contained(
                     &csproj,
                     &output_dir,
-                    ctx.target.dotnet_rid(),
+                    managed_dotnet_rid(ctx.target)?,
                     &metadata_assembly_list,
                     Some(&ctx.project_dir.join("Directory.Build.props")),
                     &package_defines,
@@ -207,7 +207,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
             .output_dir(&output_dir)
             .configuration("Release")
-            .runtime_identifier(ctx.target.dotnet_rid())
+            .runtime_identifier(managed_dotnet_rid(ctx.target)?)
             // Strip native debug symbols from the ILC output. Exported
             // (UnmanagedCallersOnly) symbols the runtime dlsyms are preserved;
             // only debug info is dropped. This is already the Release AOT default
@@ -249,6 +249,15 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     )?;
 
     Ok(output_dir)
+}
+
+pub(super) fn managed_dotnet_rid(target: TargetPlatform) -> Result<&'static str, CliError> {
+    target.dotnet_rid().ok_or_else(|| {
+        crate::platform::PlatformError::ManagedScriptingUnsupported {
+            target: target.package_token().to_string(),
+        }
+        .into()
+    })
 }
 
 /// Drop native/managed debug and documentation byproducts from a desktop

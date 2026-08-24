@@ -48,7 +48,7 @@ pub(super) fn project_import_service_for_build(
     } else {
         HostPluginRole::Client
     };
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target()?;
     Ok(ProjectImportService::open(&ctx.project_dir, role, &target)?)
 }
 
@@ -204,8 +204,7 @@ pub(super) fn step_pack_nodes_with_catalog(
         )?;
     }
     let authoring = super::authoring_registry::authoring_components();
-    let mut resolver =
-        ProjectRegistryResolver::new(&ctx.project_dir, ctx.target.import_target(ctx.role))?;
+    let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?)?;
     importer_catalog.validate_registry(resolver.source_resolver.store().registry())?;
     // The catalog step builds its entries from this same registry, so an id it
     // does not hold is an id no player will ever be able to load.
@@ -465,7 +464,7 @@ pub(super) fn project_import_service_for_build_with_worker(
     } else {
         HostPluginRole::Client
     };
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target()?;
     Ok(ProjectImportService::open_with_worker(
         &ctx.project_dir,
         role,

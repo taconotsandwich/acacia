@@ -9,6 +9,7 @@ use crate::{
 const REVIEWED_PROFILES: &[&str] = &["dev", "release"];
 const REVIEWED_TARGETS: &[&str] = &[
     "windows", "linux", "macos", "steamos", "fedora", "ubuntu", "android", "ios", "ios-sim", "web",
+    "bare",
 ];
 const REVIEWED_REJECTION: &str = "the exact typed rejection selected by the reviewed example row";
 const REVIEWED_PROJECT_INVENTORY: &str =

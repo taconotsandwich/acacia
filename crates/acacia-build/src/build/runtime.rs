@@ -42,11 +42,14 @@ pub(super) fn step_compile_runtime(
     ctx: &mut BuildContext,
     shader_library: Option<&Path>,
 ) -> Result<PathBuf, CliError> {
+    if ctx.target == TargetPlatform::Bare {
+        return Err(CliError::BareHostPending);
+    }
     if let Some(plugin) = ctx.embedded_native_plugin.clone() {
         return super::embedded_host::compile_embedded_host_runtime(ctx, &plugin, shader_library);
     }
 
-    let target_triple = ctx.target.rust_target();
+    let target_triple = ctx.rust_target().to_string();
     eprintln!(
         "step 9/14: compiling Rust runtime for {}{}...",
         target_triple,
@@ -72,7 +75,7 @@ pub(super) fn step_compile_runtime(
         (ws_target, artifact)
     } else {
         let out = ctx.build_dir.join("runtime");
-        let artifact = out.join(target_triple).join(profile_dir);
+        let artifact = out.join(&target_triple).join(profile_dir);
         (out, artifact)
     };
     std::fs::create_dir_all(&target_dir)?;
@@ -85,8 +88,8 @@ pub(super) fn step_compile_runtime(
     };
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
-    let cargo_package = runtime_cargo_package(ctx.target);
-    let cargo_subcommand = runtime_cargo_subcommand(ctx.target);
+    let cargo_package = runtime_cargo_package(ctx.target)?;
+    let cargo_subcommand = runtime_cargo_subcommand(ctx.target)?;
     let mut command = std::process::Command::new("cargo");
     command
         .arg(cargo_subcommand)
@@ -102,14 +105,14 @@ pub(super) fn step_compile_runtime(
         // `scripting` feature is in the explicit list below, so a default build
         // is unchanged; opting the package out drops the scripting host.
         .arg("--no-default-features")
-        .args(runtime_cargo_target_args(ctx.target));
+        .args(runtime_cargo_target_args(ctx.target)?);
     if uses_host_default_layout {
         // The host artifact path above assumes Cargo's host-default layout, so
         // an inherited CARGO_BUILD_TARGET must not fork the build into
         // `target/<triple>/<profile>` behind its back.
         command.env_remove("CARGO_BUILD_TARGET");
     } else {
-        command.arg("--target").arg(target_triple);
+        command.arg("--target").arg(&target_triple);
     }
     command
         .arg("--profile")
@@ -133,14 +136,14 @@ pub(super) fn step_compile_runtime(
     {
         features.push(feature.to_string());
     }
-    let cargo_features = runtime_cargo_feature_arg(ctx.target, &features);
+    let cargo_features = runtime_cargo_feature_arg(ctx.target, &features)?;
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
     }
     if let Some(shader_library) = shader_library {
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }
-    configure_runtime_build_env(ctx.target, &mut command)?;
+    configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
     // Release cargo profile knobs from the project's `[build.release]`,
     // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
     // reshapes the profile without touching the engine workspace manifest,
@@ -152,7 +155,7 @@ pub(super) fn step_compile_runtime(
         for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
-        apply_release_rustflags(&ctx.manifest.build.release, target_triple, &mut command);
+        apply_release_rustflags(&ctx.manifest.build.release, &target_triple, &mut command);
     }
 
     let output = command
@@ -300,6 +303,7 @@ pub(super) fn snapshot_host_runtime_artifact(
                 target.package_token()
             )))
         }
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
     };
     let source = cargo_artifact_dir.join(filename);
     if !source.is_file() {
@@ -453,8 +457,8 @@ pub(super) fn content_compression_cargo_feature(
     }
 }
 
-pub(super) const fn runtime_cargo_package(target: TargetPlatform) -> &'static str {
-    match target {
+pub(super) fn runtime_cargo_package(target: TargetPlatform) -> Result<&'static str, CliError> {
+    Ok(match target {
         TargetPlatform::Android
         | TargetPlatform::Ios
         | TargetPlatform::IosSimulator
@@ -465,15 +469,17 @@ pub(super) const fn runtime_cargo_package(target: TargetPlatform) -> &'static st
         | TargetPlatform::Fedora
         | TargetPlatform::Ubuntu
         | TargetPlatform::MacOS => "acacia-runtime",
-    }
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+    })
 }
 
 pub(super) fn runtime_cargo_feature_arg(
     target: TargetPlatform,
     features: &[String],
-) -> Option<String> {
-    (!features.is_empty()).then(|| {
-        if runtime_cargo_package(target) == "acacia-runtime-cdylib" {
+) -> Result<Option<String>, CliError> {
+    let package = runtime_cargo_package(target)?;
+    Ok((!features.is_empty()).then(|| {
+        if package == "acacia-runtime-cdylib" {
             features
                 .iter()
                 .map(|feature| format!("acacia-runtime/{feature}"))
@@ -482,22 +488,32 @@ pub(super) fn runtime_cargo_feature_arg(
         } else {
             features.join(",")
         }
-    })
+    }))
 }
 
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that
 // `runtime_cargo_target_args` can pass `--crate-type staticlib`, restricting the
 // build to the single archive the generated Xcode project consumes. Every other
 // target uses `cargo build`.
-pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> &'static str {
-    match target {
+pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'static str, CliError> {
+    Ok(match target {
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "rustc",
-        _ => "build",
-    }
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+        TargetPlatform::Windows
+        | TargetPlatform::Linux
+        | TargetPlatform::SteamOS
+        | TargetPlatform::Fedora
+        | TargetPlatform::Ubuntu
+        | TargetPlatform::MacOS
+        | TargetPlatform::Android
+        | TargetPlatform::Web => "build",
+    })
 }
 
-pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static str> {
-    match target {
+pub(super) fn runtime_cargo_target_args(
+    target: TargetPlatform,
+) -> Result<Vec<&'static str>, CliError> {
+    Ok(match target {
         // iOS links the runtime statically into the app binary (the Xcode
         // project force-loads `libacacia_runtime.a`), so only the staticlib is
         // needed. `acacia-runtime-cdylib` also declares a `cdylib`, but its
@@ -520,5 +536,6 @@ pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static 
         | TargetPlatform::MacOS => {
             vec!["--bin", "acacia-runtime"]
         }
-    }
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+    })
 }

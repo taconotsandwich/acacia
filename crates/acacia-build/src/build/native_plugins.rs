@@ -19,6 +19,9 @@ use super::{
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
+    if ctx.target == TargetPlatform::Bare {
+        return Err(CliError::BareHostPending);
+    }
     eprintln!("step 6/14: building native plugins...");
     ctx.script_reference_fields = ScriptReferenceFieldRegistry::new();
     ctx.native_plugin_outputs.clear();
@@ -45,7 +48,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
 
     let release = ctx.profile == BuildProfile::Release;
     let profile_subdir = if release { "release" } else { "debug" };
-    let target_triple = ctx.target.rust_target();
+    let target_triple = ctx.rust_target().to_string();
 
     if release && ctx.manifest.native_plugins.len() > 1 {
         return Err(CliError::Other(format!(
@@ -77,7 +80,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 &plugin.crate_dir,
                 &plugin.package_name,
                 &plugin.cargo_manifest,
-                ctx.target,
+                &target_triple,
                 ctx.is_server(),
             )?;
             Ok((plugin, carries_rust_scripts))
@@ -116,19 +119,19 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             eprintln!("  selected native plugin '{key}' for the release embedded host cargo graph");
             if carries_rust_scripts {
                 let artifact_lock =
-                    acquire_native_plugin_build_lock(crate_dir, ctx.target, profile_subdir)?;
+                    acquire_native_plugin_build_lock(crate_dir, &target_triple, profile_subdir)?;
                 let mut command = std::process::Command::new("cargo");
                 command
                     .arg("rustc")
                     .arg("--release")
                     .arg("--target")
-                    .arg(target_triple)
+                    .arg(&target_triple)
                     .arg("--crate-type")
                     .arg("cdylib");
                 super::cargo_jobs::append_explicit_jobs(&mut command);
                 configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
                 command.current_dir(crate_dir);
-                configure_runtime_build_env(ctx.target, &mut command)?;
+                configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
                 let output = command.output().map_err(|error| {
                     CliError::Other(format!(
                         "native plugin '{key}': failed to run metadata artifact build: {error}"
@@ -144,8 +147,9 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                     crate_dir,
                     library_name,
                     ctx.target,
+                    &target_triple,
                     profile_subdir,
-                );
+                )?;
                 merge_script_reference_fields_from_dylib(
                     &mut ctx.script_reference_fields,
                     key,
@@ -167,16 +171,16 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         let artifact_lock =
-            acquire_native_plugin_build_lock(crate_dir, ctx.target, profile_subdir)?;
+            acquire_native_plugin_build_lock(crate_dir, &target_triple, profile_subdir)?;
         let mut command = std::process::Command::new("cargo");
         command
             .arg("build")
             .arg("--target")
-            .arg(target_triple)
+            .arg(&target_triple)
             .current_dir(crate_dir);
         super::cargo_jobs::append_explicit_jobs(&mut command);
         configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
-        configure_runtime_build_env(ctx.target, &mut command)?;
+        configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
         let output = command.output().map_err(|e| {
             CliError::Other(format!("native plugin '{key}': failed to run cargo: {e}"))
         })?;
@@ -187,9 +191,14 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             )));
         }
 
-        let src =
-            native_plugin_dylib_output_path(crate_dir, library_name, ctx.target, profile_subdir);
-        let filename = dylib_filename_for_target(library_name, ctx.target);
+        let src = native_plugin_dylib_output_path(
+            crate_dir,
+            library_name,
+            ctx.target,
+            &target_triple,
+            profile_subdir,
+        )?;
+        let filename = dylib_filename_for_target(library_name, ctx.target)?;
         let snapshot = snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
             .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
         if carries_rust_scripts {
@@ -300,14 +309,14 @@ fn merge_script_reference_fields_from_dylib(
 
 pub(super) fn acquire_native_plugin_build_lock(
     crate_dir: &Path,
-    target: TargetPlatform,
+    target_triple: &str,
     profile: &str,
 ) -> Result<File, CliError> {
     let target_dir = crate_dir.join("target");
     std::fs::create_dir_all(&target_dir)?;
     let lock_path = target_dir.join(format!(
         ".acacia-native-plugin-{}-{profile}.lock",
-        target.rust_target()
+        target_triple
     ));
     let lock_file = OpenOptions::new()
         .create(true)
@@ -351,20 +360,24 @@ pub(super) fn native_plugin_dylib_output_path(
     crate_dir: &Path,
     crate_name: &str,
     target: TargetPlatform,
+    target_triple: &str,
     profile: &str,
-) -> PathBuf {
-    crate_dir
+) -> Result<PathBuf, CliError> {
+    Ok(crate_dir
         .join("target")
-        .join(target.rust_target())
+        .join(target_triple)
         .join(profile)
-        .join(dylib_filename_for_target(crate_name, target))
+        .join(dylib_filename_for_target(crate_name, target)?))
 }
 
 /// Platform-specific filename of a Rust `cdylib` for `crate_name`.
 /// `-` is replaced by `_`, matching cargo's crate artifact naming.
-pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform) -> String {
+pub(super) fn dylib_filename_for_target(
+    crate_name: &str,
+    target: TargetPlatform,
+) -> Result<String, CliError> {
     let lib_name = crate_name.replace('-', "_");
-    match target {
+    Ok(match target {
         TargetPlatform::Windows => format!("{lib_name}.dll"),
         TargetPlatform::MacOS | TargetPlatform::Ios | TargetPlatform::IosSimulator => {
             format!("lib{lib_name}.dylib")
@@ -374,8 +387,13 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
         | TargetPlatform::Fedora
         | TargetPlatform::Ubuntu
         | TargetPlatform::Android => format!("lib{lib_name}.so"),
-        TargetPlatform::Web => unreachable!("web target does not build native plugin dylibs"),
-    }
+        TargetPlatform::Web => {
+            return Err(CliError::Other(
+                "web target does not build native plugin dylibs".to_string(),
+            ))
+        }
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+    })
 }
 
 /// Append the real cause to a cargo failure raised for a plugin whose manifest

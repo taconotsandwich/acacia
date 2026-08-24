@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use acacia_project::manifest::BuildReleaseSection;
 use acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR;
 
-use crate::platform::BuildProfile;
+use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
@@ -89,7 +89,10 @@ pub(super) fn compile_embedded_host_runtime(
     plugin: &EmbeddedNativePlugin,
     shader_library: Option<&Path>,
 ) -> Result<PathBuf, CliError> {
-    let target_triple = ctx.target.rust_target();
+    if ctx.target == TargetPlatform::Bare {
+        return Err(CliError::BareHostPending);
+    }
+    let target_triple = ctx.rust_target();
     eprintln!(
         "step 9/14: compiling Rust runtime for {} (embedded plugin '{}')...",
         target_triple, plugin.key
@@ -169,7 +172,7 @@ pub(super) fn compile_embedded_host_runtime(
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }
     // Keep native host toolchain wiring shared with the ordinary runtime build.
-    configure_runtime_build_env(ctx.target, &mut command)?;
+    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     // A project with a native plugin ships this embedded host as its game
     // executable, so it must honor the same build-std knobs as the ordinary
     // runtime. Recompiling std requires an explicit target, which selects the

@@ -1,30 +1,26 @@
 #[test]
 fn step4_compile_runtime_uses_expected_cargo_targets() {
+    for target in [
+        TargetPlatform::Linux,
+        TargetPlatform::Windows,
+        TargetPlatform::MacOS,
+    ] {
+        let args = runtime_cargo_target_args(target).unwrap();
+        assert_eq!(args, ["--bin", "acacia-runtime"]);
+    }
     assert_eq!(
-        runtime_cargo_target_args(TargetPlatform::Linux),
-        vec!["--bin", "acacia-runtime"]
-    );
-    assert_eq!(
-        runtime_cargo_target_args(TargetPlatform::Windows),
-        vec!["--bin", "acacia-runtime"]
-    );
-    assert_eq!(
-        runtime_cargo_target_args(TargetPlatform::MacOS),
-        vec!["--bin", "acacia-runtime"]
-    );
-    assert_eq!(
-        runtime_cargo_target_args(TargetPlatform::Android),
+        runtime_cargo_target_args(TargetPlatform::Android).unwrap(),
         vec!["--lib"]
     );
     // iOS builds only the staticlib via `cargo rustc --crate-type staticlib`,
     // suppressing the unused cdylib whose link fails on the statically-linked
     // managed entry points (see runtime_cargo_target_args).
     assert_eq!(
-        runtime_cargo_target_args(TargetPlatform::Ios),
+        runtime_cargo_target_args(TargetPlatform::Ios).unwrap(),
         vec!["--lib", "--crate-type", "staticlib"]
     );
     assert_eq!(
-        runtime_cargo_target_args(TargetPlatform::IosSimulator),
+        runtime_cargo_target_args(TargetPlatform::IosSimulator).unwrap(),
         vec!["--lib", "--crate-type", "staticlib"]
     );
 }
@@ -37,29 +33,33 @@ fn library_runtime_targets_use_the_wrapper_package_and_parent_features() {
         TargetPlatform::IosSimulator,
         TargetPlatform::Web,
     ] {
-        assert_eq!(runtime_cargo_package(target), "acacia-runtime-cdylib");
+        assert_eq!(runtime_cargo_package(target).unwrap(), "acacia-runtime-cdylib");
         assert_eq!(
-            runtime_cargo_feature_arg(target, &["acacia-ui".to_string(), "web".to_string()]),
+            runtime_cargo_feature_arg(target, &["acacia-ui".to_string(), "web".to_string()])
+                .unwrap(),
             Some("acacia-runtime/acacia-ui,acacia-runtime/web".to_string())
         );
     }
-    assert_eq!(runtime_cargo_package(TargetPlatform::MacOS), "acacia-runtime");
     assert_eq!(
-        runtime_cargo_feature_arg(TargetPlatform::MacOS, &["acacia-ui".to_string()]),
+        runtime_cargo_package(TargetPlatform::MacOS).unwrap(),
+        "acacia-runtime"
+    );
+    assert_eq!(
+        runtime_cargo_feature_arg(TargetPlatform::MacOS, &["acacia-ui".to_string()]).unwrap(),
         Some("acacia-ui".to_string())
     );
 }
 
 #[test]
 fn step4_compile_runtime_uses_rustc_only_for_ios() {
-    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Ios), "rustc");
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Ios).unwrap(), "rustc");
     assert_eq!(
-        runtime_cargo_subcommand(TargetPlatform::IosSimulator),
+        runtime_cargo_subcommand(TargetPlatform::IosSimulator).unwrap(),
         "rustc"
     );
-    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Android), "build");
-    assert_eq!(runtime_cargo_subcommand(TargetPlatform::MacOS), "build");
-    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Web), "build");
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Android).unwrap(), "build");
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::MacOS).unwrap(), "build");
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Web).unwrap(), "build");
 }
 
 #[test]
@@ -507,7 +507,7 @@ enabled = []
     let expected_artifact = runtime_base.join("x86_64-unknown-linux-gnu").join("debug");
     assert_eq!(
         expected_artifact,
-        runtime_base.join(ctx.target.rust_target()).join("debug"),
+        runtime_base.join(ctx.rust_target()).join("debug"),
     );
 
     let ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::MacOS).unwrap();
@@ -515,7 +515,7 @@ enabled = []
     let expected_artifact = runtime_base.join("aarch64-apple-darwin").join("release");
     assert_eq!(
         expected_artifact,
-        runtime_base.join(ctx.target.rust_target()).join("release"),
+        runtime_base.join(ctx.rust_target()).join("release"),
     );
 }
 

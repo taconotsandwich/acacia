@@ -26,6 +26,28 @@ pub enum BuildError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
+    #[error("bare hosts land with the bare staticlib host")]
+    BareHostPending,
+
+    #[error(
+        "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
+    )]
+    BareProfileRequired,
+
+    #[error(
+        "[build.host.{profile}].target \"{triple}\" is not a bare-metal triple (expected an OS component of \"none\", like \"aarch64-unknown-none\")"
+    )]
+    NonBareMetalTriple { profile: String, triple: String },
+
+    #[error("bare requires a no-std host profile")]
+    BareRequiresNoStdProfile,
+
+    #[error("no no-std host shape exists yet; bare hosts land with the bare staticlib host")]
+    NoStdHostShapeUnavailable,
+
+    #[error("[build.host.{profile}].heap_bytes must be greater than zero")]
+    ZeroHostHeap { profile: String },
+
     #[error("{0}")]
     Other(String),
 }

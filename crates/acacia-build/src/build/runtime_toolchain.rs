@@ -6,13 +6,14 @@ use super::CliError;
 
 pub(super) fn configure_runtime_build_env(
     target: TargetPlatform,
+    target_triple: &str,
     command: &mut std::process::Command,
 ) -> Result<(), CliError> {
     match target {
         TargetPlatform::Android => configure_android_runtime_build_env(command),
         TargetPlatform::Windows
             if windows_gnu_cross_toolchain_required(
-                target.rust_target(),
+                target_triple,
                 std::env::consts::OS,
                 host_rust_target_environment(),
             ) =>

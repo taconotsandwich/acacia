@@ -15,7 +15,7 @@ Feature: Build and platform packaging
 
     Examples:
       | case_id        | target   | profile  | error_class     | error_message                                                                                                                    |
-      | invalid-target | switch-2 | release  | unknown-platform | unknown target platform 'switch-2'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web   |
+      | invalid-target | switch-2 | release  | unknown-platform | unknown target platform 'switch-2'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web, bare |
       | invalid-profile | web      | shipping | unknown-profile  | unknown profile 'shipping'. Valid profiles: dev, release                                                                         |
 
   @scenario:build-android-staging-001

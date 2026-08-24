@@ -109,7 +109,7 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
         &plugin,
         "gameplay",
         &parsed,
-        TargetPlatform::MacOS,
+        TargetPlatform::MacOS.fixed_rust_target().unwrap(),
         false,
     )
     .unwrap());
@@ -117,7 +117,7 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
         &plugin,
         "gameplay",
         &parsed,
-        TargetPlatform::Linux,
+        TargetPlatform::Linux.fixed_rust_target().unwrap(),
         false,
     )
     .unwrap());

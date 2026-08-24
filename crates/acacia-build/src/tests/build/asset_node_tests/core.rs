@@ -45,7 +45,7 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
 
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target().unwrap();
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
     let import_manifest = store.manifest(&target).unwrap();
     let output = import_manifest
@@ -66,8 +66,8 @@ enabled = []
 fn import_output_index_reads_the_selected_target_manifest() {
     let dir = tempfile::tempdir().unwrap();
     let id = AssetId::new();
-    let web_target = TargetPlatform::Web.import_target(ImportRole::Client);
-    let linux_target = TargetPlatform::Linux.import_target(ImportRole::Client);
+    let web_target = acacia_asset::ImportTarget::standard("web", ImportRole::Client).unwrap();
+    let linux_target = acacia_asset::ImportTarget::standard("linux", ImportRole::Client).unwrap();
 
     let web_path = write_import_output(
         dir.path(),

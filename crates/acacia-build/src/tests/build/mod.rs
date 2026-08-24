@@ -22,6 +22,8 @@ use acacia_project::{
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+mod host_config_tests;
+
 fn fixture_import_worker_path() -> PathBuf {
     std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
         .map(PathBuf::from)
@@ -45,7 +47,7 @@ fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
 fn build_and_pack_content_groups(
     ctx: &BuildContext,
 ) -> Result<shader_validation::ShaderBuildOutput, CliError> {
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target()?;
     let store = acacia_asset::ProjectImportStore::open(&ctx.project_dir)?;
     if store.manifest(&target).is_none() {
         ensure_import_target(&ctx.project_dir, &target);

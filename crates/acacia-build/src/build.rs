@@ -36,6 +36,8 @@ mod embedded_host;
 mod engine_paths;
 #[path = "build/fs.rs"]
 mod fs;
+#[path = "build/host_config.rs"]
+mod host_config;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]
@@ -91,11 +93,12 @@ use assets::{
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
-pub use context::BuildContext;
 use context::{validate_engine_package_target_support, validate_platform_build_package};
+pub use context::{BuildContext, OwnedHostSelection};
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
+use host_config::validate_host_build_config;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
@@ -151,6 +154,8 @@ pub struct BuildOptions {
     pub size_report: Option<SizeReportOptions>,
     /// Optional managed-runtime override for supported release targets.
     pub managed_mode: Option<ManagedRuntimeRequest>,
+    /// Named `[build.host.<name>]` profile selected by `--host`.
+    pub host: Option<String>,
 }
 
 pub fn cmd_build(
@@ -182,10 +187,18 @@ pub fn cmd_build_with_options(
     }
 
     let mut ctx = match role {
-        ImportRole::Client => BuildContext::new(project_dir, profile, target)?,
-        ImportRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+        ImportRole::Client => {
+            BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?
+        }
+        ImportRole::Server => BuildContext::new_server_with_host(
+            project_dir,
+            profile,
+            target,
+            options.host.as_deref(),
+        )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
+    validate_host_build_config(&ctx)?;
     if ctx.profile == BuildProfile::Release {
         validate_release_build_config(&ctx.manifest.build.release)?;
     }

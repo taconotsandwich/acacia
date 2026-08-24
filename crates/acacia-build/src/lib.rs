@@ -5,11 +5,13 @@ pub mod error;
 pub mod platform;
 
 pub use build::{
-    cmd_build, cmd_build_with_options, BuildContext, BuildOptions, ImportRole, SizeReportOptions,
+    cmd_build, cmd_build_with_options, BuildContext, BuildOptions, ImportRole, OwnedHostSelection,
+    SizeReportOptions,
 };
 pub use dlc::{validate_dlc, ValidationError};
 pub use error::BuildError;
 pub use platform::{
     resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
-    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, TargetPlatform,
+    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, ResolvedBuildTarget,
+    TargetPlatform,
 };
