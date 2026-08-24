@@ -13,7 +13,7 @@ use super::{
         editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
         gpu_shell_steps, gpu_software_steps, gpu_steps, input_steps, linux_steps, mac_steps,
         physics_steps, quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps,
-        ui_linux_steps, ui_mac_steps, viewport_steps,
+        ui_linux_steps, ui_mac_steps, viewport_steps, windows_steps,
     },
 };
 
@@ -43,6 +43,7 @@ pub(crate) enum VerifyTier {
     Quality,
     Mac,
     Linux,
+    Windows,
     AllAvailable,
 }
 
@@ -72,6 +73,7 @@ impl VerifyTier {
         Self::Quality,
         Self::Mac,
         Self::Linux,
+        Self::Windows,
         Self::AllAvailable,
     ];
 
@@ -101,9 +103,10 @@ impl VerifyTier {
             "quality" => Ok(Self::Quality),
             "mac" => Ok(Self::Mac),
             "linux" => Ok(Self::Linux),
+            "windows" => Ok(Self::Windows),
             "all" => Ok(Self::AllAvailable),
             other => Err(format!(
-                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, or all)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, windows, or all)"
             )),
         }
     }
@@ -134,12 +137,16 @@ impl VerifyTier {
             Self::Quality => "quality",
             Self::Mac => "mac",
             Self::Linux => "linux",
+            Self::Windows => "windows",
             Self::AllAvailable => "all",
         }
     }
 
     pub(crate) fn is_aggregate(self) -> bool {
-        matches!(self, Self::Mac | Self::Linux | Self::AllAvailable)
+        matches!(
+            self,
+            Self::Mac | Self::Linux | Self::Windows | Self::AllAvailable
+        )
     }
 
     pub(super) fn description(self) -> &'static str {
@@ -168,6 +175,9 @@ impl VerifyTier {
             Self::Quality => "Dependency-boundary, warnings, and supply-chain gates",
             Self::Mac => "macOS aggregate requiring its native host evidence",
             Self::Linux => "Linux aggregate requiring its native host evidence",
+            Self::Windows => {
+                "Windows platform aggregate driven through a configured target-device runner"
+            }
             Self::AllAvailable => "All checks, allowing unavailable host requirements",
         }
     }
@@ -198,6 +208,7 @@ impl VerifyTier {
             Self::Quality => quality_steps(),
             Self::Mac => mac_steps(),
             Self::Linux => linux_steps(),
+            Self::Windows => windows_steps(),
             Self::AllAvailable => all_steps(),
         }
     }

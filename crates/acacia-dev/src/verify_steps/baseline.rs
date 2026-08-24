@@ -6,6 +6,9 @@
 /// A step naming a GPU adapter class cannot live here either, because the class
 /// a tier can satisfy is a property of the tier's host, not of the shared
 /// baseline.
+/// Target-device acceptance scopes are platform-mapped by the tiers below. The
+/// complete-catalog step needs the full evidence set, so it lives only in the
+/// acceptance and all tiers.
 pub(crate) fn headless_validation_steps() -> Vec<Step> {
     let mut steps = fast_steps();
     steps.extend(editor_steps());
@@ -15,7 +18,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(viewport_steps());
     steps.extend(tilemap_steps());
     steps.extend(physics_steps());
-    steps.extend(acceptance_steps());
+    steps.extend(headless_acceptance_steps());
     steps.extend(coreclr_steps());
     steps.extend(dogfood_runtime_steps());
     steps.extend(feature_isolation_steps());
@@ -24,6 +27,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
 
 pub(crate) fn all_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(acceptance_steps());
     steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
     steps.extend(quality_steps());
@@ -36,6 +40,10 @@ pub(crate) fn all_steps() -> Vec<Step> {
 
 pub(crate) fn mac_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(target_device_acceptance_steps(&[
+        AcceptancePartition::Ios,
+        AcceptancePartition::Android,
+    ]));
     steps.extend(gpu_steps());
     steps.extend(quality_steps());
     steps.extend(ui_mac_steps());
@@ -45,11 +53,18 @@ pub(crate) fn mac_steps() -> Vec<Step> {
 
 pub(crate) fn linux_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(target_device_acceptance_steps(&[
+        AcceptancePartition::Android,
+    ]));
     steps.extend(gpu_software_steps());
     steps.extend(dogfood_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     dedup_steps(steps)
+}
+
+pub(crate) fn windows_steps() -> Vec<Step> {
+    target_device_acceptance_steps(&[AcceptancePartition::Windows])
 }
 
 pub(crate) fn fast_steps() -> Vec<Step> {

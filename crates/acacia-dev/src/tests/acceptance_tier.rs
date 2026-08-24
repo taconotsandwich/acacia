@@ -222,29 +222,36 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         .iter()
         .map(|step| step.id.as_str())
         .collect::<BTreeSet<_>>();
+    let expected_headless_ids = runners
+        .iter()
+        .filter(|step| !step.requires_target_device())
+        .map(|step| step.id.as_str())
+        .collect::<BTreeSet<_>>();
+    let headless_steps = headless_validation_steps();
     assert_eq!(
-        headless_validation_steps()
+        headless_steps
+            .iter()
+            .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
+            .map(|step| step.id.as_str())
+            .collect::<BTreeSet<_>>(),
+        expected_headless_ids
+    );
+    assert!(!headless_steps
+        .iter()
+        .any(|step| step.id.as_str() == "acceptance.complete-catalog"));
+
+    let all_steps = VerifyTier::AllAvailable.steps();
+    assert_eq!(
+        all_steps
             .iter()
             .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
             .map(|step| step.id.as_str())
             .collect::<BTreeSet<_>>(),
         expected_ids
     );
-    for tier in [VerifyTier::Mac, VerifyTier::Linux, VerifyTier::AllAvailable] {
-        let inherited_steps = tier.steps();
-        let inherited = inherited_steps
-            .iter()
-            .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
-            .map(|step| step.id.as_str())
-            .collect::<BTreeSet<_>>();
-        assert_eq!(inherited, expected_ids, "{tier:?} acceptance partitions");
-        assert!(
-            inherited_steps
-                .iter()
-                .any(|step| step.id.as_str() == "acceptance.complete-catalog"),
-            "{tier:?} complete acceptance catalog"
-        );
-    }
+    assert!(all_steps
+        .iter()
+        .any(|step| step.id.as_str() == "acceptance.complete-catalog"));
 }
 
 #[test]

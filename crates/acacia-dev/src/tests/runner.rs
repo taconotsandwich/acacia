@@ -73,9 +73,11 @@ fn verify_options_reject_multiple_tiers() {
 fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     let catalog = format_tier_catalog();
 
-    assert_eq!(catalog.lines().count(), 26);
+    assert_eq!(catalog.lines().count(), 27);
     assert!(catalog.contains("fast"));
     assert!(catalog.contains("gpu-software"));
+    assert!(catalog.contains("windows"));
+    assert!(catalog.contains("Windows platform aggregate driven through a configured target-device runner"));
     assert!(catalog.contains("Baseline formatting, lint, unit, and binding checks"));
     assert!(!catalog.contains("all-strict"));
     assert!(!catalog.contains("android"));

@@ -118,7 +118,7 @@ fn formal_materializer_rejects_substitution_and_shared_output_ownership() {
 }
 
 #[test]
-fn quality_and_aggregate_tiers_contain_one_adjacent_formal_structure_pair() {
+fn quality_and_desktop_baseline_tiers_contain_one_adjacent_formal_structure_pair() {
     for tier in [
         VerifyTier::Quality,
         VerifyTier::Mac,

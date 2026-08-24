@@ -228,7 +228,7 @@ fn with_acceptance_executables(step: Step) -> Step {
     )
 }
 
-fn acceptance_partition_steps() -> Vec<Step> {
+fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
     let headless = acceptance_runner_step(
         "acceptance.automated-headless-scenarios",
         "automated headless acceptance scenarios",
@@ -392,18 +392,21 @@ fn acceptance_partition_steps() -> Vec<Step> {
     );
     let android = with_capabilities(android, &[TARGET_DEVICE_ENV, CONTAINMENT_ENV]);
 
-    vec![
-        headless,
-        network,
-        editor,
-        gpu,
-        managed,
-        android_build,
-        web_build,
-        windows,
-        ios,
-        android,
+    [
+        (AcceptancePartition::Headless, headless),
+        (AcceptancePartition::Network, network),
+        (AcceptancePartition::Editor, editor),
+        (AcceptancePartition::Gpu, gpu),
+        (AcceptancePartition::Managed, managed),
+        (AcceptancePartition::AndroidArm64, android_build),
+        (AcceptancePartition::WebWasm32, web_build),
+        (AcceptancePartition::Windows, windows),
+        (AcceptancePartition::Ios, ios),
+        (AcceptancePartition::Android, android),
     ]
+    .into_iter()
+    .filter_map(|(partition, step)| partitions.contains(&partition).then_some(step))
+    .collect()
 }
 
 fn complete_acceptance_catalog_step() -> Step {
@@ -427,8 +430,8 @@ fn complete_acceptance_catalog_step() -> Step {
     step
 }
 
-pub(crate) fn acceptance_steps() -> Vec<Step> {
-    let mut steps = vec![
+fn acceptance_setup_steps() -> Vec<Step> {
+    vec![
         import_fixture_worker_step(),
         acceptance_cli_step(),
         acceptance_editor_ui_driver_step(),
@@ -436,8 +439,31 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
         acceptance_native_script_probe_step(),
         acceptance_wasm_bindgen_step(),
         acceptance_feature_contract_step(),
-    ];
-    let partitions = acceptance_partition_steps();
+    ]
+}
+
+pub(crate) fn headless_acceptance_steps() -> Vec<Step> {
+    let mut steps = acceptance_setup_steps();
+    steps.extend(
+        acceptance_partition_steps(&AcceptancePartition::ALL)
+            .into_iter()
+            .filter(|step| !step.requires_target_device()),
+    );
+    steps
+}
+
+pub(crate) fn target_device_acceptance_steps(
+    partitions: &[AcceptancePartition],
+) -> Vec<Step> {
+    let steps = acceptance_partition_steps(partitions);
+    debug_assert_eq!(steps.len(), partitions.len());
+    debug_assert!(steps.iter().all(Step::requires_target_device));
+    steps
+}
+
+pub(crate) fn acceptance_steps() -> Vec<Step> {
+    let mut steps = acceptance_setup_steps();
+    let partitions = acceptance_partition_steps(&AcceptancePartition::ALL);
     debug_assert_eq!(partitions.len(), AcceptancePartition::ALL.len());
     steps.extend(partitions);
     steps.push(complete_acceptance_catalog_step());

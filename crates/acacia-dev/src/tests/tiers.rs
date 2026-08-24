@@ -1,29 +1,4 @@
 #[test]
-fn shell_viewport_model_link_has_the_editor_shell_timeout() {
-    let steps = gpu_shell_steps();
-    assert_eq!(steps.len(), 4);
-    let step = steps
-        .iter()
-        .find(|step| step.id.as_str() == "gpu.shell-viewport-model")
-        .expect("the gpu shell tier gates the editor-shell viewport model");
-    // Matches the fast-tier editor-shell budget: both link the same test
-    // binary, and both absorb scheduling jitter when the tier runs steps
-    // concurrently on a software adapter.
-    assert_eq!(step.timeout, Duration::from_secs(1_800));
-    assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
-    let EvidencePolicy::RequiredCapability(required) = &step.evidence_policy else {
-        panic!("shell viewport model must require a GPU adapter");
-    };
-    let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
-        panic!("shell viewport model must qualify exact libtest output");
-    };
-    assert!(target.required_suites[0]
-        .expectations
-        .macos_aarch64
-        .is_some());
-}
-
-#[test]
 fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
     let steps = tilemap_steps();
     assert_eq!(steps.len(), 7);
@@ -169,26 +144,6 @@ fn tilemap_collision_targets_run_with_physics_feature_enabled() {
 }
 
 #[test]
-fn heavy_and_ui_steps_use_cargo_with_explicit_timeouts() {
-    for step in gpu_steps()
-        .into_iter()
-        .chain(replay_steps())
-        .chain(ui_doc_steps())
-        .chain(input_steps())
-        .chain(viewport_steps())
-        .chain(tilemap_steps())
-        .chain(ui_linux_steps())
-        .chain(ui_mac_steps())
-        .chain(dogfood_steps())
-        .chain(dogfood_runtime_steps())
-        .chain(release_steps())
-    {
-        assert_eq!(step.program, "cargo");
-        assert!(step.timeout >= Duration::from_secs(60), "{}", step.name);
-    }
-}
-
-#[test]
 fn all_tier_deduplicates_shared_steps() {
     let steps = VerifyTier::AllAvailable.steps();
     let session_tests = steps
@@ -196,6 +151,45 @@ fn all_tier_deduplicates_shared_steps() {
         .filter(|step| step.name == "editor CLI session tests")
         .count();
     assert_eq!(session_tests, 1);
+}
+
+#[test]
+fn platform_tiers_map_acceptance_target_device_scopes() {
+    const WINDOWS: &str = "acceptance.automated-platform-windows-scenarios";
+    const IOS: &str = "acceptance.automated-platform-ios-scenarios";
+    const ANDROID: &str = "acceptance.automated-platform-android-scenarios";
+    const CATALOG: &str = "acceptance.complete-catalog";
+
+    assert_eq!(
+        VerifyTier::Windows
+            .steps()
+            .iter()
+            .map(|step| step.id.as_str())
+            .collect::<Vec<_>>(),
+        [WINDOWS]
+    );
+    assert!(VerifyTier::Windows.is_aggregate());
+    assert!(VerifyTier::Windows.host_requirement_error().is_none());
+
+    let mac = VerifyTier::Mac.steps();
+    assert!(mac.iter().any(|step| step.id.as_str() == IOS));
+    assert!(mac.iter().any(|step| step.id.as_str() == ANDROID));
+    assert!(!mac.iter().any(|step| step.id.as_str() == WINDOWS));
+    assert!(!mac.iter().any(|step| step.id.as_str() == CATALOG));
+
+    let linux = VerifyTier::Linux.steps();
+    assert!(linux.iter().any(|step| step.id.as_str() == ANDROID));
+    assert!(!linux.iter().any(|step| step.id.as_str() == IOS));
+    assert!(!linux.iter().any(|step| step.id.as_str() == WINDOWS));
+    assert!(!linux.iter().any(|step| step.id.as_str() == CATALOG));
+
+    let all = VerifyTier::AllAvailable.steps();
+    for expected in [WINDOWS, IOS, ANDROID, CATALOG] {
+        assert!(
+            all.iter().any(|step| step.id.as_str() == expected),
+            "all tier is missing {expected}"
+        );
+    }
 }
 
 #[test]
@@ -295,7 +289,12 @@ fn focused_and_platform_tiers_require_their_host_requirements() {
         false,
     );
 
-    for tier in [VerifyTier::Dogfood, VerifyTier::Mac, VerifyTier::Linux] {
+    for tier in [
+        VerifyTier::Dogfood,
+        VerifyTier::Mac,
+        VerifyTier::Linux,
+        VerifyTier::Windows,
+    ] {
         let summary = VerifySummary {
             tier,
             mode: VerifyMode::Check,

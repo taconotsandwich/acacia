@@ -9,6 +9,7 @@ fn parses_verify_tiers() {
         ("viewport", VerifyTier::Viewport),
         ("tilemap", VerifyTier::Tilemap),
         ("physics", VerifyTier::Physics),
+        ("acceptance", VerifyTier::Acceptance),
         ("coreclr", VerifyTier::CoreClr),
         ("gpu", VerifyTier::Gpu),
         ("gpu-software", VerifyTier::GpuSoftware),
@@ -24,6 +25,7 @@ fn parses_verify_tiers() {
         ("quality", VerifyTier::Quality),
         ("mac", VerifyTier::Mac),
         ("linux", VerifyTier::Linux),
+        ("windows", VerifyTier::Windows),
         ("all", VerifyTier::AllAvailable),
     ] {
         assert_eq!(VerifyTier::parse(name).unwrap(), expected, "{name}");
@@ -133,6 +135,7 @@ fn rejects_bad_verify_runner_options() {
 
     let tier_error = VerifyOptions::parse(vec!["bogus".into()]).unwrap_err();
     assert!(tier_error.contains("unknown check tier 'bogus'"), "{tier_error}");
+    assert!(tier_error.contains("mac, linux, windows, or all"), "{tier_error}");
     assert!(!tier_error.contains("Usage:"), "{tier_error}");
     assert!(VerifyOptions::parse(vec!["--help".into(), "--bogus".into()]).is_err());
 }
