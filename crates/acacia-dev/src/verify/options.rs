@@ -1,4 +1,5 @@
 use std::{
+    num::NonZeroUsize,
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -240,8 +241,9 @@ impl VerifyTier {
     }
 }
 
-const VERIFY_PLAN_VALUE_OPTIONS: &[&str] = &["--only", "--skip", "--timeout"];
-const VERIFY_CHECK_VALUE_OPTIONS: &[&str] = &["--only", "--skip", "--timeout", "--log-dir"];
+const VERIFY_PLAN_VALUE_OPTIONS: &[&str] = &["--only", "--skip", "--timeout", "--jobs"];
+const VERIFY_CHECK_VALUE_OPTIONS: &[&str] =
+    &["--only", "--skip", "--timeout", "--jobs", "--log-dir"];
 
 #[derive(Clone, Debug, Eq, PartialEq, clap::Parser)]
 #[command(
@@ -273,6 +275,8 @@ pub(crate) struct VerifyOptions {
     pub(crate) skip: Vec<String>,
     #[arg(long = "timeout", value_parser = parse_timeout)]
     pub(crate) timeout_override: Option<Duration>,
+    #[arg(long)]
+    pub(crate) jobs: Option<NonZeroUsize>,
     #[arg(skip)]
     pub(crate) log_dir: Option<PathBuf>,
     #[arg(long = "log-dir", value_name = "LOG_DIR")]

@@ -42,6 +42,14 @@ fn plan_rejects_check_only_options() {
     }
     assert!(VerifyOptions::parse_plan(vec!["--only=rustfmt".into()]).is_ok());
     assert_eq!(
+        VerifyOptions::parse_plan(vec!["--jobs=2".into()])
+            .unwrap()
+            .jobs
+            .unwrap()
+            .get(),
+        2
+    );
+    assert_eq!(
         VerifyOptions::parse_plan(vec!["--only".into(), "--keep-going".into()])
             .unwrap()
             .only,
@@ -98,6 +106,7 @@ fn compact_command_help_matches_each_parser() {
     assert!(check_help.contains("--all"));
     assert!(check_help.contains("--no-cache"));
     assert!(check_help.contains("--no-prewarm"));
+    assert!(check_help.contains("--jobs"));
     assert!(!check_help.contains("record"));
     assert!(check_help.contains("--log-dir"));
     assert!(plan_help.contains("just plan [tier]"));
@@ -105,6 +114,7 @@ fn compact_command_help_matches_each_parser() {
     assert!(!plan_help.contains("--all"));
     assert!(!plan_help.contains("--no-cache"));
     assert!(!plan_help.contains("--no-prewarm"));
+    assert!(plan_help.contains("--jobs"));
     assert!(!plan_help.contains("record"));
     assert!(!plan_help.contains("--log-dir"));
     assert!(check_help.contains("Default tier: fast"));

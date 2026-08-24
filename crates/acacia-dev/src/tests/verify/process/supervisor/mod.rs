@@ -3,6 +3,16 @@ use std::thread;
 
 use super::*;
 
+#[test]
+fn process_capacity_honors_requests_within_the_registry_limit() {
+    assert_eq!(process_capacity(NonZeroUsize::new(4)), 4);
+    assert_eq!(
+        process_capacity(NonZeroUsize::new(PROCESS_REGISTRY_CAPACITY + 1)),
+        PROCESS_REGISTRY_CAPACITY
+    );
+    assert!((1..=PROCESS_REGISTRY_CAPACITY).contains(&process_capacity(None)));
+}
+
 fn wait_for_queued_waiters(supervisor: &ProcessSupervisor, expected: u64) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while supervisor.queued_waiters() != expected {

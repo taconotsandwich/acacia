@@ -1,15 +1,20 @@
 use std::{
     io,
+    num::NonZeroUsize,
     sync::{Condvar, Mutex, MutexGuard, OnceLock},
     time::{Duration, Instant},
 };
 
 pub(super) const PROCESS_REGISTRY_CAPACITY: usize = 512;
 
-pub(crate) fn automatic_process_capacity() -> usize {
-    std::thread::available_parallelism()
-        .map(std::num::NonZeroUsize::get)
-        .unwrap_or(1)
+pub(crate) fn process_capacity(requested: Option<NonZeroUsize>) -> usize {
+    requested
+        .map(NonZeroUsize::get)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(NonZeroUsize::get)
+                .unwrap_or(1)
+        })
         .min(PROCESS_REGISTRY_CAPACITY)
 }
 
@@ -96,7 +101,7 @@ static PROCESS_SUPERVISOR: OnceLock<ProcessSupervisor> = OnceLock::new();
 
 pub(super) fn acquire_process_slot() -> io::Result<ProcessSlot<'static>> {
     PROCESS_SUPERVISOR
-        .get_or_init(|| ProcessSupervisor::new(automatic_process_capacity()))
+        .get_or_init(|| ProcessSupervisor::new(process_capacity(None)))
         .acquire()
 }
 

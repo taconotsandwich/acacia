@@ -13,7 +13,7 @@ use super::{
     initialization::report_initialization_failure,
     options::{default_log_dir, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier},
     prewarm::{prewarm_commands, run_prewarm},
-    process::automatic_process_capacity,
+    process::process_capacity,
     report::{format_step_report, format_summary, StepOutcome, StepReport, VerifySummary},
     run_lock::VerifyRunLock,
     schedule::step_schedules,
@@ -320,7 +320,7 @@ fn run_with_output(
     let outcomes =
         execute_schedule(
             &schedules,
-            automatic_process_capacity(),
+            process_capacity(options.jobs),
             |index| {
                 let step = &steps[index];
                 let fingerprint = run_fingerprints[index].as_deref();

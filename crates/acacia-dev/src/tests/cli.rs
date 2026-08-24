@@ -65,6 +65,8 @@ fn parses_verify_runner_options() {
         "--skip".into(),
         "flaky".into(),
         "--timeout=7".into(),
+        "--jobs".into(),
+        "4".into(),
         "--log-dir".into(),
         "target/custom-logs".into(),
     ])
@@ -77,6 +79,7 @@ fn parses_verify_runner_options() {
     assert_eq!(options.only, vec!["snapshot", "shader"]);
     assert_eq!(options.skip, vec!["slow", "flaky"]);
     assert_eq!(options.timeout_override, Some(Duration::from_secs(7)));
+    assert_eq!(options.jobs.unwrap().get(), 4);
     assert_eq!(options.log_dir, Some(PathBuf::from("target/custom-logs")));
     assert_eq!(
         VerifyOptions::parse(vec!["--log-dir=".into()])
@@ -91,6 +94,7 @@ fn parses_the_full_run_flag_beside_the_cache_and_filter_options() {
     let alone = VerifyOptions::parse(vec!["--all".into()]).unwrap();
     assert!(alone.all);
     assert!(!alone.no_cache);
+    assert_eq!(alone.jobs, None);
     assert_eq!(alone.tier, VerifyTier::Fast);
 
     let combined = VerifyOptions::parse(vec![
@@ -123,6 +127,14 @@ fn rejects_bad_verify_runner_options() {
     assert_eq!(
         VerifyOptions::parse(vec!["--timeout".into()]).unwrap_err(),
         "check: a value is required for '--timeout <TIMEOUT_OVERRIDE>' but none was supplied"
+    );
+    assert_eq!(
+        VerifyOptions::parse(vec!["--jobs=0".into()]).unwrap_err(),
+        "check: invalid value '0' for '--jobs <JOBS>': number would be zero for non-zero type"
+    );
+    assert_eq!(
+        VerifyOptions::parse(vec!["--jobs".into()]).unwrap_err(),
+        "check: a value is required for '--jobs <JOBS>' but none was supplied"
     );
     assert_eq!(
         VerifyOptions::parse(vec!["--only".into()]).unwrap_err(),
