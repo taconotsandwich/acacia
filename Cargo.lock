@@ -344,6 +344,7 @@ dependencies = [
  "acacia-boot",
  "acacia-script-rs",
  "tempfile",
+ "wait-timeout",
 ]
 
 [[package]]

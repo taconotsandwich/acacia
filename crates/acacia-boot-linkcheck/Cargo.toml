@@ -20,6 +20,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 
 [dev-dependencies]
 tempfile.workspace = true
+wait-timeout = "=0.2.1"
 
 [[bin]]
 name = "acacia-runtime-linkcheck"
@@ -32,5 +33,12 @@ bench = false
 name = "acacia-runtime-desktop-probe"
 path = "src/bin/acacia-runtime-desktop-probe.rs"
 required-features = ["desktop"]
+test = false
+bench = false
+
+[[bin]]
+name = "acacia-runtime-qemu"
+path = "src/bin/acacia-runtime-qemu.rs"
+required-features = ["bare"]
 test = false
 bench = false

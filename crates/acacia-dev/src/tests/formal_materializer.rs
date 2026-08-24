@@ -223,6 +223,7 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
             "formal.reachability.terrain-hot-paths",
             "formal.reachability.tilemap-collision-regeneration",
             "formal.reachability.boot-linkcheck-bare",
+            "formal.reachability.boot-linkcheck-qemu",
             "formal.reachability.boot-linkcheck-desktop",
             "formal.materialize-structure",
             "formal.structure-gate"

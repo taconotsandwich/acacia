@@ -144,6 +144,23 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
     );
     steps.push(
         Step::command(
+            "formal.reachability.boot-linkcheck-qemu",
+            "compile the reviewed QEMU boot entry configuration",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-boot-linkcheck",
+                "--bin",
+                "acacia-runtime-qemu",
+                "--features",
+                "bare",
+            ],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly),
+    );
+    steps.push(
+        Step::command(
             "formal.reachability.boot-linkcheck-desktop",
             "compile the reviewed desktop boot probe entry configuration",
             "cargo",

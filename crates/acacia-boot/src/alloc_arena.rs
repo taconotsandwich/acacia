@@ -27,7 +27,7 @@ struct ArenaState {
 impl ArenaState {
     const fn new() -> Self {
         Self {
-            head: NONE,
+            head: 0,
             initialized: false,
         }
     }

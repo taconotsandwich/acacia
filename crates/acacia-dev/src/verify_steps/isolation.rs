@@ -338,6 +338,28 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(900)),
         libtest_step(
+            "isolation.engine-no-std-qemu-boot",
+            "engine no_std QEMU boot",
+            vec![
+                "test",
+                "-p",
+                "acacia-boot-linkcheck",
+                "--features",
+                "bare",
+                "--test",
+                "qemu_boot",
+                "-j4",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-boot-linkcheck",
+                CargoTestTarget::IntegrationTest("qemu_boot"),
+            )
+            .unix_only()],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(900)),
+        libtest_step(
             "isolation.engine-no-std-desktop-probe",
             "engine no_std desktop probe",
             vec![

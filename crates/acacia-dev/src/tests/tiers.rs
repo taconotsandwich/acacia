@@ -15,7 +15,6 @@ fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
     }
     assert!(steps.iter().any(|step| step.args.contains(&"shader_parse")));
 }
-
 #[test]
 fn physics_tier_gates_all_four_backend_crates() {
     let steps = physics_steps();
@@ -516,6 +515,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "formal.reachability.terrain-hot-paths",
             "formal.reachability.tilemap-collision-regeneration",
             "formal.reachability.boot-linkcheck-bare",
+            "formal.reachability.boot-linkcheck-qemu",
             "formal.reachability.boot-linkcheck-desktop",
             "formal.materialize-structure",
             "formal.structure-gate",
