@@ -305,9 +305,11 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-dylib",
                 "-p",
                 "acacia-boot",
+                "-p",
+                "acacia-boot-linkcheck",
                 "--no-default-features",
                 "--features",
-                "acacia-script-rs/plugin",
+                "acacia-script-rs/plugin,acacia-boot/bare",
                 "--target",
                 "aarch64-unknown-none",
                 "-j4",
@@ -315,6 +317,48 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
+        libtest_step(
+            "isolation.engine-no-std-bare-linkcheck",
+            "engine no_std bare linkcheck",
+            vec![
+                "test",
+                "-p",
+                "acacia-boot-linkcheck",
+                "--features",
+                "bare",
+                "--test",
+                "bare_link",
+                "-j4",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-boot-linkcheck",
+                CargoTestTarget::IntegrationTest("bare_link"),
+            )],
+        )
+        .with_timeout(Duration::from_secs(900)),
+        libtest_step(
+            "isolation.engine-no-std-desktop-probe",
+            "engine no_std desktop probe",
+            vec![
+                "test",
+                "-p",
+                "acacia-boot-linkcheck",
+                "--features",
+                "desktop",
+                "--test",
+                "desktop_probe",
+                "-j4",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-boot-linkcheck",
+                CargoTestTarget::IntegrationTest("desktop_probe"),
+            )
+            .unix_only()],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(900)),
         // These full builds select the cdylib wrapper that produces the artifact
         // the tripwire greps and the runtime package whose wasm32 `[[bin]]` stub
         // guards the `--export-dynamic` keying in acacia-runtime/build.rs's

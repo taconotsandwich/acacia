@@ -178,6 +178,20 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
 
 const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     ExclusionRow {
+        package: "acacia-boot-linkcheck",
+        target: "acacia-runtime-desktop-probe",
+        target_kind: "bin",
+        target_class: "binary",
+        rationale: "acacia-boot-linkcheck binary `acacia-runtime-desktop-probe` is excluded from source-level correctness mapping because it contains only entry and manifest stubs; the desktop_probe integration target executes the real image and exit-code assertions.",
+    },
+    ExclusionRow {
+        package: "acacia-boot-linkcheck",
+        target: "acacia-runtime-linkcheck",
+        target_kind: "bin",
+        target_class: "binary",
+        rationale: "acacia-boot-linkcheck binary `acacia-runtime-linkcheck` is excluded from source-level correctness mapping because it contains only firmware entry and hook stubs; the bare_link integration target inspects the linked ELF and its exported ABI.",
+    },
+    ExclusionRow {
         package: "acacia-ecs",
         target: "ecs_bench",
         target_kind: "bench",

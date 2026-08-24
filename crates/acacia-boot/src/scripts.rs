@@ -2,7 +2,7 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use acacia_app::App;
+use acacia_app::{App, AppExit};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_script_rs::{
     attach_pending_native_scripts, install_declared_script_nodes,
@@ -77,6 +77,7 @@ pub fn wire_scripts(app: &mut App, manifest: &'static ScriptManifest) -> Result<
     register_script_components(&mut app.world, &mut registry)
         .map_err(|error| BootError::Scripts(error.to_string()))?;
     let mut resources = ResourceAccessRegistry::new();
+    resources.register::<AppExit>();
     resources.register::<TimeResource>();
     registry.set_resource_access(resources);
     registry.set_event_access(EventAccessRegistry::new());

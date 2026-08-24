@@ -7,7 +7,7 @@ pub(crate) const FORMAL_INVENTORY_ARTIFACT: &str =
     "target/acacia-dev/formal/completeness-inventory.json";
 
 pub(crate) fn formal_reachability_steps() -> Vec<Step> {
-    [
+    let mut steps = [
         (
             "formal.reachability.ecs-schedule",
             "compile the reviewed ECS phase executor benchmark configuration",
@@ -124,7 +124,43 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
     .map(|(id, name, args)| {
         Step::command(id, name, "cargo", args).with_evidence(EvidencePolicy::CompileOnly)
     })
-    .collect()
+    .collect::<Vec<_>>();
+    steps.push(
+        Step::command(
+            "formal.reachability.boot-linkcheck-bare",
+            "compile the reviewed bare boot linkcheck entry configuration",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-boot-linkcheck",
+                "--bin",
+                "acacia-runtime-linkcheck",
+                "--features",
+                "bare",
+            ],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly),
+    );
+    steps.push(
+        Step::command(
+            "formal.reachability.boot-linkcheck-desktop",
+            "compile the reviewed desktop boot probe entry configuration",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-boot-linkcheck",
+                "--bin",
+                "acacia-runtime-desktop-probe",
+                "--features",
+                "desktop",
+            ],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop),
+    );
+    steps
 }
 
 pub(crate) fn formal_materializer_step() -> Step {

@@ -1,17 +1,16 @@
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
 
-use acacia_binary::{Table, Value};
-use acacia_loader::binary_manifest::{
-    self, GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
-};
-use acacia_loader::ContentImageBuilder;
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable};
+use acacia_binary::Table;
 use acacia_script_rs::{
     AccessList, DeserializeStatus, ScriptCtx, ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION,
 };
 use acacia_scripting_core::CallbackMask;
 
+pub(super) use crate::test_fixtures::{content_image, runtime_manifest};
+use crate::test_fixtures::{
+    empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image,
+};
 use crate::{native_script_registry, Host};
 
 pub(super) const SCRIPT_NAME: &str = "boot_fixture::Counter";
@@ -107,96 +106,16 @@ pub(super) static BAD_ABI_MANIFEST: ScriptManifest = ScriptManifest {
     data_records: core::ptr::null(),
 };
 
-pub(super) fn runtime_manifest(
-    settings: Vec<String>,
-    startup_node: Option<&str>,
-) -> RuntimeManifest {
-    RuntimeManifest {
-        project_name: "Boot Test".to_string(),
-        startup_world: None,
-        startup_node_bin: startup_node.map(str::to_string),
-        engine_packages: Vec::new(),
-        project_settings: settings,
-        graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Performance,
-            software_adapter: SoftwareAdapterPolicy::Forbid,
-        },
-        max_save_slots: 0,
-        persistence_encryption: "none".to_string(),
-        persistence_integrity: "none".to_string(),
-        persistence_secret_key_env: None,
-        embedded_native_plugins: Vec::new(),
-        native_plugins: Vec::new(),
-        renderer_pipeline: None,
-    }
-}
-
 pub(super) fn node_bytes(script_name: Option<&str>) -> Vec<u8> {
-    let mut scripts = Table::new();
-    if let Some(name) = script_name {
-        scripts.insert(name.to_string(), Value::Table(Table::new()));
-    }
-    let file = NodeFile {
-        header: NodeHeader {
-            id: "67ff999e-315d-4f00-8a94-9c6295f38891"
-                .parse()
-                .expect("fixture node id should parse"),
-            name: "Boot Fixture".to_string(),
-            format_version: acacia_node::NODE_FILE_FORMAT,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![NodeData {
-            id: "86c19574-635e-461d-9bf6-bfa35755c39e"
-                .parse()
-                .expect("fixture entity id should parse"),
-            name: "Root".to_string(),
-            order: 0,
-            parent: None,
-            dimension: Some("general".to_string()),
-            transform_3d: None,
-            transform_2d: None,
-            components: Table::new(),
-            scripts,
-            refs: SerializedReferenceTable::new(),
-            instance: None,
-            overrides: None,
-        }],
-    };
-    acacia_node::binary::write_binary(&file).expect("fixture node should encode")
-}
-
-pub(super) fn content_image(
-    manifest: RuntimeManifest,
-    settings: &[(&str, Table)],
-    node: Option<(&str, Vec<u8>)>,
-) -> Vec<u8> {
-    let mut builder = ContentImageBuilder::new(binary_manifest::encode(&manifest));
-    for (path, table) in settings {
-        builder
-            .add_setting(
-                (*path).to_string(),
-                acacia_binary::binary_value::encode(&Value::Table(table.clone())),
-            )
-            .expect("fixture setting should be accepted");
-    }
-    if let Some((path, bytes)) = node {
-        builder
-            .add_node(path.to_string(), bytes)
-            .expect("fixture node should be accepted");
-    }
-    builder.encode().expect("fixture image should encode")
+    fixture_node_bytes(script_name.map(|name| (name, Table::new())))
 }
 
 pub(super) fn scripted_image() -> Vec<u8> {
-    content_image(
-        runtime_manifest(Vec::new(), Some("nodes/main.bin")),
-        &[],
-        Some(("nodes/main.bin", node_bytes(Some(SCRIPT_NAME)))),
-    )
+    scripted_content_image(SCRIPT_NAME, Table::new())
 }
 
 pub(super) fn empty_image() -> Vec<u8> {
-    content_image(runtime_manifest(Vec::new(), None), &[], None)
+    empty_content_image()
 }
 
 pub(super) fn counter(host: &Host) -> CounterScript {

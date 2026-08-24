@@ -338,6 +338,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-boot-linkcheck"
+version = "0.1.0"
+dependencies = [
+ "acacia-boot",
+ "acacia-script-rs",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-build"
 version = "0.1.0"
 dependencies = [

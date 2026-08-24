@@ -19,8 +19,11 @@ mod image;
 mod scripts;
 #[cfg(all(feature = "desktop", any(target_os = "macos", target_os = "linux")))]
 pub mod shell_libc;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub mod test_fixtures;
 mod world;
 
+pub use acacia_app::AppExit;
 pub use acacia_script_rs::ScriptManifest;
 pub use alloc_arena::ArenaAllocator;
 pub use error::{BootError, RunError, ShutdownError, TickError};

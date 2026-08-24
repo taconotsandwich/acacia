@@ -1,0 +1,40 @@
+#![no_std]
+#![no_main]
+
+#[cfg(target_os = "none")]
+use acacia_boot::ffi::{
+    acacia_host_exit_code, acacia_host_init, acacia_host_shutdown, acacia_host_tick,
+};
+use acacia_boot::{ArenaAllocator, ScriptManifest};
+
+#[global_allocator]
+static HEAP: ArenaAllocator<262_144> = ArenaAllocator::new();
+
+#[no_mangle]
+extern "C" fn acacia_host_on_panic(_msg_ptr: *const u8, _msg_len: usize) {}
+
+#[no_mangle]
+extern "C" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}
+
+#[no_mangle]
+extern "C" fn acacia_host_scripts_manifest() -> *const ScriptManifest {
+    acacia_boot_linkcheck::_acacia_scripts()
+}
+
+#[no_mangle]
+#[cfg(target_os = "none")]
+extern "C" fn _start() -> ! {
+    let _ = acacia_host_init(core::ptr::null(), 0, core::ptr::null());
+    let _ = acacia_host_tick(0);
+    let _ = acacia_host_exit_code();
+    let _ = acacia_host_shutdown();
+    loop {
+        core::hint::spin_loop();
+    }
+}
+
+#[no_mangle]
+#[cfg(not(target_os = "none"))]
+extern "C" fn main() -> core::ffi::c_int {
+    0
+}

@@ -34,6 +34,12 @@ dimension-3d = [
     "acacia-scripting-core/dimension-3d",
 ]
 tracing-max-off = ["tracing/release_max_level_off"]
+test-fixtures = [
+    "std",
+    "acacia-binary/authoring",
+    "acacia-loader/authoring",
+    "acacia-node/authoring",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false }
