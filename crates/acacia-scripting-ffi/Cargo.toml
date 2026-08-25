@@ -202,6 +202,7 @@ acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-paths = { path = "../acacia-paths" }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }

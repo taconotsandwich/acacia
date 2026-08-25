@@ -8,7 +8,9 @@ use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
-use acacia_scripting_ffi::ffi::debug::set_current_frame;
+use acacia_scripting_ffi::ffi::{
+    application::install_editor_play_native_payload_paths, debug::set_current_frame,
+};
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 use super::viewport;
@@ -112,6 +114,16 @@ impl PlayModeBackend for RuntimePlayBackend {
             if let Some(field_map) = field_map {
                 app.world.insert_resource(field_map);
             }
+            install_editor_play_native_payload_paths(
+                &mut app.world,
+                project_root,
+                self.user_paths.as_ref(),
+            )
+            .map_err(|error| {
+                PlayError::backend(format!(
+                    "failed to resolve editor-play native payload paths: {error}"
+                ))
+            })?;
             Self::apply_project_engine_packages(&mut app, project_root)?;
 
             // Apply the project's authored settings before the world loads, exactly as

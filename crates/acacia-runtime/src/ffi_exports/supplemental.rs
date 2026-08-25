@@ -9,6 +9,7 @@ macro_rules! retain {
 // Supplement: current FFI exports not yet represented by the API model. Retain
 // them here until the descriptors generate them with the managed surface.
 pub(super) fn retain_supplemental_ffi_exports() {
+    retain_application_path_exports();
     retain_script_quarantine_exports();
     #[cfg(feature = "internal-navigation")]
     retain_navigation_test_exports();
@@ -16,6 +17,11 @@ pub(super) fn retain_supplemental_ffi_exports() {
     retain_http_exports();
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     retain_net_exports();
+}
+
+fn retain_application_path_exports() {
+    retain!(acacia_script_cs::ffi::application::acacia_application_native_library_directory);
+    retain!(acacia_script_cs::ffi::application::acacia_application_native_resource_directory);
 }
 
 fn retain_script_quarantine_exports() {

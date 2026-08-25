@@ -2064,6 +2064,7 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
+ "acacia-paths",
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-physics3d-rapier",

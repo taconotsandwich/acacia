@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
@@ -12,6 +14,34 @@ public static class Application
 
     /// <summary>Whether the engine is currently in play mode.</summary>
     public static bool IsPlaying => Time.TimeScale > 0f;
+
+    /// <summary>The native library payload directory for the current player or editor-play session.</summary>
+    /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
+    public static string NativeLibraryDirectory
+    {
+        get
+        {
+#if ACACIA_BROWSER
+            return string.Empty;
+#else
+            return ReadNativeDirectory(NativeMethods.acacia_application_native_library_directory);
+#endif
+        }
+    }
+
+    /// <summary>The native resource payload directory for the current player or editor-play session.</summary>
+    /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
+    public static string NativeResourceDirectory
+    {
+        get
+        {
+#if ACACIA_BROWSER
+            return string.Empty;
+#else
+            return ReadNativeDirectory(NativeMethods.acacia_application_native_resource_directory);
+#endif
+        }
+    }
 
     /// <summary>Request the application to quit.</summary>
     public static void Quit(int exitCode = 0)
@@ -101,4 +131,74 @@ public static class Application
         info.ArgumentList.Add(url.ToString());
         return info;
     }
+
+    internal static unsafe string ReadNativeDirectory(Func<IntPtr, int, int> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+
+        int required = read(IntPtr.Zero, 0);
+        if (required == int.MinValue)
+            throw new InvalidOperationException("Native application path query failed.");
+        if (required == 0)
+            return string.Empty;
+
+        int length = Math.Abs(required);
+        byte[] bytes = new byte[length];
+        fixed (byte* ptr = bytes)
+        {
+            int written = read((IntPtr)ptr, bytes.Length);
+            if (written < 0)
+                throw new InvalidOperationException("Native application path query failed.");
+            if (written != bytes.Length)
+                throw new InvalidOperationException("Native application path buffer contract was violated.");
+            return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
+        }
+    }
+}
+
+internal static partial class NativeMethods
+{
+#if !ACACIA_BROWSER
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_native_library_directory")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_application_native_library_directory_native(IntPtr out_buf, int out_capacity);
+
+    internal static int acacia_application_native_library_directory(IntPtr out_buf, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_native_library_directory_native(out_buf, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_native_library_directory_native(out_buf, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_native_library_directory", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_native_resource_directory")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_application_native_resource_directory_native(IntPtr out_buf, int out_capacity);
+
+    internal static int acacia_application_native_resource_directory(IntPtr out_buf, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_native_resource_directory_native(out_buf, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_native_resource_directory_native(out_buf, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_native_resource_directory", __ffiStart);
+        }
+    }
+#endif
 }
