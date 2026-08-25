@@ -58,8 +58,17 @@ pub(crate) struct ImportPipeline {
     asset_dir: PathBuf,
     target: ImportTarget,
     action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    registry_validation_mode: RegistryValidationMode,
+    skipped_unbound_asset_paths: Vec<String>,
     write: Option<ProjectImportWrite>,
     snapshot: Option<ProjectImportStore>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RegistryValidationMode {
+    #[default]
+    Strict,
+    TolerateUnbound,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -108,10 +117,25 @@ impl ImportOutcome {
 }
 
 impl ImportPipeline {
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(crate) fn with_importer_registry(
         project_root: impl Into<PathBuf>,
         importer_registry: ImporterRegistry,
         action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    ) -> Self {
+        Self::with_importer_registry_and_validation_mode(
+            project_root,
+            importer_registry,
+            action_cache,
+            RegistryValidationMode::Strict,
+        )
+    }
+
+    pub(crate) fn with_importer_registry_and_validation_mode(
+        project_root: impl Into<PathBuf>,
+        importer_registry: ImporterRegistry,
+        action_cache: Option<Arc<dyn ActionCacheTransport>>,
+        registry_validation_mode: RegistryValidationMode,
     ) -> Self {
         let project_root = project_root.into();
         let target = importer_registry.target().clone();
@@ -123,6 +147,8 @@ impl ImportPipeline {
             project_root,
             target,
             action_cache,
+            registry_validation_mode,
+            skipped_unbound_asset_paths: Vec::new(),
             write: None,
             snapshot: None,
         }
@@ -153,6 +179,22 @@ impl ImportPipeline {
         self.write
             .as_ref()
             .and_then(ProjectImportWrite::base_generation_sha256)
+    }
+
+    pub(crate) fn skipped_unbound_asset_paths(&self) -> &[String] {
+        &self.skipped_unbound_asset_paths
+    }
+
+    fn validate_registry_for_mode(&mut self) -> Result<(), AssetRegistryError> {
+        self.skipped_unbound_asset_paths.clear();
+        if self.registry_validation_mode == RegistryValidationMode::TolerateUnbound {
+            self.skipped_unbound_asset_paths = self
+                .importer_registry
+                .catalog()
+                .validate_registry_tolerating_unbound(&self.registry)?;
+            return Ok(());
+        }
+        self.importer_registry.validate_registry(&self.registry)
     }
 
     fn ensure_write(&mut self) -> Result<(), AssetRegistryError> {
@@ -192,7 +234,7 @@ impl ImportPipeline {
             .manifest(&self.target)
             .cloned()
             .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
-        self.importer_registry.validate_registry(&self.registry)?;
+        self.validate_registry_for_mode()?;
         self.snapshot = None;
         self.write = Some(write);
         Ok(())

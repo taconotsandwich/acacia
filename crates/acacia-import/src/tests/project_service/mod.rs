@@ -12,7 +12,7 @@ use crate::test_support::fixture_worker_path;
 use crate::worker::WorkerPoolConfig;
 use crate::{
     ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
-    ImportBatchProgress, ImportOptions,
+    ImportBatchProgress, ImportOptions, RegistryValidationMode,
 };
 
 #[test]
@@ -78,6 +78,72 @@ fn concurrent_service_clones_publish_complete_persistent_generations() {
         .expect("writer lease released after imports");
     assert!(transaction.output_path(first_id).unwrap().is_some());
     assert!(transaction.output_path(second_id).unwrap().is_some());
+}
+
+#[test]
+fn pipeline_validation_mode_controls_unbound_importer_bindings() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project
+        .path()
+        .canonicalize()
+        .expect("canonical project root");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create asset directory");
+    std::fs::write(asset_dir.join("hero.png"), b"disabled importer source")
+        .expect("write disabled importer source");
+    let mut write = ProjectImportStore::begin_write(&project_root).expect("begin import store");
+    *write.registry_mut() = AssetRegistry::from_toml(
+        r#"schema = 2
+
+[[assets]]
+id = "11111111-2222-4333-8444-555555555555"
+path = "assets/hero.png"
+key = "project://assets/hero.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+"#,
+    )
+    .expect("parse disabled importer registry");
+    write.commit().expect("commit disabled importer binding");
+
+    let target = ImportTarget::default();
+    let initialization = WorkerInitialization::new(
+        "acacia-test-engine",
+        target,
+        vec!["acacia-core".to_string()],
+        Vec::new(),
+    )
+    .expect("fixture initialization");
+    let strict = ProjectImportService::fixture(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        WorkerPoolConfig::default(),
+    )
+    .expect("start strict import service");
+    assert_eq!(
+        strict.import_all().unwrap_err().kind(),
+        ImportFailureKind::StoreRejected
+    );
+    drop(strict);
+
+    let tolerant = ProjectImportService::fixture_with_registry_validation_mode(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        WorkerPoolConfig::default(),
+        RegistryValidationMode::TolerateUnbound,
+    )
+    .expect("start tolerant import service");
+    assert!(tolerant.import_all().unwrap().is_empty());
+    assert_eq!(
+        tolerant.skipped_unbound_asset_paths().unwrap(),
+        ["assets/hero.png"]
+    );
 }
 
 #[test]

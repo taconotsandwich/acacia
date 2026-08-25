@@ -9,16 +9,12 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use crate::action_cache::ActionCacheTransport;
 use crate::pipeline::failure::project_failure;
 use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
-    ImportOutcome, ImportPipeline, PublishedImportGraph,
+    ImportOutcome, ImportPipeline, PublishedImportGraph, RegistryValidationMode,
 };
-#[cfg(feature = "import-worker-fixtures")]
-use crate::project_catalog::project_importer_registry_with_worker;
-use crate::project_catalog::{project_importer_registry, HostPluginRole};
-use crate::registry::ImporterRegistry;
+use crate::project_catalog::HostPluginRole;
 #[cfg(feature = "import-worker-fixtures")]
 use crate::worker::WorkerPoolConfig;
 
@@ -28,7 +24,8 @@ use acacia_import_protocol::WorkerInitialization;
 mod progress;
 use progress::ProjectImportBatch;
 mod action_cache;
-use action_cache::resolve_project_action_cache;
+mod factory;
+use factory::{canonical_project_root, ImporterRegistryFactory};
 mod transaction;
 pub use transaction::ProjectImportTransaction;
 
@@ -53,6 +50,7 @@ struct ProjectImportServiceInner {
     asset_dir: PathBuf,
     target: ImportTarget,
     role: HostPluginRole,
+    registry_validation_mode: RegistryValidationMode,
     factory: ImporterRegistryFactory,
     reload: Mutex<()>,
     pipeline: Mutex<Option<ImportPipeline>>,
@@ -64,30 +62,32 @@ enum CatalogState {
     Unavailable(ImportFailure),
 }
 
-#[derive(Clone)]
-enum ImporterRegistryFactory {
-    Project,
-    #[cfg(feature = "import-worker-fixtures")]
-    ProjectWithWorker(PathBuf),
-    #[cfg(feature = "import-worker-fixtures")]
-    Fixture {
-        executable: PathBuf,
-        initialization: WorkerInitialization,
-        config: WorkerPoolConfig,
-    },
-}
-
 impl ProjectImportService {
     pub fn open(
         project_root: impl AsRef<Path>,
         role: HostPluginRole,
         target: &ImportTarget,
     ) -> Result<Self, ImportFailure> {
+        Self::open_with_registry_validation_mode(
+            project_root,
+            role,
+            target,
+            RegistryValidationMode::Strict,
+        )
+    }
+
+    pub fn open_with_registry_validation_mode(
+        project_root: impl AsRef<Path>,
+        role: HostPluginRole,
+        target: &ImportTarget,
+        registry_validation_mode: RegistryValidationMode,
+    ) -> Result<Self, ImportFailure> {
         Self::build(
             project_root.as_ref(),
             role,
             target.clone(),
             ImporterRegistryFactory::Project,
+            registry_validation_mode,
         )
     }
 
@@ -98,11 +98,29 @@ impl ProjectImportService {
         target: &ImportTarget,
         executable: &Path,
     ) -> Result<Self, ImportFailure> {
+        Self::open_with_worker_and_registry_validation_mode(
+            project_root,
+            role,
+            target,
+            executable,
+            RegistryValidationMode::Strict,
+        )
+    }
+
+    #[cfg(feature = "import-worker-fixtures")]
+    pub fn open_with_worker_and_registry_validation_mode(
+        project_root: impl AsRef<Path>,
+        role: HostPluginRole,
+        target: &ImportTarget,
+        executable: &Path,
+        registry_validation_mode: RegistryValidationMode,
+    ) -> Result<Self, ImportFailure> {
         Self::build(
             project_root.as_ref(),
             role,
             target.clone(),
             ImporterRegistryFactory::ProjectWithWorker(executable.to_path_buf()),
+            registry_validation_mode,
         )
     }
 
@@ -112,6 +130,23 @@ impl ProjectImportService {
         executable: &Path,
         initialization: &WorkerInitialization,
         config: WorkerPoolConfig,
+    ) -> Result<Self, ImportFailure> {
+        Self::fixture_with_registry_validation_mode(
+            project_root,
+            executable,
+            initialization,
+            config,
+            RegistryValidationMode::Strict,
+        )
+    }
+
+    #[cfg(feature = "import-worker-fixtures")]
+    pub(crate) fn fixture_with_registry_validation_mode(
+        project_root: impl AsRef<Path>,
+        executable: &Path,
+        initialization: &WorkerInitialization,
+        config: WorkerPoolConfig,
+        registry_validation_mode: RegistryValidationMode,
     ) -> Result<Self, ImportFailure> {
         let role = if initialization.target().role() == acacia_asset::ImportRole::Server {
             HostPluginRole::Server
@@ -127,6 +162,7 @@ impl ProjectImportService {
                 initialization: initialization.clone(),
                 config,
             },
+            registry_validation_mode,
         )
     }
 
@@ -135,19 +171,25 @@ impl ProjectImportService {
         role: HostPluginRole,
         target: ImportTarget,
         factory: ImporterRegistryFactory,
+        registry_validation_mode: RegistryValidationMode,
     ) -> Result<Self, ImportFailure> {
         let project_root = canonical_project_root(project_root, &target)?;
         let action_cache = factory.action_cache(&project_root, &target)?;
         let registry = factory.create(&project_root, role, &target)?;
         let catalog = registry.catalog().clone();
-        let pipeline =
-            ImportPipeline::with_importer_registry(&project_root, registry, action_cache);
+        let pipeline = ImportPipeline::with_importer_registry_and_validation_mode(
+            &project_root,
+            registry,
+            action_cache,
+            registry_validation_mode,
+        );
         Ok(Self {
             inner: Arc::new(ProjectImportServiceInner {
                 asset_dir: project_root.join("assets"),
                 project_root,
                 target,
                 role,
+                registry_validation_mode,
                 factory,
                 reload: Mutex::new(()),
                 pipeline: Mutex::new(Some(pipeline)),
@@ -170,6 +212,14 @@ impl ProjectImportService {
 
     pub fn role(&self) -> HostPluginRole {
         self.inner.role
+    }
+
+    pub fn skipped_unbound_asset_paths(&self) -> Result<Vec<String>, ImportFailure> {
+        let pipeline = self.lock_pipeline()?;
+        let Some(pipeline) = pipeline.as_ref() else {
+            return Err(self.unavailable_failure());
+        };
+        Ok(pipeline.skipped_unbound_asset_paths().to_vec())
     }
 
     pub fn catalog_snapshot(&self) -> Result<ImporterCatalog, ImportFailure> {
@@ -383,7 +433,14 @@ impl ProjectImportService {
                 return Err(failure);
             }
         };
-        if let Err(error) = registry.validate_registry(store.registry()) {
+        let validation = match self.inner.registry_validation_mode {
+            RegistryValidationMode::Strict => registry.validate_registry(store.registry()),
+            RegistryValidationMode::TolerateUnbound => registry
+                .catalog()
+                .validate_registry_tolerating_unbound(store.registry())
+                .map(|_| ()),
+        };
+        if let Err(error) = validation {
             let failure = self.catalog_failure(ImportFailureKind::StoreRejected, error);
             drop(store);
             self.make_unavailable(failure.clone());
@@ -391,10 +448,11 @@ impl ProjectImportService {
         }
         drop(store);
         let catalog = registry.catalog().clone();
-        let pipeline = ImportPipeline::with_importer_registry(
+        let pipeline = ImportPipeline::with_importer_registry_and_validation_mode(
             &self.inner.project_root,
             registry,
             action_cache,
+            self.inner.registry_validation_mode,
         );
         let mut coordinator = self.recover_pipeline_for_reload();
         let mut state = self.recover_catalog_for_reload();
@@ -550,67 +608,6 @@ impl ProjectGenerationActivation<'_> {
             .cloned()
             .expect("an activated project import store has an exact generation"))
     }
-}
-
-impl ImporterRegistryFactory {
-    fn action_cache(
-        &self,
-        project_root: &Path,
-        target: &ImportTarget,
-    ) -> Result<Option<Arc<dyn ActionCacheTransport>>, ImportFailure> {
-        match self {
-            Self::Project => resolve_project_action_cache(project_root, target),
-            #[cfg(feature = "import-worker-fixtures")]
-            Self::ProjectWithWorker(_) => resolve_project_action_cache(project_root, target),
-            #[cfg(feature = "import-worker-fixtures")]
-            Self::Fixture { .. } => Ok(None),
-        }
-    }
-
-    fn create(
-        &self,
-        project_root: &Path,
-        role: HostPluginRole,
-        target: &ImportTarget,
-    ) -> Result<ImporterRegistry, ImportFailure> {
-        match self {
-            Self::Project => project_importer_registry(project_root, role, target),
-            #[cfg(feature = "import-worker-fixtures")]
-            Self::ProjectWithWorker(executable) => {
-                project_importer_registry_with_worker(project_root, role, target, executable)
-            }
-            #[cfg(feature = "import-worker-fixtures")]
-            Self::Fixture {
-                executable,
-                initialization,
-                config,
-            } => ImporterRegistry::start_worker_with_config(executable, initialization, *config)
-                .map_err(|error| {
-                    project_failure(
-                        project_root,
-                        target,
-                        ImportFailurePhase::Preparation,
-                        ImportFailureKind::ImporterUnavailable,
-                        error,
-                    )
-                }),
-        }
-    }
-}
-
-fn canonical_project_root(
-    project_root: &Path,
-    target: &ImportTarget,
-) -> Result<PathBuf, ImportFailure> {
-    project_root.canonicalize().map_err(|error| {
-        project_failure(
-            project_root,
-            target,
-            ImportFailurePhase::Preparation,
-            ImportFailureKind::Io,
-            error,
-        )
-    })
 }
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]

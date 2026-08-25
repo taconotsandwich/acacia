@@ -24,17 +24,15 @@ impl ImportPipeline {
     /// Commit registry, this target manifest, and artifacts as one generation.
     pub(crate) fn save_state(&mut self) -> Result<Sha256Digest, ImportFailure> {
         self.load_state()?;
-        self.importer_registry
-            .validate_registry(&self.registry)
-            .map_err(|error| {
-                project_failure(
-                    &self.project_root,
-                    &self.target,
-                    ImportFailurePhase::Publication,
-                    ImportFailureKind::StoreRejected,
-                    error,
-                )
-            })?;
+        self.validate_registry_for_mode().map_err(|error| {
+            project_failure(
+                &self.project_root,
+                &self.target,
+                ImportFailurePhase::Publication,
+                ImportFailureKind::StoreRejected,
+                error,
+            )
+        })?;
         let mut write = self
             .write
             .take()

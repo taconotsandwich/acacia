@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
-use acacia_import::{HostPluginRole, ProjectImportService};
+use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 use acacia_scripting_core::{
@@ -49,7 +49,12 @@ pub(super) fn project_import_service_for_build(
         HostPluginRole::Client
     };
     let target = ctx.import_target()?;
-    Ok(ProjectImportService::open(&ctx.project_dir, role, &target)?)
+    Ok(ProjectImportService::open_with_registry_validation_mode(
+        &ctx.project_dir,
+        role,
+        &target,
+        registry_validation_mode(ctx),
+    )?)
 }
 
 pub(super) fn step_import(
@@ -61,10 +66,23 @@ pub(super) fn step_import(
     if !ctx.asset_dir.exists() {
         import_service.begin()?.commit()?;
         eprintln!("  no assets/ directory, committed an empty target manifest");
-        return Ok(());
+    } else {
+        let imported = import_service.import_all()?;
+        eprintln!("  imported {} assets", imported.len());
     }
-    let imported = import_service.import_all()?;
-    eprintln!("  imported {} assets", imported.len());
+    let skipped = import_service.skipped_unbound_asset_paths()?;
+    if !skipped.is_empty() {
+        eprintln!(
+            "  skipped {} assets bound to importers from disabled packages (no_std hosts stage no loose assets)",
+            skipped.len()
+        );
+        for path in skipped.iter().take(3) {
+            eprintln!("    {path}");
+        }
+        if skipped.len() > 3 {
+            eprintln!("    ...");
+        }
+    }
     Ok(())
 }
 
@@ -96,7 +114,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
     let mut project_registry = ProjectImportStore::open(&ctx.project_dir)?
         .registry()
         .clone();
-    importer_catalog.validate_registry(&project_registry)?;
+    validate_registry_for_build(ctx, importer_catalog, &project_registry)?;
 
     let mut total_merged = 0;
 
@@ -165,7 +183,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
 
     // Write the merged registry to the staging area for downstream steps.
     if total_merged > 0 {
-        importer_catalog.validate_registry(&project_registry)?;
+        validate_registry_for_build(ctx, importer_catalog, &project_registry)?;
         let staging_dir = ctx.build_dir.join("data");
         std::fs::create_dir_all(&staging_dir)?;
         let merged_toml = project_registry
@@ -205,7 +223,11 @@ pub(super) fn step_pack_nodes_with_catalog(
     }
     let authoring = super::authoring_registry::authoring_components();
     let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?)?;
-    importer_catalog.validate_registry(resolver.source_resolver.store().registry())?;
+    validate_registry_for_build(
+        ctx,
+        importer_catalog,
+        resolver.source_resolver.store().registry(),
+    )?;
     // The catalog step builds its entries from this same registry, so an id it
     // does not hold is an id no player will ever be able to load.
     let registered_assets: HashSet<acacia_core::AssetId> = resolver
@@ -465,12 +487,35 @@ pub(super) fn project_import_service_for_build_with_worker(
         HostPluginRole::Client
     };
     let target = ctx.import_target()?;
-    Ok(ProjectImportService::open_with_worker(
-        &ctx.project_dir,
-        role,
-        &target,
-        executable,
-    )?)
+    Ok(
+        ProjectImportService::open_with_worker_and_registry_validation_mode(
+            &ctx.project_dir,
+            role,
+            &target,
+            executable,
+            registry_validation_mode(ctx),
+        )?,
+    )
+}
+
+fn registry_validation_mode(ctx: &BuildContext) -> RegistryValidationMode {
+    if ctx.host_kind().is_no_std() {
+        RegistryValidationMode::TolerateUnbound
+    } else {
+        RegistryValidationMode::Strict
+    }
+}
+
+pub(super) fn validate_registry_for_build(
+    ctx: &BuildContext,
+    importer_catalog: &acacia_asset::ImporterCatalog,
+    registry: &acacia_asset::AssetRegistry,
+) -> Result<Vec<String>, CliError> {
+    if ctx.host_kind().is_no_std() {
+        return Ok(importer_catalog.validate_registry_tolerating_unbound(registry)?);
+    }
+    importer_catalog.validate_registry(registry)?;
+    Ok(Vec::new())
 }
 
 impl NodeInstanceResolver for ProjectRegistryResolver {

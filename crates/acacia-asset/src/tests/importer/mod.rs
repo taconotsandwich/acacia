@@ -7,8 +7,8 @@ use acacia_core::AssetId;
 use super::*;
 use crate::{
     hash_bytes, AssetKey, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest,
-    ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterImplementation,
-    ImporterSettings,
+    ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterBinding,
+    ImporterImplementation, ImporterSettingField, ImporterSettingType, ImporterSettings,
 };
 
 struct CopyImporter;
@@ -271,4 +271,104 @@ fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
             contender_id,
         }) if extension == "bin" && owner_id == "first" && contender_id == "second"
     ));
+}
+
+fn registry_with_importer_binding(
+    path: &str,
+    importer_id: &str,
+    settings: ImporterSettings,
+) -> AssetRegistry {
+    let mut registry = AssetRegistry::new();
+    registry
+        .register_imported_source(
+            path,
+            "acacia.image.texture",
+            ImporterBinding::new(importer_id, settings).unwrap(),
+        )
+        .unwrap();
+    registry
+}
+
+#[test]
+fn tolerant_registry_validation_reports_unbound_importer_paths() {
+    let catalog = ImporterCatalog::empty();
+    let registry =
+        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+
+    assert_eq!(
+        catalog
+            .validate_registry_tolerating_unbound(&registry)
+            .unwrap(),
+        ["assets/hero.png"]
+    );
+}
+
+#[test]
+fn strict_registry_validation_still_rejects_unbound_importer() {
+    let catalog = ImporterCatalog::empty();
+    let registry =
+        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+
+    let error = catalog
+        .validate_registry(&registry)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("binds importer 'image', but its source is not importable"));
+}
+
+#[test]
+fn tolerant_registry_validation_rejects_importer_ownership_mismatch() {
+    let catalog = ImporterCatalog::new(vec![catalog_entry(
+        "other-image",
+        "1",
+        "other-package",
+        &["png"],
+    )])
+    .unwrap();
+    let registry =
+        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+
+    let error = catalog
+        .validate_registry_tolerating_unbound(&registry)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("extension ownership belongs to 'other-image'"));
+}
+
+#[test]
+fn tolerant_registry_validation_rejects_invalid_importer_settings() {
+    let schema = ImporterSettingsSchema::new([(
+        "srgb",
+        ImporterSettingField::new(
+            ImporterSettingType::Boolean,
+            acacia_binary::Value::Boolean(true),
+        )
+        .unwrap(),
+    )])
+    .unwrap();
+    let catalog = ImporterCatalog::new(vec![ImporterCatalogEntry::new(
+        ImporterDeclaration::new(
+            ImporterMetadata::new(
+                "image",
+                "1",
+                "acacia-rendering",
+                ["png"],
+                ImportStage::Source,
+            ),
+            schema,
+        )
+        .unwrap(),
+        ImporterImplementation::BuiltIn,
+        "test-engine",
+    )
+    .unwrap()])
+    .unwrap();
+    let registry =
+        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+
+    let error = catalog
+        .validate_registry_tolerating_unbound(&registry)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("invalid settings for importer 'image'"));
 }

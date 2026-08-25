@@ -269,7 +269,40 @@ impl ImporterCatalog {
             .try_for_each(|entry| self.validate_registry_entry(entry))
     }
 
+    pub fn validate_registry_tolerating_unbound(
+        &self,
+        registry: &AssetRegistry,
+    ) -> Result<Vec<String>, AssetRegistryError> {
+        let mut skipped = Vec::new();
+        for entry in registry.all_entries() {
+            if self.classify_registry_entry(entry)? == RegistryEntryValidation::UnboundImporter {
+                skipped.push(entry.path.clone());
+            }
+        }
+        Ok(skipped)
+    }
+
     pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
+        match self.classify_registry_entry(entry)? {
+            RegistryEntryValidation::Valid => Ok(()),
+            RegistryEntryValidation::UnboundImporter => {
+                let binding = entry
+                    .importer
+                    .as_ref()
+                    .expect("unbound importer classification requires a binding");
+                Err(AssetRegistryError::Import(format!(
+                    "asset '{}' binds importer '{}', but its source is not importable",
+                    entry.path,
+                    binding.importer_id()
+                )))
+            }
+        }
+    }
+
+    fn classify_registry_entry(
+        &self,
+        entry: &RegistryEntry,
+    ) -> Result<RegistryEntryValidation, AssetRegistryError> {
         if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
             if entry.importer.is_some() {
                 return Err(AssetRegistryError::Import(format!(
@@ -277,7 +310,7 @@ impl ImporterCatalog {
                     entry.path
                 )));
             }
-            return Ok(());
+            return Ok(RegistryEntryValidation::Valid);
         }
 
         let owner = self.entry_for_source(Path::new(&entry.path));
@@ -301,19 +334,16 @@ impl ImporterCatalog {
                             entry.path,
                             binding.importer_id()
                         ))
-                    })
+                    })?;
+                Ok(RegistryEntryValidation::Valid)
             }
-            (Some(binding), None) => Err(AssetRegistryError::Import(format!(
-                "asset '{}' binds importer '{}', but its source is not importable",
-                entry.path,
-                binding.importer_id()
-            ))),
+            (Some(_), None) => Ok(RegistryEntryValidation::UnboundImporter),
             (None, Some(owner)) => Err(AssetRegistryError::Import(format!(
                 "importable source '{}' is missing its '{}' importer binding",
                 entry.path,
                 owner.metadata().id
             ))),
-            (None, None) => Ok(()),
+            (None, None) => Ok(RegistryEntryValidation::Valid),
         }
     }
 
@@ -400,6 +430,12 @@ impl ImporterCatalog {
             .iter()
             .find(|entry| entry.metadata().extensions.contains(&extension))
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum RegistryEntryValidation {
+    Valid,
+    UnboundImporter,
 }
 
 impl TryFrom<ImporterCatalogFields> for ImporterCatalog {

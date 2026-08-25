@@ -1,5 +1,5 @@
 schema = 1
-registry_sha256 = "37cb67bd5c1b5cc9f5b628022665d0eb2318eec3218784667720dd8cc0622d48"
+registry_sha256 = "ba5f562cb5619bd010092bf4b1a0552129ec72215b44dbd80f74391a4048f641"
 
 [[manifests]]
 target_key = "p3_web-a6_wasm32-rclient-foriginal-m4096"

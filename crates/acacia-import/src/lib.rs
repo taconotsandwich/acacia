@@ -112,7 +112,7 @@ pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion,
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
-    ImportOutcome,
+    ImportOutcome, RegistryValidationMode,
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
