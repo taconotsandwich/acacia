@@ -15,12 +15,21 @@ fn copy_dir_all(src: &Path, dst: &Path) {
     }
 }
 
-fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
+// Opening a project imports whatever its store is missing, so a test that
+// pointed at `samples/` directly would write generations into the checked-in
+// sample and leave the working tree dirty.
+pub(crate) fn sample_project_copy(sample: &str) -> (tempfile::TempDir, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
-    let project = temp.path().join("3d-minimal");
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal");
+    let project = temp.path().join(sample);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../samples")
+        .join(sample);
     copy_dir_all(&fixture, &project);
     (temp, project)
+}
+
+fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
+    sample_project_copy("3d-minimal")
 }
 
 fn enable_new_subsystem_packages(project: &Path) {
