@@ -160,12 +160,7 @@ pub(crate) fn validate_target_camera(
         set_last_error("target camera entity is not alive");
         return Err(StatusCode::InvalidArgument);
     }
-    let is_camera_target = acacia_render::is_camera_target(world, target_camera)
-        || world
-            .get_resource::<acacia_render::CameraViewportProviders>()
-            .is_some_and(|providers| providers.is_target_camera(world, target_camera));
-
-    if !is_camera_target {
+    if !acacia_render::is_camera_target(world, target_camera) {
         set_last_error("target camera entity is not registered as a render camera target");
         return Err(StatusCode::InvalidArgument);
     }

@@ -100,6 +100,11 @@ fn canvas_get_null_ptr() {
 fn canvas_add_get_set_round_trips_target_camera() {
     let mut world = setup();
     world.register_component::<acacia_render3d::Camera3D>("Camera3D");
+    // A canvas target camera is only valid once a render backend has registered
+    // its target validator, the way `acacia_render3d`'s plugin does at startup.
+    let mut camera_providers = acacia_render::CameraViewportProviders::new();
+    camera_providers.register_target_validator(acacia_render3d::is_camera3d_target);
+    world.insert_resource(camera_providers);
     set_world_ptr(&mut world as *mut World);
 
     let canvas_entity = world.spawn();
