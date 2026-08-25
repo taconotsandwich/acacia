@@ -92,6 +92,8 @@ fn manifest() -> &'static ScriptManifest {
     }
 }
 
+// Pointer validity is the C header contract; null and zero-length inputs are rejected before dereference, and Rust callers pass null or valid slices.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn acacia_host_init(
     content_ptr: *const u8,
