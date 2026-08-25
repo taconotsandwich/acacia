@@ -133,7 +133,7 @@ fn importer_modes_participate_in_import_identity() {
             .unwrap()
             .metadata()
             .algorithm_version,
-        "typed-payload-static",
+        acacia_fbx::FBX_IMPORTER_STATIC_ALGORITHM,
         "FBX must expose its active typed-payload asset shape"
     );
     assert_eq!(
@@ -141,7 +141,7 @@ fn importer_modes_participate_in_import_identity() {
             .unwrap()
             .metadata()
             .algorithm_version,
-        "typed-payload-static",
+        acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM,
         "glTF must expose its active typed-payload asset shape"
     );
     assert_eq!(
@@ -149,7 +149,7 @@ fn importer_modes_participate_in_import_identity() {
             .unwrap()
             .metadata()
             .algorithm_version,
-        "typed-payload",
+        acacia_obj::OBJ_IMPORTER_ALGORITHM,
         "OBJ must expose its typed-payload asset shape"
     );
 
@@ -174,7 +174,7 @@ fn importer_modes_participate_in_import_identity() {
         .metadata()
         .algorithm_version
         .clone();
-    assert_eq!(animated_mode, "typed-payload-acaciadata-animation");
+    assert_eq!(animated_mode, acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM);
     assert_ne!(
         static_mode, animated_mode,
         "importer modes must have distinct action provenance"

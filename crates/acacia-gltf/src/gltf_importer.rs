@@ -24,8 +24,14 @@ use acacia_model_import::{
 };
 
 /// Typed-payload algorithms distinguish the asset shape emitted with animation.
-pub const GLTF_IMPORTER_STATIC_ALGORITHM: &str = "typed-payload-static";
-pub const GLTF_IMPORTER_ANIMATED_ALGORITHM: &str = "typed-payload-acaciadata-animation";
+pub const GLTF_IMPORTER_STATIC_ALGORITHM: &str = concat!(
+    "typed-payload-static-",
+    acacia_model_import::model_import_algorithm!()
+);
+pub const GLTF_IMPORTER_ANIMATED_ALGORITHM: &str = concat!(
+    "typed-payload-acaciadata-animation-",
+    acacia_model_import::model_import_algorithm!()
+);
 
 #[must_use]
 pub const fn model_import_capabilities(animation_enabled: bool) -> ModelImportCapabilities {

@@ -25,8 +25,14 @@ use acacia_model_import::{
 use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
 
 /// Typed-payload algorithms distinguish the asset shape emitted with animation.
-pub const FBX_IMPORTER_STATIC_ALGORITHM: &str = "typed-payload-static";
-pub const FBX_IMPORTER_ANIMATED_ALGORITHM: &str = "typed-payload-acaciadata-animation";
+pub const FBX_IMPORTER_STATIC_ALGORITHM: &str = concat!(
+    "typed-payload-static-",
+    acacia_model_import::model_import_algorithm!()
+);
+pub const FBX_IMPORTER_ANIMATED_ALGORITHM: &str = concat!(
+    "typed-payload-acaciadata-animation-",
+    acacia_model_import::model_import_algorithm!()
+);
 
 #[must_use]
 pub const fn model_import_capabilities(animation_enabled: bool) -> ModelImportCapabilities {
@@ -276,4 +282,25 @@ fn load_scene(bytes: &[u8], scale: f32) -> Result<ufbx::SceneRoot, AssetRegistry
     };
     ufbx::load_memory(bytes, opts)
         .map_err(|err| AssetRegistryError::Import(format!("FBX parse error: {err:?}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FBX_IMPORTER_ANIMATED_ALGORITHM, FBX_IMPORTER_STATIC_ALGORITHM};
+
+    #[test]
+    fn importer_algorithm_identity_tracks_shared_writer() {
+        assert_eq!(
+            [
+                FBX_IMPORTER_STATIC_ALGORITHM,
+                FBX_IMPORTER_ANIMATED_ALGORITHM,
+            ],
+            [
+                "typed-payload-static-emit1",
+                "typed-payload-acaciadata-animation-emit1",
+            ],
+            "changing the shared model-import writer REQUIRES bumping \
+             MODEL_IMPORT_ALGORITHM because the constant is the import cache's invalidation key"
+        );
+    }
 }

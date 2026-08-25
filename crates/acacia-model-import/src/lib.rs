@@ -114,6 +114,18 @@
 //! * Divergent per-slot `KHR_texture_transform`, extra UV sets beyond UV0, and
 //!   vertex colors are preserved where possible and otherwise diagnosed.
 
+// Bump this literal whenever the shared writer can produce different output
+// bytes. Leaf importer cache identities expand the same macro in `concat!`.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! model_import_algorithm {
+    () => {
+        "emit1"
+    };
+}
+
+pub const MODEL_IMPORT_ALGORITHM: &str = model_import_algorithm!();
+
 mod document;
 mod emit;
 mod frontend_helpers;

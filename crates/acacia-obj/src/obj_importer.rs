@@ -29,7 +29,10 @@ use acacia_model_import::{
 use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
 
 /// Typed-payload importer algorithm identity for OBJ.
-pub const OBJ_IMPORTER_ALGORITHM: &str = "typed-payload";
+pub const OBJ_IMPORTER_ALGORITHM: &str = concat!(
+    "typed-payload-",
+    acacia_model_import::model_import_algorithm!()
+);
 
 #[must_use]
 pub const fn model_import_capabilities() -> ModelImportCapabilities {

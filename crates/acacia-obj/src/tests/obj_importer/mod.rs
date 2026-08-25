@@ -1,5 +1,14 @@
 use super::*;
 
+#[test]
+fn importer_algorithm_identity_tracks_shared_writer() {
+    assert_eq!(
+        OBJ_IMPORTER_ALGORITHM, "typed-payload-emit1",
+        "changing the shared model-import writer REQUIRES bumping MODEL_IMPORT_ALGORITHM because \
+         the constant is the import cache's invalidation key"
+    );
+}
+
 fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
     let source = source.canonicalize().unwrap();
     let asset_root = asset_root.canonicalize().unwrap();
