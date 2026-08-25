@@ -5,7 +5,7 @@ mod tests {
     use super::*;
     use crate::file::NodeSettings;
 
-    fn make_test_tree() -> NodeFile {
+    pub(super) fn make_test_tree() -> NodeFile {
         let node_file_id = Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap();
         let root_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000001").unwrap();
         let child_id = Uuid::parse_str("cccccccc-0000-0000-0000-000000000002").unwrap();
@@ -166,6 +166,17 @@ mod tests {
         trailing.pop();
         trailing.pop();
         assert!(decode_reference_table(&trailing).is_err());
+
+        let mut truncated_type = 1u32.to_le_bytes().to_vec();
+        truncated_type.extend_from_slice(&7u64.to_le_bytes());
+        let error = decode_reference_table(&truncated_type).unwrap_err();
+        assert!(error.contains("byte 12: truncated reference RID 7 type ID"));
+
+        let mut truncated_dynamic = 1u32.to_le_bytes().to_vec();
+        append_raw_reference_entry(&mut truncated_dynamic, 7, 10, &[], &[("x", &[])]);
+        truncated_dynamic.truncate(28);
+        let error = decode_reference_table(&truncated_dynamic).unwrap_err();
+        assert!(error.contains("byte 28: truncated reference RID 7 dynamic field 0 name length"));
     }
 
     #[test]
@@ -580,7 +591,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_outer_or_embedded_format_version_rejected() {
+    fn unsupported_outer_or_node_file_format_version_rejected() {
         let mut data = write_binary(&make_test_tree()).unwrap();
         data[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
         let err = read_binary(&data).expect_err("unsupported pack must be rejected");

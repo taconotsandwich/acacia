@@ -1,4 +1,3 @@
-use acacia_binary::binary_value;
 use uuid::Uuid;
 
 use crate::error::NodeError;
@@ -28,21 +27,24 @@ const TRANSFORM_KIND_2D: u8 = 2;
 const TRANSFORM_KIND_NONE: u8 = 0;
 
 /// Fixed-size packed-file header (40 bytes).
-#[repr(C)]
+#[repr(C, align(8))]
 #[derive(Debug, Clone, Copy)]
 struct BinaryHeader {
     magic: [u8; 4],
     version: u32,
     node_count: u32,
     component_blob_count: u32,
-    string_table_offset: u64,
-    /// Offset to the serialized node header (binary_value-encoded).
-    node_header_offset: u64,
+    entry_count: u32,
+    node_header_entry: u32,
     /// Offset to the concatenated per-node serialized-reference blobs.
     reference_data_offset: u64,
+    /// Offset to the entry-offset table.
+    entry_table_offset: u64,
 }
 
 const HEADER_SIZE: usize = core::mem::size_of::<BinaryHeader>();
+const _: [(); 40] = [(); HEADER_SIZE];
+const _: [(); 8] = [(); core::mem::align_of::<BinaryHeader>()];
 
 /// Fixed-stride node record.
 #[repr(C)]
@@ -52,39 +54,27 @@ struct BinaryNodeRecord {
     uuid: [u8; 16],
     /// Parent UUID (16 bytes); all zeros if no parent.
     parent_uuid: [u8; 16],
-    /// Offset into the string table for the node name.
-    name_offset: u32,
-    /// Length of the node name in bytes.
-    name_len: u32,
+    /// Entry containing the node name.
+    name_entry: u32,
     /// Start index into the component blob array.
     component_start: u32,
     /// Number of component blobs for this node.
     component_count: u32,
     /// Sibling order.
     order: i32,
-    /// Offset into string table for the binary_value-encoded transform.
-    transform_offset: u32,
-    /// Length of the transform payload in bytes.
-    transform_len: u32,
-    /// Offset into the string table for the binary-value scripts table (0 if none).
-    scripts_offset: u32,
-    /// Length of the scripts payload in bytes.
-    scripts_len: u32,
-    /// Offset into string table for instance path (0 if none).
-    instance_offset: u32,
-    /// Length of instance path string.
-    instance_len: u32,
-    /// Offset into string table for binary_value-encoded overrides (0 if none).
-    overrides_offset: u32,
-    /// Length of the overrides payload in bytes.
-    overrides_len: u32,
-    /// Offset into string table for the authored `dimension` key (0 if absent).
-    dimension_offset: u32,
-    /// Length of the authored `dimension` key string. Zero is structurally
-    /// representable but rejected by node validation. The marker is stored
-    /// explicitly rather than derived from `transform_kind` so a transformless
-    /// dimensional node survives round-trip.
-    dimension_len: u32,
+    /// Entry containing the encoded transform, or [`u32::MAX`] if absent.
+    transform_entry: u32,
+    /// Entry containing the scripts table, or [`u32::MAX`] if absent.
+    scripts_entry: u32,
+    /// Entry containing the instance path, or [`u32::MAX`] if absent.
+    instance_entry: u32,
+    /// Entry containing encoded overrides, or [`u32::MAX`] if absent.
+    overrides_entry: u32,
+    /// Entry containing the authored dimension, or [`u32::MAX`] if absent.
+    /// The marker is stored explicitly rather than derived from
+    /// `transform_kind` so a transformless dimensional node survives
+    /// round-trip.
+    dimension_entry: u32,
     /// Offset into the reference-data section for this node's table.
     refs_offset: u32,
     /// Byte length of this node's encoded reference table; zero means absent.
@@ -97,19 +87,22 @@ struct BinaryNodeRecord {
 }
 
 const NODE_RECORD_SIZE: usize = core::mem::size_of::<BinaryNodeRecord>();
+const _: [(); 80] = [(); NODE_RECORD_SIZE];
 
-/// Component blob descriptor (variable-size payload follows the table).
+/// Component blob descriptor.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 struct BinaryComponentBlob {
-    /// Offset into string table for the component type name.
-    type_name_offset: u32,
-    /// Length of type name.
-    type_name_len: u32,
-    /// Offset into string table for the binary_value-encoded component data.
-    data_offset: u32,
-    /// Length of the component data.
-    data_len: u32,
+    /// Entry containing the component type name.
+    type_name_entry: u32,
+    /// Entry containing the encoded component data.
+    data_entry: u32,
 }
 
 const COMPONENT_BLOB_SIZE: usize = core::mem::size_of::<BinaryComponentBlob>();
+const _: [(); 8] = [(); COMPONENT_BLOB_SIZE];
+const ENTRY_SIZE: usize = core::mem::size_of::<u32>();
+const _: [(); 4] = [(); ENTRY_SIZE];
+const ABSENT_ENTRY: u32 = u32::MAX;
+const VALUE_REFERENCE_BIT: u32 = 1 << 31;
+const VALUE_REFERENCE_MASK: u32 = VALUE_REFERENCE_BIT - 1;
