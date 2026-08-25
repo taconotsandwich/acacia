@@ -248,9 +248,8 @@ fn headed_artifacts_build_editor_launcher_and_full_cli_together() {
 /// `CFBundleExecutable` (`Contents/MacOS/acacia`), never a generated bash
 /// wrapper: a script main executable cannot carry a hardened-runtime
 /// signature and the old wrapper's hardcoded `cd "{dev root}"` pinned the
-/// app to the build machine. The editor shell resolves as a sibling of the
-/// entry, which is what the launcher's `current_exe`-relative resolution
-/// relies on.
+/// app to the build machine. The editor shell is staged only as the nested
+/// editor helper app's executable, giving it a distinct macOS identity.
 #[cfg(unix)]
 #[test]
 fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
@@ -326,14 +325,17 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         "the removed `acacia-editor` dispatcher binary must not be staged"
     );
 
-    // The editor shell, the launcher alias, and the full CLI all resolve as
-    // siblings of the entry (exe-relative resolution).
+    // The launcher alias and full CLI remain siblings of the outer entry.
     assert_eq!(
         std::fs::read_link(macos_dir.join("acacia-launcher")).unwrap(),
         launcher_bin
     );
+    assert!(
+        !macos_dir.join("acacia-editor-shell").exists(),
+        "the editor shell must not remain a bare child of the launcher bundle"
+    );
     assert_eq!(
-        std::fs::read_link(macos_dir.join("acacia-editor-shell")).unwrap(),
+        std::fs::read_link(macos_editor_helper_executable_path(&app_dir)).unwrap(),
         editor_bin
     );
     assert_eq!(

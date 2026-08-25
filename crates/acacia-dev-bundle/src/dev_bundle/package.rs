@@ -8,7 +8,7 @@ use crate::target_platform::TargetPlatform;
 use super::{
     file_ops::{copy_dir_contents, remove_dir_if_exists, write_text_file},
     process::{require_tool_in_path, run_status},
-    stage::BUNDLE_SHORT_VERSION,
+    stage::{macos_editor_helper_app_path, BUNDLE_SHORT_VERSION},
 };
 
 /// How the macOS `.app` is signed and (optionally) notarized before it is
@@ -91,8 +91,8 @@ pub(super) fn package_macos_app(
     let signed_app = dmg_root.join(app_name);
     copy_dir_contents(app_dir, &signed_app)?;
 
-    // Sign inside-out: every nested Mach-O first, then the bundle itself, so the
-    // bundle seal covers already-valid nested code.
+    // Sign inside-out: every Mach-O first, then the nested editor helper, then
+    // the outer bundle, so each container seals already-valid nested code.
     let entitlements = package_root(root).join("engine.entitlements");
     write_text_file(&entitlements, ENGINE_ENTITLEMENTS)?;
     let mut machos = Vec::new();
@@ -102,6 +102,14 @@ pub(super) fn package_macos_app(
     for macho in &machos {
         codesign(root, options, Some(&entitlements), macho)?;
     }
+    let editor_helper_app = macos_editor_helper_app_path(&signed_app);
+    if !editor_helper_app.is_dir() {
+        return Err(format!(
+            "missing nested editor helper app: {}",
+            editor_helper_app.display()
+        ));
+    }
+    codesign(root, options, Some(&entitlements), &editor_helper_app)?;
     codesign(root, options, Some(&entitlements), &signed_app)?;
     run_status(
         root,

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::BundleArtifact;
 
@@ -7,6 +7,14 @@ use super::{
     dotnet::copy_dotnet_bundle,
     file_ops::{copy_dir_contents, remove_dir_if_exists, symlink_file_replace, write_text_file},
 };
+
+pub fn macos_editor_helper_app_path(app_dir: &Path) -> PathBuf {
+    app_dir.join("Contents/Library/Helpers/Acacia Editor.app")
+}
+
+pub fn macos_editor_helper_executable_path(app_dir: &Path) -> PathBuf {
+    macos_editor_helper_app_path(app_dir).join("Contents/MacOS/acacia-editor-shell")
+}
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(resources_dir)
@@ -76,26 +84,32 @@ pub(super) fn stage_macos_acacia_bundle(
     remove_dir_if_exists(app_dir)?;
     let macos_dir = app_dir.join("Contents/MacOS");
     let resources_dir = app_dir.join("Contents/Resources");
+    let editor_helper_app = macos_editor_helper_app_path(app_dir);
+    let editor_helper_macos_dir = editor_helper_app.join("Contents/MacOS");
     std::fs::create_dir_all(&macos_dir)
         .map_err(|err| format!("create {}: {err}", macos_dir.display()))?;
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    std::fs::create_dir_all(&editor_helper_macos_dir)
+        .map_err(|err| format!("create {}: {err}", editor_helper_macos_dir.display()))?;
     // The bundle's CFBundleExecutable (`acacia`) is the launcher binary itself,
     // not a generated shell wrapper: a script main executable can never carry a
     // hardened-runtime signature or be notarized. Staging the real Mach-O as the
     // entry also drops the wrapper's hardcoded `cd "{dev root}"`, which pinned
-    // the app to the machine that built it. Everything the launcher and the
-    // editor it spawns need (the sibling `acacia-editor-shell`, the managed
-    // `Contents/lib/dotnet`, `Contents/Resources/samples`, and the editor
-    // package manifest) resolves relative to `std::env::current_exe()`, which on
-    // an app-bundle run reports the in-`.app` entry path, so no working-directory
-    // is assumed. `acacia-launcher` stays as a sibling alias for parity with the
-    // Linux `bin/acacia-launcher` layout. `acacia-cli` is the bundled full CLI
-    // the editor's File>Build resolves; the launcher is the sole front door, so
-    // no `acacia-editor` dispatcher binary is staged.
+    // the app to the machine that built it. Everything the launcher needs
+    // resolves relative to `std::env::current_exe()`, which on an app-bundle run
+    // reports the in-`.app` entry path, so no working-directory is assumed. The
+    // editor shell is the main executable of its own nested helper app so macOS
+    // assigns it a distinct application identity and Dock tile. Launcher lookup
+    // and the editor's managed runtime, samples, and package manifest resolution
+    // recognise that helper prefix and resolve from the outer app's `Contents`.
+    // `acacia-launcher` stays as a sibling alias for parity with the Linux
+    // `bin/acacia-launcher` layout. `acacia-cli` is the bundled full CLI; the
+    // launcher is the sole front door, so no `acacia-editor` dispatcher binary
+    // is staged.
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
-    symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
+    symlink_file_replace(editor_bin, &macos_editor_helper_executable_path(app_dir))?;
     symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
     symlink_file_replace(
         import_worker_bin,
@@ -109,6 +123,11 @@ pub(super) fn stage_macos_acacia_bundle(
     )?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     stage_sample_templates(root, &resources_dir)?;
+    write_text_file(
+        &editor_helper_app.join("Contents/Info.plist"),
+        &editor_bundle_info_plist(),
+    )?;
+    write_text_file(&editor_helper_app.join("Contents/PkgInfo"), "APPL????\n")?;
     write_text_file(&app_dir.join("Contents/Info.plist"), &bundle_info_plist())?;
     write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")
 }
@@ -253,3 +272,45 @@ fn bundle_info_plist() -> String {
 "#
     )
 }
+
+fn editor_bundle_info_plist() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Acacia Editor</string>
+	<key>CFBundleExecutable</key>
+	<string>acacia-editor-shell</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.acacia.editor</string>
+	<key>CFBundleName</key>
+	<string>Acacia Editor</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>{BUNDLE_SHORT_VERSION}</string>
+	<key>CFBundleVersion</key>
+	<string>{BUNDLE_V1}</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Acacia Editor uses the camera for project content.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Acacia Editor opens and manages local project folders.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Acacia Editor opens and manages local project folders.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Acacia Editor opens and manages local project folders.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Acacia Editor opens and manages local project folders.</string>
+</dict>
+</plist>
+"#
+    )
+}
+
+#[cfg(test)]
+#[path = "../tests/dev_bundle/stage/mod.rs"]
+mod tests;

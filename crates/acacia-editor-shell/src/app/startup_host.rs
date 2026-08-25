@@ -6,6 +6,7 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_editor_manifest::{build_builtin_manifest, build_builtin_manifest_for_packages};
 use acacia_editor_runtime::NativeScriptManifestRefresh;
 
+use super::bundle_paths::bundled_macos_contents_dir_from_executable;
 use super::project_settings::project_settings_categories;
 
 pub(super) fn build_startup_editor(
@@ -187,14 +188,8 @@ fn resolve_default_project_path(
 fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
     let executable_dir = current_exe.parent()?;
 
-    if executable_dir.file_name() == Some(std::ffi::OsStr::new("MacOS")) {
-        let contents_dir = executable_dir.parent()?;
-        let app_dir = contents_dir.parent()?;
-        if contents_dir.file_name() == Some(std::ffi::OsStr::new("Contents"))
-            && app_dir.extension() == Some(std::ffi::OsStr::new("app"))
-        {
-            return Some(contents_dir.join("Resources/samples/3d-minimal"));
-        }
+    if let Some(contents_dir) = bundled_macos_contents_dir_from_executable(current_exe) {
+        return Some(contents_dir.join("Resources/samples/3d-minimal"));
     }
 
     if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {

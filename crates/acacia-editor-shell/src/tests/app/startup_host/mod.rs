@@ -39,6 +39,19 @@ fn packaged_default_resolves_from_macos_app_executable() {
 }
 
 #[test]
+fn packaged_default_resolves_from_outer_app_for_helper_executable() {
+    let workspace_default = Path::new("/workspace/samples/3d-minimal");
+    let executable = Path::new(
+        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
+    );
+
+    assert_eq!(
+        resolve_default_project_path(Some(executable), None, workspace_default, |_| true),
+        PathBuf::from("/Applications/Acacia.app/Contents/Resources/samples/3d-minimal")
+    );
+}
+
+#[test]
 fn packaged_default_resolves_from_linux_bin_executable() {
     let workspace_default = Path::new("/workspace/samples/3d-minimal");
     let executable = Path::new("/opt/acacia/bin/acacia-editor-shell");

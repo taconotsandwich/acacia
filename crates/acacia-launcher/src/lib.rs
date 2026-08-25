@@ -8,6 +8,7 @@ use acacia_engine_packages::{
     catalog, editor_package_manifest_candidates_from_executable, enabled_platform_build_targets,
     parse_editor_package_build_manifest_v1, resolve_engine_packages, EditorPackageBuildManifest,
     EditorPackageBuildManifestV1ParseError, EnginePackageDomain, EnginePackageKind,
+    EDITOR_BUILD_MANIFEST_FILE,
 };
 use acacia_paths::AcaciaPaths;
 use acacia_project::manifest::{ManifestError, ProjectManifest};

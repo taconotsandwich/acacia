@@ -2,6 +2,11 @@ use super::lifecycle::sanitize_filename;
 use super::project::mark_recent;
 use super::*;
 
+// Keep in sync with `macos_editor_helper_app_path` and
+// `macos_editor_helper_executable_path` in acacia-dev-bundle's staging code.
+pub(crate) const MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH: &str =
+    "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell";
+
 pub fn launch_plan(
     store: &LauncherStore,
     project_path: impl AsRef<Path>,
@@ -72,7 +77,19 @@ pub(crate) fn launch_plan_with_editor(
 pub fn load_editor_package_manifest_for_executable(
     executable: &Path,
 ) -> Result<Option<EditorPackageBuildManifest>, LauncherError> {
-    for path in editor_package_manifest_candidates_from_executable(executable) {
+    let mut candidates = Vec::new();
+    if let Some(contents_dir) = outer_macos_contents_dir_from_helper_executable(executable) {
+        candidates.push(
+            contents_dir
+                .join("Resources")
+                .join(EDITOR_BUILD_MANIFEST_FILE),
+        );
+    }
+    candidates.extend(editor_package_manifest_candidates_from_executable(
+        executable,
+    ));
+
+    for path in candidates {
         if path.exists() {
             let text = fs::read_to_string(&path).map_err(|source| {
                 LauncherError::EditorPackageManifestRead {
@@ -204,6 +221,12 @@ fn resolve_editor_executable_from_bundle_path(bundle_path: &Path) -> Option<Path
     if bundle_path.extension() != Some(std::ffi::OsStr::new("app")) {
         return None;
     }
+
+    let helper_editor = bundle_path.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
+    if helper_editor.is_file() {
+        return Some(helper_editor);
+    }
+
     let editor = bundle_path
         .join("Contents/MacOS")
         .join(editor_binary_name());
@@ -213,12 +236,17 @@ fn resolve_editor_executable_from_bundle_path(bundle_path: &Path) -> Option<Path
 pub(crate) fn resolve_editor_executable_from_launcher_path(
     launcher_exe: &Path,
 ) -> Result<PathBuf, LauncherError> {
-    // The launcher binary is the bundle entry (the `.app`'s CFBundleExecutable
-    // on macOS, `bin/acacia-launcher` on Linux), so the editor shell it spawns
-    // is always its immediate sibling. There is no separate `acacia-editor`
-    // dispatcher to fall back to, and the old sibling-`.app` fallback resolved
-    // to the launcher itself -- spawning it would open a second launcher.
     let mut checked = Vec::new();
+
+    if let Some(contents_dir) = macos_contents_dir_from_executable(launcher_exe) {
+        if let Some(app_dir) = contents_dir.parent() {
+            let editor = app_dir.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
+            checked.push(editor.clone());
+            if editor.is_file() {
+                return Ok(editor);
+            }
+        }
+    }
 
     if let Some(parent) = launcher_exe.parent() {
         let editor = parent.join(editor_binary_name());
@@ -240,23 +268,49 @@ fn editor_binary_name() -> &'static str {
     "acacia-editor-shell"
 }
 
+fn macos_contents_dir_from_executable(executable: &Path) -> Option<&Path> {
+    let executable_dir = executable.parent()?;
+    if executable_dir.file_name() != Some(std::ffi::OsStr::new("MacOS")) {
+        return None;
+    }
+
+    let contents_dir = executable_dir.parent()?;
+    let app_dir = contents_dir.parent()?;
+    (contents_dir.file_name() == Some(std::ffi::OsStr::new("Contents"))
+        && app_dir.extension() == Some(std::ffi::OsStr::new("app")))
+    .then_some(contents_dir)
+}
+
+fn outer_macos_contents_dir_from_helper_executable(executable: &Path) -> Option<&Path> {
+    let helper_contents_dir = macos_contents_dir_from_executable(executable)?;
+    let helper_app_dir = helper_contents_dir.parent()?;
+    let helpers_dir = helper_app_dir.parent()?;
+    let library_dir = helpers_dir.parent()?;
+    let outer_contents_dir = library_dir.parent()?;
+    let outer_app_dir = outer_contents_dir.parent()?;
+
+    (helpers_dir.file_name() == Some(std::ffi::OsStr::new("Helpers"))
+        && library_dir.file_name() == Some(std::ffi::OsStr::new("Library"))
+        && outer_contents_dir.file_name() == Some(std::ffi::OsStr::new("Contents"))
+        && outer_app_dir.extension() == Some(std::ffi::OsStr::new("app")))
+    .then_some(outer_contents_dir)
+}
+
+fn bundled_macos_contents_dir_from_executable(executable: &Path) -> Option<&Path> {
+    outer_macos_contents_dir_from_helper_executable(executable)
+        .or_else(|| macos_contents_dir_from_executable(executable))
+}
+
 pub(crate) fn bundled_editor_dotnet_dir(editor_executable: &Path) -> Option<PathBuf> {
     let executable_dir = editor_executable.parent()?;
-    let candidate = if executable_dir.file_name() == Some(std::ffi::OsStr::new("MacOS")) {
-        let contents_dir = executable_dir.parent()?;
-        if contents_dir.file_name() != Some(std::ffi::OsStr::new("Contents"))
-            || contents_dir.parent()?.extension() != Some(std::ffi::OsStr::new("app"))
-        {
+    let candidate =
+        if let Some(contents_dir) = bundled_macos_contents_dir_from_executable(editor_executable) {
+            contents_dir.join("lib/dotnet")
+        } else if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {
+            executable_dir.parent()?.join("lib/dotnet")
+        } else {
             return None;
-        }
-        contents_dir.join("lib/dotnet")
-    } else if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {
-        executable_dir.parent()?.join("lib/dotnet")
-    } else {
-        return None;
-    };
+        };
 
-    (candidate.join("Acacia.Editor.dll").is_file()
-        && candidate.join("Acacia.Editor.runtimeconfig.json").is_file())
-    .then_some(candidate)
+    Some(candidate)
 }

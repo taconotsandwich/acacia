@@ -1,7 +1,8 @@
 use super::*;
 use crate::launch::{
     bundled_editor_dotnet_dir, launch_plan_with_editor,
-    resolve_editor_executable_from_launch_paths, resolve_editor_executable_from_launcher_path,
+    load_editor_package_manifest_for_executable, resolve_editor_executable_from_launch_paths,
+    resolve_editor_executable_from_launcher_path, MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH,
 };
 
 #[test]
@@ -49,6 +50,30 @@ fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() 
 }
 
 #[test]
+fn resolve_editor_executable_prefers_nested_helper_app() {
+    let temp = tempfile::tempdir().unwrap();
+    let app_dir = temp.path().join("acacia.app");
+    let macos_dir = app_dir.join("Contents/MacOS");
+    let launcher = macos_dir.join("acacia");
+    let sibling_editor = macos_dir.join("acacia-editor-shell");
+    let helper_editor = app_dir.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
+    fs::create_dir_all(helper_editor.parent().unwrap()).unwrap();
+    fs::create_dir_all(&macos_dir).unwrap();
+    fs::write(&launcher, b"").unwrap();
+    fs::write(&sibling_editor, b"").unwrap();
+    fs::write(&helper_editor, b"").unwrap();
+
+    assert_eq!(
+        resolve_editor_executable_from_launch_paths(None, Some(&app_dir), &launcher).unwrap(),
+        helper_editor
+    );
+    assert_eq!(
+        resolve_editor_executable_from_launcher_path(&launcher).unwrap(),
+        helper_editor
+    );
+}
+
+#[test]
 fn resolve_editor_executable_falls_back_to_sibling_binary() {
     let temp = tempfile::tempdir().unwrap();
     let bin_dir = temp.path().join("target/release");
@@ -88,6 +113,38 @@ fn bundled_editor_dotnet_dir_tracks_macos_and_linux_layouts() {
     assert_eq!(
         bundled_editor_dotnet_dir(&temp.path().join("target/debug/acacia-editor-shell")),
         None
+    );
+}
+
+#[test]
+fn bundled_editor_dotnet_dir_uses_outer_contents_for_helper_app() {
+    let temp = tempfile::tempdir().unwrap();
+    let outer_app = temp.path().join("Acacia.app");
+    let editor = outer_app
+        .join("Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell");
+    let outer_dotnet = outer_app.join("Contents/lib/dotnet");
+    fs::create_dir_all(editor.parent().unwrap()).unwrap();
+    fs::write(&editor, b"").unwrap();
+
+    assert!(!outer_dotnet.exists());
+    assert_eq!(bundled_editor_dotnet_dir(&editor), Some(outer_dotnet));
+}
+
+#[test]
+fn editor_package_manifest_uses_outer_contents_for_helper_app() {
+    let temp = tempfile::tempdir().unwrap();
+    let outer_app = temp.path().join("Acacia.app");
+    let editor = outer_app
+        .join("Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell");
+    let expected = write_editor_manifest(&outer_app.join("Contents/Resources"), "test", &[]);
+    fs::create_dir_all(editor.parent().unwrap()).unwrap();
+    fs::write(&editor, b"").unwrap();
+
+    assert_eq!(
+        load_editor_package_manifest_for_executable(&editor)
+            .unwrap()
+            .unwrap(),
+        expected
     );
 }
 

@@ -43,6 +43,7 @@ pub use platform::host_target_platform;
 use platform::HostPlatform;
 use process::{require_tool_in_path, run_status};
 use sign::sign_dev_binaries;
+pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 use stage::{
     stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle, AcaciaBundleStage,
 };
@@ -244,15 +245,17 @@ fn build_bundle_with_options(
             TargetPlatform::MacOs => {
                 stage_macos_acacia_bundle(&app_dir, stage)?;
                 // TCC keys an app's grant on (CFBundleIdentifier, designated
-                // requirement). `dev.acacia` matches the launcher bundle's
-                // CFBundleIdentifier in stage.rs's Info.plist, so re-signing the
-                // real binaries the `.app` symlinks to with these stable
-                // identifiers keeps grants across rebuilds.
+                // requirement). The launcher remains `dev.acacia`, while the
+                // nested editor helper is `dev.acacia.editor`, so camera and
+                // folder grants are now keyed separately. Existing users will
+                // be prompted once as the editor moves off the launcher's
+                // identity; stable identifiers then preserve each app's grants
+                // across rebuilds.
                 sign_dev_binaries(
                     &root,
                     &[
                         (launcher_bin.as_path(), "dev.acacia"),
-                        (editor_bin.as_path(), "dev.acacia.editor-shell"),
+                        (editor_bin.as_path(), "dev.acacia.editor"),
                         (cli_bin.as_path(), "dev.acacia.cli"),
                         (import_worker_bin.as_path(), "dev.acacia.import-worker"),
                     ],

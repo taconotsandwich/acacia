@@ -46,7 +46,8 @@ fn compile_macho(dir: &Path, name: &str) -> PathBuf {
 /// binaries as symlinks), then package it ad-hoc. Proves the packaging step:
 ///   - deep-copies the staged tree into real files (no symlinks survive), so
 ///     the shippable `.app` is signable and archivable;
-///   - deep-signs it such that `codesign --verify --deep --strict` passes;
+///   - signs the nested editor helper before the outer app such that
+///     `codesign --verify --deep --strict` passes;
 ///   - produces a signed DMG that both `codesign` and `hdiutil` verify.
 #[cfg(target_os = "macos")]
 #[test]
@@ -102,7 +103,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     for entry in [
         "Contents/MacOS/acacia",
         "Contents/MacOS/acacia-launcher",
-        "Contents/MacOS/acacia-editor-shell",
+        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
         "Contents/MacOS/acacia-cli",
         "Contents/MacOS/acacia-import-worker",
     ] {
@@ -113,7 +114,17 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         );
     }
 
-    // The deep signature verifies, including the extra nested executables.
+    // The nested helper has its own valid bundle signature before the outer
+    // bundle seal is verified.
+    let editor_helper_app = macos_editor_helper_app_path(&signed_app);
+    let helper_verify = Command::new("codesign")
+        .args(["--verify", "--strict", "--verbose=2"])
+        .arg(&editor_helper_app)
+        .status()
+        .expect("run codesign --verify on editor helper");
+    assert!(helper_verify.success(), "editor helper signature failed");
+
+    // The deep outer signature verifies, including the nested helper app.
     let verify = Command::new("codesign")
         .args(["--verify", "--deep", "--strict", "--verbose=2"])
         .arg(&signed_app)
