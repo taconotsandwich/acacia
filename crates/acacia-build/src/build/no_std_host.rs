@@ -15,7 +15,10 @@ use super::{
         copy_workspace_cargo_lock, embedded_host_cargo_layout, EmbeddedHostCargoLayout,
         EmbeddedNativePlugin, HOST_CARGO_CONFIG,
     },
-    release_profile::{apply_release_rustflags, release_build_std_env, release_profile_cargo_env},
+    release_profile::{
+        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
+        release_profile_cargo_env,
+    },
     runtime::{
         remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
@@ -160,7 +163,11 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         &host_target_dir,
         &triple,
         profile_dir,
-        pinned_triple.is_none(),
+        cargo_uses_host_default_layout(
+            pinned_triple.is_none(),
+            ctx.profile,
+            &ctx.manifest.build.release,
+        ),
     );
 
     remove_runtime_build_receipt(&ctx.build_dir)?;

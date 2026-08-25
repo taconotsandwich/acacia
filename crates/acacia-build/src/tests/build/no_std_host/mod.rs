@@ -37,6 +37,69 @@ fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHost
 }
 
 #[test]
+fn desktop_release_build_std_layout_uses_an_explicit_target() {
+    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let target_triple = "aarch64-apple-darwin";
+    let release = BuildReleaseSection {
+        build_std: true,
+        ..BuildReleaseSection::default()
+    };
+    let layout = embedded_host_cargo_layout(
+        host_target_dir,
+        target_triple,
+        "release",
+        cargo_uses_host_default_layout(true, BuildProfile::Release, &release),
+    );
+
+    assert_eq!(
+        layout.cargo_artifact_dir,
+        host_target_dir.join(target_triple).join("release")
+    );
+    assert_eq!(layout.target_args, Some(["--target", target_triple]));
+}
+
+#[test]
+fn desktop_release_without_build_std_uses_the_host_default_layout() {
+    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let target_triple = "aarch64-apple-darwin";
+    let release = BuildReleaseSection::default();
+    let layout = embedded_host_cargo_layout(
+        host_target_dir,
+        target_triple,
+        "release",
+        cargo_uses_host_default_layout(true, BuildProfile::Release, &release),
+    );
+
+    assert_eq!(layout.cargo_artifact_dir, host_target_dir.join("release"));
+    assert_eq!(layout.target_args, None);
+}
+
+#[test]
+fn bare_layout_uses_an_explicit_target_regardless_of_build_std() {
+    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let target_triple = "aarch64-unknown-none";
+
+    for build_std in [false, true] {
+        let release = BuildReleaseSection {
+            build_std,
+            ..BuildReleaseSection::default()
+        };
+        let layout = embedded_host_cargo_layout(
+            host_target_dir,
+            target_triple,
+            "release",
+            cargo_uses_host_default_layout(false, BuildProfile::Release, &release),
+        );
+
+        assert_eq!(
+            layout.cargo_artifact_dir,
+            host_target_dir.join(target_triple).join("release")
+        );
+        assert_eq!(layout.target_args, Some(["--target", target_triple]));
+    }
+}
+
+#[test]
 fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
     let manifest = render::cargo_toml(&desktop_spec(Some(plugin())));
 
