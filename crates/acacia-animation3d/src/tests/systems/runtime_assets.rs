@@ -125,7 +125,6 @@ keys = ["project://assets/clips/walk.acaciadata"]
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     server.add_catalog(catalog);
-    server.add_provider(provider);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
     let mut pose_output = PoseOutput::new(2);
@@ -151,6 +150,17 @@ keys = ["project://assets/clips/walk.acaciadata"]
     let handle = server
         .get_handle::<AnimationClip3D>(clip_id)
         .expect("catalog clip should create an AssetServer handle");
+    assert_ne!(
+        handle.state(),
+        HandleState::Loaded,
+        "clip must not resolve before its bytes are reachable"
+    );
+
+    // Whether a catalog load finishes inside `AssetServer::load` is decided by
+    // `acacia-loader/async-loading`, so withholding the provider until here is
+    // what makes the rest-pose fallback above observable under either build.
+    server.add_provider(provider);
+    let handle = server.retry::<AnimationClip3D>(clip_id);
     let start = std::time::Instant::now();
     while handle.state() != HandleState::Loaded {
         if handle.state() == HandleState::Failed {
