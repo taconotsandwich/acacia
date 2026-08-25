@@ -2,6 +2,8 @@ use acacia_import::ImportFailure;
 
 use super::{AssetEntry, EditorPanelSnapshot, EditorState, Node};
 
+const REPORTED_ERROR_KEY_PREFIX: &str = "\0acacia:reported-error:";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ConsoleLevel {
     Info,
@@ -55,6 +57,7 @@ impl ConsoleEntry {
 impl EditorState {
     pub fn clear_console(&mut self) {
         self.console_entries.clear();
+        self.clear_reported_errors();
     }
 
     /// Append a console entry. Used to surface play-session logs to the editor
@@ -76,6 +79,23 @@ impl EditorState {
     pub fn report_error(&mut self, message: impl Into<String>, source: impl Into<String>) {
         self.console_entries
             .push(ConsoleEntry::error(message, source));
+    }
+
+    pub fn report_error_once(
+        &mut self,
+        key: impl Into<String>,
+        message: impl Into<String>,
+        source: impl Into<String>,
+    ) {
+        let key = format!("{REPORTED_ERROR_KEY_PREFIX}{}", key.into());
+        if self.collapsed_sections.insert(key) {
+            self.report_error(message, source);
+        }
+    }
+
+    pub fn clear_reported_errors(&mut self) {
+        self.collapsed_sections
+            .retain(|key| !key.starts_with(REPORTED_ERROR_KEY_PREFIX));
     }
 
     pub fn report_info(&mut self, message: impl Into<String>, source: impl Into<String>) {
@@ -282,4 +302,45 @@ pub fn console_entries_with_diagnostics(snapshot: &EditorPanelSnapshot) -> Vec<C
             .map(EditorDiagnostic::console_entry),
     );
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_key_reported_many_times_produces_one_console_entry() {
+        let mut state = EditorState::default();
+
+        for _ in 0..100 {
+            state.report_error_once("missing-manifest", "Manifest is missing.", "assets");
+        }
+
+        assert_eq!(state.console_entries.len(), 1);
+        assert_eq!(
+            state.console_entries[0],
+            ConsoleEntry::error("Manifest is missing.", "assets")
+        );
+    }
+
+    #[test]
+    fn different_keys_produce_distinct_console_entries() {
+        let mut state = EditorState::default();
+
+        state.report_error_once("asset:first", "Import failed.", "assets");
+        state.report_error_once("asset:second", "Import failed.", "assets");
+
+        assert_eq!(state.console_entries.len(), 2);
+    }
+
+    #[test]
+    fn clearing_reported_errors_allows_same_key_again() {
+        let mut state = EditorState::default();
+
+        state.report_error_once("missing-manifest", "Manifest is missing.", "assets");
+        state.clear_reported_errors();
+        state.report_error_once("missing-manifest", "Manifest is missing.", "assets");
+
+        assert_eq!(state.console_entries.len(), 2);
+    }
 }
