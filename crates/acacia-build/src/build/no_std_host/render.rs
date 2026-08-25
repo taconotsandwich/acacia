@@ -12,9 +12,11 @@ pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     let plugin = spec.plugin.as_ref().map_or_else(String::new, |plugin| {
-        let package = (plugin.package_name != "game-scripts")
-            .then(|| format!(", package = \"{}\"", toml_escape(&plugin.package_name)))
-            .unwrap_or_default();
+        let package = if plugin.package_name != "game-scripts" {
+            format!(", package = \"{}\"", toml_escape(&plugin.package_name))
+        } else {
+            String::new()
+        };
         format!(
             "game-scripts = {{ path = \"{}\", default-features = false{package} }}\n",
             toml_escape(&plugin.crate_dir.display().to_string())
