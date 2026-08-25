@@ -9,8 +9,8 @@ use acacia_launcher::{
     current_editor_package_manifest, default_template_id, delete_project, launch_project,
     package_options_for_selection_with_editor_manifest, packages_for_template, register_project,
     reveal_project, scan_projects_with_editor_manifest, set_project_root, slug_from_project_name,
-    template_presets, unregister_project, LauncherConfig, LauncherStore, ProjectInfo,
-    ProjectPackageInfo, SystemTrash,
+    template_presets, unregister_project, EditorStartup, LauncherConfig, LauncherStore,
+    ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 

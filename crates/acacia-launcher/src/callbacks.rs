@@ -325,17 +325,26 @@ pub(super) fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiSta
                     } else {
                         let store = state.store.clone();
                         match launch_project(&store, &mut state.config, &path) {
-                            Ok(mut child) => {
-                                // Reap the child once the editor exits so a
-                                // launcher that now stays resident indefinitely
-                                // doesn't accumulate zombie processes: a zombie
-                                // still answers `kill -0` as alive, which would
-                                // make active_session_pid/delete_project's
-                                // in-use guard permanently wrong for that pid.
+                            Ok(mut launch) => {
+                                // A spawned process is not an opened project, so
+                                // the real verdict is reported later, off this
+                                // thread: waiting for a cold editor start here
+                                // would freeze the launcher window.
+                                //
+                                // The same thread then reaps the child once the
+                                // editor exits, so a launcher that now stays
+                                // resident indefinitely doesn't accumulate
+                                // zombie processes: a zombie still answers
+                                // `kill -0` as alive, which would make
+                                // active_session_pid/delete_project's in-use
+                                // guard permanently wrong for that pid.
+                                let status_window = weak.clone();
                                 std::thread::spawn(move || {
-                                    let _ = child.wait();
+                                    let startup = launch.wait_for_startup();
+                                    report_editor_startup(status_window, startup);
+                                    let _ = launch.child.wait();
                                 });
-                                "Opened project in editor".to_string()
+                                "Opening project in editor...".to_string()
                             }
                             Err(err) => format!("Open failed: {err}"),
                         }
@@ -446,6 +455,23 @@ pub(super) fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiSta
             window.set_pending_delete_can_remove(false);
             window.set_pending_delete_can_trash(false);
             refresh_window(&window, callback_state.clone(), message);
+        }
+    });
+}
+
+/// Put the editor's own startup verdict on the launcher's status line. Called
+/// from the watcher thread, so the write is bounced back onto the UI thread.
+fn report_editor_startup(window: slint::Weak<AppWindow>, startup: EditorStartup) {
+    let message = match startup {
+        EditorStartup::Ready => "Opened project in editor".to_string(),
+        EditorStartup::Failed(reason) => format!("Open failed: {reason}"),
+        EditorStartup::TimedOut => {
+            "Editor has not confirmed the project opened; check the editor log".to_string()
+        }
+    };
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(window) = window.upgrade() {
+            window.set_status_message(message.into());
         }
     });
 }

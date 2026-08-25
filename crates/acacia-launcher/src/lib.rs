@@ -327,7 +327,8 @@ mod project;
 
 pub use launch::{
     current_editor_package_manifest, launch_plan, launch_project,
-    load_editor_package_manifest_for_executable, resolve_editor_executable,
+    load_editor_package_manifest_for_executable, resolve_editor_executable, EditorLaunch,
+    EditorStartup, EDITOR_STARTUP_TIMEOUT,
 };
 pub use lifecycle::{active_session_pid, delete_project, reveal_project, unregister_project};
 pub use project::{

@@ -43,7 +43,8 @@ fn editor_application_is_the_only_lifecycle_root() {
 
     assert!(app_root.contains("mod application;"));
     assert!(app_root.contains("use self::application::EditorApplication;"));
-    assert!(app_root.contains("EditorApplication::new()?.run()"));
+    assert!(app_root.contains("match EditorApplication::new() {"));
+    assert!(app_root.contains("application.run()"));
     assert!(!app_root.contains("mod bootstrap;") && !app_root.contains("bootstrap::"));
     assert!(!app_root.contains("mod startup_context;"));
     assert!(!app_dir.join("bootstrap.rs").exists());

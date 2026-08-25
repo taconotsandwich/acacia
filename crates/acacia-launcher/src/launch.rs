@@ -1,3 +1,6 @@
+use std::io::{Read, Seek, SeekFrom};
+use std::time::{Duration, Instant};
+
 use super::lifecycle::sanitize_filename;
 use super::project::mark_recent;
 use super::*;
@@ -6,6 +9,53 @@ use super::*;
 // `macos_editor_helper_executable_path` in acacia-dev-bundle's staging code.
 pub(crate) const MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH: &str =
     "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell";
+
+// Keep in sync with `EDITOR_READY_LINE_PREFIX` in
+// crates/acacia-editor-shell/src/app/startup_report.rs, which writes these lines.
+const EDITOR_READY_LINE_PREFIX: &str = "ACACIA_EDITOR_READY";
+
+/// How long a launch waits for the editor's verdict. A cold start on a large
+/// project pays for GPU initialization, the managed editor assembly and a full
+/// project open before the shell can answer, so this has to outlast the slowest
+/// honest start rather than the common one.
+pub const EDITOR_STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
+
+const EDITOR_STARTUP_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+/// What the editor reported about opening the project it was launched with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditorStartup {
+    Ready,
+    /// The editor named a reason the project did not open. It may still be on
+    /// screen showing that reason, so the process is not assumed to be gone.
+    Failed(String),
+    /// The editor never answered. Distinct from `Failed`: nothing is known
+    /// about the project, only that the editor stopped being worth watching.
+    TimedOut,
+}
+
+/// A spawned editor process together with the log window its startup verdict
+/// will appear in. The caller owns `child` exactly as it did before the verdict
+/// existed, including on a failed or silent start.
+pub struct EditorLaunch {
+    pub child: Child,
+    log_path: PathBuf,
+    log_offset: u64,
+}
+
+impl EditorLaunch {
+    /// Block until the editor reports the project opened, reports why it could
+    /// not, or stops answering. This waits out a whole cold start, so a caller
+    /// on a UI thread has to run it off that thread.
+    pub fn wait_for_startup(&mut self) -> EditorStartup {
+        wait_for_editor_startup(
+            &self.log_path,
+            self.log_offset,
+            &mut self.child,
+            EDITOR_STARTUP_TIMEOUT,
+        )
+    }
+}
 
 pub fn launch_plan(
     store: &LauncherStore,
@@ -25,10 +75,13 @@ pub fn launch_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
     project_path: impl AsRef<Path>,
-) -> Result<Child, LauncherError> {
+) -> Result<EditorLaunch, LauncherError> {
     let plan = launch_plan(store, project_path)?;
     store.ensure_dirs()?;
     let stdout = open_launch_log(&plan.log_path)?;
+    // The log is appended to across launches of the same project, so pin where
+    // this session's output starts before the editor writes a byte of it.
+    let log_offset = stdout.metadata()?.len();
     let stderr = stdout.try_clone()?;
     let mut command = Command::new(&plan.executable);
     command
@@ -48,7 +101,11 @@ pub fn launch_project(
     });
     mark_recent(config, plan.project_path);
     store.save_config(config)?;
-    Ok(child)
+    Ok(EditorLaunch {
+        child,
+        log_path: plan.log_path,
+        log_offset,
+    })
 }
 
 fn open_launch_log(path: &Path) -> Result<File, LauncherError> {
@@ -56,6 +113,92 @@ fn open_launch_log(path: &Path) -> Result<File, LauncherError> {
         fs::create_dir_all(parent)?;
     }
     Ok(OpenOptions::new().create(true).append(true).open(path)?)
+}
+
+pub(crate) fn wait_for_editor_startup(
+    log_path: &Path,
+    log_offset: u64,
+    child: &mut Child,
+    timeout: Duration,
+) -> EditorStartup {
+    let mut tail = match EditorLogTail::open(log_path, log_offset) {
+        Ok(tail) => tail,
+        Err(err) => return EditorStartup::Failed(format!("could not read the editor log: {err}")),
+    };
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(startup) = tail.next_verdict() {
+            return startup;
+        }
+        match child.try_wait() {
+            Ok(None) => {}
+            // The verdict is written before the shell exits, so one last read
+            // settles the race between that write and the exit itself.
+            Ok(Some(status)) => {
+                return tail.next_verdict().unwrap_or_else(|| {
+                    EditorStartup::Failed(format!(
+                        "editor exited ({status}) without opening the project"
+                    ))
+                })
+            }
+            Err(err) => {
+                return EditorStartup::Failed(format!("could not watch the editor process: {err}"))
+            }
+        }
+        if Instant::now() >= deadline {
+            return EditorStartup::TimedOut;
+        }
+        std::thread::sleep(EDITOR_STARTUP_POLL_INTERVAL);
+    }
+}
+
+/// Incremental reader over an editor launch log. A poll can land in the middle
+/// of a line, so the tail keeps its own read position and holds an unterminated
+/// remainder back until the rest of it arrives.
+struct EditorLogTail {
+    file: File,
+    pending: String,
+}
+
+impl EditorLogTail {
+    fn open(path: &Path, offset: u64) -> Result<Self, std::io::Error> {
+        let mut file = File::open(path)?;
+        file.seek(SeekFrom::Start(offset))?;
+        Ok(Self {
+            file,
+            pending: String::new(),
+        })
+    }
+
+    fn next_verdict(&mut self) -> Option<EditorStartup> {
+        let mut appended = Vec::new();
+        if self.file.read_to_end(&mut appended).is_err() {
+            return None;
+        }
+        self.pending.push_str(&String::from_utf8_lossy(&appended));
+        while let Some(line_end) = self.pending.find('\n') {
+            let line = self.pending.drain(..=line_end).collect::<String>();
+            if let Some(startup) = parse_readiness_line(&line) {
+                return Some(startup);
+            }
+        }
+        None
+    }
+}
+
+fn parse_readiness_line(line: &str) -> Option<EditorStartup> {
+    let verdict = line.trim().strip_prefix(EDITOR_READY_LINE_PREFIX)?.trim();
+    let (kind, reason) = verdict
+        .split_once(char::is_whitespace)
+        .unwrap_or((verdict, ""));
+    match kind {
+        "ok" => Some(EditorStartup::Ready),
+        "failed" => Some(EditorStartup::Failed(match reason.trim() {
+            "" => "the editor reported no reason".to_string(),
+            reason => reason.to_string(),
+        })),
+        _ => None,
+    }
 }
 
 pub(crate) fn launch_plan_with_editor(

@@ -81,6 +81,7 @@ mod smoke_checks;
 mod smoke_mode;
 mod startup_host;
 mod startup_packages;
+mod startup_report;
 mod surface_projection;
 mod surface_sync;
 mod template_presets;
@@ -147,6 +148,7 @@ use self::refresh::apply_refresh;
 use self::render_coordinator::RenderCoordinator;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
+use self::startup_report::{report_startup_failed, report_startup_ready};
 #[cfg(test)]
 use self::template_presets::{default_new_project_template_id, template_preset_rows};
 #[cfg(test)]
@@ -160,7 +162,18 @@ use self::viewport_startup::summarize;
 use acacia_editor_protocol::routes::{LiveArguments, PlayAction, TimelineScrubAction};
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
-    EditorApplication::new()?.run()
+    // The launcher only learns whether this process opened the project from the
+    // verdict below, so every exit out of construction has to name itself.
+    match EditorApplication::new() {
+        Ok(application) => {
+            report_startup_ready();
+            application.run()
+        }
+        Err(err) => {
+            report_startup_failed(&err.to_string());
+            Err(err)
+        }
+    }
 }
 
 #[cfg(test)]

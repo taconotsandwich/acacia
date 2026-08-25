@@ -8,6 +8,7 @@ use acacia_editor_runtime::NativeScriptManifestRefresh;
 
 use super::bundle_paths::bundled_macos_contents_dir_from_executable;
 use super::project_settings::project_settings_categories;
+use super::startup_report::report_startup_failed;
 
 pub(super) fn build_startup_editor(
     project_root: &Path,
@@ -17,6 +18,10 @@ pub(super) fn build_startup_editor(
         Ok(editor) => Ok(editor),
         Err(err) if strict => Err(err),
         Err(err) => {
+            // The shell still comes up so the user can see and fix the broken
+            // project, which is exactly why the launcher cannot read a window
+            // as a successful open: it has to be told the world never loaded.
+            report_startup_failed(&err.to_string());
             let mut session = EditorSession::new();
             session.set_component_manifest_resolver(resolve_component_manifest_for_project);
             session.set_component_manifest(build_builtin_manifest()?);

@@ -1,8 +1,11 @@
+use std::time::Duration;
+
 use super::*;
 use crate::launch::{
     bundled_editor_dotnet_dir, launch_plan_with_editor,
     load_editor_package_manifest_for_executable, resolve_editor_executable_from_launch_paths,
-    resolve_editor_executable_from_launcher_path, MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH,
+    resolve_editor_executable_from_launcher_path, wait_for_editor_startup,
+    MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH,
 };
 
 #[test]
@@ -337,4 +340,97 @@ fn app_window_is_resizable() {
         "the window root must not cap max-width/max-height (that re-pins min == max and \
          makes it non-resizable again)"
     );
+}
+
+/// A process that outlives the watch, so the verdict has to come from the log
+/// rather than from the child having exited.
+fn running_editor_stub() -> Child {
+    Command::new("sleep").arg("30").spawn().unwrap()
+}
+
+fn write_editor_log(dir: &Path, lines: &str) -> PathBuf {
+    let log_path = dir.join("editor.log");
+    fs::write(&log_path, lines).unwrap();
+    log_path
+}
+
+#[test]
+fn editor_startup_reports_ready_when_the_editor_says_the_project_opened() {
+    let temp = tempfile::tempdir().unwrap();
+    let log_path = write_editor_log(
+        temp.path(),
+        "warming up\nACACIA_EDITOR_READY ok\nrendering\n",
+    );
+    let mut child = running_editor_stub();
+
+    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(500));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(startup, EditorStartup::Ready);
+}
+
+#[test]
+fn editor_startup_reports_the_reason_the_startup_world_failed() {
+    let temp = tempfile::tempdir().unwrap();
+    let log_path = write_editor_log(
+        temp.path(),
+        "warming up\nACACIA_EDITOR_READY failed could not open editor project at /gone\n",
+    );
+    let mut child = running_editor_stub();
+
+    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(500));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(
+        startup,
+        EditorStartup::Failed("could not open editor project at /gone".to_string())
+    );
+}
+
+#[test]
+fn editor_startup_times_out_distinguishably_when_the_editor_never_answers() {
+    let temp = tempfile::tempdir().unwrap();
+    let log_path = write_editor_log(temp.path(), "warming up\n");
+    let mut child = running_editor_stub();
+
+    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(200));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(startup, EditorStartup::TimedOut);
+}
+
+#[test]
+fn editor_startup_fails_rather_than_waiting_out_an_editor_that_died() {
+    let temp = tempfile::tempdir().unwrap();
+    let log_path = write_editor_log(temp.path(), "warming up\n");
+    let mut child = Command::new("true").spawn().unwrap();
+
+    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_secs(30));
+
+    let EditorStartup::Failed(reason) = startup else {
+        panic!("a dead editor must be a failure, not a timeout");
+    };
+    assert!(reason.contains("without opening the project"), "{reason}");
+}
+
+#[test]
+fn editor_startup_ignores_the_verdict_a_previous_launch_left_in_the_log() {
+    let temp = tempfile::tempdir().unwrap();
+    let stale = "ACACIA_EDITOR_READY failed stale run\n";
+    let log_path = write_editor_log(temp.path(), stale);
+    let mut child = running_editor_stub();
+
+    let startup = wait_for_editor_startup(
+        &log_path,
+        stale.len() as u64,
+        &mut child,
+        Duration::from_millis(200),
+    );
+
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(startup, EditorStartup::TimedOut);
 }

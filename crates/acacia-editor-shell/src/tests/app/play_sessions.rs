@@ -158,7 +158,8 @@ fn editor_application_is_the_sole_lifecycle_root() {
     );
     assert!(
         app_root.contains("use self::application::EditorApplication;")
-            && app_root.contains("EditorApplication::new()?.run()"),
+            && app_root.contains("match EditorApplication::new() {")
+            && app_root.contains("application.run()"),
         "public app entry point must delegate exclusively to EditorApplication"
     );
     assert!(
