@@ -1,6 +1,7 @@
-use std::alloc::Layout;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use alloc::sync::Arc;
+use core::alloc::Layout;
+use core::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use acacia_core::{ComponentTypeId, DropFn, Entity};
 
@@ -158,7 +159,7 @@ fn zst_byte_column(counter: Arc<AtomicUsize>) -> ByteColumn {
 }
 
 fn push_owned_zst(storage: &mut ByteColumn) {
-    std::mem::forget(OwnershipZst);
+    core::mem::forget(OwnershipZst);
     storage.push_bytes(&[]);
 }
 

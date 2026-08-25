@@ -175,11 +175,11 @@ acacia-animation2d = [
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time", "managed"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
@@ -200,8 +200,8 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
-acacia-loader = { path = "../acacia-loader", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }

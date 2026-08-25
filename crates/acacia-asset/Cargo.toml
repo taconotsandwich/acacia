@@ -5,8 +5,10 @@ edition = "2021"
 publish = false
 
 [features]
-default = []
+default = ["std"]
+std = ["acacia-core/std", "serde/std", "thiserror/std", "uuid/std", "uuid/v4", "uuid/js"]
 authoring = [
+    "std",
     "dep:acacia-binary",
     "acacia-binary/authoring",
     "dep:libc",
@@ -17,14 +19,14 @@ authoring = [
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", optional = true, default-features = false }
-acacia-core = { path = "../acacia-core" }
+acacia-core = { path = "../acacia-core", default-features = false }
 libc = { version = "=0.2.189", optional = true }
 sha2 = { workspace = true, optional = true }
-serde.workspace = true
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
-thiserror.workspace = true
+thiserror = { version = "=2.0.19", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid.workspace = true
+uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

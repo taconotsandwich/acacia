@@ -184,7 +184,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-dylib = { path = "../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
@@ -192,7 +192,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }

@@ -620,7 +620,7 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target().unwrap();
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
     let manifest = store
         .manifest(&target)

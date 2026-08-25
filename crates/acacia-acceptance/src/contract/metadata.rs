@@ -284,6 +284,7 @@ pub enum ScenarioCapability {
     Nativeaot,
     AndroidToolchain,
     WebToolchain,
+    BareToolchain,
     TargetDevice,
 }
 
@@ -298,6 +299,7 @@ impl ScenarioCapability {
             "nativeaot" => Some(Self::Nativeaot),
             "android-toolchain" => Some(Self::AndroidToolchain),
             "web-toolchain" => Some(Self::WebToolchain),
+            "bare-toolchain" => Some(Self::BareToolchain),
             "target-device" => Some(Self::TargetDevice),
             _ => None,
         }
@@ -314,6 +316,7 @@ impl ScenarioCapability {
             Self::Nativeaot => "nativeaot",
             Self::AndroidToolchain => "android-toolchain",
             Self::WebToolchain => "web-toolchain",
+            Self::BareToolchain => "bare-toolchain",
             Self::TargetDevice => "target-device",
         }
     }
@@ -461,6 +464,12 @@ fn optional_adapter_capabilities(
     }
     if adapters.contains(&ScenarioAdapter::RuntimePlay) {
         optional.insert(ScenarioCapability::NativeFfi);
+    }
+    if adapters.contains(&ScenarioAdapter::CliProcess) {
+        optional.extend([
+            ScenarioCapability::NativeFfi,
+            ScenarioCapability::BareToolchain,
+        ]);
     }
     if adapters.contains(&ScenarioAdapter::ImportProcess) {
         optional.insert(ScenarioCapability::UnixEditorHost);

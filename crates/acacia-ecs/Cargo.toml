@@ -9,23 +9,33 @@ publish = false
 autobenches = false
 
 [features]
-default = []
-authoring = ["acacia-binary/authoring"]
-profiler = []
+default = ["std"]
+std = [
+    "acacia-binary/std",
+    "acacia-core/std",
+    "uuid/std",
+    "uuid/v4",
+    "uuid/js",
+    "serde/std",
+    "glam/std",
+    "tracing/std",
+    "dep:rayon",
+]
+authoring = ["std", "acacia-binary/authoring"]
+profiler = ["std"]
 dimension-2d = []
 dimension-3d = []
 
 [dependencies]
-acacia-binary = { path = "../acacia-binary" }
-acacia-core = { path = "../acacia-core" }
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-derive = { path = "../acacia-derive" }
-uuid.workspace = true
-serde.workspace = true
+uuid = { version = "=1.24.0", default-features = false, features = ["serde"] }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 smallvec.workspace = true
-glam.workspace = true
-rayon.workspace = true
-tracing.workspace = true
-parking_lot = { workspace = true, features = ["send_guard"] }
+glam = { version = "=0.33.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+rayon = { workspace = true, optional = true }
+tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info", "attributes"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

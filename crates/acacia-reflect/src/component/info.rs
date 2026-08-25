@@ -1,6 +1,8 @@
-use std::alloc::Layout;
-use std::any::Any;
-use std::sync::Arc;
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::alloc::Layout;
+use core::any::Any;
 
 use super::{CloneFn, ComponentTypeId, DropFn};
 

@@ -17,7 +17,7 @@
 //! pre-feature behavior and allows the write. The rule logic itself lives here,
 //! once, next to the write paths it protects.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -56,7 +56,7 @@ pub fn entity_dimension(world: &World, entity: Entity) -> Option<u8> {
     // SAFETY: the slot only ever holds a `NodeDimensionLookupFn` written by
     // `install_dimension_lookup`, or 0 (handled above).
     let hook: NodeDimensionLookupFn =
-        unsafe { std::mem::transmute::<usize, NodeDimensionLookupFn>(raw) };
+        unsafe { core::mem::transmute::<usize, NodeDimensionLookupFn>(raw) };
     hook(world, entity)
 }
 

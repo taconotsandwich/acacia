@@ -1,3 +1,6 @@
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
 use acacia_core::{Asset, AssetId, Resource};
 
 use crate::error::AssetError;

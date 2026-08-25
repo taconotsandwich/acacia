@@ -10,7 +10,7 @@ fn field_metadata_round_trips_through_the_registry() {
         FieldMeta {
             name_ptr: b"speed".as_ptr(),
             name_len: 5,
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::F32 as u32,
             flags: 0,
@@ -18,7 +18,7 @@ fn field_metadata_round_trips_through_the_registry() {
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::NodeRef as u32,
             flags: 0,
@@ -26,7 +26,7 @@ fn field_metadata_round_trips_through_the_registry() {
         FieldMeta {
             name_ptr: b"waypoints".as_ptr(),
             name_len: 9,
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::Vec3 as u32,
             flags: FIELD_FLAG_LIST,
@@ -37,7 +37,7 @@ fn field_metadata_round_trips_through_the_registry() {
         field_count: FIELDS.len(),
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(std::slice::from_ref(&record));
+    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: valid manifest for the call; fields outlive it.
     unsafe { registry.register_manifest(&m, None) }.unwrap();
@@ -67,7 +67,7 @@ fn an_unknown_field_flag_is_rejected() {
     static BAD_FIELDS: [FieldMeta; 1] = [FieldMeta {
         name_ptr: b"mystery".as_ptr(),
         name_len: 7,
-        asset_type_ptr: std::ptr::null(),
+        asset_type_ptr: core::ptr::null(),
         asset_type_len: 0,
         kind: FieldKind::Bool as u32,
         flags: 0b1010,
@@ -77,7 +77,7 @@ fn an_unknown_field_flag_is_rejected() {
         field_count: BAD_FIELDS.len(),
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(std::slice::from_ref(&record));
+    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: valid manifest for the call.
     let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
@@ -106,7 +106,7 @@ fn an_unknown_field_kind_is_rejected() {
     static BAD_FIELDS: [FieldMeta; 1] = [FieldMeta {
         name_ptr: b"mystery".as_ptr(),
         name_len: 7,
-        asset_type_ptr: std::ptr::null(),
+        asset_type_ptr: core::ptr::null(),
         asset_type_len: 0,
         kind: 9999,
         flags: 0,
@@ -116,7 +116,7 @@ fn an_unknown_field_kind_is_rejected() {
         field_count: BAD_FIELDS.len(),
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(std::slice::from_ref(&record));
+    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: valid manifest for the call.
     let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
@@ -131,7 +131,7 @@ fn empty_field_name_is_rejected() {
     let fields = [FieldMeta {
         name_ptr: b"".as_ptr(),
         name_len: 0,
-        asset_type_ptr: std::ptr::null(),
+        asset_type_ptr: core::ptr::null(),
         asset_type_len: 0,
         kind: FieldKind::Bool as u32,
         flags: 0,
@@ -141,7 +141,7 @@ fn empty_field_name_is_rejected() {
         field_count: fields.len(),
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(std::slice::from_ref(&record));
+    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
     let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
     assert!(
@@ -155,7 +155,7 @@ fn reserved_metadata_field_name_is_rejected() {
     let fields = [FieldMeta {
         name_ptr: b"__acacia".as_ptr(),
         name_len: 8,
-        asset_type_ptr: std::ptr::null(),
+        asset_type_ptr: core::ptr::null(),
         asset_type_len: 0,
         kind: FieldKind::Bool as u32,
         flags: 0,
@@ -165,7 +165,7 @@ fn reserved_metadata_field_name_is_rejected() {
         field_count: fields.len(),
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(std::slice::from_ref(&record));
+    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
     let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
     assert!(
@@ -180,7 +180,7 @@ fn duplicate_field_names_are_rejected() {
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::NodeRef as u32,
             flags: 0,
@@ -188,7 +188,7 @@ fn duplicate_field_names_are_rejected() {
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::NodeRef as u32,
             flags: 0,
@@ -199,7 +199,7 @@ fn duplicate_field_names_are_rejected() {
         field_count: fields.len(),
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(std::slice::from_ref(&record));
+    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
     let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
     assert!(
@@ -239,7 +239,7 @@ fn assign_component_type_id_fills_the_slot() {
 // ---- execution_order, field defaults, layout claims ------------------------
 
 fn register_one(record: &ScriptRecord) -> Result<NativeScriptRegistry, RegistryError> {
-    let m = manifest(std::slice::from_ref(record));
+    let m = manifest(core::slice::from_ref(record));
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: the record's pointers are all valid for the duration of the call.
     unsafe { registry.register_manifest(&m, None) }?;
@@ -281,7 +281,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
     FieldMeta {
         name_ptr: b"speed".as_ptr(),
         name_len: 5,
-        asset_type_ptr: std::ptr::null(),
+        asset_type_ptr: core::ptr::null(),
         asset_type_len: 0,
         kind: FieldKind::F32 as u32,
         flags: 0,
@@ -289,7 +289,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
     FieldMeta {
         name_ptr: b"tags".as_ptr(),
         name_len: 4,
-        asset_type_ptr: std::ptr::null(),
+        asset_type_ptr: core::ptr::null(),
         asset_type_len: 0,
         kind: FieldKind::String as u32,
         flags: FIELD_FLAG_LIST,
@@ -389,7 +389,7 @@ fn a_default_of_the_wrong_kind_is_rejected() {
 static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     name_ptr: b"target".as_ptr(),
     name_len: 6,
-    asset_type_ptr: std::ptr::null(),
+    asset_type_ptr: core::ptr::null(),
     asset_type_len: 0,
     kind: FieldKind::NodeRef as u32,
     flags: 0,

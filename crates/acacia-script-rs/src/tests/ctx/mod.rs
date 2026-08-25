@@ -11,8 +11,11 @@
 //! forbidden, so there is deliberately nothing to call - the absence is the
 //! enforcement.
 
-use std::mem::ManuallyDrop;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use core::mem::ManuallyDrop;
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 use acacia_ecs::{
     Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, Name, Parent, World,
@@ -88,7 +91,7 @@ fn register_script<T: Default + Clone + Send + Sync + 'static>(
         record_count: records.len(),
         records: records.as_ptr(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: `records` outlives the call; every thunk and name pointer is valid.
@@ -111,7 +114,7 @@ fn attach_value<T>(world: &mut World, entity: Entity, cid: ComponentTypeId, valu
     // owner. `value` is wrapped in `ManuallyDrop`, so the moved-out value is
     // not dropped here.
     unsafe {
-        let bytes = std::slice::from_raw_parts(ptr, std::mem::size_of::<T>());
+        let bytes = core::slice::from_raw_parts(ptr, core::mem::size_of::<T>());
         world
             .add_component_by_id(entity, cid, bytes)
             .expect("insert must succeed");

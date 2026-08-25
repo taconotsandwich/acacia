@@ -1,6 +1,6 @@
-use std::any::{Any, TypeId};
+use alloc::sync::Arc;
+use core::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 
 use acacia_core::{Asset, AssetId, AssetTypeId};
 use acacia_ecs::Resource;
@@ -23,7 +23,7 @@ trait ErasedLoader: Send + Sync {
         &self,
         bytes: &[u8],
         ctx: &mut LoadContext,
-    ) -> Result<Box<dyn std::any::Any + Send + Sync>, AssetError>;
+    ) -> Result<Box<dyn Any + Send + Sync>, AssetError>;
 }
 
 struct LoaderRegistration {
@@ -75,7 +75,7 @@ impl<L: AssetLoader> ErasedLoader for LoaderWrapper<L> {
         &self,
         bytes: &[u8],
         ctx: &mut LoadContext,
-    ) -> Result<Box<dyn std::any::Any + Send + Sync>, AssetError> {
+    ) -> Result<Box<dyn Any + Send + Sync>, AssetError> {
         let asset = self.loader.load(bytes, ctx)?;
         Ok(Box::new(asset))
     }

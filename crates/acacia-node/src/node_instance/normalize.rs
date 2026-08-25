@@ -34,8 +34,19 @@
 //! `transform_3d`/`transform_2d` (no separate root transform delta is read);
 //! descendant transform overrides use `nodes.<uuid>.transform_3d`.
 
-pub(super) use std::collections::{HashMap, HashSet, VecDeque};
-#[cfg(any(feature = "authoring", test))]
+pub(super) use acacia_core::__private::collections::{HashMap, HashSet};
+pub(super) use alloc::collections::VecDeque;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use alloc::format;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use alloc::string::{String, ToString};
+#[cfg(any(
+    feature = "authoring",
+    feature = "managed-scripting",
+    all(test, feature = "std")
+))]
+use alloc::vec::Vec;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub(super) use std::path::{Component, Path, PathBuf};
 
 pub(super) use uuid::Uuid;
@@ -55,7 +66,11 @@ pub(super) use crate::load::{resolve_added_node_dimension, topological_sort};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(super) use crate::plugin::NodeDimension;
 
-#[cfg(any(feature = "authoring", feature = "managed-scripting", test))]
+#[cfg(any(
+    feature = "authoring",
+    feature = "managed-scripting",
+    all(test, feature = "std")
+))]
 use super::expand::{expand_all_instances, InstanceRootMeta};
 
 /// Node-key alias for the instance root inside the `structural` maps.
@@ -94,7 +109,7 @@ pub trait NodeInstanceResolver {
 ///
 /// Instance paths are project-relative paths. They must stay inside
 /// `project_root`; the resolver does not search alternate folders.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn expand_project_node_instances(
     node_file: NodeFile,
     project_root: &Path,
@@ -112,7 +127,7 @@ pub fn expand_project_node_instances(
 /// override, and every structurally-added node are normalized independently
 /// before any deep merge.
 #[cfg(feature = "managed-scripting")]
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn expand_project_node_instances_with_field_map(
     node_file: NodeFile,
     project_root: &Path,
@@ -274,13 +289,13 @@ impl NodeInstanceResolver for NormalizingResolver<'_, &mut dyn NodeInstanceResol
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 struct ProjectNodeInstanceResolver {
     project_root: PathBuf,
     cache: HashMap<String, NodeFile>,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl ProjectNodeInstanceResolver {
     fn new(project_root: &Path) -> Self {
         Self {
@@ -305,7 +320,7 @@ impl ProjectNodeInstanceResolver {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl NodeInstanceResolver for ProjectNodeInstanceResolver {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         if let Some(existing) = self.cache.get(source_path) {

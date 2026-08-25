@@ -13,7 +13,9 @@
 //! it byte for byte. [`assert_registrations_equivalent`] does the same check
 //! live against both registrations while they coexist.
 
-use std::fmt::Write;
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::fmt::Write;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorKey, FieldDescriptor, FieldId, FieldType};
 use acacia_binary::Value;

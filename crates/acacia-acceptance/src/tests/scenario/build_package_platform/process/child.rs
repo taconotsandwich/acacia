@@ -67,7 +67,10 @@ pub(in crate::scenario::tests::build_package_platform) fn build_and_publish(
         toolchain_executable_identity,
         android_sdk_root: observed_android_sdk_root(case)
             .expect("capture platform-build Android SDK identity"),
-        rust_target: target.rust_target().to_owned(),
+        rust_target: target
+            .fixed_rust_target()
+            .expect("reviewed platform builds use fixed Rust targets")
+            .to_owned(),
         profile: BuildProfile::Release.cargo_profile().to_owned(),
         build_error,
         build_root: relative_to_workspace(&root, &build_root).expect("record platform build root"),

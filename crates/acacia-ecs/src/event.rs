@@ -1,5 +1,6 @@
-use std::any::{Any, TypeId};
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::{boxed::Box, vec::Vec};
+use core::any::{Any, TypeId};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 
@@ -34,7 +35,7 @@ impl<E: Event> EventQueue<E> {
 
     /// Swap buffers: front = back, clear old front (now back).
     pub fn swap(&mut self) {
-        std::mem::swap(&mut self.front, &mut self.back);
+        core::mem::swap(&mut self.front, &mut self.back);
         self.back.clear();
     }
 }
@@ -85,7 +86,10 @@ impl Events {
     pub fn register<E: Event>(&mut self) {
         let type_id = TypeId::of::<E>();
         self.queues.entry(type_id).or_insert_with(|| {
-            BorrowCell::new_named(Box::new(EventQueue::<E>::new()), std::any::type_name::<E>())
+            BorrowCell::new_named(
+                Box::new(EventQueue::<E>::new()),
+                core::any::type_name::<E>(),
+            )
         });
     }
 
@@ -95,7 +99,7 @@ impl Events {
         let queue = self
             .queues
             .get_mut(&type_id)
-            .unwrap_or_else(|| panic!("event type {} not registered", std::any::type_name::<E>()))
+            .unwrap_or_else(|| panic!("event type {} not registered", core::any::type_name::<E>()))
             .get_mut();
         queue
             .as_any_mut()
@@ -110,7 +114,7 @@ impl Events {
         let cell = self
             .queues
             .get(&type_id)
-            .unwrap_or_else(|| panic!("event type {} not registered", std::any::type_name::<E>()));
+            .unwrap_or_else(|| panic!("event type {} not registered", core::any::type_name::<E>()));
         BorrowMut::try_map(cell.borrow_mut(), |queue| {
             queue.as_any_mut().downcast_mut::<EventQueue<E>>()
         })

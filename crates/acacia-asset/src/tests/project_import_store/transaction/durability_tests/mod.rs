@@ -1,6 +1,6 @@
+use core::time::Duration;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
 
 use crate::project_import_store::layout::StoreLayout;
 use crate::project_import_store::process_gate::{wait_for_waiter, WaiterKind};

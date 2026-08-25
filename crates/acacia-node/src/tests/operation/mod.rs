@@ -28,7 +28,7 @@ fn make_failed_handle() -> (AssetId, UntypedHandle) {
     let id = AssetId::new();
     let handle = Handle::<DummyAsset>::new(id);
     handle.set_loading();
-    handle.set_failed(std::sync::Arc::new(AssetError::NotFound(
+    handle.set_failed(alloc::sync::Arc::new(AssetError::NotFound(
         "test".to_string(),
     )));
     (id, UntypedHandle::from_typed(&handle))
@@ -161,7 +161,7 @@ fn node_id_initially_none() {
 fn set_node_id_and_read_back() {
     let group = GroupHandle::new(vec![]);
     let op = NodeLoadOperation::new(group, "test.acacia".to_string());
-    let id = Uuid::new_v4();
+    let id = acacia_core::__private::fresh_uuid();
     op.set_node_id(id);
     assert_eq!(op.node_id(), Some(id));
 }

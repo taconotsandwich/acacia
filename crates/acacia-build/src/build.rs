@@ -26,6 +26,9 @@ mod content_group_assets;
 mod content_group_format;
 #[path = "build/content_groups.rs"]
 mod content_groups;
+#[cfg_attr(not(test), allow(dead_code))]
+#[path = "build/content_image.rs"]
+mod content_image;
 #[path = "build/context.rs"]
 mod context;
 #[path = "build/dotnet_command.rs"]
@@ -36,6 +39,8 @@ mod embedded_host;
 mod engine_paths;
 #[path = "build/fs.rs"]
 mod fs;
+#[path = "build/host_config.rs"]
+mod host_config;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]
@@ -52,6 +57,8 @@ mod managed_source_generator;
 mod managed_weaver;
 #[path = "build/native_plugins.rs"]
 mod native_plugins;
+#[path = "build/no_std_host.rs"]
+mod no_std_host;
 #[path = "build/package_dependencies.rs"]
 mod package_dependencies;
 #[path = "build/packages.rs"]
@@ -91,11 +98,12 @@ use assets::{
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
-pub use context::BuildContext;
 use context::{validate_engine_package_target_support, validate_platform_build_package};
+pub use context::{BuildContext, OwnedHostSelection};
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
+use host_config::validate_host_build_config;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
@@ -151,6 +159,8 @@ pub struct BuildOptions {
     pub size_report: Option<SizeReportOptions>,
     /// Optional managed-runtime override for supported release targets.
     pub managed_mode: Option<ManagedRuntimeRequest>,
+    /// Named `[build.host.<name>]` profile selected by `--host`.
+    pub host: Option<String>,
 }
 
 pub fn cmd_build(
@@ -182,12 +192,25 @@ pub fn cmd_build_with_options(
     }
 
     let mut ctx = match role {
-        ImportRole::Client => BuildContext::new(project_dir, profile, target)?,
-        ImportRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+        ImportRole::Client => {
+            BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?
+        }
+        ImportRole::Server => BuildContext::new_server_with_host(
+            project_dir,
+            profile,
+            target,
+            options.host.as_deref(),
+        )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
+    validate_host_build_config(&ctx, options.managed_mode.is_some())?;
     if ctx.profile == BuildProfile::Release {
-        validate_release_build_config(&ctx.manifest.build.release)?;
+        let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
+        validate_release_build_config(
+            &ctx.manifest.build.release,
+            ctx.host_kind(),
+            host_profile_name,
+        )?;
     }
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,

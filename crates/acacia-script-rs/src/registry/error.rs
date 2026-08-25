@@ -1,3 +1,5 @@
+use alloc::string::String;
+
 use acacia_scripting_core::ScriptTypeId;
 
 use crate::identity::ScriptNameError;
@@ -89,8 +91,8 @@ pub enum RegistryError {
     },
 }
 
-impl std::fmt::Display for RegistryError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for RegistryError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::AbiRevisionMismatch { expected, found } => write!(
                 f,
@@ -168,4 +170,4 @@ impl std::fmt::Display for RegistryError {
     }
 }
 
-impl std::error::Error for RegistryError {}
+impl core::error::Error for RegistryError {}

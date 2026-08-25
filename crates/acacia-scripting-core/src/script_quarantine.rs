@@ -10,7 +10,9 @@
 //! a live attachment with no managed instance behind it, while a quarantined
 //! type has no runtime registration at all.
 
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 /// One refused script type, carrying the validation text that refused it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -47,7 +49,7 @@ impl ScriptQuarantine {
     /// quarantined again for the same reason keeps its reported state, so a
     /// repeated commit of an unchanged set stays silent.
     pub fn replace(&mut self, scripts: impl IntoIterator<Item = QuarantinedScript>) {
-        let previous = std::mem::take(&mut self.scripts);
+        let previous = core::mem::take(&mut self.scripts);
         for script in scripts {
             let reported = previous
                 .get(&script.name)

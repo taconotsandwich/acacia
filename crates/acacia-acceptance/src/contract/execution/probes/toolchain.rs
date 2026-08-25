@@ -381,7 +381,7 @@ pub(super) fn required_stdout_line<'a>(
     Ok(stdout)
 }
 
-fn required_stdout_text<'a>(
+pub(super) fn required_stdout_text<'a>(
     output: &'a ProbeCommandOutput,
     label: &str,
 ) -> Result<&'a str, ProbeIssue> {
@@ -396,7 +396,7 @@ fn required_stdout_text<'a>(
     Ok(stdout)
 }
 
-fn configured_or_path_tool(
+pub(super) fn configured_or_path_tool(
     system: &impl ProbeSystem,
     environment_variable: &str,
     name: &str,
@@ -441,7 +441,7 @@ fn configured_or_path_tool(
         .ok_or_else(|| ProbeIssue::unavailable(format!("{label} `{name}` was not found on PATH")))
 }
 
-fn absolute_observed_path(
+pub(super) fn absolute_observed_path(
     system: &impl ProbeSystem,
     text: &str,
     label: &str,
@@ -463,7 +463,7 @@ fn absolute_observed_path(
     Ok(path)
 }
 
-fn canonical_file(
+pub(super) fn canonical_file(
     system: &impl ProbeSystem,
     path: &Path,
     label: &str,

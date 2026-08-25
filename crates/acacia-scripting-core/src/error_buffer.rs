@@ -1,13 +1,32 @@
-use std::cell::RefCell;
+use alloc::string::String;
+use core::cell::RefCell;
 
+#[cfg(feature = "std")]
 thread_local! {
     static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+#[cfg(feature = "std")]
+fn with_last_error<R>(f: impl FnOnce(&RefCell<String>) -> R) -> R {
+    LAST_ERROR.with(f)
+}
+
+#[cfg(not(feature = "std"))]
+/// With std off the buffer is process-global, not per thread, because the
+/// no_std engine runs in one execution context.
+static LAST_ERROR: acacia_core::__private::sync::Mutex<RefCell<String>> =
+    acacia_core::__private::sync::Mutex::new(RefCell::new(String::new()));
+
+#[cfg(not(feature = "std"))]
+fn with_last_error<R>(f: impl FnOnce(&RefCell<String>) -> R) -> R {
+    let guard = LAST_ERROR.lock();
+    f(&guard)
 }
 
 /// Set the thread-local error message. Called by FFI functions before returning
 /// a non-Ok status code.
 pub fn set_last_error(msg: &str) {
-    LAST_ERROR.with(|e| {
+    with_last_error(|e| {
         let mut buf = e.borrow_mut();
         buf.clear();
         buf.push_str(msg);
@@ -19,7 +38,7 @@ pub fn set_last_error(msg: &str) {
 /// log the detail a failed FFI call recorded with [`set_last_error`] (the FFI string
 /// accessor [`acacia_get_last_error`] is awkward to call from within the runtime).
 pub fn peek_last_error() -> String {
-    LAST_ERROR.with(|e| e.borrow().clone())
+    with_last_error(|e| e.borrow().clone())
 }
 
 /// Copy the last error message into the caller-provided buffer as UTF-8 with a
@@ -38,7 +57,7 @@ pub fn peek_last_error() -> String {
 #[cfg(feature = "managed")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i32 {
-    LAST_ERROR.with(|e| {
+    with_last_error(|e| {
         let error = e.borrow();
         let required = error.len() as i32 + 1; // +1 for null terminator
 
@@ -47,7 +66,7 @@ pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i3
         }
 
         unsafe {
-            std::ptr::copy_nonoverlapping(error.as_ptr(), buf, error.len());
+            core::ptr::copy_nonoverlapping(error.as_ptr(), buf, error.len());
             *buf.add(error.len()) = 0; // null terminator
         }
 
@@ -59,7 +78,7 @@ pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i3
 #[cfg(feature = "managed")]
 #[no_mangle]
 pub extern "C" fn acacia_clear_error() {
-    LAST_ERROR.with(|e| {
+    with_last_error(|e| {
         e.borrow_mut().clear();
     });
 }

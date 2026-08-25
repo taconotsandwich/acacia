@@ -25,7 +25,7 @@ pub(crate) fn validate_script_table_metadata(
     Ok(())
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn set_script_table_enabled(script: &mut acacia_binary::Table, enabled: bool) {
     if enabled {
         if let Some(metadata) = script.get_mut(SCRIPT_METADATA_TABLE) {
@@ -66,6 +66,6 @@ pub fn script_fields_without_metadata(script: &acacia_binary::Table) -> acacia_b
     fields
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "../tests/file/scripts/mod.rs"]
 mod tests;

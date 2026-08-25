@@ -25,8 +25,12 @@
 //!   collision names both claimants and both languages
 //!   ([`RegistryError::ForeignCollision`]).
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{Access, ComponentTypeId};
 use acacia_scripting_core::field_tlv::AuthoredValue;
@@ -316,7 +320,7 @@ impl ScriptTypeEntry {
 
     /// This script's resolved [`Access`] - its declared name lists validated and
     /// mapped to the real engine ids ([`ComponentTypeId`]s and resource
-    /// [`TypeId`](std::any::TypeId)s), plus the implicit `&mut self` write of its
+    /// [`TypeId`](core::any::TypeId)s), plus the implicit `&mut self` write of its
     /// own column. Built at wiring by [`crate::access::resolve_script_access`] and
     /// consumed by the parallel runner for conflict detection.
     ///
@@ -489,7 +493,7 @@ impl NativeScriptRegistry {
         // SAFETY: the caller guarantees `records` points to `record_count`
         // initialized ScriptRecords living for the call.
         let records =
-            unsafe { std::slice::from_raw_parts(manifest.records, manifest.record_count) };
+            unsafe { core::slice::from_raw_parts(manifest.records, manifest.record_count) };
 
         // Validate and stage every record before mutating `self`, so a failure
         // anywhere leaves the registry untouched (all-or-nothing).

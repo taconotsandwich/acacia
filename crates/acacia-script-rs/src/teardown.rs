@@ -33,7 +33,8 @@
 //! and the entity is marked retiring for the duration so a callback that
 //! destroys its own node does not re-enter the despawn.
 
-use std::sync::Arc;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_scripting_core::script_commands;

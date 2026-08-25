@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use acacia_core::__private::collections::{HashMap, HashSet};
 
 use super::test_support::*;
 use super::*;

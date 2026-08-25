@@ -91,7 +91,11 @@ fn default_server_target_requires_the_host_architecture() {
         assert_eq!(resolved.unwrap(), os_target);
     } else {
         let error = resolved.unwrap_err().to_string();
-        assert!(error.contains(os_target.architecture()));
+        assert!(error.contains(
+            os_target
+                .fixed_architecture()
+                .expect("detected host platforms have a fixed architecture")
+        ));
         assert!(error.contains(std::env::consts::ARCH));
     }
 }
@@ -117,6 +121,16 @@ fn build_accepts_managed_mode_flag() {
             }
             _ => panic!("expected build command"),
         }
+    }
+}
+
+#[test]
+#[cfg(feature = "build")]
+fn build_accepts_host_profile_flag() {
+    let cli = Cli::try_parse_from(["acacia", "build", "--host", "handheld"]).unwrap();
+    match cli.command {
+        Commands::Build { host, .. } => assert_eq!(host.as_deref(), Some("handheld")),
+        _ => panic!("expected build command"),
     }
 }
 

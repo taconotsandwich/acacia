@@ -9,6 +9,64 @@ const DEFAULT_FEATURE_PACKAGES: [(&str, &str); 4] = [
 ];
 
 #[test]
+fn feature_isolation_proves_both_nostd_host_outputs() {
+    let steps = feature_isolation_steps();
+    let nostd = steps
+        .iter()
+        .filter(|step| step.id.as_str().starts_with("isolation.nostd-host-"))
+        .collect::<Vec<_>>();
+    assert_eq!(nostd.len(), 6);
+    assert_eq!(
+        nostd
+            .iter()
+            .map(|step| step.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "isolation.nostd-host-desktop-reset",
+            "isolation.nostd-host-desktop-build",
+            "isolation.nostd-host-desktop-tripwire",
+            "isolation.nostd-host-bare-reset",
+            "isolation.nostd-host-bare-build",
+            "isolation.nostd-host-bare-tripwire",
+        ]
+    );
+    for step in nostd {
+        assert_eq!(
+            step.kind,
+            StepKind::HostRequired(HostPlatform::UnixDesktop)
+        );
+        assert!(step.env.contains(&("CARGO_BUILD_JOBS", "4")));
+        assert!(step
+            .scheduling_resources()
+            .contains(&StepResource::NoStdHost));
+    }
+
+    let desktop_build = steps
+        .iter()
+        .find(|step| step.id.as_str() == "isolation.nostd-host-desktop-build")
+        .unwrap();
+    assert_eq!(desktop_build.timeout, Duration::from_secs(1_800));
+    assert!(desktop_build
+        .produced_artifacts
+        .iter()
+        .any(|artifact| artifact.path == "target/acacia-dev/nostd-host/desktop/receipt.txt"));
+
+    let bare_tripwire = steps
+        .iter()
+        .find(|step| step.id.as_str() == "isolation.nostd-host-bare-tripwire")
+        .unwrap();
+    assert_eq!(
+        bare_tripwire.args,
+        [
+            "-q",
+            "-a",
+            "acacia_host_init",
+            "target/acacia-dev/nostd-host/bare/staged/libacacia_host.a",
+        ]
+    );
+}
+
+#[test]
 fn default_feature_checks_are_single_package_cargo_invocations() {
     let steps = feature_isolation_steps();
 

@@ -3,9 +3,12 @@
 //! failures (mask/thunk mismatch both directions, invalid name, duplicates,
 //! foreign collisions, ABI mismatch, malformed pointers) are all exercised.
 
-use std::mem::{align_of, size_of, MaybeUninit};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use core::mem::{align_of, size_of, MaybeUninit};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::{format, vec};
 use core::ffi::c_void;
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
@@ -40,7 +43,7 @@ unsafe extern "C" fn mover_construct(dst: *mut c_void) {
 }
 
 unsafe extern "C" fn mover_drop(inst: *mut c_void) {
-    std::ptr::drop_in_place(inst.cast::<Mover>());
+    core::ptr::drop_in_place(inst.cast::<Mover>());
 }
 
 unsafe extern "C" fn mover_clone(src: *const c_void, dst: *mut c_void) {
@@ -88,11 +91,11 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         resource_reads: AccessList::EMPTY,
         resource_writes: AccessList::EMPTY,
         event_reads: AccessList::EMPTY,
-        fields: std::ptr::null(),
+        fields: core::ptr::null(),
         field_count: 0,
-        field_defaults: std::ptr::null(),
+        field_defaults: core::ptr::null(),
         field_defaults_len: 0,
-        layout_claims: std::ptr::null(),
+        layout_claims: core::ptr::null(),
         layout_claim_count: 0,
     }
 }
@@ -112,7 +115,7 @@ fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
         record_count: records.len(),
         records: records.as_ptr(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     }
 }
 

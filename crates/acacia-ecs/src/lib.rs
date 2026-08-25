@@ -1,4 +1,16 @@
 #![forbid(unsafe_code)]
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+#[macro_use]
+extern crate std;
 
 extern crate self as acacia_ecs;
 
@@ -9,6 +21,7 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
 
 #[cfg(test)]
 #[path = "tests/formal_safety_tests/mod.rs"]
+#[cfg(feature = "std")]
 mod formal_safety_tests;
 
 pub mod archetype;
@@ -63,7 +76,7 @@ pub use query::{
     ReadOnlyWorldQuery, With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
-#[cfg(any(feature = "profiler", test))]
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
 pub use schedule::{enable_profiling, take_frame_timings, FrameTimingData, SystemTimingEntry};
 pub use schedule::{
     ExecutionPlacement, FixedTimestep, IntoSystemConfig, Phase, PhaseExecutor, Schedule,

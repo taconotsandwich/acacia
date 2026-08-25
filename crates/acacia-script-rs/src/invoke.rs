@@ -13,8 +13,13 @@
 //! disabled and the other scripts in the same pass still run. The callback
 //! thunk's `extern "C-unwind"` ABI (see [`crate::abi`]) is what lets the panic
 //! reach the [`catch_unwind`] here instead of aborting at the ABI boundary.
+//! With `std` off there is no catch, so a script panic is fatal.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+#[cfg(feature = "std")]
+use alloc::string::String;
+use core::any::Any;
+
+use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::DeferredCommandScope;
@@ -197,11 +202,12 @@ pub(crate) unsafe fn invoke_callback_declared(
 }
 
 /// Log a caught script panic under the one Tier-1 policy message.
+#[cfg(feature = "std")]
 fn log_script_panic(
     script_name: &str,
     callback: Callback,
     entity: Entity,
-    payload: &(dyn std::any::Any + Send),
+    payload: &(dyn Any + Send),
 ) {
     eprintln!(
         "acacia-script-rs: script `{script_name}` panicked in {} on {entity:?}: {}; \
@@ -211,9 +217,20 @@ fn log_script_panic(
     );
 }
 
+#[cfg(not(feature = "std"))]
+/// Without std this is never reached because callback panics are not caught.
+fn log_script_panic(
+    _script_name: &str,
+    _callback: Callback,
+    _entity: Entity,
+    _payload: &(dyn Any + Send),
+) {
+}
+
 /// Best-effort human-readable text from a caught panic payload (the common
 /// `&str` / `String` cases; anything else is described generically).
-fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+#[cfg(feature = "std")]
+fn panic_message(payload: &(dyn Any + Send)) -> &str {
     if let Some(s) = payload.downcast_ref::<&'static str>() {
         s
     } else if let Some(s) = payload.downcast_ref::<String>() {

@@ -1,9 +1,12 @@
 mod containment;
+mod toolchain;
 
 use containment::validate_containment_facts;
 pub(super) use containment::{WireProcessContainmentBackend, WireProcessContainmentGuarantee};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use toolchain::{
+    require_absolute_path, validate_android_facts, validate_bare_facts, validate_web_facts,
+};
 
 use crate::{
     CapabilityDecision, CapabilityDecisionEvidence, CapabilityPreflightReason,
@@ -85,6 +88,12 @@ pub(super) enum WireCapabilityFacts {
     },
     WebToolchain {
         rustc_path: String,
+        target: String,
+    },
+    BareToolchain {
+        rustup_path: String,
+        rustc_path: String,
+        llvm_nm_path: String,
         target: String,
     },
     TargetDevice {
@@ -174,6 +183,17 @@ impl WireCapabilityFacts {
                 rustc_path: utf8_path_text(rustc_path, "Web rustc")?,
                 target: target.clone(),
             },
+            CapabilityProbeFacts::BareToolchain {
+                rustup_path,
+                rustc_path,
+                llvm_nm_path,
+                target,
+            } => Self::BareToolchain {
+                rustup_path: utf8_path_text(rustup_path, "bare rustup")?,
+                rustc_path: utf8_path_text(rustc_path, "bare rustc")?,
+                llvm_nm_path: utf8_path_text(llvm_nm_path, "bare llvm-nm")?,
+                target: target.clone(),
+            },
             CapabilityProbeFacts::TargetDevice {
                 target,
                 runner,
@@ -247,24 +267,14 @@ impl WireCapabilityFacts {
                 ndk_root,
                 rustc_path,
                 target,
-            } => {
-                require_text(sdk_root, "Android SDK root")?;
-                require_text(ndk_root, "Android NDK root")?;
-                require_text(rustc_path, "Android rustc path")?;
-                require_absolute_path(sdk_root, "Android SDK root")?;
-                require_absolute_path(ndk_root, "Android NDK root")?;
-                require_absolute_path(rustc_path, "Android rustc path")?;
-                if target != "aarch64-linux-android" {
-                    return Err("Android toolchain target is not aarch64-linux-android".to_owned());
-                }
-            }
-            Self::WebToolchain { rustc_path, target } => {
-                require_text(rustc_path, "Web rustc path")?;
-                require_absolute_path(rustc_path, "Web rustc path")?;
-                if target != "wasm32-unknown-unknown" {
-                    return Err("Web toolchain target is not wasm32-unknown-unknown".to_owned());
-                }
-            }
+            } => validate_android_facts(sdk_root, ndk_root, rustc_path, target)?,
+            Self::WebToolchain { rustc_path, target } => validate_web_facts(rustc_path, target)?,
+            Self::BareToolchain {
+                rustup_path,
+                rustc_path,
+                llvm_nm_path,
+                target,
+            } => validate_bare_facts(rustup_path, rustc_path, llvm_nm_path, target)?,
             Self::TargetDevice {
                 target,
                 runner,
@@ -523,6 +533,10 @@ impl WireCapabilityDecision {
                             WireCapabilityFacts::WebToolchain { .. }
                         )
                         | (
+                            WireCapability::BareToolchain,
+                            WireCapabilityFacts::BareToolchain { .. }
+                        )
+                        | (
                             WireCapability::TargetDevice,
                             WireCapabilityFacts::TargetDevice { .. }
                         )
@@ -611,20 +625,6 @@ fn require_nonzero(value: u64, field: &str) -> Result<(), String> {
         Err(format!("{field} must not be zero"))
     } else {
         Ok(())
-    }
-}
-
-fn require_absolute_path(value: &str, field: &str) -> Result<(), String> {
-    let bytes = value.as_bytes();
-    let windows_drive = bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\');
-    let windows_unc = value.starts_with(r"\\") || value.starts_with("//");
-    if Path::new(value).is_absolute() || windows_drive || windows_unc {
-        Ok(())
-    } else {
-        Err(format!("{field} must be absolute"))
     }
 }
 

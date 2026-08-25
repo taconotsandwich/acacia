@@ -235,10 +235,10 @@ keys = ["project://assets/second.b"]
 
     let start = std::time::Instant::now();
     while a.state() != HandleState::Loaded || b.state() != HandleState::Loaded {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("extension-selected loads timed out");
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(a.get().unwrap().content, "a:one");

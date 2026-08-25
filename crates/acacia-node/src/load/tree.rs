@@ -271,7 +271,7 @@ fn load_parsed(
     world.propagate_transforms_2d();
 
     for warning in &warnings {
-        eprintln!("[node] warning: {}", warning);
+        tracing::warn!("{warning}");
     }
 
     Ok(NodeLoadResult {

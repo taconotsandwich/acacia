@@ -21,10 +21,52 @@ pub enum BuildError {
     Asset(#[from] acacia_loader::AssetError),
 
     #[error(transparent)]
+    ContentImage(#[from] acacia_loader::ContentImageError),
+
+    #[error(transparent)]
     NativeAot(#[from] acacia_scripting_build::NativeAotError),
 
     #[error(transparent)]
     Io(#[from] std::io::Error),
+
+    #[error("bare hosts land with the bare staticlib host")]
+    BareHostPending,
+
+    #[error(
+        "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
+    )]
+    BareProfileRequired,
+
+    #[error(
+        "[build.host.{profile}].target \"{triple}\" is not a bare-metal triple (expected an OS component of \"none\", like \"aarch64-unknown-none\")"
+    )]
+    NonBareMetalTriple { profile: String, triple: String },
+
+    #[error("bare requires a no-std host profile")]
+    BareRequiresNoStdProfile,
+
+    #[error(
+        "host profile '{profile}' is no-std and supports the macos, linux and bare targets; '{target}' needs a std host"
+    )]
+    NoStdTargetRequiresStd { profile: String, target: String },
+
+    #[error("no_std hosts cannot be servers; use --host std for a dedicated server build")]
+    NoStdServer,
+
+    #[error("--managed-mode is not supported by no_std hosts; use --host std to select a managed runtime")]
+    NoStdManagedMode,
+
+    #[error("no native desktop host is available to inspect a no_std Rust-script plugin")]
+    NoStdMetadataHostUnavailable,
+
+    #[error("content image runtime manifest not found at {}", path.display())]
+    ContentImageRuntimeMissing { path: std::path::PathBuf },
+
+    #[error("generated no_std host graph contains forbidden std widening: {finding}")]
+    GeneratedNoStdHostGraphStdWidening { finding: String },
+
+    #[error("[build.host.{profile}].heap_bytes must be greater than zero")]
+    ZeroHostHeap { profile: String },
 
     #[error("{0}")]
     Other(String),

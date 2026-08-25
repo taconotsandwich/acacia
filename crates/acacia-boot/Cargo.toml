@@ -1,0 +1,61 @@
+[package]
+name = "acacia-boot"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["std"]
+bare = []
+desktop = ["dep:libc"]
+std = [
+    "acacia-app/std",
+    "acacia-binary/std",
+    "acacia-core/std",
+    "acacia-ecs/std",
+    "acacia-loader/std",
+    "acacia-node/std",
+    "acacia-script-rs/std",
+    "acacia-scripting-core/std",
+    "tracing/std",
+]
+dimension-2d = [
+    "acacia-app/dimension-2d",
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-script-rs/dimension-2d",
+    "acacia-scripting-core/dimension-2d",
+]
+dimension-3d = [
+    "acacia-app/dimension-3d",
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-script-rs/dimension-3d",
+    "acacia-scripting-core/dimension-3d",
+]
+tracing-max-off = ["tracing/release_max_level_off"]
+test-fixtures = [
+    "std",
+    "acacia-binary/authoring",
+    "acacia-loader/authoring",
+    "acacia-node/authoring",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", default-features = false }
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["scripting"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"] }
+libc = { workspace = true, optional = true }
+spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex"] }
+tracing = { version = "=0.1.44", default-features = false }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+tempfile.workspace = true

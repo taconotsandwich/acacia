@@ -212,7 +212,7 @@ fn first_add_instance_bumps_but_side_table_extra_does_not() {
 
 #[test]
 fn raw_component_pointer_is_stable_while_epoch_unchanged() {
-    use std::alloc::Layout;
+    use core::alloc::Layout;
 
     #[repr(C)]
     #[derive(Clone, Copy, Debug)]
@@ -240,7 +240,7 @@ fn raw_component_pointer_is_stable_while_epoch_unchanged() {
         flag: 1,
         _pad: [0; 3],
     };
-    let mut bytes = [0u8; std::mem::size_of::<FieldBlob>()];
+    let mut bytes = [0u8; core::mem::size_of::<FieldBlob>()];
     bytes[..8].copy_from_slice(&blob.a.to_ne_bytes());
     bytes[8..12].copy_from_slice(&blob.b.to_ne_bytes());
     bytes[12] = blob.flag;

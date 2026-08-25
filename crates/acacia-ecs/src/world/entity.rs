@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 impl World {
     // ------------------------------------------------------------------
@@ -206,12 +207,11 @@ impl World {
         if !self.despawn_in_progress.insert(entity) {
             return false;
         }
-        let result =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.despawn_marked(entity)));
+        let result = catch_unwind(AssertUnwindSafe(|| self.despawn_marked(entity)));
         self.despawn_in_progress.remove(&entity);
         match result {
             Ok(despawned) => despawned,
-            Err(payload) => std::panic::resume_unwind(payload),
+            Err(payload) => resume_unwind(payload),
         }
     }
 
@@ -255,7 +255,7 @@ impl World {
         // Clean up multi-instance side-table (drops extra instance data).
         // Preserve a destructor panic while still completing base-row removal
         // and entity metadata finalization below.
-        let extra_cleanup = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let extra_cleanup = catch_unwind(AssertUnwindSafe(|| {
             self.multi_instance_map.remove_entity(entity);
         }));
         let mut first_panic = extra_cleanup.err();
@@ -263,7 +263,7 @@ impl World {
         // If the entity was reserved but not yet flushed (sentinel row),
         // skip the archetype swap-remove -- it was never inserted.
         if row != u32::MAX {
-            let row_removal = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let row_removal = catch_unwind(AssertUnwindSafe(|| {
                 self.archetypes.swap_remove_row(archetype_id, row as usize);
             }));
             let swapped = self
@@ -308,7 +308,7 @@ impl World {
         self.bump_structural_epoch();
 
         if let Some(payload) = first_panic {
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
 
         // Fire on_remove hooks AFTER the swap-remove. The entity's component
@@ -375,7 +375,7 @@ impl World {
 
     /// Assign a new UUID v4 to an entity and store the bidirectional mapping.
     pub fn assign_id(&mut self, entity: Entity) -> Uuid {
-        let id = Uuid::new_v4();
+        let id = acacia_core::__private::fresh_uuid();
         self.entity_ids.insert(entity, id);
         self.id_to_entity.insert(id, entity);
         id
@@ -473,14 +473,13 @@ impl World {
         }
 
         self.deferred_component_hooks = Some(VecDeque::new());
-        let result =
-            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self))) {
-                Ok(result) => result,
-                Err(payload) => {
-                    self.deferred_component_hooks = None;
-                    std::panic::resume_unwind(payload);
-                }
-            };
+        let result = match catch_unwind(AssertUnwindSafe(|| operation(self))) {
+            Ok(result) => result,
+            Err(payload) => {
+                self.deferred_component_hooks = None;
+                resume_unwind(payload);
+            }
+        };
         let batches = self
             .deferred_component_hooks
             .take()

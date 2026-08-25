@@ -1,3 +1,5 @@
+use alloc::string::{String, ToString};
+
 use crate::query::access::Access;
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -51,7 +53,7 @@ macro_rules! impl_into_system {
 
             fn into_system(self) -> Self::System {
                 FunctionSystem {
-                    name: std::any::type_name::<F>().to_string(),
+                    name: core::any::type_name::<F>().to_string(),
                     func: self,
                     state: None,
                     access: Access::new(),
@@ -95,7 +97,7 @@ macro_rules! impl_into_system {
 
             fn into_system(self) -> Self::System {
                 FunctionSystem {
-                    name: std::any::type_name::<Func>().to_string(),
+                    name: core::any::type_name::<Func>().to_string(),
                     func: self,
                     state: None,
                     access: Access::new(),

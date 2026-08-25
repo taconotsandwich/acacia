@@ -172,6 +172,7 @@ fn untyped_handle_wrong_type_returns_none() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn concurrent_set_loaded_from_multiple_threads() {
     use std::thread;
 

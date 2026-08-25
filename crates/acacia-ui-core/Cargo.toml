@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 html5ever = { workspace = true }

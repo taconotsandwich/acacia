@@ -20,9 +20,9 @@ server = ["acacia-gpu/server"]
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-3d"] }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 glam.workspace = true
@@ -32,7 +32,7 @@ serde.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 
 [[test]]
 name = "shader_registry"

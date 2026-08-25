@@ -21,7 +21,8 @@ mod staging;
 use staging::stage_inspection_project;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
-const INSPECT_USAGE: &str = "just inspect [all|core|2d-minimal|3d-minimal|rust-minimal]";
+const INSPECT_USAGE: &str =
+    "just inspect [all|core|2d-minimal|3d-minimal|rust-minimal|nostd-minimal]";
 
 #[derive(Debug, Eq, PartialEq)]
 enum InspectRequest {
@@ -118,7 +119,7 @@ fn select_ids(selector: &str, presets: &[TemplatePreset]) -> Result<Vec<String>,
         Ok(vec![selector.to_string()])
     } else {
         Err(format!(
-            "unknown sample '{selector}'; expected all, core, 2d-minimal, 3d-minimal, or rust-minimal"
+            "unknown sample '{selector}'; expected all, core, 2d-minimal, 3d-minimal, rust-minimal, or nostd-minimal"
         ))
     }
 }

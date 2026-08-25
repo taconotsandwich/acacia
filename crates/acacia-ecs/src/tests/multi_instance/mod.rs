@@ -1,4 +1,4 @@
-use std::alloc::Layout;
+use core::alloc::Layout;
 
 use acacia_core::{CloneFn, ComponentInfo, DropFn};
 
@@ -207,8 +207,8 @@ fn clone_deep_clones_raw_extras() {
 
 #[test]
 fn drop_called_on_remove_entity() {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::Arc;
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let counter = Arc::new(AtomicU32::new(0));
     let mut map = MultiInstanceMap::new();

@@ -51,15 +51,15 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 glam.workspace = true
 serde.workspace = true
@@ -71,7 +71,7 @@ uuid = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
 half.workspace = true

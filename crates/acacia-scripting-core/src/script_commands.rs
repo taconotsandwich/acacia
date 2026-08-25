@@ -1,6 +1,13 @@
-use std::cell::RefCell;
-use std::marker::PhantomData;
-use std::rc::Rc;
+use alloc::format;
+use alloc::rc::Rc;
+use alloc::vec::Vec;
+use core::cell::RefCell;
+use core::marker::PhantomData;
+
+#[cfg(feature = "managed")]
+use alloc::boxed::Box;
+#[cfg(feature = "managed")]
+use alloc::string::String;
 
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]
 use crate::types::FfiTransform2D;
@@ -146,9 +153,13 @@ pub enum CoreCommand {
     },
 }
 
+#[cfg(feature = "std")]
 thread_local! {
     static CORE_COMMANDS: RefCell<CoreCommandBuffer> = const { RefCell::new(CoreCommandBuffer::new()) };
-    #[cfg(feature = "managed")]
+}
+
+#[cfg(feature = "managed")]
+thread_local! {
     static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -195,6 +206,23 @@ impl CoreCommandBuffer {
             self.world = None;
         }
     }
+}
+
+#[cfg(feature = "std")]
+fn with_core_commands<R>(f: impl FnOnce(&RefCell<CoreCommandBuffer>) -> R) -> R {
+    CORE_COMMANDS.with(f)
+}
+
+#[cfg(not(feature = "std"))]
+/// With std off the buffer is process-global, not per thread, because the
+/// no_std engine runs in one execution context.
+static CORE_COMMANDS: acacia_core::__private::sync::Mutex<RefCell<CoreCommandBuffer>> =
+    acacia_core::__private::sync::Mutex::new(RefCell::new(CoreCommandBuffer::new()));
+
+#[cfg(not(feature = "std"))]
+fn with_core_commands<R>(f: impl FnOnce(&RefCell<CoreCommandBuffer>) -> R) -> R {
+    let guard = CORE_COMMANDS.lock();
+    f(&guard)
 }
 
 #[cfg(feature = "managed")]
@@ -245,7 +273,7 @@ pub fn preflight_recursive_clone_cell(
 
 /// Returns `true` if structural FFI calls should be deferred.
 pub fn is_deferred() -> bool {
-    CORE_COMMANDS.with(|buffer| buffer.borrow().deferred_depth != 0)
+    with_core_commands(|buffer| buffer.borrow().deferred_depth != 0)
 }
 
 /// Enable deferred mode.
@@ -270,7 +298,7 @@ pub fn enter_deferred_for(world: *mut acacia_ecs::World) {
 }
 
 fn enter_deferred_inner(world: Option<usize>) {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.deferred_depth == 0 && buffer.commands.is_empty() {
             buffer.world = world;
@@ -294,7 +322,7 @@ fn enter_deferred_inner(world: Option<usize>) {
 /// cross-world ambient scope.
 #[doc(hidden)]
 pub fn is_deferred_for(world: *mut acacia_ecs::World) -> bool {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.deferred_depth == 0 {
             return false;
@@ -312,7 +340,7 @@ pub fn is_deferred_for(world: *mut acacia_ecs::World) -> bool {
 
 /// Disable deferred mode.
 pub fn exit_deferred() {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         buffer.deferred_depth = buffer.deferred_depth.saturating_sub(1);
         buffer.clear_owner_if_idle();
@@ -321,7 +349,7 @@ pub fn exit_deferred() {
 
 /// Push a core command into the buffer.
 pub fn push_command(cmd: CoreCommand) {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         let active_world = active_world_address();
         if buffer.commands.is_empty() && buffer.deferred_depth == 0 {
@@ -348,7 +376,7 @@ struct CoreCommandCheckpoint {
 
 /// Capture the current end of the core-command buffer.
 fn core_command_checkpoint() -> CoreCommandCheckpoint {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let buffer = buffer.borrow();
         assert!(
             buffer.deferred_depth > 0,
@@ -366,7 +394,7 @@ fn core_command_checkpoint() -> CoreCommandCheckpoint {
 
 /// Validate and commit a live command checkpoint.
 fn commit_core_commands(checkpoint: &CoreCommandCheckpoint) {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let buffer = buffer.borrow();
         if !buffer.was_aborted(checkpoint) {
             buffer.validate(checkpoint);
@@ -376,7 +404,7 @@ fn commit_core_commands(checkpoint: &CoreCommandCheckpoint) {
 
 /// Drain commands appended after `checkpoint`, preserving any outer prefix.
 fn take_core_commands_after(checkpoint: &CoreCommandCheckpoint) -> Vec<CoreCommand> {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.was_aborted(checkpoint) {
             return Vec::new();
@@ -483,7 +511,7 @@ impl Drop for DeferredCommandScope {
 
 /// Take all buffered core commands, leaving the buffer empty.
 pub fn take_commands() -> Vec<CoreCommand> {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         buffer.generation = buffer.generation.wrapping_add(1);
         let mut drained = Vec::with_capacity(buffer.commands.len());
@@ -496,7 +524,7 @@ pub fn take_commands() -> Vec<CoreCommand> {
 /// Take all commands after verifying that they belong to `world`.
 #[doc(hidden)]
 pub fn take_commands_for(world: *mut acacia_ecs::World) -> Vec<CoreCommand> {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if !buffer.commands.is_empty() {
             match buffer.world {
@@ -516,7 +544,7 @@ pub fn take_commands_for(world: *mut acacia_ecs::World) -> Vec<CoreCommand> {
 }
 
 pub fn clear_commands() {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         buffer.generation = buffer.generation.wrapping_add(1);
         buffer.commands.clear();
@@ -527,7 +555,7 @@ pub fn clear_commands() {
 /// Abort the active core-command transaction and invalidate its live scopes.
 #[doc(hidden)]
 pub fn abort_core_commands() {
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         buffer.generation = buffer.generation.wrapping_add(1);
         buffer.abort_epoch = buffer.abort_epoch.wrapping_add(1);

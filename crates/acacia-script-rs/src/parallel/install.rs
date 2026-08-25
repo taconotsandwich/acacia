@@ -6,9 +6,14 @@
 //! upserting them into the schedule in the deterministic order the flush barrier
 //! then replays.
 
-use std::any::TypeId;
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::any::TypeId;
+
+use acacia_core::__private::collections::HashSet;
+use acacia_core::__private::sync::Mutex;
 
 use acacia_ecs::{
     Access, ComponentTypeId, Disabled, DisabledByParent, ExecutionPlacement, Schedule,

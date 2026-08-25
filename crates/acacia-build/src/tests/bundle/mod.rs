@@ -3,6 +3,56 @@ use crate::platform::TargetPlatform;
 use super::*;
 
 #[test]
+fn test_bundle_bare() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(linked.join("data")).unwrap();
+    std::fs::write(linked.join("libacacia_host.a"), "staticlib").unwrap();
+    std::fs::write(linked.join("acacia-runtime-linkcheck"), "linkcheck").unwrap();
+    std::fs::write(linked.join("acacia_host.h"), "header").unwrap();
+    std::fs::write(linked.join("data/content.image"), "image").unwrap();
+
+    let output = dir.path().join("bundle");
+    bundle_bare(&output, "BareGame", &linked).unwrap();
+
+    let bundle = output.join("BareGame");
+    assert_eq!(
+        std::fs::read_to_string(bundle.join("libacacia_host.a")).unwrap(),
+        "staticlib"
+    );
+    assert_eq!(
+        std::fs::read_to_string(bundle.join("acacia-runtime-linkcheck")).unwrap(),
+        "linkcheck"
+    );
+    assert_eq!(
+        std::fs::read_to_string(bundle.join("acacia_host.h")).unwrap(),
+        "header"
+    );
+    assert_eq!(
+        std::fs::read_to_string(bundle.join("data/content.image")).unwrap(),
+        "image"
+    );
+}
+
+#[test]
+fn test_bundle_bare_requires_the_staticlib() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(linked.join("data")).unwrap();
+    std::fs::write(linked.join("acacia-runtime-linkcheck"), "linkcheck").unwrap();
+    std::fs::write(linked.join("acacia_host.h"), "header").unwrap();
+    std::fs::write(linked.join("data/content.image"), "image").unwrap();
+
+    let error = bundle_bare(&dir.path().join("bundle"), "BareGame", &linked).unwrap_err();
+
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(
+        error.to_string(),
+        "missing bare bundle artifact: libacacia_host.a"
+    );
+}
+
+#[test]
 fn test_bundle_macos() {
     let dir = tempfile::tempdir().unwrap();
     let exe = dir.path().join("test_exe");

@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 mod android;
+mod bare;
 mod desktop;
 mod ios;
 
 pub use android::{bundle_android, resolve_android_sdk};
+pub use bare::bundle_bare;
 pub use desktop::{bundle_linux, bundle_macos, bundle_windows};
 pub use ios::bundle_ios;
 
@@ -33,6 +36,53 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
         } else {
             std::fs::copy(&src_path, &dst_path)?;
         }
+    }
+    Ok(())
+}
+
+fn replace_bundle_dir(
+    output_dir: &Path,
+    bundle_name: &str,
+    populate: impl FnOnce(&Path) -> Result<(), std::io::Error>,
+) -> Result<(), std::io::Error> {
+    static NEXT_STAGING_ID: AtomicU64 = AtomicU64::new(0);
+
+    std::fs::create_dir_all(output_dir)?;
+    let id = NEXT_STAGING_ID.fetch_add(1, Ordering::Relaxed);
+    let unique = format!("{}-{id}", std::process::id());
+    let staging = output_dir.join(format!(".{bundle_name}.staging-{unique}"));
+    let backup = output_dir.join(format!(".{bundle_name}.backup-{unique}"));
+    let destination = output_dir.join(bundle_name);
+
+    std::fs::create_dir(&staging)?;
+    if let Err(error) = populate(&staging) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+
+    let had_previous = destination.exists();
+    if had_previous {
+        if let Err(error) = std::fs::rename(&destination, &backup) {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(error);
+        }
+    }
+    if let Err(error) = std::fs::rename(&staging, &destination) {
+        if had_previous {
+            if let Err(restore_error) = std::fs::rename(&backup, &destination) {
+                return Err(std::io::Error::new(
+                    restore_error.kind(),
+                    format!(
+                        "failed to install bundle ({error}) and restore the previous bundle: {restore_error}"
+                    ),
+                ));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    if had_previous {
+        std::fs::remove_dir_all(backup)?;
     }
     Ok(())
 }

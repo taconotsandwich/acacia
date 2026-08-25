@@ -1,5 +1,9 @@
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-use std::path::Path;
+use alloc::string::String;
+#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+use alloc::vec::Vec;
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
+use std::path::{Path, PathBuf};
 
 use acacia_ecs::Resource;
 
@@ -12,7 +16,7 @@ pub struct DylibRegistry(pub acacia_dylib::FunctionRegistry);
 impl Resource for DylibRegistry {}
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-impl std::ops::Deref for DylibRegistry {
+impl core::ops::Deref for DylibRegistry {
     type Target = acacia_dylib::FunctionRegistry;
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -20,7 +24,7 @@ impl std::ops::Deref for DylibRegistry {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-impl std::ops::DerefMut for DylibRegistry {
+impl core::ops::DerefMut for DylibRegistry {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
     }
@@ -192,7 +196,7 @@ impl App {
             Some(r) => &mut r.0 as *mut acacia_dylib::FunctionRegistry,
             None => return,
         };
-        let mut reloaded: Vec<(String, std::path::PathBuf)> = Vec::new();
+        let mut reloaded: Vec<(String, PathBuf)> = Vec::new();
         for event in events {
             // SAFETY: DylibWatcher and DylibRegistry are disjoint resources.
             let reg = unsafe { &mut *registry };

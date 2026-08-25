@@ -274,7 +274,14 @@ fn node_featureless_test_step() -> Step {
     libtest_step(
         "isolation.node-featureless-tests",
         "node scripting-off tests",
-        vec!["test", "-p", "acacia-node", "--no-default-features"],
+        vec![
+            "test",
+            "-p",
+            "acacia-node",
+            "--no-default-features",
+            "--features",
+            "std",
+        ],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
             LibtestSuite::new(

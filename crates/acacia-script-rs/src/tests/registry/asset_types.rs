@@ -6,7 +6,7 @@ const FIELD: &str = "target";
 fn field_meta(kind: FieldKind, asset_type: Option<&[u8]>) -> FieldMeta {
     let (asset_type_ptr, asset_type_len) = asset_type
         .map(|name| (name.as_ptr(), name.len()))
-        .unwrap_or((std::ptr::null(), 0));
+        .unwrap_or((core::ptr::null(), 0));
     FieldMeta {
         name_ptr: FIELD.as_ptr(),
         name_len: FIELD.len(),

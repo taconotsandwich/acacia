@@ -455,7 +455,7 @@ fn surviving_reference_entry(
     lookup: &[(i32, u64)],
     set: &[u64],
 ) -> crate::file::SerializedReferenceEntry {
-    let mut dynamic = std::collections::BTreeMap::new();
+    let mut dynamic = alloc::collections::BTreeMap::new();
     dynamic.insert("Array".to_string(), rid_collection(array));
     dynamic.insert("List".to_string(), aggregate_collection(list, 7));
     dynamic.insert("Lookup".to_string(), rid_dictionary(lookup));
@@ -505,7 +505,7 @@ fn missing_type_node_file() -> crate::file::NodeFile {
         crate::file::SerializedReferenceEntry::new(
             MISSING_REFERENCE_TYPE,
             vec![0xff],
-            std::collections::BTreeMap::new(),
+            alloc::collections::BTreeMap::new(),
         )
         .unwrap(),
     )
@@ -515,7 +515,7 @@ fn missing_type_node_file() -> crate::file::NodeFile {
         crate::file::SerializedReferenceEntry::new(
             SECOND_MISSING_REFERENCE_TYPE,
             Vec::new(),
-            std::collections::BTreeMap::new(),
+            alloc::collections::BTreeMap::new(),
         )
         .unwrap(),
     )

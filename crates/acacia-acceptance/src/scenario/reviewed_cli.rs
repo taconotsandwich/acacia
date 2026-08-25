@@ -65,6 +65,7 @@ pub(in crate::scenario) struct ResolvedProjection {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReviewedCliScenario {
     InvalidBuild,
+    InvalidHostBuild,
     PackageDiamond,
     PackageCycle,
 }
@@ -73,6 +74,7 @@ impl ReviewedCliScenario {
     fn parse(value: &str) -> Result<Self, String> {
         match value {
             "build-invalid-request-001" => Ok(Self::InvalidBuild),
+            "build-host-invalid-request-001" => Ok(Self::InvalidHostBuild),
             "package-diamond-resolution-001" => Ok(Self::PackageDiamond),
             "package-cycle-rejection-001" => Ok(Self::PackageCycle),
             other => Err(format!(
@@ -83,14 +85,14 @@ impl ReviewedCliScenario {
 
     const fn fixture_name(self) -> &'static str {
         match self {
-            Self::InvalidBuild => "c11_platform_build",
+            Self::InvalidBuild | Self::InvalidHostBuild => "c11_platform_build",
             Self::PackageDiamond | Self::PackageCycle => "c11_package_registry",
         }
     }
 
     const fn package_case(self) -> Option<package::PackageCase> {
         match self {
-            Self::InvalidBuild => None,
+            Self::InvalidBuild | Self::InvalidHostBuild => None,
             Self::PackageDiamond => Some(package::PackageCase::Diamond),
             Self::PackageCycle => Some(package::PackageCase::Cycle),
         }
@@ -164,6 +166,9 @@ impl AcceptanceWorld {
         let workspace =
             FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
+        if scenario == ReviewedCliScenario::InvalidHostBuild {
+            invalid_build::prepare_host_profiles(&self.scope)?;
+        }
         self.reviewed_cli.package_preparation = scenario
             .package_case()
             .map(|case| package::prepare(&self.scope, case))
@@ -179,6 +184,17 @@ impl AcceptanceWorld {
     ) -> Result<(), String> {
         self.require_reviewed_cli_execution(ReviewedCliScenario::InvalidBuild)?;
         let observation = invalid_build::execute(&mut self.scope, target, profile)?;
+        self.reviewed_cli.observation = Some(ReviewedCliObservation::InvalidBuild(observation));
+        Ok(())
+    }
+
+    pub fn execute_reviewed_invalid_host_build(
+        &mut self,
+        flags: &str,
+        manifest_tweak: &str,
+    ) -> Result<(), String> {
+        self.require_reviewed_cli_execution(ReviewedCliScenario::InvalidHostBuild)?;
+        let observation = invalid_build::execute_host(&mut self.scope, flags, manifest_tweak)?;
         self.reviewed_cli.observation = Some(ReviewedCliObservation::InvalidBuild(observation));
         Ok(())
     }
@@ -217,6 +233,22 @@ impl AcceptanceWorld {
             None => return Err("invalid-build Then ran before When".to_owned()),
         };
         let value = observation.rejection_value(declared_class, declared_message)?;
+        self.record_reviewed_cli_observations(vec![(
+            "build.error",
+            ObservationUnit::Unitless,
+            value,
+        )])
+    }
+
+    pub fn record_reviewed_host_rejection(&mut self, declared_message: &str) -> Result<(), String> {
+        let observation = match self.reviewed_cli.observation.as_ref() {
+            Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
+            Some(ReviewedCliObservation::Package(_)) => {
+                return Err("invalid host-build Then observed a package result".to_owned())
+            }
+            None => return Err("invalid host-build Then ran before When".to_owned()),
+        };
+        let value = observation.host_rejection_value(declared_message)?;
         self.record_reviewed_cli_observations(vec![(
             "build.error",
             ObservationUnit::Unitless,
@@ -308,7 +340,31 @@ pub(in crate::scenario) fn run_cli(
     scope: &mut ScenarioScope,
     process_name: &str,
     description: &str,
+    command: Command,
+) -> Result<CliOutput, String> {
+    let output = run_observed_process(scope, process_name, description, command, CLI_TIMEOUT)?;
+    scope.cli_process()?.validate_executable()?;
+    Ok(output)
+}
+
+pub(in crate::scenario) fn run_cli_with_timeout(
+    scope: &mut ScenarioScope,
+    process_name: &str,
+    description: &str,
+    command: Command,
+    timeout: Duration,
+) -> Result<CliOutput, String> {
+    let output = run_observed_process(scope, process_name, description, command, timeout)?;
+    scope.cli_process()?.validate_executable()?;
+    Ok(output)
+}
+
+pub(in crate::scenario) fn run_observed_process(
+    scope: &mut ScenarioScope,
+    process_name: &str,
+    description: &str,
     mut command: Command,
+    timeout: Duration,
 ) -> Result<CliOutput, String> {
     command.stdin(Stdio::null());
     BoundedPipeCapture::configure(&mut command);
@@ -327,7 +383,7 @@ pub(in crate::scenario) fn run_cli(
         process,
         &mut capture,
         description,
-        CLI_TIMEOUT,
+        timeout,
     );
     let output = capture.finish(description);
     let mut failures = output.issues;
@@ -346,7 +402,6 @@ pub(in crate::scenario) fn run_cli(
         ));
     }
     let status = wait.expect("successful CLI wait retains its exit status");
-    scope.cli_process()?.validate_executable()?;
     Ok(CliOutput {
         exit_code: status.code(),
         stdout: DecodedOutput::from_bytes(output.stdout),

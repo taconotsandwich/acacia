@@ -1,4 +1,18 @@
-//! `[build.release]` and `[build.features]` manifest sections.
+//! `[build.host]`, `[build.release]`, and `[build.features]` manifest sections.
+//!
+//! `[build.host]` declares named host profiles. Its `default` key selects a
+//! profile when `--host` is absent; the build target remains a CLI flag, while
+//! a bare target triple belongs to the selected profile:
+//!
+//! ```toml
+//! [build.host]
+//! default = "handheld"
+//!
+//! [build.host.handheld]
+//! kind = "no-std"
+//! target = "aarch64-unknown-none"
+//! heap_bytes = 8388608
+//! ```
 //!
 //! `[build.release]` owns the knobs of the single shipping cargo profile the
 //! CLI build emits for release builds. The defaults reproduce the size-tuned
@@ -11,8 +25,157 @@
 //! current behavior (everything compiled in), and the build steps that consume
 //! the knobs land with the size-gating wave.
 
-use serde::de::{self, Deserializer};
+use std::collections::BTreeMap;
+
+use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::Deserialize;
+
+pub const DEFAULT_BARE_HEAP_BYTES: u64 = 8 * 1024 * 1024;
+
+/// A named entry under `[build.host]`.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct BuildHostProfile {
+    /// Host runtime kind. Defaults to [`BuildHostKind::Std`].
+    pub kind: BuildHostKind,
+    /// Bare target triple used when the CLI selects a bare build target.
+    pub target: Option<String>,
+    /// Static arena size for a bare host. Defaults to 8 MiB when omitted.
+    pub heap_bytes: Option<u64>,
+}
+
+impl BuildHostProfile {
+    pub fn heap_bytes_or_default(&self) -> u64 {
+        self.heap_bytes.unwrap_or(DEFAULT_BARE_HEAP_BYTES)
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BuildHostKind {
+    #[default]
+    Std,
+    NoStd,
+}
+
+impl BuildHostKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Std => "std",
+            Self::NoStd => "no-std",
+        }
+    }
+
+    pub fn is_no_std(&self) -> bool {
+        matches!(self, Self::NoStd)
+    }
+}
+
+/// The `[build.host]` profile collection and optional default selection.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BuildHostSection {
+    pub default: Option<String>,
+    pub profiles: BTreeMap<String, BuildHostProfile>,
+}
+
+impl<'de> Deserialize<'de> for BuildHostSection {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct BuildHostSectionVisitor;
+
+        impl<'de> Visitor<'de> for BuildHostSectionVisitor {
+            type Value = BuildHostSection;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a build.host table containing named host profiles")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut section = BuildHostSection::default();
+
+                while let Some((name, value)) = map.next_entry::<String, toml::Value>()? {
+                    if name == "default" {
+                        if value.is_table() {
+                            return Err(de::Error::custom(
+                                "host profile name 'default' is reserved",
+                            ));
+                        }
+                        section.default = Some(value.try_into().map_err(de::Error::custom)?);
+                        continue;
+                    }
+                    validate_host_profile_name::<A::Error>(&name)?;
+                    if !value.is_table() {
+                        return Err(de::Error::custom(format!(
+                            "host profile '{name}' must be a table"
+                        )));
+                    }
+                    let profile = value.try_into().map_err(de::Error::custom)?;
+                    section.profiles.insert(name, profile);
+                }
+
+                if let Some(default) = section.default.as_deref() {
+                    if default != "std" && !section.profiles.contains_key(default) {
+                        return Err(de::Error::custom(format!(
+                            "default host profile '{default}' is not declared"
+                        )));
+                    }
+                }
+
+                Ok(section)
+            }
+        }
+
+        deserializer.deserialize_map(BuildHostSectionVisitor)
+    }
+}
+
+fn validate_host_profile_name<E: de::Error>(name: &str) -> Result<(), E> {
+    if matches!(name, "std" | "default") {
+        return Err(E::custom(format!("host profile name '{name}' is reserved")));
+    }
+    let valid = !name.is_empty()
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && !name.contains("--")
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    if !valid {
+        return Err(E::custom(format!(
+            "invalid host profile name '{name}'; expected a non-empty kebab-case identifier"
+        )));
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostSelection<'a> {
+    Std,
+    Profile(&'a str, &'a BuildHostProfile),
+}
+
+impl BuildHostSection {
+    pub fn select(&self, flag: Option<&str>) -> Result<HostSelection<'_>, String> {
+        let Some(name) = flag.or(self.default.as_deref()) else {
+            return Ok(HostSelection::Std);
+        };
+        if name == "std" {
+            return Ok(HostSelection::Std);
+        }
+        if let Some((declared_name, profile)) = self.profiles.get_key_value(name) {
+            return Ok(HostSelection::Profile(declared_name, profile));
+        }
+
+        let declared = self
+            .profiles
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        Err(format!(
+            "unknown host profile '{name}'; declared profiles: {declared} (or the builtin 'std')"
+        ))
+    }
+}
 
 /// `[build.release]`: the configurable knobs of the release cargo profile and
 /// the release content-pack compression.
@@ -27,8 +190,8 @@ pub struct BuildReleaseSection {
     /// Cargo `strip`: `"none"`, `"debuginfo"`, or `"symbols"`.
     /// Default `"symbols"`.
     pub strip: StripMode,
-    /// Cargo `panic`: `"unwind"` or `"abort"`. Default `"unwind"`.
-    pub panic: PanicStrategy,
+    /// Cargo `panic`: `"unwind"` or `"abort"`. Unset uses the host default.
+    pub panic: Option<PanicStrategy>,
     /// Recompile the target standard library. Default `false`.
     pub build_std: bool,
     /// Drop panic formatting and unwinding machinery from the recompiled
@@ -42,6 +205,13 @@ pub struct BuildReleaseSection {
     /// Compression for content groups whose own setting is empty/unset:
     /// `"none"`, `"lz4"`, or `"zstd"`. Default `"zstd"` (smallest packs).
     pub pack_compression: PackCompression,
+}
+
+impl BuildReleaseSection {
+    /// Resolve an unset panic knob to the current release-profile default.
+    pub fn panic_strategy(&self) -> PanicStrategy {
+        self.panic.unwrap_or_default()
+    }
 }
 
 /// `[build.features]`: forward-declared runtime capability knobs for size

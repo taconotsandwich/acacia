@@ -1,6 +1,11 @@
 //! Validation and ownership conversion for plugin-provided script manifests.
 
-use std::collections::HashSet;
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
 
 use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 use acacia_scripting_core::field_tlv::decode_fields;
@@ -203,7 +208,7 @@ unsafe fn read_field_metas(
         });
     }
     // SAFETY: caller guarantees `fields` points to `field_count` valid FieldMetas.
-    let metas: &[FieldMeta] = unsafe { std::slice::from_raw_parts(fields, field_count) };
+    let metas: &[FieldMeta] = unsafe { core::slice::from_raw_parts(fields, field_count) };
     let mut out = Vec::with_capacity(metas.len());
     let mut names = HashSet::with_capacity(metas.len());
     for meta in metas {
@@ -352,7 +357,7 @@ unsafe fn read_layout_claims(
     }
     // SAFETY: caller guarantees the pointer covers `layout_claim_count` claims.
     let claims: &[LayoutClaim] =
-        unsafe { std::slice::from_raw_parts(record.layout_claims, record.layout_claim_count) };
+        unsafe { core::slice::from_raw_parts(record.layout_claims, record.layout_claim_count) };
     let mut out = Vec::with_capacity(claims.len());
     let mut seen = HashSet::with_capacity(claims.len());
     for claim in claims {
@@ -437,7 +442,7 @@ unsafe fn read_field_defaults(
         });
     }
     // SAFETY: caller guarantees the span covers `field_defaults_len` bytes.
-    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(field_defaults, field_defaults_len) };
+    let bytes: &[u8] = unsafe { core::slice::from_raw_parts(field_defaults, field_defaults_len) };
     let entries = decode_fields(bytes).map_err(|e| RegistryError::MalformedManifest {
         reason: format!(
             "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
@@ -467,7 +472,7 @@ unsafe fn read_field_defaults(
                 "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
             ),
         })?;
-    let mut defaults: std::collections::HashMap<String, _> = entries.into_iter().collect();
+    let mut defaults: HashMap<String, _> = entries.into_iter().collect();
     for field in fields.iter_mut() {
         let Some(value) = defaults.remove(&field.name) else {
             continue;
@@ -579,8 +584,8 @@ pub(super) unsafe fn read_manifest_str(ptr: *const u8, len: usize) -> Option<Str
         return None;
     }
     // SAFETY: caller guarantees `ptr` is valid for `len` bytes.
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
-    std::str::from_utf8(bytes).ok().map(|s| s.to_owned())
+    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
+    core::str::from_utf8(bytes).ok().map(|s| s.to_owned())
 }
 
 /// Read a declared-access list into an owned `Vec<String>`.
@@ -599,7 +604,7 @@ unsafe fn read_access_list(list: &AccessList) -> Result<Vec<String>, RegistryErr
         });
     }
     // SAFETY: caller guarantees `names` points to `count` valid AccessNames.
-    let names = unsafe { std::slice::from_raw_parts(list.names, list.count) };
+    let names = unsafe { core::slice::from_raw_parts(list.names, list.count) };
     let mut out = Vec::with_capacity(names.len());
     for entry in names {
         // SAFETY: each AccessName's ptr/len describes valid bytes per contract.

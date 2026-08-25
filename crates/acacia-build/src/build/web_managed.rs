@@ -76,7 +76,7 @@ pub(super) fn build_web_csharp_project(
         .arg("-c")
         .arg(configuration)
         .arg("-r")
-        .arg(ctx.target.dotnet_rid())
+        .arg(super::managed::managed_dotnet_rid(ctx.target)?)
         .arg("-o")
         .arg(publish_dir)
         .arg("--nologo")

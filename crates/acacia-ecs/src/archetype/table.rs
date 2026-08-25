@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use alloc::vec::Vec;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
@@ -167,7 +169,7 @@ impl ArchetypeTable {
 
         let mut first_panic = None;
         for col in self.columns.values_mut() {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let result = catch_unwind(AssertUnwindSafe(|| {
                 col.get_mut().swap_remove(row);
             }));
             if first_panic.is_none() {
@@ -180,7 +182,7 @@ impl ArchetypeTable {
         }
 
         if let Some(payload) = first_panic {
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
 
         if row == last {

@@ -6,9 +6,11 @@ publish = false
 autobenches = false
 
 [features]
-default = []
-authoring = ["managed", "dep:toml"]
+default = ["std"]
+std = ["acacia-app?/std", "acacia-binary/std", "acacia-core/std", "acacia-ecs/std", "glam/std"]
+authoring = ["std", "managed", "dep:toml"]
 managed-data = [
+    "std",
     "dep:serde",
     "dep:serde_json",
     "dep:thiserror",
@@ -18,8 +20,8 @@ managed-data = [
 # explicit `&World` that resolve, load, inspect and read assets. Reachable
 # without `managed`, because a game that scripts in Rust has no managed host to
 # reach them through.
-assets = ["dep:acacia-loader", "dep:dashmap"]
-managed = ["managed-data", "assets", "dep:tracing"]
+assets = ["std", "dep:acacia-loader", "dep:dashmap"]
+managed = ["std", "managed-data", "assets", "dep:tracing"]
 # The host-side script clock: the one driver that mirrors the engine frame time
 # into `TimeResource`. It needs the `App`/`Time` types, so it carries the
 # `acacia-app` edge and is opt-in - the plugin side of Rust scripting links this
@@ -31,12 +33,12 @@ dimension-3d = ["acacia-ecs/dimension-3d"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, optional = true }
-acacia-binary = { path = "../acacia-binary" }
-acacia-core = { path = "../acacia-core" }
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
-acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 dashmap = { workspace = true, optional = true }
-glam.workspace = true
+glam = { version = "=0.33.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }

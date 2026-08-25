@@ -13,6 +13,9 @@
 //! octree placement strategy; elements straddling the center plane stay at the
 //! parent.
 
+#[cfg(test)]
+use alloc::vec;
+use alloc::vec::Vec;
 use glam::Vec3;
 use smallvec::SmallVec;
 

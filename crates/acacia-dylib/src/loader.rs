@@ -1,4 +1,4 @@
-use std::ffi::CStr;
+use core::ffi::{c_char, CStr};
 use std::panic::catch_unwind;
 use std::path::Path;
 
@@ -65,7 +65,7 @@ pub(crate) fn load_library(
 
     // Resolve each declared export symbol.
     let exports_slice =
-        unsafe { std::slice::from_raw_parts(manifest.exports, manifest.export_count) };
+        unsafe { core::slice::from_raw_parts(manifest.exports, manifest.export_count) };
 
     let mut export_names = Vec::with_capacity(manifest.export_count);
     for entry in exports_slice {
@@ -97,6 +97,6 @@ unsafe fn read_c_str(ptr: *const u8) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
-    let cstr = unsafe { CStr::from_ptr(ptr as *const std::ffi::c_char) };
+    let cstr = unsafe { CStr::from_ptr(ptr as *const c_char) };
     cstr.to_str().ok().map(|s| s.to_owned())
 }

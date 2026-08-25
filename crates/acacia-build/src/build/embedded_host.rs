@@ -13,16 +13,16 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_project::manifest::BuildReleaseSection;
+use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
 use acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR;
 
-use crate::platform::BuildProfile;
+use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
     release_profile::{
-        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
-        release_profile_cargo_env, release_profile_tables_toml,
+        apply_release_rustflags, cargo_uses_host_default_layout, host_profile_tables_toml,
+        release_build_std_env, release_profile_cargo_env, release_profile_tables_toml,
     },
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
@@ -59,12 +59,12 @@ pub(super) fn plugin_declares_server_feature(manifest: &toml::Value) -> bool {
 }
 
 #[derive(Debug, Eq, PartialEq)]
-struct EmbeddedHostCargoLayout<'a> {
-    cargo_artifact_dir: PathBuf,
-    target_args: Option<[&'a str; 2]>,
+pub(super) struct EmbeddedHostCargoLayout<'a> {
+    pub(super) cargo_artifact_dir: PathBuf,
+    pub(super) target_args: Option<[&'a str; 2]>,
 }
 
-fn embedded_host_cargo_layout<'a>(
+pub(super) fn embedded_host_cargo_layout<'a>(
     host_target_dir: &Path,
     target_triple: &'a str,
     profile_dir: &str,
@@ -89,7 +89,10 @@ pub(super) fn compile_embedded_host_runtime(
     plugin: &EmbeddedNativePlugin,
     shader_library: Option<&Path>,
 ) -> Result<PathBuf, CliError> {
-    let target_triple = ctx.target.rust_target();
+    if ctx.target == TargetPlatform::Bare {
+        return Err(CliError::BareHostPending);
+    }
+    let target_triple = ctx.rust_target();
     eprintln!(
         "step 9/14: compiling Rust runtime for {} (embedded plugin '{}')...",
         target_triple, plugin.key
@@ -113,12 +116,13 @@ pub(super) fn compile_embedded_host_runtime(
         &host_dir,
         &features,
         &ctx.manifest.build.release,
+        ctx.host_kind(),
         ctx.is_server(),
     )?;
     // The generated host is the one graph that carries this CLI's engine crates
     // and the plugin's side by side, so a plugin anchored to another acacia
     // checkout collides here rather than in the plugin's own build.
-    super::cargo_graph::validate_release_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
+    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
         |error| super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
     )?;
 
@@ -169,19 +173,24 @@ pub(super) fn compile_embedded_host_runtime(
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }
     // Keep native host toolchain wiring shared with the ordinary runtime build.
-    configure_runtime_build_env(ctx.target, &mut command)?;
+    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     // A project with a native plugin ships this embedded host as its game
     // executable, so it must honor the same build-std knobs as the ordinary
     // runtime. Recompiling std requires an explicit target, which selects the
     // triple-qualified artifact layout above.
     if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
+        {
             command.env(key, value);
         }
-        for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
+        for (key, value) in release_build_std_env(&ctx.manifest.build.release, ctx.host_kind()) {
             command.env(key, value);
         }
-        apply_release_rustflags(&ctx.manifest.build.release, target_triple, &mut command);
+        apply_release_rustflags(
+            &ctx.manifest.build.release,
+            &ctx.resolved_target,
+            &mut command,
+        );
     }
 
     let output = command
@@ -217,6 +226,7 @@ fn generate_embedded_host_crate(
     host_dir: &Path,
     features: &[String],
     release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
     server: bool,
 ) -> Result<(), CliError> {
     let src_dir = host_dir.join("src");
@@ -231,7 +241,14 @@ fn generate_embedded_host_crate(
     let acacia_runtime_dir = workspace_root().join("crates").join("acacia-runtime");
     std::fs::write(
         host_dir.join("Cargo.toml"),
-        render_host_cargo_toml(&acacia_runtime_dir, plugin, features, release, server),
+        render_host_cargo_toml(
+            &acacia_runtime_dir,
+            plugin,
+            features,
+            release,
+            host_kind,
+            server,
+        ),
     )?;
     std::fs::write(
         src_dir.join("main.rs"),
@@ -245,10 +262,7 @@ fn generate_embedded_host_crate(
     // shared crate to the version already compiled for the workspace. The
     // mandatory metadata validation resolves the generated host and plugin
     // into this lock before the subsequent `--locked` build.
-    let ws_lock = workspace_root().join("Cargo.lock");
-    if ws_lock.is_file() {
-        std::fs::copy(&ws_lock, host_dir.join("Cargo.lock"))?;
-    }
+    copy_workspace_cargo_lock(host_dir)?;
 
     Ok(())
 }
@@ -258,6 +272,7 @@ fn render_host_cargo_toml(
     plugin: &EmbeddedNativePlugin,
     features: &[String],
     release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
     server: bool,
 ) -> String {
     let feature_list = features
@@ -271,7 +286,11 @@ fn render_host_cargo_toml(
     // of truth), so the two graphs can never drift. The size knobs (`lto`,
     // `opt-level`, `strip`) apply to the complete graph without hidden
     // per-package optimization exceptions.
-    let profiles = release_profile_tables_toml(release);
+    let profiles = if host_kind.is_no_std() {
+        host_profile_tables_toml(release, host_kind)
+    } else {
+        release_profile_tables_toml(release)
+    };
     let plugin_dependency = if server && plugin.server_feature {
         format!(
             "{{ path = \"{}\", default-features = false, features = [\"server\"] }}",
@@ -443,7 +462,7 @@ fn main() {\n\
 // the same shared sccache as the ordinary runtime build (the workspace build
 // already requires sccache on PATH). The Linux target flag is inert on other
 // hosts and matches the workspace default.
-const HOST_CARGO_CONFIG: &str = "\
+pub(super) const HOST_CARGO_CONFIG: &str = "\
 # GENERATED by acacia-build (embedded release host).\n\
 [build]\n\
 rustc-wrapper = \"sccache\"\n\
@@ -454,8 +473,16 @@ rustflags = [\"-C\", \"link-arg=-fuse-ld=mold\"]\n";
 /// Escape a value for a TOML basic (double-quoted) string. Paths on the host
 /// targets this route serves contain neither backslashes nor quotes, but escape
 /// defensively so an unusual project directory can never corrupt the manifest.
-fn toml_escape(value: &str) -> String {
+pub(super) fn toml_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+pub(super) fn copy_workspace_cargo_lock(host_dir: &Path) -> Result<(), CliError> {
+    let workspace_lock = workspace_root().join("Cargo.lock");
+    if workspace_lock.is_file() {
+        std::fs::copy(workspace_lock, host_dir.join("Cargo.lock"))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

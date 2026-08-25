@@ -7,8 +7,11 @@
 //! event) is pinned by the dylib-crossing test in `acacia-runtime`, because a unit
 //! test here shares one compilation graph with the host and would pass either way.
 
-use std::any::TypeId;
-use std::sync::Arc;
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::sync::Arc;
+use alloc::vec;
+use core::any::TypeId;
 
 use acacia_ecs::{Access, Event, Resource, World, WorldAccess};
 

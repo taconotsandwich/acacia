@@ -39,7 +39,7 @@ fn dependency_test_server(
 }
 
 fn wait_for_dependency_graph(server: &AssetServer, parent: &Handle<TextAsset>) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
     while matches!(
         parent.state(),
         HandleState::NotLoaded | HandleState::Loading

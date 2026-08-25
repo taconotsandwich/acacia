@@ -5,34 +5,50 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["async-loading"]
-async-loading = ["dep:tokio"]
+default = ["std", "async-loading"]
+std = [
+    "acacia-core/std",
+    "acacia-ecs/std",
+    "acacia-app/std",
+    "acacia-asset/std",
+    "acacia-binary/std",
+    "serde/std",
+    "thiserror/std",
+    "uuid/std",
+    "uuid/v4",
+    "uuid/js",
+    "dep:arc-swap",
+    "dep:dashmap",
+    "dep:flume",
+]
+async-loading = ["std", "dep:tokio"]
 authoring = [
+    "std",
     "dep:toml",
     "development",
     "acacia-asset/authoring",
     "acacia-binary/authoring",
 ]
-development = []
-hot-reload = []
-http = ["dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
-lz4 = ["dep:lz4_flex"]
-zstd = ["dep:zstd"]
+development = ["std"]
+hot-reload = ["std"]
+http = ["std", "dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
+lz4 = ["std", "dep:lz4_flex"]
+zstd = ["std", "dep:zstd"]
 
 [dependencies]
-acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", default-features = false }
-acacia-binary = { path = "../acacia-binary" }
-arc-swap.workspace = true
-dashmap.workspace = true
-flume.workspace = true
+acacia-binary = { path = "../acacia-binary", default-features = false }
+arc-swap = { workspace = true, optional = true }
+dashmap = { workspace = true, optional = true }
+flume = { workspace = true, optional = true }
 lz4_flex = { workspace = true, optional = true }
-serde.workspace = true
-thiserror.workspace = true
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+thiserror = { version = "=2.0.19", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid.workspace = true
+uuid = { version = "=1.24.0", default-features = false, features = ["serde"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
@@ -42,7 +58,7 @@ webpki-root-certs = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["authoring"] }
 wiremock.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

@@ -17,7 +17,18 @@ publish = false
 # compiled the `#[used]` slice the merged image would carry two definitions -
 # which linkme's duplicate-slice guard turns into a panic (and, across the
 # `extern "C-unwind"` manifest getter, a process abort) on first manifest read.
-default = ["plugin"]
+default = ["std", "plugin"]
+std = [
+    "acacia-core/std",
+    "acacia-ecs/std",
+    "acacia-scripting-core/std",
+    "acacia-loader?/std",
+    "uuid/std",
+    "uuid/v4",
+    "uuid/v5",
+    "uuid/serde",
+    "uuid/js",
+]
 plugin = ["dep:acacia-script-rs-derive", "dep:linkme"]
 # The asset seam's local arm. With this on, `AssetSeam::local` points the eleven
 # entries at this image's own copy of `acacia_scripting_core::assets`, which is
@@ -25,6 +36,7 @@ plugin = ["dep:acacia-script-rs-derive", "dep:linkme"]
 # builds without it and takes the host's seam instead, so the default plugin
 # graph carries no asset stack at all.
 assets = [
+    "std",
     "dep:acacia-loader",
     "acacia-scripting-core/assets",
 ]
@@ -38,22 +50,22 @@ dimension-3d = [
 ]
 
 [dependencies]
-acacia-core = { path = "../acacia-core" }
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # Only the asset seam's local arm reaches the loader, for the `HandleState` the
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
-acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
-uuid = { workspace = true }
+uuid = { version = "=1.24.0", default-features = false }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }
 # The `AssetState` mirror is pinned against the real `acacia_loader::HandleState`
 # it stands for. As a dev-dependency the loader is nameable in every
 # configuration, so that pin runs whether or not `assets` is on.
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 # The parallel-runner tests query the size of the same global rayon pool the
 # schedule executor dispatches on, to guard the real-overlap rendezvous assert.

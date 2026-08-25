@@ -4,9 +4,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::platform::TargetPlatform;
 
 use super::{
+    content_image::write_content_image,
     fs::{copy_dir_recursive, walk_files},
     managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
-    wasm, BuildContext, CliError,
+    no_std_host::NoStdHostShape,
+    wasm, workspace_root, BuildContext, CliError,
 };
 
 // Stages (copies) the runtime binary, scripts, and data into
@@ -25,6 +27,44 @@ pub(super) fn step_link(
     let output_dir = ctx.build_dir.join("linked");
     let product_name = ctx.product_name();
     replace_linked_dir(&output_dir, |staging_dir| {
+        if ctx.host_kind().is_no_std() {
+            match NoStdHostShape::for_target(ctx.target) {
+                Some(NoStdHostShape::DesktopShell) => {
+                    let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+                    let exe_path = staging_dir.join(&product_name);
+                    std::fs::copy(runtime, &exe_path)?;
+                    make_executable(&exe_path)?;
+                    eprintln!(
+                        "  staged executable: {}",
+                        output_dir.join(&product_name).display()
+                    );
+                }
+                Some(NoStdHostShape::BareStaticlib) => {
+                    stage_bare_host(runtime_dir, staging_dir)?;
+                    eprintln!("  staged bare host artifacts: {}", output_dir.display());
+                }
+                None => {
+                    return Err(CliError::Other(format!(
+                        "no no_std host staging exists for '{}'",
+                        ctx.target.package_token()
+                    )));
+                }
+            }
+
+            let staged_data = staging_dir.join("data");
+            copy_payload_dir(&ctx.build_dir.join("data"), &staged_data)?;
+            let temporary_image = staging_dir.join("content.image");
+            let summary = write_content_image(&staged_data, &temporary_image)?;
+            std::fs::remove_dir_all(&staged_data)?;
+            std::fs::create_dir_all(&staged_data)?;
+            std::fs::rename(temporary_image, staged_data.join("content.image"))?;
+            eprintln!(
+                "  content image: {} entries, {} bytes",
+                summary.entries, summary.bytes
+            );
+            return Ok(());
+        }
+
         copy_payload_dir(&ctx.build_dir.join("data"), &staging_dir.join("data"))?;
         copy_payload_dir(scripts_dir, &staging_dir.join("scripts"))?;
         prune_non_runtime_script_artifacts(&staging_dir.join("scripts"))?;
@@ -81,10 +121,35 @@ pub(super) fn step_link(
                     output_dir.join("pkg").display()
                 );
             }
+            TargetPlatform::Bare => return Err(CliError::BareHostPending),
         }
         Ok(())
     })?;
     Ok(output_dir)
+}
+
+fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), CliError> {
+    for artifact in ["libacacia_host.a", "acacia-runtime-linkcheck"] {
+        let source = runtime_dir.join(artifact);
+        if !source.is_file() {
+            return Err(CliError::Other(format!(
+                "bare host artifact not found at {}",
+                source.display()
+            )));
+        }
+        std::fs::copy(source, staging_dir.join(artifact))?;
+    }
+    make_executable(&staging_dir.join("acacia-runtime-linkcheck"))?;
+
+    let header = workspace_root().join("crates/acacia-boot/include/acacia_host.h");
+    if !header.is_file() {
+        return Err(CliError::Other(format!(
+            "bare host C header not found at {}",
+            header.display()
+        )));
+    }
+    std::fs::copy(header, staging_dir.join("acacia_host.h"))?;
+    Ok(())
 }
 
 fn replace_linked_dir(
@@ -175,6 +240,7 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
         TargetPlatform::Android => "libacacia_runtime.so",
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "libacacia_runtime.a",
         TargetPlatform::Web => "acacia_runtime.wasm",
+        TargetPlatform::Bare => return Err(CliError::BareHostPending),
     };
 
     // Fast path: cargo places the top-level binary directly in the artifact

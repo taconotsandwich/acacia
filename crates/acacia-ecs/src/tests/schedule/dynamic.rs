@@ -1,4 +1,5 @@
-use std::any::TypeId;
+use alloc::borrow::ToOwned;
+use core::any::TypeId;
 
 use crate::query::access::Access;
 use crate::system::function_system::System;

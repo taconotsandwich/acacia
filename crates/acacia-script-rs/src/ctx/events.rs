@@ -28,7 +28,7 @@
 //!
 //! # Identity, and why this is not `world.read_events`
 //!
-//! Event queues are keyed by `std::any::TypeId`, so the cross-dylib landmine that
+//! Event queues are keyed by `core::any::TypeId`, so the cross-dylib landmine that
 //! makes plugin-side resource lookups miss applies here identically: a plugin's
 //! `TypeId::of::<E>()` is not the host's, and a plugin-side
 //! `World::read_events::<E>()` would read back empty forever. Reads therefore go
@@ -85,6 +85,6 @@ impl ScriptCtx {
         // and plugin build `E` from the same source, so the layout is identical
         // (see `EventAccessor`). The borrow is tied to `&self`, which the caller's
         // invariant keeps inside the world borrow.
-        unsafe { std::slice::from_raw_parts(ptr.as_ptr().cast::<E>(), len) }
+        unsafe { core::slice::from_raw_parts(ptr.as_ptr().cast::<E>(), len) }
     }
 }

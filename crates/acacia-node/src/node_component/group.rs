@@ -84,3 +84,4 @@ pub fn encode_group_default<G: DescriptorFieldGroup>(
         .expect("a field group decodes an empty table into its per-key defaults");
     G::encode_group(&value, field, table);
 }
+use alloc::vec::Vec;

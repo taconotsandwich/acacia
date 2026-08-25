@@ -794,6 +794,17 @@ runtime_features = []
 editor_features = []
 
 [[packages]]
+id = "acacia-platform-bare"
+display_name = "Bare Metal Platform"
+description = "Bare-metal static library export for Rust `*-none` targets."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
 id = "acacia-platform-steamos"
 display_name = "SteamOS Platform"
 description = "SteamOS export profile, Steam Deck/controller defaults, and Linux runtime dependency validation."

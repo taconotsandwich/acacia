@@ -42,8 +42,8 @@ fn collision_matrix_storage_matches_selected_dimensions() {
     let selected_matrix_count =
         usize::from(cfg!(feature = "dimension-2d")) + usize::from(cfg!(feature = "dimension-3d"));
     assert_eq!(
-        std::mem::size_of::<CollisionMatrices>(),
-        selected_matrix_count * std::mem::size_of::<[u32; 32]>()
+        core::mem::size_of::<CollisionMatrices>(),
+        selected_matrix_count * core::mem::size_of::<[u32; 32]>()
     );
     #[cfg(feature = "dimension-2d")]
     assert_eq!(matrices.matrix_2d, [u32::MAX; 32]);

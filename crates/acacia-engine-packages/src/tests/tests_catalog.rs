@@ -63,11 +63,14 @@ fn platform_build_package_registers_no_target_by_itself() {
 
 #[test]
 fn platform_targets_are_package_filtered() {
-    let resolved = resolve_engine_packages(["acacia-platform-macos"]).unwrap();
+    let resolved =
+        resolve_engine_packages(["acacia-platform-macos", "acacia-platform-bare"]).unwrap();
     let targets = enabled_platform_build_targets(&resolved);
-    assert_eq!(targets.len(), 1);
+    assert_eq!(targets.len(), 2);
     assert_eq!(targets[0].token, "macos");
     assert_eq!(targets[0].package_id, "acacia-platform-macos");
+    assert_eq!(targets[1].token, "bare");
+    assert_eq!(targets[1].package_id, "acacia-platform-bare");
     assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
     assert!(!targets.iter().any(|target| target.token == "linux"));
 }

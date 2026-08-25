@@ -117,14 +117,14 @@ fn push_and_take_commands() {
 #[test]
 fn taking_commands_preserves_queue_capacity() {
     let _ = take_commands();
-    CORE_COMMANDS.with(|buffer| buffer.borrow_mut().commands.reserve(8));
-    let capacity = CORE_COMMANDS.with(|buffer| buffer.borrow().commands.capacity());
+    with_core_commands(|buffer| buffer.borrow_mut().commands.reserve(8));
+    let capacity = with_core_commands(|buffer| buffer.borrow().commands.capacity());
 
     push_command(CoreCommand::Despawn(Entity::new(0, 1)));
     let commands = take_commands();
 
     assert_eq!(commands.len(), 1);
-    CORE_COMMANDS.with(|buffer| {
+    with_core_commands(|buffer| {
         let buffer = buffer.borrow();
         assert!(buffer.commands.is_empty());
         assert_eq!(buffer.commands.capacity(), capacity);

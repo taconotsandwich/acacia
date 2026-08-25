@@ -1,8 +1,8 @@
+use alloc::sync::Arc;
+#[cfg(feature = "hot-reload")]
+use core::sync::atomic::{AtomicU64, Ordering};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-#[cfg(feature = "hot-reload")]
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
 
 #[cfg(feature = "native-importer")]
 use acacia_asset::{hash_file, Sha256Digest};
@@ -260,7 +260,7 @@ impl FunctionRegistry {
                 // Forget the registry's shared handle so the loaded library
                 // retains one permanent strong reference. Other holders may
                 // release their references without unmapping its code.
-                std::mem::forget(loaded);
+                core::mem::forget(loaded);
                 true
             }
             None => false,

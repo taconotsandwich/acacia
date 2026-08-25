@@ -1,14 +1,21 @@
-use std::collections::{BTreeMap, HashSet};
-use std::fmt;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::{String, ToString};
+#[cfg(feature = "managed-scripting")]
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::fmt;
+
+use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldDescriptor, FieldId, FieldType};
 use serde::de::{Error as DeError, MapAccess, Visitor};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::ser::SerializeMap;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::ser::{Error as SerError, SerializeStruct};
 use serde::{Deserialize, Deserializer};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
@@ -23,7 +30,10 @@ pub const SCRIPT_ENABLED_FIELD: &str = "enabled";
 pub const MAX_SERIALIZED_REFERENCE_ID: u64 = i64::MAX as u64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "std")),
+    derive(Serialize)
+)]
 #[serde(deny_unknown_fields)]
 pub struct SerializedReferenceEntry {
     #[serde(with = "canonical_u64_string")]
@@ -131,7 +141,7 @@ impl SerializedReferenceTable {
     #[cfg(feature = "managed-scripting")]
     pub(crate) fn materialize(
         &self,
-        schema: std::sync::Arc<ReferenceSchema>,
+        schema: Arc<ReferenceSchema>,
     ) -> Result<ScriptReferenceTable, String> {
         let mut table = ScriptReferenceTable::new(schema.clone());
         let mut transaction = table.transaction();
@@ -155,7 +165,7 @@ impl SerializedReferenceTable {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl Serialize for SerializedReferenceTable {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -229,13 +239,14 @@ fn parse_canonical_u64(value: &str, maximum: u64) -> Result<u64, String> {
 }
 
 mod canonical_u64_string {
-    #[cfg(any(feature = "authoring", test))]
+    use alloc::string::String;
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     use serde::Serializer;
     use serde::{Deserialize, Deserializer};
 
     use super::parse_canonical_u64;
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn serialize<S>(value: &u64, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
@@ -268,7 +279,7 @@ pub struct NodeFile {
     pub nodes: Vec<NodeData>,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NodeFileDocument {
@@ -278,7 +289,7 @@ struct NodeFileDocument {
     nodes: Vec<NodeData>,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl Serialize for NodeFile {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -293,7 +304,7 @@ impl Serialize for NodeFile {
 }
 
 impl NodeFile {
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub(crate) fn deserialize_unvalidated(toml_str: &str) -> Result<Self, toml::de::Error> {
         let file: NodeFileDocument = toml::from_str(toml_str)?;
         Ok(Self {
@@ -303,7 +314,7 @@ impl NodeFile {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl<'de> Deserialize<'de> for NodeFile {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -320,7 +331,10 @@ impl<'de> Deserialize<'de> for NodeFile {
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "std")),
+    derive(Serialize)
+)]
 #[serde(deny_unknown_fields)]
 pub struct NodeHeader {
     pub id: Uuid,
@@ -331,7 +345,10 @@ pub struct NodeHeader {
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "std")),
+    derive(Serialize)
+)]
 pub struct NodeSettings {
     #[serde(default = "default_ambient_color")]
     pub ambient_color: [f32; 3],
@@ -362,7 +379,10 @@ fn default_ambient_color() -> [f32; 3] {
 /// entry with [`crate::error::NodeError::ConflictingTransforms`], and the loader
 /// rejects a transform key that disagrees with the `dimension` key.
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "std")),
+    derive(Serialize)
+)]
 #[serde(deny_unknown_fields)]
 pub struct NodeData {
     pub id: Uuid,
@@ -405,7 +425,10 @@ pub struct NodeData {
 /// Transform data as stored in TOML.
 #[cfg(feature = "dimension-3d")]
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "std")),
+    derive(Serialize)
+)]
 #[serde(deny_unknown_fields)]
 pub struct TransformData3D {
     #[serde(default = "default_position")]
@@ -443,7 +466,10 @@ fn default_scale() -> [f32; 3] {
 /// 2D transform data as stored in TOML. `[node.transform_2d]` table.
 #[cfg(feature = "dimension-2d")]
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "std")),
+    derive(Serialize)
+)]
 #[serde(deny_unknown_fields)]
 pub struct TransformData2D {
     #[serde(default = "default_position_2d")]

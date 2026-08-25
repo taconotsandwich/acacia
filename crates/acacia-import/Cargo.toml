@@ -224,7 +224,7 @@ acacia-animation2d = [
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["native-importer"], optional = true }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -246,7 +246,7 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-project = { path = "../acacia-project" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
@@ -282,7 +282,7 @@ toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
 
 [dev-dependencies]
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["native-importer"] }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }

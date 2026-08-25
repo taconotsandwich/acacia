@@ -1,4 +1,4 @@
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn encode_reference_table(table: &SerializedReferenceTable) -> Result<Vec<u8>, NodeError> {
     let entry_count = u32::try_from(table.len()).map_err(|_| {
         NodeError::BinarySer("serialized reference table has too many entries".to_string())
@@ -95,13 +95,13 @@ fn decode_reference_table(data: &[u8]) -> Result<SerializedReferenceTable, NodeE
         let fixed_len = cursor.read_u32()? as usize;
         let dynamic_count = cursor.read_u32()?;
         let fixed = cursor.read_bytes(fixed_len)?.to_vec();
-        let mut dynamic = std::collections::BTreeMap::new();
+        let mut dynamic = alloc::collections::BTreeMap::new();
         let mut previous_name: Option<String> = None;
         for _ in 0..dynamic_count {
             let name_len = cursor.read_u32()? as usize;
             let data_len = cursor.read_u32()? as usize;
             let name_bytes = cursor.read_bytes(name_len)?;
-            let name = std::str::from_utf8(name_bytes)
+            let name = core::str::from_utf8(name_bytes)
                 .map_err(|error| NodeError::BinaryDe(error.to_string()))?
                 .to_string();
             if name.is_empty() {

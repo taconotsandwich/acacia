@@ -1,3 +1,5 @@
+use alloc::string::{String, ToString};
+
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 use uuid::Uuid;

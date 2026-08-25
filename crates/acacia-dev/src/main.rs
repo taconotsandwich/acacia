@@ -26,6 +26,7 @@ mod machete;
 mod managed_artifacts;
 mod mutants;
 mod nativeaot_link;
+mod nostd_host_probe;
 mod process_helpers;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
@@ -109,6 +110,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
         "mutants" => mutants::mutants(args),
         "nativeaot-link" => nativeaot_link::nativeaot_link(args),
+        "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "plan" => verify::plan(args),
         "tiers" => verify::tiers(args),
         "toolchain-check" => toolchain::check(args),

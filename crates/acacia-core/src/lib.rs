@@ -1,3 +1,17 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
+#[doc(hidden)]
+pub mod __private;
 pub mod asset_id;
 pub mod dependency_graph;
 pub mod entity;
@@ -10,3 +24,9 @@ pub use acacia_reflect::{
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
 pub use entity::{ArchetypeId, Entity, EntityId, EntityMeta};
+
+pub use __private::set_fresh_id_seed;
+
+#[cfg(test)]
+#[path = "tests/lib/mod.rs"]
+mod tests;

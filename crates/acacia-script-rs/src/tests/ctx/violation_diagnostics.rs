@@ -4,6 +4,10 @@
 // context directly (rather than through the parallel runner, which catches and
 // logs the panic) lets us read the panic payload back and pin its exact text -
 // the single diagnostic authors see when a declared script reaches out of view.
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::format;
+
 use acacia_ecs::{Access, Component, World, WorldAccess};
 
 use super::super::ScriptCtx;
@@ -31,7 +35,7 @@ impl Component for Velocity {
 /// Catch the panic from `f` and return its message. Every designed violation
 /// is a `panic!` with a formatted `String` payload, so the downcast holds.
 fn caught_message(f: impl FnOnce()) -> String {
-    let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
+    let payload = std::panic::catch_unwind(core::panic::AssertUnwindSafe(f))
         .expect_err("operation must raise the designed violation");
     payload
         .downcast_ref::<String>()

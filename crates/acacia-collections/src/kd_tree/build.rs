@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use glam::Vec3;
 
 use super::{KdTree, Node, NIL};
@@ -47,7 +48,7 @@ fn build_recursive<T: Clone>(nodes: &mut Vec<Node<T>>, slice: &mut [(Vec3, T)], 
     slice.select_nth_unstable_by(mid, |a, b| {
         component(a.0, axis)
             .partial_cmp(&component(b.0, axis))
-            .unwrap_or(std::cmp::Ordering::Equal)
+            .unwrap_or(core::cmp::Ordering::Equal)
     });
 
     let next_axis = (axis + 1) % 3;

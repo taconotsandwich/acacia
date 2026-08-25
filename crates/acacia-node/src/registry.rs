@@ -1,7 +1,10 @@
-use std::collections::HashMap;
-use std::sync::Arc;
+use alloc::string::{String, ToString};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 
-#[cfg(any(feature = "authoring", test))]
+use acacia_core::__private::collections::HashMap;
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::{ComponentCategory, ComponentClassification};
 use acacia_api_desc::{
     ComponentDescriptor, ComponentDimension, DescriptorId, DescriptorKey, DescriptorRef,
@@ -10,7 +13,7 @@ use acacia_api_desc::{
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{Resource, World};
 use serde::de::DeserializeOwned;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::Serialize;
 
 use crate::error::NodeError;
@@ -21,25 +24,25 @@ pub type DeserializeFn =
 pub type AssetDependencyFn =
     Arc<dyn Fn(&acacia_binary::Value) -> Result<Vec<AssetId>, NodeError> + Send + Sync>;
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub type SerializeFn =
     Arc<dyn Fn(&World, Entity) -> Result<Option<acacia_binary::Value>, NodeError> + Send + Sync>;
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub type DefaultFn = Arc<dyn Fn() -> Result<acacia_binary::Value, NodeError> + Send + Sync>;
 
 #[doc(hidden)]
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub trait NodeRegistrationComponent: DeserializeOwned + Send + Sync + Serialize {}
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl<T: DeserializeOwned + Send + Sync + Serialize> NodeRegistrationComponent for T {}
 
 #[doc(hidden)]
-#[cfg(not(any(feature = "authoring", test)))]
+#[cfg(not(any(feature = "authoring", all(test, feature = "std"))))]
 pub trait NodeRegistrationComponent: DeserializeOwned + Send + Sync {}
 
-#[cfg(not(any(feature = "authoring", test)))]
+#[cfg(not(any(feature = "authoring", all(test, feature = "std"))))]
 impl<T: DeserializeOwned + Send + Sync> NodeRegistrationComponent for T {}
 
 /// The single node registration for a component type.
@@ -53,9 +56,9 @@ pub struct NodeComponentDescriptor {
     pub component_descriptor: ComponentDescriptor,
     pub type_id: ComponentTypeId,
     pub deserialize_fn: DeserializeFn,
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub serialize_fn: Option<SerializeFn>,
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub default_fn: Option<DefaultFn>,
     pub requires: Vec<&'static str>,
     pub asset_dependency_fn: Option<AssetDependencyFn>,
@@ -108,16 +111,16 @@ impl NodeComponentDescriptor {
             component_descriptor,
             type_id,
             deserialize_fn,
-            #[cfg(any(feature = "authoring", test))]
+            #[cfg(any(feature = "authoring", all(test, feature = "std")))]
             serialize_fn: None,
-            #[cfg(any(feature = "authoring", test))]
+            #[cfg(any(feature = "authoring", all(test, feature = "std")))]
             default_fn: None,
             requires,
             asset_dependency_fn: None,
         }
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn with_authoring(
         mut self,
         serialize_fn: SerializeFn,
@@ -322,7 +325,7 @@ fn component_descriptor(
     dimension: ComponentDimension,
 ) -> ComponentDescriptor {
     let descriptor = ComponentDescriptor::new(key, name, dimension);
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = descriptor.with_authoring(
         name,
         ComponentCategory::Custom("node".to_owned()),
@@ -335,7 +338,7 @@ fn deserialize_for<T: DeserializeOwned + Send + Sync + 'static>() -> Deserialize
     Arc::new(|world, entity, value| {
         let component: T = acacia_binary::from_value(value.clone()).map_err(|error| {
             NodeError::ComponentDeserialize {
-                component: std::any::type_name::<T>().to_string(),
+                component: core::any::type_name::<T>().to_string(),
                 message: error.to_string(),
             }
         })?;
@@ -355,7 +358,7 @@ fn serde_descriptor<T: 'static + NodeRegistrationComponent>(
         deserialize_for::<T>(),
         Vec::new(),
     );
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = {
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             world
@@ -363,7 +366,7 @@ fn serde_descriptor<T: 'static + NodeRegistrationComponent>(
                 .map(|component| acacia_binary::to_value(&*component))
                 .transpose()
                 .map_err(|error| NodeError::ComponentSerialize {
-                    component: std::any::type_name::<T>().to_string(),
+                    component: core::any::type_name::<T>().to_string(),
                     message: error.to_string(),
                 })
         });
@@ -383,7 +386,7 @@ fn serde_default_descriptor<T: 'static + NodeRegistrationComponent + Default>(
         deserialize_for::<T>(),
         Vec::new(),
     );
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = {
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             world
@@ -391,13 +394,13 @@ fn serde_default_descriptor<T: 'static + NodeRegistrationComponent + Default>(
                 .map(|component| acacia_binary::to_value(&*component))
                 .transpose()
                 .map_err(|error| NodeError::ComponentSerialize {
-                    component: std::any::type_name::<T>().to_string(),
+                    component: core::any::type_name::<T>().to_string(),
                     message: error.to_string(),
                 })
         });
         let default_fn: DefaultFn = Arc::new(|| {
             acacia_binary::to_value(T::default()).map_err(|error| NodeError::ComponentSerialize {
-                component: std::any::type_name::<T>().to_string(),
+                component: core::any::type_name::<T>().to_string(),
                 message: error.to_string(),
             })
         });
@@ -448,6 +451,6 @@ fn get_field_descriptor<'a>(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/registry/mod.rs"]
 mod tests;

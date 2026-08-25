@@ -210,7 +210,7 @@ fn bundle_replacement_remains_owned_when_old_drop_unwinds() {
     ));
     let epoch = world.structural_epoch();
 
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.insert_bundle(
             entity,
             (

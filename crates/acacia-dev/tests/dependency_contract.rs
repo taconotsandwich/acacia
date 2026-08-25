@@ -86,6 +86,8 @@ fn runtime_facing_crates_exclude_the_editor() {
         "acacia-runtime",
         "acacia-run",
         "acacia-app",
+        "acacia-boot",
+        "acacia-boot-linkcheck",
         "acacia-node",
         "acacia-render",
         "acacia-render3d",

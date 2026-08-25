@@ -15,7 +15,6 @@ fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
     }
     assert!(steps.iter().any(|step| step.args.contains(&"shader_parse")));
 }
-
 #[test]
 fn physics_tier_gates_all_four_backend_crates() {
     let steps = physics_steps();
@@ -425,7 +424,6 @@ fn dogfood_runtime_tier_is_process_isolated() {
         .iter()
         .any(|step| step.args.contains(&"runtime_api_probe")));
 }
-
 #[test]
 fn release_tier_covers_build_contracts_before_release_builds() {
     let steps = release_steps();
@@ -498,7 +496,6 @@ fn release_tier_covers_build_contracts_before_release_builds() {
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
 }
-
 #[test]
 fn quality_tier_gates_architecture_and_supply_chain() {
     let steps = quality_steps();
@@ -517,6 +514,9 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "formal.reachability.scripting-command-queue",
             "formal.reachability.terrain-hot-paths",
             "formal.reachability.tilemap-collision-regeneration",
+            "formal.reachability.boot-linkcheck-bare",
+            "formal.reachability.boot-linkcheck-qemu",
+            "formal.reachability.boot-linkcheck-desktop",
             "formal.materialize-structure",
             "formal.structure-gate",
             "quality.toolchain-pins",

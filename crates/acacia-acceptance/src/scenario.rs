@@ -19,6 +19,7 @@ mod reviewed_managed;
 mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
+mod reviewed_nostd;
 mod reviewed_persistence;
 mod reviewed_platform_build;
 mod reviewed_platform_runtime;
@@ -100,6 +101,8 @@ pub use reviewed_native_scripts::ReviewedNativeScriptAssertion;
 pub(crate) use reviewed_native_scripts::ReviewedNativeScriptDriver;
 pub use reviewed_navigation::ReviewedNavigationAssertion;
 pub(crate) use reviewed_navigation::ReviewedNavigationDriver;
+pub use reviewed_nostd::ReviewedNostdAssertion;
+pub(crate) use reviewed_nostd::ReviewedNostdDriver;
 pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
 pub use reviewed_persistence::{
     ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,

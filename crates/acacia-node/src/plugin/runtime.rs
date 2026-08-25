@@ -1,6 +1,10 @@
+use alloc::vec;
+use alloc::vec::Vec;
+
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_api_desc as desc;
 use acacia_core::Entity;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use acacia_ecs::disable::{Disabled, DisabledByParent};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{GameTag, Layers, Name};
@@ -9,11 +13,14 @@ use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{DynamicComponents, World};
+#[cfg(feature = "std")]
 use acacia_loader::AssetServer;
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::instance::{NodeAssetLoader, NodeInstance, NodeInstanceSource};
+#[cfg(feature = "std")]
+use crate::instance::NodeAssetLoader;
+use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::plugin::descriptors::{
     register_disabled_node_descriptor, register_layers_node_descriptor,
 };
@@ -108,17 +115,25 @@ pub fn ensure_node_runtime(world: &mut World) {
     register_layers_node_descriptor(&mut registry);
     world.insert_resource(registry);
 
+    ensure_node_asset_server(world);
+
+    if world.get_resource::<LoadedNodeRegistry>().is_none() {
+        world.insert_resource(LoadedNodeRegistry::new());
+    }
+}
+
+#[cfg(feature = "std")]
+fn ensure_node_asset_server(world: &mut World) {
     if world.get_resource::<AssetServer>().is_none() {
         world.insert_resource(AssetServer::new());
     }
     world
         .resource_mut::<AssetServer>()
         .register_loader(NodeAssetLoader);
-
-    if world.get_resource::<LoadedNodeRegistry>().is_none() {
-        world.insert_resource(LoadedNodeRegistry::new());
-    }
 }
+
+#[cfg(not(feature = "std"))]
+fn ensure_node_asset_server(_world: &mut World) {}
 
 pub fn create_node(world: &mut World, dimension: NodeDimension) -> Entity {
     register_node_runtime_components(world);
@@ -270,17 +285,12 @@ pub(super) fn with_removed_node_component_registry<T>(
 ) -> Result<T, NodeError> {
     let registry = world
         .remove_resource::<NodeComponentRegistry>()
-        .ok_or_else(|| {
-            NodeError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "NodeComponentRegistry missing",
-            ))
-        })?;
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(world, &registry)));
+        .ok_or(NodeError::ComponentRegistryMissing)?;
+    let result = catch_unwind(AssertUnwindSafe(|| f(world, &registry)));
     world.insert_resource(registry);
 
     match result {
         Ok(result) => result,
-        Err(payload) => std::panic::resume_unwind(payload),
+        Err(payload) => resume_unwind(payload),
     }
 }

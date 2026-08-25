@@ -20,6 +20,13 @@ pub static PLATFORM_BUILD_TARGETS: &[PlatformBuildTargetSpec] = &[
         run_supported: false,
     },
     PlatformBuildTargetSpec {
+        token: "bare",
+        label: "Bare Metal",
+        package_id: "acacia-platform-bare",
+        first_target: false,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
         token: "steamos",
         label: "SteamOS",
         package_id: "acacia-platform-steamos",

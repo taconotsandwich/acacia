@@ -9,7 +9,7 @@
 //! different layouts - exactly what "built against different engine sources"
 //! produces across a real plugin boundary.
 
-use std::sync::Arc;
+use alloc::sync::Arc;
 
 use acacia_ecs::World;
 

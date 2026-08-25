@@ -10,9 +10,9 @@
 
 use std::{ffi::OsStr, process::Command};
 
-use acacia_project::manifest::{BuildReleaseSection, PanicStrategy};
+use acacia_project::manifest::{BuildHostKind, BuildReleaseSection, PanicStrategy};
 
-use crate::platform::BuildProfile;
+use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
 use super::{workspace_root, CliError};
 
@@ -23,6 +23,7 @@ use super::{workspace_root, CliError};
 /// the manifest values) leave the build byte-identical.
 pub(super) fn release_profile_cargo_env(
     release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
 ) -> Vec<(&'static str, String)> {
     vec![
         (
@@ -39,9 +40,22 @@ pub(super) fn release_profile_cargo_env(
         ),
         (
             "CARGO_PROFILE_RELEASE_PANIC",
-            release.panic.as_cargo_str().to_string(),
+            effective_panic_strategy(release, host_kind)
+                .as_cargo_str()
+                .to_string(),
         ),
     ]
+}
+
+fn effective_panic_strategy(
+    release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
+) -> PanicStrategy {
+    if host_kind.is_no_std() {
+        PanicStrategy::Abort
+    } else {
+        release.panic_strategy()
+    }
 }
 
 pub(super) fn cargo_uses_host_default_layout(
@@ -62,12 +76,20 @@ const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 2] = ["-Zunstable-options", "-Cpanic=imm
 /// Cargo build-std flags and Rust toolchain override requested by
 /// `[build.release]`. Immediate-abort panics are not among them: they travel
 /// through the rustflags channel, see [`apply_release_rustflags`].
-pub(super) fn release_build_std_env(release: &BuildReleaseSection) -> Vec<(&'static str, String)> {
+pub(super) fn release_build_std_env(
+    release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
+) -> Vec<(&'static str, String)> {
     if !release.build_std {
         return Vec::new();
     }
 
-    let mut env = vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())];
+    let build_std_crates = if host_kind.is_no_std() {
+        "core,alloc"
+    } else {
+        "std,panic_abort"
+    };
+    let mut env = vec![("CARGO_UNSTABLE_BUILD_STD", build_std_crates.to_string())];
     if release.optimize_for_size {
         env.push((
             "CARGO_UNSTABLE_BUILD_STD_FEATURES",
@@ -115,31 +137,42 @@ fn release_encoded_rustflags(
 /// already set one for this target, the flags are appended there too.
 pub(super) fn apply_release_rustflags(
     release: &BuildReleaseSection,
-    target_triple: &str,
+    target: &ResolvedBuildTarget,
     command: &mut Command,
 ) {
-    let Some(encoded) = release_encoded_rustflags(
+    let encoded = release_encoded_rustflags(
         release,
         std::env::var("CARGO_ENCODED_RUSTFLAGS").ok().as_deref(),
         std::env::var("RUSTFLAGS").ok().as_deref(),
-    ) else {
-        return;
-    };
+    );
 
-    let target_key = target_rustflags_key(target_triple);
-    let target_value = command
+    if let Some(encoded) = encoded.as_deref() {
+        command.env("CARGO_ENCODED_RUSTFLAGS", encoded);
+        command.env_remove("RUSTFLAGS");
+    }
+
+    let target_key = target_rustflags_key(&target.triple);
+    let configured_target_value = command
         .get_envs()
         .find(|(key, _)| *key == OsStr::new(target_key.as_str()))
-        .and_then(|(_, value)| value)
-        .map(|value| value.to_string_lossy().into_owned());
-
-    command.env("CARGO_ENCODED_RUSTFLAGS", encoded);
-    command.env_remove("RUSTFLAGS");
-    if let Some(target_value) = target_value {
-        command.env(
-            &target_key,
-            format!("{target_value} {}", IMMEDIATE_ABORT_RUSTFLAGS.join(" ")),
-        );
+        .map(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()));
+    let target_value = match configured_target_value {
+        Some(value) => value,
+        None => std::env::var(&target_key).ok(),
+    };
+    let mut appended_flags = Vec::new();
+    if target.platform == TargetPlatform::Bare {
+        appended_flags.push("-C link-arg=-znostart-stop-gc");
+    }
+    if encoded.is_some() && (target_value.is_some() || !appended_flags.is_empty()) {
+        appended_flags.extend(IMMEDIATE_ABORT_RUSTFLAGS);
+    }
+    if !appended_flags.is_empty() {
+        let appended_flags = appended_flags.join(" ");
+        let value = target_value.map_or(appended_flags.clone(), |target_value| {
+            format!("{target_value} {appended_flags}")
+        });
+        command.env(&target_key, value);
     }
 }
 
@@ -152,24 +185,42 @@ fn target_rustflags_key(target_triple: &str) -> String {
 
 /// Reject release build-std configurations that cannot produce the requested
 /// runtime before any cargo build is started.
-pub(super) fn validate_release_build_config(release: &BuildReleaseSection) -> Result<(), CliError> {
-    validate_release_build_config_with_probe(release, rustc_accepts_unstable_flags)
+pub(super) fn validate_release_build_config(
+    release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
+    host_profile_name: &str,
+) -> Result<(), CliError> {
+    validate_release_build_config_with_probe(
+        release,
+        host_kind,
+        host_profile_name,
+        rustc_accepts_unstable_flags,
+    )
 }
 
 fn validate_release_build_config_with_probe<F>(
     release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
+    host_profile_name: &str,
     probe: F,
 ) -> Result<(), CliError>
 where
     F: FnOnce(Option<&str>) -> std::io::Result<bool>,
 {
+    if host_kind.is_no_std() && release.panic == Some(PanicStrategy::Unwind) {
+        return Err(CliError::Other(format!(
+            "host profile '{host_profile_name}' is no-std and requires [build.release] panic = \"abort\" (or leaving panic unset); no_std hosts cannot unwind"
+        )));
+    }
     if (release.panic_immediate_abort || release.optimize_for_size) && !release.build_std {
         return Err(CliError::Other(
             "`panic_immediate_abort = true` and `optimize_for_size = true` both require `build_std = true`; enable `build_std` or disable the build-std size knobs"
                 .to_string(),
         ));
     }
-    if release.panic_immediate_abort && release.panic != PanicStrategy::Abort {
+    if release.panic_immediate_abort
+        && effective_panic_strategy(release, host_kind) != PanicStrategy::Abort
+    {
         return Err(CliError::Other(
             "`panic_immediate_abort = true` requires `panic = \"abort\"`; set the release panic strategy to abort or disable immediate-abort panics"
                 .to_string(),
@@ -216,6 +267,13 @@ fn build_std_toolchain_error(
 /// workspace, rendered from the `[build.release]` knobs and the fixed
 /// `codegen-units = 1`. Mirrors the engine workspace's release table.
 pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> String {
+    host_profile_tables_toml(release, BuildHostKind::Std)
+}
+
+pub(super) fn host_profile_tables_toml(
+    release: &BuildReleaseSection,
+    host_kind: BuildHostKind,
+) -> String {
     let mut toml = String::from("[profile.release]\n");
     toml.push_str(&format!(
         "opt-level = {}\n",
@@ -224,7 +282,13 @@ pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> Stri
     toml.push_str(&format!("lto = {}\n", release.lto.as_toml_value()));
     toml.push_str("codegen-units = 1\n");
     toml.push_str(&format!("strip = \"{}\"\n", release.strip.as_cargo_str()));
-    toml.push_str(&format!("panic = \"{}\"\n", release.panic.as_cargo_str()));
+    toml.push_str(&format!(
+        "panic = \"{}\"\n",
+        effective_panic_strategy(release, host_kind).as_cargo_str()
+    ));
+    if host_kind.is_no_std() {
+        toml.push_str("\n[profile.dev]\npanic = \"abort\"\n");
+    }
     toml
 }
 

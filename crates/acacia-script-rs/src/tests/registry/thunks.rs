@@ -15,7 +15,7 @@ fn drop_thunk_runs_destructor() {
         dst.cast::<DropSpy>().write(DropSpy::default());
     }
     unsafe extern "C" fn dtor(inst: *mut c_void) {
-        std::ptr::drop_in_place(inst.cast::<DropSpy>());
+        core::ptr::drop_in_place(inst.cast::<DropSpy>());
     }
     unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
         dst.cast::<DropSpy>()
@@ -81,7 +81,7 @@ fn clone_thunk_deep_copies_and_is_independent() {
         dst.cast::<Heapy>().write(Heapy::default());
     }
     unsafe extern "C" fn dtor(inst: *mut c_void) {
-        std::ptr::drop_in_place(inst.cast::<Heapy>());
+        core::ptr::drop_in_place(inst.cast::<Heapy>());
     }
     unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
         dst.cast::<Heapy>().write((*src.cast::<Heapy>()).clone());

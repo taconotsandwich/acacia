@@ -1,0 +1,18 @@
+[node_file]
+id = "aeee1520-40a8-4dfc-99b0-c397a7d2789e"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "febd67eb-aa32-4fc5-85fe-faea31130695"
+name = "Root"
+dimension = "general"
+
+[[node]]
+id = "0a464e26-c011-44f1-96fa-7d801c386e1c"
+name = "Ticker"
+parent = "febd67eb-aa32-4fc5-85fe-faea31130695"
+dimension = "general"
+
+[node.scripts."game_scripts::Ticker"]
+limit = 60

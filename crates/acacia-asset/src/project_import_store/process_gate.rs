@@ -1,6 +1,7 @@
+use alloc::sync::Arc;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread::ThreadId;
 
 use crate::AssetRegistryError;
@@ -172,7 +173,7 @@ pub(super) enum WaiterKind {
 
 #[cfg(test)]
 pub(super) fn wait_for_waiter(root: &Path, kind: WaiterKind) {
-    use std::time::Duration;
+    use core::time::Duration;
 
     let gate = gate_for_root(root);
     let counts = gate.lock_counts();

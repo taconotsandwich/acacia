@@ -1,4 +1,6 @@
-use std::sync::Arc;
+use alloc::string::ToString;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 use acacia_api_desc as desc;
 use acacia_core::{ComponentTypeId, Entity};
@@ -63,7 +65,7 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
         deserialize_fn,
         Vec::new(),
     );
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = {
         let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
             let Some(layers) = world.get_component::<Layers>(entity) else {
@@ -111,7 +113,7 @@ pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegi
         deserialize_fn,
         Vec::new(),
     );
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = {
         let serialize_fn = Arc::new(|world: &World, entity: Entity| {
             Ok(world

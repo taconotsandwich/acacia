@@ -22,9 +22,9 @@ ffi = [
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-3d"] }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam.workspace = true
 smallvec.workspace = true

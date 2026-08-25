@@ -103,8 +103,8 @@ fn player_plugin_decodes_text_from_a_packed_group() {
         labels: Vec::new(),
     };
     let catalog = BinaryCatalog::from_bytes(&generate_catalog(
-        std::slice::from_ref(&entry),
-        std::slice::from_ref(&group),
+        core::slice::from_ref(&entry),
+        core::slice::from_ref(&group),
     ))
     .expect("decode binary catalog");
     let mut provider = PackedMemoryProvider::new();

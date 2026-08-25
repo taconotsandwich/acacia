@@ -1,4 +1,8 @@
-use std::collections::HashMap;
+use alloc::borrow::ToOwned;
+use alloc::string::ToString;
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 use uuid::Uuid;

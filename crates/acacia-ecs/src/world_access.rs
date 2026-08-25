@@ -1,4 +1,9 @@
-use std::sync::atomic::Ordering;
+use alloc::vec;
+use core::sync::atomic::Ordering;
+
+use acacia_core::__private::collections::HashSet;
+#[cfg(all(debug_assertions, not(feature = "std"), not(test)))]
+use acacia_core::__private::sync::Mutex;
 
 use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
@@ -14,38 +19,60 @@ use crate::world::World;
 // ---------------------------------------------------------------------------
 
 #[cfg(debug_assertions)]
-use std::any::TypeId;
+use core::any::TypeId;
 
 use crate::query::access::Access;
 
-#[cfg(debug_assertions)]
-use std::cell::RefCell;
+#[cfg(all(debug_assertions, any(feature = "std", test)))]
+use core::cell::RefCell;
 
-#[cfg(debug_assertions)]
-thread_local! {
+#[cfg(all(debug_assertions, any(feature = "std", test)))]
+std::thread_local! {
     static CURRENT_ACCESS: RefCell<Option<Access>> = const { RefCell::new(None) };
 }
 
 /// A scope that keeps debug access validation tied to its declared access.
+#[cfg(debug_assertions)]
 pub struct DebugAccessScope {
-    #[cfg(debug_assertions)]
     previous: Option<Access>,
 }
 
+/// A scope placeholder for release builds, where access validation is disabled.
+#[cfg(not(debug_assertions))]
+pub struct DebugAccessScope {}
+
 /// Enable debug access validation until the returned scope is dropped.
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, any(feature = "std", test)))]
 #[must_use = "debug access validation ends when the returned scope is dropped"]
 pub fn debug_access_scope(access: &Access) -> DebugAccessScope {
     let previous = CURRENT_ACCESS.with(|cell| cell.borrow_mut().replace(access.clone()));
     DebugAccessScope { previous }
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, any(feature = "std", test)))]
 impl Drop for DebugAccessScope {
     fn drop(&mut self) {
         CURRENT_ACCESS.with(|cell| {
             *cell.borrow_mut() = self.previous.take();
         });
+    }
+}
+
+#[cfg(all(debug_assertions, not(feature = "std"), not(test)))]
+static CURRENT_ACCESS: Mutex<Option<Access>> = Mutex::new(None);
+
+/// Enable single-context debug access validation without `std`.
+#[cfg(all(debug_assertions, not(feature = "std"), not(test)))]
+#[must_use = "debug access validation ends when the returned scope is dropped"]
+pub fn debug_access_scope(access: &Access) -> DebugAccessScope {
+    let previous = CURRENT_ACCESS.lock().replace(access.clone());
+    DebugAccessScope { previous }
+}
+
+#[cfg(all(debug_assertions, not(feature = "std"), not(test)))]
+impl Drop for DebugAccessScope {
+    fn drop(&mut self) {
+        *CURRENT_ACCESS.lock() = self.previous.take();
     }
 }
 
@@ -56,13 +83,20 @@ pub fn debug_access_scope(_access: &Access) -> DebugAccessScope {
     DebugAccessScope {}
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, any(feature = "std", test)))]
 fn with_current_access(check: impl FnOnce(&Access)) {
     CURRENT_ACCESS.with(|cell| {
         if let Some(access) = cell.borrow().as_ref() {
             check(access);
         }
     });
+}
+
+#[cfg(all(debug_assertions, not(feature = "std"), not(test)))]
+fn with_current_access(check: impl FnOnce(&Access)) {
+    if let Some(access) = CURRENT_ACCESS.lock().as_ref() {
+        check(access);
+    }
 }
 
 #[cfg(debug_assertions)]
@@ -73,7 +107,7 @@ fn assert_resource_read<R: Resource>() {
             access.resource_reads().contains(&type_id)
                 || access.resource_writes().contains(&type_id),
             "system accessed resource {} for reading but did not declare it in Access",
-            std::any::type_name::<R>(),
+            core::any::type_name::<R>(),
         );
     });
 }
@@ -85,7 +119,7 @@ fn assert_resource_write<R: Resource>() {
         assert!(
             access.resource_writes().contains(&type_id),
             "system accessed resource {} for writing but did not declare it in Access",
-            std::any::type_name::<R>(),
+            core::any::type_name::<R>(),
         );
     });
 }
@@ -329,7 +363,8 @@ impl<'w> WorldAccess<'w> {
     pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
         let archetypes = self.world.archetypes();
         let registry = self.world.component_registry();
-        let mut visited = std::collections::HashSet::from([source]);
+        let mut visited = HashSet::new();
+        visited.insert(source);
         let mut stack = vec![source];
 
         while let Some(entity) = stack.pop() {

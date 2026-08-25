@@ -1,4 +1,4 @@
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn write_scripts_blob(scripts: &acacia_binary::Table) -> Result<Vec<u8>, NodeError> {
     Ok(binary_value::encode(&acacia_binary::Value::Table(scripts.clone())))
 }

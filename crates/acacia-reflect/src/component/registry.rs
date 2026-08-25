@@ -1,6 +1,8 @@
+use alloc::vec::Vec;
+use core::alloc::Layout;
+
 use super::{CloneFn, ComponentInfo, ComponentTypeId, DropFn, RemovalPolicy, RequiredDefaultFn};
-use std::alloc::Layout;
-use std::collections::HashMap;
+use crate::collections::HashMap;
 
 // ---------------------------------------------------------------------------
 // ComponentRegistry

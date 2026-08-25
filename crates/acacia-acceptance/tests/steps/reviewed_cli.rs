@@ -31,6 +31,24 @@ fn record_build_publication(world: &mut AcceptanceWorld) {
     );
 }
 
+#[cucumber::given("an isolated project declaring the reviewed host profiles")]
+fn isolated_host_build_project(world: &mut AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.prepare_reviewed_cli());
+}
+
+#[cucumber::when(regex = r"^the build CLI is invoked with (.+) after applying ([a-z-]+)$")]
+fn reject_invalid_host_build(world: &mut AcceptanceWorld, flags: String, manifest_tweak: String) {
+    crate::steps::require_reviewed_step(
+        world.execute_reviewed_invalid_host_build(&flags, &manifest_tweak),
+    );
+}
+
+#[cucumber::then(regex = r"^the typed host rejection has exact message (.+)$")]
+fn record_host_build_rejection(world: &mut AcceptanceWorld, error_message: String) {
+    let error_message = error_message.replace("&lt;", "<").replace("&gt;", ">");
+    crate::steps::require_reviewed_step(world.record_reviewed_host_rejection(&error_message));
+}
+
 #[cucumber::given(
     "an immutable local registry where c11-alpha and c11-beta depend on compatible c11-shared releases"
 )]

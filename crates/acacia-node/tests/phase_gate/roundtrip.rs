@@ -7,7 +7,7 @@
 // This test is a black-box exercise of the public API. It does NOT peek at
 // internals -- it only uses the crate's public types and functions.
 
-use std::collections::HashSet;
+use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc::FieldType;
 use acacia_ecs::hierarchy::{Children, Parent};

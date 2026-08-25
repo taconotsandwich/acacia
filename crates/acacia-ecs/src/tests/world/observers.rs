@@ -114,7 +114,7 @@ fn despawn_observer_reentrant_despawn_is_safe() {
 
 #[test]
 fn despawn_observer_same_entity_reentry_fires_once() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let entity = world.spawn();
@@ -162,7 +162,7 @@ fn clone_observer_fires_with_source_and_cloned() {
 #[test]
 fn clone_observer_fires_per_entity_in_recursive_clone() {
     use crate::hierarchy::{Children, Parent};
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use core::sync::atomic::{AtomicUsize, Ordering};
 
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
@@ -251,7 +251,7 @@ fn recursive_clone_scope_is_cleared_when_observer_panics() {
         panic!("forced clone observer panic");
     });
 
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.clone_entity_recursive(source, None)
     }));
     assert!(result.is_err());
@@ -260,7 +260,7 @@ fn recursive_clone_scope_is_cleared_when_observer_panics() {
 
 #[test]
 fn keyed_clone_observer_registration_is_idempotent() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use core::sync::atomic::{AtomicUsize, Ordering};
 
     let mut world = world_with_components();
     let source = world.spawn();
@@ -280,7 +280,7 @@ fn keyed_clone_observer_registration_is_idempotent() {
 
 #[test]
 fn clone_observers_not_carried_by_snapshot() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use core::sync::atomic::{AtomicUsize, Ordering};
 
     // `snapshot()` deep-clones every column, so the entity's component needs
     // clone glue.

@@ -1,3 +1,4 @@
+use alloc::{vec, vec::Vec};
 use glam::Vec3;
 
 use crate::aabb::Aabb3D;
@@ -210,7 +211,7 @@ impl<T: Clone> Octree<T> {
     fn split(&mut self, octant_idx: u32) {
         let (bounds, depth, slots_here) = {
             let o = &mut self.octants[octant_idx as usize];
-            let taken = std::mem::take(&mut o.element_slots);
+            let taken = core::mem::take(&mut o.element_slots);
             (o.bounds, o.depth, taken)
         };
         let children_bounds = child_bounds(&bounds);

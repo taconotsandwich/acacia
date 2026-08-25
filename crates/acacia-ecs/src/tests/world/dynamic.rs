@@ -1,4 +1,4 @@
-use std::alloc::Layout;
+use core::alloc::Layout;
 
 use acacia_core::{CloneFn, DropFn};
 
@@ -84,7 +84,7 @@ fn test_add_component_by_id_typed_id() {
     let entity = world.spawn();
     let type_id = ComponentTypeId::of::<Position>();
     assert_eq!(
-        world.add_component_by_id(entity, type_id, &[0; std::mem::size_of::<Position>()]),
+        world.add_component_by_id(entity, type_id, &[0; core::mem::size_of::<Position>()]),
         Err("component is not byte accessible")
     );
     assert!(world.get_component::<Position>(entity).is_none());
@@ -116,7 +116,7 @@ fn add_components_by_id_validation_is_atomic() {
     let dynamic = register_dynamic_u32(&mut world, "Dynamic");
     let typed = ComponentTypeId::of::<Position>();
     let dynamic_bytes = 1u32.to_ne_bytes();
-    let typed_bytes = [0; std::mem::size_of::<Position>()];
+    let typed_bytes = [0; core::mem::size_of::<Position>()];
     let components = [
         (dynamic, dynamic_bytes.as_slice()),
         (typed, typed_bytes.as_slice()),
@@ -144,8 +144,9 @@ fn add_components_by_id_rejects_duplicate_types_before_mutation() {
 
 #[test]
 fn add_components_by_id_keeps_single_ownership_when_add_hook_unwinds() {
-    use std::panic::{catch_unwind, AssertUnwindSafe};
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use core::panic::AssertUnwindSafe;
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    use std::panic::catch_unwind;
 
     let mut world = World::new();
     let type_id = ComponentTypeId::next_dynamic();
@@ -366,7 +367,7 @@ fn iter_component_by_id_across_archetypes() {
 
 #[test]
 fn iter_component_by_id_dynamic_registration() {
-    use std::alloc::Layout;
+    use core::alloc::Layout;
 
     // Test-only repr(C) POD blob standing in for a real dynamic component
     // (e.g. a script instance slot). The test only cares that an arbitrary
@@ -403,7 +404,7 @@ fn iter_component_by_id_dynamic_registration() {
         flag: 1,
         _pad: [0; 7],
     };
-    let mut bytes = [0u8; std::mem::size_of::<TestBlob>()];
+    let mut bytes = [0u8; core::mem::size_of::<TestBlob>()];
     bytes[..8].copy_from_slice(&blob.a.to_ne_bytes());
     bytes[8..16].copy_from_slice(&blob.b.to_ne_bytes());
     bytes[16] = blob.flag;

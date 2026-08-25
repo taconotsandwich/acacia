@@ -32,7 +32,7 @@ pub(in crate::scenario) use action::CargoProcessAction;
 use outer_owner::RetainedOuterProcessOwner;
 use retained_cache::RetainedCargoInputs;
 use retained_pkg_config::RetainedPkgConfig;
-use retained_toolchain::RetainedRustToolchain;
+pub(super) use retained_toolchain::RetainedRustToolchain;
 
 const RESOURCE_NAME: &str = "cargo-process";
 const SCENARIO_TARGET_DIRECTORY_NAME: &str = ".acacia-acceptance-cargo-target";

@@ -1,6 +1,7 @@
 //! Round-trip and corruption tests for the field TLV codec.
 
 use super::*;
+use alloc::vec;
 
 fn entries(pairs: Vec<(&str, AuthoredValue)>) -> Vec<(String, AuthoredValue)> {
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

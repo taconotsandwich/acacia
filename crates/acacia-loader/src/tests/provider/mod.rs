@@ -61,19 +61,19 @@ fn packed_group_for(
 }
 
 #[cfg(all(not(target_arch = "wasm32"), not(feature = "async-loading")))]
-fn ready_future_output<F: std::future::Future>(future: F) -> F::Output {
+fn ready_future_output<F: core::future::Future>(future: F) -> F::Output {
     struct NoopWake;
 
-    impl std::task::Wake for NoopWake {
-        fn wake(self: std::sync::Arc<Self>) {}
+    impl alloc::task::Wake for NoopWake {
+        fn wake(self: alloc::sync::Arc<Self>) {}
     }
 
-    let waker = std::task::Waker::from(std::sync::Arc::new(NoopWake));
-    let mut context = std::task::Context::from_waker(&waker);
-    let mut future = std::pin::pin!(future);
-    match std::future::Future::poll(future.as_mut(), &mut context) {
-        std::task::Poll::Ready(output) => output,
-        std::task::Poll::Pending => panic!("synchronous provider future returned pending"),
+    let waker = core::task::Waker::from(alloc::sync::Arc::new(NoopWake));
+    let mut context = core::task::Context::from_waker(&waker);
+    let mut future = core::pin::pin!(future);
+    match core::future::Future::poll(future.as_mut(), &mut context) {
+        core::task::Poll::Ready(output) => output,
+        core::task::Poll::Pending => panic!("synchronous provider future returned pending"),
     }
 }
 

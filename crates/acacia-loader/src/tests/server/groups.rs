@@ -378,10 +378,10 @@ keys = ["project://assets/asset.txt"]
 
     let start = std::time::Instant::now();
     while untyped.state() != HandleState::Loaded {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("untyped asset load timed out");
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     let typed = untyped

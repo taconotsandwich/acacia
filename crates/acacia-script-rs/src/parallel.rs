@@ -7,6 +7,8 @@
 //! [`Access`], so the executor can dispatch it **concurrently** with any system
 //! whose access does not conflict - two declared scripts over disjoint views run
 //! on different threads at the same time.
+//! With `std` off the schedule executor is sequential, so these declared nodes
+//! run in graph order on the engine's one execution context.
 //!
 //! # Real parallelism, not classification
 //!
@@ -87,8 +89,13 @@
 
 mod install;
 
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex, MutexGuard};
+use alloc::string::String;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::mem;
+
+use acacia_core::__private::collections::HashSet;
+use acacia_core::__private::sync::{Mutex, MutexGuard};
 
 use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
@@ -239,12 +246,12 @@ impl System for DeclaredScriptNode {
         // pre-pass one. Applied unconditionally of `pending`, which may be empty
         // while state writes are not.
         if !self.pending_states.is_empty() {
-            apply_state_writes(world, std::mem::take(&mut self.pending_states));
+            apply_state_writes(world, mem::take(&mut self.pending_states));
         }
         if self.pending.is_empty() {
             return false;
         }
-        let commands = std::mem::take(&mut self.pending);
+        let commands = mem::take(&mut self.pending);
         apply_core_commands(world, commands);
         // One deterministic pass; any observer spillover pushed to the schedule
         // thread-local during apply drains at the exclusive tail runner's own
@@ -495,16 +502,13 @@ impl DeclaredScriptNode {
         started.extend(active.iter().copied());
     }
 
-    /// Lock the started-set, recovering from a poisoned lock. The set is plain
-    /// data a panic cannot leave logically torn, and no callback runs while it is
-    /// held, so recovery is sound and keeps one bad frame from wedging later ones.
+    /// Lock the started-set. The lock-api mutex does not poison, and no callback
+    /// runs while the guard is held.
     fn lock_started(&self) -> MutexGuard<'_, HashSet<Entity>> {
-        self.started
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
+        self.started.lock()
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/parallel/mod.rs"]
 mod tests;

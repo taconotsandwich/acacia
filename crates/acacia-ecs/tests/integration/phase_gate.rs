@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::{Health, Position, Velocity};
@@ -15,6 +15,7 @@ use acacia_ecs::world_access::WorldAccess;
 
 #[test]
 fn query_state_archetype_list_snapshot() {
+    let _test_context = crate::test_context();
     let mut world = World::new();
 
     let e1 = world.spawn();
@@ -70,6 +71,7 @@ impl Resource for Log {}
 
 #[test]
 fn phase_executor_ordering_snapshot() {
+    let _test_context = crate::test_context();
     fn sys_first(mut log: ResMut<Log>) {
         log.entries.push("first".to_string());
     }
@@ -104,6 +106,7 @@ fn phase_executor_ordering_snapshot() {
 #[test]
 #[should_panic(expected = "cycle")]
 fn system_set_ordering_cycle() {
+    let _test_context = crate::test_context();
     fn sys_a() {}
     fn sys_b() {}
 
@@ -122,6 +125,7 @@ fn system_set_ordering_cycle() {
 
 #[test]
 fn thousand_entity_velocity_update() {
+    let _test_context = crate::test_context();
     use acacia_ecs::system::param::Query;
 
     fn velocity_system(mut query: Query<(&mut Position, &Velocity)>) {
@@ -183,6 +187,7 @@ fn thousand_entity_velocity_update() {
 
 #[test]
 fn spawn_invisible_until_flush() {
+    let _test_context = crate::test_context();
     let mut world = World::new();
     let mut queue = CommandQueue::new();
 
@@ -232,6 +237,7 @@ impl Resource for CountB {}
 
 #[test]
 fn parallel_independent_systems_produce_correct_results() {
+    let _test_context = crate::test_context();
     fn inc_a(mut a: ResMut<CountA>) {
         a.0 += 1;
     }
@@ -257,6 +263,7 @@ fn parallel_independent_systems_produce_correct_results() {
 
 #[test]
 fn parallel_conflicting_systems_deterministic() {
+    let _test_context = crate::test_context();
     fn add_one(mut a: ResMut<CountA>) {
         a.0 += 1;
     }
@@ -280,6 +287,7 @@ fn parallel_conflicting_systems_deterministic() {
 
 #[test]
 fn parallel_commands_flush_correctly() {
+    let _test_context = crate::test_context();
     fn spawn_entity(mut cmds: Commands) {
         cmds.spawn_empty();
     }
@@ -297,6 +305,7 @@ fn parallel_commands_flush_correctly() {
 
 #[test]
 fn par_each_read_visits_all_entities() {
+    let _test_context = crate::test_context();
     fn count_positions(query: Query<&Position>) {
         let count = AtomicU32::new(0);
         query.par_each(|_pos| {
@@ -326,6 +335,7 @@ fn par_each_read_visits_all_entities() {
 
 #[test]
 fn par_each_mut_modifies_all_entities() {
+    let _test_context = crate::test_context();
     fn double_health(mut query: Query<&mut Health>) {
         query.par_each_mut(|h| {
             h.hp *= 2;
@@ -352,6 +362,7 @@ fn par_each_mut_modifies_all_entities() {
 
 #[test]
 fn par_each_empty_query() {
+    let _test_context = crate::test_context();
     fn count_entities(query: Query<&Health>) {
         let count = AtomicU32::new(0);
         query.par_each(|_| {
@@ -368,6 +379,7 @@ fn par_each_empty_query() {
 
 #[test]
 fn par_each_single_entity() {
+    let _test_context = crate::test_context();
     fn check_single(query: Query<&Position>) {
         let count = AtomicU32::new(0);
         query.par_each(|pos| {

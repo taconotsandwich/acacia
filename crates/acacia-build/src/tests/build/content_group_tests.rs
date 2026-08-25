@@ -1,5 +1,5 @@
 fn test_target() -> acacia_asset::ImportTarget {
-    TargetPlatform::Linux.import_target(ImportRole::Client)
+    acacia_asset::ImportTarget::standard("linux", ImportRole::Client).unwrap()
 }
 
 #[test]

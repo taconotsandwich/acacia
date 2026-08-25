@@ -7,7 +7,7 @@
 //! and checks them the way a migration does: against a hand-written
 //! registration of the same component.
 
-use std::sync::Arc;
+use alloc::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};

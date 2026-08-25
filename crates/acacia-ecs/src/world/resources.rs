@@ -20,14 +20,14 @@ impl World {
     pub fn resource<R: Resource>(&self) -> Borrow<'_, R> {
         self.resources
             .borrow::<R>()
-            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()))
+            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
     }
 
     /// Get an exclusive reference to a resource. Panics if not present.
     pub fn resource_mut<R: Resource>(&mut self) -> &mut R {
         self.resources
             .get_mut::<R>()
-            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()))
+            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
     }
 
     pub fn get_resource<R: Resource>(&self) -> Option<Borrow<'_, R>> {

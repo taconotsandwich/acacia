@@ -41,6 +41,9 @@
 //! [`AssetSeam::error_message`], which reports "this handle carries no error"
 //! as `Ok(false)` and leaves the caller's buffer exactly as it found it.
 
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use acacia_core::AssetId;
 use acacia_ecs::World;
 

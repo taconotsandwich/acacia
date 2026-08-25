@@ -7,6 +7,10 @@
 //! A `Vec<T>` field therefore accepts exactly the values its scalar counterpart
 //! accepts, and rejects exactly what it rejects.
 
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::field_tlv::AuthoredValue;

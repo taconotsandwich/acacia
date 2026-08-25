@@ -1,6 +1,3 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::mpsc;
-
 use crate::world::World;
 use crate::world_access::{debug_access_scope, WorldAccess};
 
@@ -8,6 +5,7 @@ use super::*;
 
 impl PhaseExecutor {
     /// Run all phase nodes and apply deferred commands at each world barrier.
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn run(&mut self, world: &mut World) {
         #[cfg(test)]
         if !self.parallel {
@@ -15,23 +13,23 @@ impl PhaseExecutor {
             return;
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let nested_single_worker =
-                rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
-            if !nested_single_worker {
-                self.run_parallel_graph(world);
-            } else {
-                let _ = self.run_sequential_graph::<false>(world);
-            }
+        let nested_single_worker =
+            rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
+        if !nested_single_worker {
+            self.run_parallel_graph(world);
+        } else {
+            let _ = self.run_sequential_graph::<false>(world);
         }
+    }
 
-        #[cfg(target_arch = "wasm32")]
+    /// Run all phase nodes sequentially when parallel execution is unavailable.
+    #[cfg(not(all(feature = "std", not(target_arch = "wasm32"))))]
+    pub fn run(&mut self, world: &mut World) {
         let _ = self.run_sequential_graph::<false>(world);
     }
 
     /// Run all systems with per-system timing. Returns (name, duration_us) pairs.
-    #[cfg(any(feature = "profiler", test))]
+    #[cfg(any(feature = "profiler", all(test, feature = "std")))]
     pub fn run_profiled(&mut self, world: &mut World) -> Vec<(String, f64)> {
         self.run_sequential_graph::<true>(world)
     }
@@ -58,113 +56,9 @@ impl PhaseExecutor {
         flush_commands_range(&self.nodes, world, flush_start, self.nodes.len());
         timings
     }
-
-    fn run_parallel_graph(&mut self, world: &mut World) {
-        let graph = self.graph.as_ref().expect("phase executor not initialized");
-        let node_count = graph.len();
-        if node_count == 0 {
-            return;
-        }
-
-        let mut remaining = graph.initial_in_degrees();
-        let mut scheduled = vec![false; node_count];
-        let mut completed_count = 0;
-        let mut active_workers = 0;
-        let mut flush_start = 0;
-        let nodes = &self.nodes;
-
-        while completed_count < node_count {
-            let barrier = {
-                let cell = WorldAccess::from_world(&mut *world);
-                let (sender, receiver) = mpsc::channel();
-
-                rayon::in_place_scope(|scope| {
-                    while completed_count < node_count {
-                        let mut schedule_thread_progress = false;
-
-                        for index in 0..node_count {
-                            if scheduled[index] || remaining[index] != 0 {
-                                continue;
-                            }
-
-                            match (nodes[index].access_mode, nodes[index].placement) {
-                                (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
-                                    scheduled[index] = true;
-                                    active_workers += 1;
-                                    spawn_parallel_node(scope, index, nodes, cell, sender.clone());
-                                }
-                                (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
-                                    scheduled[index] = true;
-                                    run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-                                    complete_node(index, graph, &mut remaining);
-                                    completed_count += 1;
-                                    schedule_thread_progress = true;
-                                    break;
-                                }
-                                (
-                                    AccessMode::WorldExclusive,
-                                    ExecutionPlacement::ScheduleThread,
-                                ) => {
-                                    assert_eq!(
-                                        active_workers, 0,
-                                        "world barrier became ready while worker systems were active"
-                                    );
-                                    scheduled[index] = true;
-                                    return Some(index);
-                                }
-                                (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
-                                    unreachable!(
-                                        "world-exclusive nodes must run on the schedule thread"
-                                    )
-                                }
-                            }
-                        }
-
-                        if schedule_thread_progress {
-                            continue;
-                        }
-                        if active_workers == 0 {
-                            panic!("cycle detected in system dependency graph");
-                        }
-
-                        let completed = receiver
-                            .recv()
-                            .expect("worker completion channel disconnected");
-                        active_workers -= 1;
-                        let completed = match completed {
-                            Ok(index) => index,
-                            Err(payload) => std::panic::resume_unwind(payload),
-                        };
-                        complete_node(completed, graph, &mut remaining);
-                        completed_count += 1;
-                    }
-                    None
-                })
-            };
-
-            let Some(index) = barrier else {
-                break;
-            };
-            flush_commands_range(nodes, world, flush_start, index);
-            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
-            flush_start = index + 1;
-            complete_node(index, graph, &mut remaining);
-            completed_count += 1;
-        }
-
-        flush_commands_range(nodes, world, flush_start, node_count);
-    }
 }
 
-fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
-    for &dependent in graph.dependents(index) {
-        remaining[dependent] = remaining[dependent]
-            .checked_sub(1)
-            .expect("system dependency completed more than once");
-    }
-}
-
-fn run_native_node<const PROFILED: bool>(
+pub(super) fn run_native_node<const PROFILED: bool>(
     node: &ExecutionNode,
     cell: WorldAccess<'_>,
     timings: &mut Vec<(String, f64)>,
@@ -177,14 +71,14 @@ fn run_native_node<const PROFILED: bool>(
     let system = &mut entry.system;
     let name = PROFILED.then(|| system.name().to_string());
     let _debug_scope = debug_access_scope(&node.access);
-    let start = PROFILED.then(std::time::Instant::now);
+    let start = PROFILED.then(Stopwatch::start);
     system.run_shared(cell);
     if let (Some(name), Some(start)) = (name, start) {
-        timings.push((name, start.elapsed().as_secs_f64() * 1_000_000.0));
+        timings.push((name, start.elapsed_us()));
     }
 }
 
-fn run_world_node<const PROFILED: bool>(
+pub(super) fn run_world_node<const PROFILED: bool>(
     node: &ExecutionNode,
     world: &mut World,
     timings: &mut Vec<(String, f64)>,
@@ -194,17 +88,19 @@ fn run_world_node<const PROFILED: bool>(
     let NodeRunner::World(system) = &mut *runner else {
         unreachable!("world execution kind must contain a world callback");
     };
-    let start = PROFILED.then(std::time::Instant::now);
+    let start = PROFILED.then(Stopwatch::start);
     system(world);
     if let Some(start) = start {
-        timings.push((
-            "WorldExclusive".to_string(),
-            start.elapsed().as_secs_f64() * 1_000_000.0,
-        ));
+        timings.push(("WorldExclusive".to_string(), start.elapsed_us()));
     }
 }
 
-fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize, end: usize) {
+pub(super) fn flush_commands_range(
+    nodes: &[ExecutionNode],
+    world: &mut World,
+    start: usize,
+    end: usize,
+) {
     let mut flush_indices: Vec<usize> = (start..end)
         .filter(|&index| nodes[index].access_mode == AccessMode::Declared)
         .collect();
@@ -228,20 +124,4 @@ fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize
             panic!("command flush exceeded 8 iterations -- possible infinite loop");
         }
     }
-}
-
-fn spawn_parallel_node<'scope>(
-    scope: &rayon::Scope<'scope>,
-    index: usize,
-    nodes: &'scope [ExecutionNode],
-    cell: WorldAccess<'scope>,
-    sender: mpsc::Sender<std::thread::Result<usize>>,
-) {
-    scope.spawn(move |_| {
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-            index
-        }));
-        let _ = sender.send(result);
-    });
 }

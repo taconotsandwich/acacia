@@ -1,4 +1,6 @@
 use super::*;
+use alloc::borrow::ToOwned;
+use alloc::vec;
 
 #[test]
 fn remaps_direct_sequence_and_nested_dictionary_references() {

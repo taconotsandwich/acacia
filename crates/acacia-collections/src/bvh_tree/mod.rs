@@ -15,6 +15,9 @@
 //! `insert_batch` followed by manual `rebuild` if the batch helper is ever
 //! optimized to defer.
 
+#[cfg(test)]
+use alloc::vec;
+use alloc::vec::Vec;
 use glam::Vec3;
 use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use smallvec::SmallVec;

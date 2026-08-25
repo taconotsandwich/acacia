@@ -1,9 +1,10 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use alloc::{string::String, vec::Vec};
 
 use crate::world::World;
 
 use super::{panic_cleanup, FixedTimestep, Phase, PhaseExecutor, Schedule};
-#[cfg(any(feature = "profiler", test))]
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
 use super::{FrameTimingData, SystemTimingEntry, FRAME_TIMINGS, PROFILING_ENABLED};
 
 impl Schedule {
@@ -45,7 +46,7 @@ impl Schedule {
             .map(|fixed| fixed.delta_secs)
             .unwrap_or(0.0);
 
-        #[cfg(any(feature = "profiler", test))]
+        #[cfg(any(feature = "profiler", all(test, feature = "std")))]
         if PROFILING_ENABLED.with(|enabled| *enabled.borrow()) {
             self.run_profiled_frame(world, frame_delta);
             return;
@@ -54,7 +55,7 @@ impl Schedule {
         self.run_unprofiled_frame(world, frame_delta);
     }
 
-    #[cfg(any(feature = "profiler", test))]
+    #[cfg(any(feature = "profiler", all(test, feature = "std")))]
     fn run_profiled_frame(&mut self, world: &mut World, frame_delta: f32) {
         let frame_start = std::time::Instant::now();
         let mut timings = [0.0f64; 7];
@@ -132,21 +133,31 @@ impl Schedule {
     }
 }
 
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
 fn run_fixed_executor<const PROFILED: bool>(
     executor: &mut PhaseExecutor,
     world: &mut World,
-    _timings: &mut Vec<(String, f64)>,
+    timings: &mut Vec<(String, f64)>,
 ) {
-    #[cfg(any(feature = "profiler", test))]
     if PROFILED {
-        _timings.extend(executor.run_profiled(world));
+        timings.extend(executor.run_profiled(world));
         return;
     }
 
     executor.run(world);
 }
 
-#[cfg(any(feature = "profiler", test))]
+#[cfg(not(any(feature = "profiler", all(test, feature = "std"))))]
+fn run_fixed_executor<const PROFILED: bool>(
+    executor: &mut PhaseExecutor,
+    world: &mut World,
+    _timings: &mut Vec<(String, f64)>,
+) {
+    debug_assert!(!PROFILED, "profiled fixed updates require std");
+    executor.run(world);
+}
+
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
 fn append_system_timings(
     target: &mut Vec<SystemTimingEntry>,
     phase: &str,

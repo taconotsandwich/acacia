@@ -14,6 +14,7 @@ mod reviewed_managed;
 mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
+mod reviewed_nostd;
 mod reviewed_persistence;
 mod reviewed_platform_build;
 mod reviewed_platform_runtime;

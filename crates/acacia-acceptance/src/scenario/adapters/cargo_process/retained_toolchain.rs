@@ -5,20 +5,23 @@ use acacia_asset::Sha256Digest;
 use crate::executable_artifact::ExecutableFileIdentity;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct RetainedRustToolchain {
+pub(in crate::scenario::adapters) struct RetainedRustToolchain {
     cargo: ExecutableFileIdentity,
     rustc: ExecutableFileIdentity,
 }
 
 impl RetainedRustToolchain {
-    pub(super) fn capture(cargo_path: PathBuf, rustc_path: PathBuf) -> Result<Self, String> {
+    pub(in crate::scenario::adapters) fn capture(
+        cargo_path: PathBuf,
+        rustc_path: PathBuf,
+    ) -> Result<Self, String> {
         Ok(Self {
             cargo: capture_named_tool("Cargo", "cargo", cargo_path)?,
             rustc: capture_named_tool("Rust compiler", "rustc", rustc_path)?,
         })
     }
 
-    pub(super) fn capture_expected(
+    pub(in crate::scenario::adapters) fn capture_expected(
         cargo_path: PathBuf,
         rustc_path: PathBuf,
         cargo_byte_length: &str,
@@ -39,7 +42,7 @@ impl RetainedRustToolchain {
         Ok(toolchain)
     }
 
-    pub(super) fn validate_unchanged(&self) -> Result<(), String> {
+    pub(in crate::scenario::adapters) fn validate_unchanged(&self) -> Result<(), String> {
         self.cargo
             .validate_unchanged()
             .map_err(|error| format!("validate retained Cargo: {error}"))?;
@@ -48,15 +51,17 @@ impl RetainedRustToolchain {
             .map_err(|error| format!("validate retained Rust compiler: {error}"))
     }
 
-    pub(super) fn cargo_path(&self) -> &Path {
+    pub(in crate::scenario::adapters) fn cargo_path(&self) -> &Path {
         self.cargo.canonical_path()
     }
 
-    pub(super) fn rustc_path(&self) -> &Path {
+    pub(in crate::scenario::adapters) fn rustc_path(&self) -> &Path {
         self.rustc.canonical_path()
     }
 
-    pub(super) fn command_directories(&self) -> Result<Vec<PathBuf>, String> {
+    pub(in crate::scenario::adapters) fn command_directories(
+        &self,
+    ) -> Result<Vec<PathBuf>, String> {
         [
             ("Cargo", self.cargo_path()),
             ("Rust compiler", self.rustc_path()),

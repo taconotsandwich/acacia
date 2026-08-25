@@ -1,16 +1,15 @@
-use std::collections::HashMap;
-use std::collections::HashSet;
-#[cfg(any(feature = "authoring", test))]
+use acacia_core::__private::collections::{HashMap, HashSet};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use std::fs;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use std::path::Path;
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::DescriptorKey;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
 use acacia_ecs::World;
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 use glam::{Quat, Vec3};
 use uuid::Uuid;
 
@@ -21,7 +20,7 @@ use acacia_scripting_core::ScriptReferenceTable;
 
 use crate::error::NodeError;
 use crate::file::validate_script_table_metadata;
-#[cfg(all(test, feature = "dimension-3d"))]
+#[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 use crate::file::TransformData3D;
 use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
@@ -34,7 +33,7 @@ use crate::plugin::NodeDimension;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 /// Extract the node UUID from a TOML string without fully parsing or loading it.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn peek_node_id(toml_str: &str) -> Result<Uuid, NodeError> {
     let node_file = parse_node_file(toml_str)?;
     Ok(node_file.header.id)
@@ -290,7 +289,7 @@ fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<Str
 /// declare both `[node.transform_3d]` and `[node.transform_2d]` (rejected as
 /// [`NodeError::ConflictingTransforms`]). Runs before the typed parse so the
 /// conflict-detection logic doesn't depend on serde resolution.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
     let raw: acacia_binary::Value = toml::from_str(toml_str)?;
     let Some(nodes_value) = raw.get("node") else {
@@ -321,7 +320,7 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
 /// from "explicit identity"; dimension/transform disagreement detection needs
 /// the explicit-presence signal, which only the raw text carries. Mirrors the
 /// approach of [`detect_transform_conflicts`].
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
     let mut ids = HashSet::new();
     let Ok(raw) = toml::from_str::<acacia_binary::Value>(toml_str) else {

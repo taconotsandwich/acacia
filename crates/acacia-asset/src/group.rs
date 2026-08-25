@@ -1,6 +1,9 @@
-use std::collections::HashSet;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use acacia_core::AssetId;
+use acacia_core::__private::collections::HashSet;
 use uuid::Uuid;
 
 use crate::error::AssetRegistryError;
@@ -41,14 +44,14 @@ pub struct AssetGroupRecordV1 {
     payload_start: usize,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 #[derive(Debug)]
 pub struct EncodedAssetGroupV1 {
     bytes: Vec<u8>,
     records: Vec<AssetGroupRecordV1>,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl EncodedAssetGroupV1 {
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
@@ -63,7 +66,7 @@ impl EncodedAssetGroupV1 {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn encode_asset_group_v1(
     compression: AssetGroupCompressionV1,
     assets: &[(AssetId, &[u8])],
@@ -274,6 +277,6 @@ fn format_error(message: impl Into<String>) -> AssetRegistryError {
     AssetRegistryError::Import(message.into())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/group/mod.rs"]
 mod tests;

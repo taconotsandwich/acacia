@@ -81,6 +81,7 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
         &plugin(),
         &["acacia-core".to_string(), "scripting-rs".to_string()],
         &BuildReleaseSection::default(),
+        BuildHostKind::Std,
         false,
     );
     assert!(toml.contains("name = \"acacia-runtime\""));
@@ -111,6 +112,7 @@ fn host_profiles_are_the_shared_emission_for_the_same_config() {
             &plugin(),
             &["acacia-core".to_string()],
             &release,
+            BuildHostKind::Std,
             false,
         );
         assert!(
@@ -131,6 +133,7 @@ fn default_host_profiles_match_the_engine_workspace_release_profile() {
         &plugin(),
         &["acacia-core".to_string()],
         &BuildReleaseSection::default(),
+        BuildHostKind::Std,
         false,
     );
     let host: toml::Value = toml::from_str(&host).expect("generated manifest parses");
@@ -155,6 +158,7 @@ fn server_plugin_dependency_is_exact() {
         &plugin(),
         &["server".to_string()],
         &BuildReleaseSection::default(),
+        BuildHostKind::Std,
         true,
     );
     assert!(toml.contains(

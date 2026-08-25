@@ -4,4 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = ["std"]
+std = []
+
 [dependencies]
+hashbrown = { version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more"] }
+spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex", "once"] }

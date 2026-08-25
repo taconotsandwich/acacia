@@ -1,4 +1,5 @@
 use super::*;
+use alloc::vec;
 
 fn quarantine(scripts: &[(&str, &str)]) -> ScriptQuarantine {
     let mut quarantine = ScriptQuarantine::default();

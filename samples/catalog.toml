@@ -20,3 +20,8 @@ order = 2
 id = "rust-minimal"
 label = "Rust Minimal"
 order = 3
+
+[[samples]]
+id = "nostd-minimal"
+label = "No-Std Minimal"
+order = 4

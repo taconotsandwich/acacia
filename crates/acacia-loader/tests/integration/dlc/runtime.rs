@@ -14,8 +14,8 @@ fn dlc_reload_overridden_asset() {
         vec![],
     );
 
-    let groups = std::slice::from_ref(&group);
-    let base_toml = entries_to_toml(std::slice::from_ref(&base_entry), groups);
+    let groups = core::slice::from_ref(&group);
+    let base_toml = entries_to_toml(core::slice::from_ref(&base_entry), groups);
     let base_catalog = TomlCatalog::from_toml(&base_toml).expect("base parse failed");
 
     let mut provider = MemoryProvider::new();
@@ -88,7 +88,7 @@ fn dlc_dependency_satisfiability() {
         vec![base_texture_id],
     );
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&[base_entry], groups);
     let dlc_valid_toml = entries_to_toml(&[dlc_entry_valid], groups);
 
@@ -182,7 +182,7 @@ fn dlc_multiple_catalogs_layering() {
         vec![],
     );
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&[base_entry], groups);
     let dlc1_toml = entries_to_toml(&[dlc1_override, dlc1_new], groups);
     let dlc2_toml = entries_to_toml(&[dlc2_override, dlc2_new], groups);
@@ -267,7 +267,7 @@ fn dlc_end_to_end_server_with_memory_provider() {
         vec![],
     );
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&[base_entry], groups);
     let dlc_toml = entries_to_toml(&[dlc_entry], groups);
 

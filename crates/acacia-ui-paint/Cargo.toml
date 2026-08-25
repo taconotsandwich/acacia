@@ -15,7 +15,7 @@ shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).

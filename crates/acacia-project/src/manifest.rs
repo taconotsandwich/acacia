@@ -8,8 +8,9 @@ use serde::Deserialize;
 mod build_config;
 mod graphics_config;
 pub use build_config::{
-    BuildFeaturesSection, BuildReleaseSection, Lto, OptLevel, PackCompression, PanicStrategy,
-    StripMode, TracingLevel,
+    BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
+    HostSelection, Lto, OptLevel, PackCompression, PanicStrategy, StripMode, TracingLevel,
+    DEFAULT_BARE_HEAP_BYTES,
 };
 pub use graphics_config::{
     GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,
@@ -148,10 +149,15 @@ pub struct BuildSection {
     /// Project-relative path to the node file the runtime loads at boot
     /// (`acacia.toml`'s `[build].startup_world`): the CLI build packs it to
     /// `data/worlds/<name>.bin` and the runtime/editor resolve it as the
-    /// startup node. Build target and AOT are per-invocation choices passed
-    /// to `acacia build` as CLI flags, so they are intentionally not
-    /// manifest keys.
+    /// startup node. The build target and AOT mode are per-invocation choices
+    /// passed to `acacia build` as CLI flags, so they are intentionally not
+    /// manifest keys; bare target triples belong to named host profiles.
     pub startup_world: Option<String>,
+
+    /// `[build.host]`: named host profiles plus the optional profile used when
+    /// `--host` is absent.
+    #[serde(default)]
+    pub host: BuildHostSection,
 
     /// `[build.release]`: knobs of the single release cargo profile and the
     /// release content-pack compression. Defaults reproduce the size-tuned

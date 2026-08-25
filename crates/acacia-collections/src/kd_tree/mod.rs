@@ -5,6 +5,9 @@
 //! resulting structure is deterministic given the input order. To update a tree
 //! when point positions change, rebuild it with the new point set.
 
+#[cfg(test)]
+use alloc::vec;
+use alloc::vec::Vec;
 use glam::Vec3;
 use smallvec::SmallVec;
 

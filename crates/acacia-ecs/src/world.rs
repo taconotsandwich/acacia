@@ -1,8 +1,8 @@
-use std::alloc::Layout;
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::ops::Deref;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Arc;
+use acacia_core::__private::collections::{HashMap, HashSet};
+use alloc::{collections::VecDeque, format, string::String, sync::Arc, vec, vec::Vec};
+use core::alloc::Layout;
+use core::ops::Deref;
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use smallvec::SmallVec;
 use uuid::Uuid;

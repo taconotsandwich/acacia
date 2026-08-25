@@ -1,5 +1,6 @@
-use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
+use acacia_core::__private::collections::HashMap;
+use acacia_core::__private::sync::{Mutex, MutexGuard};
+use alloc::{boxed::Box, string::String, string::ToString, vec::Vec};
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
@@ -8,8 +9,40 @@ use acacia_core::DependencyGraph;
 
 use super::graph::SystemGraph;
 
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+mod parallel;
 mod registry;
 mod run;
+
+#[cfg(feature = "std")]
+struct Stopwatch(std::time::Instant);
+
+#[cfg(feature = "std")]
+impl Stopwatch {
+    fn start() -> Self {
+        Self(std::time::Instant::now())
+    }
+
+    fn elapsed_us(&self) -> f64 {
+        self.0.elapsed().as_secs_f64() * 1_000_000.0
+    }
+}
+
+/// No-`std` timing stub. Every `PROFILED = true` entry point requires `std`,
+/// so its elapsed value is unreachable in supported configurations.
+#[cfg(not(feature = "std"))]
+struct Stopwatch;
+
+#[cfg(not(feature = "std"))]
+impl Stopwatch {
+    fn start() -> Self {
+        Self
+    }
+
+    fn elapsed_us(&self) -> f64 {
+        0.0
+    }
+}
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 
@@ -60,19 +93,20 @@ enum NodeRunner {
 /// The executor never runs the same node twice at once, so an unavailable
 /// lock is a scheduling bug, not something to wait for.
 fn lock_runner(node: &ExecutionNode) -> MutexGuard<'_, NodeRunner> {
-    match node.runner.try_lock() {
-        Ok(runner) => runner,
-        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-        Err(TryLockError::WouldBlock) => {
-            panic!("schedule node `{}` is already running", node.set_label)
-        }
-    }
+    node.runner
+        .try_lock()
+        .unwrap_or_else(|| panic!("schedule node `{}` is already running", node.set_label))
 }
 
 struct ExecutionNode {
     key: Option<ScheduleNodeKey>,
     set_label: String,
     registration_order: usize,
+    // The native parallel executor reads placement.
+    #[cfg_attr(
+        not(all(feature = "std", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
     placement: ExecutionPlacement,
     access_mode: AccessMode,
     access: Access,
@@ -87,6 +121,11 @@ pub struct PhaseExecutor {
     /// Dependency graph built from system access during `initialize()`.
     graph: Option<SystemGraph>,
     #[cfg(test)]
+    // The native std run reads parallel under test.
+    #[cfg_attr(
+        not(all(feature = "std", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
     parallel: bool,
 }
 
@@ -176,10 +215,7 @@ impl PhaseExecutor {
         self.apply_ordering();
 
         for node in &mut self.nodes {
-            let runner = node
-                .runner
-                .get_mut()
-                .unwrap_or_else(PoisonError::into_inner);
+            let runner = node.runner.get_mut();
             if let NodeRunner::Native(entry) = runner {
                 if !entry.initialized {
                     entry.system.initialize(world);

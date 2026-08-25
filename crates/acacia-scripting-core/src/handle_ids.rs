@@ -6,7 +6,7 @@
 //! free of any dependency: the asset tables need it in a build with no managed
 //! host at all.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
 

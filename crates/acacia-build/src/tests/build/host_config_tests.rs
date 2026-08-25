@@ -1,0 +1,110 @@
+use acacia_project::manifest::{BuildHostKind, BuildHostProfile};
+
+use super::super::{
+    context::OwnedHostSelection, host_config::validate_host_build_config_parts, TargetPlatform,
+};
+
+fn selected(kind: BuildHostKind, heap_bytes: Option<u64>) -> OwnedHostSelection {
+    OwnedHostSelection::Profile(
+        "handheld".to_string(),
+        BuildHostProfile {
+            kind,
+            target: Some("aarch64-unknown-none".to_string()),
+            heap_bytes,
+        },
+    )
+}
+
+#[test]
+fn bare_requires_a_no_std_profile() {
+    let error = validate_host_build_config_parts(
+        TargetPlatform::Bare,
+        &OwnedHostSelection::Std,
+        false,
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(error.to_string(), "bare requires a no-std host profile");
+}
+
+#[test]
+fn no_std_is_limited_to_desktop_and_bare_targets() {
+    validate_host_build_config_parts(
+        TargetPlatform::Linux,
+        &selected(BuildHostKind::NoStd, None),
+        false,
+        false,
+    )
+    .unwrap();
+    validate_host_build_config_parts(
+        TargetPlatform::MacOS,
+        &selected(BuildHostKind::NoStd, None),
+        false,
+        false,
+    )
+    .unwrap();
+    let error = validate_host_build_config_parts(
+        TargetPlatform::Windows,
+        &selected(BuildHostKind::NoStd, None),
+        false,
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "host profile 'handheld' is no-std and supports the macos, linux and bare targets; 'windows' needs a std host"
+    );
+
+    validate_host_build_config_parts(
+        TargetPlatform::Bare,
+        &selected(BuildHostKind::NoStd, None),
+        false,
+        false,
+    )
+    .unwrap();
+}
+
+#[test]
+fn no_std_rejects_server_builds() {
+    let error = validate_host_build_config_parts(
+        TargetPlatform::Linux,
+        &selected(BuildHostKind::NoStd, None),
+        true,
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "no_std hosts cannot be servers; use --host std for a dedicated server build"
+    );
+}
+
+#[test]
+fn no_std_rejects_managed_mode_override() {
+    let error = validate_host_build_config_parts(
+        TargetPlatform::Linux,
+        &selected(BuildHostKind::NoStd, None),
+        false,
+        true,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "--managed-mode is not supported by no_std hosts; use --host std to select a managed runtime"
+    );
+}
+
+#[test]
+fn zero_heap_bytes_is_rejected() {
+    let error = validate_host_build_config_parts(
+        TargetPlatform::Linux,
+        &selected(BuildHostKind::Std, Some(0)),
+        false,
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "[build.host.handheld].heap_bytes must be greater than zero"
+    );
+}

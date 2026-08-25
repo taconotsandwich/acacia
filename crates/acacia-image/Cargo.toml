@@ -15,7 +15,7 @@ codecs = ["dep:image"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 image = { workspace = true, optional = true }
 serde.workspace = true

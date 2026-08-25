@@ -35,6 +35,7 @@ const UNIX_EDITOR_ENV: &str = "ACACIA_REQUIRE_UNIX_EDITOR_HOST";
 const GPU_ENV: &str = "ACACIA_REQUIRE_GPU";
 const DOTNET_ENV: &str = "ACACIA_REQUIRE_DOTNET";
 const ANDROID_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
+const BARE_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_BARE_TOOLCHAIN";
 const WEB_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
 const TARGET_DEVICE_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
 const ACCEPTANCE_PRODUCER_TARGET: &str = "target/acacia-dev/acceptance-producer";
@@ -236,7 +237,10 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         AcceptancePartition::Headless,
         Duration::from_secs(3_600),
     );
-    let headless = with_capabilities(headless, &[CONTAINMENT_ENV, NATIVE_FFI_ENV]);
+    let headless = with_capabilities(
+        headless,
+        &[CONTAINMENT_ENV, NATIVE_FFI_ENV, BARE_TOOLCHAIN_ENV],
+    );
     let headless = with_executable(
         headless,
         "ACACIA_ACCEPTANCE_ACACIA_PATH",

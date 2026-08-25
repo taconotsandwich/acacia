@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use alloc::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};

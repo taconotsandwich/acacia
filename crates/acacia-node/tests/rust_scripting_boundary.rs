@@ -45,7 +45,7 @@ fn node_file(root: Uuid, child: Uuid, script_name: &str) -> NodeFile {
     scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));
     NodeFile {
         header: NodeHeader {
-            id: Uuid::new_v4(),
+            id: acacia_core::__private::fresh_uuid(),
             name: String::new(),
             format_version: NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
@@ -59,8 +59,8 @@ fn node_file(root: Uuid, child: Uuid, script_name: &str) -> NodeFile {
 
 #[test]
 fn native_reference_metadata_remaps_reusable_node_targets() {
-    let root = Uuid::new_v4();
-    let child = Uuid::new_v4();
+    let root = acacia_core::__private::fresh_uuid();
+    let child = acacia_core::__private::fresh_uuid();
     let mut world = World::new();
     ensure_node_runtime(&mut world);
     let mut reference_fields = ScriptReferenceFieldRegistry::new();
@@ -95,8 +95,8 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
 
 #[test]
 fn reusable_node_rejects_fields_without_a_selected_script_owner() {
-    let root = Uuid::new_v4();
-    let child = Uuid::new_v4();
+    let root = acacia_core::__private::fresh_uuid();
+    let child = acacia_core::__private::fresh_uuid();
     let mut world = World::new();
     ensure_node_runtime(&mut world);
     let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();

@@ -43,7 +43,10 @@
 //! deserialization fails, the constructed instance *is* dropped as `T` (freeing
 //! any heap its `Default` allocated) and nothing is inserted.
 
-use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
+use ::alloc::alloc as raw_alloc;
+use ::alloc::string::String;
+use ::alloc::vec::Vec;
+use core::alloc::Layout;
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::{
@@ -277,9 +280,9 @@ unsafe fn init_and_insert(
         .expect("script layout was validated at registration");
 
     // SAFETY: `layout` has a non-zero size (`align >= 1`).
-    let buf = unsafe { alloc(layout) };
+    let buf = unsafe { raw_alloc::alloc(layout) };
     if buf.is_null() {
-        handle_alloc_error(layout);
+        raw_alloc::handle_alloc_error(layout);
     }
 
     // SAFETY: `buf` is `size`-byte, `align`-aligned storage for the script type
@@ -294,12 +297,12 @@ unsafe fn init_and_insert(
     if status.is_ok() {
         // SAFETY: `buf` holds a fully initialized instance for `size` bytes.
         unsafe {
-            let bytes = std::slice::from_raw_parts(buf, size);
+            let bytes = core::slice::from_raw_parts(buf, size);
             world
                 .add_component_by_id(entity, cid, bytes)
                 .expect("native script column insert must succeed");
             // The instance was moved out; free only the raw scratch bytes.
-            dealloc(buf, layout);
+            raw_alloc::dealloc(buf, layout);
         }
         InitOutcome::Attached
     } else {
@@ -307,7 +310,7 @@ unsafe fn init_and_insert(
         // type (freeing any heap its `Default` owns), then free the scratch.
         unsafe {
             (entry.drop_in_place())(buf.cast());
-            dealloc(buf, layout);
+            raw_alloc::dealloc(buf, layout);
         }
         InitOutcome::Failed(status)
     }

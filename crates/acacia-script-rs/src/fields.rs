@@ -35,6 +35,10 @@
 //! collection on the plugin's behalf, so adding `Vec` fields does not add a
 //! cross-allocator free.
 
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use acacia_core::{Asset, AssetRef};

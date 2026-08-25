@@ -57,7 +57,7 @@ insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }

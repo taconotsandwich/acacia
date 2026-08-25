@@ -1,6 +1,6 @@
+use alloc::sync::Arc;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
-use std::sync::Arc;
 
 use crate::AssetRegistryError;
 

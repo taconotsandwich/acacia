@@ -1,11 +1,14 @@
 use std::str::FromStr;
 
-use acacia_asset::{ImportRole, ImportTarget};
+use acacia_asset::ImportTarget;
+
+mod resolved_target;
+pub use resolved_target::ResolvedBuildTarget;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
     #[error(
-        "unknown target platform '{0}'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web"
+        "unknown target platform '{0}'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web, bare"
     )]
     UnknownPlatform(String),
 
@@ -42,6 +45,9 @@ pub enum PlatformError {
          Use --profile release to choose the runtime."
     )]
     ManagedModeDevProfile { requested: String },
+
+    #[error("target '{target}' does not support managed scripting")]
+    ManagedScriptingUnsupported { target: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +62,7 @@ pub enum TargetPlatform {
     Ios,
     IosSimulator,
     Web,
+    Bare,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +86,7 @@ impl FromStr for TargetPlatform {
             "ios" => Ok(Self::Ios),
             "ios-sim" => Ok(Self::IosSimulator),
             "web" => Ok(Self::Web),
+            "bare" => Ok(Self::Bare),
             other => Err(PlatformError::UnknownPlatform(other.to_string())),
         }
     }
@@ -96,12 +104,13 @@ impl TargetPlatform {
             | Self::Android
             | Self::Ios
             | Self::IosSimulator
-            | Self::Web => GraphicsBackend::Wgpu,
+            | Self::Web
+            | Self::Bare => GraphicsBackend::Wgpu,
         }
     }
 
-    pub fn rust_target(&self) -> &'static str {
-        match self {
+    pub fn fixed_rust_target(&self) -> Option<&'static str> {
+        Some(match self {
             // Keep one Windows ABI for native and cross builds. The GNU linker
             // can export the complete main-program FFI and arbitrary static
             // plugin symbols; MSVC needs a generated .def inventory first.
@@ -112,11 +121,12 @@ impl TargetPlatform {
             Self::Ios => "aarch64-apple-ios",
             Self::IosSimulator => "aarch64-apple-ios-sim",
             Self::Web => "wasm32-unknown-unknown",
-        }
+            Self::Bare => return None,
+        })
     }
 
-    pub fn dotnet_rid(&self) -> &'static str {
-        match self {
+    pub fn dotnet_rid(&self) -> Option<&'static str> {
+        Some(match self {
             Self::Windows => "win-x64",
             Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => "linux-x64",
             Self::MacOS => "osx-arm64",
@@ -128,7 +138,8 @@ impl TargetPlatform {
             Self::Ios => "ios-arm64",
             Self::IosSimulator => "iossimulator-arm64",
             Self::Web => "browser-wasm",
-        }
+            Self::Bare => return None,
+        })
     }
 
     /// Platforms that must always compile C# through NativeAOT regardless of the
@@ -151,6 +162,7 @@ impl TargetPlatform {
             Self::MacOS | Self::Ios | Self::IosSimulator => "darwin",
             Self::Android => "android",
             Self::Web => "web",
+            Self::Bare => "none",
         }
     }
 
@@ -165,11 +177,13 @@ impl TargetPlatform {
         )
     }
 
-    pub fn architecture(&self) -> &'static str {
-        self.rust_target()
-            .split('-')
-            .next()
-            .expect("Rust target triples always start with an architecture")
+    pub fn fixed_architecture(&self) -> Option<&'static str> {
+        self.fixed_rust_target().map(|target| {
+            target
+                .split('-')
+                .next()
+                .expect("Rust target triples always start with an architecture")
+        })
     }
 
     pub fn is_native_host(&self) -> bool {
@@ -189,9 +203,9 @@ impl TargetPlatform {
                 self,
                 Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu
             ),
-            Self::Android | Self::Ios | Self::IosSimulator | Self::Web => false,
+            Self::Android | Self::Ios | Self::IosSimulator | Self::Web | Self::Bare => false,
         };
-        platform_matches && self.architecture() == host_arch
+        platform_matches && self.fixed_architecture() == Some(host_arch)
     }
 
     pub fn detect_host() -> Self {
@@ -205,18 +219,16 @@ impl TargetPlatform {
         }
     }
 
-    pub fn import_target(&self, role: ImportRole) -> ImportTarget {
-        ImportTarget::standard(self.package_token(), role)
-            .expect("build target platform must have one exact import target")
-    }
-
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Web => "web",
+            Self::Bare => "bare",
             Self::SteamOS => "steamos",
             Self::Fedora => "fedora",
             Self::Ubuntu => "ubuntu",
-            _ => self.rust_target(),
+            _ => self
+                .fixed_rust_target()
+                .expect("fixed build platforms have a Rust target triple"),
         }
     }
 
@@ -232,6 +244,7 @@ impl TargetPlatform {
             Self::Ios => "ios",
             Self::IosSimulator => "ios-sim",
             Self::Web => "web",
+            Self::Bare => "bare",
         }
     }
 }

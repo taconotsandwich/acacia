@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 impl Archetypes {
     /// Return nonempty archetype ids in stable id order.
@@ -38,7 +39,7 @@ impl Archetypes {
     }
 
     pub(crate) fn swap_remove_row(&mut self, archetype: ArchetypeId, row: usize) -> Option<Entity> {
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let result = catch_unwind(AssertUnwindSafe(|| {
             self.get_mut(archetype).swap_remove_row(row)
         }));
         if self.get(archetype).is_empty() {
@@ -46,7 +47,7 @@ impl Archetypes {
         }
         match result {
             Ok(swapped) => swapped,
-            Err(payload) => std::panic::resume_unwind(payload),
+            Err(payload) => resume_unwind(payload),
         }
     }
 

@@ -1,3 +1,5 @@
+use alloc::{boxed::Box, format, string::String, vec::Vec};
+#[cfg(feature = "std")]
 use std::io;
 
 use acacia_binary::Table;
@@ -11,15 +13,17 @@ mod files;
 mod load;
 
 #[cfg(any(feature = "authoring", test))]
-pub use files::{decode_authored_settings_table, scan_authored_settings_dir};
-pub use files::{
-    decode_settings_table, scan_settings_dir, SettingsFile, SettingsScanError, SettingsScope,
-};
-#[cfg(any(feature = "authoring", test))]
+pub use files::decode_authored_settings_table;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use files::scan_authored_settings_dir;
+pub use files::{decode_settings_table, SettingsScope};
+#[cfg(feature = "std")]
+pub use files::{scan_settings_dir, SettingsFile, SettingsScanError};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use load::load_all_authored_settings;
-pub use load::{
-    load_all_settings, load_scoped_settings_tables, load_settings_tables, SettingsLoadReport,
-};
+#[cfg(feature = "std")]
+pub use load::load_all_settings;
+pub use load::{load_scoped_settings_tables, load_settings_tables, SettingsLoadReport};
 
 /// Field type used by the settings UI to select the appropriate widget.
 #[cfg(any(feature = "authoring", test))]
@@ -85,6 +89,7 @@ pub enum SettingsError {
     InvalidValue { field: String, message: String },
     #[error("settings provider with key '{0}' already registered")]
     DuplicateKey(&'static str),
+    #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
     Io(#[from] io::Error),
 }
@@ -186,7 +191,7 @@ pub fn settings_asset_id(key: &str) -> String {
     format!("settings://{key}")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 pub(crate) fn bake_settings_fixture(source: &str) -> Vec<u8> {
     let table = toml::from_str::<Table>(source).expect("settings fixture must parse");
     acacia_binary::binary_value::encode(&Value::Table(table))

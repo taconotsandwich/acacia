@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use acacia_core::__private::collections::HashSet;
+use alloc::vec::Vec;
 
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
@@ -154,7 +155,8 @@ impl World {
     }
 
     pub(crate) fn propagate_disabled(&mut self, entity: Entity) {
-        let mut visited = HashSet::from([entity]);
+        let mut visited = HashSet::new();
+        visited.insert(entity);
         let mut stack: Vec<Entity> = self
             .get_component::<Children>(entity)
             .map(|children| children.0.iter().rev().copied().collect())
@@ -172,7 +174,8 @@ impl World {
     }
 
     pub(crate) fn propagate_enabled(&mut self, entity: Entity) {
-        let mut visited = HashSet::from([entity]);
+        let mut visited = HashSet::new();
+        visited.insert(entity);
         let mut stack: Vec<Entity> = self
             .get_component::<Children>(entity)
             .map(|children| children.0.iter().rev().copied().collect())

@@ -1,7 +1,8 @@
-use std::collections::HashSet;
-use std::fmt;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::collections::HashSet;
+use alloc::{vec, vec::Vec};
+use core::fmt;
 
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
 use smallvec::SmallVec;
@@ -54,7 +55,7 @@ impl fmt::Display for SetParentError {
     }
 }
 
-impl std::error::Error for SetParentError {}
+impl core::error::Error for SetParentError {}
 
 impl World {
     /// Validate a parent assignment without mutating the hierarchy.
@@ -240,7 +241,8 @@ impl World {
             parent_index: None,
             component_type_ids: self.cloned_component_type_ids(source),
         }];
-        let mut visited = HashSet::from([source]);
+        let mut visited = HashSet::new();
+        visited.insert(source);
         let mut stack: Vec<(Entity, usize)> = self
             .get_component::<Children>(source)
             .map(|children| {
@@ -450,7 +452,8 @@ impl World {
             return result;
         }
 
-        let mut visited = HashSet::from([root]);
+        let mut visited = HashSet::new();
+        visited.insert(root);
         let mut stack: Vec<Entity> = self
             .get_component::<Children>(root)
             .map(|children| children.0.iter().rev().copied().collect())

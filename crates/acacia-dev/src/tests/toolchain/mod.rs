@@ -109,7 +109,7 @@ fn platform_rust_targets() -> Vec<String> {
     syn::visit::Visit::visit_file(&mut visitor, &syntax);
     assert!(
         !visitor.targets.is_empty(),
-        "{} no longer declares rust_target triples",
+        "{} no longer declares fixed_rust_target triples",
         path.display()
     );
     visitor.targets
@@ -122,7 +122,7 @@ struct RustTargetLiterals {
 
 impl<'ast> syn::visit::Visit<'ast> for RustTargetLiterals {
     fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
-        if function.sig.ident != "rust_target" {
+        if function.sig.ident != "fixed_rust_target" {
             return;
         }
         self.in_rust_target = true;

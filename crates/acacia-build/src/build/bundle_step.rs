@@ -51,6 +51,10 @@ pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathB
             web_bundle::bundle_web(ctx, linked_dir, &output_dir, &product_name)?;
             eprintln!("  bundled web app to {}", output_dir.display());
         }
+        TargetPlatform::Bare => {
+            crate::bundle::bundle_bare(&output_dir, &product_name, linked_dir)?;
+            eprintln!("  bundled bare host to {}", output_dir.display());
+        }
     }
 
     Ok(output_dir)

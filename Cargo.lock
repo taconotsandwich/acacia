@@ -198,6 +198,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-console",
+ "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
  "acacia-profiler",
@@ -316,6 +317,34 @@ dependencies = [
  "thiserror 2.0.19",
  "toml 0.8.23",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-boot"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "libc",
+ "spin",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-boot-linkcheck"
+version = "0.1.0"
+dependencies = [
+ "acacia-boot",
+ "acacia-script-rs",
+ "tempfile",
+ "wait-timeout",
 ]
 
 [[package]]
@@ -446,9 +475,13 @@ name = "acacia-core"
 version = "0.1.0"
 dependencies = [
  "acacia-reflect",
+ "hashbrown 0.17.1",
+ "lock_api",
+ "parking_lot",
  "proptest",
  "serde",
  "sha2",
+ "spin",
  "thiserror 2.0.19",
  "toml 0.8.23",
  "uuid",
@@ -517,6 +550,7 @@ dependencies = [
  "libloading 0.9.0",
  "notify",
  "serde_json",
+ "spin",
  "tempfile",
  "thiserror 2.0.19",
 ]
@@ -532,7 +566,6 @@ dependencies = [
  "criterion",
  "glam 0.33.2",
  "insta",
- "parking_lot",
  "proptest",
  "rayon",
  "serde",
@@ -1498,6 +1531,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.19",
  "toml 0.8.23",
+ "tracing",
  "uuid",
  "xxhash-rust",
 ]
@@ -1694,6 +1728,10 @@ dependencies = [
 [[package]]
 name = "acacia-reflect"
 version = "0.1.0"
+dependencies = [
+ "hashbrown 0.17.1",
+ "spin",
+]
 
 [[package]]
 name = "acacia-render"
@@ -5669,6 +5707,8 @@ dependencies = [
  "allocator-api2",
  "equivalent",
  "foldhash 0.2.0",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -10109,9 +10149,9 @@ dependencies = [
 
 [[package]]
 name = "spin"
-version = "0.9.8"
+version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6980e8d7511241f8acf4aebddbb1ff938df5eebe98691418c4468d0b72a96a67"
+checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
 dependencies = [
  "lock_api",
 ]

@@ -1,4 +1,5 @@
 use super::*;
+use alloc::borrow::ToOwned;
 
 /// A borrowed view of one instance's bytes: the base instance lives under its
 /// archetype column's guard, extras are plain side-table references.

@@ -1,4 +1,5 @@
 mod android;
+mod bare;
 mod collection;
 mod containment;
 mod target_device;
@@ -14,11 +15,13 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_script_cs::hosting::hostfxr::{Hostfxr, HostfxrError};
 
 use super::{
-    AndroidToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
-    ExecutionTarget, RunnerCapability, TargetDeviceOwner, WebToolchainOwner,
+    AndroidToolchainOwner, BareToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease,
+    CapabilityProbeRegistry, ExecutionTarget, RunnerCapability, TargetDeviceOwner,
+    WebToolchainOwner,
 };
 use crate::{contract::ScenarioCapability, dotnet_tooling::discover_tooling_hostfxr};
 use android::android_toolchain_probe;
+use bare::bare_toolchain_probe;
 use collection::collect_host_capability_probes_with;
 #[cfg(test)]
 use collection::is_supported_host_capability;
@@ -33,6 +36,7 @@ const NATIVE_FFI_SYMBOL_BYTES: &[u8] = b"acacia_ffi_main_program_marker\0";
 const DOTNET_PROBE_ID: &str = "dotnet-hostfxr";
 const ANDROID_TOOLCHAIN_PROBE_ID: &str = "android-build-toolchain";
 const WEB_TOOLCHAIN_PROBE_ID: &str = "web-rust-toolchain";
+const BARE_TOOLCHAIN_PROBE_ID: &str = "bare-rust-toolchain";
 const WINDOWS_TARGET_DEVICE_PROBE_ID: &str = "windows-actual-target-runner";
 const IOS_TARGET_DEVICE_PROBE_ID: &str = "ios-actual-target-runner";
 const ANDROID_TARGET_DEVICE_PROBE_ID: &str = "android-actual-target-runner";
@@ -117,6 +121,9 @@ fn probe_supported_host_capability(
         }
         ScenarioCapability::WebToolchain => {
             register_web_toolchain_probe(registry, web_toolchain_probe())
+        }
+        ScenarioCapability::BareToolchain => {
+            register_bare_toolchain_probe(registry, bare_toolchain_probe())
         }
         ScenarioCapability::TargetDevice => {
             let (probe_id, result) = target_device_probe(execution_target)?;
@@ -211,6 +218,19 @@ fn register_web_toolchain_probe(
         WEB_TOOLCHAIN_PROBE_ID,
         result,
         CapabilityProbeLease::from_web_toolchain_probe,
+    )
+}
+
+fn register_bare_toolchain_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<BareToolchainOwner>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::BareToolchain,
+        BARE_TOOLCHAIN_PROBE_ID,
+        result,
+        CapabilityProbeLease::from_bare_toolchain_probe,
     )
 }
 

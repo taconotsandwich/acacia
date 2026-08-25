@@ -16,7 +16,7 @@ fn reviewed_invalid_build_driver_executes_both_outline_rows() {
             "release",
             "unknown-platform",
             "unknown target platform 'switch-2'. Valid targets: windows, linux, macos, steamos, \
-             fedora, ubuntu, android, ios, ios-sim, web",
+             fedora, ubuntu, android, ios, ios-sim, web, bare",
         ),
         (
             "web",

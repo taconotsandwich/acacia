@@ -6,6 +6,9 @@
 //! columns and the `PendingScriptFields` column - the same setup the attach
 //! tests use, factored out so the runner and teardown suites share it.
 
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeId};
 
@@ -50,7 +53,7 @@ pub(crate) fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
         record_count: records.len(),
         records: records.as_ptr(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: `records` outlives the call; every thunk and name pointer is valid.
@@ -80,7 +83,7 @@ pub(crate) fn cid_of(registry: &NativeScriptRegistry, name: &str) -> ComponentTy
 /// Deliberately corrupt input passes through so strict-reader tests still cover
 /// malformed payloads.
 pub(crate) fn authored_fields_blob(blob: &[u8]) -> Vec<u8> {
-    match std::str::from_utf8(blob)
+    match core::str::from_utf8(blob)
         .ok()
         .and_then(|text| toml::from_str::<acacia_binary::Table>(text).ok())
     {

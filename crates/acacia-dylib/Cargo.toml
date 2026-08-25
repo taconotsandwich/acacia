@@ -5,8 +5,10 @@ edition = "2021"
 publish = false
 
 [features]
-default = []
+default = ["std"]
+std = []
 loader = [
+    "std",
     "dep:libloading",
     "dep:thiserror",
 ]
@@ -22,12 +24,13 @@ native-importer = [
 ]
 
 [dependencies]
-acacia-asset = { path = "../acacia-asset", optional = true, default-features = false }
+acacia-asset = { path = "../acacia-asset", optional = true, default-features = false, features = ["std"] }
 acacia-import-protocol = { path = "../acacia-import-protocol", optional = true }
 flume = { workspace = true, optional = true }
 libloading = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex"] }
 tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 

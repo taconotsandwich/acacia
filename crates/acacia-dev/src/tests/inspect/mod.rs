@@ -15,20 +15,32 @@ const PROCESS_GROUP_ENV: &str = "ACACIA_INSPECT_TEST_PROCESS_GROUP";
 const SLEEP_ENV: &str = "ACACIA_INSPECT_TEST_SLEEP";
 
 fn presets() -> Vec<TemplatePreset> {
-    ["3d-minimal", "2d-minimal", "core", "rust-minimal"]
-        .into_iter()
-        .map(|id| TemplatePreset {
-            id: id.to_string(),
-            label: id.to_string(),
-        })
-        .collect()
+    [
+        "3d-minimal",
+        "2d-minimal",
+        "core",
+        "rust-minimal",
+        "nostd-minimal",
+    ]
+    .into_iter()
+    .map(|id| TemplatePreset {
+        id: id.to_string(),
+        label: id.to_string(),
+    })
+    .collect()
 }
 
 #[test]
 fn all_selects_catalog_order() {
     assert_eq!(
         select_ids("all", &presets()).unwrap(),
-        ["3d-minimal", "2d-minimal", "core", "rust-minimal"]
+        [
+            "3d-minimal",
+            "2d-minimal",
+            "core",
+            "rust-minimal",
+            "nostd-minimal"
+        ]
     );
 }
 

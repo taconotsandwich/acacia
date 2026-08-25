@@ -39,8 +39,10 @@
 //! buffered structural commands - so a same-barrier despawn's teardown reads the
 //! post-pass bits.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
+use alloc::vec::Vec;
+use core::cell::RefCell;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 
@@ -214,6 +216,7 @@ pub(crate) fn apply_state_writes(world: &mut World, writes: Vec<DeferredStateWri
     }
 }
 
+#[cfg(feature = "std")]
 thread_local! {
     /// The declared arm's `set_script_enabled` buffer. A declared callback runs
     /// on a worker thread with no write path to [`NativeScriptStates`], so its
@@ -222,9 +225,28 @@ thread_local! {
     static DECLARED_TOGGLES: RefCell<Vec<DeferredStateWrite>> = const { RefCell::new(Vec::new()) };
 }
 
+#[cfg(feature = "std")]
+fn with_declared_toggles<R>(f: impl FnOnce(&RefCell<Vec<DeferredStateWrite>>) -> R) -> R {
+    DECLARED_TOGGLES.with(f)
+}
+
+#[cfg(not(feature = "std"))]
+/// With std off the queue is process-global: the declared pass runs on the
+/// sequential executor in the engine's one execution context, so the worker
+/// thread that runs the pass and the process coincide.
+static DECLARED_TOGGLES: acacia_core::__private::sync::Mutex<RefCell<Vec<DeferredStateWrite>>> =
+    acacia_core::__private::sync::Mutex::new(RefCell::new(Vec::new()));
+
+#[cfg(not(feature = "std"))]
+fn with_declared_toggles<R>(f: impl FnOnce(&RefCell<Vec<DeferredStateWrite>>) -> R) -> R {
+    let guard = DECLARED_TOGGLES.lock();
+    f(&guard)
+}
+
 /// Buffer a declared callback's `set_script_enabled` on this worker thread.
 pub(crate) fn push_declared_toggle(entity: Entity, cid: ComponentTypeId, enabled: bool) {
-    DECLARED_TOGGLES.with_borrow_mut(|queue| {
+    with_declared_toggles(|queue| {
+        let mut queue = queue.borrow_mut();
         queue.push(DeferredStateWrite {
             entity,
             cid,
@@ -241,13 +263,13 @@ pub(crate) struct DeclaredToggleScope {
 impl DeclaredToggleScope {
     pub(crate) fn enter() -> Self {
         Self {
-            checkpoint: DECLARED_TOGGLES.with_borrow(Vec::len),
+            checkpoint: with_declared_toggles(|queue| queue.borrow().len()),
             committed: false,
         }
     }
 
     pub(crate) fn commit_and_take(mut self) -> Vec<DeferredStateWrite> {
-        let writes = DECLARED_TOGGLES.with_borrow_mut(|queue| queue.split_off(self.checkpoint));
+        let writes = with_declared_toggles(|queue| queue.borrow_mut().split_off(self.checkpoint));
         self.committed = true;
         writes
     }
@@ -256,7 +278,7 @@ impl DeclaredToggleScope {
 impl Drop for DeclaredToggleScope {
     fn drop(&mut self) {
         if !self.committed {
-            DECLARED_TOGGLES.with_borrow_mut(|queue| queue.truncate(self.checkpoint));
+            with_declared_toggles(|queue| queue.borrow_mut().truncate(self.checkpoint));
         }
     }
 }

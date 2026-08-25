@@ -1,3 +1,17 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
+use alloc::{format, string::String};
+
 pub mod abi;
 #[cfg(feature = "loader")]
 pub mod dynamic;
@@ -122,6 +136,7 @@ pub fn dylib_filename(crate_name: &str) -> String {
 }
 
 /// Derive the full path to a plugin's compiled dylib.
+#[cfg(feature = "std")]
 pub fn dylib_output_path(
     crate_dir: &std::path::Path,
     crate_name: &str,

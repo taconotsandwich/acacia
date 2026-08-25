@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 impl World {
     pub(super) fn finish_component_removals(
@@ -7,17 +8,17 @@ impl World {
         removed_types: &[ComponentTypeId],
         removed_values: SmallVec<[OwnedValue; 8]>,
     ) {
-        let base_drop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let base_drop = catch_unwind(AssertUnwindSafe(|| {
             drop(removed_values);
         }));
         if let Err(payload) = base_drop {
             self.cleanup_component_extras(entity, removed_types);
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
 
         for (index, &type_id) in removed_types.iter().enumerate() {
             if self.multi_instance_map.extra_count(entity, type_id) > 0 {
-                let hook_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let hook_result = catch_unwind(AssertUnwindSafe(|| {
                     self.fire_on_remove_hooks(entity, &[type_id]);
                 }));
                 let extras_after_hook = self.multi_instance_map.take_extras(entity, type_id);
@@ -28,9 +29,9 @@ impl World {
                     for extras in detached_remaining {
                         drop_column_without_unwinding(extras);
                     }
-                    std::panic::resume_unwind(payload);
+                    resume_unwind(payload);
                 }
-                let extras_drop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let extras_drop = catch_unwind(AssertUnwindSafe(|| {
                     drop(extras_after_hook);
                 }));
                 if let Err(payload) = extras_drop {
@@ -39,10 +40,10 @@ impl World {
                     for extras in detached_remaining {
                         drop_column_without_unwinding(extras);
                     }
-                    std::panic::resume_unwind(payload);
+                    resume_unwind(payload);
                 }
             }
-            let hook_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let hook_result = catch_unwind(AssertUnwindSafe(|| {
                 self.fire_on_remove_hooks(entity, &[type_id]);
             }));
             if let Err(payload) = hook_result {
@@ -51,7 +52,7 @@ impl World {
                 for extras in detached_remaining {
                     drop_column_without_unwinding(extras);
                 }
-                std::panic::resume_unwind(payload);
+                resume_unwind(payload);
             }
         }
     }
@@ -77,6 +78,6 @@ impl World {
 
 fn drop_column_without_unwinding(column: Option<OwnedColumn>) {
     if let Some(column) = column {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(column)));
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(column)));
     }
 }

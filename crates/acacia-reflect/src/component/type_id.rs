@@ -1,12 +1,17 @@
-use std::any::TypeId;
-use std::cell::RefCell;
-use std::cmp::Ordering as CmpOrdering;
-use std::collections::HashMap;
-use std::fmt;
-use std::hash::{Hash, Hasher};
-use std::marker::PhantomData;
-use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(feature = "std")]
+use alloc::vec::Vec;
+use core::any::TypeId;
+#[cfg(feature = "std")]
+use core::cell::RefCell;
+use core::cmp::Ordering as CmpOrdering;
+use core::fmt;
+use core::hash::{Hash, Hasher};
+use core::marker::PhantomData;
+use core::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(feature = "std")]
 use std::sync::{Mutex, OnceLock};
+
+use crate::collections::HashMap;
 
 // ---------------------------------------------------------------------------
 // Global registry: TypeId -> ComponentTypeId
@@ -14,21 +19,84 @@ use std::sync::{Mutex, OnceLock};
 // Rust does NOT monomorphise statics inside generic functions or generic impl
 // blocks -- the static is shared across all type parameters. To get a unique
 // dense integer per concrete type T we therefore maintain a global map keyed
-// by std::any::TypeId and hand out IDs from an AtomicUsize counter.
+// by core::any::TypeId and hand out IDs from an AtomicUsize counter.
 // ---------------------------------------------------------------------------
 
 static NEXT_COMPONENT_ID: AtomicUsize = AtomicUsize::new(0);
 
+#[cfg(feature = "std")]
 static TYPE_ID_MAP: OnceLock<Mutex<HashMap<TypeId, ComponentTypeId>>> = OnceLock::new();
 
-thread_local! {
+#[cfg(not(feature = "std"))]
+static TYPE_ID_MAP: spin::Once<spin::Mutex<HashMap<TypeId, ComponentTypeId>>> = spin::Once::new();
+
+#[cfg(feature = "std")]
+std::thread_local! {
     static THREAD_TYPE_ID_CACHE: RefCell<Vec<(TypeId, ComponentTypeId)>> = const {
         RefCell::new(Vec::new())
     };
 }
 
+#[cfg(feature = "std")]
 fn type_id_map() -> &'static Mutex<HashMap<TypeId, ComponentTypeId>> {
     TYPE_ID_MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[cfg(not(feature = "std"))]
+fn type_id_map() -> &'static spin::Mutex<HashMap<TypeId, ComponentTypeId>> {
+    TYPE_ID_MAP.call_once(|| spin::Mutex::new(HashMap::new()))
+}
+
+#[cfg(feature = "std")]
+fn component_type_id<T: 'static>() -> ComponentTypeId {
+    let key = TypeId::of::<T>();
+    if let Some(id) = THREAD_TYPE_ID_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .iter()
+            .find_map(|(cached_key, id)| (*cached_key == key).then_some(*id))
+    }) {
+        return id;
+    }
+
+    let id = {
+        let mut map = type_id_map()
+            .lock()
+            .expect("component type id map poisoned");
+        *map.entry(key)
+            .or_insert_with(|| ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed)))
+    };
+
+    THREAD_TYPE_ID_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if !cache.iter().any(|(cached_key, _)| *cached_key == key) {
+            cache.push((key, id));
+        }
+    });
+
+    id
+}
+
+#[cfg(not(feature = "std"))]
+fn component_type_id<T: 'static>() -> ComponentTypeId {
+    let key = TypeId::of::<T>();
+    let mut map = type_id_map().lock();
+    *map.entry(key)
+        .or_insert_with(|| ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed)))
+}
+
+#[cfg(feature = "std")]
+fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
+    let map = type_id_map()
+        .lock()
+        .expect("component type id map poisoned");
+    id.0 < NEXT_COMPONENT_ID.load(Ordering::Relaxed) && !map.values().any(|value| *value == id)
+}
+
+#[cfg(not(feature = "std"))]
+fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
+    let map = type_id_map().lock();
+    id.0 < NEXT_COMPONENT_ID.load(Ordering::Relaxed) && !map.values().any(|value| *value == id)
 }
 
 // ---------------------------------------------------------------------------
@@ -49,34 +117,9 @@ impl ComponentTypeId {
     /// The first call for a given `T` allocates a new ID from the global
     /// counter and caches it. Subsequent calls return from a thread-local
     /// cache; first use on a new thread falls back to the global registry.
+    /// On a `no_std` build there is no per-thread cache.
     pub fn of<T: 'static>() -> ComponentTypeId {
-        let key = TypeId::of::<T>();
-        if let Some(id) = THREAD_TYPE_ID_CACHE.with(|cache| {
-            cache
-                .borrow()
-                .iter()
-                .find_map(|(cached_key, id)| (*cached_key == key).then_some(*id))
-        }) {
-            return id;
-        }
-
-        let id = {
-            let mut map = type_id_map()
-                .lock()
-                .expect("component type id map poisoned");
-            *map.entry(key).or_insert_with(|| {
-                ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed))
-            })
-        };
-
-        THREAD_TYPE_ID_CACHE.with(|cache| {
-            let mut cache = cache.borrow_mut();
-            if !cache.iter().any(|(cached_key, _)| *cached_key == key) {
-                cache.push((key, id));
-            }
-        });
-
-        id
+        component_type_id::<T>()
     }
 
     /// Allocate a fresh `ComponentTypeId` without associating it with a Rust
@@ -91,10 +134,7 @@ impl ComponentTypeId {
     /// Ids issued by [`Self::of`] belong to a Rust type and are never dynamic;
     /// ids the counter has not issued yet are not dynamic either.
     pub fn is_dynamic(self) -> bool {
-        let map = type_id_map()
-            .lock()
-            .expect("component type id map poisoned");
-        self.0 < NEXT_COMPONENT_ID.load(Ordering::Relaxed) && !map.values().any(|id| *id == self)
+        component_type_id_is_dynamic(self)
     }
 }
 

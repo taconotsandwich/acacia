@@ -31,12 +31,12 @@ server = []
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
 acacia-image = { path = "../acacia-image", default-features = false }
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
@@ -50,7 +50,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint" }
 # boundary (acacia-runtime's `gamepad` forward); acacia-ui itself only needs
 # the core input types.
 acacia-input = { path = "../acacia-input", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
 taffy = { workspace = true }
@@ -59,4 +59,4 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }

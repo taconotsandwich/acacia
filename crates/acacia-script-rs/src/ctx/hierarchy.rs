@@ -8,6 +8,8 @@
 //! case-sensitive first match over `Name`-bearing entities. The engine has no
 //! hierarchical *path* lookup, so "path-or-name" reduces to a name.
 
+use alloc::vec::Vec;
+
 use acacia_ecs::{Children, Entity, Name, Parent, WorldAccess};
 
 use super::ScriptCtx;

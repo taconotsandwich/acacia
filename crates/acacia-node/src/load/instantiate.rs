@@ -3,7 +3,7 @@
 /// Unlike `load_node`, each entity receives a fresh UUID (via `assign_id`)
 /// so the same source node asset can be instantiated multiple times without collisions.
 /// An optional root placement overrides the transform of the root entity.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn instantiate_node_asset(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -34,7 +34,7 @@ pub fn instantiate_node_file(
     .map(|result| result.load)
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn instantiate_node_asset_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -63,7 +63,7 @@ pub fn instantiate_node_file_with_sources(
     )
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn instantiate_node_asset_internal(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -407,7 +407,7 @@ fn instantiate_node_file_internal(
     world.propagate_transforms_2d();
 
     for warning in &warnings {
-        eprintln!("[node] warning: {}", warning);
+        tracing::warn!("{warning}");
     }
 
     Ok(NodeInstantiationResult {

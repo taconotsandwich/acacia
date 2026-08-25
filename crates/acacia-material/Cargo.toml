@@ -23,7 +23,7 @@ acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render", features = ["immediate"] }
 acacia-render3d = { path = "../acacia-render3d" }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs);
 # this crate only consumes decoded `Texture` data.

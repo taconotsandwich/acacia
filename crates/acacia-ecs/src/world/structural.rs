@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 impl World {
     // ------------------------------------------------------------------
@@ -474,14 +475,14 @@ impl World {
         let prior_depth = self.hook_depth;
         assert!(prior_depth < 8, "component hook recursion limit exceeded");
         self.hook_depth = prior_depth + 1;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let result = catch_unwind(AssertUnwindSafe(|| {
             for callback in callbacks {
                 callback(self, entity);
             }
         }));
         self.hook_depth = prior_depth;
         if let Err(payload) = result {
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
     }
 }

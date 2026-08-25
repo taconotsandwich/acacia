@@ -1,4 +1,5 @@
 use super::*;
+use alloc::vec::Vec;
 
 fn comp_id(n: usize) -> ComponentTypeId {
     ComponentTypeId(n)

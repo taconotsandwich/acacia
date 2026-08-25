@@ -1,0 +1,44 @@
+[package]
+name = "acacia-boot-linkcheck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["std"]
+bare = ["acacia-boot/bare"]
+desktop = ["acacia-boot/desktop"]
+std = [
+    "acacia-boot/std",
+    "acacia-boot/test-fixtures",
+    "acacia-script-rs/std",
+]
+
+[dependencies]
+acacia-boot = { path = "../acacia-boot", default-features = false }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+wait-timeout = "=0.2.1"
+
+[[bin]]
+name = "acacia-runtime-linkcheck"
+path = "src/bin/acacia-runtime-linkcheck.rs"
+required-features = ["bare"]
+test = false
+bench = false
+
+[[bin]]
+name = "acacia-runtime-desktop-probe"
+path = "src/bin/acacia-runtime-desktop-probe.rs"
+required-features = ["desktop"]
+test = false
+bench = false
+
+[[bin]]
+name = "acacia-runtime-qemu"
+path = "src/bin/acacia-runtime-qemu.rs"
+required-features = ["bare"]
+test = false
+bench = false

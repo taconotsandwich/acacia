@@ -29,6 +29,96 @@ enabled = []
     );
     assert_eq!(ctx.cache_dir, canonical.join(".acacia-cache"));
     assert_eq!(ctx.asset_dir, canonical.join("assets"));
+    assert_eq!(ctx.host_kind(), acacia_project::manifest::BuildHostKind::Std);
+}
+
+#[test]
+fn build_context_for_bare_reads_the_selected_profile_triple() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "bare-game"
+
+[engine.packages]
+enabled = []
+
+[build.host]
+default = "handheld"
+
+[build.host.handheld]
+kind = "no-std"
+target = "aarch64-unknown-none"
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::Bare).unwrap();
+    assert_eq!(ctx.rust_target(), "aarch64-unknown-none");
+    assert_eq!(ctx.architecture(), "aarch64");
+    assert_eq!(
+        ctx.host_kind(),
+        acacia_project::manifest::BuildHostKind::NoStd
+    );
+    assert_eq!(
+        ctx.build_dir,
+        dir.path().canonicalize().unwrap().join("build/bare/handheld")
+    );
+    assert_eq!(ctx.import_target().unwrap().platform(), "bare");
+    assert_eq!(ctx.linked_executable_path(), None);
+}
+
+#[test]
+fn build_context_rejects_bare_without_a_selected_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    write_context_manifest(dir.path(), "[]");
+    let error = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::Bare)
+        .err()
+        .expect("bare without a host profile must fail")
+        .to_string();
+    assert_eq!(
+        error,
+        "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
+    );
+}
+
+#[test]
+fn build_context_host_flag_overrides_the_manifest_default() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "bare-game"
+
+[engine.packages]
+enabled = []
+
+[build.host]
+default = "handheld"
+
+[build.host.handheld]
+kind = "no-std"
+target = "aarch64-unknown-none"
+
+[build.host.sensor]
+kind = "no-std"
+target = "thumbv7em-none-eabihf"
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new_with_host(
+        dir.path(),
+        BuildProfile::Release,
+        TargetPlatform::Bare,
+        Some("sensor"),
+    )
+    .unwrap();
+    assert_eq!(ctx.rust_target(), "thumbv7em-none-eabihf");
+    assert_eq!(ctx.architecture(), "thumbv7em");
+    assert!(ctx.build_dir.ends_with("build/bare/sensor"));
 }
 
 #[test]

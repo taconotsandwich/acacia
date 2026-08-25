@@ -70,7 +70,7 @@ fn template_2d_scaffolds_the_2d_flavored_package_set() {
 
 #[test]
 fn templates_do_not_infer_host_platform_targets() {
-    for template in ["2d-minimal", "3d-minimal", "rust-minimal"] {
+    for template in ["2d-minimal", "3d-minimal", "rust-minimal", "nostd-minimal"] {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join(format!("platform-neutral-{template}"));
 

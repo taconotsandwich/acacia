@@ -160,8 +160,8 @@ fn for_each_instance_across_entities() {
 
 #[test]
 fn multi_instance_on_add_hooks_fire() {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::Arc;
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_collider();
     let counter = Arc::new(AtomicU32::new(0));
@@ -185,8 +185,8 @@ fn multi_instance_on_add_hooks_fire() {
 
 #[test]
 fn multi_instance_on_remove_hooks_fire_on_despawn() {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::Arc;
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_collider();
     let counter = Arc::new(AtomicU32::new(0));
@@ -254,8 +254,8 @@ fn no_archetype_change_for_extras() {
 
 #[test]
 fn multi_instance_on_remove_hooks_fire_on_remove_instance() {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::Arc;
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_collider();
     let counter = Arc::new(AtomicU32::new(0));

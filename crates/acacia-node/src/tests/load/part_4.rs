@@ -134,7 +134,7 @@ fn reference_validation_keeps_other_failures_transactional() {
             crate::file::SerializedReferenceEntry::new(
                 OTHER_REFERENCE_TYPE,
                 0u64.to_le_bytes().to_vec(),
-                std::collections::BTreeMap::new(),
+                alloc::collections::BTreeMap::new(),
             )
             .unwrap(),
         )

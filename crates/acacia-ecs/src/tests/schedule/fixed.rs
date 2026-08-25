@@ -1,5 +1,8 @@
 use super::*;
-use std::sync::{Arc, Mutex};
+#[cfg(feature = "std")]
+use alloc::sync::Arc;
+#[cfg(feature = "std")]
+use std::sync::Mutex;
 
 // -- FixedUpdate multi-iteration tests -----------------------------------
 
@@ -182,6 +185,7 @@ fn fixed_update_commands_flush_between_iterations() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn fixed_update_mixed_nodes_match_profiled_execution() {
     fn run(profiled: bool) -> (Vec<(u32, u32)>, u32, usize) {
         fn spawn(mut commands: Commands) {

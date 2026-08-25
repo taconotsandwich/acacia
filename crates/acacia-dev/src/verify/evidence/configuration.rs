@@ -178,7 +178,7 @@ pub(super) fn artifact_inspection_configuration_error(
             }
         }
         "grep"
-            if matches!(args, ["-q", "-a", needle, path]
+            if matches!(args, ["-q", needle, path] | ["-q", "-a", needle, path]
                 if !needle.is_empty()
                     && !needle.starts_with('-')
                     && !path.is_empty()
@@ -189,7 +189,7 @@ pub(super) fn artifact_inspection_configuration_error(
             None
         }
         "grep" => Some(
-            "grep artifact inspection requires `grep -q -a NEEDLE PATH` and one required artifact"
+            "grep artifact inspection requires `grep -q NEEDLE PATH` (with optional `-a`) and one required artifact"
                 .to_string(),
         ),
         _ => Some(format!(

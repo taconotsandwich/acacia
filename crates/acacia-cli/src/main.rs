@@ -45,6 +45,10 @@ enum Commands {
         #[arg(long)]
         target: Option<String>,
 
+        /// Named host profile from `[build.host.<name>]`.
+        #[arg(long)]
+        host: Option<String>,
+
         /// Build the dedicated server instead of the normal client project.
         #[arg(long)]
         server: bool,
@@ -303,7 +307,9 @@ fn default_server_target() -> Result<TargetPlatform, CliError> {
     Err(CliError::Other(format!(
         "default server target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
         os_target.package_token(),
-        os_target.architecture(),
+        os_target
+            .fixed_architecture()
+            .expect("detected host platforms have a fixed architecture"),
         std::env::consts::ARCH
     )))
 }
@@ -317,6 +323,7 @@ fn main() {
             project,
             profile,
             target,
+            host,
             server,
             dlc,
             validate_against,
@@ -384,6 +391,7 @@ fn main() {
                         reference_bytes: size_reference,
                     }),
                     managed_mode,
+                    host,
                 };
                 cmd_build_with_options(&project, profile, target, role, build_options)
                     .map_err(Into::into)

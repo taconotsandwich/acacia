@@ -1,13 +1,17 @@
+use alloc::string::String;
+
+#[cfg(feature = "std")]
 use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AssetRegistryError {
+    #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML parse error: {0}")]
     Toml(#[from] toml::de::Error),
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML serialize error: {0}")]
     TomlSer(#[from] toml::ser::Error),
     #[error("asset not found: {0}")]
@@ -18,6 +22,7 @@ pub enum AssetRegistryError {
     InvalidAssetKey(String),
     #[error("import error: {0}")]
     Import(String),
+    #[cfg(feature = "std")]
     #[error(
         "import source path `{source_path}` is not normalized within asset root `{asset_root}`"
     )]
@@ -25,45 +30,45 @@ pub enum AssetRegistryError {
         source_path: PathBuf,
         asset_root: PathBuf,
     },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("failed to resolve project root {project_root} for import writer lease: {source}")]
     ImportWriterLeaseResolve {
         project_root: PathBuf,
         #[source]
         source: std::io::Error,
     },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("failed to open project import writer lease at {path}: {source}")]
     ImportWriterLeaseOpen {
         path: PathBuf,
         #[source]
         source: std::io::Error,
     },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("failed to acquire project import writer lease at {path}: {source}")]
     ImportWriterLeaseAcquire {
         path: PathBuf,
         #[source]
         source: std::io::Error,
     },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("failed to open project import write fence at {path}: {source}")]
     ImportWriteFenceOpen {
         path: PathBuf,
         #[source]
         source: std::io::Error,
     },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("failed to acquire project import write fence at {path}: {source}")]
     ImportWriteFenceAcquire {
         path: PathBuf,
         #[source]
         source: std::io::Error,
     },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("project import writes are blocked by an active project fence at {path}")]
     ImportWriteFenceBusy { path: PathBuf },
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("project import recovery remains pending at {path}")]
     ImportRecoveryPending { path: PathBuf },
     #[error("unsupported {kind} schema version: {version}; expected {expected}")]
@@ -74,35 +79,35 @@ pub enum AssetRegistryError {
     },
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl From<crate::importer_settings::ImporterSettingsError> for AssetRegistryError {
     fn from(error: crate::importer_settings::ImporterSettingsError) -> Self {
         Self::Import(error.to_string())
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl From<crate::import_action::ImportAnalysisError> for AssetRegistryError {
     fn from(error: crate::import_action::ImportAnalysisError) -> Self {
         Self::Import(error.to_string())
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl From<crate::import_action::ImportAnalyzeRequestError> for AssetRegistryError {
     fn from(error: crate::import_action::ImportAnalyzeRequestError) -> Self {
         Self::Import(error.to_string())
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl From<crate::import_action::ImportExecuteRequestError> for AssetRegistryError {
     fn from(error: crate::import_action::ImportExecuteRequestError) -> Self {
         Self::Import(error.to_string())
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl From<crate::import_action::ImportActionIdentityError> for AssetRegistryError {
     fn from(error: crate::import_action::ImportActionIdentityError) -> Self {
         Self::Import(error.to_string())

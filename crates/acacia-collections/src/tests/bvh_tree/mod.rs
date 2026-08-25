@@ -21,7 +21,7 @@ fn empty_tree_is_empty() {
 
 #[test]
 fn build_with_no_elements_equals_empty() {
-    let tree: BvhTree<u32> = BvhTree::build(std::iter::empty());
+    let tree: BvhTree<u32> = BvhTree::build(core::iter::empty());
     assert!(tree.is_empty());
     assert_eq!(tree.len(), 0);
 }

@@ -1,0 +1,23 @@
+[project]
+name = "nostd-minimal"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-rs"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[build.host]
+default = "handheld"
+
+[build.host.handheld]
+kind = "no-std"
+target = "aarch64-unknown-none"
+heap_bytes = 8388608
+
+[native_plugins]
+game-scripts = { path = "game-scripts", importers = false }

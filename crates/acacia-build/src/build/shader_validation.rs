@@ -162,7 +162,7 @@ struct ProjectShaderInputs {
 }
 
 fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInputs, CliError> {
-    let target = ctx.target.import_target(ctx.role);
+    let target = ctx.import_target()?;
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
     let registry = output_index.registry();
     let excluded = editor_only_graph_view_asset_ids(registry, &output_index)?;

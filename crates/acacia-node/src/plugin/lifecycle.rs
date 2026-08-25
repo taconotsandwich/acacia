@@ -1,16 +1,30 @@
-use std::collections::HashSet;
+use alloc::format;
+use alloc::string::{String, ToString};
+#[cfg(feature = "std")]
+use alloc::vec;
+use alloc::vec::Vec;
+
+#[cfg(feature = "std")]
+use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Res, World};
+#[cfg(feature = "std")]
 use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::{try_decode_component_payload, NodeFile, COMPONENT_FIELDS_FIELD};
+#[cfg(feature = "std")]
 use crate::load::{load_node_file, NodeLoadResult};
-use crate::operation::{NodeLoadOpState, NodeLoadOperation};
-use crate::plugin::registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry};
+use crate::operation::NodeLoadOpState;
+#[cfg(feature = "std")]
+use crate::operation::NodeLoadOperation;
+#[cfg(feature = "std")]
+use crate::plugin::registry::LoadedNode;
+use crate::plugin::registry::{LoadedNodeOwner, LoadedNodeRegistry};
+#[cfg(feature = "std")]
 use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
 use crate::registry::NodeComponentRegistry;
 
@@ -51,7 +65,22 @@ pub(super) fn loaded_node_system(world: &mut World) {
         manager.loaded_nodes.remove(&node_id);
     }
 
-    // 2. Process ALL queued operations additively (not last-one-wins).
+    process_queued_operations(world, &mut manager);
+
+    // 3. Clean up completed/cancelled/failed operations.
+    manager.operations.retain(|op| {
+        matches!(
+            op.state(),
+            NodeLoadOpState::Loading | NodeLoadOpState::Ready
+        )
+    });
+
+    world.insert_resource(manager);
+}
+
+#[cfg(feature = "std")]
+fn process_queued_operations(world: &mut World, manager: &mut LoadedNodeRegistry) {
+    // Process ALL queued operations additively (not last-one-wins).
     let queued_indices: Vec<usize> = manager
         .operations
         .iter()
@@ -102,17 +131,10 @@ pub(super) fn loaded_node_system(world: &mut World) {
             }
         }
     }
-
-    // 3. Clean up completed/cancelled/failed operations.
-    manager.operations.retain(|op| {
-        matches!(
-            op.state(),
-            NodeLoadOpState::Loading | NodeLoadOpState::Ready
-        )
-    });
-
-    world.insert_resource(manager);
 }
+
+#[cfg(not(feature = "std"))]
+fn process_queued_operations(_world: &mut World, _manager: &mut LoadedNodeRegistry) {}
 
 /// One asset id a node file references, with the authoring location that
 /// spelled it.
@@ -175,6 +197,7 @@ pub fn collect_resolvable_node_asset_references(
     collect_references(registry, node_file, WalkPolicy::SkipUnreadable)
 }
 
+#[cfg(feature = "std")]
 pub(super) fn collect_node_asset_refs(
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
@@ -379,6 +402,7 @@ fn collect_asset_refs_from_value(
     }
 }
 
+#[cfg(feature = "std")]
 fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHandle, NodeError> {
     let bytes = std::fs::read(node_path)?;
     let mut node_file = crate::binary::read_binary(&bytes)?;
@@ -406,6 +430,7 @@ fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHand
 ///
 /// The node's assets are loaded in the background. Once ready, call
 /// `op.allow_activation()` to queue node activation for end-of-frame.
+#[cfg(feature = "std")]
 pub fn load_node_async(world: &mut World, node_path: &str) -> NodeLoadOperation {
     let (group, failed) = match node_dependency_group(world, node_path) {
         Ok(group) => (group, false),

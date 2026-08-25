@@ -5,6 +5,7 @@ use std::{
     process::Command,
 };
 
+use acacia_project::manifest::BuildHostKind;
 use cargo_metadata::{DepKindInfo, DependencyKind, Metadata, Node, NodeDep, PackageId, Resolve};
 
 use crate::platform::{GraphicsBackend, TargetPlatform};
@@ -15,11 +16,11 @@ pub(super) fn plugin_directly_depends_on_rust_scripts(
     crate_dir: &Path,
     package_name: &str,
     cargo_manifest: &toml::Value,
-    target: TargetPlatform,
+    target_triple: &str,
     server: bool,
 ) -> Result<bool, CliError> {
     let manifest_path = crate_dir.join("Cargo.toml");
-    let mut command = cargo_metadata_command(&manifest_path, target);
+    let mut command = cargo_metadata_command(&manifest_path, target_triple);
     acacia_project::native_plugins::configure_native_plugin_server_build(
         &mut command,
         cargo_manifest,
@@ -34,19 +35,20 @@ pub(super) fn plugin_directly_depends_on_rust_scripts(
     has_direct_normal_dependency(&metadata, &package_id, "acacia-script-rs")
 }
 
-pub(super) fn validate_release_host_graph(
+pub(super) fn validate_generated_host_graph(
     ctx: &BuildContext,
     host_manifest_path: &Path,
 ) -> Result<(), CliError> {
-    let mut command = cargo_metadata_command(host_manifest_path, ctx.target);
+    let mut command = cargo_metadata_command(host_manifest_path, ctx.rust_target());
     let metadata = run_cargo_metadata(&mut command, "generated release host graph")?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
-    let graph = release_graph_from_cargo_tree(host_manifest_path, ctx.target)?;
-    validate_release_graph(&graph, ctx.target)?;
+    let mut graph = release_graph_from_cargo_tree(host_manifest_path, ctx.rust_target())?;
+    graph.resolved_packages = resolved_packages(&metadata)?;
+    validate_release_graph(&graph, ctx.target, ctx.host_kind())?;
     Ok(())
 }
 
-fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Command {
+fn cargo_metadata_command(manifest_path: &Path, target_triple: &str) -> Command {
     let mut command = cargo_command();
     command
         .arg("metadata")
@@ -55,7 +57,7 @@ fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Comma
         .arg("--manifest-path")
         .arg(manifest_path)
         .arg("--filter-platform")
-        .arg(target.rust_target());
+        .arg(target_triple);
     command
 }
 
@@ -66,7 +68,7 @@ fn cargo_command() -> Command {
 
 fn release_graph_from_cargo_tree(
     manifest_path: &Path,
-    target: TargetPlatform,
+    target_triple: &str,
 ) -> Result<ReleaseGraph, CliError> {
     let description = "generated release host graph";
     let mut command = cargo_command();
@@ -75,7 +77,7 @@ fn release_graph_from_cargo_tree(
         .arg("--manifest-path")
         .arg(manifest_path)
         .arg("--target")
-        .arg(target.rust_target())
+        .arg(target_triple)
         .arg("--edges")
         .arg("normal")
         .arg("--prefix")
@@ -185,6 +187,29 @@ fn dependency_is_normal(dependency: &NodeDep) -> bool {
 #[derive(Debug, Default, Eq, PartialEq)]
 struct ReleaseGraph {
     packages: BTreeMap<String, BTreeSet<String>>,
+    resolved_packages: BTreeMap<String, BTreeSet<String>>,
+}
+
+fn resolved_packages(metadata: &Metadata) -> Result<BTreeMap<String, BTreeSet<String>>, CliError> {
+    let package_names = metadata
+        .packages
+        .iter()
+        .map(|package| (package.id.clone(), package.name.to_string()))
+        .collect::<HashMap<_, _>>();
+    let mut packages = BTreeMap::<String, BTreeSet<String>>::new();
+    for node in &resolve(metadata)?.nodes {
+        let package_name = package_names.get(&node.id).ok_or_else(|| {
+            CliError::Other(format!(
+                "cargo metadata resolve graph has unknown package '{}'",
+                node.id
+            ))
+        })?;
+        packages
+            .entry(package_name.clone())
+            .or_default()
+            .extend(node.features.iter().map(ToString::to_string));
+    }
+    Ok(packages)
 }
 
 fn parse_release_graph(output: &str) -> Result<ReleaseGraph, CliError> {
@@ -234,7 +259,15 @@ fn parse_release_graph(output: &str) -> Result<ReleaseGraph, CliError> {
     Ok(graph)
 }
 
-fn validate_release_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result<(), CliError> {
+fn validate_release_graph(
+    graph: &ReleaseGraph,
+    target: TargetPlatform,
+    host_kind: BuildHostKind,
+) -> Result<(), CliError> {
+    if host_kind.is_no_std() {
+        validate_no_std_graph(graph, target)?;
+    }
+
     for (package_name, features) in &graph.packages {
         if let Some(reason) = forbidden_release_package(package_name) {
             return release_graph_error(&format!("{reason} package '{package_name}'"));
@@ -271,6 +304,24 @@ fn validate_release_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Resul
     Ok(())
 }
 
+fn validate_no_std_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result<(), CliError> {
+    if graph.resolved_packages.contains_key("acacia-runtime") {
+        return no_std_graph_error("package 'acacia-runtime'");
+    }
+    if graph.resolved_packages.contains_key("tokio") {
+        return no_std_graph_error("package 'tokio'");
+    }
+    for (package_name, features) in &graph.resolved_packages {
+        if package_name.starts_with("acacia-") && features.contains("std") {
+            return no_std_graph_error(&format!("feature '{package_name}::std'"));
+        }
+    }
+    if target == TargetPlatform::Bare && graph.resolved_packages.contains_key("libc") {
+        return no_std_graph_error("package 'libc' for bare target");
+    }
+    Ok(())
+}
+
 fn forbidden_release_package(name: &str) -> Option<&'static str> {
     if name == "libloading" {
         Some("dynamic library loading")
@@ -296,6 +347,12 @@ fn release_graph_error(forbidden: &str) -> Result<(), CliError> {
     Err(CliError::Other(format!(
         "generated release host graph contains forbidden runtime widening: {forbidden}"
     )))
+}
+
+fn no_std_graph_error(finding: &str) -> Result<(), CliError> {
+    Err(CliError::GeneratedNoStdHostGraphStdWidening {
+        finding: finding.to_string(),
+    })
 }
 
 #[cfg(test)]

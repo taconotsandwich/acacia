@@ -12,6 +12,7 @@ pub use native_plugins::DylibRegistry;
 #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
 pub use native_plugins::DylibWatcher;
 pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregisterFn};
+#[cfg(feature = "std")]
 pub use runtime::TickPanic;
 pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
 

@@ -30,10 +30,13 @@
 //! top of each frame, so a batch is readable for exactly one frame and then
 //! gone - the same lifetime an `EventReader`-taking system observes.
 
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use core::any::TypeId;
 use core::ffi::c_void;
-use std::any::TypeId;
-use std::collections::HashMap;
-use std::ptr::NonNull;
+use core::ptr::NonNull;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{Event, World, WorldAccess};
 
@@ -130,7 +133,7 @@ unsafe extern "C" fn read_event_stream<E: Event>(
 }
 
 /// The canonical script-facing name of event type `E`: the last `::` segment of
-/// its [`type_name`](std::any::type_name)
+/// its [`type_name`](core::any::type_name)
 /// (`acacia_physics3d::events::CollisionEvent3D` -> `"CollisionEvent3D"`).
 ///
 /// The same derivation resources use ([`base_type_name`]), and the **one**

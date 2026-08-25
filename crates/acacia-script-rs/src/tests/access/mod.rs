@@ -12,9 +12,12 @@
 //! The event-read axis and the event allowlist's own behaviour live in
 //! [`events`], over the same fixtures.
 
-use std::any::TypeId;
-use std::collections::HashSet;
-use std::mem::{align_of, size_of};
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use core::any::TypeId;
+use core::mem::{align_of, size_of};
+
+use acacia_core::__private::collections::HashSet;
 
 use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World};
 use acacia_scripting_core::ScriptTypeId;
@@ -126,11 +129,11 @@ fn record_ev<T: Default + Clone>(
             names: er.as_ptr(),
             count: er.len(),
         },
-        fields: std::ptr::null(),
+        fields: core::ptr::null(),
         field_count: 0,
-        field_defaults: std::ptr::null(),
+        field_defaults: core::ptr::null(),
         field_defaults_len: 0,
-        layout_claims: std::ptr::null(),
+        layout_claims: core::ptr::null(),
         layout_claim_count: 0,
     }
 }
@@ -142,7 +145,7 @@ fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
         record_count: records.len(),
         records: records.as_ptr(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: `records` and every name/access pointer it holds outlive the call.
@@ -571,8 +574,8 @@ fn resource_registry_keys_on_the_derived_canonical_name() {
     assert_eq!(resource_name::<TimeRes>(), "TimeRes");
     assert!(r.resolve(resource_name::<TimeRes>()).is_some());
     // Not the fully-qualified path: the plugin's module path differs from ours.
-    assert!(std::any::type_name::<TimeRes>().contains("::"));
-    assert!(r.resolve(std::any::type_name::<TimeRes>()).is_none());
+    assert!(core::any::type_name::<TimeRes>().contains("::"));
+    assert!(r.resolve(core::any::type_name::<TimeRes>()).is_none());
 }
 
 /// The accessors are instantiated where `register` is called - host side - so

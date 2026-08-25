@@ -29,7 +29,7 @@ fn invalid_target_is_typed_and_publishes_no_build_artifact() {
         "switch-2",
         "release",
         "unknown-platform",
-        "unknown target platform 'switch-2'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web",
+        "unknown target platform 'switch-2'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web, bare",
     );
 }
 

@@ -219,3 +219,5 @@ integer_field!(i8, FieldType::I32, i8::MIN as i64, i8::MAX as i64);
 integer_field!(i16, FieldType::I32, i16::MIN as i64, i16::MAX as i64);
 integer_field!(i32, FieldType::I32, i32::MIN as i64, i32::MAX as i64);
 integer_field!(i64, FieldType::I64, i64::MIN, i64::MAX);
+use alloc::format;
+use alloc::string::{String, ToString};

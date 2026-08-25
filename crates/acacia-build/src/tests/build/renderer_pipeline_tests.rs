@@ -247,7 +247,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
 fn renderer_pipeline_requires_the_exact_import_target() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    let web_target = TargetPlatform::Web.import_target(ImportRole::Client);
+    let web_target = acacia_asset::ImportTarget::standard("web", ImportRole::Client).unwrap();
     write_2d_renderer_project(
         project_dir,
         "\"acacia-rendering2d\", \"acacia-ui\"",

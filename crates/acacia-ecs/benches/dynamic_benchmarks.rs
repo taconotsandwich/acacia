@@ -1,5 +1,5 @@
-use std::alloc::Layout;
-use std::mem::ManuallyDrop;
+use core::alloc::Layout;
+use core::mem::ManuallyDrop;
 
 use acacia_benchmark_support::criterion_case;
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};

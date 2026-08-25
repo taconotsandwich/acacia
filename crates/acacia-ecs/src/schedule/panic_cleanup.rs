@@ -1,6 +1,7 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use alloc::vec::Vec;
 
 use crate::{Resource, World};
+use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
 
 use super::FixedTimestep;
 
@@ -14,7 +15,7 @@ impl SchedulePanicCleanup {
         if !self
             .callbacks
             .iter()
-            .any(|registered| std::ptr::fn_addr_eq(*registered, callback))
+            .any(|registered| core::ptr::fn_addr_eq(*registered, callback))
         {
             self.callbacks.push(callback);
         }
@@ -38,4 +39,5 @@ pub(super) fn run(world: &mut World) {
 
 #[cfg(test)]
 #[path = "../tests/schedule/panic_cleanup/mod.rs"]
+#[cfg(feature = "std")]
 mod tests;

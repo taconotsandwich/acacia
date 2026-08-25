@@ -52,7 +52,7 @@ fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid, Uuid>) ->
 }
 
 /// Read a node file from disk.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
     let content = fs::read_to_string(path)?;
     Ok(content)
@@ -92,7 +92,7 @@ pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
 
     // BFS to produce topological order.
     let mut result = Vec::with_capacity(nodes.len());
-    let mut queue = std::collections::VecDeque::new();
+    let mut queue = alloc::collections::VecDeque::new();
 
     for &root in &roots {
         queue.push_back(root);
@@ -109,3 +109,5 @@ pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
 
     result
 }
+#[cfg(feature = "scripting")]
+use alloc::borrow::ToOwned;

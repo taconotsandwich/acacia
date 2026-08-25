@@ -1,3 +1,10 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
 //! Canonical machine-readable API and component descriptors.
 //!
 //! This crate is the shared descriptor spine for Rust runtime components,
@@ -9,6 +16,11 @@
 //! links this crate to resolve stable descriptor and field ids while decoding
 //! node files. The manifest wire layer (assembly, versioning, whole-set
 //! validation) is editor/tooling-only and lives in `acacia-api-manifest`.
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
 
 mod component;
 mod field;

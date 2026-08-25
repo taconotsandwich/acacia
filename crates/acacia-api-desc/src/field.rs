@@ -1,3 +1,10 @@
+use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::cmp::Ordering;
+
 use crate::{DescriptorError, DescriptorKey, DescriptorRef};
 
 #[cfg(feature = "authoring")]
@@ -167,7 +174,7 @@ impl ReferenceContract {
             }
             if let Some(previous) = previous {
                 if dotnet_ordinal_compare(&previous.full_name, &implementer.full_name)
-                    != std::cmp::Ordering::Less
+                    != Ordering::Less
                 {
                     return Err(format!(
                         "implementers must be strictly ordered by full_name; '{}' follows '{}'",
@@ -178,7 +185,7 @@ impl ReferenceContract {
             previous = Some(implementer);
         }
 
-        let mut type_ids = std::collections::HashSet::new();
+        let mut type_ids = BTreeSet::new();
         for implementer in &self.implementers {
             if !type_ids.insert(implementer.type_id) {
                 return Err(format!(
@@ -203,7 +210,7 @@ fn is_valid_dotted_type_name(value: &str) -> bool {
         })
 }
 
-pub(crate) fn dotnet_ordinal_compare(left: &str, right: &str) -> std::cmp::Ordering {
+pub(crate) fn dotnet_ordinal_compare(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 

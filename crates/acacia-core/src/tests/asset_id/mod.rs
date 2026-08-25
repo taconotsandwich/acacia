@@ -61,7 +61,7 @@ fn asset_id_serde_toml_round_trip() {
 
 #[test]
 fn asset_id_from_uuid() {
-    let uuid = Uuid::new_v4();
+    let uuid = Uuid::from_u128(0x1234_5678_9ABC_DEF0_1234_5678_9ABC_DEF0);
     let id = AssetId::from_uuid(uuid);
     assert_eq!(id.uuid(), uuid);
 }
@@ -172,7 +172,7 @@ fn asset_ref_from_uuid_round_trip() {
         const TYPE_NAME: &'static str = "Dummy";
     }
 
-    let uuid = Uuid::new_v4();
+    let uuid = Uuid::from_u128(0x1234_5678_9ABC_DEF0_1234_5678_9ABC_DEF0);
     let r = AssetRef::<Dummy>::from_uuid(uuid);
     assert_eq!(r.uuid(), uuid);
     assert!(!r.is_nil());

@@ -68,6 +68,8 @@
 //! Instances that stopped being effective are still skipped immediately - the
 //! gate is evaluated per pass, never cached.
 
+use alloc::vec::Vec;
+
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
 

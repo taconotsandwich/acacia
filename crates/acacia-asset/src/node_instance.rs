@@ -8,17 +8,20 @@
 //! tells callers whether to parse authored TOML or packed Node bytes while this
 //! module stays free of any `acacia-node` dependency (which would form a cycle).
 
-#[cfg(any(feature = "authoring", test))]
+use alloc::string::String;
+use alloc::vec::Vec;
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use std::io;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use std::path::{Component, Path};
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::{ImportTarget, ProjectImportStore};
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 mod project_registry;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use project_registry::ProjectNodeInstanceSourceResolver;
 
 /// The one source representation selected for a node-file instance.
@@ -39,7 +42,7 @@ pub enum ResolvedNodeInstanceSource {
 /// The file part (everything before any `#`) must stay inside the project:
 /// absolute paths and `..` components are rejected, matching acacia-node's own
 /// project resolver. The check applies to the file part of a fragment path too.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn resolve_node_instance_source(
     project_root: &Path,
     store: &ProjectImportStore,
@@ -63,7 +66,7 @@ pub fn resolve_node_instance_source(
         .map(ResolvedNodeInstanceSource::ImportedPacked)
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn read_imported_node_output(
     store: &ProjectImportStore,
     target: &ImportTarget,
@@ -133,7 +136,7 @@ fn read_imported_node_output(
 /// Reject a source path whose file part escapes the project: absolute paths and
 /// any `..` component are refused with the same message acacia-node's project
 /// resolver uses, so a misdirected instance path fails identically here.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn reject_non_project_relative(source_path: &str, file_part: &str) -> Result<(), io::Error> {
     let relative = Path::new(file_part);
     if relative.is_absolute()
@@ -149,6 +152,6 @@ fn reject_non_project_relative(source_path: &str, file_part: &str) -> Result<(),
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/node_instance/mod.rs"]
 mod tests;

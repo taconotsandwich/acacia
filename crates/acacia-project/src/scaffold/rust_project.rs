@@ -148,12 +148,16 @@ fn dimension_features(packages: &ResolvedEnginePackages) -> Vec<&'static str> {
         .collect()
 }
 
-/// Replace the `features` array on one plugin crate's scripting dependency.
+/// Replace the dimension entries on one plugin crate's scripting dependency.
 ///
 /// A plugin crate that does not depend on the scripting crate is skipped: not
-/// every native plugin hosts scripts. The array is replaced rather than
-/// extended, so scaffolding twice writes the same manifest.
-fn apply_crate_features(crate_dir: &Path, features: &[&str]) -> Result<(), ProjectError> {
+/// every native plugin hosts scripts. Non-dimension features belong to the
+/// crate itself and are preserved, while the dimensions are replaced so
+/// scaffolding twice writes the same manifest.
+pub(super) fn apply_crate_features(
+    crate_dir: &Path,
+    features: &[&str],
+) -> Result<(), ProjectError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest_path)?;
     let mut document = text
@@ -168,7 +172,20 @@ fn apply_crate_features(crate_dir: &Path, features: &[&str]) -> Result<(), Proje
         return Ok(());
     };
 
+    let preserved = dependency
+        .get("features")
+        .and_then(toml_edit::Item::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml_edit::Value::as_str)
+        .filter(|feature| !DIMENSION_FEATURES.contains(feature))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+
     let mut array = toml_edit::Array::new();
+    for feature in preserved {
+        array.push(feature);
+    }
     for feature in features {
         array.push(*feature);
     }

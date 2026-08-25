@@ -1,4 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use acacia_core::__private::collections::{HashMap, HashSet};
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use acacia_core::ComponentTypeId;
 use acacia_ecs::world::World;

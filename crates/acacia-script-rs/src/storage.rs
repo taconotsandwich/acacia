@@ -44,7 +44,11 @@
 //! the ECS surface (`register_by_id` + `clone_fn`) is built for exactly this and
 //! it removes the side store entirely.)
 
-use std::alloc::{Layout, LayoutError};
+use alloc::borrow::ToOwned;
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::alloc::{Layout, LayoutError};
 
 use acacia_core::{CloneFn, DropFn};
 use acacia_ecs::{ComponentTypeId, World};
@@ -69,8 +73,8 @@ pub enum ScriptStorageError {
     },
 }
 
-impl std::fmt::Display for ScriptStorageError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for ScriptStorageError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidLayout {
                 script,
@@ -84,7 +88,7 @@ impl std::fmt::Display for ScriptStorageError {
     }
 }
 
-impl std::error::Error for ScriptStorageError {}
+impl core::error::Error for ScriptStorageError {}
 
 /// Register every not-yet-stored script type in `registry` as a dynamic ECS
 /// component whose blob column stores the struct directly.

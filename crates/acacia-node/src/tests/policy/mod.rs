@@ -1,5 +1,3 @@
-use uuid::Uuid;
-
 use super::*;
 use crate::{NodeData, NodeHeader, NodeSettings};
 
@@ -9,13 +7,13 @@ fn filters_only_explicit_component_identities() {
     policy.ignore_component_identity("Presentation");
     let mut node_file = NodeFile {
         header: NodeHeader {
-            id: Uuid::new_v4(),
+            id: acacia_core::__private::fresh_uuid(),
             name: "policy".to_string(),
             format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
-            id: Uuid::new_v4(),
+            id: acacia_core::__private::fresh_uuid(),
             name: "root".to_string(),
             order: 0,
             parent: None,

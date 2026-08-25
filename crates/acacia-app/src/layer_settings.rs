@@ -1,3 +1,12 @@
+#[cfg(any(feature = "authoring", test))]
+use alloc::vec;
+use alloc::{
+    boxed::Box,
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
+
 use acacia_binary::Table;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::Value;

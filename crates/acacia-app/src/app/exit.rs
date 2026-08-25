@@ -1,7 +1,5 @@
-use std::sync::{
-    atomic::{AtomicI32, AtomicU8, Ordering},
-    Arc,
-};
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicI32, AtomicU8, Ordering};
 
 use acacia_ecs::Resource;
 
@@ -51,7 +49,7 @@ impl AppExit {
             }
             Err(APP_EXIT_RESERVED) => {
                 while self.state.phase.load(Ordering::Acquire) == APP_EXIT_RESERVED {
-                    std::hint::spin_loop();
+                    core::hint::spin_loop();
                 }
             }
             Err(_) => {}

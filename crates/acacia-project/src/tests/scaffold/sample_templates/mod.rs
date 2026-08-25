@@ -10,7 +10,16 @@ fn workspace_catalog_is_exact_and_ordered() {
         .collect::<Vec<_>>();
 
     assert_eq!(catalog.default, "3d-minimal");
-    assert_eq!(ids, ["3d-minimal", "2d-minimal", "core", "rust-minimal"]);
+    assert_eq!(
+        ids,
+        [
+            "3d-minimal",
+            "2d-minimal",
+            "core",
+            "rust-minimal",
+            "nostd-minimal"
+        ]
+    );
 }
 
 /// A sample's `.acacia/imports/objects` directory is gitignored, so an

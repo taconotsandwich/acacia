@@ -27,6 +27,7 @@ mod editor;
 mod managed_gpu;
 mod managed_sdk;
 mod navigation;
+mod nostd_host;
 mod runtime_core;
 mod runtime_io;
 mod rust_facade;
@@ -43,11 +44,12 @@ pub fn checked_in_scenario_catalog() -> &'static ScenarioCatalog {
         entries.extend(managed_gpu::entries());
         entries.extend(managed_sdk::entries());
         entries.extend(build_platform::entries());
+        entries.extend(nostd_host::entries());
         entries.extend(rust_facade::entries());
         assert_eq!(
             entries.len(),
-            54,
-            "the closed Gherkin catalog has exactly 54 scenario definitions"
+            57,
+            "the closed Gherkin catalog has exactly 57 scenario definitions"
         );
         ScenarioCatalog::new(entries).expect("checked-in acceptance scenario catalog is valid")
     })
@@ -194,7 +196,10 @@ fn reviewed_input(scenario: &str) -> ScenarioInputAuthority {
         "managed-abi-marker-001" | "managed-lifecycle-001" | "managed-field-boundary-001" => {
             ScenarioInputAuthority::project(FixtureSourceKind::Local, "managed_runtime")
         }
-        "build-invalid-request-001" | "build-android-staging-001" | "build-web-export-001" => {
+        "build-invalid-request-001"
+        | "build-host-invalid-request-001"
+        | "build-android-staging-001"
+        | "build-web-export-001" => {
             ScenarioInputAuthority::project(FixtureSourceKind::Local, "c11_platform_build")
         }
         "package-diamond-resolution-001" | "package-cycle-rejection-001" => {
@@ -277,8 +282,14 @@ fn reviewed_source(scenario: &str) -> ReviewedSource {
         "gpu-quadrant-readback-001" | "gpu-resize-integrity-001" => {
             reviewed_feature!("gpu_readback.feature")
         }
-        "build-invalid-request-001" | "build-android-staging-001" | "build-web-export-001" => {
+        "build-invalid-request-001"
+        | "build-host-invalid-request-001"
+        | "build-android-staging-001"
+        | "build-web-export-001" => {
             reviewed_feature!("build_platform.feature")
+        }
+        "build-nostd-desktop-001" | "build-nostd-bare-001" => {
+            reviewed_feature!("nostd_host.feature")
         }
         "package-diamond-resolution-001" | "package-cycle-rejection-001" => {
             reviewed_feature!("package_resolution.feature")

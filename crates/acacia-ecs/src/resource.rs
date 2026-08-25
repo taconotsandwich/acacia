@@ -1,5 +1,6 @@
-use std::any::{Any, TypeId};
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::boxed::Box;
+use core::any::{Any, TypeId};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 
@@ -40,7 +41,7 @@ impl Resources {
                     value: Box::new(resource),
                     clone_fn: None,
                 },
-                std::any::type_name::<R>(),
+                core::any::type_name::<R>(),
             ),
         );
     }
@@ -59,7 +60,7 @@ impl Resources {
                         },
                     ),
                 },
-                std::any::type_name::<R>(),
+                core::any::type_name::<R>(),
             ),
         );
     }

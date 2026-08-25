@@ -24,7 +24,7 @@
 //!   naming it - resolution runs after *every* script column is registered, so a
 //!   forward reference to a sibling script resolves.
 //! - **Resources (reads/writes).** Engine resources are keyed purely by
-//!   [`TypeId`](std::any::TypeId); there is no resource *name* registry anywhere
+//!   [`TypeId`](core::any::TypeId); there is no resource *name* registry anywhere
 //!   in the engine (the [`Resource`] trait is a bare marker, and `Resources` is a
 //!   `TypeId`-keyed map). So a declared resource name is resolved against a
 //!   [`ResourceAccessRegistry`]: a small, host-supplied allowlist mapping the
@@ -74,8 +74,12 @@
 //! write is contradictory - [`Access`] itself treats read+write of one id as a
 //! conflict - so it is a hard error rather than a silent widening.
 
-use std::any::TypeId;
-use std::collections::{HashMap, HashSet};
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::any::TypeId;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Access, ComponentTypeId, World};
 
@@ -90,7 +94,7 @@ pub use resources::{
 };
 
 /// The canonical script-facing name of type `T`: the last `::` segment of its
-/// [`type_name`](std::any::type_name), with any generic arguments dropped
+/// [`type_name`](core::any::type_name), with any generic arguments dropped
 /// (`acacia_scripting_core::time::TimeResource` -> `"TimeResource"`).
 ///
 /// This is the **one** derivation every name-keyed seam in this crate shares -
@@ -101,7 +105,7 @@ pub use resources::{
 /// the host owns each allowlist and would see the second `register` overwrite
 /// the first.
 pub(crate) fn base_type_name<T: ?Sized>() -> &'static str {
-    let full = std::any::type_name::<T>();
+    let full = core::any::type_name::<T>();
     let base = match full.find('<') {
         Some(at) => &full[..at],
         None => full,
@@ -245,8 +249,8 @@ pub enum AccessResolveError {
     },
 }
 
-impl std::fmt::Display for AccessResolveError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for AccessResolveError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::UnknownComponent { script, axis, name } => write!(
                 f,
@@ -307,7 +311,7 @@ impl std::fmt::Display for AccessResolveError {
     }
 }
 
-impl std::error::Error for AccessResolveError {}
+impl core::error::Error for AccessResolveError {}
 
 /// Resolve every not-yet-resolved *non-exclusive* script's declared access into a
 /// real [`Access`], storing it in the script's registry entry.
@@ -547,7 +551,7 @@ fn resolve_entry(
 /// `ComponentTypeId::of`. Covers engine components and Rust script structs
 /// alike. The layout rides along so a layout claim on the name can be checked
 /// against the host's own record of the type.
-fn resolve_component(world: &World, name: &str) -> Option<(ComponentTypeId, std::alloc::Layout)> {
+fn resolve_component(world: &World, name: &str) -> Option<(ComponentTypeId, core::alloc::Layout)> {
     world
         .component_registry()
         .iter()

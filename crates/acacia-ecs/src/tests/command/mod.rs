@@ -3,8 +3,9 @@ use crate::component::{Health, Position, Velocity};
 use crate::world::ComponentHook;
 use crate::ChangeReader;
 use acacia_core::{ArchetypeId, ComponentTypeId, RemovalPolicy};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 #[derive(acacia_derive::Component)]
 struct BundleMarker;

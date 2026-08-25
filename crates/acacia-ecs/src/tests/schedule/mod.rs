@@ -3,6 +3,8 @@ use crate::command::Commands;
 use crate::component::{Health, Position};
 use crate::resource::Resource;
 use crate::system::param::{Res, ResMut};
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
 struct Counter {
     value: u32,

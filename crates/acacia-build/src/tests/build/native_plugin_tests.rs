@@ -1,19 +1,19 @@
 #[test]
 fn native_plugin_filenames_are_target_aware() {
     assert_eq!(
-        dylib_filename_for_target("my-plugin", TargetPlatform::Windows),
+        dylib_filename_for_target("my-plugin", TargetPlatform::Windows).unwrap(),
         "my_plugin.dll"
     );
     assert_eq!(
-        dylib_filename_for_target("my-plugin", TargetPlatform::MacOS),
+        dylib_filename_for_target("my-plugin", TargetPlatform::MacOS).unwrap(),
         "libmy_plugin.dylib"
     );
     assert_eq!(
-        dylib_filename_for_target("my-plugin", TargetPlatform::Linux),
+        dylib_filename_for_target("my-plugin", TargetPlatform::Linux).unwrap(),
         "libmy_plugin.so"
     );
     assert_eq!(
-        dylib_filename_for_target("my-plugin", TargetPlatform::Android),
+        dylib_filename_for_target("my-plugin", TargetPlatform::Android).unwrap(),
         "libmy_plugin.so"
     );
 }
@@ -111,6 +111,47 @@ version = "0.1.0"
 }
 
 #[test]
+fn no_std_probe_enables_the_script_host_std_feature() {
+    let manifest: toml::Value = toml::from_str(
+        r#"
+[package]
+name = "game-scripts"
+version = "0.1.0"
+
+[dependencies]
+scripts = { package = "acacia-script-rs", path = "/engine/acacia-script-rs", default-features = false }
+dylib = { package = "acacia-dylib", path = "/engine/acacia-dylib", default-features = false }
+"#,
+    )
+    .unwrap();
+    let mut command = std::process::Command::new("cargo");
+
+    native_plugins::configure_no_std_probe_features(&mut command, &manifest).unwrap();
+
+    let args = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(args, ["--features", "scripts/std,dylib/std"]);
+}
+
+#[test]
+fn renamed_script_dependency_key_is_found() {
+    let manifest: toml::Value = toml::from_str(
+        r#"
+[dependencies]
+my-scripts = { package = "acacia-script-rs", path = "/engine/acacia-script-rs" }
+"#,
+    )
+    .unwrap();
+
+    assert_eq!(
+        native_plugins::rust_script_dependency_key(&manifest),
+        Some("my-scripts")
+    );
+}
+
+#[test]
 fn role_neutral_native_plugin_does_not_require_a_server_feature() {
     let manifest: toml::Value = toml::from_str(
         r#"
@@ -135,7 +176,14 @@ fn native_plugin_artifact_paths_include_target_triple() {
     let crate_dir = PathBuf::from("/project/plugins/my-plugin");
 
     assert_eq!(
-        native_plugin_dylib_output_path(&crate_dir, "my-plugin", TargetPlatform::Linux, "debug"),
+        native_plugin_dylib_output_path(
+            &crate_dir,
+            "my-plugin",
+            TargetPlatform::Linux,
+            "x86_64-unknown-linux-gnu",
+            "debug",
+        )
+        .unwrap(),
         crate_dir
             .join("target")
             .join("x86_64-unknown-linux-gnu")
@@ -147,11 +195,13 @@ fn native_plugin_artifact_paths_include_target_triple() {
             &crate_dir,
             "my-plugin",
             TargetPlatform::Windows,
+            "x86_64-pc-windows-gnu",
             "release"
-        ),
+        )
+        .unwrap(),
         crate_dir
             .join("target")
-            .join(TargetPlatform::Windows.rust_target())
+            .join(TargetPlatform::Windows.fixed_rust_target().unwrap())
             .join("release")
             .join("my_plugin.dll")
     );
@@ -178,7 +228,8 @@ fn native_plugin_snapshots_isolate_client_and_server_artifacts() {
 fn native_plugin_build_lock_covers_shared_target_artifact() {
     let dir = tempfile::tempdir().unwrap();
     let first =
-        acquire_native_plugin_build_lock(dir.path(), TargetPlatform::Linux, "release").unwrap();
+        acquire_native_plugin_build_lock(dir.path(), "x86_64-unknown-linux-gnu", "release")
+            .unwrap();
     let second = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)

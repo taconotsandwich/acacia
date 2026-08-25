@@ -13,7 +13,8 @@
 //! managed FFI crate must not depend on `acacia-script-rs`; both languages meet
 //! at this crate.
 
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::string::String;
 
 use crate::script_host::ScriptTypeId;
 

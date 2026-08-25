@@ -1,6 +1,6 @@
 //! Direct resource access, through the host's resource-name seam.
 //!
-//! The world keys resources by `std::any::TypeId`, which is process-global only
+//! The world keys resources by `core::any::TypeId`, which is process-global only
 //! within one compilation graph - so the component-identity landmine applies here
 //! too, and these two generics go through the same kind of seam
 //! ([`ResourceIds`](super::ResourceIds)): the resource's canonical name resolves

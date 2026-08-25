@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::ImportRole;
+use acacia_asset::{ImportRole, ImportTarget, TextureFormatOverride};
 use acacia_engine_packages::{
     host_platform_package_id, platform_build_target, platform_build_targets,
     resolve_engine_packages, ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
 };
-use acacia_project::manifest::ProjectManifest;
+use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ProjectManifest};
 
 use crate::error::BuildError as CliError;
-use crate::platform::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
+use crate::platform::{BuildProfile, ManagedRuntimeRequest, ResolvedBuildTarget, TargetPlatform};
 
 fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
     packages.requested().iter().any(|package| {
@@ -25,6 +25,8 @@ pub struct BuildContext {
     pub engine_packages: ResolvedEnginePackages,
     pub profile: BuildProfile,
     pub target: TargetPlatform,
+    pub host_selection: OwnedHostSelection,
+    pub resolved_target: ResolvedBuildTarget,
     pub build_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub asset_dir: PathBuf,
@@ -57,13 +59,46 @@ pub struct BuildContext {
     pub managed_mode_override: Option<ManagedRuntimeRequest>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnedHostSelection {
+    Std,
+    Profile(String, BuildHostProfile),
+}
+
+impl OwnedHostSelection {
+    fn from_borrowed(selection: HostSelection<'_>) -> Self {
+        match selection {
+            HostSelection::Std => Self::Std,
+            HostSelection::Profile(name, profile) => {
+                Self::Profile(name.to_string(), profile.clone())
+            }
+        }
+    }
+
+    pub fn profile(&self) -> Option<(&str, &BuildHostProfile)> {
+        match self {
+            Self::Std => None,
+            Self::Profile(name, profile) => Some((name, profile)),
+        }
+    }
+}
+
 impl BuildContext {
     pub fn new(
         project_dir: &Path,
         profile: BuildProfile,
         target: TargetPlatform,
     ) -> Result<Self, CliError> {
-        Self::new_for_role(project_dir, profile, target, ImportRole::Client)
+        Self::new_with_host(project_dir, profile, target, None)
+    }
+
+    pub fn new_with_host(
+        project_dir: &Path,
+        profile: BuildProfile,
+        target: TargetPlatform,
+        host: Option<&str>,
+    ) -> Result<Self, CliError> {
+        Self::new_for_role(project_dir, profile, target, ImportRole::Client, host)
     }
 
     pub fn new_server(
@@ -71,7 +106,16 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
     ) -> Result<Self, CliError> {
-        Self::new_for_role(project_dir, profile, target, ImportRole::Server)
+        Self::new_server_with_host(project_dir, profile, target, None)
+    }
+
+    pub fn new_server_with_host(
+        project_dir: &Path,
+        profile: BuildProfile,
+        target: TargetPlatform,
+        host: Option<&str>,
+    ) -> Result<Self, CliError> {
+        Self::new_for_role(project_dir, profile, target, ImportRole::Server, host)
     }
 
     fn new_for_role(
@@ -79,6 +123,7 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
         role: ImportRole,
+        host: Option<&str>,
     ) -> Result<Self, CliError> {
         // Resolve the project directory to an absolute path ONCE, before any path
         // is derived from it. Every downstream path (build_dir, cache_dir,
@@ -94,6 +139,9 @@ impl BuildContext {
                 .unwrap_or_else(|_| project_dir.to_path_buf())
         });
         let manifest = ProjectManifest::load(&project_dir)?;
+        let selection = manifest.build.host.select(host).map_err(CliError::Other)?;
+        let resolved_target = ResolvedBuildTarget::resolve(target, &selection)?;
+        let host_selection = OwnedHostSelection::from_borrowed(selection);
         let engine_packages = manifest.resolve_engine_packages()?;
         let engine_packages = if TargetPlatform::detect_native_host() == Some(target)
             && !has_configured_platform_package(&engine_packages)
@@ -109,10 +157,17 @@ impl BuildContext {
         } else {
             engine_packages
         };
-        let mut build_dir = project_dir
-            .join("build")
-            .join(target.as_str())
-            .join(profile.cargo_profile());
+        let mut build_dir = if target == TargetPlatform::Bare {
+            let (profile_name, _) = host_selection
+                .profile()
+                .expect("a resolved bare target always has a selected host profile");
+            project_dir.join("build").join("bare").join(profile_name)
+        } else {
+            project_dir
+                .join("build")
+                .join(target.as_str())
+                .join(profile.cargo_profile())
+        };
         if role == ImportRole::Server {
             build_dir.push("server");
         }
@@ -129,6 +184,8 @@ impl BuildContext {
             engine_packages,
             profile,
             target,
+            host_selection,
+            resolved_target,
             build_dir,
             cache_dir,
             asset_dir,
@@ -154,6 +211,34 @@ impl BuildContext {
         self.role == ImportRole::Server
     }
 
+    pub fn rust_target(&self) -> &str {
+        &self.resolved_target.triple
+    }
+
+    pub fn architecture(&self) -> &str {
+        &self.resolved_target.architecture
+    }
+
+    pub fn host_kind(&self) -> BuildHostKind {
+        self.host_selection
+            .profile()
+            .map_or(BuildHostKind::Std, |(_, profile)| profile.kind)
+    }
+
+    pub fn import_target(&self) -> Result<ImportTarget, CliError> {
+        if self.target == TargetPlatform::Bare {
+            return ImportTarget::new(
+                "bare",
+                self.architecture(),
+                self.role,
+                TextureFormatOverride::Original,
+                4_096,
+            )
+            .map_err(Into::into);
+        }
+        ImportTarget::standard(self.target.package_token(), self.role).map_err(Into::into)
+    }
+
     pub fn linked_executable_path(&self) -> Option<PathBuf> {
         let product_name = self.product_name();
         let filename = match self.target {
@@ -166,7 +251,8 @@ impl BuildContext {
             TargetPlatform::Android
             | TargetPlatform::Ios
             | TargetPlatform::IosSimulator
-            | TargetPlatform::Web => return None,
+            | TargetPlatform::Web
+            | TargetPlatform::Bare => return None,
         };
         Some(self.build_dir.join("linked").join(filename))
     }

@@ -1,5 +1,5 @@
 use super::*;
-use std::mem;
+use core::mem;
 
 #[test]
 fn status_code_size() {

@@ -4,6 +4,10 @@
 //! wire format the runtime actually stages, so these tests exercise the exact
 //! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::{format, vec};
+
 use super::*;
 use acacia_scripting_core::field_tlv::{encode_value_table, AuthoredValue};
 
