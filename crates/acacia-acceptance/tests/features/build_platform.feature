@@ -40,6 +40,7 @@ Feature: Build and platform packaging
       | explicit-unwind     | --target macos --host a --profile release               | release-unwind          | host profile 'a' is no-std and requires [build.release] panic = "abort" (or leaving panic unset); no_std hosts cannot unwind                                                           |
       | server-host         | --target macos --host a --profile release --server      | none                    | no_std hosts cannot be servers; use --host std for a dedicated server build                                                                                                             |
       | unsupported-target  | --target windows --host a --profile release             | none                    | host profile 'a' is no-std and supports the macos, linux and bare targets; 'windows' needs a std host                                                                                   |
+      | std-heap-bytes      | --target macos --host a --profile release               | std-heap-bytes          | host profile 'a' is std and does not take heap_bytes; the field sizes the bare no_std arena                                                                                             |
 
   @scenario:build-android-staging-001
   @requirement:build.android.staging @criticality:required

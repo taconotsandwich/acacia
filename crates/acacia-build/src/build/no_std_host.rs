@@ -15,7 +15,10 @@ use super::{
         copy_workspace_cargo_lock, embedded_host_cargo_layout, EmbeddedHostCargoLayout,
         EmbeddedNativePlugin, HOST_CARGO_CONFIG,
     },
-    release_profile::{apply_release_rustflags, release_build_std_env, release_profile_cargo_env},
+    release_profile::{
+        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
+        release_profile_cargo_env,
+    },
     runtime::{
         remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
@@ -55,6 +58,13 @@ impl NoStdHostShape {
             Self::BareStaticlib => "bare",
         }
     }
+}
+
+pub(super) fn should_note_desktop_heap_bytes(
+    shape: NoStdHostShape,
+    heap_bytes: Option<u64>,
+) -> bool {
+    shape == NoStdHostShape::DesktopShell && heap_bytes.is_some()
 }
 
 #[derive(Clone, Debug)]
@@ -103,8 +113,23 @@ pub(super) fn no_std_host_cargo_features(
             continue;
         }
 
+        let enabled_by = if packages
+            .requested()
+            .iter()
+            .any(|requested| requested == package)
+        {
+            String::new()
+        } else {
+            let roots = packages
+                .requested_roots_for(package)
+                .into_iter()
+                .map(|root| format!("'{root}'"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(" (enabled by {roots} in [engine.packages])")
+        };
         return Err(CliError::Other(format!(
-            "host profile '{host_profile_name}' is no-std and cannot link engine package '{package}'; no_std hosts ship nodes, settings and Rust scripts only"
+            "host profile '{host_profile_name}' is no-std and cannot link engine package '{package}'{enabled_by}; no_std hosts ship nodes, settings and Rust scripts only"
         )));
     }
 
@@ -122,6 +147,11 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         .host_selection
         .profile()
         .expect("a no_std build always selects a named host profile");
+    if should_note_desktop_heap_bytes(shape, profile.heap_bytes) {
+        eprintln!(
+            "note: heap_bytes sizes the bare-metal arena; the desktop shell uses the system allocator"
+        );
+    }
     let features = no_std_host_cargo_features(&ctx.engine_packages, shape, profile_name)?;
     let pinned_triple = profile_pinned_triple(ctx.target, profile.target.as_deref());
     let triple = ctx.rust_target().to_string();
@@ -160,7 +190,11 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         &host_target_dir,
         &triple,
         profile_dir,
-        pinned_triple.is_none(),
+        cargo_uses_host_default_layout(
+            pinned_triple.is_none(),
+            ctx.profile,
+            &ctx.manifest.build.release,
+        ),
     );
 
     remove_runtime_build_receipt(&ctx.build_dir)?;

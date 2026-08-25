@@ -37,6 +37,85 @@ fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHost
 }
 
 #[test]
+fn desktop_heap_bytes_note_only_applies_to_explicit_desktop_heap_sizes() {
+    assert!(should_note_desktop_heap_bytes(
+        NoStdHostShape::DesktopShell,
+        Some(4096)
+    ));
+    assert!(!should_note_desktop_heap_bytes(
+        NoStdHostShape::DesktopShell,
+        None
+    ));
+    assert!(!should_note_desktop_heap_bytes(
+        NoStdHostShape::BareStaticlib,
+        Some(4096)
+    ));
+}
+
+#[test]
+fn desktop_release_build_std_layout_uses_an_explicit_target() {
+    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let target_triple = "aarch64-apple-darwin";
+    let release = BuildReleaseSection {
+        build_std: true,
+        ..BuildReleaseSection::default()
+    };
+    let layout = embedded_host_cargo_layout(
+        host_target_dir,
+        target_triple,
+        "release",
+        cargo_uses_host_default_layout(true, BuildProfile::Release, &release),
+    );
+
+    assert_eq!(
+        layout.cargo_artifact_dir,
+        host_target_dir.join(target_triple).join("release")
+    );
+    assert_eq!(layout.target_args, Some(["--target", target_triple]));
+}
+
+#[test]
+fn desktop_release_without_build_std_uses_the_host_default_layout() {
+    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let target_triple = "aarch64-apple-darwin";
+    let release = BuildReleaseSection::default();
+    let layout = embedded_host_cargo_layout(
+        host_target_dir,
+        target_triple,
+        "release",
+        cargo_uses_host_default_layout(true, BuildProfile::Release, &release),
+    );
+
+    assert_eq!(layout.cargo_artifact_dir, host_target_dir.join("release"));
+    assert_eq!(layout.target_args, None);
+}
+
+#[test]
+fn bare_layout_uses_an_explicit_target_regardless_of_build_std() {
+    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let target_triple = "aarch64-unknown-none";
+
+    for build_std in [false, true] {
+        let release = BuildReleaseSection {
+            build_std,
+            ..BuildReleaseSection::default()
+        };
+        let layout = embedded_host_cargo_layout(
+            host_target_dir,
+            target_triple,
+            "release",
+            cargo_uses_host_default_layout(false, BuildProfile::Release, &release),
+        );
+
+        assert_eq!(
+            layout.cargo_artifact_dir,
+            host_target_dir.join(target_triple).join("release")
+        );
+        assert_eq!(layout.target_args, Some(["--target", target_triple]));
+    }
+}
+
+#[test]
 fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
     let manifest = render::cargo_toml(&desktop_spec(Some(plugin())));
 
@@ -127,6 +206,18 @@ fn no_std_features_reject_std_only_packages() {
     assert_eq!(
         error.to_string(),
         "host profile 'handheld' is no-std and cannot link engine package 'acacia-script-cs'; no_std hosts ship nodes, settings and Rust scripts only"
+    );
+}
+
+#[test]
+fn no_std_features_name_the_root_of_a_transitive_std_only_package() {
+    let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
+    let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld")
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "host profile 'handheld' is no-std and cannot link engine package 'acacia-rendering' (enabled by 'acacia-rendering2d' in [engine.packages]); no_std hosts ship nodes, settings and Rust scripts only"
     );
 }
 

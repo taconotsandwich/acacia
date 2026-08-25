@@ -319,6 +319,9 @@ fn host_rejection(flags: &str, manifest_tweak: &str) -> Result<IndependentReject
         ("--target macos --host std --profile release", "reserved-std") => {
             "host profile name 'std' is reserved"
         }
+        ("--target macos --host a --profile release", "std-heap-bytes") => {
+            "host profile 'a' is std and does not take heap_bytes; the field sizes the bare no_std arena"
+        }
         ("--target bare --profile release", "none") => {
             "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
         }
@@ -354,6 +357,11 @@ fn apply_host_manifest_tweak(path: &Path, manifest_tweak: &str) -> Result<(), St
         .map_err(|error| format!("read reviewed host manifest {}: {error}", path.display()))?;
     let manifest = match manifest_tweak {
         "reserved-std" => format!("{manifest}\n[build.host.std]\nkind = \"no-std\"\n"),
+        "std-heap-bytes" => manifest.replacen(
+            "[build.host.a]\nkind = \"no-std\"",
+            "[build.host.a]\nkind = \"std\"\nheap_bytes = 4096",
+            1,
+        ),
         "profile-a-linux-target" => manifest.replacen(
             "[build.host.a]\nkind = \"no-std\"",
             "[build.host.a]\nkind = \"no-std\"\ntarget = \"aarch64-unknown-linux-gnu\"",

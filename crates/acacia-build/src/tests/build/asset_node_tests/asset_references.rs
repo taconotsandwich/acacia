@@ -60,6 +60,71 @@ enabled = ["acacia-rendering2d", "acacia-tilemap"]
     (root_id, subasset_id)
 }
 
+fn registry_with_disabled_image_binding() -> acacia_asset::AssetRegistry {
+    acacia_asset::AssetRegistry::from_toml(
+        r#"schema = 2
+
+[[assets]]
+id = "11111111-2222-4333-8444-555555555555"
+path = "assets/hero.png"
+key = "project://assets/hero.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+"#,
+    )
+    .unwrap()
+}
+
+#[test]
+fn build_registry_validation_only_tolerates_disabled_importers_for_no_std_hosts() {
+    let dir = tempfile::tempdir().unwrap();
+    let no_std_project = dir.path().join("no-std");
+    let std_project = dir.path().join("std");
+    std::fs::create_dir_all(&no_std_project).unwrap();
+    std::fs::create_dir_all(&std_project).unwrap();
+    std::fs::write(
+        no_std_project.join("acacia.toml"),
+        r#"[project]
+name = "no-std"
+[engine.packages]
+enabled = []
+[build.host]
+default = "handheld"
+[build.host.handheld]
+kind = "no-std"
+target = "aarch64-unknown-none"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        std_project.join("acacia.toml"),
+        r#"[project]
+name = "std"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    let registry = registry_with_disabled_image_binding();
+    let catalog = acacia_asset::ImporterCatalog::empty();
+    let no_std_ctx =
+        BuildContext::new(&no_std_project, BuildProfile::Dev, TargetPlatform::Bare).unwrap();
+    let std_ctx = BuildContext::new(&std_project, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    assert_eq!(
+        assets::validate_registry_for_build(&no_std_ctx, &catalog, &registry).unwrap(),
+        ["assets/hero.png"]
+    );
+    let error = assets::validate_registry_for_build(&std_ctx, &catalog, &registry)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("binds importer 'image', but its source is not importable"));
+}
+
 #[test]
 fn pack_rejects_node_reference_to_unregistered_asset() {
     let dir = tempfile::tempdir().unwrap();

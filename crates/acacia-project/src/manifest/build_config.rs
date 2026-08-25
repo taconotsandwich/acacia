@@ -108,7 +108,12 @@ impl<'de> Deserialize<'de> for BuildHostSection {
                             "host profile '{name}' must be a table"
                         )));
                     }
-                    let profile = value.try_into().map_err(de::Error::custom)?;
+                    let profile: BuildHostProfile = value.try_into().map_err(de::Error::custom)?;
+                    if !profile.kind.is_no_std() && profile.heap_bytes.is_some() {
+                        return Err(de::Error::custom(format!(
+                            "host profile '{name}' is std and does not take heap_bytes; the field sizes the bare no_std arena"
+                        )));
+                    }
                     section.profiles.insert(name, profile);
                 }
 

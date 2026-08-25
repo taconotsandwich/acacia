@@ -343,8 +343,8 @@ fn scenario_catalog_and_feature_inventory_match() {
             .iter()
             .map(|scenario| scenario.execution_ids().len())
             .sum::<usize>(),
-        84,
-        "the 57 scenario definitions must expand to exactly 84 executable cases"
+        85,
+        "the 57 scenario definitions must expand to exactly 85 executable cases"
     );
 }
 

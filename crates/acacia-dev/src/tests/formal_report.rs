@@ -34,7 +34,7 @@ fn live_formal_report_is_deterministic_and_complete_for_reviewed_release_scope()
         .expect("acceptance requirement binds the reviewed feature inventory");
     assert!(feature_source.revision.starts_with("sha256:"));
     assert!(feature_source.locator.contains("approved definitions=57"));
-    assert!(feature_source.locator.contains("expanded executions=84"));
+    assert!(feature_source.locator.contains("expanded executions=85"));
 }
 
 #[test]
