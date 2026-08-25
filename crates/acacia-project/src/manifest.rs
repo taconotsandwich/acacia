@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use acacia_core::AssetId;
 use acacia_engine_packages::{resolve_engine_packages, EnginePackageError, ResolvedEnginePackages};
@@ -39,6 +39,13 @@ pub enum ManifestError {
     #[error("[plugins] has been removed; declare engine packages under [engine.packages]")]
     PluginsRemoved,
 
+    #[error("invalid {field} path '{path}': {reason}")]
+    InvalidBundlePath {
+        field: String,
+        path: String,
+        reason: &'static str,
+    },
+
     #[error("{0}")]
     EnginePackages(#[from] EnginePackageError),
 }
@@ -65,6 +72,9 @@ pub struct ProjectManifest {
     pub assets: AssetSection,
 
     #[serde(default)]
+    pub bundle: BundleSection,
+
+    #[serde(default)]
     pub native_plugins: HashMap<String, NativePluginDep>,
 
     #[serde(default)]
@@ -72,6 +82,46 @@ pub struct ProjectManifest {
 
     #[serde(default)]
     pub registry: Option<RegistryConfig>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleSection {
+    #[serde(default, rename = "native_library")]
+    pub native_libraries: Vec<BundleNativeLibrary>,
+
+    #[serde(default, rename = "resource")]
+    pub resources: Vec<BundleResource>,
+
+    #[serde(default)]
+    pub macos: BundleMacosSection,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleNativeLibrary {
+    pub source: String,
+
+    #[serde(default)]
+    pub platforms: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleResource {
+    pub source: String,
+
+    #[serde(default)]
+    pub destination: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleMacosSection {
+    pub entitlements: Option<String>,
+
+    #[serde(default)]
+    pub info_plist: HashMap<String, toml::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -330,7 +380,8 @@ impl ProjectManifest {
         if !has_packages {
             return Err(ManifestError::MissingEnginePackages);
         }
-        let manifest: Self = raw.try_into()?;
+        let mut manifest: Self = raw.try_into()?;
+        manifest.validate_bundle_paths()?;
         manifest.resolve_engine_packages()?;
         Ok(manifest)
     }
@@ -349,6 +400,92 @@ impl ProjectManifest {
             self.engine.packages.enabled.iter().map(String::as_str),
         )?)
     }
+
+    fn validate_bundle_paths(&mut self) -> Result<(), ManifestError> {
+        for (index, library) in self.bundle.native_libraries.iter().enumerate() {
+            validate_bundle_path(
+                format!("bundle.native_library[{index}].source"),
+                &library.source,
+            )?;
+        }
+
+        for (index, resource) in self.bundle.resources.iter_mut().enumerate() {
+            validate_bundle_path(format!("bundle.resource[{index}].source"), &resource.source)?;
+            if resource.destination.is_none() {
+                resource.destination = Some(
+                    bundle_source_file_name(&resource.source)
+                        .ok_or_else(|| ManifestError::InvalidBundlePath {
+                            field: format!("bundle.resource[{index}].source"),
+                            path: resource.source.clone(),
+                            reason: "a source without destination must have a file name",
+                        })?
+                        .to_string(),
+                );
+            }
+            if let Some(destination) = resource.destination.as_deref() {
+                validate_bundle_path(format!("bundle.resource[{index}].destination"), destination)?;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+fn validate_bundle_path(field: String, value: &str) -> Result<(), ManifestError> {
+    if value.is_empty() {
+        return Err(ManifestError::InvalidBundlePath {
+            field,
+            path: value.to_string(),
+            reason: "path must not be empty",
+        });
+    }
+
+    let portable_path = value.replace('\\', "/");
+    let path = Path::new(&portable_path);
+    let has_windows_prefix = portable_path
+        .as_bytes()
+        .get(..2)
+        .is_some_and(|prefix| prefix[0].is_ascii_alphabetic() && prefix[1] == b':');
+    if path.is_absolute() || has_windows_prefix {
+        return Err(ManifestError::InvalidBundlePath {
+            field,
+            path: value.to_string(),
+            reason: "path must be project-relative",
+        });
+    }
+
+    let mut depth = 0usize;
+    for component in path.components() {
+        match component {
+            Component::Normal(_) => depth += 1,
+            Component::CurDir => {}
+            Component::ParentDir if depth == 0 => {
+                return Err(ManifestError::InvalidBundlePath {
+                    field,
+                    path: value.to_string(),
+                    reason: "path must stay inside the project root",
+                });
+            }
+            Component::ParentDir => depth -= 1,
+            Component::RootDir | Component::Prefix(_) => {
+                return Err(ManifestError::InvalidBundlePath {
+                    field,
+                    path: value.to_string(),
+                    reason: "path must be project-relative",
+                });
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn bundle_source_file_name(source: &str) -> Option<&str> {
+    source
+        .trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|name| !name.is_empty() && !matches!(*name, "." | ".."))
 }
 
 #[cfg(test)]

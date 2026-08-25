@@ -450,4 +450,5 @@ fn persistence_settings_load_from_player_scope() {
 
 mod action_cache;
 mod build;
+mod bundle;
 mod graphics;
