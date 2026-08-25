@@ -10,11 +10,43 @@ pub(crate) fn project_import_service_for_project(
     project_dir: &Path,
 ) -> Result<ProjectImportService, EditorProjectError> {
     let target = ImportTarget::default();
+    // The editor target and the client host role are not in tension:
+    // `HostPluginRole` only decides whether importer plugins are built for a
+    // dedicated server, and the editor is not one. Every non-server role loads
+    // the same importer set.
     Ok(project_import_service_for_project_target(
         project_dir,
         HostPluginRole::Client,
         &target,
     )?)
+}
+
+/// Import the editor's own target once, when the store has no manifest for it.
+///
+/// A project imported by `acacia import` carries a manifest for the shipping
+/// role it was asked for and nothing for the editor's target. The editor reads
+/// only its own target, so on such a project every imported asset resolves to
+/// nothing: the hierarchy expands into stubs and the viewport comes up empty.
+/// Producing the missing manifest on open is what makes a CLI-imported project
+/// openable at all. A project that already has the manifest pays one store
+/// read.
+///
+/// Returns how many assets the pass actually imported, which is zero both when
+/// the manifest was already there and when the project has nothing to import.
+pub(crate) fn import_editor_target_if_absent(
+    service: &ProjectImportService,
+    project_dir: &Path,
+) -> Result<usize, EditorProjectError> {
+    let store = ProjectImportStore::open(project_dir)?;
+    if store.manifest(service.target()).is_some() {
+        return Ok(0);
+    }
+    drop(store);
+    let outcomes = service.import_all()?;
+    Ok(outcomes
+        .iter()
+        .filter(|outcome| !outcome.is_skipped())
+        .count())
 }
 
 pub(crate) fn project_import_service_for_project_target(

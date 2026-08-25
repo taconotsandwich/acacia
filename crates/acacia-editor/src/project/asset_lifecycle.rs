@@ -31,10 +31,12 @@ mod registry_io;
 use lifecycle_state::{asset_lifecycle_state, AssetLifecycleScanContext};
 #[cfg(test)]
 use registry_io::fixture_worker_executable;
+#[cfg(test)]
+pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{
     begin_journaled_asset_write, commit_project_asset_write, committed_generation,
-    project_import_service_for_project, register_project_source_asset,
-    validate_asset_registry_for_project,
+    import_editor_target_if_absent, project_import_service_for_project,
+    register_project_source_asset, validate_asset_registry_for_project,
 };
 pub(crate) fn load_asset_registry(
     service: &ProjectImportService,

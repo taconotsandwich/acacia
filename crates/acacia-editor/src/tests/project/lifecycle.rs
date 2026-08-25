@@ -621,3 +621,63 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
         EditorProjectError::InvalidUiStylesheetHref { .. }
     ));
 }
+
+#[test]
+fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    std::fs::write(project_dir.join("assets/note.txt"), b"note").unwrap();
+
+    // Stand in for `acacia import --role client`, which publishes a manifest
+    // for the target it was asked for and for no other. The editor has never
+    // seen this project.
+    let client_target =
+        acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
+    let client_service = crate::project::project_import_service_for_project_target(
+        &project_dir,
+        acacia_import::HostPluginRole::Client,
+        &client_target,
+    )
+    .unwrap();
+    client_service.import_all().unwrap();
+    drop(client_service);
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    assert!(
+        store.manifest(&client_target).is_some(),
+        "the client import must publish its own manifest"
+    );
+    assert!(
+        store
+            .manifest(&acacia_asset::ImportTarget::default())
+            .is_none(),
+        "a client-only import must leave the editor target unimported"
+    );
+    drop(store);
+
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, &project_dir).unwrap();
+
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    let editor_manifest = store
+        .manifest(&acacia_asset::ImportTarget::default())
+        .expect("opening the project must import the editor target the editor reads from");
+    let note = acacia_asset::AssetKey::project("assets/note.txt").unwrap();
+    assert!(
+        editor_manifest.get(&note).is_some(),
+        "the healed manifest must cover the project's imported assets"
+    );
+    assert!(
+        state
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Imported 1 asset for the editor")),
+        "the self-heal must say once that it ran"
+    );
+}

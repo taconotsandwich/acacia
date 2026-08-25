@@ -7,8 +7,9 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
-    load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
+    canonicalize_node_file_script_fields, existing_project_relative_file,
+    import_editor_target_if_absent, load_asset_registry, load_native_script_behaviors,
+    load_reference_editor_metadata, load_script_behavior_manifest,
     project_import_service_for_project, recover_interrupted_package_refresh,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
     script_manifest_console_level, writable_project_relative_file, EditorProjectError,
@@ -29,6 +30,10 @@ pub fn open_project_into_state(
         .map_err(EditorProjectError::PackageRefreshRecovery)?;
     let manifest = ProjectManifest::load(&project_dir)?;
     let import_service = project_import_service_for_project(&project_dir)?;
+    // Before anything reads the registry: a project imported only for a
+    // shipping role has no manifest for the editor's target, and the editor
+    // reads no other. Heal it here so the load below sees the records.
+    let healed_editor_target = import_editor_target_if_absent(&import_service, &project_dir);
     let project_name = manifest.project.name.clone();
     let loaded_world = load_startup_world(&project_dir, &manifest)?;
     let assets = load_asset_registry(&import_service, &project_dir)?;
@@ -47,6 +52,25 @@ pub fn open_project_into_state(
         project_dir.display().to_string(),
         viewport_status,
     );
+    // One line, after `set_project` so it survives the reset. A failure here
+    // leaves the project openable but its imported assets unresolvable, which
+    // the expansion failures will say in their own words; do not block the
+    // open on it.
+    match healed_editor_target {
+        Ok(0) => {}
+        Ok(count) => state.report_info(
+            format!(
+                "Imported {count} asset{} for the editor; this project had only been imported \
+                 for another target.",
+                if count == 1 { "" } else { "s" }
+            ),
+            "assets",
+        ),
+        Err(err) => state.report_warn(
+            format!("Could not import this project for the editor target: {err}"),
+            "assets",
+        ),
+    }
     if let Some(world) = loaded_world {
         state.set_world_document(world.relative_path, &world.node_file.header);
         state.set_nodes(nodes_from_file(world.node_file));
