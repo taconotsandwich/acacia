@@ -207,8 +207,12 @@ fn prepare_app(app: &mut App) -> Result<(ServerLoopTiming, AppExit), ServerLoopE
 }
 
 fn ensure_exit_resource(app: &mut App) -> AppExit {
-    match app.world.get_resource::<AppExit>() {
-        Some(exit) => exit.clone(),
+    // Bind the clone before branching: `get_resource` hands back a read guard
+    // whose temporary would otherwise outlive the match and still be holding
+    // the world when the None arm reaches for it mutably.
+    let existing = app.world.get_resource::<AppExit>().map(|exit| exit.clone());
+    match existing {
+        Some(exit) => exit,
         None => {
             let exit = AppExit::default();
             app.world.insert_resource(exit.clone());
