@@ -26,6 +26,21 @@ fn target_digest_includes_import_relevant_configuration() {
 }
 
 #[test]
+fn role_aware_target_uses_original_textures_only_for_the_editor() {
+    let editor = ImportTarget::for_role("macos", ImportRole::Editor).unwrap();
+    let client = ImportTarget::for_role("macos", ImportRole::Client).unwrap();
+    let server = ImportTarget::for_role("macos", ImportRole::Server).unwrap();
+
+    assert_eq!(editor.role(), ImportRole::Editor);
+    assert_eq!(editor.texture_format(), TextureFormatOverride::Original);
+    assert_eq!(client.texture_format(), TextureFormatOverride::Bc);
+    assert_eq!(server.texture_format(), TextureFormatOverride::Bc);
+
+    let standard_editor = ImportTarget::standard("macos", ImportRole::Editor).unwrap();
+    assert_eq!(standard_editor.texture_format(), TextureFormatOverride::Bc);
+}
+
+#[test]
 fn unknown_or_malformed_targets_are_rejected() {
     assert!(ImportTarget::standard("desktop", ImportRole::Client).is_err());
     assert!(ImportTarget::new(

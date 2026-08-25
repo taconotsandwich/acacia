@@ -124,6 +124,14 @@ impl ImportTarget {
         )
     }
 
+    pub fn for_role(platform: &str, role: ImportRole) -> Result<Self, AssetRegistryError> {
+        let mut target = Self::standard(platform, role)?;
+        if role == ImportRole::Editor {
+            target.texture_format = TextureFormatOverride::Original;
+        }
+        Ok(target)
+    }
+
     pub fn editor() -> Self {
         let platform = if cfg!(target_arch = "wasm32") {
             "web"

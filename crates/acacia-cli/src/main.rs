@@ -2,12 +2,13 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+#[cfg(any(feature = "build", feature = "import"))]
+use acacia_asset::ImportRole;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
-    cmd_build_with_options, validate_dlc, BuildOptions, ImportRole, ManagedRuntimeRequest,
-    SizeReportOptions,
+    cmd_build_with_options, validate_dlc, BuildOptions, ManagedRuntimeRequest, SizeReportOptions,
 };
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
@@ -173,6 +174,10 @@ enum Commands {
         /// Exact target platform to import for.
         #[arg(long, default_value_t = default_import_target())]
         target: String,
+
+        /// Import role: editor, client, or server.
+        #[arg(long, default_value = "client", value_parser = parse_import_role)]
+        role: ImportRole,
     },
 
     /// Manage package dependencies.
@@ -209,6 +214,18 @@ fn template_help() -> String {
 #[cfg(feature = "import")]
 fn default_import_target() -> String {
     acacia_asset::ImportTarget::editor().platform().to_string()
+}
+
+#[cfg(feature = "import")]
+fn parse_import_role(value: &str) -> Result<ImportRole, String> {
+    match value {
+        "editor" => Ok(ImportRole::Editor),
+        "client" => Ok(ImportRole::Client),
+        "server" => Ok(ImportRole::Server),
+        _ => Err(format!(
+            "unknown import role '{value}'; expected editor, client, or server"
+        )),
+    }
 }
 
 #[derive(Subcommand)]
@@ -461,7 +478,11 @@ fn main() {
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
 
         #[cfg(feature = "import")]
-        Commands::Import { project, target } => cmd_import(&project, &target).map_err(Into::into),
+        Commands::Import {
+            project,
+            target,
+            role,
+        } => cmd_import(&project, &target, role).map_err(Into::into),
 
         #[cfg(feature = "import")]
         Commands::ImportModel { path, project } => cmd_import_model(&project, &path)

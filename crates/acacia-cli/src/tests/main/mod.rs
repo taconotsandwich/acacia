@@ -42,6 +42,36 @@ fn import_model_subcommand_parses() {
 
 #[cfg(feature = "import")]
 #[test]
+fn import_role_flag_and_default_select_the_target_texture_policy() {
+    let editor = Cli::try_parse_from([
+        "acacia", "import", ".", "--target", "linux", "--role", "editor",
+    ])
+    .expect("editor import role should parse");
+    let Commands::Import { target, role, .. } = editor.command else {
+        panic!("expected import command");
+    };
+    let editor_target = acacia_asset::ImportTarget::for_role(&target, role).unwrap();
+    assert_eq!(editor_target.role(), ImportRole::Editor);
+    assert_eq!(
+        editor_target.texture_format(),
+        acacia_asset::TextureFormatOverride::Original
+    );
+
+    let default = Cli::try_parse_from(["acacia", "import", ".", "--target", "linux"])
+        .expect("default import role should parse");
+    let Commands::Import { target, role, .. } = default.command else {
+        panic!("expected import command");
+    };
+    let default_target = acacia_asset::ImportTarget::for_role(&target, role).unwrap();
+    assert_eq!(default_target.role(), ImportRole::Client);
+    assert_eq!(
+        default_target.texture_format(),
+        acacia_asset::TextureFormatOverride::Bc
+    );
+}
+
+#[cfg(feature = "import")]
+#[test]
 fn import_fbx_subcommand_is_gone() {
     // The old `import-fbx` name was folded into `import-model` (no alias), so
     // it must no longer parse as a known subcommand.

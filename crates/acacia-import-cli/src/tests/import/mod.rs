@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn selected_import_role_sets_target_and_host_plugin_policy() {
+    let editor = ImportTarget::for_role("linux", ImportRole::Editor).unwrap();
+    let client = ImportTarget::for_role("linux", ImportRole::Client).unwrap();
+    let server = ImportTarget::for_role("linux", ImportRole::Server).unwrap();
+
+    assert_eq!(
+        editor.texture_format(),
+        acacia_asset::TextureFormatOverride::Original
+    );
+    assert_eq!(
+        client.texture_format(),
+        acacia_asset::TextureFormatOverride::Bc
+    );
+    assert_eq!(
+        server.texture_format(),
+        acacia_asset::TextureFormatOverride::Bc
+    );
+    assert_eq!(host_plugin_role(editor.role()), HostPluginRole::Client);
+    assert_eq!(host_plugin_role(client.role()), HostPluginRole::Client);
+    assert_eq!(host_plugin_role(server.role()), HostPluginRole::Server);
+}
+
+#[test]
 fn imports_assets_through_the_project_service() {
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
