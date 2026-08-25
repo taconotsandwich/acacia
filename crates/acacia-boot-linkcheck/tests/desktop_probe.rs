@@ -24,6 +24,8 @@ fn build_desktop_probe() -> Result<PathBuf, String> {
     let _cargo_lock = support::lock_cargo();
     let output = Command::new(cargo_command())
         .current_dir(support::workspace_root())
+        // The harness pins CARGO_BUILD_TARGET for libtests; inheriting it moves the probe out of host-default target/release/.
+        .env_remove("CARGO_BUILD_TARGET")
         .args([
             "build",
             "-p",
