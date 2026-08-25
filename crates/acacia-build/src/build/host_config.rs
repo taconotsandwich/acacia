@@ -25,7 +25,7 @@ pub(super) fn validate_host_build_config_parts(
     managed_mode_override: bool,
 ) -> Result<(), BuildError> {
     if let Some((name, profile)) = selection.profile() {
-        if profile.heap_bytes == Some(0) {
+        if profile.kind.is_no_std() && profile.heap_bytes == Some(0) {
             return Err(BuildError::ZeroHostHeap {
                 profile: name.to_string(),
             });

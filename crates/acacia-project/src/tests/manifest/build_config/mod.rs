@@ -104,6 +104,22 @@ heap_bytes = 4194304
 }
 
 #[test]
+fn std_host_profile_rejects_heap_bytes() {
+    let error = parse_host(
+        r#"
+[desktop]
+kind = "std"
+heap_bytes = 4096
+"#,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.message(),
+        "host profile 'desktop' is std and does not take heap_bytes; the field sizes the bare no_std arena"
+    );
+}
+
+#[test]
 fn host_rejects_unknown_kind_tokens() {
     for kind in ["nostd", "no_std"] {
         let toml = format!("[handheld]\nkind = \"{kind}\"\n");

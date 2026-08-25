@@ -60,6 +60,13 @@ impl NoStdHostShape {
     }
 }
 
+pub(super) fn should_note_desktop_heap_bytes(
+    shape: NoStdHostShape,
+    heap_bytes: Option<u64>,
+) -> bool {
+    shape == NoStdHostShape::DesktopShell && heap_bytes.is_some()
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct NoStdHostSpec {
     pub(super) shape: NoStdHostShape,
@@ -125,6 +132,11 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         .host_selection
         .profile()
         .expect("a no_std build always selects a named host profile");
+    if should_note_desktop_heap_bytes(shape, profile.heap_bytes) {
+        eprintln!(
+            "note: heap_bytes sizes the bare-metal arena; the desktop shell uses the system allocator"
+        );
+    }
     let features = no_std_host_cargo_features(&ctx.engine_packages, shape, profile_name)?;
     let pinned_triple = profile_pinned_triple(ctx.target, profile.target.as_deref());
     let triple = ctx.rust_target().to_string();

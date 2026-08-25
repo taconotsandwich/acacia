@@ -37,6 +37,22 @@ fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHost
 }
 
 #[test]
+fn desktop_heap_bytes_note_only_applies_to_explicit_desktop_heap_sizes() {
+    assert!(should_note_desktop_heap_bytes(
+        NoStdHostShape::DesktopShell,
+        Some(4096)
+    ));
+    assert!(!should_note_desktop_heap_bytes(
+        NoStdHostShape::DesktopShell,
+        None
+    ));
+    assert!(!should_note_desktop_heap_bytes(
+        NoStdHostShape::BareStaticlib,
+        Some(4096)
+    ));
+}
+
+#[test]
 fn desktop_release_build_std_layout_uses_an_explicit_target() {
     let host_target_dir = Path::new("/project/build/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";

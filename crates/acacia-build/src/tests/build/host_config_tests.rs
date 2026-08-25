@@ -98,7 +98,7 @@ fn no_std_rejects_managed_mode_override() {
 fn zero_heap_bytes_is_rejected() {
     let error = validate_host_build_config_parts(
         TargetPlatform::Linux,
-        &selected(BuildHostKind::Std, Some(0)),
+        &selected(BuildHostKind::NoStd, Some(0)),
         false,
         false,
     )
@@ -107,4 +107,15 @@ fn zero_heap_bytes_is_rejected() {
         error.to_string(),
         "[build.host.handheld].heap_bytes must be greater than zero"
     );
+}
+
+#[test]
+fn std_heap_bytes_does_not_trip_the_build_validation() {
+    validate_host_build_config_parts(
+        TargetPlatform::Linux,
+        &selected(BuildHostKind::Std, Some(0)),
+        false,
+        false,
+    )
+    .unwrap();
 }
