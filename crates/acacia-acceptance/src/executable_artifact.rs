@@ -19,8 +19,22 @@ pub(crate) use error::ExecutableArtifactError;
 use error::{prepare_host_destination, validate_hosted_path};
 
 #[cfg(test)]
-pub(crate) static TEST_EXECUTABLE_ENVIRONMENT_LOCK: std::sync::LazyLock<std::sync::Mutex<()>> =
+static TEST_EXECUTABLE_ENVIRONMENT_LOCK: std::sync::LazyLock<std::sync::Mutex<()>> =
     std::sync::LazyLock::new(|| std::sync::Mutex::new(()));
+
+/// Serialize every test that reads or writes the executable environment.
+///
+/// The variables are process-global, so a test module that guarded them with a
+/// mutex of its own would still race the other modules. The lock protects no
+/// data of its own, which is why a poisoned lock is taken rather than unwrapped:
+/// one panicking test would otherwise fail every later test that touches the
+/// environment, hiding the failure that actually mattered.
+#[cfg(test)]
+pub(crate) fn lock_test_environment() -> std::sync::MutexGuard<'static, ()> {
+    TEST_EXECUTABLE_ENVIRONMENT_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 impl std::error::Error for ExecutableArtifactError {}
 

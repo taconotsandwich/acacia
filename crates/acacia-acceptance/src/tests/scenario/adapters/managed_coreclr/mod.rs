@@ -8,6 +8,7 @@ use std::{
 use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
 use super::*;
+use crate::executable_artifact::lock_test_environment;
 use crate::{
     contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
     CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
@@ -120,9 +121,7 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_hosts_and_runs_one_exact_managed_abi_session() {
-    let _environment_lock = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
-        .lock()
-        .unwrap();
+    let _environment_lock = lock_test_environment();
     let workspace = fixture_workspace();
     let scenario_root = workspace.scenario_root().to_owned();
     let filesystem_root = workspace.working_root().to_owned();

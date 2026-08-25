@@ -4,6 +4,7 @@ use std::{
 };
 
 use super::*;
+use crate::executable_artifact::lock_test_environment;
 use crate::{
     contract::runner_capability, CapabilityPreflightOutcome, CapabilityProbeFacts,
     GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
@@ -140,9 +141,7 @@ fn capability_decision(executable: &Path) -> CapabilityExecutionDecision {
 
 #[test]
 fn fixture_hosts_and_revalidates_exact_worker_and_probe_artifacts() {
-    let _environment_lock = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
-        .lock()
-        .unwrap();
+    let _environment_lock = lock_test_environment();
     let fixture = TestRoot::new();
     let _environment = EnvironmentGuard::install(&fixture.worker, &fixture.probe);
     let decision = capability_decision(&fixture.worker);

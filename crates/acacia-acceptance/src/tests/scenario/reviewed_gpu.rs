@@ -8,6 +8,7 @@ use std::{
 };
 
 use super::*;
+use crate::executable_artifact::lock_test_environment;
 use crate::{
     collect_host_capability_probes, contract::runner_capability,
     preflight_runner_capability_environment, AcceptanceEnvironment, AcceptanceWorld,
@@ -54,9 +55,7 @@ impl Drop for EnvironmentGuard {
 
 #[test]
 fn reviewed_gpu_scenarios_record_the_exact_catalog_evidence() {
-    let _environment_lock = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
-        .lock()
-        .unwrap();
+    let _environment_lock = lock_test_environment();
     let worker_root = tempfile::tempdir().unwrap();
     let worker = exact_worker_copy(worker_root.path());
     let _environment = EnvironmentGuard::install(&worker);

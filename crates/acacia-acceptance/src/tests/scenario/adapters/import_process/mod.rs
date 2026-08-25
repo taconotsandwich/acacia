@@ -1,19 +1,16 @@
 use std::{
     ffi::OsString,
     fs,
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Mutex,
-    },
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use super::*;
+use crate::executable_artifact::lock_test_environment;
 use crate::{
     contract::runner_capability, CapabilityPreflightOutcome, CapabilityProbeFacts,
     GherkinScenarioId, ScenarioExecutionId,
 };
 
-static ENVIRONMENT_LOCK: Mutex<()> = Mutex::new(());
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
 
 struct TestRoot {
@@ -121,7 +118,7 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_hosts_and_revalidates_the_exact_import_worker() {
-    let _environment_lock = ENVIRONMENT_LOCK.lock().unwrap();
+    let _environment_lock = lock_test_environment();
     let fixture = TestRoot::new();
     let _environment = EnvironmentGuard::install(&fixture.source);
     let mut resources = ScenarioAdapterResources::default();

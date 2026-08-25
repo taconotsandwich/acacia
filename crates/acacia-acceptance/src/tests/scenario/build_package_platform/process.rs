@@ -171,9 +171,7 @@ pub(super) fn run_platform_build_scenario(
     case: PlatformBuildCase,
     inspect: impl FnOnce(&Path, &PlatformBuildArtifact) -> Result<(), String>,
 ) -> Result<(), String> {
-    let _environment = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
-        .lock()
-        .map_err(|_| "platform-build executable environment lock is poisoned".to_owned())?;
+    let _environment = crate::executable_artifact::lock_test_environment();
     let _serial = PLATFORM_BUILD_SERIAL
         .lock()
         .map_err(|_| "platform-build serial execution lock is poisoned".to_owned())?;

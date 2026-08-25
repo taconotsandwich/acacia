@@ -11,6 +11,7 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use acacia_validation::MutationOutcome;
 
 use super::*;
+use crate::executable_artifact::lock_test_environment;
 use crate::{
     contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, AcceptanceWorld,
     CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease, FeatureCorpusSnapshot,
@@ -56,9 +57,7 @@ struct ManagedEvidenceProjection {
 
 #[test]
 fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
-    let _environment_lock = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
-        .lock()
-        .unwrap();
+    let _environment_lock = lock_test_environment();
     let worker_root = tempfile::tempdir().unwrap();
     let worker = exact_worker_copy(worker_root.path());
     let _environment = EnvironmentGuard::install(&worker);
