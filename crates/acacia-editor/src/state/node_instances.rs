@@ -291,6 +291,15 @@ fn decode_canonical_components(
     provenance
 }
 
+/// The result of expanding a world's node instances: the flat node view, the
+/// per-expanded-node override provenance, and every instance that could not be
+/// expanded.
+pub(super) struct Expansion {
+    pub(super) nodes: Vec<Node>,
+    pub(super) meta: HashMap<String, ExpansionMeta>,
+    pub(super) failures: Vec<ExpansionFailure>,
+}
+
 /// Expand any node_asset-instance nodes in `authored` into a flat node view and the
 /// per-expanded-node override provenance. Plain nodes pass through unchanged.
 /// Canonical component entries on expanded members and baselines are decoded to
@@ -302,16 +311,13 @@ pub(super) fn build_expansion(
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
     manifest: Option<&DescriptorManifest>,
-) -> Result<
-    (
-        Vec<Node>,
-        HashMap<String, ExpansionMeta>,
-        Vec<ExpansionFailure>,
-    ),
-    NodeError,
-> {
+) -> Result<Expansion, NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
-        return Ok((authored.to_vec(), HashMap::new(), Vec::new()));
+        return Ok(Expansion {
+            nodes: authored.to_vec(),
+            meta: HashMap::new(),
+            failures: Vec::new(),
+        });
     }
     let field_map = load_editor_field_map(project_path)?;
     let source_resolver = open_editor_source_resolver(project_path)?;
@@ -486,7 +492,11 @@ pub(super) fn build_expansion(
         expanded.append(&mut member_nodes);
     }
 
-    Ok((expanded, expansion, failures))
+    Ok(Expansion {
+        nodes: expanded,
+        meta: expansion,
+        failures,
+    })
 }
 
 #[cfg(test)]

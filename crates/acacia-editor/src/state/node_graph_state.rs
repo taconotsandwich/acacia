@@ -24,10 +24,10 @@ impl EditorState {
         );
         self.node_asset_sources = sources;
         match expansion_result {
-            Ok((expanded, expansion, failures)) => {
-                self.expanded_nodes = expanded;
-                self.expansion = expansion;
-                for failure in failures {
+            Ok(expansion) => {
+                self.expanded_nodes = expansion.nodes;
+                self.expansion = expansion.meta;
+                for failure in expansion.failures {
                     self.report_error_once(
                         format!(
                             "node-instance:{}:{}",
