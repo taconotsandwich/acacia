@@ -47,6 +47,40 @@ pub(super) struct ExpansionMeta {
     pub(super) source_baseline_transform_2d: Option<TransformData2D>,
     /// The node_asset source path the instance references.
     pub(super) source_path: String,
+    /// Why the authored instance root remains as an unexpanded stub. Successful
+    /// expanded members have no failure reason.
+    pub(super) unexpanded_reason: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum ExpansionFailureKind {
+    NodeData,
+    SourceResolution,
+    SubtreeExpansion,
+}
+
+impl ExpansionFailureKind {
+    pub(super) const fn discriminator(self) -> &'static str {
+        match self {
+            Self::NodeData => "node-data",
+            Self::SourceResolution => "source-resolution",
+            Self::SubtreeExpansion => "subtree-expansion",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct ExpansionFailure {
+    pub(super) node_id: String,
+    pub(super) kind: ExpansionFailureKind,
+    pub(super) reason: String,
+}
+
+impl ExpansionFailure {
+    pub(super) fn discriminator(&self) -> String {
+        let reason_fingerprint = xxhash_rust::xxh64::xxh64(self.reason.as_bytes(), 0);
+        format!("{}-{reason_fingerprint:016x}", self.kind.discriminator())
+    }
 }
 
 /// Derive a display name for a new node instance from its source path
@@ -176,6 +210,42 @@ fn is_override_contract_error(error: &NodeError) -> bool {
     )
 }
 
+fn record_failed_stub(
+    node: &Node,
+    source_path: &str,
+    kind: ExpansionFailureKind,
+    reason: String,
+    expanded: &mut Vec<Node>,
+    expansion: &mut HashMap<String, ExpansionMeta>,
+    failures: &mut Vec<ExpansionFailure>,
+) {
+    expanded.push(node.clone());
+    expansion.insert(
+        node.id.clone(),
+        ExpansionMeta {
+            instance_root_id: node.id.clone(),
+            source_node_key: "self".to_string(),
+            source_node_id: node.id.clone(),
+            source_baseline_components: node.components.clone(),
+            source_baseline_scripts: node.scripts.clone(),
+            source_baseline_refs: node.refs.clone(),
+            canonical_components: HashMap::new(),
+            source_baseline_dimension: node.dimension,
+            source_baseline_position: node.position,
+            source_baseline_rotation: node.rotation,
+            source_baseline_scale: node.scale,
+            source_baseline_transform_2d: node.transform_2d.clone(),
+            source_path: source_path.to_string(),
+            unexpanded_reason: Some(reason.clone()),
+        },
+    );
+    failures.push(ExpansionFailure {
+        node_id: node.id.clone(),
+        kind,
+        reason,
+    });
+}
+
 /// Decode a node's CANONICAL component entries (descriptor-id key, stable
 /// field-id `fields` payload — the model importer's emitter output) into the
 /// editor's name-keyed form, using the descriptor manifest. All-or-nothing per
@@ -232,15 +302,23 @@ pub(super) fn build_expansion(
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
     manifest: Option<&DescriptorManifest>,
-) -> Result<(Vec<Node>, HashMap<String, ExpansionMeta>), NodeError> {
+) -> Result<
+    (
+        Vec<Node>,
+        HashMap<String, ExpansionMeta>,
+        Vec<ExpansionFailure>,
+    ),
+    NodeError,
+> {
     if authored.iter().all(|node| node.instance.is_none()) {
-        return Ok((authored.to_vec(), HashMap::new()));
+        return Ok((authored.to_vec(), HashMap::new(), Vec::new()));
     }
     let field_map = load_editor_field_map(project_path)?;
     let source_resolver = open_editor_source_resolver(project_path)?;
 
     let mut expanded = Vec::with_capacity(authored.len());
     let mut expansion = HashMap::new();
+    let mut failures = Vec::new();
 
     for node in authored {
         let Some(path) = node.instance.clone() else {
@@ -252,8 +330,16 @@ pub(super) fn build_expansion(
             Err(EditorStateError::InvalidNodeInstanceOverrides { source, .. }) => {
                 return Err(source);
             }
-            Err(_) => {
-                expanded.push(node.clone());
+            Err(error) => {
+                record_failed_stub(
+                    node,
+                    &path,
+                    ExpansionFailureKind::NodeData,
+                    error.to_string(),
+                    &mut expanded,
+                    &mut expansion,
+                    &mut failures,
+                );
                 continue;
             }
         };
@@ -270,8 +356,16 @@ pub(super) fn build_expansion(
                 Ok(node_asset) => node_asset,
                 Err(error @ NodeError::ScriptFieldNormalization { .. }) => return Err(error),
                 Err(error) if is_override_contract_error(&error) => return Err(error),
-                Err(_) => {
-                    expanded.push(node.clone());
+                Err(error) => {
+                    record_failed_stub(
+                        node,
+                        &path,
+                        ExpansionFailureKind::SourceResolution,
+                        error.to_string(),
+                        &mut expanded,
+                        &mut expansion,
+                        &mut failures,
+                    );
                     continue;
                 }
             }
@@ -288,8 +382,16 @@ pub(super) fn build_expansion(
                 Ok(subtree) => subtree,
                 Err(error @ NodeError::ScriptFieldNormalization { .. }) => return Err(error),
                 Err(error) if is_override_contract_error(&error) => return Err(error),
-                Err(_) => {
-                    expanded.push(node.clone());
+                Err(error) => {
+                    record_failed_stub(
+                        node,
+                        &path,
+                        ExpansionFailureKind::SubtreeExpansion,
+                        error.to_string(),
+                        &mut expanded,
+                        &mut expansion,
+                        &mut failures,
+                    );
                     continue;
                 }
             }
@@ -377,13 +479,14 @@ pub(super) fn build_expansion(
                     source_baseline_scale: baseline_scale,
                     source_baseline_transform_2d: baseline_transform_2d,
                     source_path: path.clone(),
+                    unexpanded_reason: None,
                 },
             );
         }
         expanded.append(&mut member_nodes);
     }
 
-    Ok((expanded, expansion))
+    Ok((expanded, expansion, failures))
 }
 
 #[cfg(test)]

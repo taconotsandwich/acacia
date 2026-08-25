@@ -24,9 +24,23 @@ impl EditorState {
         );
         self.node_asset_sources = sources;
         match expansion_result {
-            Ok((expanded, expansion)) => {
+            Ok((expanded, expansion, failures)) => {
                 self.expanded_nodes = expanded;
                 self.expansion = expansion;
+                for failure in failures {
+                    self.report_error_once(
+                        format!(
+                            "node-instance:{}:{}",
+                            failure.node_id,
+                            failure.discriminator()
+                        ),
+                        format!(
+                            "Node instance expansion failed for node '{}': {}",
+                            failure.node_id, failure.reason
+                        ),
+                        "node-instance",
+                    );
+                }
             }
             Err(error) => {
                 self.expanded_nodes.clear();

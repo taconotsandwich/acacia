@@ -280,3 +280,50 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         .last()
         .is_some_and(|entry| entry.message.contains("missing required `schema = 1`")));
 }
+
+#[test]
+fn unresolved_instance_stays_as_failed_stub_and_reports_once_across_rebuilds() {
+    let instance_id = Uuid::from_u128(0xF01).to_string();
+    let source_path = "node_asset://missing";
+    let mut state = EditorState::default();
+    state.set_nodes(vec![instance_node(&instance_id, source_path, None)]);
+
+    assert_eq!(state.expanded_nodes().len(), 1);
+    assert_eq!(state.expanded_nodes()[0].id, instance_id);
+    let reason = state
+        .expansion
+        .get(&instance_id)
+        .and_then(|meta| meta.unexpanded_reason.clone())
+        .expect("unresolved instance is marked as a failed stub");
+    assert!(!reason.trim().is_empty());
+
+    state.clear_console();
+    for _ in 0..3 {
+        state.rebuild_expanded();
+    }
+
+    let failures = state
+        .console_entries
+        .iter()
+        .filter(|entry| {
+            entry.level == ConsoleLevel::Error && entry.source.as_str() == "node-instance"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(failures.len(), 1);
+    assert!(failures[0].message.contains(&instance_id));
+    assert!(failures[0].message.contains(&reason));
+
+    state.nodes[0].instance = Some("node_asset://different-missing".to_string());
+    state.rebuild_expanded();
+    assert_eq!(
+        state
+            .console_entries
+            .iter()
+            .filter(|entry| {
+                entry.level == ConsoleLevel::Error && entry.source.as_str() == "node-instance"
+            })
+            .count(),
+        2,
+        "a distinct resolution failure on the same node uses a different key"
+    );
+}
