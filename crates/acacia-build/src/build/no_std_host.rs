@@ -113,8 +113,23 @@ pub(super) fn no_std_host_cargo_features(
             continue;
         }
 
+        let enabled_by = if packages
+            .requested()
+            .iter()
+            .any(|requested| requested == package)
+        {
+            String::new()
+        } else {
+            let roots = packages
+                .requested_roots_for(package)
+                .into_iter()
+                .map(|root| format!("'{root}'"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(" (enabled by {roots} in [engine.packages])")
+        };
         return Err(CliError::Other(format!(
-            "host profile '{host_profile_name}' is no-std and cannot link engine package '{package}'; no_std hosts ship nodes, settings and Rust scripts only"
+            "host profile '{host_profile_name}' is no-std and cannot link engine package '{package}'{enabled_by}; no_std hosts ship nodes, settings and Rust scripts only"
         )));
     }
 

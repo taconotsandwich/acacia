@@ -210,6 +210,18 @@ fn no_std_features_reject_std_only_packages() {
 }
 
 #[test]
+fn no_std_features_name_the_root_of_a_transitive_std_only_package() {
+    let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
+    let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld")
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "host profile 'handheld' is no-std and cannot link engine package 'acacia-rendering' (enabled by 'acacia-rendering2d' in [engine.packages]); no_std hosts ship nodes, settings and Rust scripts only"
+    );
+}
+
+#[test]
 fn no_std_features_map_script_rs_and_shape() {
     let packages = resolve_engine_packages(["acacia-script-rs"]).unwrap();
 

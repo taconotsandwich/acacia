@@ -30,6 +30,32 @@ impl ResolvedEnginePackages {
     pub fn contains(&self, id: &str) -> bool {
         self.enabled.iter().any(|enabled| enabled == id)
     }
+
+    pub fn requested_roots_for(&self, id: &str) -> Vec<&str> {
+        if package_spec(id).is_none() || !self.contains(id) {
+            return Vec::new();
+        }
+
+        self.requested
+            .iter()
+            .filter_map(|root| {
+                let mut pending = vec![root.as_str()];
+                let mut visited = HashSet::new();
+                while let Some(package) = pending.pop() {
+                    if !visited.insert(package) {
+                        continue;
+                    }
+                    if package == id {
+                        return Some(root.as_str());
+                    }
+                    let spec = package_spec(package)
+                        .expect("resolved engine package requirements come from the catalog");
+                    pending.extend(spec.requires.iter().copied());
+                }
+                None
+            })
+            .collect()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
