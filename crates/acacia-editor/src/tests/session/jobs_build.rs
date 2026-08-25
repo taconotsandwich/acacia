@@ -100,6 +100,7 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
         ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
+        descriptor_level: None,
         script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
     };
     let result = session.apply_script_build_result(Ok(outcome));
@@ -121,6 +122,9 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
     // descriptors must still warn the user (not silently show field-less
     // scripts), alongside the success info line.
     let mut session = EditorSession::new();
+    let warning = "script field descriptors (descriptor_manifest.json) were not found; run \
+                   Build Scripts."
+        .to_string();
     let outcome = project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
         behaviors: Vec::new(),
@@ -128,11 +132,8 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
             &acacia_scripting_core::field_map::FieldMapResource::new(),
         ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
-        descriptor_warning: Some(
-            "script field descriptors (descriptor_manifest.json) were not found; run \
-                 Build Scripts."
-                .to_string(),
-        ),
+        descriptor_warning: Some(warning.clone()),
+        descriptor_level: Some(crate::state::ConsoleLevel::Warn),
         script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
     };
     let result = session.apply_script_build_result(Ok(outcome));
@@ -144,6 +145,58 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
             && entry.level == crate::state::ConsoleLevel::Warn
             && entry.message.contains("descriptor_manifest.json")
     }));
+}
+
+#[test]
+fn descriptor_report_waits_for_script_build_jobs_and_reload_to_finish() {
+    let mut session = EditorSession::new();
+    let message = "descriptor_manifest.json parse error: expected value";
+    let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
+
+    session.report_script_descriptor_status(Some(crate::state::ConsoleLevel::Error), Some(message));
+    assert_eq!(descriptor_error_count(&session), 0);
+    session.start_job(job_id);
+    session.report_script_descriptor_status(Some(crate::state::ConsoleLevel::Error), Some(message));
+    assert_eq!(descriptor_error_count(&session), 0);
+
+    session.complete_job(job_id, "Scripts built.");
+    session.set_script_reload_state(ScriptReloadState::Building);
+    session.report_script_descriptor_status(Some(crate::state::ConsoleLevel::Error), Some(message));
+    assert_eq!(descriptor_error_count(&session), 0);
+    session.set_script_reload_state(ScriptReloadState::Idle);
+    session.report_script_descriptor_status(Some(crate::state::ConsoleLevel::Error), Some(message));
+    assert_eq!(descriptor_error_count(&session), 1);
+}
+
+#[test]
+fn broken_descriptor_report_is_emitted_once_across_rebuilds() {
+    let mut session = EditorSession::new();
+    let reason = "parse error: expected value at line 1 column 1";
+    let outcome = descriptor_build_outcome(crate::state::ConsoleLevel::Error, reason);
+    let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
+    session.start_job(job_id);
+    session.set_script_reload_state(ScriptReloadState::Building);
+
+    session.apply_script_build_result(Ok(outcome.clone()));
+    assert_eq!(session.jobs()[0].status, EditorJobStatus::Running);
+    assert_eq!(descriptor_error_count(&session), 0);
+    session.complete_job(job_id, "Scripts built.");
+    session.flush_pending_script_descriptor_status();
+    session.apply_script_build_result(Ok(outcome));
+
+    let messages = session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| {
+            entry.source == "scripting"
+                && entry.level == crate::state::ConsoleLevel::Error
+                && entry.message.contains("descriptor_manifest.json")
+        })
+        .map(|entry| entry.message)
+        .collect::<Vec<_>>();
+    assert_eq!(messages.len(), 1);
+    assert!(messages[0].contains(reason));
 }
 
 #[test]
@@ -257,8 +310,34 @@ fn managed_build_outcome() -> project::BuildOutcome {
         ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
+        descriptor_level: None,
         script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
     }
+}
+
+fn descriptor_build_outcome(
+    level: crate::state::ConsoleLevel,
+    reason: &str,
+) -> project::BuildOutcome {
+    let mut outcome = managed_build_outcome();
+    let message = format!(
+        "script field descriptors at /tmp/out/descriptor_manifest.json could not be loaded: \
+         {reason}; run Build Scripts."
+    );
+    outcome.descriptor_warning = Some(message.clone());
+    outcome.descriptor_level = Some(level);
+    outcome
+}
+
+fn descriptor_error_count(session: &EditorSession) -> usize {
+    session
+        .snapshot()
+        .console_entries
+        .iter()
+        .filter(|entry| {
+            entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Error
+        })
+        .count()
 }
 
 /// Write the native behaviour manifest where the editor reads it from.

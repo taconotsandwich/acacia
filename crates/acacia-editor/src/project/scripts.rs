@@ -511,8 +511,8 @@ pub(super) enum DescriptorManifestStatus {
     /// never-built project; only worth a console note when behaviours nonetheless
     /// exist.
     Absent,
-    /// The file exists but could not be read or parsed.
-    Broken(PathBuf),
+    /// The file exists but could not be read, parsed, or validated.
+    Broken(PathBuf, String),
 }
 
 pub(super) fn load_script_field_descriptors(
@@ -527,17 +527,23 @@ pub(super) fn load_script_field_descriptors(
     if !manifest_path.exists() {
         return (HashMap::new(), DescriptorManifestStatus::Absent);
     }
-    let Ok(text) = std::fs::read_to_string(&manifest_path) else {
-        return (
-            HashMap::new(),
-            DescriptorManifestStatus::Broken(manifest_path),
-        );
+    let text = match std::fs::read_to_string(&manifest_path) {
+        Ok(text) => text,
+        Err(error) => {
+            return (
+                HashMap::new(),
+                DescriptorManifestStatus::Broken(manifest_path, format!("I/O error: {error}")),
+            );
+        }
     };
-    let Ok(fields) = parse_validated_script_field_descriptors(&text) else {
-        return (
-            HashMap::new(),
-            DescriptorManifestStatus::Broken(manifest_path),
-        );
+    let fields = match parse_validated_script_field_descriptors(&text) {
+        Ok(fields) => fields,
+        Err(reason) => {
+            return (
+                HashMap::new(),
+                DescriptorManifestStatus::Broken(manifest_path, reason),
+            );
+        }
     };
     (fields, DescriptorManifestStatus::Loaded)
 }
@@ -552,9 +558,12 @@ pub(super) fn parse_script_field_descriptors(text: &str) -> HashMap<String, Vec<
 
 fn parse_validated_script_field_descriptors(
     text: &str,
-) -> Result<HashMap<String, Vec<FieldDescriptor>>, ()> {
-    let manifest = serde_json::from_str::<DescriptorManifest>(text).map_err(|_| ())?;
-    manifest.validate().map_err(|_| ())?;
+) -> Result<HashMap<String, Vec<FieldDescriptor>>, String> {
+    let manifest = serde_json::from_str::<DescriptorManifest>(text)
+        .map_err(|error| format!("parse error: {error}"))?;
+    manifest
+        .validate()
+        .map_err(|error| format!("validation error: {error}"))?;
     let mut by_full_name = HashMap::new();
     for descriptor in manifest.components {
         let Some(full_name) = descriptor
@@ -593,7 +602,9 @@ pub(super) fn report_descriptor_manifest_status(
     if let Some((level, message)) = descriptor_status_console(status, has_behaviors) {
         match level {
             ConsoleLevel::Warn => state.report_warn(message, "scripting"),
-            ConsoleLevel::Error => state.report_error(message, "scripting"),
+            ConsoleLevel::Error => {
+                state.report_error_once("descriptor-manifest-broken", message, "scripting")
+            }
             ConsoleLevel::Info => state.report_info(message, "scripting"),
         }
     }
@@ -616,12 +627,12 @@ pub(super) fn descriptor_status_console(
                     .to_string(),
             )
         }),
-        DescriptorManifestStatus::Broken(path) => Some((
+        DescriptorManifestStatus::Broken(path, reason) => Some((
             ConsoleLevel::Error,
             format!(
-                "script field descriptors at {} could not be read; scripts will show no editable \
-                 fields in the inspector. Run Build Scripts to regenerate them.",
-                path.display()
+                "script field descriptors at {} could not be loaded: {reason}; scripts will show \
+                 no editable fields in the inspector. Run Build Scripts to regenerate them.",
+                path.display(),
             ),
         )),
     }

@@ -190,7 +190,7 @@ fn load_script_field_descriptors_reports_absent_when_no_manifest() {
 #[test]
 fn load_script_field_descriptors_reports_broken_when_manifest_unparseable() {
     // An unparseable descriptor manifest must surface as Broken (not silently
-    // empty), naming the path so the user can act.
+    // empty), preserving the parse failure so the user can diagnose it.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().to_path_buf();
     let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
@@ -202,7 +202,15 @@ fn load_script_field_descriptors_reports_broken_when_manifest_unparseable() {
     .unwrap();
     let (fields, status) = load_script_field_descriptors(&project_dir);
     assert!(fields.is_empty());
-    assert!(matches!(status, DescriptorManifestStatus::Broken(_)));
+    let DescriptorManifestStatus::Broken(path, reason) = &status else {
+        panic!("expected a broken descriptor manifest");
+    };
+    assert!(!reason.is_empty());
+    assert!(reason.contains("parse error"));
+    let (level, message) = descriptor_status_console(&status, true).unwrap();
+    assert_eq!(level, ConsoleLevel::Error);
+    assert!(message.contains(&path.display().to_string()));
+    assert!(message.contains(reason));
 }
 
 #[test]
@@ -262,7 +270,7 @@ fn load_script_field_descriptors_reports_broken_for_inexact_manifest_objects() {
 
         let (fields, status) = load_script_field_descriptors(temp.path());
         assert!(fields.is_empty());
-        assert!(matches!(status, DescriptorManifestStatus::Broken(_)));
+        assert!(matches!(status, DescriptorManifestStatus::Broken(_, _)));
     }
 }
 
@@ -290,10 +298,15 @@ fn descriptor_status_console_absent_warns_with_behaviours() {
 #[test]
 fn descriptor_status_console_broken_errors_naming_path() {
     let path = PathBuf::from("/proj/scripts-native/descriptor_manifest.json");
-    let (level, message) =
-        descriptor_status_console(&DescriptorManifestStatus::Broken(path.clone()), true).unwrap();
+    let reason = "validation error: descriptor id mismatch".to_string();
+    let (level, message) = descriptor_status_console(
+        &DescriptorManifestStatus::Broken(path.clone(), reason.clone()),
+        true,
+    )
+    .unwrap();
     assert_eq!(level, ConsoleLevel::Error);
     assert!(message.contains(&path.display().to_string()));
+    assert!(message.contains(&reason));
     assert!(message.contains("Build Scripts"));
 }
 

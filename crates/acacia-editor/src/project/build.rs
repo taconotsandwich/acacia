@@ -3,7 +3,7 @@ use std::process::Command;
 
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
-use crate::state::{EditorState, ScriptBehaviorEntry};
+use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
 
 use super::{
     descriptor_status_console, load_reference_editor_metadata, load_script_behavior_manifest,
@@ -148,17 +148,34 @@ pub struct BuildOutcome {
     pub reference_metadata: crate::state::SerializedReferenceEditorMetadata,
     /// The informational console line the build reports on success.
     pub info_message: String,
-    /// A console warning to surface alongside the success line when the build
-    /// produced behaviours but no usable script-field descriptors (the descriptor
-    /// manifest is missing or broken), so the inspector will show header-only
-    /// scripts. `None` when descriptors loaded cleanly or there is nothing to flag.
+    /// The descriptor message also used by the shell's build-success toast.
     pub descriptor_warning: Option<String>,
+    pub descriptor_level: Option<ConsoleLevel>,
     /// Path to the freshly built game script assembly (`<output_dir>/<AssemblyName>.dll`),
     /// resolved from the same csproj the build just compiled. Lets a caller treat the
     /// project's own compiled scripts as a Managed-editor plugin assembly (an
     /// `EditorPlugin` subclass authored in the project can only be discovered once its
     /// assembly is on disk) without re-deriving the assembly name convention.
     pub script_assembly_path: PathBuf,
+}
+
+impl BuildOutcome {
+    pub(crate) fn report_descriptor_status(
+        state: &mut EditorState,
+        level: Option<ConsoleLevel>,
+        message: Option<&str>,
+    ) {
+        let (Some(level), Some(message)) = (level, message) else {
+            return;
+        };
+        match level {
+            ConsoleLevel::Info => state.report_info(message, "scripting"),
+            ConsoleLevel::Warn => state.report_warn(message, "scripting"),
+            ConsoleLevel::Error => {
+                state.report_error_once("descriptor-manifest-broken", message, "scripting")
+            }
+        }
+    }
 }
 
 /// Gather the [`BuildScriptsParams`] for the open project. Pure with respect to
@@ -303,14 +320,16 @@ pub fn run_build_scripts_blocking(
     // descriptor-load error, but a behaviour-without-descriptor mismatch can still
     // slip through (e.g. a partial/older output). Surface it on the success line so
     // the user knows why the freshly built scripts show no inspector fields.
-    let descriptor_warning =
-        descriptor_status_console(&descriptor_status, !behaviors.is_empty()).map(|(_, msg)| msg);
+    let descriptor_report = descriptor_status_console(&descriptor_status, !behaviors.is_empty());
+    let descriptor_level = descriptor_report.as_ref().map(|(level, _)| *level);
+    let descriptor_warning = descriptor_report.map(|(_, message)| message);
     Ok(BuildOutcome {
         info_message: format!("C# scripts built to {}.", output_dir.display()),
         output_dir,
         behaviors,
         reference_metadata,
         descriptor_warning,
+        descriptor_level,
         script_assembly_path,
     })
 }
@@ -325,10 +344,10 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     // The synchronous host route is not user-cancellable; hand it a fresh,
     // never-tripped handle so it behaves exactly as before.
     let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new())?;
+    let descriptor_level = outcome.descriptor_level;
+    let descriptor_message = outcome.descriptor_warning.clone();
     state.report_info(outcome.info_message, "scripting");
-    if let Some(warning) = outcome.descriptor_warning {
-        state.report_warn(warning, "scripting");
-    }
+    BuildOutcome::report_descriptor_status(state, descriptor_level, descriptor_message.as_deref());
     state.set_reference_editor_metadata(outcome.reference_metadata);
     state.set_script_behavior_manifest(outcome.behaviors, None);
     state.validate_and_sweep_reference_graphs()?;

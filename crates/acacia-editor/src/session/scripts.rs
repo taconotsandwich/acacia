@@ -1,7 +1,8 @@
 use super::{
-    project, EditorCommandErrorKind, EditorCommandResult, EditorProjectError, EditorRefreshHint,
-    EditorSession,
+    project, EditorCommandErrorKind, EditorCommandResult, EditorJobKind, EditorJobStatus,
+    EditorProjectError, EditorRefreshHint, EditorSession,
 };
+use crate::state::ConsoleLevel;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ScriptReloadState {
@@ -26,6 +27,7 @@ pub(super) struct ScriptDomain {
     reload_state: ScriptReloadState,
     change_policy: ScriptChangePolicy,
     reload_lock_count: u32,
+    descriptor_report: Option<(ConsoleLevel, String)>,
 }
 
 impl ScriptDomain {
@@ -64,6 +66,7 @@ impl ScriptDomain {
     pub(super) fn reset_project(&mut self) {
         self.reload_state = ScriptReloadState::Idle;
         self.reload_lock_count = 0;
+        self.descriptor_report = None;
     }
 }
 
@@ -74,6 +77,7 @@ impl EditorSession {
 
     pub fn set_script_reload_state(&mut self, state: ScriptReloadState) {
         self.scripts.set_reload_state(state);
+        self.flush_pending_script_descriptor_status();
     }
 
     pub fn script_change_policy(&self) -> ScriptChangePolicy {
@@ -138,16 +142,12 @@ impl EditorSession {
     ) -> EditorCommandResult {
         match result {
             Ok(outcome) => {
+                let descriptor_level = outcome.descriptor_level;
+                let descriptor_message = outcome.descriptor_warning.clone();
                 self.scripts.set_reload_state(ScriptReloadState::Idle);
                 self.workspace
                     .state
                     .report_info(outcome.info_message, "scripting");
-                // The build succeeded but may have produced no usable script-field
-                // descriptors; surface that as a warning so scripts that show
-                // header-only inspectors are explained rather than silent.
-                if let Some(warning) = outcome.descriptor_warning {
-                    self.workspace.state.report_warn(warning, "scripting");
-                }
                 self.workspace
                     .state
                     .set_reference_editor_metadata(outcome.reference_metadata);
@@ -180,13 +180,52 @@ impl EditorSession {
                         hints.push(EditorRefreshHint::Assets);
                     }
                 }
-                EditorCommandResult::succeeded("C# scripts built.", "scripting", hints)
+                let result =
+                    EditorCommandResult::succeeded("C# scripts built.", "scripting", hints);
+                self.report_script_descriptor_status(
+                    descriptor_level,
+                    descriptor_message.as_deref(),
+                );
+                result
             }
             Err(err) => {
                 self.scripts
                     .set_reload_state(ScriptReloadState::ReloadFailed);
                 self.report_project_error("Script build failed", "scripting", err)
             }
+        }
+    }
+
+    fn script_build_in_flight(&self) -> bool {
+        self.scripts.reload_state() == ScriptReloadState::Building
+            || self.jobs().iter().any(|job| {
+                job.kind == EditorJobKind::BuildScripts
+                    && matches!(
+                        job.status,
+                        EditorJobStatus::Queued | EditorJobStatus::Running
+                    )
+            })
+    }
+
+    pub(crate) fn report_script_descriptor_status(
+        &mut self,
+        level: Option<ConsoleLevel>,
+        message: Option<&str>,
+    ) {
+        self.scripts.descriptor_report = level.zip(message.map(str::to_string));
+        self.flush_pending_script_descriptor_status();
+    }
+
+    pub(crate) fn flush_pending_script_descriptor_status(&mut self) {
+        if self.script_build_in_flight() {
+            return;
+        }
+        if let Some((level, message)) = self.scripts.descriptor_report.take() {
+            project::BuildOutcome::report_descriptor_status(
+                &mut self.workspace.state,
+                Some(level),
+                Some(&message),
+            );
         }
     }
 
