@@ -154,7 +154,19 @@ fn process_boundary_adapters_require_complete_descendant_containment() {
         &[ScenarioCapability::CompleteDescendantContainment],
     );
     for capability in ALL_CAPABILITIES {
-        if capability != ScenarioCapability::CompleteDescendantContainment {
+        if matches!(
+            capability,
+            ScenarioCapability::CompleteDescendantContainment
+                | ScenarioCapability::NativeFfi
+                | ScenarioCapability::BareToolchain
+        ) {
+            assert_valid_binding(
+                AcceptanceEnvironment::Headless,
+                None,
+                &[ScenarioAdapter::CliProcess],
+                &[capability],
+            );
+        } else {
             assert_closed_binding_error(
                 AcceptanceEnvironment::Headless,
                 None,

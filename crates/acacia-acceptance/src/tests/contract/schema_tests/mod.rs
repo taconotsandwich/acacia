@@ -276,10 +276,10 @@ fn all_primary_environments_and_capabilities_parse_exactly() {
         ),
         (
             "cli-process",
-            &["bare-toolchain", "complete-descendant-containment"][..],
+            &["complete-descendant-containment", "bare-toolchain"][..],
             BTreeSet::from([
-                ScenarioCapability::BareToolchain,
                 ScenarioCapability::CompleteDescendantContainment,
+                ScenarioCapability::BareToolchain,
             ]),
             None,
         ),

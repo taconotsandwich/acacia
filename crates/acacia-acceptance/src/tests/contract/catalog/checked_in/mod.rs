@@ -13,7 +13,7 @@ fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
                 .contracts()
                 .len())
             .sum::<usize>(),
-        220
+        232
     );
     assert_eq!(
         entries
@@ -66,6 +66,7 @@ fn assert_checked_in_fixture_authority() {
         .collect::<BTreeSet<_>>();
     let expected = [
         "build-android-staging-001|local|c11_platform_build|project",
+        "build-host-invalid-request-001|local|c11_platform_build|project",
         "build-invalid-request-001|local|c11_platform_build|project",
         "build-web-export-001|local|c11_platform_build|project",
         "editor-authoring-action-001|local|editor_authoring|project",
@@ -109,7 +110,7 @@ fn assert_checked_in_fixture_authority() {
     .collect::<BTreeSet<_>>();
 
     assert_eq!(actual, expected);
-    assert_eq!(actual.len(), 38);
+    assert_eq!(actual.len(), 39);
     assert_eq!(
         checked_in_scenario_catalog()
             .entries()
@@ -118,7 +119,7 @@ fn assert_checked_in_fixture_authority() {
                 matches!(entry.input_authority(), ScenarioInputAuthority::Constructed)
             })
             .count(),
-        16
+        18
     );
 }
 
