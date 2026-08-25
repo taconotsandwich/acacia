@@ -112,6 +112,19 @@ impl Importer for ShrinkingOutputImporter {
                 output_path: child_path,
                 dependencies: vec![request.asset_id()],
             });
+        } else if mode == "with-siblings" {
+            for fragment in ["a", "b"] {
+                let child_id = request.subasset_id(fragment)?;
+                let child_path = request.output_path(child_id);
+                fs::write(&child_path, fragment.as_bytes())?;
+                outputs.push(acacia_asset::ImportOutput {
+                    asset_id: child_id,
+                    subasset: Some(fragment.to_string()),
+                    type_name: "acacia.image.texture".to_string(),
+                    output_path: child_path,
+                    dependencies: vec![request.asset_id()],
+                });
+            }
         } else if mode == "invalid" {
             let fragment = "broken/0.acaciadata";
             let broken_id = request.subasset_id(fragment)?;

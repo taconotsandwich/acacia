@@ -2,6 +2,7 @@ include!("helpers.rs");
 include!("fixtures.rs");
 include!("dependency_fixtures.rs");
 include!("importing.rs");
+include!("registry_reconciliation.rs");
 include!("evaluation.rs");
 include!("actions.rs");
 include!("state.rs");

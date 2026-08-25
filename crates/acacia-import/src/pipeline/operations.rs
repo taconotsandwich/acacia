@@ -10,7 +10,7 @@ use super::failure::{
 };
 use super::planning::PlannedImport;
 use super::publication::artifact_change;
-use super::resolution::PendingImportExecution;
+use super::resolution::{prune_stale_subassets, PendingImportExecution};
 use super::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter,
     ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
@@ -354,6 +354,7 @@ impl ImportPipeline {
                     let record = previous_record
                         .as_ref()
                         .expect("skip requires an existing import record");
+                    prune_stale_subassets(&mut self.registry, record);
                     let write = self
                         .write
                         .as_ref()

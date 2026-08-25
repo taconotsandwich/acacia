@@ -542,6 +542,23 @@ pub(super) fn apply_record_to_registry(
     asset_id: AssetId,
     record: &ImportRecord,
 ) -> Result<(), AssetRegistryError> {
+    for output in &record.outputs {
+        match &output.subasset {
+            None => registry.set_output_type(asset_id, output.type_name.clone())?,
+            Some(fragment) => {
+                registry.register_generated_subasset(
+                    asset_id,
+                    fragment,
+                    output.type_name.clone(),
+                )?;
+            }
+        }
+    }
+    prune_stale_subassets(registry, record);
+    Ok(())
+}
+
+pub(super) fn prune_stale_subassets(registry: &mut AssetRegistry, record: &ImportRecord) {
     let source_subasset_prefix = format!("{}#", record.action.primary().source_key().as_str());
     let prior_subasset_ids = registry
         .all_entries()
@@ -560,20 +577,7 @@ pub(super) fn apply_record_to_registry(
         .map(|output| output.asset_id)
         .collect::<HashSet<_>>();
 
-    for output in &record.outputs {
-        match &output.subasset {
-            None => registry.set_output_type(asset_id, output.type_name.clone())?,
-            Some(fragment) => {
-                registry.register_generated_subasset(
-                    asset_id,
-                    fragment,
-                    output.type_name.clone(),
-                )?;
-            }
-        }
-    }
     for stale_id in prior_subasset_ids.difference(&emitted_ids) {
         let _ = registry.remove(*stale_id);
     }
-    Ok(())
 }
