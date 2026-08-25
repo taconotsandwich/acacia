@@ -51,6 +51,45 @@ fn every_descriptor_has_an_owning_package() {
 }
 
 #[test]
+fn default_authored_tables_only_use_declared_fields() {
+    let registry = authoring_components().registry;
+    let mut checked = Vec::new();
+    let mut failures = Vec::new();
+    for descriptor in registry.descriptors() {
+        let Some(default_fn) = descriptor.default_fn.as_ref() else {
+            continue;
+        };
+        let authored = match default_fn() {
+            Ok(authored) => authored,
+            Err(error) => {
+                failures.push(format!("'{}' default failed: {error}", descriptor.name));
+                continue;
+            }
+        };
+        checked.push(descriptor.name);
+        if let Err(error) =
+            acacia_node::file::encode_component_payload(&descriptor.component_descriptor, authored)
+        {
+            failures.push(format!(
+                "'{}' default violates its descriptor: {error}",
+                descriptor.name
+            ));
+        }
+    }
+
+    assert!(
+        checked.contains(&"MorphWeights"),
+        "the registry guard must cover MorphWeights"
+    );
+    failures.sort();
+    assert!(
+        failures.is_empty(),
+        "default authored tables violated their descriptors:\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
 fn every_owner_is_a_catalog_engine_package() {
     let authoring = authoring_components();
     let catalog = acacia_engine_packages::catalog();

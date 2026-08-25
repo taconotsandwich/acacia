@@ -3,7 +3,7 @@
 //! All eight animation node components register through
 //! `#[derive(NodeComponent)]`. Field-group adapters keep their authored shapes
 //! intact where those shapes differ from runtime storage: graph instances,
-//! finite scalar inputs, length-authored buffers and name-keyed morph weights.
+//! finite scalar inputs, length-authored buffers and named morph-weight entries.
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
@@ -164,16 +164,38 @@ pub(crate) struct MorphWeightsTable;
 impl DescriptorFieldGroup for MorphWeightsTable {
     type Value = Vec<(String, f32)>;
 
-    fn group_fields(_field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        Vec::new()
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        desc::field_descriptor!(
+                            "Name".to_string(),
+                            "Name".to_string(),
+                            desc::FieldType::String,
+                        ),
+                        desc::field_descriptor!(
+                            "Weight".to_string(),
+                            "Weight".to_string(),
+                            desc::FieldType::F32,
+                        ),
+                    ],
+                }),
+            },
+        )]
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        let mut weights = Table::new();
+        let mut weights = Vec::with_capacity(value.len());
         for (name, weight) in value {
-            weights.insert(name.clone(), Value::Float(*weight as f64));
+            let mut entry = Table::new();
+            entry.insert("Name".to_string(), Value::String(name.clone()));
+            entry.insert("Weight".to_string(), Value::Float(*weight as f64));
+            weights.push(Value::Table(entry));
         }
-        table.insert(field.to_string(), Value::Table(weights));
+        table.insert(field.to_string(), Value::Array(weights));
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
@@ -181,17 +203,25 @@ impl DescriptorFieldGroup for MorphWeightsTable {
             return Ok(Vec::new());
         };
         let entries = value
-            .as_table()
-            .ok_or_else(|| field_error(component, field, "must be a table"))?;
-        let mut weights = Vec::new();
-        for (name, value) in entries {
-            let Some(weight) = value.as_float() else {
-                return Err(NodeError::ComponentDeserialize {
-                    component: component.to_string(),
-                    message: format!("morph weight '{name}' must be a float"),
-                });
-            };
-            weights.push((name.clone(), weight as f32));
+            .as_array()
+            .ok_or_else(|| field_error(component, field, "must be an array"))?;
+        let mut weights = Vec::with_capacity(entries.len());
+        for (index, value) in entries.iter().enumerate() {
+            let entry_path = format!("{field}[{index}]");
+            let entry = value
+                .as_table()
+                .ok_or_else(|| field_error(component, &entry_path, "must be a table"))?;
+            let name_path = format!("{entry_path}.Name");
+            let name = entry
+                .get("Name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| field_error(component, &name_path, "must be a string"))?;
+            let weight_path = format!("{entry_path}.Weight");
+            let weight = entry
+                .get("Weight")
+                .and_then(Value::as_float)
+                .ok_or_else(|| field_error(component, &weight_path, "must be a float"))?;
+            weights.push((name.to_string(), weight as f32));
         }
         Ok(weights)
     }

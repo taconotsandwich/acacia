@@ -29,6 +29,48 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
             "Mesh",
             desc::FieldType::AssetRef { asset_type: None },
         ),
+        hidden_runtime_field(
+            "particles",
+            "Particles",
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        field("position", "Position", desc::FieldType::Vec3),
+                        field("prev_position", "Previous Position", desc::FieldType::Vec3),
+                        field("velocity", "Velocity", desc::FieldType::Vec3),
+                        field("inv_mass", "Inverse Mass", desc::FieldType::F32),
+                    ],
+                }),
+            },
+        ),
+        hidden_runtime_field(
+            "stretch_constraints",
+            "Stretch Constraints",
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        field("p1", "Particle 1", desc::FieldType::U64),
+                        field("p2", "Particle 2", desc::FieldType::U64),
+                        field("rest_length", "Rest Length", desc::FieldType::F32),
+                    ],
+                }),
+            },
+        ),
+        hidden_runtime_field(
+            "bend_constraints",
+            "Bend Constraints",
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        field("p1", "Particle 1", desc::FieldType::U64),
+                        field("p2", "Particle 2", desc::FieldType::U64),
+                        field("p3", "Particle 3", desc::FieldType::U64),
+                        field("p4", "Particle 4", desc::FieldType::U64),
+                        field("rest_angle", "Rest Angle", desc::FieldType::F32),
+                    ],
+                }),
+            },
+        ),
         field(
             "coefficients",
             "Coefficients",
@@ -81,6 +123,16 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn hidden_runtime_field(
+    name: &'static str,
+    display_name: &'static str,
+    ty: desc::FieldType,
+) -> desc::FieldDescriptor {
+    let mut field = field(name, display_name, ty);
+    field.visibility = desc::FieldVisibility::hidden_runtime();
+    field
 }
 
 #[cfg(test)]

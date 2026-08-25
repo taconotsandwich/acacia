@@ -23,7 +23,7 @@ fn authored_cloth_table() -> acacia_binary::Table {
             .component_descriptor
             .fields
             .iter()
-            .any(|field| field.name == name.as_str())
+            .any(|field| field.name == name.as_str() && field.visibility.serializable)
     });
     table
 }

@@ -12,7 +12,7 @@ const ANIMATOR_KEYS: [&str; 4] = ["Graph", "Speed", "Enabled", "LodLevel"];
 const POSE_OUTPUT_KEYS: [&str; 1] = ["BoneCount"];
 const SKINNING_DATA_KEYS: [&str; 1] = ["BoneCount"];
 const MORPH_WEIGHTS_KEYS: [&str; 1] = ["Weights"];
-const MORPH_ENTRY_KEYS: [&str; 2] = ["Blink", "Smile"];
+const MORPH_ENTRY_KEYS: [&str; 2] = ["Name", "Weight"];
 
 fn migrated_registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
@@ -126,8 +126,28 @@ fn default_animator_value() -> Value {
 
 fn default_morph_weights_value() -> Value {
     let mut table = Table::new();
-    table.insert("Weights".to_string(), Value::Table(Table::new()));
+    table.insert("Weights".to_string(), Value::Array(Vec::new()));
     Value::Table(table)
+}
+
+fn morph_entry(name: &str, weight: f64) -> Value {
+    let mut entry = Table::new();
+    entry.insert("Name".to_string(), Value::String(name.to_string()));
+    entry.insert("Weight".to_string(), Value::Float(weight));
+    Value::Table(entry)
+}
+
+fn assert_morph_weights_error(weights: Value, expected_message: &str) {
+    let mut table = Table::new();
+    table.insert("Weights".to_string(), weights);
+    let error = MorphWeights::decode_component(&Value::Table(table)).unwrap_err();
+    match error {
+        NodeError::ComponentDeserialize { component, message } => {
+            assert_eq!(component, "MorphWeights");
+            assert_eq!(message, expected_message);
+        }
+        error => panic!("expected ComponentDeserialize, got {error}"),
+    }
 }
 
 #[test]
@@ -214,31 +234,60 @@ fn skinning_data_round_trips_the_complete_on_disk_table() {
 }
 
 #[test]
-fn morph_weights_round_trip_the_complete_on_disk_table() {
+fn morph_weights_declares_array_of_name_weight_tables() {
+    let descriptor = MorphWeights::component_descriptor();
+    assert_eq!(descriptor.fields.len(), 1);
+    let weights = &descriptor.fields[0];
+    assert_eq!(weights.name, "Weights");
+    let desc::FieldType::Array { element } = &weights.ty else {
+        panic!("MorphWeights.Weights must be an array");
+    };
+    let desc::FieldType::Table { fields } = element.as_ref() else {
+        panic!("MorphWeights.Weights elements must be tables");
+    };
+    assert_eq!(fields.len(), 2);
+    assert_eq!(fields[0].name, "Name");
+    assert_eq!(fields[0].ty, desc::FieldType::String);
+    assert_eq!(fields[1].name, "Weight");
+    assert_eq!(fields[1].ty, desc::FieldType::F32);
+}
+
+#[test]
+fn morph_weights_round_trip_empty_and_populated_arrays() {
     let mut world = World::new();
     world.register_component::<MorphWeights>("MorphWeights");
     let registry = migrated_registry();
     let descriptor = registry.get_by_name("MorphWeights").unwrap();
-    let mut weights = Table::new();
-    weights.insert("Blink".to_string(), Value::Float(0.25));
-    weights.insert("Smile".to_string(), Value::Float(0.75));
-    assert_exact_keys(&weights, &MORPH_ENTRY_KEYS);
-    let mut authored = Table::new();
-    authored.insert("Weights".to_string(), Value::Table(weights));
-    assert_exact_keys(&authored, &MORPH_WEIGHTS_KEYS);
+    let cases = [
+        (Vec::new(), Vec::new()),
+        (
+            vec![morph_entry("Blink", 0.25), morph_entry("Smile", 0.75)],
+            vec![("Blink".to_string(), 0.25), ("Smile".to_string(), 0.75)],
+        ),
+    ];
 
-    let entity = world.spawn();
-    (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(authored.clone())).unwrap();
+    for (entries, expected_weights) in cases {
+        for entry in &entries {
+            assert_exact_keys(entry.as_table().unwrap(), &MORPH_ENTRY_KEYS);
+        }
+        let mut authored = Table::new();
+        authored.insert("Weights".to_string(), Value::Array(entries));
+        assert_exact_keys(&authored, &MORPH_WEIGHTS_KEYS);
 
-    assert_eq!(
-        world.get_component::<MorphWeights>(entity).unwrap().weights,
-        vec![("Blink".to_string(), 0.25), ("Smile".to_string(), 0.75)]
-    );
+        let entity = world.spawn();
+        (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(authored.clone())).unwrap();
+        assert_eq!(
+            world.get_component::<MorphWeights>(entity).unwrap().weights,
+            expected_weights
+        );
 
-    let encoded = encoded_table(descriptor, &world, entity);
-    assert_exact_keys(&encoded, &MORPH_WEIGHTS_KEYS);
-    assert_exact_keys(encoded["Weights"].as_table().unwrap(), &MORPH_ENTRY_KEYS);
-    assert_eq!(encoded, authored);
+        let encoded = encoded_table(descriptor, &world, entity);
+        assert_exact_keys(&encoded, &MORPH_WEIGHTS_KEYS);
+        for entry in encoded["Weights"].as_array().unwrap() {
+            assert_exact_keys(entry.as_table().unwrap(), &MORPH_ENTRY_KEYS);
+        }
+        assert_eq!(encoded, authored);
+    }
 }
 
 #[test]
@@ -359,29 +408,43 @@ fn animator3d_keeps_numeric_and_range_input_edges() {
 }
 
 #[test]
-fn morph_weights_keep_strict_nested_table_inputs() {
-    let mut world = World::new();
-    world.register_component::<MorphWeights>("MorphWeights");
-    let registry = migrated_registry();
-    let descriptor = registry.get_by_name("MorphWeights").unwrap();
+fn morph_weights_reject_malformed_arrays() {
+    assert_morph_weights_error(
+        Value::Table(Table::new()),
+        "field 'Weights' must be an array",
+    );
+    assert_morph_weights_error(
+        Value::Array(vec![Value::Float(1.0)]),
+        "field 'Weights[0]' must be a table",
+    );
 
-    let integer_entity = world.spawn();
-    let mut weights = Table::new();
-    weights.insert("Smile".to_string(), Value::Integer(1));
-    let mut table = Table::new();
-    table.insert("Weights".to_string(), Value::Table(weights));
-    let result = (descriptor.deserialize_fn)(&mut world, integer_entity, &Value::Table(table));
-    assert!(result.is_err());
-    assert!(world
-        .get_component::<MorphWeights>(integer_entity)
-        .is_none());
+    let mut missing_name = Table::new();
+    missing_name.insert("Weight".to_string(), Value::Float(1.0));
+    assert_morph_weights_error(
+        Value::Array(vec![Value::Table(missing_name)]),
+        "field 'Weights[0].Name' must be a string",
+    );
 
-    let non_table_entity = world.spawn();
-    let mut table = Table::new();
-    table.insert("Weights".to_string(), Value::Float(1.0));
-    let result = (descriptor.deserialize_fn)(&mut world, non_table_entity, &Value::Table(table));
-    assert!(result.is_err());
-    assert!(world
-        .get_component::<MorphWeights>(non_table_entity)
-        .is_none());
+    let mut non_string_name = Table::new();
+    non_string_name.insert("Name".to_string(), Value::Integer(1));
+    non_string_name.insert("Weight".to_string(), Value::Float(1.0));
+    assert_morph_weights_error(
+        Value::Array(vec![Value::Table(non_string_name)]),
+        "field 'Weights[0].Name' must be a string",
+    );
+
+    let mut missing_weight = Table::new();
+    missing_weight.insert("Name".to_string(), Value::String("Smile".to_string()));
+    assert_morph_weights_error(
+        Value::Array(vec![Value::Table(missing_weight)]),
+        "field 'Weights[0].Weight' must be a float",
+    );
+
+    let mut non_float_weight = Table::new();
+    non_float_weight.insert("Name".to_string(), Value::String("Smile".to_string()));
+    non_float_weight.insert("Weight".to_string(), Value::Integer(1));
+    assert_morph_weights_error(
+        Value::Array(vec![Value::Table(non_float_weight)]),
+        "field 'Weights[0].Weight' must be a float",
+    );
 }
