@@ -72,19 +72,10 @@ impl BuildHostKind {
 }
 
 /// The `[build.host]` profile collection and optional default selection.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BuildHostSection {
     pub default: Option<String>,
     pub profiles: BTreeMap<String, BuildHostProfile>,
-}
-
-impl Default for BuildHostSection {
-    fn default() -> Self {
-        Self {
-            default: None,
-            profiles: BTreeMap::new(),
-        }
-    }
 }
 
 impl<'de> Deserialize<'de> for BuildHostSection {
