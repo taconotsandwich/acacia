@@ -21,6 +21,20 @@ pub(crate) fn project_import_service_for_project(
     )?)
 }
 
+/// What opening a project had to do about the editor's own import target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EditorTargetHeal {
+    /// The store already held the editor's manifest, so the open read it as is.
+    AlreadyImported,
+    /// The store held no manifest for any target. Importing one is the first
+    /// import this project has ever had, not a gap worth remarking on.
+    FirstImport { imported: usize },
+    /// The store held manifests, but none for the editor. This is the case
+    /// worth telling the user about: without the heal every imported asset
+    /// would have resolved to nothing.
+    ImportedForOtherTargetsOnly { imported: usize },
+}
+
 /// Import the editor's own target once, when the store has no manifest for it.
 ///
 /// A project imported by `acacia import` carries a manifest for the shipping
@@ -30,23 +44,26 @@ pub(crate) fn project_import_service_for_project(
 /// Producing the missing manifest on open is what makes a CLI-imported project
 /// openable at all. A project that already has the manifest pays one store
 /// read.
-///
-/// Returns how many assets the pass actually imported, which is zero both when
-/// the manifest was already there and when the project has nothing to import.
 pub(crate) fn import_editor_target_if_absent(
     service: &ProjectImportService,
     project_dir: &Path,
-) -> Result<usize, EditorProjectError> {
+) -> Result<EditorTargetHeal, EditorProjectError> {
     let store = ProjectImportStore::open(project_dir)?;
     if store.manifest(service.target()).is_some() {
-        return Ok(0);
+        return Ok(EditorTargetHeal::AlreadyImported);
     }
+    let had_other_targets = store.has_manifests();
     drop(store);
     let outcomes = service.import_all()?;
-    Ok(outcomes
+    let imported = outcomes
         .iter()
         .filter(|outcome| !outcome.is_skipped())
-        .count())
+        .count();
+    Ok(if had_other_targets {
+        EditorTargetHeal::ImportedForOtherTargetsOnly { imported }
+    } else {
+        EditorTargetHeal::FirstImport { imported }
+    })
 }
 
 pub(crate) fn project_import_service_for_project_target(

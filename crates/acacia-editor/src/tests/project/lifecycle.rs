@@ -681,3 +681,58 @@ fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
         "the self-heal must say once that it ran"
     );
 }
+
+#[test]
+fn opening_a_never_imported_project_heals_it_without_reporting_a_missing_target() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("fresh-project");
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    std::fs::write(project_dir.join("assets/note.txt"), b"note").unwrap();
+
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, &project_dir).unwrap();
+
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    assert!(
+        store
+            .manifest(&acacia_asset::ImportTarget::default())
+            .is_some(),
+        "a first open still has to import the target the editor reads from"
+    );
+    // A project nobody has imported yet was not "imported for another target",
+    // and saying so on every new project is noise the user cannot act on.
+    assert!(
+        !state
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("only been imported for another target")),
+        "a first import must not be reported as a target mismatch"
+    );
+}
+
+#[test]
+fn creating_a_project_does_not_report_the_editor_target_heal() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().canonicalize().unwrap().join("fresh-created");
+
+    let mut state = EditorState::default();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
+
+    // A scaffolded project inherits the sample's import store, so the heal
+    // always fires here. Saying so on every project the user creates would be
+    // noise about a template they never chose a target for.
+    assert!(
+        !state
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("only been imported for another target")),
+        "creating a project must not report the heal it always performs"
+    );
+}

@@ -136,7 +136,7 @@ pub(super) use asset_lifecycle::{
     prepare_asset_registry_refresh_with_write, project_import_service_for_project,
     refresh_data_asset_type_names, register_project_source_asset, stale_source_paths_from_assets,
     validate_asset_registry_for_project, AssetLifecycleScan, AssetRegistryRefreshFailure,
-    PreparedAssetRegistryRefresh,
+    EditorTargetHeal, PreparedAssetRegistryRefresh,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{

@@ -117,6 +117,15 @@ impl ProjectImportStore {
         self.manifests.get(&target.cache_key())
     }
 
+    /// Whether this generation holds a manifest for any target at all.
+    ///
+    /// Distinguishes a project that has never been imported from one imported
+    /// for targets other than the one being asked about, which read the same
+    /// through `manifest` alone.
+    pub fn has_manifests(&self) -> bool {
+        !self.manifests.is_empty()
+    }
+
     pub fn object_path(&self, object_sha256: &Sha256Digest) -> PathBuf {
         layout::object_path(&self.root, object_sha256)
     }

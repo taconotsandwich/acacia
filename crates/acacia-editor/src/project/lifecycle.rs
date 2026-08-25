@@ -13,6 +13,7 @@ use super::{
     project_import_service_for_project, recover_interrupted_package_refresh,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
     script_manifest_console_level, writable_project_relative_file, EditorProjectError,
+    EditorTargetHeal,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -21,9 +22,29 @@ pub struct LoadedProjectInfo {
     pub project_dir: PathBuf,
 }
 
+/// Whether an open should say that it had to import the editor's own target.
+///
+/// A scaffolded project inherits the sample's import store, which carries
+/// manifests for a shipping target and none for the editor, so the heal fires
+/// on every project ever created; reporting it there is noise nobody can act
+/// on. On an open the user asked for it is the opposite -- it explains assets
+/// that would otherwise have silently resolved to nothing.
+enum HealDiagnostics {
+    Report,
+    Silent,
+}
+
 pub fn open_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
+) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
+    open_project(state, path, HealDiagnostics::Report)
+}
+
+fn open_project(
+    state: &mut EditorState,
+    path: impl AsRef<Path>,
+    heal_diagnostics: HealDiagnostics,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
     let project_dir = normalize_project_dir(path.as_ref())?;
     recover_interrupted_package_refresh(&project_dir)
@@ -52,20 +73,26 @@ pub fn open_project_into_state(
         project_dir.display().to_string(),
         viewport_status,
     );
-    // One line, after `set_project` so it survives the reset. A failure here
-    // leaves the project openable but its imported assets unresolvable, which
-    // the expansion failures will say in their own words; do not block the
-    // open on it.
+    // One line, after `set_project` so it survives the reset, and only for the
+    // case the user could not otherwise explain: a project that had been
+    // imported for some other target. A first import is what an unimported
+    // project gets, and says nothing. A failure here leaves the project
+    // openable but its imported assets unresolvable, which the expansion
+    // failures will say in their own words; do not block the open on it.
     match healed_editor_target {
-        Ok(0) => {}
-        Ok(count) => state.report_info(
-            format!(
-                "Imported {count} asset{} for the editor; this project had only been imported \
-                 for another target.",
-                if count == 1 { "" } else { "s" }
-            ),
-            "assets",
-        ),
+        Ok(EditorTargetHeal::AlreadyImported) | Ok(EditorTargetHeal::FirstImport { .. }) => {}
+        Ok(EditorTargetHeal::ImportedForOtherTargetsOnly { imported }) => {
+            if matches!(heal_diagnostics, HealDiagnostics::Report) {
+                state.report_info(
+                    format!(
+                        "Imported {imported} asset{} for the editor; this project had only been \
+                         imported for another target.",
+                        if imported == 1 { "" } else { "s" }
+                    ),
+                    "assets",
+                );
+            }
+        }
         Err(err) => state.report_warn(
             format!("Could not import this project for the editor target: {err}"),
             "assets",
@@ -189,7 +216,7 @@ pub fn create_project_into_state(
             ..Default::default()
         },
     )?;
-    open_project_into_state(state, project_dir)
+    open_project(state, project_dir, HealDiagnostics::Silent)
 }
 
 fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {
