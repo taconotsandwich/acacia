@@ -7,6 +7,7 @@ use acacia_editor_play::{
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
+use acacia_paths::AcaciaPaths;
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use acacia_scripting_ffi::ffi::{
     application::install_editor_play_native_payload_paths, debug::set_current_frame,
@@ -15,8 +16,8 @@ use acacia_scripting_ffi::ffi::{
 #[cfg(feature = "editor-package-acacia-rendering")]
 use super::viewport;
 use super::{
-    input, logs, navmesh, offscreen_render, script_command, script_reload, ui_bridge, world_node,
-    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
+    input, logs, navmesh, offscreen_render, project_config, script_command, script_reload,
+    ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -114,10 +115,26 @@ impl PlayModeBackend for RuntimePlayBackend {
             if let Some(field_map) = field_map {
                 app.world.insert_resource(field_map);
             }
+            let discovered_user_paths;
+            let user_paths = match self.user_paths.as_ref() {
+                Some(paths) => paths,
+                None => {
+                    discovered_user_paths = AcaciaPaths::discover().map_err(|error| {
+                        PlayError::backend(format!(
+                            "failed to resolve editor-play native payload paths: {error}"
+                        ))
+                    })?;
+                    &discovered_user_paths
+                }
+            };
+            // Stage first, then publish where it landed: the managed side reads
+            // these paths the moment scripts start, and a path pointing at a
+            // directory that has not been written yet is worse than no path.
+            project_config::stage_native_payload(project_root, user_paths)?;
             install_editor_play_native_payload_paths(
                 &mut app.world,
                 project_root,
-                self.user_paths.as_ref(),
+                Some(user_paths),
             )
             .map_err(|error| {
                 PlayError::backend(format!(

@@ -9,10 +9,12 @@ use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
+use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 use acacia_project::manifest::{load_persistence_settings, ManifestError, ProjectManifest};
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::native_plugins::ResolvedNativePlugin;
+use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
 /// Load a project manifest for editor play, treating missing manifests as empty
 /// package declarations for tests and scratch projects.
@@ -27,6 +29,35 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
         }
     };
     Ok(manifest)
+}
+
+/// Mirror the project's `[bundle]` declarations into the editor-play native
+/// payload directory before the play world boots.
+///
+/// A packaged player finds its declared dylibs and resources inside its own app
+/// bundle. Under editor play the process is the editor, which has no such
+/// bundle, so the same files are staged into the play session's user-data
+/// directory and `Application.NativeLibraryDirectory` points there instead.
+/// Without this a script that loads a native library works in the shipped game
+/// and fails on Play.
+pub(super) fn stage_native_payload(
+    project_root: &Path,
+    user_paths: &AcaciaPaths,
+) -> Result<(), PlayError> {
+    let manifest = load_manifest(project_root, "the play-mode native payload")?;
+    let payload_dir = editor_play_native_payload_dir(user_paths, project_root);
+    stage_editor_play_native_payload(
+        project_root,
+        &manifest.bundle,
+        host_platform_token(),
+        &payload_dir,
+    )
+    .map_err(|error| {
+        PlayError::backend(format!(
+            "failed to stage the play-mode native payload into {}: {error}",
+            payload_dir.display()
+        ))
+    })
 }
 
 /// Apply runtime packages declared by the source project manifest before

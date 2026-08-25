@@ -17,9 +17,7 @@ struct ApplicationNativePayloadPaths {
 
 impl ApplicationNativePayloadPaths {
     fn editor_play(user_paths: &AcaciaPaths, project_root: &Path) -> Self {
-        let payload_directory = user_paths
-            .editor_play_user_data_dir(project_root)
-            .join(EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY);
+        let payload_directory = editor_play_native_payload_dir(user_paths, project_root);
         Self {
             library_directory: payload_directory.clone(),
             resource_directory: payload_directory,
@@ -28,6 +26,18 @@ impl ApplicationNativePayloadPaths {
 }
 
 impl Resource for ApplicationNativePayloadPaths {}
+
+/// The directory an editor-play session stages a project's declared native
+/// libraries and resources into.
+///
+/// Whoever writes that payload and the managed `Application.NativeLibraryDirectory`
+/// that reads it have to name the same directory, so both go through here
+/// rather than each rebuilding the path from its own parts.
+pub fn editor_play_native_payload_dir(user_paths: &AcaciaPaths, project_root: &Path) -> PathBuf {
+    user_paths
+        .editor_play_user_data_dir(project_root)
+        .join(EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY)
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum PackagedDesktopLayout {
