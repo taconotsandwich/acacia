@@ -1,9 +1,11 @@
-//! Planar YUV to packed RGBA8 on the CPU.
+//! The YUV matrices, and the CPU conversion that still uses them directly.
 //!
-//! Two callers, for two different reasons. The editor's poster and thumbnail
-//! paths want pixels on the CPU and permanently will. The playback path uses
-//! this only until the planar upload and its shader land, after which it hands
-//! the planes to the GPU untouched and this conversion happens per fragment.
+//! One set of coefficients, two consumers. The editor's poster and thumbnail
+//! paths want pixels on the CPU and permanently will, so they convert here.
+//! Playback hands its planes to the GPU untouched and converts per fragment,
+//! so it takes the same coefficients as a matrix and does the arithmetic in a
+//! shader. Both read [`coefficients`], which is the point: the two paths
+//! cannot drift apart into two different pictures of the same frame.
 //!
 //! The transfer function is deliberately left alone: these coefficients undo
 //! the YUV matrix and nothing else, so the RGB that comes out is encoded with
@@ -89,6 +91,42 @@ const fn coefficients(matrix: ColorMatrix, range: ColorRange) -> &'static Coeffi
         (ColorMatrix::Bt709, ColorRange::Limited) => &BT709_LIMITED,
         (ColorMatrix::Bt709, ColorRange::Full) => &BT709_FULL,
     }
+}
+
+/// The same coefficients as a column-major `mat4x4<f32>`, taking normalized
+/// `(Y, Cb, Cr, 1)` to non-linear R'G'B'.
+///
+/// The CPU path above works in 0-255 units because that is what the planes
+/// hold; a shader samples `R8Unorm` and gets 0-1, so the scaling and the
+/// chroma recentring fold into the matrix instead of being separate steps.
+/// Per component that is
+/// `R = y_scale * y + r_v * cr - (y_scale * y_offset + r_v * 128) / 255`,
+/// which is the constant term in the fourth column.
+///
+/// Column-major, because that is how WGSL reads a `mat4x4<f32>` out of a
+/// uniform and how `wgpu::ExternalTextureDescriptor` publishes the same
+/// matrix -- adopting that type later should not have to transpose anything.
+pub(super) fn yuv_conversion_matrix(matrix: ColorMatrix, range: ColorRange) -> [f32; 16] {
+    let c = coefficients(matrix, range);
+    let bias = |chroma: f32| -(c.y_scale * c.y_offset + chroma * 128.0) / 255.0;
+    [
+        c.y_scale,
+        c.y_scale,
+        c.y_scale,
+        0.0,
+        0.0,
+        c.g_u,
+        c.b_u,
+        0.0,
+        c.r_v,
+        c.g_v,
+        0.0,
+        0.0,
+        bias(c.r_v),
+        bias(c.g_u + c.g_v),
+        bias(c.b_u),
+        1.0,
+    ]
 }
 
 pub(super) fn yuv420_to_rgba8(

@@ -110,12 +110,28 @@ pub struct VideoFrame {
 impl VideoFrame {
     /// Convert to tightly packed RGBA8, `width * height * 4` bytes.
     ///
-    /// The editor's poster and thumbnail paths want pixels on the CPU and
-    /// always will. The playback path uses this only until the planar upload
-    /// and its shader land, after which it uploads the planes untouched.
+    /// For the paths that want pixels on the CPU and always will: the editor's
+    /// poster frames and thumbnails. **Playback does not call this** -- it
+    /// uploads the planes untouched and converts per fragment with
+    /// [`Self::yuv_conversion_matrix`], which is why a full-frame colour
+    /// conversion no longer runs once per frame per surface.
     pub fn to_rgba8(&self) -> Result<Vec<u8>, PlaneError> {
         let FramePayload::Yuv420Planar(planes) = &self.payload;
         convert::yuv420_to_rgba8(planes, self.width, self.height, self.matrix, self.range)
+    }
+
+    /// This frame's YUV-to-R'G'B' matrix, column-major, for a shader uniform.
+    ///
+    /// Takes normalized `(Y, Cb, Cr, 1)` -- what sampling three `R8Unorm`
+    /// planes yields -- to non-linear R'G'B'. The result is *encoded* colour:
+    /// applying the transfer function is the presenter's job, and stating so
+    /// out loud is the point, since the old path silently assumed sRGB.
+    ///
+    /// Handing out a matrix rather than a `ColorMatrix` and a `ColorRange` is
+    /// what lets the presentation crate stay ignorant of video: it uploads
+    /// sixteen floats, and every codec question stays on this side.
+    pub fn yuv_conversion_matrix(&self) -> [f32; 16] {
+        convert::yuv_conversion_matrix(self.matrix, self.range)
     }
 }
 

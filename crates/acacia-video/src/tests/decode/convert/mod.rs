@@ -155,3 +155,43 @@ fn the_matrix_and_the_range_both_change_the_result() {
     assert_ne!(bt709_limited, bt601_limited, "matrix selection is wired");
     assert_ne!(bt709_limited, bt709_full, "range selection is wired");
 }
+
+/// Apply the shader's matrix the way WGSL does: column-major, over normalized
+/// samples, giving normalized non-linear R'G'B'.
+fn apply_matrix(m: &[f32; 16], luma: u8, cb: u8, cr: u8) -> [f32; 3] {
+    let (y, u, v) = (
+        f32::from(luma) / 255.0,
+        f32::from(cb) / 255.0,
+        f32::from(cr) / 255.0,
+    );
+    [0, 1, 2].map(|row| m[row] * y + m[4 + row] * u + m[8 + row] * v + m[12 + row])
+}
+
+/// The presentation path converts in a shader and the editor's poster path
+/// converts here, so the two have to be the same conversion. They share the
+/// coefficients, and this is what proves the matrix packs them correctly --
+/// a transposed matrix or a mis-scaled offset survives everything else.
+#[test]
+fn the_shader_matrix_reproduces_the_cpu_conversion() {
+    for matrix in [ColorMatrix::Bt709, ColorMatrix::Bt601] {
+        for range in [ColorRange::Limited, ColorRange::Full] {
+            let packed = yuv_conversion_matrix(matrix, range);
+            for luma in [16u8, 60, 128, 200, 235] {
+                for (cb, cr) in [(16u8, 16u8), (128, 128), (128, 240), (240, 128), (200, 60)] {
+                    let source = flat(luma, cb, cr, 2, 2);
+                    let cpu = convert(&source, 2, 2, matrix, range);
+                    let shader = apply_matrix(&packed, luma, cb, cr);
+                    for (channel, value) in shader.iter().enumerate() {
+                        let expected = f32::from(cpu[channel]);
+                        let actual = (value.clamp(0.0, 1.0) * 255.0).round();
+                        assert!(
+                            (actual - expected).abs() <= 1.0,
+                            "{matrix:?}/{range:?} channel {channel} at \
+                             y={luma} cb={cb} cr={cr}: shader {actual}, cpu {expected}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
