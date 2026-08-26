@@ -247,6 +247,7 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
+acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime

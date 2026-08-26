@@ -51,14 +51,73 @@ fn resolves_through_a_symlinked_host() {
     );
 }
 
+/// The outer bundle staged next to a nested helper app, the shape a packaged
+/// editor runs from.
+fn outer_bundle_with_worker(root: &Path) -> (PathBuf, PathBuf) {
+    let outer_macos = root.join("Outer.app").join("Contents").join("MacOS");
+    std::fs::create_dir_all(&outer_macos).unwrap();
+    let worker = outer_macos.join(format!(
+        "acacia-import-worker{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    executable(&worker);
+    let helper_macos = root
+        .join("Outer.app")
+        .join("Contents")
+        .join("Library")
+        .join("Helpers")
+        .join("Acacia Editor.app")
+        .join("Contents")
+        .join("MacOS");
+    std::fs::create_dir_all(&helper_macos).unwrap();
+
+    (worker, helper_macos.join("acacia-editor"))
+}
+
+#[test]
+fn resolves_the_worker_staged_in_the_outer_bundle() {
+    let root = tempfile::tempdir().unwrap();
+    let (worker, host) = outer_bundle_with_worker(root.path());
+    executable(&host);
+
+    assert_eq!(
+        resolve_worker_executable_for(&host).unwrap(),
+        worker.canonicalize().unwrap()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn resolves_the_outer_bundle_worker_through_a_symlinked_host() {
+    let root = tempfile::tempdir().unwrap();
+    let build = tempfile::tempdir().unwrap();
+    let (worker, host) = outer_bundle_with_worker(root.path());
+    let built = build.path().join("acacia-editor");
+    executable(&built);
+    std::os::unix::fs::symlink(&built, &host).unwrap();
+
+    assert_eq!(
+        resolve_worker_executable_for(&host).unwrap(),
+        worker.canonicalize().unwrap()
+    );
+}
+
 #[test]
 fn missing_sibling_is_a_hard_error() {
     let directory = tempfile::tempdir().unwrap();
     let host = directory.path().join("acacia");
     executable(&host);
 
-    assert!(matches!(
-        resolve_worker_executable_for(&host),
-        Err(WorkerExecutableError::Resolve { .. })
+    let error = resolve_worker_executable_for(&host).unwrap_err();
+    let message = error.to_string();
+
+    assert!(matches!(error, WorkerExecutableError::NotFound(_)));
+    let sibling = directory.path().join(format!(
+        "acacia-import-worker{}",
+        std::env::consts::EXE_SUFFIX
     ));
+    assert!(
+        message.contains(&sibling.display().to_string()),
+        "{message}"
+    );
 }
