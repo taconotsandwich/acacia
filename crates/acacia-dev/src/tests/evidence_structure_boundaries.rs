@@ -16,6 +16,7 @@ const LEGACY_PACKAGE_WIDE_STEPS: &[&str] = &[
     "ui-mac.preflight",
     "ui-mac.native-editor-smoke",
     "release.editor-build-streaming",
+    "video.playback-core",
 ];
 
 const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
@@ -27,6 +28,7 @@ const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("physics.3d-rapier", "acacia_physics3d_rapier"),
     ("physics.2d-rapier", "acacia_physics2d_rapier"),
     ("isolation.node-featureless-tests", "acacia_node"),
+    ("video.playback-core", "acacia_video"),
 ];
 
 fn reviewed_package_wide_steps() -> std::collections::BTreeSet<&'static str> {

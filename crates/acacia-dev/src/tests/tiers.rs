@@ -513,6 +513,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "quality.warnings-runtime-clean",
             "quality.warnings-editor",
             "quality.cargo-machete",
+            "quality.engine-copyleft",
             "quality.cargo-deny",
             "quality.coverage-floor",
             "quality.mutation-score",

@@ -110,6 +110,7 @@ fn quality_copyleft_step() -> Step {
         vec!["run", "-p", "acacia-dev", "--", "copyleft"],
     )
     .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }
 
