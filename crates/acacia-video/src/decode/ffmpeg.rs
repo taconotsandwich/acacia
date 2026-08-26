@@ -6,9 +6,11 @@
 //! one the presentation path samples; audio is converted to interleaved f32 by
 //! libswresample.
 //!
-//! Asset loaders provide bytes, while FFmpeg's safe Rust API opens paths. One
-//! shared temporary file therefore backs each loaded clip. Every surface opens
-//! that same file, and the final clip/decoder owner removes it automatically.
+//! FFmpeg's safe Rust API opens paths and nothing else, so a [`VideoSource`]
+//! that is not already a file is spooled to a temporary one that lives as long
+//! as the [`FfmpegSource`] handle. A source that *is* a file is opened where it
+//! lies. Both cases end when the engine's own demuxer reads the byte range
+//! directly and this backend becomes editor-only.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -20,6 +22,7 @@ use super::{
     ColorMatrix, ColorRange, FramePayload, VideoAudioMetadata, VideoAudioTrack, VideoError,
     VideoFrame, Yuv420Planes,
 };
+use crate::source::{MemorySource, VideoSource};
 use audio::{decode_all_audio, probe_audio_metadata};
 
 mod audio;
@@ -50,41 +53,43 @@ struct SendScaler(ff::software::scaling::context::Context);
 // but `&mut self`, would break it.
 unsafe impl Send for SendScaler {}
 
-/// Shared compressed source backing one loaded clip and all of its decoders.
+/// A path FFmpeg can open, for a source that may not have one.
+///
+/// Shared by one loaded clip and all of its decoders: every surface opens the
+/// same path, and the last owner removes the spooled file if there was one.
 #[derive(Debug)]
 pub(crate) struct FfmpegSource {
+    /// Held so the bytes the spooled copy came from outlive this handle, and
+    /// so a clip's source is not dropped while a decoder still reads it.
+    _source: Arc<dyn VideoSource>,
     path: PathBuf,
-    temporary: bool,
+    spooled: bool,
 }
 
 impl FfmpegSource {
-    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Arc<Self>, VideoError> {
+    /// Give `source` a path, copying it to a temporary file only when it has
+    /// none of its own.
+    pub(crate) fn new(source: Arc<dyn VideoSource>) -> Result<Arc<Self>, VideoError> {
         init_ffmpeg()?;
-        let source = Arc::new(Self {
-            path: std::env::temp_dir()
-                .join(format!("acacia-video-{}.container", uuid::Uuid::new_v4())),
-            temporary: true,
-        });
-        std::fs::write(&source.path, bytes)
-            .map_err(|e| VideoError::Decode(format!("temporary video write: {e}")))?;
-        Ok(source)
-    }
-
-    pub(crate) fn from_path(path: &std::path::Path) -> Result<Arc<Self>, VideoError> {
-        init_ffmpeg()?;
-        let metadata = std::fs::metadata(path)
-            .map_err(|e| VideoError::Decode(format!("video source metadata: {e}")))?;
-        if !metadata.is_file() {
-            return Err(VideoError::Unsupported(
-                "video source is not a regular file".into(),
-            ));
-        }
-        if metadata.len() == 0 {
+        if source.size() == 0 {
             return Err(VideoError::Empty);
         }
+        if let Some(path) = source.path() {
+            let path = path.to_path_buf();
+            return Ok(Arc::new(Self {
+                _source: source,
+                path,
+                spooled: false,
+            }));
+        }
+        let path =
+            std::env::temp_dir().join(format!("acacia-video-{}.container", uuid::Uuid::new_v4()));
+        std::fs::write(&path, read_to_end(source.as_ref())?)
+            .map_err(|e| VideoError::Decode(format!("temporary video write: {e}")))?;
         Ok(Arc::new(Self {
-            path: path.to_path_buf(),
-            temporary: false,
+            _source: source,
+            path,
+            spooled: true,
         }))
     }
 
@@ -95,10 +100,32 @@ impl FfmpegSource {
 
 impl Drop for FfmpegSource {
     fn drop(&mut self) {
-        if self.temporary {
+        if self.spooled {
             let _ = std::fs::remove_file(&self.path);
         }
     }
+}
+
+/// Read a whole source into memory, refusing to abort the process if it does
+/// not fit. Only the spooling path needs this, and only until it goes away.
+fn read_to_end(source: &dyn VideoSource) -> Result<Vec<u8>, VideoError> {
+    let size = usize::try_from(source.size())
+        .map_err(|_| VideoError::Unsupported("video source is larger than memory".into()))?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(size)
+        .map_err(|_| VideoError::Decode(format!("reserve {size} bytes for video source")))?;
+    bytes.resize(size, 0);
+    let mut filled = 0;
+    while filled < size {
+        let count = source.read_at(filled as u64, &mut bytes[filled..])?;
+        if count == 0 {
+            break;
+        }
+        filled += count;
+    }
+    bytes.truncate(filled);
+    Ok(bytes)
 }
 
 /// Lazily streaming FFmpeg decoder. Audio is optional because [`crate::VideoClip`]
@@ -140,8 +167,7 @@ pub struct FfmpegDecoder {
 impl FfmpegDecoder {
     /// Open a clip from bytes, including its complete decoded audio track.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, VideoError> {
-        let source = FfmpegSource::from_bytes(bytes)?;
-        Self::from_source(source, true)
+        Self::from_source(FfmpegSource::new(MemorySource::new(bytes))?, true)
     }
 
     pub(crate) fn from_source(

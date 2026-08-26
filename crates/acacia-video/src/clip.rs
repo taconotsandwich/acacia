@@ -13,6 +13,7 @@ use acacia_loader::AssetError;
 
 use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
 use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoFrame};
+use crate::source::{FileSource, MemorySource, VideoSource};
 
 /// Source extensions claimed by the video importer.
 pub const IMPORTABLE_VIDEO_EXTENSIONS: &[&str] = &[
@@ -41,7 +42,14 @@ pub struct VideoMetadata {
 /// Compressed video metadata and shared source backing.
 #[derive(Clone)]
 pub struct VideoClip {
-    source: Arc<FfmpegSource>,
+    /// The compressed bytes, however they are stored. Shared by every
+    /// decoder opened over this clip.
+    source: Arc<dyn VideoSource>,
+    /// The path FFmpeg opens, derived from `source` once at load rather than
+    /// once per surface. Transitional, and it leaves with the FFmpeg backend:
+    /// a demuxer that reads the byte range needs neither the path nor the copy
+    /// behind it.
+    decode_source: Arc<FfmpegSource>,
     /// Exact frame count when the container provides one.
     pub frame_count: Option<usize>,
     pub width: u32,
@@ -86,12 +94,14 @@ impl VideoClip {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
 
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(source.clone(), cfg!(feature = "audio"))
+        let source: Arc<dyn VideoSource> = MemorySource::new(bytes);
+        let decode_source = FfmpegSource::new(source.clone()).map_err(asset_error)?;
+        let decoder = FfmpegDecoder::from_source(decode_source.clone(), cfg!(feature = "audio"))
             .map_err(asset_error)?;
         let metadata = metadata_from_decoder(&decoder);
         Ok(Self {
             source,
+            decode_source,
             frame_count: metadata.frame_count,
             width: metadata.width,
             height: metadata.height,
@@ -109,16 +119,16 @@ impl VideoClip {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(source, false).map_err(asset_error)?;
-        Ok(metadata_from_decoder(&decoder))
+        Ok(metadata_from_decoder(&open_decoder(
+            MemorySource::new(bytes),
+            false,
+        )?))
     }
 
     /// Probe a filesystem source without copying the complete container.
     pub fn probe_path(path: &Path) -> Result<VideoMetadata, AssetError> {
-        let source = FfmpegSource::from_path(path).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(source, false).map_err(asset_error)?;
-        Ok(metadata_from_decoder(&decoder))
+        let source = FileSource::open(path).map_err(asset_error)?;
+        Ok(metadata_from_decoder(&open_decoder(source, false)?))
     }
 
     /// Decode every video packet and the complete audio stream, discarding
@@ -127,14 +137,12 @@ impl VideoClip {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        validate_source(source)
+        validate_source(MemorySource::new(bytes))
     }
 
     /// Validate a filesystem source without first reading it into a second buffer.
     pub fn validate_path(path: &Path) -> Result<VideoMetadata, AssetError> {
-        let source = FfmpegSource::from_path(path).map_err(asset_error)?;
-        validate_source(source)
+        validate_source(FileSource::open(path).map_err(asset_error)?)
     }
 
     /// Decode only the first frame from raw container bytes.
@@ -142,14 +150,20 @@ impl VideoClip {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        poster_frame_from_source(source)
+        poster_frame_from_source(MemorySource::new(bytes))
     }
 
     /// Decode only the first frame from a filesystem source without copying it.
     pub fn poster_frame_from_path(path: &Path) -> Result<VideoFrame, AssetError> {
-        let source = FfmpegSource::from_path(path).map_err(asset_error)?;
-        poster_frame_from_source(source)
+        poster_frame_from_source(FileSource::open(path).map_err(asset_error)?)
+    }
+
+    /// The compressed bytes behind this clip.
+    ///
+    /// Backend-neutral on purpose: this is what a decoder is opened over, and
+    /// what lets the choice of decoder stop being baked into the asset type.
+    pub fn source(&self) -> &Arc<dyn VideoSource> {
+        &self.source
     }
 
     pub fn metadata(&self) -> VideoMetadata {
@@ -167,7 +181,7 @@ impl VideoClip {
 
     /// Open a video-only stream over this clip's shared compressed source.
     pub(crate) fn open_decoder(&self) -> Result<FfmpegDecoder, crate::decode::VideoError> {
-        FfmpegDecoder::from_source(self.source.clone(), false)
+        FfmpegDecoder::from_source(self.decode_source.clone(), false)
     }
 
     /// Decode the first frame for editor thumbnails and still previews.
@@ -177,19 +191,27 @@ impl VideoClip {
     }
 }
 
-fn validate_source(source: Arc<FfmpegSource>) -> Result<VideoMetadata, AssetError> {
-    let mut decoder = FfmpegDecoder::from_source(source, true).map_err(asset_error)?;
+fn validate_source(source: Arc<dyn VideoSource>) -> Result<VideoMetadata, AssetError> {
+    let mut decoder = open_decoder(source, true)?;
     let metadata = metadata_from_decoder(&decoder);
     while decoder.next_frame().map_err(asset_error)?.is_some() {}
     Ok(metadata)
 }
 
-fn poster_frame_from_source(source: Arc<FfmpegSource>) -> Result<VideoFrame, AssetError> {
-    let mut decoder = FfmpegDecoder::from_source(source, false).map_err(asset_error)?;
+fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, AssetError> {
+    let mut decoder = open_decoder(source, false)?;
     decoder
         .next_frame()
         .map_err(asset_error)?
         .ok_or_else(|| asset_error(crate::decode::VideoError::Empty))
+}
+
+fn open_decoder(
+    source: Arc<dyn VideoSource>,
+    decode_audio: bool,
+) -> Result<FfmpegDecoder, AssetError> {
+    let source = FfmpegSource::new(source).map_err(asset_error)?;
+    FfmpegDecoder::from_source(source, decode_audio).map_err(asset_error)
 }
 
 fn metadata_from_decoder(decoder: &FfmpegDecoder) -> VideoMetadata {

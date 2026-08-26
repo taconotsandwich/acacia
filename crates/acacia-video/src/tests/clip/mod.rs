@@ -53,3 +53,32 @@ fn lightweight_probe_validates_video_and_reports_audio_metadata() {
     assert_eq!(audio.codec, "opus");
     assert_eq!(audio.sample_rate, 48_000);
 }
+
+#[test]
+fn a_clip_exposes_its_bytes_without_naming_a_backend() {
+    // The clip is opened from memory, so the source it publishes must be the
+    // bytes themselves rather than the temporary file FFmpeg happens to need.
+    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let source = clip.source();
+    assert_eq!(source.size(), WEBM.len() as u64);
+    assert_eq!(source.path(), None, "a memory source has no path of its own");
+
+    let mut head = [0u8; 8];
+    let count = source.read_at(0, &mut head).expect("read");
+    assert_eq!(&head[..count], &WEBM[..count]);
+}
+
+#[test]
+fn every_surface_over_one_clip_shares_a_single_spooled_file() {
+    // FFmpeg opens paths, so a memory-backed clip has to spool one. Doing it
+    // per surface would rewrite the whole container for each `<video>` on the
+    // page; the clip derives it once.
+    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let spooled = |clip: &VideoClip| clip.decode_source.clone();
+    let first = spooled(&clip);
+    let _decoders: Vec<_> = (0..4).map(|_| clip.open_decoder().expect("open")).collect();
+    assert!(
+        Arc::ptr_eq(&first, &spooled(&clip)),
+        "opening decoders must not re-spool the container"
+    );
+}

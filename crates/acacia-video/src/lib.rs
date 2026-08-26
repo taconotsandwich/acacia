@@ -30,6 +30,7 @@ pub mod decode;
 pub mod events;
 pub mod instance;
 pub mod plugin;
+pub mod source;
 #[cfg(feature = "ui")]
 pub mod stream;
 #[cfg(feature = "ui")]
@@ -40,6 +41,7 @@ pub use authoring::{
     video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
     VIDEO_RUNTIME_EXTENSION,
 };
+pub use source::{FileSource, MemorySource, VideoSource};
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
