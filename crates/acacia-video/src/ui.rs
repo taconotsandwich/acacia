@@ -184,19 +184,24 @@ type OptionalAudioState<'a> = Option<&'a acacia_audio::AudioState>;
 #[cfg(not(feature = "audio"))]
 type OptionalAudioState<'a> = ();
 
+// Without `audio` the state handle is a unit placeholder that keeps one call
+// shape across both builds, so the parameter goes unread there.
+#[cfg_attr(not(feature = "audio"), allow(unused_variables))]
 fn remove_playback(
     state: &mut VideoState,
     id: SurfaceId,
     server: &AssetServer,
     audio_state: OptionalAudioState<'_>,
 ) {
-    let Some(mut playback) = state.playbacks.remove(&id) else {
+    let Some(playback) = state.playbacks.remove(&id) else {
         return;
     };
     #[cfg(feature = "audio")]
-    crate::audio_route::stop_audio(&mut playback, audio_state);
-    #[cfg(not(feature = "audio"))]
-    let _ = audio_state;
+    let playback = {
+        let mut playback = playback;
+        crate::audio_route::stop_audio(&mut playback, audio_state);
+        playback
+    };
     let asset_id = playback.clip.id();
     let release_transient = playback.transient_asset
         && !state

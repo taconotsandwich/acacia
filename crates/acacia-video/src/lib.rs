@@ -18,7 +18,10 @@
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so sound and video share one transport clock.
 
-#[cfg(feature = "audio")]
+// Audio routing exists to serve the UI presenter: every entry point is
+// called from `ui.rs`. Without `ui` there is no presenter to route for,
+// so the module would compile dead.
+#[cfg(all(feature = "audio", feature = "ui"))]
 pub(crate) mod audio_route;
 #[cfg(feature = "authoring")]
 pub mod authoring;
