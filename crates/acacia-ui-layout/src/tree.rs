@@ -28,18 +28,18 @@ pub struct LayoutTree {
 // SAFETY: taffy 0.8 packed the length types into `CompactLength`, a tagged
 // `*const ()`, which makes `taffy::Style` — and so `TaffyTree` — neither `Send`
 // nor `Sync` even though the tree is otherwise plain owned data with no
-// interior mutability. That pointer only ever holds a real address for a
-// `calc()` value, where it is an opaque application-supplied handle; every
+// interior mutability. That pointer holds a real address in exactly one
+// variant, `calc()`, where it is an opaque application-supplied handle; every
 // other variant packs an f32 and a tag, or just a tag, into the pointer's bits.
 //
-// Styles reach this tree only through `add_node` and `set_style`, and every
-// style this workspace builds comes from `convert::computed_to_taffy`, which
-// constructs lengths exclusively with the `length`/`percent`/`auto`/`fr`/
-// `min_content`/`max_content` constructors. No `calc()` value is ever created,
-// so no `CompactLength` here carries an address and the tree is safe to move
-// and share between threads. `UiNodeData` is `Send + Sync` on its own.
+// The workspace builds taffy without its `calc` feature, which compiles out
+// `CompactLength::calc` — the only constructor that stores an address — so no
+// value of these types can carry a pointer at all. The tagged pointer is then
+// pure integer payload, and the tree is safe to move and share between
+// threads. `UiNodeData` is `Send + Sync` on its own.
 //
-// This must be revisited if a caller ever puts a `calc()` value into a style.
+// Re-enabling `calc` invalidates this, and must be paired with a real `Send`
+// story for the handles it would introduce.
 unsafe impl Send for LayoutTree {}
 // SAFETY: see the `Send` impl above.
 unsafe impl Sync for LayoutTree {}
@@ -150,8 +150,8 @@ impl LayoutTree {
                     // size back through `compute_leaf_layout` is what taffy did
                     // internally for leaves up to 0.13, so the leaf still gets
                     // its style's size/min/max/padding/border applied on top of
-                    // the measurement. No style here ever holds a `calc()`
-                    // value, so the calc resolver is unreachable.
+                    // the measurement. The `calc` feature is off, so the
+                    // resolver argument is never consulted.
                     |input, node, context, style| {
                         taffy::compute_leaf_layout(
                             input,
