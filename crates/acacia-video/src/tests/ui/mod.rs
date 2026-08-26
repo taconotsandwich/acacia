@@ -154,7 +154,10 @@ fn creates_streaming_playback_and_marks_node() {
         );
         (id, playback.clip.clone())
     };
-    assert!(world.resource::<UiVideoStreams>().current_for(&id).is_some());
+    assert!(world
+        .resource::<UiVideoStreams>()
+        .current_for(&id)
+        .is_some());
 
     let store = world.resource::<UiDocumentStore>();
     let node = store
@@ -262,12 +265,7 @@ fn seek_repositions_stream_and_publishes_status() {
             .playbacks
             .keys()
             .next()
-            .is_some_and(|id| {
-                world
-                    .resource::<UiVideoStreams>()
-                    .current_for(id)
-                    .is_some()
-            })
+            .is_some_and(|id| world.resource::<UiVideoStreams>().current_for(id).is_some())
     });
 
     let duration = world

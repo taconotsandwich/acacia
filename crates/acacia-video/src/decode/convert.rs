@@ -107,8 +107,20 @@ pub(super) fn yuv420_to_rgba8(
     let chroma_rows = rows.div_ceil(2);
 
     check_plane("luma", &planes.y, planes.y_stride, columns, rows)?;
-    check_plane("Cb", &planes.u, planes.uv_stride, chroma_columns, chroma_rows)?;
-    check_plane("Cr", &planes.v, planes.uv_stride, chroma_columns, chroma_rows)?;
+    check_plane(
+        "Cb",
+        &planes.u,
+        planes.uv_stride,
+        chroma_columns,
+        chroma_rows,
+    )?;
+    check_plane(
+        "Cr",
+        &planes.v,
+        planes.uv_stride,
+        chroma_columns,
+        chroma_rows,
+    )?;
 
     let len = columns
         .checked_mul(rows)

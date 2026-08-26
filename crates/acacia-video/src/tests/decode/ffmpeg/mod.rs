@@ -16,8 +16,16 @@ fn assert_planes_cover(frame: &VideoFrame, width: usize, height: usize) {
     );
     assert!(planes.y.len() >= (height - 1) * planes.y_stride + width);
     let chroma_bytes = (height.div_ceil(2) - 1) * planes.uv_stride + chroma_width;
-    assert!(planes.u.len() >= chroma_bytes, "Cb plane {}", planes.u.len());
-    assert!(planes.v.len() >= chroma_bytes, "Cr plane {}", planes.v.len());
+    assert!(
+        planes.u.len() >= chroma_bytes,
+        "Cb plane {}",
+        planes.u.len()
+    );
+    assert!(
+        planes.v.len() >= chroma_bytes,
+        "Cr plane {}",
+        planes.v.len()
+    );
     assert_eq!(
         frame.to_rgba8().expect("planes convert").len(),
         width * height * 4

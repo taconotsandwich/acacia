@@ -102,13 +102,7 @@ fn row_padding_never_reaches_the_output() {
 fn the_last_row_needs_its_own_bytes_and_no_padding_behind_them() {
     // Two rows at stride 4, but the trailing padding of the final row absent:
     // 4 + 2 bytes is exactly enough and must be accepted.
-    let source = planes(
-        vec![128; 6],
-        vec![NEUTRAL; 1],
-        vec![NEUTRAL; 1],
-        4,
-        1,
-    );
+    let source = planes(vec![128; 6], vec![NEUTRAL; 1], vec![NEUTRAL; 1], 4, 1);
     assert!(yuv420_to_rgba8(&source, 2, 2, ColorMatrix::Bt709, ColorRange::Full).is_ok());
 }
 

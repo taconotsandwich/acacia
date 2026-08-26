@@ -120,7 +120,10 @@ impl VideoEventQueue {
     }
 
     /// Remove and return up to `count` events, oldest first.
-    pub fn drain_front(&mut self, count: usize) -> std::collections::vec_deque::Drain<'_, VideoEvent> {
+    pub fn drain_front(
+        &mut self,
+        count: usize,
+    ) -> std::collections::vec_deque::Drain<'_, VideoEvent> {
         let count = count.min(self.events.len());
         self.events.drain(0..count)
     }

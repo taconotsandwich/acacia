@@ -61,7 +61,11 @@ fn a_clip_exposes_its_bytes_without_naming_a_backend() {
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
     let source = clip.source();
     assert_eq!(source.size(), WEBM.len() as u64);
-    assert_eq!(source.path(), None, "a memory source has no path of its own");
+    assert_eq!(
+        source.path(),
+        None,
+        "a memory source has no path of its own"
+    );
 
     let mut head = [0u8; 8];
     let count = source.read_at(0, &mut head).expect("read");

@@ -49,7 +49,11 @@ fn loops_and_errors_never_collapse() {
     queue.push(event(0, VideoEventKind::Looped));
     queue.push(event(0, VideoEventKind::Error("boom".into())));
     queue.push(event(0, VideoEventKind::Error("boom".into())));
-    assert_eq!(queue.len(), 4, "wrap counts and error text are not redundant");
+    assert_eq!(
+        queue.len(),
+        4,
+        "wrap counts and error text are not redundant"
+    );
 }
 
 #[test]
@@ -78,8 +82,9 @@ fn routine_events_never_evict_a_terminal_error() {
     }
     assert_eq!(queue.len(), 3);
     assert!(
-        queue.iter().any(|queued| queued.kind
-            == VideoEventKind::Error("decode failed".into())),
+        queue
+            .iter()
+            .any(|queued| queued.kind == VideoEventKind::Error("decode failed".into())),
         "the error outlives a burst of transport events"
     );
 }
@@ -118,10 +123,7 @@ fn drain_front_takes_the_oldest_and_clamps_to_length() {
     queue.push(event(0, VideoEventKind::Ended));
 
     let taken: Vec<_> = queue.drain_front(2).map(|event| event.kind).collect();
-    assert_eq!(
-        taken,
-        vec![VideoEventKind::Started, VideoEventKind::Looped]
-    );
+    assert_eq!(taken, vec![VideoEventKind::Started, VideoEventKind::Looped]);
     assert_eq!(kinds(&queue), vec![VideoEventKind::Ended]);
 
     let rest: Vec<_> = queue.drain_front(99).map(|event| event.kind).collect();
