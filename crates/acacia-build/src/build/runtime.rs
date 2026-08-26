@@ -16,6 +16,7 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
+    node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     release_profile::{
         apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
         release_profile_cargo_env,
@@ -41,6 +42,7 @@ pub(super) struct RuntimeBuildReceipt {
 pub(super) fn step_compile_runtime(
     ctx: &mut BuildContext,
     shader_library: Option<&Path>,
+    node_capabilities: &PackedNodeCapabilities,
 ) -> Result<PathBuf, CliError> {
     if ctx.host_kind().is_no_std() {
         return super::no_std_host::compile_no_std_host(ctx);
@@ -49,12 +51,17 @@ pub(super) fn step_compile_runtime(
         return Err(CliError::BareHostPending);
     }
     if let Some(plugin) = ctx.embedded_native_plugin.clone() {
-        return super::embedded_host::compile_embedded_host_runtime(ctx, &plugin, shader_library);
+        return super::embedded_host::compile_embedded_host_runtime(
+            ctx,
+            &plugin,
+            shader_library,
+            node_capabilities,
+        );
     }
 
     let target_triple = ctx.rust_target().to_string();
     eprintln!(
-        "step 9/14: compiling Rust runtime for {}{}...",
+        "step 10/14: compiling Rust runtime for {}{}...",
         target_triple,
         if ctx.is_server() { " (server)" } else { "" }
     );
@@ -134,6 +141,13 @@ pub(super) fn step_compile_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if let Some(feature) = node_reference_cargo_feature(
+        ctx.manifest.build.features.node_references,
+        node_capabilities,
+        ctx.profile,
+    )? {
+        features.push(feature);
+    }
     if let Some(feature) =
         content_compression_cargo_feature(&ctx.manifest.build.release, ctx.profile)
     {

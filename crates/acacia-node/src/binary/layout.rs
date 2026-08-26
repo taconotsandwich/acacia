@@ -1,10 +1,9 @@
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::file::{
-    NodeData, NodeFile, NodeHeader, SerializedReferenceEntry, SerializedReferenceTable,
-    MAX_SERIALIZED_REFERENCE_ID,
-};
+use crate::file::{NodeData, NodeFile, NodeHeader, SerializedReferenceTable};
+#[cfg(feature = "node-references")]
+use crate::file::{SerializedReferenceEntry, MAX_SERIALIZED_REFERENCE_ID};
 #[cfg(feature = "dimension-2d")]
 use crate::file::TransformData2D;
 #[cfg(feature = "dimension-3d")]

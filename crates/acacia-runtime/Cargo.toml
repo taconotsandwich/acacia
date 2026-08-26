@@ -26,6 +26,7 @@ default = [
     "async-loading",
     "submit-validation",
     "runtime-codecs",
+    "node-references",
     "content-lz4",
     "gamepad",
     "hot-reload",
@@ -85,6 +86,14 @@ submit-validation = ["acacia-gpu?/submit-validation"]
 # to acacia-image declares `default-features = false`, so this entry is the
 # single switch that turns the `image` crate on or off in a game build.
 runtime-codecs = ["acacia-image?/codecs"]
+# Serialized per-node reference tables: strong forward, and the single switch
+# that compiles the packed-node reference codec into a game. Every
+# runtime-graph edge to acacia-node declares `default-features = false`, so
+# nothing else can turn it on. acacia-build derives it from the packed content
+# a project actually ships, so worlds that carry no references never link the
+# decoder, and a file that carries one is rejected at load naming this
+# capability rather than decoding as garbage.
+node-references = ["acacia-node/node-references"]
 # Exactly one packed-content decoder is selected by acacia-build. `none`
 # selects neither feature, so a player cannot carry dormant codec libraries.
 content-lz4 = ["acacia-loader/lz4"]

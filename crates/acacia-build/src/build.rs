@@ -59,6 +59,8 @@ mod managed_weaver;
 mod native_plugins;
 #[path = "build/no_std_host.rs"]
 mod no_std_host;
+#[path = "build/node_capabilities.rs"]
+mod node_capabilities;
 #[path = "build/package_dependencies.rs"]
 mod package_dependencies;
 #[path = "build/packages.rs"]
@@ -253,9 +255,15 @@ pub fn cmd_build_with_options(
     step_build_native_plugins(&mut ctx)?;
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
-    let runtime_dir = step_compile_runtime(&mut ctx, shaders.library_path.as_deref())?;
-    step_pack_nodes(&ctx, &import_service)?;
+    // Packing runs ahead of the runtime compile so the runtime's node
+    // capabilities can be derived from the bytes that ship rather than declared.
+    let node_capabilities = step_pack_nodes(&ctx, &import_service)?;
     drop(import_service);
+    let runtime_dir = step_compile_runtime(
+        &mut ctx,
+        shaders.library_path.as_deref(),
+        &node_capabilities,
+    )?;
     step_pack_content_groups(&ctx, &shaders.project_assets)?;
     step_generate_catalog(&ctx)?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;

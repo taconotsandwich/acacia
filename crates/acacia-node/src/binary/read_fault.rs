@@ -26,6 +26,7 @@ enum ReadContextIssue {
     PresentEntryAbsent,
 }
 
+#[cfg(feature = "node-references")]
 #[derive(Debug, Clone, Copy)]
 enum ReferenceSite<'a> {
     EntryCount,
@@ -44,6 +45,7 @@ enum ReferenceSite<'a> {
     },
 }
 
+#[cfg(feature = "node-references")]
 #[derive(Debug)]
 enum ReferenceFault<'a> {
     ZeroEntries,
@@ -104,6 +106,10 @@ enum ReadFault<'a> {
         node: Uuid,
         kind: u8,
     },
+    #[cfg(not(feature = "node-references"))]
+    ReferencesUnavailable {
+        len: usize,
+    },
     UnsupportedTransformKind {
         node: Uuid,
         kind: u8,
@@ -127,6 +133,7 @@ enum ReadFault<'a> {
     ReferenceLengthNotAddressable {
         node: Uuid,
     },
+    #[cfg(feature = "node-references")]
     ReferenceRangeOverflow {
         node: Uuid,
     },
@@ -186,12 +193,14 @@ enum ReadFault<'a> {
     UnreferencedEntry {
         index: usize,
     },
+    #[cfg(feature = "node-references")]
     Reference {
         node: Option<Uuid>,
         fault: ReferenceFault<'a>,
     },
 }
 
+#[cfg(feature = "node-references")]
 impl<'a> ReadFault<'a> {
     fn in_node_references(self, node: Uuid) -> Self {
         match self {
@@ -231,6 +240,7 @@ impl fmt::Display for ReadFault<'_> {
                     write!(formatter, "node {node} component {type_name:?}")
                 }
             };
+        #[cfg(feature = "node-references")]
         let write_reference_site =
             |formatter: &mut fmt::Formatter<'_>, site: &ReferenceSite<'_>| match site {
                 ReferenceSite::EntryCount => formatter.write_str("reference entry count"),
@@ -312,6 +322,12 @@ impl fmt::Display for ReadFault<'_> {
                 formatter,
                 "node {node} transform kind {kind} requires the dimension-{kind}d engine slice"
             ),
+            #[cfg(not(feature = "node-references"))]
+            Self::ReferencesUnavailable { len } => write!(
+                formatter,
+                "file carries {len} bytes of serialized reference tables, which \
+                 requires the node-references capability"
+            ),
             Self::UnsupportedTransformKind { node, kind } => {
                 write!(formatter, "node {node} has unsupported transform kind {kind}")
             }
@@ -340,6 +356,7 @@ impl fmt::Display for ReadFault<'_> {
                 formatter,
                 "node {node} reference table length is not addressable"
             ),
+            #[cfg(feature = "node-references")]
             Self::ReferenceRangeOverflow { node } => {
                 write!(formatter, "node {node} reference range overflows")
             }
@@ -394,6 +411,7 @@ impl fmt::Display for ReadFault<'_> {
             Self::UnreferencedEntry { index } => {
                 write!(formatter, "entry table contains unreferenced entry {index}")
             }
+            #[cfg(feature = "node-references")]
             Self::Reference { node, fault } => {
                 if let Some(node) = node {
                     write!(formatter, "node {node} references: ")?;

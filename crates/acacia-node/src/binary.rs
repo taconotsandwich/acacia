@@ -8,6 +8,7 @@ include!("binary/layout.rs");
 include!("binary/read_fault.rs");
 include!("binary/entries.rs");
 include!("binary/value_intern.rs");
+#[cfg(feature = "node-references")]
 include!("binary/references.rs");
 include!("binary/scripts.rs");
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

@@ -28,6 +28,9 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
     let mut entries = EntryBuilder::new();
     let mut node_records = Vec::with_capacity(tree.nodes.len());
     let mut component_blobs = Vec::new();
+    // Immutable and empty without the capability: a tree carrying references
+    // is rejected below rather than written without them.
+    #[cfg_attr(not(feature = "node-references"), allow(unused_mut))]
     let mut reference_data = Vec::new();
 
     for (node, (transform_kind, transform)) in tree.nodes.iter().zip(&prepared_transforms) {
@@ -77,6 +80,21 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
                 NodeError::BinarySer("node component count exceeds u32::MAX".to_string())
             })?;
 
+        // Without the capability there is no codec to encode with, so a tree
+        // carrying references cannot be written rather than being written
+        // without them. Only a test build reaches this: `authoring` implies
+        // `node-references`, and no player build compiles a writer at all.
+        #[cfg(not(feature = "node-references"))]
+        if !node.refs.is_empty() {
+            return Err(NodeError::BinarySer(format!(
+                "node {} carries serialized reference tables, which requires the \
+                 node-references capability",
+                node.id
+            )));
+        }
+        #[cfg(not(feature = "node-references"))]
+        let refs_len = 0u32;
+        #[cfg(feature = "node-references")]
         let refs_len = if node.refs.is_empty() {
             0
         } else {

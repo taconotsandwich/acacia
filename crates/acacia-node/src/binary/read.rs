@@ -57,6 +57,16 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
         });
     }
 
+    // A build without the references capability has no codec to run over this
+    // section, so a file that carries one is rejected here rather than at the
+    // first node that points into it.
+    #[cfg(not(feature = "node-references"))]
+    if reference_data_offset != entry_table_offset {
+        return Err(ReadFault::ReferencesUnavailable {
+            len: entry_table_offset - reference_data_offset,
+        });
+    }
+    #[cfg(feature = "node-references")]
     let reference_data = &data[reference_data_offset..entry_table_offset];
     let entry_table = &data[entry_table_offset..data_offset];
     let entries = Entries::parse(entry_table, &data[data_offset..], entry_count)?;
@@ -75,6 +85,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
         read_component_blobs(data, component_table_offset, component_blob_count)?;
     let mut nodes = Vec::with_capacity(node_count);
     let mut next_component_start = 0usize;
+    #[cfg(feature = "node-references")]
     let mut next_reference_offset = 0usize;
 
     for node_index in 0..node_count {
@@ -246,6 +257,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
 
         let refs_len = usize::try_from(record.refs_len)
             .map_err(|_| ReadFault::ReferenceLengthNotAddressable { node: uuid })?;
+        #[cfg(feature = "node-references")]
         let refs = if refs_len == 0 {
             SerializedReferenceTable::new()
         } else {
@@ -261,6 +273,16 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             next_reference_offset = end;
             decode_reference_table(bytes)
                 .map_err(|fault| fault.in_node_references(uuid))?
+        };
+        // The section check above proved this file carries no reference bytes,
+        // so a node that claims some is pointing past the end of an empty
+        // section.
+        #[cfg(not(feature = "node-references"))]
+        let refs = {
+            if refs_len != 0 {
+                return Err(ReadFault::ReferenceRangeExceedsSection { node: uuid });
+            }
+            SerializedReferenceTable::new()
         };
 
         nodes.push(NodeData {
@@ -292,6 +314,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
                 "component table contains unreferenced descriptors",
             ));
         }
+        #[cfg(feature = "node-references")]
         if next_reference_offset != reference_data.len() {
             return Err(ReadFault::Static(
                 "reference-data section contains unreferenced bytes",

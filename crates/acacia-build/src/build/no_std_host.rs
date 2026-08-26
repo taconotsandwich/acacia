@@ -165,7 +165,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         features,
     };
 
-    eprintln!("step 9/14: compiling no_std Rust runtime for {triple}...");
+    eprintln!("step 10/14: compiling no_std Rust runtime for {triple}...");
     let host_dir = ctx.build_dir.join("runtime-host");
     generate_no_std_host_crate(&spec, &host_dir)?;
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(

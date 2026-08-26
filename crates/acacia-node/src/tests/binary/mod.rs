@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "node-references")]
     use alloc::collections::BTreeMap;
 
     use super::*;
@@ -69,6 +70,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "node-references")]
     fn reference_fixture() -> SerializedReferenceTable {
         let mut refs = SerializedReferenceTable::new();
         let mut first_fixed = Vec::new();
@@ -92,6 +94,7 @@ mod tests {
         refs
     }
 
+    #[cfg(feature = "node-references")]
     fn append_raw_reference_entry(
         data: &mut Vec<u8>,
         rid: u64,
@@ -120,6 +123,7 @@ mod tests {
         assert_eq!(tree, restored);
     }
 
+    #[cfg(feature = "node-references")]
     #[test]
     fn reference_table_round_trips_null_sharing_cycles_and_is_deterministic() {
         let mut tree = make_test_tree();
@@ -131,6 +135,7 @@ mod tests {
         assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 2);
     }
 
+    #[cfg(feature = "node-references")]
     #[test]
     fn reference_blob_rejects_duplicate_unsorted_invalid_and_trailing_records() {
         let mut duplicate = 2u32.to_le_bytes().to_vec();
