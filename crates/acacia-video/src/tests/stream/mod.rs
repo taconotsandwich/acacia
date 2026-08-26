@@ -160,13 +160,13 @@ fn drop_unblocks_and_joins_saturated_worker() {
 fn streams_to_clock_and_reseeks_backward() {
     let mut stream = StreamState::for_clip(clip()).expect("stream opens");
 
-    let first = stream.frame_at(0.0).expect("decode").expect("first frame");
+    let first = stream.frame_at_blocking(0.0).expect("decode").expect("first frame");
     let first_pts = first.pts;
     let first_revision = stream.revision();
 
     let mut advanced = false;
     for step in 1..=20 {
-        if let Some(frame) = stream.frame_at(f64::from(step) * 0.02).expect("decode") {
+        if let Some(frame) = stream.frame_at_blocking(f64::from(step) * 0.02).expect("decode") {
             advanced |= frame.pts > first_pts + 1e-6;
         }
     }
@@ -174,7 +174,7 @@ fn streams_to_clock_and_reseeks_backward() {
     assert!(stream.revision() > first_revision);
 
     let restart = stream
-        .frame_at(0.0)
+        .frame_at_blocking(0.0)
         .expect("reseek")
         .expect("first frame again");
     assert!((restart.pts - first_pts).abs() < 1e-6);

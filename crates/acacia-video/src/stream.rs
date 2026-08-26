@@ -85,8 +85,16 @@ impl StreamState {
         })
     }
 
-    /// Advance to the frame covering `clock`. Backward movement seeks first.
-    pub fn frame_at(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
+    /// Advance to the frame covering `clock`, blocking until that frame is
+    /// decoded. Backward movement seeks first.
+    ///
+    /// Tooling and tests only. Presenters drive playback through
+    /// [`Self::poll_frame`] / [`Self::seek_frame`], which never stall the
+    /// caller on the decode worker.
+    pub(crate) fn frame_at_blocking(
+        &mut self,
+        clock: f64,
+    ) -> Result<Option<&VideoFrame>, VideoError> {
         let target = self.poll_frame(clock)?;
         while self.next_response()? != target {
             self.flush_pending_request()?;

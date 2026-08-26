@@ -40,7 +40,6 @@ pub use authoring::{
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
-pub use decode::ffmpeg::FfmpegDecoder;
 pub use decode::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
 pub use events::{VideoEvent, VideoEventKind};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
