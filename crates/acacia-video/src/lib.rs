@@ -48,7 +48,7 @@ pub use decode::{
     VideoError, VideoFrame, Yuv420Planes,
 };
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
-pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
+pub use instance::{PlaybackState, VideoPlayback, VideoState, VideoSurfaceId};
 pub use plugin::VideoPlugin;
 
 #[cfg(feature = "ui")]
