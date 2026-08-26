@@ -20,11 +20,11 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
+    node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     release_profile::{
         apply_release_rustflags, cargo_uses_host_default_layout, host_profile_tables_toml,
         release_build_std_env, release_profile_cargo_env, release_profile_tables_toml,
     },
-    node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
         remove_runtime_build_receipt, runtime_cargo_features_for_build,

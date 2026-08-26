@@ -254,8 +254,7 @@ pub(super) fn step_pack_nodes_with_catalog(
     if trees_dir.exists() {
         for entry in walk_files(&trees_dir)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
-                let out_path =
-                    pack_node_file(&inputs, &entry, &mut resolver, &mut capabilities)?;
+                let out_path = pack_node_file(&inputs, &entry, &mut resolver, &mut capabilities)?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
                 }
@@ -267,8 +266,7 @@ pub(super) fn step_pack_nodes_with_catalog(
 
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
         let startup_path = startup_world_source_path(ctx, startup_world)?;
-        let out_path =
-            pack_node_file(&inputs, &startup_path, &mut resolver, &mut capabilities)?;
+        let out_path = pack_node_file(&inputs, &startup_path, &mut resolver, &mut capabilities)?;
         if packed_outputs.insert(out_path) {
             count += 1;
         }

@@ -348,10 +348,8 @@ fn u64_field(value: &EditorHostValue, name: &str) -> u64 {
 fn create_top_level_node(host: &mut EditorFixture, dimension: &str) -> String {
     host.session.select_nodes(&[]);
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
-            "options",
-            object([("dimension", dimension.into())]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
+            .with_argument("options", object([("dimension", dimension.into())])),
     );
     assert!(
         response.is_success(),

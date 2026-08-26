@@ -241,10 +241,8 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
 
     // Create a top-level general parent first.
     let parent_response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
-            "options",
-            object([("dimension", "general".into())]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
+            .with_argument("options", object([("dimension", "general".into())])),
     );
     let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
 
@@ -279,10 +277,8 @@ fn host_create_node_unknown_dimension_is_invalid_argument() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
-            "options",
-            object([("dimension", "invalid".into())]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
+            .with_argument("options", object([("dimension", "invalid".into())])),
     );
 
     let error = response.error.expect("unknown dimension fails");
@@ -330,10 +326,7 @@ fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([
-                ("name", "Detached".into()),
-                ("dimension", "3d".into()),
-            ]),
+            object([("name", "Detached".into()), ("dimension", "3d".into())]),
         ),
     );
 
@@ -441,10 +434,8 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
 
     // A top-level general parent, then a 2D child under it (forbidden edge).
     let parent_response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
-            "options",
-            object([("dimension", "general".into())]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
+            .with_argument("options", object([("dimension", "general".into())])),
     );
     let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
 

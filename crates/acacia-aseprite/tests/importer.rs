@@ -294,7 +294,11 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     assert!(!has_component(root, "acacia.render2d.Tilemap2D"));
     assert!(!has_component(root, "acacia.core.Disabled"));
 
-    let tile_layer = node.nodes.iter().find(|node| node.name == "Tiles".into()).unwrap();
+    let tile_layer = node
+        .nodes
+        .iter()
+        .find(|node| node.name == "Tiles".into())
+        .unwrap();
     assert_eq!(tile_layer.parent, Some(root.id));
     assert_eq!(tile_layer.components.len(), 3);
     let transform = tile_layer.transform_2d.as_ref().unwrap();
@@ -400,7 +404,11 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
 
     let node_bytes = fs::read(&result.outputs[0].output_path).unwrap();
     let node = acacia_node::binary::read_binary(&node_bytes).unwrap();
-    let tile_layer = node.nodes.iter().find(|node| node.name == "Tiles".into()).unwrap();
+    let tile_layer = node
+        .nodes
+        .iter()
+        .find(|node| node.name == "Tiles".into())
+        .unwrap();
     let transform = tile_layer.transform_2d.as_ref().unwrap();
     assert!((transform.position[0] - -0.02).abs() < f32::EPSILON);
     assert!((transform.position[1] - -0.01).abs() < f32::EPSILON);

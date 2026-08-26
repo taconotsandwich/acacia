@@ -201,8 +201,11 @@ fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
 // -- node-tree helpers -------------------------------------------------------
 
 fn node_names(file: &NodeFile) -> BTreeSet<String> {
-    let names: BTreeSet<String> =
-        file.nodes.iter().map(|node| node.name.to_string()).collect();
+    let names: BTreeSet<String> = file
+        .nodes
+        .iter()
+        .map(|node| node.name.to_string())
+        .collect();
     assert_eq!(
         names.len(),
         file.nodes.len(),

@@ -512,7 +512,11 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     assert!(root
         .components
         .contains_key(&component_id("acacia.animation.SkeletonRef")));
-    let mesh_a = file.nodes.iter().find(|node| &*node.name == "MeshA").unwrap();
+    let mesh_a = file
+        .nodes
+        .iter()
+        .find(|node| &*node.name == "MeshA")
+        .unwrap();
     assert!(mesh_a
         .components
         .contains_key(&component_id("acacia.animation.TransformAnimationTarget3D")));
@@ -609,11 +613,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
     // The instance node is replaced by the emitted subtree: the synthesized
     // root plus the two model nodes.
     assert_eq!(expanded.nodes.len(), 3);
-    let names: Vec<&str> = expanded
-        .nodes
-        .iter()
-        .map(|node| &*node.name)
-        .collect();
+    let names: Vec<&str> = expanded.nodes.iter().map(|node| &*node.name).collect();
     assert!(names.contains(&"MeshA"));
     assert!(names.contains(&"MeshB"));
 }
