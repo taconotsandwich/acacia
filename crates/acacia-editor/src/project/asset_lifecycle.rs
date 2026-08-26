@@ -30,7 +30,7 @@ mod lifecycle_state;
 mod registry_io;
 use lifecycle_state::{asset_lifecycle_state, AssetLifecycleScanContext};
 #[cfg(test)]
-use registry_io::fixture_worker_executable;
+pub(crate) use registry_io::fixture_worker_executable;
 #[cfg(test)]
 pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{

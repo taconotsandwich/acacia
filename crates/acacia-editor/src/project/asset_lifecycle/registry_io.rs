@@ -82,17 +82,64 @@ pub(crate) fn project_import_service_for_project_target(
     }
 }
 
+/// Locate the prebuilt import fixture worker.
+///
+/// Cargo cannot build one package's binary as a prerequisite of another
+/// package's tests, so the worker is staged out of band and named by
+/// `ACACIA_IMPORT_FIXTURE_WORKER_PATH`. The verify harness sets that variable
+/// per step; a bare `cargo test -p acacia-editor` does not, and `cfg(test)`
+/// alone routes every project-opening test through here.
+///
+/// The fallback names the harness's dedicated target directory rather than
+/// `target/debug`, which would be the obvious choice and is the wrong one. A
+/// worker at `target/debug/acacia-import-worker` is whatever the last build
+/// left there, and an ordinary build compiles it *without*
+/// `import-worker-fixtures` -- same file name, no fixture importers, so it
+/// starts and handshakes and only then fails to import. The dedicated
+/// directory is written by one command that always passes the feature, so what
+/// it holds can be stale but is never the wrong worker.
 #[cfg(any(test, feature = "import-worker-fixtures"))]
 pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
-    let executable = std::path::PathBuf::from(
-        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
-    );
+    if let Some(configured) = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH") {
+        let executable = std::path::PathBuf::from(configured);
+        assert!(
+            executable.is_absolute(),
+            "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
+        );
+        return executable;
+    }
+    let staged = staged_fixture_worker();
     assert!(
-        executable.is_absolute(),
-        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
+        staged.is_file(),
+        "no import fixture worker available.\n\
+         ACACIA_IMPORT_FIXTURE_WORKER_PATH is unset and nothing is staged at {}.\n\
+         Stage it with:\n\
+         cargo build -p acacia-import --bin acacia-import-worker \\\n\
+         --features import-worker-fixtures \\\n\
+         --target-dir target/acacia-dev/import-fixture-worker\n\
+         `just check` stages it and sets the variable for every step that needs it.",
+        staged.display()
     );
-    executable
+    staged
+}
+
+/// The path `acacia-dev` stages the fixture worker into, relative to the
+/// workspace root. Owned by `acacia_dev::import_artifacts::IMPORT_FIXTURE_WORKER`
+/// and repeated here because `acacia-dev` is a harness, not a dependency. If
+/// the two drift, this fallback stops finding a file and the assertion above
+/// says exactly how to stage one -- it cannot start resolving something else.
+#[cfg(any(test, feature = "import-worker-fixtures"))]
+fn staged_fixture_worker() -> std::path::PathBuf {
+    #[cfg(windows)]
+    const STAGED: &str = "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker.exe";
+    #[cfg(not(windows))]
+    const STAGED: &str = "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
+
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crates/acacia-editor sits two directories below the workspace root")
+        .join(STAGED)
 }
 
 pub(crate) fn register_project_source_asset(

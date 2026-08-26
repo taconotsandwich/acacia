@@ -79,10 +79,7 @@ fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_regi
     let mut state = EditorState::default();
     let (_, project_service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     drop(project_service);
-    let worker = PathBuf::from(
-        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-            .expect("fixture worker path must be configured"),
-    );
+    let worker = crate::project::asset_lifecycle::fixture_worker_executable();
     let target = ImportTarget::default();
     let initialization = acacia_import_protocol::WorkerInitialization::new(
         "acacia-test-engine",
