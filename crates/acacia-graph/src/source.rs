@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use acacia_api_desc::DescriptorRef;
 use serde::{Deserialize, Serialize};
-use toml_edit::{ImDocument, Item};
+use toml_edit::{Document, Item};
 
 use crate::{
     validate_core_result, EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphId,
@@ -200,7 +200,7 @@ pub enum GraphSourceError {
 #[derive(Debug, Clone)]
 pub struct GraphSourceDocument {
     original: Vec<u8>,
-    syntax: ImDocument<String>,
+    syntax: Document<String>,
     graph: GraphDocument,
     index: GraphSourceIndex,
 }
@@ -208,7 +208,7 @@ pub struct GraphSourceDocument {
 impl GraphSourceDocument {
     pub fn parse(bytes: &[u8]) -> Result<Self, GraphSourceError> {
         let source = std::str::from_utf8(bytes)?;
-        let syntax = ImDocument::parse(source.to_string())?;
+        let syntax = Document::parse(source.to_string())?;
         let envelope: GraphEnvelope = toml::from_str(source)?;
         if envelope.type_name != GRAPH_SOURCE_TYPE {
             return Err(GraphSourceError::WrongType {
@@ -255,7 +255,7 @@ impl GraphSourceDocument {
         std::str::from_utf8(&self.original).expect("validated Graph source UTF-8")
     }
 
-    pub fn syntax(&self) -> &ImDocument<String> {
+    pub fn syntax(&self) -> &Document<String> {
         &self.syntax
     }
 
@@ -872,7 +872,7 @@ fn spaced(mut encoded: String) -> Result<String, toml::ser::Error> {
 }
 
 impl GraphSourceIndex {
-    fn scan(document: &ImDocument<String>, source: &str) -> Self {
+    fn scan(document: &Document<String>, source: &str) -> Self {
         let mut index = Self::default();
         for key in [
             "type",
@@ -951,7 +951,7 @@ impl GraphSourceIndex {
 }
 
 fn collect_table_starts(
-    document: &ImDocument<String>,
+    document: &Document<String>,
     source: &str,
     key: &str,
     kind: &'static str,
