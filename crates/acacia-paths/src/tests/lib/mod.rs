@@ -1,4 +1,59 @@
 use super::*;
+use crate::bundle::{
+    bundled_macos_contents_dir_from_executable, macos_contents_dir_from_executable,
+    outer_macos_contents_dir_from_helper_executable,
+};
+
+#[test]
+fn macos_contents_dir_recognizes_flat_app_executable() {
+    let executable = Path::new("/X/Foo.app/Contents/MacOS/bin");
+
+    assert_eq!(
+        macos_contents_dir_from_executable(executable),
+        Some(Path::new("/X/Foo.app/Contents"))
+    );
+}
+
+#[test]
+fn outer_macos_contents_dir_recognizes_nested_helper_executable() {
+    let executable = Path::new(
+        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
+    );
+
+    assert_eq!(
+        outer_macos_contents_dir_from_helper_executable(executable),
+        Some(Path::new("/Applications/Acacia.app/Contents"))
+    );
+}
+
+#[test]
+fn macos_bundle_helpers_reject_non_bundle_executable() {
+    let executable = Path::new("/usr/local/bin/acacia");
+
+    assert_eq!(macos_contents_dir_from_executable(executable), None);
+    assert_eq!(
+        outer_macos_contents_dir_from_helper_executable(executable),
+        None
+    );
+    assert_eq!(bundled_macos_contents_dir_from_executable(executable), None);
+}
+
+#[test]
+fn bundled_macos_contents_dir_prefers_outer_bundle_and_falls_back_to_flat_bundle() {
+    let helper_executable = Path::new(
+        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
+    );
+    let flat_executable = Path::new("/X/Foo.app/Contents/MacOS/bin");
+
+    assert_eq!(
+        bundled_macos_contents_dir_from_executable(helper_executable),
+        Some(Path::new("/Applications/Acacia.app/Contents"))
+    );
+    assert_eq!(
+        bundled_macos_contents_dir_from_executable(flat_executable),
+        Some(Path::new("/X/Foo.app/Contents"))
+    );
+}
 
 #[test]
 fn explicit_root_partitions_settings_state_data_cache_and_logs() {

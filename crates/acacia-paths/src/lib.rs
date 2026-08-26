@@ -1,3 +1,5 @@
+pub mod bundle;
+
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]

@@ -29,7 +29,6 @@ mod asset_preview_input;
 mod asset_structure_actions;
 mod background_work;
 mod build_actions;
-mod bundle_paths;
 mod command_helpers;
 mod console;
 mod console_actions;

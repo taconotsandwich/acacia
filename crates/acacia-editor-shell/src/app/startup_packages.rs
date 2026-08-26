@@ -4,9 +4,8 @@ use acacia_engine_packages::{
     editor_package_manifest_candidates_from_executable, parse_editor_package_build_manifest_v1,
     EditorPackageBuildManifest, EDITOR_BUILD_MANIFEST_FILE,
 };
+use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_project::manifest::ProjectManifest;
-
-use super::bundle_paths::outer_macos_contents_dir_from_helper_executable;
 
 pub(super) fn validate_startup_editor_package_support(project_root: &Path) -> Result<(), String> {
     let Some(manifest) = startup_editor_package_manifest()? else {

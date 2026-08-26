@@ -5,8 +5,8 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_manifest::{build_builtin_manifest, build_builtin_manifest_for_packages};
 use acacia_editor_runtime::NativeScriptManifestRefresh;
+use acacia_paths::bundle::bundled_macos_contents_dir_from_executable;
 
-use super::bundle_paths::bundled_macos_contents_dir_from_executable;
 use super::project_settings::project_settings_categories;
 use super::startup_report::report_startup_failed;
 
