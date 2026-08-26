@@ -351,6 +351,7 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
         &mut self,
         name: CowRcStr<'i>,
         input: &mut Parser<'i, 't>,
+        _declaration_start: &cssparser::ParserState,
     ) -> Result<Self::Declaration, CssParseError<'i>> {
         let property = parse_property(&name, input).map_err(|e| {
             let payload = match e {

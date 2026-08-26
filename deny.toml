@@ -13,7 +13,6 @@ version = 2
 yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste is a locked transitive pending upstream migration" },
-    { id = "RUSTSEC-2025-0057", reason = "fxhash is a locked transitive pending upstream migration" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser is locked transitively pending upstream migration" },
     { id = "RUSTSEC-2026-0194", reason = "quick-xml is locked transitively pending an upstream upgrade" },
     { id = "RUSTSEC-2026-0195", reason = "quick-xml is locked transitively pending an upstream upgrade" },
