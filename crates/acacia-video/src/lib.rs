@@ -41,17 +41,17 @@ pub use authoring::{
     video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
     VIDEO_RUNTIME_EXTENSION,
 };
-pub use source::{FileSource, MemorySource, VideoSource};
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
 pub use decode::{
-    ColorMatrix, ColorRange, FramePayload, PlaneError, VideoAudioMetadata, VideoAudioTrack,
-    VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, PlaneError, VideoAudioMetadata,
+    VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use instance::{PlaybackState, VideoPlayback, VideoState, VideoSurfaceId};
 pub use plugin::VideoPlugin;
+pub use source::{FileSource, MemorySource, VideoSource};
 
 #[cfg(feature = "ui")]
 pub use stream::StreamState;

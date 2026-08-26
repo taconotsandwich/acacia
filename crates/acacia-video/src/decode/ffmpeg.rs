@@ -19,8 +19,8 @@ use std::sync::{Arc, OnceLock};
 use ffmpeg_next as ff;
 
 use super::{
-    ColorMatrix, ColorRange, FramePayload, VideoAudioMetadata, VideoAudioTrack, VideoError,
-    VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, VideoAudioMetadata, VideoAudioTrack,
+    VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use crate::source::{MemorySource, VideoSource};
 use audio::{decode_all_audio, probe_audio_metadata};
@@ -314,16 +314,6 @@ impl FfmpegDecoder {
         Ok(decoder)
     }
 
-    /// The codec label the container's video stream decoded as.
-    pub fn codec(&self) -> &str {
-        &self.codec
-    }
-
-    /// FFmpeg demuxer name selected for the source container.
-    pub fn container(&self) -> &str {
-        &self.container
-    }
-
     /// Drain every currently-decodable video frame, scaling each to planar
     /// YUV 4:2:0 and pushing it onto the staging queue.
     fn drain_into_staging(&mut self) -> Result<(), VideoError> {
@@ -398,36 +388,6 @@ impl FfmpegDecoder {
         }
     }
 
-    /// Pixel dimensions of the decoded video stream.
-    pub fn dimensions(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
-
-    /// Nominal frame rate reported by the container.
-    pub fn frame_rate(&self) -> f32 {
-        self.frame_rate
-    }
-
-    /// Clip duration in seconds.
-    pub fn duration(&self) -> f64 {
-        self.duration
-    }
-
-    /// Exact frame count when the container provides one.
-    pub fn frame_count(&self) -> Option<usize> {
-        self.frame_count
-    }
-
-    /// Shared decoded audio track, when present.
-    pub fn audio(&self) -> Option<VideoAudioTrack> {
-        self.audio.clone()
-    }
-
-    /// Audio stream metadata without requiring the PCM payload to be decoded.
-    pub fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
-        self.audio_metadata.clone()
-    }
-
     fn update_scaler_for(&mut self, decoded: &ff::frame::Video) -> Result<(), VideoError> {
         let width = decoded.width();
         let height = decoded.height();
@@ -458,9 +418,51 @@ impl FfmpegDecoder {
         self.height = height;
         Ok(())
     }
+}
+
+impl VideoDecoder for FfmpegDecoder {
+    /// The codec label the container's video stream decoded as.
+    fn codec(&self) -> &str {
+        &self.codec
+    }
+
+    /// FFmpeg demuxer name selected for the source container.
+    fn container(&self) -> &str {
+        &self.container
+    }
+
+    /// Pixel dimensions of the decoded video stream.
+    fn dimensions(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    /// Nominal frame rate reported by the container.
+    fn frame_rate(&self) -> f32 {
+        self.frame_rate
+    }
+
+    /// Clip duration in seconds.
+    fn duration(&self) -> f64 {
+        self.duration
+    }
+
+    /// Exact frame count when the container provides one.
+    fn frame_count(&self) -> Option<usize> {
+        self.frame_count
+    }
+
+    /// Shared decoded audio track, when present.
+    fn audio(&self) -> Option<VideoAudioTrack> {
+        self.audio.clone()
+    }
+
+    /// Audio stream metadata without requiring the PCM payload to be decoded.
+    fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
+        self.audio_metadata.clone()
+    }
 
     /// Decode and return the next frame in presentation order.
-    pub fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         loop {
             if let Some(frame) = self.staging.pop_front() {
                 return Ok(Some(frame));
@@ -492,7 +494,7 @@ impl FfmpegDecoder {
     }
 
     /// Reposition to the nearest keyframe at or before `time` seconds.
-    pub fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
         if !time.is_finite() {
             return Err(VideoError::Decode("seek time must be finite".into()));
         }
@@ -516,6 +518,18 @@ impl FfmpegDecoder {
         self.eof = false;
         self.produced = (clamped * f64::from(self.frame_rate)).floor() as usize;
         Ok(())
+    }
+
+    /// FFmpeg is not interruptible as this crate wraps it.
+    ///
+    /// `ffmpeg_next::format::input_with_interrupt` registers the callback with
+    /// `Box::into_raw` and never reclaims it, so wiring one up would leak a
+    /// closure per decoder open -- trading a bounded teardown for unbounded
+    /// growth under exactly the surface churn that motivates the bound. The
+    /// callback also only covers demuxer I/O, not decode. This backend is
+    /// editor-bound, where teardown is not on a frame budget.
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
+        None
     }
 }
 

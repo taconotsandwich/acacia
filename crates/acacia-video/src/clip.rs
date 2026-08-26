@@ -12,7 +12,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::AssetError;
 
 use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
-use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoFrame};
+use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame};
 use crate::source::{FileSource, MemorySource, VideoSource};
 
 /// Source extensions claimed by the video importer.
@@ -180,8 +180,11 @@ impl VideoClip {
     }
 
     /// Open a video-only stream over this clip's shared compressed source.
-    pub(crate) fn open_decoder(&self) -> Result<FfmpegDecoder, crate::decode::VideoError> {
-        FfmpegDecoder::from_source(self.decode_source.clone(), false)
+    pub(crate) fn open_decoder(&self) -> Result<Box<dyn VideoDecoder>, crate::decode::VideoError> {
+        Ok(Box::new(FfmpegDecoder::from_source(
+            self.decode_source.clone(),
+            false,
+        )?))
     }
 
     /// Decode the first frame for editor thumbnails and still previews.
@@ -214,7 +217,7 @@ fn open_decoder(
     FfmpegDecoder::from_source(source, decode_audio).map_err(asset_error)
 }
 
-fn metadata_from_decoder(decoder: &FfmpegDecoder) -> VideoMetadata {
+fn metadata_from_decoder(decoder: &dyn VideoDecoder) -> VideoMetadata {
     let (width, height) = decoder.dimensions();
     VideoMetadata {
         frame_count: decoder.frame_count(),

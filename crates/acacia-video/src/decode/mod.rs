@@ -6,12 +6,14 @@
 
 pub mod ffmpeg;
 
+mod backend;
 mod convert;
 
 use std::sync::Arc;
 
 use thiserror::Error;
 
+pub use backend::{DecodeInterrupt, VideoDecoder};
 pub use convert::PlaneError;
 
 /// Three separately allocated `R8Unorm` planes with 2x2 chroma subsampling.
@@ -151,3 +153,7 @@ impl From<PlaneError> for VideoError {
         Self::Decode(error.to_string())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/backend/mod.rs"]
+mod tests;

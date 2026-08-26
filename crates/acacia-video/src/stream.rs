@@ -1,19 +1,19 @@
-//! Per-surface FFmpeg decode state.
+//! Per-surface decode state.
 //!
-//! Each presented surface owns one decoder worker and one current RGBA frame.
-//! `PreRender` only uploads a ready frame.
+//! Each presented surface owns one decoder worker and one current frame.
+//! `PreRender` only uploads a ready frame. Which backend decodes is not this
+//! module's business: it drives whatever [`VideoDecoder`] the clip opened.
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 
 use crate::clip::VideoClip;
-use crate::decode::ffmpeg::FfmpegDecoder;
-use crate::decode::{VideoError, VideoFrame};
+use crate::decode::{VideoDecoder, VideoError, VideoFrame};
 
 const REQUEST_QUEUE_CAPACITY: usize = 1;
 const DECODED_QUEUE_CAPACITY: usize = 2;
 
-/// Live FFmpeg position for one presented surface.
+/// Live decode position for one presented surface.
 pub struct StreamState {
     requests: Option<mpsc::SyncSender<DecodeRequest>>,
     responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
@@ -28,7 +28,7 @@ pub struct StreamState {
 }
 
 struct DecoderPosition {
-    decoder: FfmpegDecoder,
+    decoder: Box<dyn VideoDecoder>,
     current: Option<FrameTiming>,
 }
 
