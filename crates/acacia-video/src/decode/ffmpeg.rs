@@ -43,7 +43,11 @@ static FFMPEG_INIT: OnceLock<Result<(), String>> = OnceLock::new();
 struct SendScaler(ff::software::scaling::context::Context);
 
 // SAFETY: the scaler is accessed exclusively through `&mut` and never shared,
-// mirroring the crate's own `Send` impls for the sibling FFmpeg contexts.
+// mirroring the crate's own `Send` impls for the sibling FFmpeg contexts. The
+// claim is `Send` and deliberately not `Sync`: ownership may move between
+// threads, and two threads may never touch one scaler at once. Handing out
+// `&SendScaler` across threads, or reaching the inner context through anything
+// but `&mut self`, would break it.
 unsafe impl Send for SendScaler {}
 
 /// Shared compressed source backing one loaded clip and all of its decoders.
