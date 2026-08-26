@@ -59,10 +59,8 @@ impl TextShaper {
             attrs = attrs.weight(Weight(w));
         }
 
-        self.buffer
-            .set_size(font_system.inner_mut(), Some(max_width), None);
-        self.buffer
-            .set_text(font_system.inner_mut(), text, attrs, Shaping::Advanced);
+        self.buffer.set_size(Some(max_width), None);
+        self.buffer.set_text(text, &attrs, Shaping::Advanced, None);
         self.buffer
             .shape_until_scroll(font_system.inner_mut(), false);
 
@@ -110,7 +108,12 @@ impl TextShaper {
 
     pub fn set_metrics(&mut self, font_system: &mut FontSystem, font_size: f32, line_height: f32) {
         let metrics = Metrics::new(font_size, line_height);
-        self.buffer.set_metrics(font_system.inner_mut(), metrics);
+        self.buffer.set_metrics(metrics);
+        // 0.12's `Buffer::set_metrics` relaid out eagerly; 0.19 only marks the
+        // buffer dirty, so reshape here to keep `layout_runs` valid without a
+        // follow-up `shape` call.
+        self.buffer
+            .shape_until_scroll(font_system.inner_mut(), false);
     }
 }
 
