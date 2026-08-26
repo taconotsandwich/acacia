@@ -106,7 +106,7 @@ pub fn project_named_3d_node(
     world: &NodeFile,
     expected_name: &str,
 ) -> Result<RuntimeNode3dProjection, String> {
-    let mut matching = world.nodes.iter().filter(|node| node.name == expected_name);
+    let mut matching = world.nodes.iter().filter(|node| &*node.name == expected_name);
     let node = matching
         .next()
         .ok_or_else(|| format!("runtime snapshot has no node named `{expected_name}`"))?;
@@ -129,7 +129,7 @@ pub fn project_named_3d_node(
         .as_ref()
         .ok_or_else(|| format!("runtime node `{expected_name}` has no 3D transform"))?;
     Ok(RuntimeNode3dProjection {
-        name: node.name.clone(),
+        name: node.name.to_string(),
         dimension: dimension.to_owned(),
         transform: RuntimeTransform3dProjection {
             position_bits: transform.position.map(f32::to_bits),
@@ -156,11 +156,12 @@ pub fn project_world_roots(world: &NodeFile) -> RuntimeWorldRootsProjection {
         .filter(|(_, node)| node.parent.is_none())
         .map(|(source_index, node)| RuntimeRootNodeProjection {
             source_index,
-            name: node.name.clone(),
+            name: node.name.to_string(),
             dimension: node
                 .dimension
-                .clone()
-                .unwrap_or_else(|| "general".to_owned()),
+                .as_deref()
+                .unwrap_or("general")
+                .to_owned(),
         })
         .collect();
     RuntimeWorldRootsProjection {

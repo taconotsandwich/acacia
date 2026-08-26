@@ -171,11 +171,11 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     // Every child gets the `_ts{first_gid}` suffix.
     let ground_node = tilemap_nodes
         .iter()
-        .find(|n| n.name == "ground_ts1")
+        .find(|n| n.name == "ground_ts1".into())
         .expect("'ground_ts1' child node");
     let ground_ts5_node = tilemap_nodes
         .iter()
-        .find(|n| n.name == "ground_ts5")
+        .find(|n| n.name == "ground_ts5".into())
         .expect("'ground_ts5' child node");
 
     // Both children parent to the root.

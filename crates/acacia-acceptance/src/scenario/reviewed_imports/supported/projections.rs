@@ -306,14 +306,14 @@ pub(super) fn validate_hierarchy_projection(
     let names = file
         .nodes
         .iter()
-        .map(|node| (node.id, node.name.as_str()))
+        .map(|node| (node.id, &*node.name))
         .collect::<BTreeMap<_, _>>();
     let actual = file
         .nodes
         .iter()
         .map(|node| {
             Ok((
-                node.name.as_str(),
+                &*node.name,
                 node.parent
                     .map(|parent| {
                         names

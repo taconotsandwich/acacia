@@ -63,7 +63,7 @@ fn load_parsed(
             .iter()
             .find_map(|node| node.instance.as_ref())
         {
-            return Err(NodeError::InstanceResolverRequired(instance_path.clone()));
+            return Err(NodeError::InstanceResolverRequired(instance_path.to_string()));
         }
     }
 
@@ -140,7 +140,7 @@ fn load_parsed(
             return Err(err);
         }
         if !node.name.is_empty() {
-            world.add_component(entity, Name::new(node.name.clone()));
+            world.add_component(entity, Name::new(node.name.to_string()));
         }
 
         match node.parent {

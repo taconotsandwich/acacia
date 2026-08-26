@@ -201,7 +201,8 @@ fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
 // -- node-tree helpers -------------------------------------------------------
 
 fn node_names(file: &NodeFile) -> BTreeSet<String> {
-    let names: BTreeSet<String> = file.nodes.iter().map(|node| node.name.clone()).collect();
+    let names: BTreeSet<String> =
+        file.nodes.iter().map(|node| node.name.to_string()).collect();
     assert_eq!(
         names.len(),
         file.nodes.len(),
@@ -213,7 +214,7 @@ fn node_names(file: &NodeFile) -> BTreeSet<String> {
 fn node_by_name<'a>(file: &'a NodeFile, name: &str) -> &'a NodeData {
     file.nodes
         .iter()
-        .find(|node| node.name == name)
+        .find(|node| &*node.name == name)
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
@@ -228,8 +229,8 @@ fn parent_name_map(file: &NodeFile) -> BTreeMap<String, Option<String>> {
             let parent = node
                 .parent
                 .and_then(|pid| by_id.get(&pid))
-                .map(|parent| parent.name.clone());
-            (node.name.clone(), parent)
+                .map(|parent| parent.name.to_string());
+            (node.name.to_string(), parent)
         })
         .collect()
 }

@@ -371,10 +371,10 @@ pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3
     components.insert("Camera3D".to_string(), acacia_binary::Value::Table(camera));
     NodeData {
         id: thumbnail_node_id("camera").uuid(),
-        name: "ModelThumbnailCamera".to_string(),
+        name: "ModelThumbnailCamera".into(),
         order: 3,
         parent: Some(parent.uuid()),
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(framing.transform),
         transform_2d: None,
         components,
@@ -414,10 +414,10 @@ pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
         * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH + 0.3);
     NodeData {
         id: thumbnail_node_id("light").uuid(),
-        name: "ModelThumbnailLight".to_string(),
+        name: "ModelThumbnailLight".into(),
         order: 2,
         parent: Some(parent.uuid()),
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D {
             position: [0.0, 0.0, 0.0],
             rotation: rotation.to_array(),
@@ -445,10 +445,10 @@ pub(super) fn thumbnail_preview_world(
     let mut nodes = vec![
         NodeData {
             id: root_id.uuid(),
-            name: "ModelThumbnailRoot".to_string(),
+            name: "ModelThumbnailRoot".into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
@@ -459,16 +459,16 @@ pub(super) fn thumbnail_preview_world(
         },
         NodeData {
             id: thumbnail_node_id("model").uuid(),
-            name: "ModelThumbnail".to_string(),
+            name: "ModelThumbnail".into(),
             order: 1,
             parent: Some(root_id.uuid()),
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
             refs: Default::default(),
-            instance: Some(instance_path.to_string()),
+            instance: Some(instance_path.into()),
             overrides: None,
         },
         thumbnail_light_node(root_id),
@@ -499,10 +499,10 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
             },
             nodes: vec![NodeData {
                 id: AssetId::from_stable_name("acacia://editor/viewport/empty-preview/root").uuid(),
-                name: "EmptyPreviewRoot".to_string(),
+                name: "EmptyPreviewRoot".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 transform_3d: None,
                 transform_2d: None,
                 components: acacia_binary::Table::new(),

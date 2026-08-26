@@ -17,10 +17,10 @@ fn rooted_node_file(dimension: NodeDimension) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Root".to_string(),
+            name: "Root".into(),
             order: 0,
             parent: None,
-            dimension: Some(dimension.as_serialized_key().to_string()),
+            dimension: Some(dimension.as_serialized_key().into()),
             transform_3d,
             transform_2d,
             components: acacia_binary::Table::new(),

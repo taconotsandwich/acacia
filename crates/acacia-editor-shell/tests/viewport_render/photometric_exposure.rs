@@ -204,10 +204,10 @@ fn node_3d(
 ) -> NodeData {
     NodeData {
         id: Uuid::from_u128(id),
-        name: name.to_string(),
+        name: name.into(),
         order,
         parent,
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(transform),
         transform_2d: None,
         components,

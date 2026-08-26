@@ -255,7 +255,7 @@ fn collect_references(
                 for id in collector(&payload.fields)? {
                     if id != AssetId::NIL {
                         refs.push(NodeAssetReference {
-                            node: node.name.clone(),
+                            node: node.name.to_string(),
                             component: component.clone(),
                             field: None,
                             id,

@@ -177,10 +177,10 @@ fn node_3d(
 ) -> NodeData {
     NodeData {
         id: Uuid::from_u128(id),
-        name: name.to_string(),
+        name: name.into(),
         order: 0,
         parent: parent.map(Uuid::from_u128),
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components,
@@ -311,7 +311,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     // authored instance node, exactly what drag-to-instantiate saves.
     let instance_root = Uuid::from_u128(0xF00);
     let mut instance = node_3d(0xF00, "crate", Some(0x1), acacia_binary::Table::new());
-    instance.instance = Some(fragment.to_string());
+    instance.instance = Some(fragment.into());
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0xAAA),

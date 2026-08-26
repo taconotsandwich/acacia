@@ -1,5 +1,6 @@
 use alloc::format;
 use alloc::string::{String, ToString};
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use super::normalize::*;
@@ -46,7 +47,7 @@ pub fn expand_all_instances(
         let sub = expand_instance_inner(node, &source, resolver, &mut guard)?;
         metas.push(InstanceRootMeta {
             instance_root_id: node.id,
-            source_path: path,
+            source_path: path.to_string(),
             members: sub.meta,
             warnings: sub.warnings,
         });
@@ -317,7 +318,7 @@ fn expand_body(
         expanded.overrides = None;
 
         if is_root {
-            expanded.name = root_name.to_string();
+            expanded.name = Arc::from(root_name);
             expanded.order = root_order;
             // Keep the root's transform key matching its own dimension: a 3D root
             // takes the 3D placement, a 2D root takes the 2D placement, a general

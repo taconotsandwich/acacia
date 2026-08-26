@@ -52,10 +52,10 @@ fn test_world(nodes: Vec<NodeData>) -> NodeFile {
 fn node_2d(id: Uuid, position: [f32; 2]) -> NodeData {
     NodeData {
         id,
-        name: "Node2D".to_string(),
+        name: "Node2D".into(),
         order: 0,
         parent: None,
-        dimension: Some("2d".to_string()),
+        dimension: Some("2d".into()),
         transform_3d: None,
         transform_2d: Some(TransformData2D {
             position,
@@ -73,10 +73,10 @@ fn node_2d(id: Uuid, position: [f32; 2]) -> NodeData {
 fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
     NodeData {
         id,
-        name: "Node3D".to_string(),
+        name: "Node3D".into(),
         order: 0,
         parent: None,
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D {
             position,
             rotation: [0.0, 0.0, 0.0, 1.0],

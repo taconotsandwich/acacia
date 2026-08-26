@@ -75,7 +75,7 @@ fn assert_reviewed_fixture(world: &acacia_node::NodeFile) {
     let node = world
         .nodes
         .iter()
-        .find(|node| node.name == BODY_NAME)
+        .find(|node| node.name == BODY_NAME.into())
         .unwrap();
     assert!(
         node.scripts.is_empty(),

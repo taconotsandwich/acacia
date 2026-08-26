@@ -7,6 +7,10 @@ struct Entries<'a> {
     /// harmless to read, so a player build does not carry the bitmap.
     #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     used: Vec<core::cell::Cell<bool>>,
+    /// One shared string per entry, built on first resolve. The table already
+    /// holds one entry per distinct payload, so this is one allocation per
+    /// distinct string in the file rather than one per reference to it.
+    strings: Vec<core::cell::OnceCell<Arc<str>>>,
 }
 
 impl<'a> Entries<'a> {
@@ -62,6 +66,7 @@ impl<'a> Entries<'a> {
             count,
             #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
             used: (0..count).map(|_| core::cell::Cell::new(false)).collect(),
+            strings: (0..count).map(|_| core::cell::OnceCell::new()).collect(),
         })
     }
 
@@ -69,7 +74,10 @@ impl<'a> Entries<'a> {
         self.count
     }
 
-    fn resolve(&self, index: u32) -> Result<&'a [u8], acacia_binary::BinaryError> {
+    /// Validates an entry index and records the reference. Splitting this out
+    /// of `resolve` lets the shared-string path reuse the bookkeeping while
+    /// answering from its cache instead of the byte slice.
+    fn slot(&self, index: u32) -> Result<usize, acacia_binary::BinaryError> {
         let count = self.len();
         let Some(addressable) = usize::try_from(index)
             .ok()
@@ -81,9 +89,43 @@ impl<'a> Entries<'a> {
         };
         #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
         self.used[addressable].set(true);
+        Ok(addressable)
+    }
+
+    fn bytes(&self, addressable: usize) -> &'a [u8] {
         let start = self.offsets[addressable];
         let end = self.offsets[addressable + 1];
-        Ok(&self.data[start..end])
+        &self.data[start..end]
+    }
+
+    fn resolve(&self, index: u32) -> Result<&'a [u8], acacia_binary::BinaryError> {
+        self.slot(index).map(|addressable| self.bytes(addressable))
+    }
+
+    /// Resolves an entry as a string every reference to it can share. The file
+    /// interns its payloads; without this the loader deep-copied a string once
+    /// per reference, so a name appearing on twenty nodes cost twenty
+    /// allocations.
+    fn resolve_shared(
+        &self,
+        index: u32,
+        context: ReadContext<'a>,
+    ) -> Result<Arc<str>, ReadFault<'a>> {
+        let addressable = self.slot(index).map_err(|error| ReadFault::Context {
+            context,
+            issue: ReadContextIssue::Binary(error),
+        })?;
+        if let Some(shared) = self.strings[addressable].get() {
+            return Ok(shared.clone());
+        }
+        let text =
+            core::str::from_utf8(self.bytes(addressable)).map_err(|error| ReadFault::Context {
+                context,
+                issue: ReadContextIssue::EntryUtf8 { index, error },
+            })?;
+        let shared = Arc::<str>::from(text);
+        let _ = self.strings[addressable].set(Arc::clone(&shared));
+        Ok(shared)
     }
 
     #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]

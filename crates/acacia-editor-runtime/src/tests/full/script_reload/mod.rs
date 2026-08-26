@@ -32,7 +32,7 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
         },
         nodes: vec![NodeData {
             id: node_id,
-            name: "Entity".to_string(),
+            name: "Entity".into(),
             order: 0,
             parent: None,
             dimension: None,

@@ -57,7 +57,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 fn scene_node(name: &str, transform_3d: Option<acacia_node::TransformData3D>) -> NodeData {
     NodeData {
         id: Uuid::new_v4(),
-        name: name.to_string(),
+        name: name.into(),
         order: 0,
         parent: None,
         dimension: Some(
@@ -66,7 +66,7 @@ fn scene_node(name: &str, transform_3d: Option<acacia_node::TransformData3D>) ->
             } else {
                 "general"
             }
-            .to_string(),
+            .into(),
         ),
         transform_3d,
         transform_2d: None,

@@ -291,10 +291,10 @@ fn ui_document_preview_world_with_settings(
     }
     nodes.push(NodeData {
         id: canvas_id,
-        name: "UICanvasPreview".to_string(),
+        name: "UICanvasPreview".into(),
         order: 0,
         parent: None,
-        dimension: Some("general".to_string()),
+        dimension: Some("general".into()),
         transform_3d: None,
         transform_2d: None,
         components,
@@ -328,10 +328,10 @@ fn ui_preview_camera_node() -> NodeData {
     components.insert("Camera2D".to_string(), acacia_binary::Value::Table(camera));
     NodeData {
         id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/camera2d").uuid(),
-        name: "UIPreviewCamera2D".to_string(),
+        name: "UIPreviewCamera2D".into(),
         order: 0,
         parent: None,
-        dimension: Some("2d".to_string()),
+        dimension: Some("2d".into()),
         transform_3d: None,
         transform_2d: Some(TransformData2D::default()),
         components,
@@ -347,10 +347,10 @@ fn ui_preview_world_placement_node() -> NodeData {
     NodeData {
         id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d")
             .uuid(),
-        name: "UIPreviewPlacement2D".to_string(),
+        name: "UIPreviewPlacement2D".into(),
         order: 0,
         parent: None,
-        dimension: Some("2d".to_string()),
+        dimension: Some("2d".into()),
         transform_3d: None,
         transform_2d: Some(TransformData2D::default()),
         components: acacia_binary::Table::new(),

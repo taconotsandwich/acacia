@@ -291,14 +291,14 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
     let camera = camera_world
         .nodes
         .iter()
-        .find(|node| node.name == "UIPreviewCamera2D")
+        .find(|node| node.name == "UIPreviewCamera2D".into())
         .expect("synthetic camera node");
     assert_eq!(camera.dimension.as_deref(), Some("2d"));
     assert!(camera.components.contains_key("Camera2D"));
     let canvas = camera_world
         .nodes
         .iter()
-        .find(|node| node.name == "UICanvasPreview")
+        .find(|node| node.name == "UICanvasPreview".into())
         .expect("canvas node");
     let canvas_table = canvas
         .components
@@ -322,20 +322,20 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
     assert_eq!(world_space.nodes.len(), 3);
     assert!(
         world_space.nodes.iter().any(|node| {
-            node.name == "UIPreviewCamera2D" && node.components.contains_key("Camera2D")
+            node.name == "UIPreviewCamera2D".into() && node.components.contains_key("Camera2D")
         }),
         "world-space asset preview should include a synthetic Camera2D view"
     );
     let placement = world_space
         .nodes
         .iter()
-        .find(|node| node.name == "UIPreviewPlacement2D")
+        .find(|node| node.name == "UIPreviewPlacement2D".into())
         .expect("synthetic placement node");
     assert_eq!(placement.dimension.as_deref(), Some("2d"));
     let canvas = world_space
         .nodes
         .iter()
-        .find(|node| node.name == "UICanvasPreview")
+        .find(|node| node.name == "UICanvasPreview".into())
         .expect("canvas node");
     let canvas_table = canvas
         .components

@@ -92,10 +92,10 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Cube".to_string(),
+            name: "Cube".into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(Default::default()),
             transform_2d: None,
             components,
@@ -150,10 +150,10 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     );
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
-        name: "Mesh".to_string(),
+        name: "Mesh".into(),
         order: 0,
         parent: None,
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(Default::default()),
         transform_2d: None,
         components,
@@ -235,10 +235,10 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     );
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
-        name: "Mesh".to_string(),
+        name: "Mesh".into(),
         order: 0,
         parent: None,
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(Default::default()),
         transform_2d: None,
         components,
@@ -333,10 +333,10 @@ fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Cube".to_string(),
+            name: "Cube".into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(Default::default()),
             transform_2d: None,
             components,

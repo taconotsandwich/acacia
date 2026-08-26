@@ -26,13 +26,13 @@ mod tests {
             nodes: vec![
                 NodeData {
                     id: root_id,
-                    name: "Root".to_string(),
+                    name: "Root".into(),
                     order: 0,
                     parent: None,
                     #[cfg(feature = "dimension-3d")]
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     #[cfg(not(feature = "dimension-3d"))]
-                    dimension: Some("general".to_string()),
+                    dimension: Some("general".into()),
                     #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(TransformData3D {
                         position: [1.0, 2.0, 3.0],
@@ -49,13 +49,13 @@ mod tests {
                 },
                 NodeData {
                     id: child_id,
-                    name: "Child".to_string(),
+                    name: "Child".into(),
                     order: 10,
                     parent: Some(root_id),
                     #[cfg(feature = "dimension-3d")]
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     #[cfg(not(feature = "dimension-3d"))]
-                    dimension: Some("general".to_string()),
+                    dimension: Some("general".into()),
                     #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(TransformData3D::default()),
                     #[cfg(feature = "dimension-2d")]
@@ -281,13 +281,13 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "NodeAssetRoot".to_string(),
+                name: "NodeAssetRoot".into(),
                 order: 0,
                 parent: None,
                 #[cfg(feature = "dimension-3d")]
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(not(feature = "dimension-3d"))]
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D::default()),
                 #[cfg(feature = "dimension-2d")]
@@ -295,7 +295,7 @@ mod tests {
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
-                instance: Some("node_assets/enemy.acacia".to_string()),
+                instance: Some("node_assets/enemy.acacia".into()),
                 overrides: Some(overrides),
             }],
         };
@@ -323,13 +323,13 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "ScriptedNode".to_string(),
+                name: "ScriptedNode".into(),
                 order: 0,
                 parent: None,
                 #[cfg(feature = "dimension-3d")]
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(not(feature = "dimension-3d"))]
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D::default()),
                 #[cfg(feature = "dimension-2d")]
@@ -360,10 +360,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "SpriteRoot".to_string(),
+                name: "SpriteRoot".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("2d".to_string()),
+                dimension: Some("2d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
@@ -398,10 +398,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "BadSpriteRoot".to_string(),
+                name: "BadSpriteRoot".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D {
                     position: [1.0, 0.0, 0.0],
@@ -441,10 +441,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
@@ -480,10 +480,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some(dimension.to_string()),
+                dimension: Some(dimension.into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
@@ -543,10 +543,10 @@ mod tests {
         let light_id = Uuid::parse_str("55555555-0000-0000-0000-000000000003").unwrap();
         let child = |id: Uuid, name: &str| NodeData {
             id,
-            name: name.to_string(),
+            name: name.into(),
             order: 0,
             parent: Some(root_id),
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]
@@ -567,11 +567,11 @@ mod tests {
             nodes: vec![
                 NodeData {
                     id: root_id,
-                    name: "Root".to_string(),
+                    name: "Root".into(),
                     order: 0,
                     parent: None,
                     #[cfg(feature = "dimension-3d")]
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     #[cfg(not(feature = "dimension-3d"))]
                     dimension: Some("general".to_string()),
                     #[cfg(feature = "dimension-3d")]

@@ -15,10 +15,10 @@ const ASSET_ID: Uuid = Uuid::from_u128(42);
 fn node(id: Uuid, parent: Option<Uuid>, scripts: acacia_binary::Table) -> NodeData {
     NodeData {
         id,
-        name: String::new(),
+        name: "".into(),
         order: 0,
         parent,
-        dimension: Some("2d".to_owned()),
+        dimension: Some("2d".into()),
         #[cfg(feature = "dimension-3d")]
         transform_3d: None,
         #[cfg(feature = "dimension-2d")]

@@ -14,10 +14,10 @@ fn filters_only_explicit_component_identities() {
         },
         nodes: vec![NodeData {
             id: acacia_core::__private::fresh_uuid(),
-            name: "root".to_string(),
+            name: "root".into(),
             order: 0,
             parent: None,
-            dimension: Some("general".to_string()),
+            dimension: Some("general".into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: None,
             #[cfg(feature = "dimension-2d")]

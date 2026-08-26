@@ -118,13 +118,13 @@ fn expand_root_uses_instance_name_and_order() {
         nodes: vec![node(0x10, "SourceRoot", None)],
     };
     let mut inst = instance_of("p", 0xF0);
-    inst.name = "authored_instance".to_string();
+    inst.name = "authored_instance".into();
     inst.order = 42;
 
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
 
     assert_eq!(result.nodes[0].id, inst.id);
-    assert_eq!(result.nodes[0].name, "authored_instance");
+    assert_eq!(&*result.nodes[0].name, "authored_instance");
     assert_eq!(result.nodes[0].order, 42);
 }
 
@@ -190,7 +190,7 @@ scale = [1.0, 1.0]
     let (expanded, metas) = expand_project_node_instances(world, &project_root).unwrap();
 
     assert_eq!(expanded.nodes.len(), 1);
-    assert_eq!(expanded.nodes[0].name, "PlacedEnemy");
+    assert_eq!(&*expanded.nodes[0].name, "PlacedEnemy");
     assert_eq!(expanded.nodes[0].order, 7);
     assert!(expanded.nodes[0].instance.is_none());
     assert!(expanded.nodes[0].overrides.is_none());
@@ -275,7 +275,7 @@ fn expand_nested_descendant_override() {
     let child = result
         .nodes
         .iter()
-        .find(|n| n.name == "Child")
+        .find(|n| &*n.name == "Child")
         .expect("child present");
     assert_eq!(
         child.components["Health"].as_table().unwrap()["max_hp"].as_integer(),
@@ -399,7 +399,7 @@ fn expand_nested_source() {
         header: header(),
         nodes: vec![node(0x10, "OuterRoot", None), {
             let mut nested = node(0x11, "Nested", Some(0x10));
-            nested.instance = Some("inner".to_string());
+            nested.instance = Some("inner".into());
             nested
         }],
     };
@@ -410,7 +410,7 @@ fn expand_nested_source() {
     let result = expand_instance(&inst, &outer, &mut resolver, &mut HashSet::new()).unwrap();
     // OuterRoot + InnerRoot
     assert_eq!(result.nodes.len(), 2);
-    let inner_root = result.nodes.iter().find(|n| n.name == "Nested").unwrap();
+    let inner_root = result.nodes.iter().find(|n| &*n.name == "Nested").unwrap();
     assert_eq!(
         inner_root.components["Health"].as_table().unwrap()["max_hp"].as_integer(),
         Some(7)
@@ -428,7 +428,7 @@ fn expand_cycle_detected() {
         header: header(),
         nodes: vec![{
             let mut n = node(0x10, "A", None);
-            n.instance = Some("b".to_string());
+            n.instance = Some("b".into());
             n
         }],
     };
@@ -436,7 +436,7 @@ fn expand_cycle_detected() {
         header: header(),
         nodes: vec![{
             let mut n = node(0x20, "B", None);
-            n.instance = Some("a".to_string());
+            n.instance = Some("a".into());
             n
         }],
     };
@@ -489,6 +489,6 @@ fn expand_added_node_appended_under_root() {
     );
     inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
-    let extra = result.nodes.iter().find(|n| n.name == "Extra").unwrap();
+    let extra = result.nodes.iter().find(|n| &*n.name == "Extra").unwrap();
     assert_eq!(extra.parent, Some(inst.id));
 }

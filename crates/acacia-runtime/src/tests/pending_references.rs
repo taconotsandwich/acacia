@@ -81,10 +81,10 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
         },
         nodes: vec![acacia_node::file::NodeData {
             id: uuid::Uuid::new_v4(),
-            name: "ReferenceOwner".to_owned(),
+            name: "ReferenceOwner".into(),
             order: 0,
             parent: None,
-            dimension: Some("general".to_owned()),
+            dimension: Some("general".into()),
             transform_3d: None,
             transform_2d: None,
             components: acacia_binary::Table::new(),

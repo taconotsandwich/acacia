@@ -286,10 +286,10 @@ mod gpu_tests {
         );
         NodeData {
             id: Uuid::new_v4(),
-            name: "Model".to_string(),
+            name: "Model".into(),
             order: 1,
             parent: Some(root_id),
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
@@ -347,10 +347,10 @@ mod gpu_tests {
             nodes: vec![
                 NodeData {
                     id: root_id,
-                    name: "Root".to_string(),
+                    name: "Root".into(),
                     order: 0,
                     parent: None,
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     transform_3d: Some(TransformData3D::default()),
                     transform_2d: None,
                     components: acacia_binary::Table::new(),
@@ -419,10 +419,10 @@ mod gpu_tests {
             },
             nodes: vec![NodeData {
                 id: Uuid::new_v4(),
-                name: "hero".to_string(),
+                name: "hero".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 transform_3d: Some(TransformData3D::default()),
                 transform_2d: None,
                 components,

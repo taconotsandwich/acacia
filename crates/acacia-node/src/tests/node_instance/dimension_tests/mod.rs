@@ -20,7 +20,7 @@ fn strict_header() -> crate::file::NodeHeader {
 /// transform table.
 fn node_dim(id: u128, name: &str, parent: Option<u128>, dim: &str) -> NodeData {
     let mut n = node(id, name, parent);
-    n.dimension = Some(dim.to_string());
+    n.dimension = Some(dim.into());
     match dim {
         "2d" => {
             n.transform_3d = None;
@@ -188,7 +188,7 @@ fn override_transform_2d_on_2d_node_applies() {
         ],
     };
     let mut inst = instance_of("p", 0xF0);
-    inst.dimension = Some("2d".to_string());
+    inst.dimension = Some("2d".into());
     inst.transform_3d = None;
     inst.transform_2d = Some(TransformData2D::default());
     let child_key = Uuid::from_u128(0x11).to_string();
@@ -208,7 +208,7 @@ fn override_transform_2d_on_2d_node_applies() {
     );
     inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
-    let child = result.nodes.iter().find(|n| n.name == "Child").unwrap();
+    let child = result.nodes.iter().find(|n| &*n.name == "Child").unwrap();
     assert_eq!(child.transform_2d.as_ref().unwrap().position, [4.0, 5.0]);
 }
 
@@ -240,7 +240,7 @@ fn override_transform_3d_on_3d_node_applies() {
     );
     inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
-    let child = result.nodes.iter().find(|n| n.name == "Child").unwrap();
+    let child = result.nodes.iter().find(|n| &*n.name == "Child").unwrap();
     assert_eq!(
         child.transform_3d.as_ref().unwrap().position,
         [7.0, 8.0, 9.0]
@@ -259,7 +259,7 @@ fn added_general_under_dimensional_root_ok() {
     let added = node_dim(0x30, "Logic", None, "general");
     inst.overrides = Some(structural_added(&[added]));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
-    let logic = result.nodes.iter().find(|n| n.name == "Logic").unwrap();
+    let logic = result.nodes.iter().find(|n| &*n.name == "Logic").unwrap();
     assert_eq!(logic.parent, Some(inst.id));
 }
 
@@ -272,7 +272,7 @@ fn added_dimensional_under_general_root_rejected() {
         nodes: vec![node_dim(0x10, "Root", None, "general")],
     };
     let mut inst = instance_of("p", 0xF0);
-    inst.dimension = Some("general".to_string());
+    inst.dimension = Some("general".into());
     inst.transform_3d = None;
     let added = node_dim(0x30, "Box", None, "3d");
     inst.overrides = Some(structural_added(&[added]));

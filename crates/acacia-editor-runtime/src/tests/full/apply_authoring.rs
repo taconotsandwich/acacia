@@ -77,10 +77,10 @@ fn authoring_world_drops_unknown_components_with_warnings() {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Lonely".to_string(),
+            name: "Lonely".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,

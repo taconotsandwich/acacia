@@ -317,7 +317,7 @@ intensity = 50.0
     assert_eq!(roundtrip.header.settings.ambient_color, [0.2, 0.2, 0.3]);
     assert_eq!(roundtrip.nodes.len(), 3);
 
-    assert_eq!(roundtrip.nodes[0].name, "environment");
+    assert_eq!(roundtrip.nodes[0].name, "environment".into());
     assert!(roundtrip.nodes[0].parent.is_none());
 
     // Packing rewrites authored component names to descriptor-id keys, so the
@@ -330,12 +330,12 @@ intensity = 50.0
     let rigidbody_key = acacia_node::file::component_storage_key(rigidbody.descriptor.id);
     let light_key = acacia_node::file::component_storage_key(point_light.descriptor.id);
 
-    assert_eq!(roundtrip.nodes[1].name, "player");
+    assert_eq!(roundtrip.nodes[1].name, "player".into());
     assert!(roundtrip.nodes[1].parent.is_some());
     assert!(roundtrip.nodes[1].components.contains_key(mesh_key.as_str()));
     assert!(roundtrip.nodes[1].components.contains_key(rigidbody_key.as_str()));
 
-    assert_eq!(roundtrip.nodes[2].name, "enemy-instance");
+    assert_eq!(roundtrip.nodes[2].name, "enemy-instance".into());
     assert!(roundtrip.nodes[2].instance.is_none());
     assert!(roundtrip.nodes[2].overrides.is_none());
     let light_payload = &roundtrip.nodes[2].components[light_key.as_str()];

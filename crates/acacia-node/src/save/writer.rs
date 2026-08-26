@@ -1,4 +1,5 @@
 pub(super) use acacia_core::__private::collections::HashSet;
+pub(super) use alloc::sync::Arc;
 pub(super) use std::fs;
 pub(super) use std::path::Path;
 
@@ -267,16 +268,16 @@ pub(crate) fn save_node_with_root_policy(
         // Persist node instance data if the entity is a node instance root.
         let instance = world
             .get_component::<NodeInstance>(entity)
-            .map(|inst| inst.source_path.clone());
+            .map(|inst| Arc::from(inst.source_path.as_str()));
 
         nodes.push(NodeData {
             id: uuid,
-            name,
+            name: Arc::from(name),
             order,
             parent: parent_uuid,
             // Authoritative dimension key, taken from the marker. Emitted on
             // every node in the strict format.
-            dimension: Some(dimension.as_serialized_key().to_string()),
+            dimension: Some(Arc::from(dimension.as_serialized_key())),
             #[cfg(feature = "dimension-3d")]
             transform_3d: transform_3d_data,
             #[cfg(feature = "dimension-2d")]

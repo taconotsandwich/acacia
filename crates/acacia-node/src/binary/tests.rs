@@ -37,6 +37,37 @@ mod packed_entry_tests {
     }
 
     #[test]
+    fn nodes_sharing_a_string_share_one_allocation() {
+        let mut tree = super::tests::make_test_tree();
+        tree.nodes[1].name = Arc::clone(&tree.nodes[0].name);
+        tree.nodes[0].instance = Some("node_asset://enemy".into());
+        tree.nodes[1].instance = Some("node_asset://enemy".into());
+        let restored = read_binary(&write_binary(&tree).unwrap()).unwrap();
+
+        // Both nodes point at one entry, so the reader must hand them one
+        // string. Value equality would pass on two separate copies; pointer
+        // equality is what says the file's interning survived the load.
+        assert!(Arc::ptr_eq(&restored.nodes[0].name, &restored.nodes[1].name));
+        assert!(Arc::ptr_eq(
+            restored.nodes[0].instance.as_ref().unwrap(),
+            restored.nodes[1].instance.as_ref().unwrap()
+        ));
+        // Dimension is uniform here, so Step 5 moved it into the header and
+        // every node resolves the same entry however many nodes the file has.
+        assert!(Arc::ptr_eq(
+            restored.nodes[0].dimension.as_ref().unwrap(),
+            restored.nodes[1].dimension.as_ref().unwrap()
+        ));
+        // The entry cache is gone with the reader, so the tree itself owns
+        // exactly one copy shared by exactly two nodes.
+        assert_eq!(Arc::strong_count(&restored.nodes[0].name), 2);
+
+        tree.nodes[1].name = "Child".into();
+        let distinct = read_binary(&write_binary(&tree).unwrap()).unwrap();
+        assert!(!Arc::ptr_eq(&distinct.nodes[0].name, &distinct.nodes[1].name));
+    }
+
+    #[test]
     fn a_field_costs_nothing_until_some_node_varies_it() {
         let mut tree = super::tests::make_test_tree();
         let uniform = write_binary(&tree).unwrap();
@@ -71,7 +102,7 @@ mod packed_entry_tests {
                 Some("general") => "2d",
                 _ => "general",
             };
-            tree.nodes[1].dimension = Some(odd_dimension.to_string());
+            tree.nodes[1].dimension = Some(odd_dimension.into());
             #[cfg(feature = "dimension-3d")]
             {
                 tree.nodes[1].transform_3d = None;
@@ -268,12 +299,12 @@ mod packed_entry_tests {
     #[test]
     fn empty_entry_zero_and_optional_empty_string_do_not_mean_absent() {
         let mut tree = super::tests::make_test_tree();
-        tree.nodes[0].name.clear();
-        tree.nodes[0].instance = Some(String::new());
+        tree.nodes[0].name = "".into();
+        tree.nodes[0].instance = Some("".into());
         tree.nodes[1].instance = None;
         let data = write_binary(&tree).unwrap();
         let restored = read_binary(&data).unwrap();
-        assert_eq!(restored.nodes[0].name, "");
+        assert_eq!(&*restored.nodes[0].name, "");
         assert_eq!(restored.nodes[0].instance.as_deref(), Some(""));
         assert_eq!(restored.nodes[1].instance, None);
         assert_eq!(read_u32_at(&data, name_entry_position(&data, 0)), 0);

@@ -327,10 +327,10 @@ fn typed_node_asset_file(gain: f64) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::from_u128(0x701),
-            name: "NodeAssetRoot".to_string(),
+            name: "NodeAssetRoot".into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
@@ -346,10 +346,10 @@ fn typed_node_asset_file_with_child(gain: f64) -> NodeFile {
     let mut file = typed_node_asset_file(gain);
     file.nodes.push(NodeData {
         id: Uuid::from_u128(0x702),
-        name: "NodeAssetChild".to_string(),
+        name: "NodeAssetChild".into(),
         order: 0,
         parent: Some(Uuid::from_u128(0x701)),
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components: acacia_binary::Table::new(),

@@ -119,7 +119,7 @@ fn node_file(output: &ImportOutput) -> NodeFile {
 fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
     file.nodes
         .iter()
-        .find(|node| node.name == name)
+        .find(|node| node.name == name.into())
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
@@ -232,7 +232,7 @@ fn obj_node_structure() {
     assert_eq!(file.nodes.len(), 4);
     let root = &file.nodes[0];
     assert_eq!(root.parent, None);
-    assert_eq!(root.name, "cube");
+    assert_eq!(root.name, "cube".into());
 
     let object = find_node(&file, "CubeObject");
     assert_eq!(object.parent, Some(root.id));

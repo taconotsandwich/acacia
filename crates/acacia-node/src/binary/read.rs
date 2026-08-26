@@ -104,8 +104,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             uuid,
             record.parent_index,
         )?;
-        let name =
-            resolve_entry_string(&entries, record.name_entry, ReadContext::NodeName(uuid))?;
+        let name = entries.resolve_shared(record.name_entry, ReadContext::NodeName(uuid))?;
 
         #[cfg(feature = "dimension-3d")]
         let mut transform_3d = None;
@@ -363,23 +362,15 @@ fn resolve_entry_str<'a>(
     })
 }
 
-fn resolve_entry_string<'a>(
-    entries: &Entries<'a>,
-    index: u32,
-    context: ReadContext<'a>,
-) -> Result<String, ReadFault<'a>> {
-    resolve_entry_str(entries, index, context).map(ToString::to_string)
-}
-
 fn read_optional_string<'a>(
     entries: &Entries<'a>,
     index: u32,
     context: ReadContext<'a>,
-) -> Result<Option<String>, ReadFault<'a>> {
+) -> Result<Option<Arc<str>>, ReadFault<'a>> {
     if index == ABSENT_ENTRY {
         Ok(None)
     } else {
-        resolve_entry_string(entries, index, context).map(Some)
+        entries.resolve_shared(index, context).map(Some)
     }
 }
 

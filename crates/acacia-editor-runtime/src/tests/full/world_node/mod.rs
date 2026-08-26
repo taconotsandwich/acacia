@@ -165,10 +165,10 @@ fn single_root_node_file(name: &str) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: name.to_string(),
+            name: name.into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: Table::new(),
@@ -252,7 +252,7 @@ fn setup_live_script_world(attach: bool) -> (World, Entity, Uuid, ScriptTypeId, 
 fn live_node(node_id: Uuid, scripts: Table) -> NodeData {
     NodeData {
         id: node_id,
-        name: "Live".to_string(),
+        name: "Live".into(),
         order: 0,
         parent: None,
         dimension: None,

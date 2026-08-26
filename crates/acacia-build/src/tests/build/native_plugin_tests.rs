@@ -366,7 +366,7 @@ scale = [1.0, 1.0, 1.0]
         node_file
             .nodes
             .iter()
-            .any(|node| node.name == "PlacedHero" && node.instance.is_none()),
+            .any(|node| node.name == "PlacedHero".into() && node.instance.is_none()),
         "the packed world carries the expanded instance root, not the unresolved fragment"
     );
 }

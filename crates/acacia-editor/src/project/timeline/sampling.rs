@@ -442,7 +442,7 @@ pub(crate) fn apply_timeline_sample(scene: &mut NodeFile, edits: &[TimelineSampl
     }
     let mut name_counts: HashMap<&str, usize> = HashMap::new();
     for node in &scene.nodes {
-        *name_counts.entry(node.name.as_str()).or_insert(0) += 1;
+        *name_counts.entry(&*node.name).or_insert(0) += 1;
     }
     // Owned copy so the count lookup does not borrow `scene` across the mutation.
     let unique: HashMap<String, ()> = name_counts
@@ -451,14 +451,14 @@ pub(crate) fn apply_timeline_sample(scene: &mut NodeFile, edits: &[TimelineSampl
         .map(|(name, _)| ((*name).to_string(), ()))
         .collect();
     for node in &mut scene.nodes {
-        if !unique.contains_key(node.name.as_str()) {
+        if !unique.contains_key(&*node.name) {
             continue;
         }
         let Some(transform) = node.transform_3d.as_mut() else {
             continue;
         };
         for edit in edits {
-            if edit.node != node.name {
+            if *edit.node != *node.name {
                 continue;
             }
             match &edit.value {

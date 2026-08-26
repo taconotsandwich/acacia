@@ -44,10 +44,10 @@ mod serialized_reference_tests {
     fn node_text_accepts_current_format_and_omits_empty_refs() {
         let node = NodeData {
             id: Uuid::from_u128(2),
-            name: "Root".to_string(),
+            name: "Root".into(),
             order: 0,
             parent: None,
-            dimension: Some("general".to_string()),
+            dimension: Some("general".into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: None,
             #[cfg(feature = "dimension-2d")]
@@ -95,10 +95,10 @@ mod serialized_reference_tests {
             },
             nodes: vec![NodeData {
                 id: Uuid::from_u128(2),
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]

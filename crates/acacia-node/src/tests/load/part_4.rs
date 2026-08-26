@@ -213,10 +213,10 @@ fn load_node_with_resolver_expands_instance_and_applies_override() {
         },
         nodes: vec![NodeData {
             id: Uuid::from_u128(0x501),
-            name: "Grunt".to_string(),
+            name: "Grunt".into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]

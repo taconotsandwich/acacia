@@ -14,10 +14,10 @@ fn test_node_file(root_name: &str) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: root_name.to_string(),
+            name: root_name.into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
@@ -113,7 +113,7 @@ fn resolves_fragment_path_from_project_import_store() {
     )
     .expect("fragment path resolves from cache");
     assert_eq!(resolved.header.name, "ImportedHero");
-    assert_eq!(resolved.nodes[0].name, "ImportedHero");
+    assert_eq!(resolved.nodes[0].name, "ImportedHero".into());
 }
 
 #[test]

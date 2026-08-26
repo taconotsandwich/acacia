@@ -176,7 +176,7 @@ fn node_file(output: &ImportOutput) -> NodeFile {
 fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
     file.nodes
         .iter()
-        .find(|node| node.name == name)
+        .find(|node| node.name == name.into())
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
@@ -217,7 +217,7 @@ fn cube_node_hierarchy_and_transforms() {
     assert_eq!(file.nodes.len(), 3);
     let root = &file.nodes[0];
     assert_eq!(root.parent, None);
-    assert_eq!(root.name, "cube");
+    assert_eq!(root.name, "cube".into());
 
     let pivot = find_node(&file, "Pivot");
     let cube = find_node(&file, "Cube");

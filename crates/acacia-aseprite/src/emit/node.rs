@@ -68,10 +68,10 @@ pub(super) fn emit_primary(
         / f32::from(document.header.pixel_ratio.height);
     let mut nodes = vec![NodeData {
         id: root_id,
-        name: source_name.clone(),
+        name: source_name.as_str().into(),
         order: 0,
         parent: None,
-        dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
+        dimension: Some(NodeDimension::D2.as_serialized_key().into()),
         transform_3d: None,
         transform_2d: Some(TransformData2D {
             position: [0.0, 0.0],
@@ -110,13 +110,13 @@ pub(super) fn emit_primary(
         nodes.push(NodeData {
             id: layer_node_ids[index],
             name: if layer.name.is_empty() {
-                format!("Layer{index:04}")
+                format!("Layer{index:04}").into()
             } else {
-                layer.name.clone()
+                layer.name.as_str().into()
             },
             order,
             parent: Some(parents[index].map_or(root_id, |parent| layer_node_ids[parent])),
-            dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
+            dimension: Some(NodeDimension::D2.as_serialized_key().into()),
             transform_3d: None,
             transform_2d: Some(transform_2d),
             components,

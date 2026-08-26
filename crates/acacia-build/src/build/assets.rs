@@ -153,7 +153,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
 
                         // Also check instance references.
                         if let Some(instance) = &node.instance {
-                            all_refs.push((node.name.clone(), instance.clone()));
+                            all_refs.push((node.name.to_string(), instance.to_string()));
                         }
                     }
                 }

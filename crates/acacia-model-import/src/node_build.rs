@@ -51,12 +51,12 @@ pub(crate) fn build_node_file(
     let root_id = stable_node_uuid(asset_id, "root");
     let mut root = NodeData {
         id: root_id,
-        name: source_name.to_string(),
+        name: source_name.into(),
         order: 0,
         parent: None,
         // The canonical node format requires `dimension` on every node;
         // imported model content is always 3D.
-        dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+        dimension: Some(NodeDimension::D3.as_serialized_key().into()),
         transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components: acacia_binary::Table::new(),
@@ -98,10 +98,10 @@ pub(crate) fn build_node_file(
             .unwrap_or(root_id);
         let mut node = NodeData {
             id: stable_node_uuid(asset_id, &model.stable_key),
-            name: model.name.clone(),
+            name: model.name.as_str().into(),
             order: order as i32,
             parent: Some(parent),
-            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
             transform_3d: Some(transform_data(model.transform)),
             transform_2d: None,
             components: acacia_binary::Table::new(),
@@ -141,7 +141,7 @@ pub(crate) fn build_node_file(
     let file = NodeFile {
         header: NodeHeader {
             id: stable_node_uuid(asset_id, "file"),
-            name: source_name.to_string(),
+            name: source_name.into(),
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },

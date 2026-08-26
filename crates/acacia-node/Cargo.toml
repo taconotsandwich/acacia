@@ -74,7 +74,9 @@ acacia-app = { path = "../acacia-app", default-features = false }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+# `rc` carries the `Arc<str>` impls that let a node share one allocation per
+# distinct packed string instead of owning a copy per node.
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive", "rc"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }

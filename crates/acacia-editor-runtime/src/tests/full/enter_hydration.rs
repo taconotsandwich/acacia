@@ -308,10 +308,10 @@ fn plain_3d_node_file(name: &str) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: name.to_string(),
+            name: name.into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
@@ -422,7 +422,7 @@ fn enter_expands_an_imported_node_subasset_instance() {
 
     let mut world = plain_3d_node_file("PlacedLapwing");
     world.header.name = "World".to_string();
-    world.nodes[0].instance = Some(instance);
+    world.nodes[0].instance = Some(instance.into());
 
     let mut backend = RuntimePlayBackend::new();
     backend
@@ -435,7 +435,7 @@ fn enter_expands_an_imported_node_subasset_instance() {
         snapshot
             .nodes
             .iter()
-            .any(|node| node.name == "PlacedLapwing" && node.instance.is_none()),
+            .any(|node| node.name == "PlacedLapwing".into() && node.instance.is_none()),
         "expanded instance root missing from the play world: {:?}",
         snapshot
             .nodes

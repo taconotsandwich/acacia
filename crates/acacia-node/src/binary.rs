@@ -1,5 +1,14 @@
 use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
+// The owned string type survives only in code a capability feature gates: the
+// reference fault's validation message and the writer's interning counts.
+#[cfg(any(
+    feature = "authoring",
+    feature = "node-references",
+    all(test, feature = "std")
+))]
+use alloc::string::String;
+use alloc::sync::Arc;
 #[cfg(all(test, feature = "std"))]
 use alloc::vec;
 use alloc::vec::Vec;

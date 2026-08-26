@@ -97,7 +97,7 @@ impl Node {
         let transform_3d = node.transform_3d.unwrap_or_default();
         let mut node = Self {
             id: node.id.to_string(),
-            name: node.name,
+            name: node.name.to_string(),
             active,
             parent_id: node.parent.map(|value| value.to_string()),
             order: node.order,
@@ -109,7 +109,7 @@ impl Node {
             components: node.components,
             scripts: node.scripts,
             refs: node.refs,
-            instance: node.instance,
+            instance: node.instance.map(|path| path.to_string()),
             overrides: node.overrides,
             inspector_fields: Vec::new(),
         };
@@ -228,16 +228,16 @@ impl Node {
         normalize_active_components(&mut components, self.active);
         Ok(NodeData {
             id,
-            name: self.name.clone(),
+            name: self.name.clone().into(),
             order: self.order,
             parent,
-            dimension: Some(dimension.as_serialized_key().to_string()),
+            dimension: Some(dimension.as_serialized_key().into()),
             transform_3d,
             transform_2d,
             components,
             scripts: self.scripts.clone(),
             refs: self.refs.clone(),
-            instance: self.instance.clone(),
+            instance: self.instance.clone().map(Into::into),
             overrides: self.overrides.clone(),
         })
     }

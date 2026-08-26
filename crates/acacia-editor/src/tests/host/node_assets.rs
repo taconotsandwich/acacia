@@ -29,7 +29,7 @@ fn host_route_edits_node_asset_node_field() {
     assert!(response.is_success(), "edit node asset field: {response:?}");
     let node_toml = acacia_node::read_node_file(&node_path).unwrap();
     let node_file: acacia_node::NodeFile = toml::from_str(&node_toml).unwrap();
-    assert_eq!(node_file.nodes[0].name, "Card QA");
+    assert_eq!(&*node_file.nodes[0].name, "Card QA");
 }
 
 /// Regression (live-found): Instantiate is deterministic too. An absent

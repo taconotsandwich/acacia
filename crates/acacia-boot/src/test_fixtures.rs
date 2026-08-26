@@ -44,10 +44,10 @@ pub fn node_bytes(script: Option<(&str, Table)>) -> Vec<u8> {
             id: "86c19574-635e-461d-9bf6-bfa35755c39e"
                 .parse()
                 .expect("fixture entity id should parse"),
-            name: "Root".to_string(),
+            name: "Root".into(),
             order: 0,
             parent: None,
-            dimension: Some("general".to_string()),
+            dimension: Some("general".into()),
             transform_3d: None,
             transform_2d: None,
             components: Table::new(),

@@ -14,7 +14,7 @@ fn node_file(components: acacia_binary::Table, scripts: acacia_binary::Table) ->
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Actor".to_string(),
+            name: "Actor".into(),
             order: 0,
             parent: None,
             dimension: None,
@@ -89,10 +89,10 @@ fn single_root_node_file(name: &str) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: name.to_string(),
+            name: name.into(),
             order: 0,
             parent: None,
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
@@ -107,7 +107,7 @@ fn single_root_node_file(name: &str) -> NodeFile {
 fn fragment_instance_world(instance_name: &str, fragment: &str) -> NodeFile {
     let mut world = single_root_node_file(instance_name);
     world.header.name = "World".to_string();
-    world.nodes[0].instance = Some(fragment.to_string());
+    world.nodes[0].instance = Some(fragment.into());
     world
 }
 
@@ -193,7 +193,7 @@ fn canonicalize_expands_imported_model_fragment_instance() {
     let placed = out
         .nodes
         .iter()
-        .find(|node| node.name == "PlacedHero")
+        .find(|node| node.name == "PlacedHero".into())
         .expect("the expanded instance root is present");
     assert!(
         placed.instance.is_none(),

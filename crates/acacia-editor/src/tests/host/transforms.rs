@@ -243,7 +243,7 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
     let parent_response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([("dimension", "general".to_string().into())]),
+            object([("dimension", "general".into())]),
         ),
     );
     let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
@@ -253,7 +253,7 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
             "options",
             object([
                 ("parent", parent_id.clone().into()),
-                ("dimension", "3d".to_string().into()),
+                ("dimension", "3d".into()),
             ]),
         ),
     );
@@ -281,7 +281,7 @@ fn host_create_node_unknown_dimension_is_invalid_argument() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([("dimension", "invalid".to_string().into())]),
+            object([("dimension", "invalid".into())]),
         ),
     );
 
@@ -304,7 +304,7 @@ fn host_create_node_absent_dimension_is_invalid_argument() {
 
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
-            .with_argument("options", object([("name", "Solo".to_string().into())])),
+            .with_argument("options", object([("name", "Solo".into())])),
     );
 
     let error = response.error.expect("missing dimension fails");
@@ -331,8 +331,8 @@ fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
-                ("name", "Detached".to_string().into()),
-                ("dimension", "3d".to_string().into()),
+                ("name", "Detached".into()),
+                ("dimension", "3d".into()),
             ]),
         ),
     );
@@ -368,9 +368,9 @@ fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
-                ("name", "Detached".to_string().into()),
+                ("name", "Detached".into()),
                 ("parent", EditorHostValue::Null),
-                ("dimension", "3d".to_string().into()),
+                ("dimension", "3d".into()),
             ]),
         ),
     );
@@ -405,9 +405,9 @@ fn host_create_node_explicit_parent_nests_under_it() {
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
-                ("name", "Child".to_string().into()),
+                ("name", "Child".into()),
                 ("parent", parent_id.clone().into()),
-                ("dimension", "3d".to_string().into()),
+                ("dimension", "3d".into()),
             ]),
         ),
     );
@@ -443,7 +443,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     let parent_response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([("dimension", "general".to_string().into())]),
+            object([("dimension", "general".into())]),
         ),
     );
     let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
@@ -453,7 +453,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
             "options",
             object([
                 ("parent", parent_id.clone().into()),
-                ("dimension", "2d".to_string().into()),
+                ("dimension", "2d".into()),
             ]),
         ),
     );
