@@ -19,8 +19,8 @@ FROM docker.io/library/fedora:43
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# RUSTC_WRAPPER is empty because the workspace's .cargo/config.toml names
-# sccache, which this image does not ship; an empty value disables the wrapper.
+# RUSTC_WRAPPER is empty so a wrapper inherited from the build environment
+# cannot name a binary this image does not ship.
 ENV LANG=C.UTF-8 \
     HOME=/root \
     RUSTUP_HOME=/root/.rustup \

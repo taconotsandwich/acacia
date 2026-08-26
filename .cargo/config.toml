@@ -1,14 +1,3 @@
 # Linker flags, target defaults
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-fuse-ld=mold"]
-
-# Compilation cache. sccache stores compiled crate outputs in a global cache
-# (~/Library/Caches/Mozilla.sccache on macOS), so heavy dependency crates
-# (wgpu, naga, rapier, parry, image, ...) are reused across worktrees,
-# `cargo clean`, and dev<->release switches instead of recompiling from cold.
-# Requires `sccache` on PATH (`brew install sccache`). To disable for one
-# build, run with `RUSTC_WRAPPER= cargo ...`. cargo's own incremental
-# compilation still applies to first-party crates; set CARGO_INCREMENTAL=0 if
-# you also want sccache to cache those.
-[build]
-rustc-wrapper = "sccache"
