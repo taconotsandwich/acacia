@@ -12,7 +12,7 @@ fn read_drains_lifecycle_events() {
         .unwrap()
         .events
         .push(acacia_video::VideoEvent {
-            entity,
+            surface: acacia_video::VideoSurfaceId::authored(entity, "intro"),
             dom_index: 12,
             kind: VideoEventKind::Looped,
         });

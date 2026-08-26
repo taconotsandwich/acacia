@@ -1,8 +1,13 @@
 use super::*;
 
 fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
+    let surface = VideoSurfaceId::positional(Entity::new(1, 0), dom_index);
+    surface_event(surface, dom_index, kind)
+}
+
+fn surface_event(surface: VideoSurfaceId, dom_index: u32, kind: VideoEventKind) -> VideoEvent {
     VideoEvent {
-        entity: Entity::new(1, 0),
+        surface,
         dom_index,
         kind,
     }
@@ -122,4 +127,36 @@ fn drain_front_takes_the_oldest_and_clamps_to_length() {
     let rest: Vec<_> = queue.drain_front(99).map(|event| event.kind).collect();
     assert_eq!(rest, vec![VideoEventKind::Ended], "over-large counts clamp");
     assert!(queue.is_empty());
+}
+
+#[test]
+fn an_authored_surface_collapses_across_a_reorder() {
+    // The element moved from index 2 to index 5 between the two events, and it
+    // is one playback throughout, so the second `Started` says nothing the
+    // first did not. Keyed on the DOM index this pair does not collapse.
+    let surface = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    let mut queue = VideoEventQueue::new();
+    queue.push(surface_event(surface.clone(), 2, VideoEventKind::Started));
+    queue.push(surface_event(surface, 5, VideoEventKind::Started));
+    assert_eq!(
+        kinds(&queue),
+        vec![VideoEventKind::Started],
+        "one surface, so the repeat collapses wherever the element sits"
+    );
+}
+
+#[test]
+fn surfaces_sharing_a_dom_index_do_not_collapse_into_each_other() {
+    // Two canvases, each with a `<video>` at index 0. Two playbacks, and the
+    // second event must survive.
+    let mut queue = VideoEventQueue::new();
+    for canvas in [1, 2] {
+        let surface = VideoSurfaceId::positional(Entity::new(canvas, 0), 0);
+        queue.push(surface_event(surface, 0, VideoEventKind::Started));
+    }
+    assert_eq!(
+        kinds(&queue),
+        vec![VideoEventKind::Started, VideoEventKind::Started],
+        "distinct surfaces never collapse, whatever index they share"
+    );
 }
