@@ -116,7 +116,7 @@ kind = "no-std"
     std::fs::write(scripts_dir.join("GameAssembly.dll"), "managed").unwrap();
 
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
-    let mut linked_files = walk_files(&linked_dir)
+    let mut linked_files = walk_files(&linked_dir, WalkOptions::default())
         .unwrap()
         .into_iter()
         .map(|path| {
@@ -175,7 +175,7 @@ target = "aarch64-unknown-none"
     std::fs::write(data_dir.join("catalog.bin"), "catalog").unwrap();
 
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
-    let mut linked_files = walk_files(&linked_dir)
+    let mut linked_files = walk_files(&linked_dir, WalkOptions::default())
         .unwrap()
         .into_iter()
         .map(|path| {

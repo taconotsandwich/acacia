@@ -362,6 +362,7 @@ dependencies = [
  "acacia-cloth",
  "acacia-core",
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-graph-view-ui",
  "acacia-import",
  "acacia-light2d",
@@ -532,6 +533,7 @@ name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "clap",
@@ -1105,6 +1107,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-engine-packages",
  "acacia-fbx",
+ "acacia-fs",
  "acacia-gltf",
  "acacia-graph",
  "acacia-graph-view",
@@ -1723,6 +1726,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-engine-packages",
+ "acacia-fs",
  "serde",
  "serde_json",
  "tempfile",
@@ -2005,6 +2009,7 @@ dependencies = [
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-fs",
  "acacia-paths",
  "acacia-scripting-core",
  "clap",

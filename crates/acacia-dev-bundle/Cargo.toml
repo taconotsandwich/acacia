@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-fs = { path = "../acacia-fs" }
 clap = { workspace = true }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true

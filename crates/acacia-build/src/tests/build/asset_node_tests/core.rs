@@ -154,7 +154,7 @@ fn scaffold_project_registry_and_world_refs_are_valid() {
     }
 
     let worlds_dir = project_dir.join("assets/worlds");
-    for world_path in walk_files(&worlds_dir).unwrap() {
+    for world_path in walk_files(&worlds_dir, WalkOptions::default()).unwrap() {
         if world_path.extension().and_then(|ext| ext.to_str()) != Some("acacia") {
             continue;
         }

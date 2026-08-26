@@ -4,7 +4,7 @@ use std::io::{Error, ErrorKind};
 use std::path::Path;
 
 #[cfg(target_os = "macos")]
-use super::super::collect_files;
+use acacia_fs::{walk_files, WalkOptions};
 
 const REQUIRED_INFO_PLIST_KEYS: [&str; 4] = [
     "CFBundleExecutable",
@@ -152,7 +152,7 @@ pub(super) fn sign_macos_bundle(
 
     let identity = macos_signing_identity();
     let mut nested_machos = Vec::new();
-    for path in collect_files(app_dir)? {
+    for path in walk_files(app_dir, WalkOptions::default().missing_dir_empty())? {
         if path != executable && is_macho(&path)? {
             nested_machos.push(path);
         }

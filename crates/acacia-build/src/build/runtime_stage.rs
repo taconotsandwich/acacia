@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
+
 use crate::platform::TargetPlatform;
 
 use super::{
     content_image::write_content_image,
-    fs::{copy_dir_recursive, walk_files},
     managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
     no_std_host::NoStdHostShape,
     wasm, workspace_root, BuildContext, CliError,
@@ -207,7 +208,7 @@ fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
         return Ok(direct);
     }
 
-    let files = walk_files(runtime_dir)?;
+    let files = walk_files(runtime_dir, WalkOptions::default())?;
     let mut candidates: Vec<PathBuf> = files
         .into_iter()
         .filter(|path| {
@@ -252,7 +253,7 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
         return Ok(direct);
     }
 
-    let files = walk_files(runtime_dir)?;
+    let files = walk_files(runtime_dir, WalkOptions::default())?;
     let mut candidates: Vec<PathBuf> = files
         .into_iter()
         .filter(|path| {

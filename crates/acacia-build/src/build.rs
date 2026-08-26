@@ -37,8 +37,6 @@ mod dotnet_command;
 mod embedded_host;
 #[path = "build/engine_paths.rs"]
 mod engine_paths;
-#[path = "build/fs.rs"]
-mod fs;
 #[path = "build/host_config.rs"]
 mod host_config;
 #[path = "build/managed.rs"]
@@ -92,6 +90,8 @@ mod web_bundle;
 #[path = "build/web_managed.rs"]
 mod web_managed;
 pub use acacia_asset::ImportRole;
+#[cfg(test)]
+use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
 use assets::{
     project_import_service_for_build, reset_build_data_dir, step_generate_project_audio_buses,
     step_import, step_merge_package_assets, step_pack_nodes,
@@ -103,8 +103,6 @@ use content_groups::{step_generate_catalog, step_pack_content_groups};
 use context::{validate_engine_package_target_support, validate_platform_build_package};
 pub use context::{BuildContext, OwnedHostSelection};
 use engine_paths::{resolve_engine_paths, workspace_root};
-#[cfg(test)]
-use fs::{copy_dir_recursive, walk_files};
 use host_config::validate_host_build_config;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;

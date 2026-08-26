@@ -3,7 +3,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use acacia_fs::{walk_files, SymlinkPolicy, WalkOptions};
 use serde::{Deserialize, Serialize};
+
+/// Directory the script build redirects MSBuild's `bin`/`obj` into. Its
+/// generated sources are build output, so hashing them would make every build
+/// invalidate the manifest it just wrote.
+const CACHE_DIR_NAME: &str = ".acacia-cache";
 
 /// Manifest tracking C# source file hashes for incremental build detection.
 #[derive(Debug)]
@@ -24,7 +30,7 @@ impl CSharpManifest {
     /// The cache is stored at `{project_dir}/.acacia-cache/csharp-manifest.json`.
     pub fn new(project_dir: &Path) -> Self {
         let cache_path = project_dir
-            .join(".acacia-cache")
+            .join(CACHE_DIR_NAME)
             .join("csharp-manifest.json");
         Self {
             project_dir: project_dir.to_owned(),
@@ -56,7 +62,7 @@ impl CSharpManifest {
     /// Walk `project_dir` collecting `.cs` and `.csproj` files and hash each.
     fn compute(&self) -> io::Result<ManifestData> {
         let mut files = BTreeMap::new();
-        collect_files(&self.project_dir, &self.project_dir, &mut files)?;
+        collect_files(&self.project_dir, &mut files)?;
         Ok(ManifestData { files })
     }
 
@@ -74,32 +80,24 @@ impl CSharpManifest {
     }
 }
 
-/// Recursively collect `.cs` and `.csproj` files under `dir`, storing their
+/// Recursively collect `.cs` and `.csproj` files under `root`, storing their
 /// relative paths (forward-slash-separated) and hex hashes into `out`.
-fn collect_files(root: &Path, dir: &Path, out: &mut BTreeMap<String, String>) -> io::Result<()> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        let file_type = entry.file_type()?;
-
-        if file_type.is_dir() {
-            let name = entry.file_name();
-            if name == ".acacia-cache" {
-                continue;
-            }
-            collect_files(root, &path, out)?;
-        } else if file_type.is_file() {
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            if ext == "cs" || ext == "csproj" {
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap_or(&path)
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                let hash = hash_file(&path)?;
-                out.insert(rel, hash);
-            }
+///
+/// Anything under a `.acacia-cache` directory is build output, not a source.
+fn collect_files(root: &Path, out: &mut BTreeMap<String, String>) -> io::Result<()> {
+    // Symbolic links are skipped, not followed: a `DirEntry` file type reports
+    // them as neither a file nor a directory, so they were never hashed.
+    let options = WalkOptions::default()
+        .symlinks(SymlinkPolicy::Skip)
+        .skip_dirs(&[CACHE_DIR_NAME]);
+    for path in walk_files(root, options)? {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if ext != "cs" && ext != "csproj" {
+            continue;
         }
+        let relative = path.strip_prefix(root).unwrap_or(&path);
+        let hash = hash_file(&path)?;
+        out.insert(relative.to_string_lossy().replace('\\', "/"), hash);
     }
     Ok(())
 }

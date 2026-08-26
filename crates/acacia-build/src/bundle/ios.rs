@@ -1,8 +1,10 @@
 use std::path::Path;
 
+use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
+
 use crate::platform::TargetPlatform;
 
-use super::{collect_files, copy_optional_dir, find_named_or_ext, sanitize_identifier};
+use super::{find_named_or_ext, sanitize_identifier};
 
 #[path = "ios/xcode.rs"]
 mod xcode;
@@ -45,8 +47,8 @@ pub fn bundle_ios(
     // under the project dir so the pbxproj folder references copy them to
     // `<App>.app/data` and `<App>.app/scripts`, where the runtime's data-dir
     // discovery probes first (the executable's sibling `data`).
-    copy_optional_dir(&linked_dir.join("data"), &project_dir.join("data"))?;
-    copy_optional_dir(&linked_dir.join("scripts"), &project_dir.join("scripts"))?;
+    copy_dir_if_exists(&linked_dir.join("data"), &project_dir.join("data"))?;
+    copy_dir_if_exists(&linked_dir.join("scripts"), &project_dir.join("scripts"))?;
 
     // When the C# scripts were built as a NativeAOT static archive, stage the
     // managed game assembly and the runtime-pack libraries it needs into
@@ -151,7 +153,7 @@ fn stage_ios_managed_link(
     }
 
     // The managed game assembly is the single static archive under scripts/.
-    let Some(managed) = collect_files(&scripts_dir)?
+    let Some(managed) = walk_files(&scripts_dir, WalkOptions::default().missing_dir_empty())?
         .into_iter()
         .find(|p| p.extension().and_then(|e| e.to_str()) == Some("a"))
     else {

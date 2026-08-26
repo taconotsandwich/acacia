@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use super::{collect_files, copy_optional_dir, find_named_or_ext, sanitize_identifier};
+use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
+
+use super::{find_named_or_ext, sanitize_identifier};
 
 pub fn bundle_android(
     output_dir: &Path,
@@ -28,7 +30,7 @@ pub fn bundle_android(
     std::fs::create_dir_all(&assets_dir)?;
 
     std::fs::copy(native_lib, jni_dir.join("libacacia_runtime.so"))?;
-    copy_optional_dir(&linked_dir.join("data"), &assets_dir.join("data"))?;
+    copy_dir_if_exists(&linked_dir.join("data"), &assets_dir.join("data"))?;
     stage_android_scripts(
         &linked_dir.join("scripts"),
         &jni_dir,
@@ -201,12 +203,13 @@ fn stage_android_scripts(
 }
 
 fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error> {
-    let mut lines: Vec<String> = collect_files(assets_dir)?
-        .iter()
-        .filter_map(|path| path.strip_prefix(assets_dir).ok())
-        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
-        .filter(|rel| rel != ANDROID_ASSET_MANIFEST)
-        .collect();
+    let mut lines: Vec<String> =
+        walk_files(assets_dir, WalkOptions::default().missing_dir_empty())?
+            .iter()
+            .filter_map(|path| path.strip_prefix(assets_dir).ok())
+            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+            .filter(|rel| rel != ANDROID_ASSET_MANIFEST)
+            .collect();
     lines.sort();
     std::fs::write(assets_dir.join(ANDROID_ASSET_MANIFEST), lines.join("\n"))
 }

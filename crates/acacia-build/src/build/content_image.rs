@@ -3,11 +3,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_app::SettingsScope;
+use acacia_fs::{walk_files, WalkOptions};
 use acacia_loader::ContentImageBuilder;
 
 use crate::error::BuildError;
-
-use super::fs::walk_files;
 
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct ContentEntry {
@@ -86,7 +85,7 @@ fn collect_files(
     if !root.is_dir() {
         return Ok(());
     }
-    for path in walk_files(root)? {
+    for path in walk_files(root, WalkOptions::default())? {
         if path.extension().and_then(|value| value.to_str()) != Some(extension) {
             continue;
         }
