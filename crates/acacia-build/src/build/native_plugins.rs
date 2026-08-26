@@ -473,10 +473,8 @@ pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) 
 
 fn engine_checkout_mismatch_note(plugin_crate_dir: &Path) -> Option<String> {
     let manifest_path = plugin_crate_dir.join("Cargo.toml");
-    let manifest = std::fs::read_to_string(&manifest_path)
-        .ok()?
-        .parse::<toml::Value>()
-        .ok()?;
+    let text = std::fs::read_to_string(&manifest_path).ok()?;
+    let manifest = toml::from_str::<toml::Value>(&text).ok()?;
     let cli_checkout = canonical(&workspace_root());
     let foreign = foreign_engine_checkouts(plugin_crate_dir, &manifest, &cli_checkout);
     if foreign.is_empty() {

@@ -158,8 +158,7 @@ fn make_rust_project_asset_free(project: &Path) -> Result<(), String> {
     let manifest_path = project.join("acacia.toml");
     let text = std::fs::read_to_string(&manifest_path)
         .map_err(|error| format!("read {}: {error}", manifest_path.display()))?;
-    let mut manifest = text
-        .parse::<toml::Value>()
+    let mut manifest = toml::from_str::<toml::Value>(&text)
         .map_err(|error| format!("parse {}: {error}", manifest_path.display()))?;
     manifest
         .as_table_mut()

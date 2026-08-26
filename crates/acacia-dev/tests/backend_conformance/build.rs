@@ -176,8 +176,7 @@ fn runtime_build_input(build_dir: &Path) -> RuntimeBuildInput {
     let path = build_dir.join(RUNTIME_BUILD_RECEIPT);
     let encoded = fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    let receipt = encoded
-        .parse::<toml::Value>()
+    let receipt = toml::from_str::<toml::Value>(&encoded)
         .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
     let table = receipt
         .as_table()

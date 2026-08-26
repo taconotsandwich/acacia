@@ -20,7 +20,7 @@ const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
 const ACACIA_TILEMAP_CARGO_TOML: &str = include_str!("../../../acacia-tilemap/Cargo.toml");
 
 fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
-    let manifest = manifest.parse::<toml::Value>().unwrap();
+    let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
     manifest
         .get("features")
         .and_then(toml::Value::as_table)
@@ -31,7 +31,7 @@ fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
 }
 
 fn cargo_feature_entries(manifest: &str, feature: &str) -> Vec<String> {
-    let manifest = manifest.parse::<toml::Value>().unwrap();
+    let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
     manifest
         .get("features")
         .and_then(toml::Value::as_table)

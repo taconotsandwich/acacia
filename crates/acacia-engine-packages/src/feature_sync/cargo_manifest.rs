@@ -24,8 +24,7 @@ pub(super) struct CargoManifestInfo {
 pub(super) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo, String> {
     let text =
         std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
-    let manifest = text
-        .parse::<toml::Value>()
+    let manifest = toml::from_str::<toml::Value>(&text)
         .map_err(|err| format!("parse {}: {err}", path.display()))?;
     Ok(CargoManifestInfo {
         features: read_cargo_features_from_text(path, &text)?,
@@ -39,8 +38,7 @@ pub(super) fn read_cargo_manifest_info_optional_features(
 ) -> Result<CargoManifestInfo, String> {
     let text =
         std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
-    let manifest = text
-        .parse::<toml::Value>()
+    let manifest = toml::from_str::<toml::Value>(&text)
         .map_err(|err| format!("parse {}: {err}", path.display()))?;
     let features = if manifest
         .get("features")
@@ -199,8 +197,7 @@ pub(super) fn read_cargo_features_from_text(
     path: &Path,
     text: &str,
 ) -> Result<BTreeMap<String, Vec<String>>, String> {
-    let manifest = text
-        .parse::<toml::Value>()
+    let manifest = toml::from_str::<toml::Value>(text)
         .map_err(|err| format!("parse {}: {err}", path.display()))?;
     let features = manifest
         .get("features")

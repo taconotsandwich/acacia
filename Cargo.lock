@@ -118,7 +118,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "tracing-subscriber",
  "tree-sitter",
@@ -139,7 +139,7 @@ dependencies = [
  "acacia-render2d",
  "glam 0.33.5",
  "serde",
- "toml 0.8.23",
+ "toml",
 ]
 
 [[package]]
@@ -166,7 +166,7 @@ dependencies = [
  "proptest",
  "serde",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -205,7 +205,7 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "web-sys",
 ]
@@ -246,7 +246,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "uuid",
 ]
 
@@ -273,7 +273,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "uuid",
  "wasm-bindgen",
  "web-sys",
@@ -295,7 +295,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "serde_json",
- "toml 0.8.23",
+ "toml",
 ]
 
 [[package]]
@@ -315,7 +315,7 @@ dependencies = [
  "insta",
  "serde",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "xxhash-rust",
 ]
 
@@ -396,7 +396,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "uuid",
 ]
 
@@ -416,7 +416,7 @@ dependencies = [
  "semver",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
 ]
 
@@ -483,7 +483,7 @@ dependencies = [
  "sha2",
  "spin",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "uuid",
 ]
 
@@ -522,7 +522,7 @@ dependencies = [
  "sha2",
  "syn 2.0.118",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
  "wait-timeout",
 ]
@@ -571,7 +571,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -617,7 +617,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
  "uuid",
  "xxhash-rust",
@@ -702,7 +702,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -824,7 +824,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -884,7 +884,7 @@ dependencies = [
  "slint-build",
  "syn 2.0.118",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -906,7 +906,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
 ]
 
@@ -997,7 +997,7 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
  "uuid",
 ]
@@ -1137,7 +1137,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "ureq",
  "uuid",
@@ -1212,7 +1212,7 @@ dependencies = [
  "serde_json",
  "smallvec",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
 ]
 
@@ -1246,7 +1246,7 @@ dependencies = [
  "slint-build",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "trash",
 ]
 
@@ -1322,7 +1322,7 @@ dependencies = [
  "serde",
  "thiserror 2.0.20",
  "tokio",
- "toml 0.8.23",
+ "toml",
  "ureq",
  "uuid",
  "webpki-root-certs",
@@ -1362,7 +1362,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "tracing-subscriber",
 ]
@@ -1396,7 +1396,7 @@ dependencies = [
  "glam 0.33.5",
  "serde",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
  "uuid",
 ]
@@ -1531,7 +1531,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
  "xxhash-rust",
@@ -1581,7 +1581,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -1663,7 +1663,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
 ]
 
 [[package]]
@@ -1720,7 +1720,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "toml_edit 0.22.27",
  "tracing",
  "uuid",
@@ -1757,7 +1757,7 @@ dependencies = [
  "serde",
  "smallvec",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
 ]
 
@@ -1785,7 +1785,7 @@ dependencies = [
  "half",
  "proptest",
  "serde",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -1981,7 +1981,7 @@ dependencies = [
  "acacia-scripting-ffi",
  "linkme",
  "rayon",
- "toml 0.8.23",
+ "toml",
  "uuid",
 ]
 
@@ -2008,7 +2008,7 @@ dependencies = [
  "tar",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "ureq",
  "zip",
 ]
@@ -2029,7 +2029,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
  "xxhash-rust",
@@ -2092,7 +2092,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
  "xxhash-rust",
@@ -2198,7 +2198,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.20",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -2244,7 +2244,7 @@ dependencies = [
  "image",
  "proptest",
  "serde",
- "toml 0.8.23",
+ "toml",
  "tracing",
 ]
 
@@ -2409,7 +2409,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
- "toml 0.8.23",
+ "toml",
  "tracing",
  "uuid",
 ]
@@ -9577,15 +9577,6 @@ dependencies = [
 
 [[package]]
 name = "serde_spanned"
-version = "0.6.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "serde_spanned"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6662b5879511e06e8999a8a235d848113e942c9124f211511b16466ee2995f26"
@@ -9728,7 +9719,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tar",
- "toml 1.1.2+spec-1.1.0",
+ "toml",
 ]
 
 [[package]]
@@ -10567,25 +10558,13 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "0.8.23"
+version = "1.1.4+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc1beb996b9d83529a9e75c17a1686767d148d70663143c7854d8b4a09ced362"
-dependencies = [
- "serde",
- "serde_spanned 0.6.9",
- "toml_datetime 0.6.11",
- "toml_edit 0.22.27",
-]
-
-[[package]]
-name = "toml"
-version = "1.1.2+spec-1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81f3d15e84cbcd896376e6730314d59fb5a87f31e4b038454184435cd57defee"
+checksum = "3aace63f4bbcdfc2c965b059de67119c89c4017a70d633be6c104910f67056f5"
 dependencies = [
  "indexmap",
  "serde_core",
- "serde_spanned 1.1.1",
+ "serde_spanned",
  "toml_datetime 1.1.1+spec-1.1.0",
  "toml_parser",
  "toml_writer",
@@ -10597,9 +10576,6 @@ name = "toml_datetime"
 version = "0.6.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "22cddaf88f4fbc13c51aebbf5f8eceb5c7c5a9da2ac40a13519eb5b0a0e8f11c"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "toml_datetime"
@@ -10617,8 +10593,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41fe8c660ae4257887cf66394862d21dbca4a6ddd26f04a3560410406a2f819a"
 dependencies = [
  "indexmap",
- "serde",
- "serde_spanned 0.6.9",
  "toml_datetime 0.6.11",
  "toml_write",
  "winnow 0.7.15",
@@ -10639,9 +10613,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.2+spec-1.1.0"
+version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2abe9b86193656635d2411dc43050282ca48aa31c2451210f4202550afb7526"
+checksum = "1d38ac1cf9b95face32296c0a3ede1fdc270627c9d9c02a7274dd6d960dc4d56"
 dependencies = [
  "winnow 1.0.3",
 ]
@@ -10654,9 +10628,9 @@ checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
 name = "toml_writer"
-version = "1.1.1+spec-1.1.0"
+version = "1.1.2+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "756daf9b1013ebe47a8776667b466417e2d4c5679d441c26230efd9ef78692db"
+checksum = "7d56353a2a665ad0f41a421187180aab746c8c325620617ad883a99a1cbe66d2"
 
 [[package]]
 name = "tower"

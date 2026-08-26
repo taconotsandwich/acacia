@@ -268,8 +268,7 @@ fn project_root(scope: &ScenarioScope) -> Result<PathBuf, String> {
 fn enable_bare_packages(path: &Path) -> Result<(), String> {
     let manifest = fs::read_to_string(path)
         .map_err(|error| format!("read scaffolded manifest {}: {error}", path.display()))?;
-    let mut manifest = manifest
-        .parse::<toml::Value>()
+    let mut manifest = toml::from_str::<toml::Value>(&manifest)
         .map_err(|error| format!("parse scaffolded manifest {}: {error}", path.display()))?;
     let enabled = manifest["engine"]["packages"]["enabled"]
         .as_array_mut()

@@ -2,14 +2,15 @@ use super::*;
 
 #[test]
 fn target_specific_dependencies_are_part_of_the_manifest_model() {
-    let manifest = r#"
+    let manifest = toml::from_str::<toml::Value>(
+        r#"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
-"#
-    .parse::<toml::Value>()
+"#,
+    )
     .unwrap();
     let dependencies =
         read_cargo_dependencies(Path::new("crates/acacia-runtime/Cargo.toml"), &manifest).unwrap();
@@ -30,14 +31,15 @@ fn optional_build_dependencies_are_declared_but_stay_out_of_the_target_graph() {
     // one) must be visible to the feature-entry declaration check, yet
     // must never enter the target dependency graph the ownership contracts
     // police.
-    let manifest = r#"
+    let manifest = toml::from_str::<toml::Value>(
+        r#"
 [build-dependencies]
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [target.'cfg(unix)'.build-dependencies]
 acacia-host-tool = { path = "../acacia-host-tool", optional = true }
-"#
-    .parse::<toml::Value>()
+"#,
+    )
     .unwrap();
     let path = Path::new("crates/acacia-editor-shell/Cargo.toml");
 
@@ -82,7 +84,8 @@ fn dependency_edge_features_are_read_and_unioned_across_target_tables() {
     // (no edge features), and the acacia-runtime shape where one optional
     // dependency carries different features in two target tables — cargo
     // unifies those, so the manifest model must union them.
-    let manifest = r#"
+    let manifest = toml::from_str::<toml::Value>(
+        r#"
 [dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["lz4", "zstd"] }
 acacia-core = { path = "../acacia-core" }
@@ -93,8 +96,8 @@ acacia-net = { path = "../acacia-net", features = ["ffi-quic"], optional = true 
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 acacia-net = { path = "../acacia-net", features = ["ffi"], optional = true }
-"#
-    .parse::<toml::Value>()
+"#,
+    )
     .unwrap();
     let dependencies =
         read_cargo_dependencies(Path::new("crates/acacia/Cargo.toml"), &manifest).unwrap();

@@ -233,8 +233,7 @@ impl ManifestTargetSettings {
     }
 
     fn parse(path: &Path, text: &str) -> Result<Self, String> {
-        let manifest = text
-            .parse::<toml::Value>()
+        let manifest = toml::from_str::<toml::Value>(text)
             .map_err(|error| format!("parse {}: {error}", path.display()))?;
         let mut settings = Self::default();
         if let Some(library) = manifest.get("lib") {
