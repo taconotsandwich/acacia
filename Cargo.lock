@@ -929,6 +929,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-fs"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
