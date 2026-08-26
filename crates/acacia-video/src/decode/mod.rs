@@ -3,10 +3,14 @@
 //! Containers stay compressed in [`crate::VideoClip`]. Each presented surface
 //! owns one [`VideoDecoder`] that pulls frames on demand and hands them back as
 //! planar YUV; [`registry`] decides which backend produced it, per device
-//! rather than per build. [`ffmpeg`] is the only backend compiled in today.
+//! rather than per build. [`av1`] decodes the canonical profile with no FFmpeg
+//! and no copyleft; [`ffmpeg`] serves everything else, and only the editor is
+//! meant to still need it.
 
 pub mod ffmpeg;
 pub mod registry;
+
+pub mod av1;
 
 mod backend;
 mod convert;
@@ -174,9 +178,16 @@ pub fn default_registry() -> Result<&'static registry::BackendRegistry, VideoErr
 }
 
 fn build_default_registry() -> Result<registry::BackendRegistry, String> {
-    let backends: Vec<Arc<dyn registry::DecodeBackend>> =
-        vec![Arc::new(ffmpeg::FfmpegBackend) as Arc<dyn registry::DecodeBackend>];
-    let mut policy = registry::BackendPolicy::default();
+    let backends: Vec<Arc<dyn registry::DecodeBackend>> = vec![
+        Arc::new(av1::Av1Backend) as Arc<dyn registry::DecodeBackend>,
+        Arc::new(ffmpeg::FfmpegBackend) as Arc<dyn registry::DecodeBackend>,
+    ];
+    // The software AV1 decoder is on by default. The policy's off-by-default
+    // rule exists for hardware backends whose conformance suite has not run on
+    // that class of device; this one has no device to be unproven on. FFmpeg
+    // stays terminal until the AV1 path decodes audio too, since a clip with a
+    // soundtrack still has to reach a backend that can produce it.
+    let mut policy = registry::BackendPolicy::default().enable(registry::BackendId::Av1Software);
     if let Some(forced) = registry::forced_backend_from_env().map_err(|error| error.to_string())? {
         policy = policy.force(forced);
     }

@@ -38,8 +38,18 @@ thiserror.workspace = true
 tracing.workspace   = true
 uuid.workspace      = true
 
-# Sole demux, decode, scale, and resample backend. Native builds discover the
-# system FFmpeg libraries (libav*, libsw*) through pkg-config.
+# The runtime's decode path, permissively licensed all the way down and built
+# by plain cargo. `re_rav1d` is Rerun's fork of the `memorysafety/rav1d` Rust
+# port of dav1d (BSD-2-Clause); it is preferred over the `rav1d` crate itself
+# because the published `rav1d` omits `src/arm/asm-offsets.h`, which its own
+# ARM64 assembly includes, so `rav1d` builds on aarch64 only with the assembly
+# switched off. `symphonia` demuxes the container from a byte stream, which is
+# what lets a clip decode straight out of a packed archive with no path.
+re_rav1d  = "0.1.3"
+symphonia = { version = "0.6.1", default-features = false, features = ["mkv", "isomp4"] }
+
+# The editor's demux, decode, scale, and resample backend. Native builds
+# discover the system FFmpeg libraries (libav*, libsw*) through pkg-config.
 ffmpeg-next = { version = "9", default-features = false, features = [
     "codec",
     "format",

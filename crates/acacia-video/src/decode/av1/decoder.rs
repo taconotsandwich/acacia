@@ -1,0 +1,307 @@
+//! Decoding AV1 with rav1d, driven by the byte-source demuxer.
+//!
+//! The decoder pulls one packet at a time and asks for a picture after each,
+//! which is the loop dav1d's own tools use: frame threading means a picture
+//! usually becomes available a few packets after the one that produced it, and
+//! draining after every packet would serialise the threads it exists to use.
+//!
+//! Scope is deliberately narrow, and narrower than FFmpeg's: 8-bit 4:2:0 only.
+//! Anything else is rejected by name rather than mis-decoded, because the frame
+//! payload the engine publishes is three 8-bit planes and converting into it
+//! from 10-bit would be a silent quality claim the pipeline cannot honour.
+
+use std::sync::Arc;
+
+use super::demux::Demuxer;
+use crate::decode::{
+    ColorMatrix, ColorRange, FramePayload, VideoAudioMetadata, VideoAudioTrack, VideoDecoder,
+    VideoError, VideoFrame, Yuv420Planes,
+};
+use crate::format::{VideoCodec, VideoContainer};
+use crate::source::VideoSource;
+use re_rav1d::dav1d::{
+    pixel, Decoder, Error as Rav1dError, PixelLayout, PlanarImageComponent, Settings,
+};
+
+/// Shown for a frame whose container states no duration, and used to derive a
+/// frame rate when nothing else does. Thirty is what the canonical profile's
+/// import path produces.
+const ASSUMED_FRAME_RATE: f32 = 30.0;
+
+/// Where the decoder is in the source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Feeding {
+    /// Packets remain.
+    Packets,
+    /// The source ended; pictures already inside the decoder still have to come
+    /// out, which is what distinguishes this from `Finished`.
+    Draining,
+    Finished,
+}
+
+pub(crate) struct Av1Decoder {
+    demuxer: Demuxer,
+    decoder: Decoder,
+    feeding: Feeding,
+    /// A packet rav1d accepted only partly, to be re-offered before any new one.
+    has_pending: bool,
+    width: u32,
+    height: u32,
+    frame_rate: f32,
+    duration: f64,
+    /// How long a frame is shown when its packet states no duration.
+    frame_duration: f64,
+    /// Discard decoded frames before this time, in seconds. Set by a seek,
+    /// cleared as soon as a frame lands at or after it.
+    discard_before: Option<f64>,
+}
+
+impl Av1Decoder {
+    pub(crate) fn open(source: Arc<dyn VideoSource>) -> Result<Self, VideoError> {
+        let mut demuxer = Demuxer::open(source)?;
+        let track = demuxer.video().clone();
+
+        // rav1d decodes AV1 and nothing else, so a container that names some
+        // other codec is rejected here rather than fed in and mis-decoded. An
+        // unnamed codec is not a rejection: Symphonia's MP4 reader does not
+        // identify AV1, so "unknown" means the demuxer could not tell, and
+        // decoding is what finds out.
+        if !matches!(track.codec, VideoCodec::Av1 | VideoCodec::Other(_)) {
+            return Err(VideoError::Unsupported(format!(
+                "rav1d decodes AV1, not {}",
+                track.codec
+            )));
+        }
+
+        // Neither container states a frame count for video, and neither states
+        // a video track duration in every case, so timing is assembled from
+        // whatever is present: the track, then the container, then the first
+        // packet. The first packet is peeked rather than decoded because
+        // `frame_rate` has to answer before playback starts.
+        let first = demuxer.peek_video_packet()?;
+        let frame_duration = first
+            .and_then(|packet| packet.duration)
+            .filter(|duration| *duration > 0.0)
+            .unwrap_or_else(|| f64::from(ASSUMED_FRAME_RATE).recip());
+        let frame_rate = (1.0 / frame_duration) as f32;
+        let duration = demuxer.duration().unwrap_or(0.0);
+
+        let mut settings = Settings::new();
+        settings.set_apply_grain(APPLY_FILM_GRAIN);
+        let decoder = Decoder::with_settings(&settings)
+            .map_err(|error| VideoError::Decode(format!("open AV1 decoder: {error}")))?;
+
+        Ok(Self {
+            demuxer,
+            decoder,
+            feeding: Feeding::Packets,
+            has_pending: false,
+            width: track.width,
+            height: track.height,
+            frame_rate,
+            duration,
+            frame_duration,
+            discard_before: None,
+        })
+    }
+
+    /// Hand rav1d more input, reporting whether any remains after this.
+    fn feed(&mut self) -> Result<(), VideoError> {
+        if self.has_pending {
+            match self.decoder.send_pending_data() {
+                Ok(()) => self.has_pending = false,
+                // Still not all consumed. The next `get_picture` drains what is
+                // blocking it, which is what makes the caller's loop progress.
+                Err(error) if error.is_again() => {}
+                Err(error) => return Err(decode_error("resend packet", error)),
+            }
+            return Ok(());
+        }
+
+        let Some(packet) = self.demuxer.next_video_packet()? else {
+            self.feeding = Feeding::Draining;
+            return Ok(());
+        };
+        let timestamp = packet.pts.map(|pts| (pts / TIMESTAMP_TICK).round() as i64);
+        match self.decoder.send_data(packet.data, None, timestamp, None) {
+            Ok(()) => {}
+            Err(error) if error.is_again() => self.has_pending = true,
+            Err(error) => return Err(decode_error("send packet", error)),
+        }
+        Ok(())
+    }
+
+    fn take_picture(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        let picture = match self.decoder.get_picture() {
+            Ok(picture) => picture,
+            Err(error) if error.is_again() => return Ok(None),
+            Err(error) => {
+                // Draining reports the end of the stream as an ordinary error,
+                // so it is only an error while packets remain.
+                if self.feeding == Feeding::Draining {
+                    self.feeding = Feeding::Finished;
+                    return Ok(None);
+                }
+                return Err(decode_error("decode frame", error));
+            }
+        };
+
+        if picture.pixel_layout() != PixelLayout::I420 {
+            return Err(VideoError::Unsupported(format!(
+                "AV1 chroma layout {:?} is not 4:2:0",
+                picture.pixel_layout()
+            )));
+        }
+        if picture.bit_depth() != 8 {
+            return Err(VideoError::Unsupported(format!(
+                "AV1 bit depth {} is not 8",
+                picture.bit_depth()
+            )));
+        }
+
+        let width = picture.width();
+        let height = picture.height();
+        let pts = picture
+            .timestamp()
+            .map(|ticks| ticks as f64 * TIMESTAMP_TICK)
+            .unwrap_or(0.0);
+
+        // rav1d owns its plane memory and lends it out; `Yuv420Planes` owns
+        // its rows. The copy is what bridges the two, and it disappears when
+        // the presenter uploads decoder-owned memory (Lane 5.3 / Lane 7).
+        let planes = Yuv420Planes {
+            y: picture.plane(PlanarImageComponent::Y).as_ref().to_vec(),
+            u: picture.plane(PlanarImageComponent::U).as_ref().to_vec(),
+            v: picture.plane(PlanarImageComponent::V).as_ref().to_vec(),
+            y_stride: picture.stride(PlanarImageComponent::Y) as usize,
+            uv_stride: picture.stride(PlanarImageComponent::U) as usize,
+        };
+
+        Ok(Some(VideoFrame {
+            payload: FramePayload::Yuv420Planar(planes),
+            width,
+            height,
+            matrix: color_matrix(picture.matrix_coefficients(), width, height),
+            range: color_range(picture.color_range()),
+            pts,
+            duration: self.frame_duration,
+        }))
+    }
+}
+
+impl VideoDecoder for Av1Decoder {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        loop {
+            if let Some(frame) = self.take_picture()? {
+                // A seek decodes forward from a keyframe, so the frames between
+                // it and the requested time are decoded and thrown away.
+                if let Some(target) = self.discard_before {
+                    if frame.pts + frame.duration <= target {
+                        continue;
+                    }
+                    self.discard_before = None;
+                }
+                return Ok(Some(frame));
+            }
+            match self.feeding {
+                Feeding::Packets => self.feed()?,
+                // No picture came out while draining: everything the decoder
+                // held has been handed over.
+                Feeding::Draining => {
+                    self.feeding = Feeding::Finished;
+                    return Ok(None);
+                }
+                Feeding::Finished => return Ok(None),
+            }
+        }
+    }
+
+    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+        let time = time.max(0.0);
+        self.demuxer.seek(time)?;
+        // Everything queued belongs to the old position.
+        self.decoder.flush();
+        self.has_pending = false;
+        self.feeding = Feeding::Packets;
+        self.discard_before = Some(time);
+        Ok(())
+    }
+
+    fn dimensions(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    fn frame_rate(&self) -> f32 {
+        self.frame_rate
+    }
+
+    fn duration(&self) -> f64 {
+        self.duration
+    }
+
+    fn frame_count(&self) -> Option<usize> {
+        // Neither Matroska nor MP4 states one for a video track, and counting
+        // would mean decoding the whole clip.
+        None
+    }
+
+    fn audio(&self) -> Option<VideoAudioTrack> {
+        // Opus decoding lands with the audio path; the track is described
+        // below either way, which is what the importer reads.
+        None
+    }
+
+    fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
+        self.demuxer.audio().map(|track| track.metadata.clone())
+    }
+
+    fn codec(&self) -> VideoCodec {
+        VideoCodec::Av1
+    }
+
+    fn container(&self) -> VideoContainer {
+        self.demuxer.container().clone()
+    }
+}
+
+/// Film grain synthesis is signalled by AV1 and changes pixel output, so the
+/// decision has to be one value every backend shares -- a stored reference
+/// frame is not comparable across backends that disagree about it. On until a
+/// hardware backend proves it cannot match, which is a Lane 8b finding rather
+/// than a guess made here.
+const APPLY_FILM_GRAIN: bool = true;
+
+/// rav1d carries timestamps as opaque `i64`s, so the engine picks the unit.
+/// Microseconds hold a 30 fps frame boundary exactly and do not overflow
+/// before roughly 290,000 years.
+const TIMESTAMP_TICK: f64 = 1e-6;
+
+fn decode_error(what: &str, error: Rav1dError) -> VideoError {
+    VideoError::Decode(format!("{what}: {error}"))
+}
+
+/// Pick the conversion matrix, falling back the way the FFmpeg backend does.
+///
+/// AV1 signals `Unspecified` for most encoder output, including everything the
+/// canonical import path produces, so the fallback is the common case rather
+/// than an edge. It has to match the FFmpeg backend's exactly: the two decode
+/// the same fixtures during conformance and a disagreement here would read as
+/// a decoder bug.
+fn color_matrix(matrix: pixel::MatrixCoefficients, width: u32, height: u32) -> ColorMatrix {
+    match matrix {
+        pixel::MatrixCoefficients::BT470M
+        | pixel::MatrixCoefficients::BT470BG
+        | pixel::MatrixCoefficients::ST240M => ColorMatrix::Bt601,
+        pixel::MatrixCoefficients::Unspecified if width < 1280 && height <= 576 => {
+            ColorMatrix::Bt601
+        }
+        _ => ColorMatrix::Bt709,
+    }
+}
+
+fn color_range(range: pixel::YUVRange) -> ColorRange {
+    match range {
+        pixel::YUVRange::Full => ColorRange::Full,
+        pixel::YUVRange::Limited => ColorRange::Limited,
+    }
+}

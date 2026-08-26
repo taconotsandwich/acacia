@@ -112,6 +112,52 @@ fn a_clip_reports_which_backend_decodes_it() {
     // has to be carried with the stream.
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
     let (_, selection) = clip.open_decoder().expect("a backend accepts the fixture");
+    assert_eq!(selection.chosen, BackendId::Av1Software);
+    assert!(
+        selection.declined.is_empty(),
+        "the canonical profile is what the software decoder is for: {selection}"
+    );
+}
+
+/// The decline has to be visible rather than being expressed by the request
+/// simply landing further down the list, because "why is this machine on
+/// FFmpeg?" is answerable only from the reasons the backends ahead of it gave.
+#[test]
+fn a_clip_with_audio_falls_past_the_video_only_backend() {
+    use crate::decode::registry::{DeclineReason, DecodeOptions, DecodeRequest, Unsupported};
+
+    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let request = DecodeRequest::new(
+        clip.codec.clone(),
+        clip.container.clone(),
+        clip.width,
+        clip.height,
+    )
+    .with_audio(Some(VideoAudioCodec::Opus));
+
+    let (_, selection) = crate::decode::default_registry()
+        .expect("the default registry builds")
+        .open(
+            &request,
+            clip.decode_source.clone(),
+            DecodeOptions {
+                decode_audio: true,
+                ..DecodeOptions::default()
+            },
+        )
+        .expect("a backend accepts the fixture");
+
     assert_eq!(selection.chosen, BackendId::Ffmpeg);
-    assert!(selection.declined.is_empty());
+    let declined = selection
+        .declined
+        .iter()
+        .find(|declined| declined.backend == BackendId::Av1Software)
+        .expect("the software backend states why it passed");
+    assert!(
+        matches!(
+            declined.reason,
+            DeclineReason::Probe(Unsupported::AudioCodec(_))
+        ),
+        "expected an audio-codec decline, got {declined}"
+    );
 }
