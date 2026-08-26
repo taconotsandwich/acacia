@@ -1,0 +1,125 @@
+use super::*;
+
+fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
+    VideoEvent {
+        entity: Entity::new(1, 0),
+        dom_index,
+        kind,
+    }
+}
+
+fn kinds(queue: &VideoEventQueue) -> Vec<VideoEventKind> {
+    queue.iter().map(|event| event.kind.clone()).collect()
+}
+
+#[test]
+fn queue_stays_bounded_and_counts_what_it_dropped() {
+    let mut queue = VideoEventQueue::with_capacity(4);
+    for _ in 0..64 {
+        queue.push(event(0, VideoEventKind::Looped));
+    }
+    assert_eq!(queue.len(), 4, "never exceeds capacity");
+    assert_eq!(queue.dropped(), 60, "overflow is observable");
+}
+
+#[test]
+fn repeated_transport_states_collapse_per_surface() {
+    let mut queue = VideoEventQueue::new();
+    queue.push(event(0, VideoEventKind::Started));
+    queue.push(event(0, VideoEventKind::Started));
+    queue.push(event(1, VideoEventKind::Started));
+    queue.push(event(0, VideoEventKind::Started));
+    assert_eq!(
+        kinds(&queue),
+        vec![VideoEventKind::Started, VideoEventKind::Started],
+        "one per surface; the third collapses against surface 0's latest"
+    );
+    assert_eq!(queue.dropped(), 0, "collapsing is not a drop");
+}
+
+#[test]
+fn loops_and_errors_never_collapse() {
+    let mut queue = VideoEventQueue::new();
+    queue.push(event(0, VideoEventKind::Looped));
+    queue.push(event(0, VideoEventKind::Looped));
+    queue.push(event(0, VideoEventKind::Error("boom".into())));
+    queue.push(event(0, VideoEventKind::Error("boom".into())));
+    assert_eq!(queue.len(), 4, "wrap counts and error text are not redundant");
+}
+
+#[test]
+fn a_transport_state_returns_after_an_intervening_change() {
+    let mut queue = VideoEventQueue::new();
+    queue.push(event(0, VideoEventKind::Started));
+    queue.push(event(0, VideoEventKind::Ended));
+    queue.push(event(0, VideoEventKind::Started));
+    assert_eq!(
+        kinds(&queue),
+        vec![
+            VideoEventKind::Started,
+            VideoEventKind::Ended,
+            VideoEventKind::Started
+        ],
+        "a replay is a real event, not a repeat"
+    );
+}
+
+#[test]
+fn routine_events_never_evict_a_terminal_error() {
+    let mut queue = VideoEventQueue::with_capacity(3);
+    queue.push(event(0, VideoEventKind::Error("decode failed".into())));
+    for index in 0..32 {
+        queue.push(event(index % 2, VideoEventKind::Looped));
+    }
+    assert_eq!(queue.len(), 3);
+    assert!(
+        queue.iter().any(|queued| queued.kind
+            == VideoEventKind::Error("decode failed".into())),
+        "the error outlives a burst of transport events"
+    );
+}
+
+#[test]
+fn an_all_error_queue_still_admits_the_newest_error() {
+    let mut queue = VideoEventQueue::with_capacity(2);
+    queue.push(event(0, VideoEventKind::Error("first".into())));
+    queue.push(event(0, VideoEventKind::Error("second".into())));
+    queue.push(event(0, VideoEventKind::Error("third".into())));
+    assert_eq!(
+        kinds(&queue),
+        vec![
+            VideoEventKind::Error("second".into()),
+            VideoEventKind::Error("third".into())
+        ],
+        "the oldest error yields so the latest is always observable"
+    );
+    assert_eq!(queue.dropped(), 1);
+}
+
+#[test]
+fn zero_capacity_still_holds_the_latest_event() {
+    let mut queue = VideoEventQueue::with_capacity(0);
+    queue.push(event(0, VideoEventKind::Started));
+    queue.push(event(0, VideoEventKind::Error("late".into())));
+    assert_eq!(queue.capacity(), 1);
+    assert_eq!(kinds(&queue), vec![VideoEventKind::Error("late".into())]);
+}
+
+#[test]
+fn drain_front_takes_the_oldest_and_clamps_to_length() {
+    let mut queue = VideoEventQueue::new();
+    queue.push(event(0, VideoEventKind::Started));
+    queue.push(event(0, VideoEventKind::Looped));
+    queue.push(event(0, VideoEventKind::Ended));
+
+    let taken: Vec<_> = queue.drain_front(2).map(|event| event.kind).collect();
+    assert_eq!(
+        taken,
+        vec![VideoEventKind::Started, VideoEventKind::Looped]
+    );
+    assert_eq!(kinds(&queue), vec![VideoEventKind::Ended]);
+
+    let rest: Vec<_> = queue.drain_front(99).map(|event| event.kind).collect();
+    assert_eq!(rest, vec![VideoEventKind::Ended], "over-large counts clamp");
+    assert!(queue.is_empty());
+}

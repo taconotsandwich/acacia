@@ -163,7 +163,7 @@ fn finite_nonnegative_f32(value: f32) -> f32 {
 /// All live UI video playbacks and their drainable lifecycle events.
 pub struct VideoState {
     pub playbacks: HashMap<SurfaceId, VideoPlayback>,
-    pub events: Vec<crate::events::VideoEvent>,
+    pub events: crate::events::VideoEventQueue,
 }
 
 impl Resource for VideoState {}
@@ -172,7 +172,7 @@ impl VideoState {
     pub fn new() -> Self {
         Self {
             playbacks: HashMap::new(),
-            events: Vec::new(),
+            events: crate::events::VideoEventQueue::new(),
         }
     }
 }

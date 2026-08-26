@@ -88,9 +88,12 @@ impl StreamState {
     /// Advance to the frame covering `clock`, blocking until that frame is
     /// decoded. Backward movement seeks first.
     ///
-    /// Tooling and tests only. Presenters drive playback through
-    /// [`Self::poll_frame`] / [`Self::seek_frame`], which never stall the
-    /// caller on the decode worker.
+    /// Tests only. Presenters drive playback through [`Self::poll_frame`] /
+    /// [`Self::seek_frame`], which never stall the caller on the decode
+    /// worker; this exists so tests can assert on a settled frame without
+    /// spinning the system. Un-gate it deliberately if tooling ever needs a
+    /// synchronous pull -- do not make it public.
+    #[cfg(test)]
     pub(crate) fn frame_at_blocking(
         &mut self,
         clock: f64,
@@ -174,6 +177,7 @@ impl StreamState {
         }
     }
 
+    #[cfg(test)]
     fn next_response(&mut self) -> Result<u64, VideoError> {
         self.flush_pending_request()?;
         let response = self

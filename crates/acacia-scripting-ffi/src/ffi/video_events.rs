@@ -40,7 +40,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
 
     match write_resource_optional::<VideoState, _>(|state| {
         let count = (out_capacity as usize).min(state.events.len());
-        for (index, event) in state.events.drain(0..count).enumerate() {
+        for (index, event) in state.events.drain_front(count).enumerate() {
             let ffi = FfiVideoEvent {
                 entity: FfiEntity::from(event.entity).0,
                 dom_index: event.dom_index,

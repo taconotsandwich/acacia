@@ -41,7 +41,7 @@ pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
 pub use decode::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
-pub use events::{VideoEvent, VideoEventKind};
+pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 pub use plugin::VideoPlugin;
 
