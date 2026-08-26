@@ -1,13 +1,26 @@
 use std::path::{Path, PathBuf};
+use std::sync::{PoisonError, RwLock};
 
 use acacia_app::AppExit;
-use acacia_ecs::{Resource, World};
+#[cfg(any(target_os = "macos", test))]
+use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::StatusCode;
 
 const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "native-payload";
+
+/// Where the running process staged its native payload, for as long as a play
+/// session is live.
+///
+/// This is process state rather than a world resource on purpose: managed
+/// scripts reach the getters below through the scripting world pointer, so a
+/// resource would make the answer depend on which world happened to be bound at
+/// the instant C# asked, and a miss would silently fall through to the packaged
+/// layout.
+static EDITOR_PLAY_NATIVE_PAYLOAD_PATHS: RwLock<Option<ApplicationNativePayloadPaths>> =
+    RwLock::new(None);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ApplicationNativePayloadPaths {
@@ -24,8 +37,6 @@ impl ApplicationNativePayloadPaths {
         }
     }
 }
-
-impl Resource for ApplicationNativePayloadPaths {}
 
 /// The directory an editor-play session stages a project's declared native
 /// libraries and resources into.
@@ -47,12 +58,25 @@ enum PackagedDesktopLayout {
     Flat,
 }
 
+/// Holds the editor-play native payload paths in process state.
+///
+/// Dropping it puts the process back to answering from the packaged-player
+/// layout, so the installation lasts exactly as long as the play session that
+/// staged the payload.
+#[must_use = "the payload paths stay installed only while this guard is alive"]
+pub struct EditorPlayNativePayloadGuard(());
+
+impl Drop for EditorPlayNativePayloadGuard {
+    fn drop(&mut self) {
+        store_native_payload_paths(None);
+    }
+}
+
 /// Install the native payload paths for managed scripts running in editor play.
 pub fn install_editor_play_native_payload_paths(
-    world: &mut World,
     project_root: &Path,
     user_paths: Option<&AcaciaPaths>,
-) -> Result<(), AcaciaPathError> {
+) -> Result<EditorPlayNativePayloadGuard, AcaciaPathError> {
     let discovered_paths;
     let user_paths = match user_paths {
         Some(paths) => paths,
@@ -61,11 +85,11 @@ pub fn install_editor_play_native_payload_paths(
             &discovered_paths
         }
     };
-    world.insert_resource(ApplicationNativePayloadPaths::editor_play(
+    store_native_payload_paths(Some(ApplicationNativePayloadPaths::editor_play(
         user_paths,
         project_root,
-    ));
-    Ok(())
+    )));
+    Ok(EditorPlayNativePayloadGuard(()))
 }
 
 #[no_mangle]
@@ -129,10 +153,21 @@ pub unsafe extern "C" fn acacia_application_native_resource_directory(
     }
 }
 
+fn store_native_payload_paths(paths: Option<ApplicationNativePayloadPaths>) {
+    *EDITOR_PLAY_NATIVE_PAYLOAD_PATHS
+        .write()
+        .unwrap_or_else(PoisonError::into_inner) = paths;
+}
+
+fn installed_native_payload_paths() -> Option<ApplicationNativePayloadPaths> {
+    EDITOR_PLAY_NATIVE_PAYLOAD_PATHS
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
 fn active_native_payload_paths() -> Option<ApplicationNativePayloadPaths> {
-    if let Some(Some(paths)) =
-        access::read_resource_optional::<ApplicationNativePayloadPaths, _>(Clone::clone)
-    {
+    if let Some(paths) = installed_native_payload_paths() {
         return Some(paths);
     }
 
@@ -148,6 +183,14 @@ fn packaged_native_payload_paths(
     match layout {
         #[cfg(any(target_os = "macos", test))]
         PackagedDesktopLayout::MacOs => {
+            // The editor runs from a nested helper app, and nothing ever stages
+            // that bundle: answering from its layout would hand a script a
+            // plausible path to a directory nobody wrote, which surfaces far
+            // away as a missing native library. Refusing lets the managed side
+            // report that it was given no directory at all.
+            if outer_macos_contents_dir_from_helper_executable(executable).is_some() {
+                return None;
+            }
             let contents = executable_directory.parent()?;
             Some(ApplicationNativePayloadPaths {
                 library_directory: contents.join("Frameworks"),

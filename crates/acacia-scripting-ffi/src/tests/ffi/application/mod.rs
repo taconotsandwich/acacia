@@ -4,6 +4,13 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 use super::*;
 
+/// The installed payload paths are process state, so every case that installs a
+/// session runs one at a time.
+fn native_payload_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 #[test]
 fn quit_requests_first_exit_code() {
     let mut world = World::new();
@@ -52,6 +59,24 @@ fn packaged_macos_paths_follow_the_application_bundle() {
     );
 }
 
+/// The editor is a nested helper app, and its `Contents/Frameworks` is never
+/// staged. Answering with it is what turned "no payload was published" into a
+/// script failing on a missing native library somewhere else entirely, so the
+/// packaged layout has to refuse a helper executable outright.
+#[test]
+fn packaged_macos_paths_refuse_a_nested_helper_app() {
+    assert_eq!(
+        packaged_native_payload_paths(
+            std::path::Path::new(
+                "/Applications/Acacia.app/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/Acacia Editor",
+            ),
+            PackagedDesktopLayout::MacOs,
+        ),
+        None
+    );
+    assert_eq!(unsafe { write_path(None, std::ptr::null_mut(), 0) }, 0);
+}
+
 #[test]
 fn packaged_windows_and_linux_paths_use_the_executable_directory() {
     for executable in ["C:/Games/Alias/Alias.exe", "/opt/alias/Alias"] {
@@ -67,19 +92,22 @@ fn packaged_windows_and_linux_paths_use_the_executable_directory() {
     }
 }
 
+/// No world is bound here on purpose: the staged directory belongs to the
+/// process, so the getters must answer with it whatever the scripting thread
+/// currently points at.
 #[test]
 fn editor_play_returns_the_staging_path_when_no_payload_exists() {
+    let _serialized = native_payload_lock();
     let temp = tempfile::tempdir().unwrap();
     let project_root = temp.path().join("Alias");
     let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
     let expected = user_paths
         .editor_play_user_data_dir(&project_root)
         .join(EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY);
-    let mut world = World::new();
 
-    install_editor_play_native_payload_paths(&mut world, &project_root, Some(&user_paths)).unwrap();
+    let installed =
+        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
     assert!(!expected.exists());
-    set_world_ptr(&mut world as *mut World);
 
     assert_eq!(
         read_native_path(acacia_application_native_library_directory),
@@ -90,7 +118,23 @@ fn editor_play_returns_the_staging_path_when_no_payload_exists() {
         expected
     );
 
-    clear_world_ptr();
+    drop(installed);
+}
+
+#[test]
+fn dropping_the_session_guard_clears_the_installed_paths() {
+    let _serialized = native_payload_lock();
+    let temp = tempfile::tempdir().unwrap();
+    let project_root = temp.path().join("Alias");
+    let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
+
+    let installed =
+        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
+    assert!(installed_native_payload_paths().is_some());
+
+    drop(installed);
+
+    assert_eq!(installed_native_payload_paths(), None);
 }
 
 fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> std::path::PathBuf {

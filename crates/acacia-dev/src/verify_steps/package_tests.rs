@@ -155,6 +155,9 @@ fn editor_runtime_package_test_step() -> Step {
             ,
             LibtestSuite::new(
                 "acacia-editor-runtime",
+                CargoTestTarget::IntegrationTest("editor_play_native_payload")),
+            LibtestSuite::new(
+                "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("input_injection"))
             ,
             LibtestSuite::new(

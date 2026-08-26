@@ -131,16 +131,14 @@ impl PlayModeBackend for RuntimePlayBackend {
             // these paths the moment scripts start, and a path pointing at a
             // directory that has not been written yet is worse than no path.
             project_config::stage_native_payload(project_root, user_paths)?;
-            install_editor_play_native_payload_paths(
-                &mut app.world,
-                project_root,
-                Some(user_paths),
-            )
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "failed to resolve editor-play native payload paths: {error}"
-                ))
-            })?;
+            let native_payload =
+                install_editor_play_native_payload_paths(project_root, Some(user_paths)).map_err(
+                    |error| {
+                        PlayError::backend(format!(
+                            "failed to resolve editor-play native payload paths: {error}"
+                        ))
+                    },
+                )?;
             Self::apply_project_engine_packages(&mut app, project_root)?;
 
             // Apply the project's authored settings before the world loads, exactly as
@@ -248,10 +246,13 @@ impl PlayModeBackend for RuntimePlayBackend {
                 None
             };
 
-            Ok::<_, PlayError>((load, logs, scripting))
+            Ok::<_, PlayError>((load, logs, scripting, native_payload))
         })();
 
-        let (load, mut logs, scripting) = match preparation {
+        // A preparation that failed drops the payload guard here, so a session
+        // that never started does not leave the process answering with a
+        // directory it staged for a world that is already gone.
+        let (load, mut logs, scripting, native_payload) = match preparation {
             Ok(preparation) => preparation,
             Err(error) => {
                 return Err(self.finish_failed_enter(app, scripts_loaded, error));
@@ -267,6 +268,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             pending_input: input::PendingPlayInput::default(),
             frame: 0,
             scripting,
+            _native_payload: native_payload,
         });
 
         // Surface any C# logs emitted during attach (Awake/OnEnable run there).
