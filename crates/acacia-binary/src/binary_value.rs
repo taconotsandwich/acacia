@@ -97,19 +97,26 @@ impl ValueDecode<'_> {
             TAG_TABLE => {
                 let len = read_value_u32(bytes, position, "table length")?;
                 let mut table = Table::new();
+                // The loop already holds the key it needs to compare against,
+                // so keep it here rather than descending the tree for it on
+                // every key. `clear` + `push_str` reuses one buffer, so this
+                // does not allocate past the longest key.
+                let mut previous = String::new();
+                let mut has_previous = false;
                 for _ in 0..len {
                     let key_position = *position;
                     let key = self.read_text(bytes, position)?;
-                    if self.strict_keys
-                        && table
-                            .last_key_value()
-                            .is_some_and(|(previous, _)| key.as_str() <= previous.as_str())
-                    {
+                    if self.strict_keys && has_previous && key.as_str() <= previous.as_str() {
                         return Err(BinaryError::Deserialize(format!(
                             "byte {key_position}: table keys are duplicate or not strictly sorted"
                         )));
                     }
                     let value = self.decode_at(bytes, position, depth + 1)?;
+                    if self.strict_keys {
+                        previous.clear();
+                        previous.push_str(&key);
+                        has_previous = true;
+                    }
                     table.insert(key, value);
                 }
                 Ok(Value::Table(table))

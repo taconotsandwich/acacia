@@ -199,6 +199,7 @@ enum ReadFault<'a> {
     EntryNonzeroTerminator {
         index: usize,
     },
+    #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     UnreferencedEntry {
         index: usize,
     },
@@ -428,6 +429,7 @@ impl fmt::Display for ReadFault<'_> {
             Self::EntryNonzeroTerminator { index } => {
                 write!(formatter, "entry {index} has a nonzero terminator")
             }
+            #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
             Self::UnreferencedEntry { index } => {
                 write!(formatter, "entry table contains unreferenced entry {index}")
             }

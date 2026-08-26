@@ -313,15 +313,22 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
         });
     }
 
-    if expected_component_start != component_blobs.len() {
-        return Err(ReadFault::Static(
-            "component table contains unreferenced descriptors",
-        ));
-    }
-    if expected_reference_offset != reference_data.len() {
-        return Err(ReadFault::Static(
-            "reference-data section contains unreferenced bytes",
-        ));
+    // Both of these, like the entry-table bitmap, catch a writer that emitted
+    // bytes no node points at. Build-time invariants, not load-time safety:
+    // the bounds checks above already keep a malformed file from reading out
+    // of range. A player build does not pay for them.
+    #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
+    {
+        if expected_component_start != component_blobs.len() {
+            return Err(ReadFault::Static(
+                "component table contains unreferenced descriptors",
+            ));
+        }
+        if expected_reference_offset != reference_data.len() {
+            return Err(ReadFault::Static(
+                "reference-data section contains unreferenced bytes",
+            ));
+        }
     }
     entries.finish()?;
     Ok(NodeFile {

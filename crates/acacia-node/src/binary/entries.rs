@@ -1,6 +1,11 @@
 struct Entries<'a> {
     offsets: Vec<usize>,
     data: &'a [u8],
+    count: usize,
+    /// Canonicality bookkeeping: an entry no node references means the writer
+    /// emitted dead bytes. Only a buggy writer can produce one and it is
+    /// harmless to read, so a player build does not carry the bitmap.
+    #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     used: Vec<core::cell::Cell<bool>>,
 }
 
@@ -38,15 +43,20 @@ impl<'a> Entries<'a> {
             });
         }
         for (index, pair) in offsets.windows(2).enumerate() {
-            if pair[0] >= pair[1] {
+            let (start, end) = (pair[0], pair[1]);
+            if start >= end {
                 return Err(ReadFault::EntryOffsetsNotIncreasing {
                     first: index,
                     second: index + 1,
                 });
             }
-        }
-        for (index, pair) in offsets.windows(2).enumerate() {
-            if data[pair[1] - 1] != 0 {
+            // `end` is not yet known to land inside `data`. Only the pairs
+            // walked so far are known to increase, so a later pair can still
+            // decrease and leave this one out of range; index through `get` so
+            // a malformed table cannot panic here. Walking both checks
+            // together is what makes this reachable — the two-pass form
+            // established full monotonicity before indexing at all.
+            if data.get(end - 1) != Some(&0) {
                 return Err(ReadFault::EntryNonzeroTerminator { index });
             }
         }
@@ -54,12 +64,14 @@ impl<'a> Entries<'a> {
         Ok(Self {
             offsets,
             data,
+            count,
+            #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
             used: (0..count).map(|_| core::cell::Cell::new(false)).collect(),
         })
     }
 
     fn len(&self) -> usize {
-        self.used.len()
+        self.count
     }
 
     fn resolve(&self, index: u32) -> Result<&'a [u8], acacia_binary::BinaryError> {
@@ -72,16 +84,23 @@ impl<'a> Entries<'a> {
                 "entry index {index} exceeds entry_count {count}"
             )));
         };
+        #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
         self.used[addressable].set(true);
         let start = self.offsets[addressable];
         let end = self.offsets[addressable + 1] - 1;
         Ok(&self.data[start..end])
     }
 
+    #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     fn finish(&self) -> Result<(), ReadFault<'a>> {
         if let Some(index) = self.used.iter().position(|used| !used.get()) {
             return Err(ReadFault::UnreferencedEntry { index });
         }
+        Ok(())
+    }
+
+    #[cfg(not(any(debug_assertions, feature = "authoring", all(test, feature = "std"))))]
+    fn finish(&self) -> Result<(), ReadFault<'a>> {
         Ok(())
     }
 }
