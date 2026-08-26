@@ -82,8 +82,8 @@ fn host_create_node_dimension_general_at_top_level() {
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
-                ("name", "Manager".to_string().into()),
-                ("dimension", "general".to_string().into()),
+                ("name", "Manager".into()),
+                ("dimension", "general".into()),
             ]),
         ),
     );
@@ -137,8 +137,8 @@ fn host_create_node_dimension_2d_at_top_level() {
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
-                ("name", "Sprite Root".to_string().into()),
-                ("dimension", "2d".to_string().into()),
+                ("name", "Sprite Root".into()),
+                ("dimension", "2d".into()),
             ]),
         ),
     );

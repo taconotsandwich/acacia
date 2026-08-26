@@ -288,10 +288,10 @@ dimension = "general"
 fn strict_dimension_key_is_authoritative_in_editor_model() {
     let node = NodeData {
         id: Uuid::new_v4(),
-        name: "General".to_string(),
+        name: "General".into(),
         order: 0,
         parent: None,
-        dimension: Some("general".to_string()),
+        dimension: Some("general".into()),
         transform_3d: None,
         transform_2d: None,
         components: acacia_binary::Table::new(),
@@ -314,7 +314,7 @@ fn strict_dimension_key_is_authoritative_in_editor_model() {
 fn missing_dimension_node_data_is_rejected() {
     let node = NodeData {
         id: Uuid::new_v4(),
-        name: "Malformed".to_string(),
+        name: "Malformed".into(),
         order: 0,
         parent: None,
         dimension: None,

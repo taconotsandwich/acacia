@@ -4,6 +4,7 @@ use super::native_plugins::{
     acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
     snapshot_native_plugin_artifact, validate_rust_script_product,
 };
+use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
 use super::runtime::{
     build_features_cargo_features, content_compression_cargo_feature, remove_runtime_build_receipt,
     runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
@@ -40,7 +41,7 @@ fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
     assets::step_merge_package_assets_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
 }
 
-fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
+fn step_pack_nodes(ctx: &BuildContext) -> Result<PackedNodeCapabilities, CliError> {
     assets::step_pack_nodes_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
 }
 
@@ -297,6 +298,7 @@ include!("project_context_tests.rs");
 include!("project_web_tests.rs");
 include!("asset_node_tests.rs");
 include!("runtime_manifest_tests.rs");
+include!("node_capabilities_tests.rs");
 include!("settings_stage_tests.rs");
 include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");

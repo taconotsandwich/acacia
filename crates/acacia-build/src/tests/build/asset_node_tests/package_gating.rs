@@ -87,7 +87,7 @@ enabled = ["acacia-rendering2d"]
     let camera = roundtrip
         .nodes
         .iter()
-        .find(|node| node.name == "MainCamera")
+        .find(|node| node.name == "MainCamera".into())
         .expect("the camera node survives packing");
     let (key, _) = camera
         .components

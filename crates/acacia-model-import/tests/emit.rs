@@ -240,7 +240,7 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
     let camera = file
         .nodes
         .iter()
-        .find(|node| node.name == "Camera")
+        .find(|node| &*node.name == "Camera")
         .expect("camera node");
     let key = DescriptorKey::new("acacia.render3d.Camera3D").unwrap();
     let payload = camera
@@ -497,7 +497,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     assert_eq!(file.nodes.len(), 3);
     let root = &file.nodes[0];
     assert_eq!(root.parent, None);
-    assert_eq!(root.name, "Hero");
+    assert_eq!(&*root.name, "Hero");
     assert!(file.nodes[1..]
         .iter()
         .all(|node| node.parent == Some(root.id)));
@@ -512,7 +512,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     assert!(root
         .components
         .contains_key(&component_id("acacia.animation.SkeletonRef")));
-    let mesh_a = file.nodes.iter().find(|node| node.name == "MeshA").unwrap();
+    let mesh_a = file.nodes.iter().find(|node| &*node.name == "MeshA").unwrap();
     assert!(mesh_a
         .components
         .contains_key(&component_id("acacia.animation.TransformAnimationTarget3D")));
@@ -585,16 +585,16 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         },
         nodes: vec![NodeData {
             id: instance_root,
-            name: "hero".to_string(),
+            name: "hero".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
             refs: Default::default(),
-            instance: Some(fragment_path.to_string()),
+            instance: Some(fragment_path.into()),
             overrides: None,
         }],
     };
@@ -612,7 +612,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
     let names: Vec<&str> = expanded
         .nodes
         .iter()
-        .map(|node| node.name.as_str())
+        .map(|node| &*node.name)
         .collect();
     assert!(names.contains(&"MeshA"));
     assert!(names.contains(&"MeshB"));

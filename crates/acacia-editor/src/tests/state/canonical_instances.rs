@@ -133,10 +133,10 @@ fn imported_fragment_node_file() -> NodeFile {
     let node_3d =
         |id: u128, name: &str, parent: Option<u128>, components: acacia_binary::Table| NodeData {
             id: Uuid::from_u128(id),
-            name: name.to_string(),
+            name: name.into(),
             order: 0,
             parent: parent.map(Uuid::from_u128),
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
@@ -318,7 +318,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
     let knob = expanded
         .nodes
         .iter()
-        .find(|node| node.name == "Knob")
+        .find(|node| node.name == "Knob".into())
         .expect("engine expands Knob");
     let storage_key = renderer_key.descriptor_id().to_string();
     let payload = knob

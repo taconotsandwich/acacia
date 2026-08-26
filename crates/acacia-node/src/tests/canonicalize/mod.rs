@@ -12,7 +12,7 @@ fn node_file_with(components: acacia_binary::Table) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Actor".to_string(),
+            name: "Actor".into(),
             order: 0,
             parent: None,
             dimension: None,

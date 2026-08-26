@@ -95,7 +95,7 @@ fn exercise_runtime_play_lifecycle() {
         snapshot
             .nodes
             .iter()
-            .map(|node| node.name.as_str())
+            .map(|node| &*node.name)
             .collect::<Vec<_>>(),
         ["Root"],
         "only the stable parent remains in the public RuntimePlay snapshot"

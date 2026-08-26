@@ -1,7 +1,6 @@
 use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
-#[cfg(feature = "managed-scripting")]
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
@@ -386,7 +385,9 @@ fn default_ambient_color() -> [f32; 3] {
 #[serde(deny_unknown_fields)]
 pub struct NodeData {
     pub id: Uuid,
-    pub name: String,
+    /// Shared rather than owned per node: the packed reader hands every node
+    /// that carries the same name one refcount on a single string.
+    pub name: Arc<str>,
     #[serde(default)]
     pub order: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -397,7 +398,7 @@ pub struct NodeData {
     /// precise error rather than serde's generic one. The serializer emits this
     /// key on every node from the entity's authoritative dimension marker.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dimension: Option<String>,
+    pub dimension: Option<Arc<str>>,
     /// The 3D transform table. `Some` for a 3D node (emitted even at identity),
     /// `None` for a general or 2D node so the serializer omits the
     /// `[node.transform_3d]` table entirely. The loader reads `dimension` and
@@ -417,7 +418,7 @@ pub struct NodeData {
     #[serde(default, skip_serializing_if = "SerializedReferenceTable::is_empty")]
     pub refs: SerializedReferenceTable,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub instance: Option<String>,
+    pub instance: Option<Arc<str>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overrides: Option<acacia_binary::Table>,
 }

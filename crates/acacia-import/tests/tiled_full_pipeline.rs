@@ -218,7 +218,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // Tile-layer child carries the Tilemap component with valid handles.
     let tile_layer = &node_file.nodes[1];
-    assert_eq!(tile_layer.name, "ground_ts1");
+    assert_eq!(tile_layer.name, "ground_ts1".into());
     let tilemap_payload = tile_layer
         .components
         .get(&tilemap_descriptor_id())

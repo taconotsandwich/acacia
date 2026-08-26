@@ -172,10 +172,10 @@ fn test_node_file(nodes: Vec<acacia_node::NodeData>) -> acacia_node::NodeFile {
 fn test_node_2d(id: uuid::Uuid, name: &str, position: [f32; 2]) -> acacia_node::NodeData {
     acacia_node::NodeData {
         id,
-        name: name.to_string(),
+        name: name.into(),
         order: 0,
         parent: None,
-        dimension: Some("2d".to_string()),
+        dimension: Some("2d".into()),
         transform_3d: None,
         transform_2d: Some(acacia_node::TransformData2D {
             position,
@@ -193,10 +193,10 @@ fn test_node_2d(id: uuid::Uuid, name: &str, position: [f32; 2]) -> acacia_node::
 fn test_node_3d(id: uuid::Uuid, name: &str, position: [f32; 3]) -> acacia_node::NodeData {
     acacia_node::NodeData {
         id,
-        name: name.to_string(),
+        name: name.into(),
         order: 0,
         parent: None,
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         transform_3d: Some(acacia_node::TransformData3D {
             position,
             rotation: [0.0, 0.0, 0.0, 1.0],
@@ -350,7 +350,7 @@ fn create_top_level_node(host: &mut EditorFixture, dimension: &str) -> String {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([("dimension", dimension.to_string().into())]),
+            object([("dimension", dimension.into())]),
         ),
     );
     assert!(

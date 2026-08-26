@@ -145,7 +145,7 @@ fn to_node_file_preserves_node_fields() {
     let node_file = state.to_node_file().unwrap();
 
     assert_eq!(node_file.nodes[0].id, node_id);
-    assert_eq!(node_file.nodes[0].name, "Player");
+    assert_eq!(node_file.nodes[0].name, "Player".into());
     let transform_3d = node_file.nodes[0].transform_3d.as_ref().unwrap();
     assert_eq!(transform_3d.position, [1.0, 2.0, 3.0]);
     assert_eq!(transform_3d.scale, [2.0, 2.0, 2.0]);
@@ -178,10 +178,10 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
             },
             nodes: vec![NodeData {
                 id: node_id,
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 transform_3d: None,
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
@@ -197,6 +197,6 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
     state.rename_selected_node("Edited Root").unwrap();
     let saved = state.to_node_file().unwrap();
 
-    assert_eq!(saved.nodes[0].name, "Edited Root");
+    assert_eq!(saved.nodes[0].name, "Edited Root".into());
     assert_eq!(saved.nodes[0].refs, refs);
 }

@@ -83,7 +83,7 @@ fn on_demand_parse_returns_full_node() {
     let camera_id: Uuid = "b2c3d4e5-0000-0000-0000-000000000002".parse().unwrap();
 
     let node = tree.get_node(camera_id).unwrap();
-    assert_eq!(node.name, "camera");
+    assert_eq!(&*node.name, "camera");
     assert_eq!(
         node.transform_3d.as_ref().unwrap().position,
         [0.0, 2.0, -5.0]

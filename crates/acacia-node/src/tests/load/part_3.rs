@@ -478,10 +478,10 @@ fn instance_reference_override_is_swept_after_expansion() {
         },
         nodes: vec![crate::file::NodeData {
             id: Uuid::from_u128(0x701),
-            name: "Instance".to_string(),
+            name: "Instance".into(),
             order: 0,
             parent: None,
-            dimension: Some("general".to_string()),
+            dimension: Some("general".into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: None,
             #[cfg(feature = "dimension-2d")]
@@ -489,7 +489,7 @@ fn instance_reference_override_is_swept_after_expansion() {
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
             refs: crate::file::SerializedReferenceTable::new(),
-            instance: Some("node_asset://reference-source".to_string()),
+            instance: Some("node_asset://reference-source".into()),
             overrides: Some(overrides),
         }],
     };

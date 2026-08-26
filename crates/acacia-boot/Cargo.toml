@@ -47,7 +47,10 @@ acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = [
+    "scripting",
+    "node-references",
+] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"] }
 libc = { workspace = true, optional = true }

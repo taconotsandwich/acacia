@@ -17,13 +17,13 @@ pub(super) fn header() -> crate::file::NodeHeader {
 pub(super) fn node(id: u128, name: &str, parent: Option<u128>) -> NodeData {
     NodeData {
         id: Uuid::from_u128(id),
-        name: name.to_string(),
+        name: name.into(),
         order: 0,
         parent: parent.map(Uuid::from_u128),
         #[cfg(feature = "dimension-3d")]
-        dimension: Some("3d".to_string()),
+        dimension: Some("3d".into()),
         #[cfg(not(feature = "dimension-3d"))]
-        dimension: Some("general".to_string()),
+        dimension: Some("general".into()),
         #[cfg(feature = "dimension-3d")]
         transform_3d: Some(TransformData3D::default()),
         #[cfg(feature = "dimension-2d")]
@@ -77,7 +77,7 @@ pub(super) fn no_resolver() -> MapResolver {
 
 pub(super) fn instance_of(path: &str, id: u128) -> NodeData {
     let mut node = node(id, "instance", None);
-    node.instance = Some(path.to_string());
+    node.instance = Some(path.into());
     node
 }
 
@@ -94,7 +94,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
                 replication: Default::default(),
                 type_tag: 1,
                 ecs_offset: 0,
-                name: "Settings.Value".into(),
+                name: "Settings.Value".to_string(),
             }],
             dynamic_fields: vec![],
             default_blob: vec![0; 4],

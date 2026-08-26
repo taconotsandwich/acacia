@@ -23,7 +23,7 @@ fn play_snapshot_overlay_preserves_geometry() {
     let box_node = base
         .nodes
         .iter()
-        .find(|node| node.name == "Box")
+        .find(|node| node.name == "Box".into())
         .expect("box node remains authored");
     assert!(
         box_node.components.contains_key("MeshFilter3D"),
@@ -43,7 +43,7 @@ fn play_overlay_applies_live_transform() {
     // authoring world (which keeps authored components) must move only the node
     // transform in the base node file.
     let mut live = cube_world();
-    if let Some(box_node) = live.nodes.iter_mut().find(|node| node.name == "Box") {
+    if let Some(box_node) = live.nodes.iter_mut().find(|node| node.name == "Box".into()) {
         box_node.transform_3d.as_mut().unwrap().position = [1.5, 0.0, 0.0];
     }
     let mut base = cube_world();
@@ -52,7 +52,7 @@ fn play_overlay_applies_live_transform() {
     let box_node = base
         .nodes
         .iter()
-        .find(|node| node.name == "Box")
+        .find(|node| node.name == "Box".into())
         .expect("box node remains authored");
     assert_eq!(
         box_node.transform_3d.as_ref().unwrap().position,

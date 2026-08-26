@@ -1,11 +1,12 @@
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "node-references")]
     use alloc::collections::BTreeMap;
 
     use super::*;
     use crate::file::NodeSettings;
 
-    fn make_test_tree() -> NodeFile {
+    pub(super) fn make_test_tree() -> NodeFile {
         let node_file_id = Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap();
         let root_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000001").unwrap();
         let child_id = Uuid::parse_str("cccccccc-0000-0000-0000-000000000002").unwrap();
@@ -25,13 +26,13 @@ mod tests {
             nodes: vec![
                 NodeData {
                     id: root_id,
-                    name: "Root".to_string(),
+                    name: "Root".into(),
                     order: 0,
                     parent: None,
                     #[cfg(feature = "dimension-3d")]
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     #[cfg(not(feature = "dimension-3d"))]
-                    dimension: Some("general".to_string()),
+                    dimension: Some("general".into()),
                     #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(TransformData3D {
                         position: [1.0, 2.0, 3.0],
@@ -48,13 +49,13 @@ mod tests {
                 },
                 NodeData {
                     id: child_id,
-                    name: "Child".to_string(),
+                    name: "Child".into(),
                     order: 10,
                     parent: Some(root_id),
                     #[cfg(feature = "dimension-3d")]
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     #[cfg(not(feature = "dimension-3d"))]
-                    dimension: Some("general".to_string()),
+                    dimension: Some("general".into()),
                     #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(TransformData3D::default()),
                     #[cfg(feature = "dimension-2d")]
@@ -69,6 +70,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "node-references")]
     fn reference_fixture() -> SerializedReferenceTable {
         let mut refs = SerializedReferenceTable::new();
         let mut first_fixed = Vec::new();
@@ -92,6 +94,7 @@ mod tests {
         refs
     }
 
+    #[cfg(feature = "node-references")]
     fn append_raw_reference_entry(
         data: &mut Vec<u8>,
         rid: u64,
@@ -120,6 +123,7 @@ mod tests {
         assert_eq!(tree, restored);
     }
 
+    #[cfg(feature = "node-references")]
     #[test]
     fn reference_table_round_trips_null_sharing_cycles_and_is_deterministic() {
         let mut tree = make_test_tree();
@@ -128,9 +132,10 @@ mod tests {
         let second = write_binary(&tree).unwrap();
         assert_eq!(first, second);
         assert_eq!(read_binary(&first).unwrap(), tree);
-        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 1);
+        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 2);
     }
 
+    #[cfg(feature = "node-references")]
     #[test]
     fn reference_blob_rejects_duplicate_unsorted_invalid_and_trailing_records() {
         let mut duplicate = 2u32.to_le_bytes().to_vec();
@@ -166,6 +171,19 @@ mod tests {
         trailing.pop();
         trailing.pop();
         assert!(decode_reference_table(&trailing).is_err());
+
+        let mut truncated_type = 1u32.to_le_bytes().to_vec();
+        truncated_type.extend_from_slice(&7u64.to_le_bytes());
+        let error = decode_reference_table(&truncated_type).unwrap_err().to_string();
+        assert!(error.contains("byte 12: truncated reference RID 7 type ID"));
+
+        let mut truncated_dynamic = 1u32.to_le_bytes().to_vec();
+        append_raw_reference_entry(&mut truncated_dynamic, 7, 10, &[], &[("x", &[])]);
+        truncated_dynamic.truncate(28);
+        let error = decode_reference_table(&truncated_dynamic)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("byte 28: truncated reference RID 7 dynamic field 0 name length"));
     }
 
     #[test]
@@ -176,19 +194,17 @@ mod tests {
     }
 
     #[test]
-    fn binary_header_magic_and_version() {
+    fn binary_header_magic_identifies_the_file() {
         let tree = make_test_tree();
         let data = write_binary(&tree).unwrap();
         assert_eq!(&data[0..4], b"ACND");
-        let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
-        assert_eq!(version, 1);
     }
 
     #[test]
     fn binary_node_count_matches() {
         let tree = make_test_tree();
         let data = write_binary(&tree).unwrap();
-        let node_count = u32::from_le_bytes(data[8..12].try_into().unwrap());
+        let node_count = u32::from_le_bytes(data[4..8].try_into().unwrap());
         assert_eq!(node_count, 2);
     }
 
@@ -265,13 +281,13 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "NodeAssetRoot".to_string(),
+                name: "NodeAssetRoot".into(),
                 order: 0,
                 parent: None,
                 #[cfg(feature = "dimension-3d")]
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(not(feature = "dimension-3d"))]
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D::default()),
                 #[cfg(feature = "dimension-2d")]
@@ -279,7 +295,7 @@ mod tests {
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
-                instance: Some("node_assets/enemy.acacia".to_string()),
+                instance: Some("node_assets/enemy.acacia".into()),
                 overrides: Some(overrides),
             }],
         };
@@ -307,13 +323,13 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "ScriptedNode".to_string(),
+                name: "ScriptedNode".into(),
                 order: 0,
                 parent: None,
                 #[cfg(feature = "dimension-3d")]
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(not(feature = "dimension-3d"))]
-                dimension: Some("general".to_string()),
+                dimension: Some("general".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D::default()),
                 #[cfg(feature = "dimension-2d")]
@@ -344,10 +360,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "SpriteRoot".to_string(),
+                name: "SpriteRoot".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("2d".to_string()),
+                dimension: Some("2d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
@@ -382,10 +398,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "BadSpriteRoot".to_string(),
+                name: "BadSpriteRoot".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D {
                     position: [1.0, 0.0, 0.0],
@@ -425,10 +441,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
@@ -464,10 +480,10 @@ mod tests {
             },
             nodes: vec![NodeData {
                 id: root_id,
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some(dimension.to_string()),
+                dimension: Some(dimension.into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
@@ -527,10 +543,10 @@ mod tests {
         let light_id = Uuid::parse_str("55555555-0000-0000-0000-000000000003").unwrap();
         let child = |id: Uuid, name: &str| NodeData {
             id,
-            name: name.to_string(),
+            name: name.into(),
             order: 0,
             parent: Some(root_id),
-            dimension: Some("3d".to_string()),
+            dimension: Some("3d".into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]
@@ -551,11 +567,11 @@ mod tests {
             nodes: vec![
                 NodeData {
                     id: root_id,
-                    name: "Root".to_string(),
+                    name: "Root".into(),
                     order: 0,
                     parent: None,
                     #[cfg(feature = "dimension-3d")]
-                    dimension: Some("3d".to_string()),
+                    dimension: Some("3d".into()),
                     #[cfg(not(feature = "dimension-3d"))]
                     dimension: Some("general".to_string()),
                     #[cfg(feature = "dimension-3d")]
@@ -580,7 +596,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_outer_or_embedded_format_version_rejected() {
+    fn unsupported_outer_or_node_file_format_version_rejected() {
         let mut data = write_binary(&make_test_tree()).unwrap();
         data[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
         let err = read_binary(&data).expect_err("unsupported pack must be rejected");

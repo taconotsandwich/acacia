@@ -234,6 +234,12 @@ pub struct BuildFeaturesSection {
     pub hot_reload: bool,
     /// Validate every RHI submission before sending it to the backend. Default `true`.
     pub submit_validation: bool,
+    /// Keep the packed-node serialized reference decoder compiled in. Default
+    /// unset, which derives the answer from the worlds the build packs: a
+    /// project whose content carries no references never links the decoder.
+    /// `true` forces it in; `false` is a hard error when a packed world needs
+    /// it, never a silent override.
+    pub node_references: Option<bool>,
     /// Compile-time ceiling for `tracing` call sites. Default `"trace"`
     /// (every level stays compiled, matching current behavior; the runtime
     /// filter still defaults to `info`).
@@ -248,6 +254,7 @@ impl Default for BuildFeaturesSection {
             gamepad: true,
             hot_reload: true,
             submit_validation: true,
+            node_references: None,
             tracing_level: TracingLevel::default(),
         }
     }

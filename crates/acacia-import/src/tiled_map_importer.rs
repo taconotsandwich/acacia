@@ -51,7 +51,8 @@ use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
 /// Importer algorithm identity for binary Tiled sidecar payloads.
-pub const TILED_MAP_IMPORTER_ALGORITHM: &str = "typed-payload-tile-cell-transforms-acaciadata";
+pub const TILED_MAP_IMPORTER_ALGORITHM: &str =
+    "typed-payload-tile-cell-transforms-acaciadata-record-mask";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -137,12 +138,12 @@ impl Importer for TiledMapImporter {
         let root_uuid = stable_node_uuid(ctx.asset_id(), "root");
         let mut nodes: Vec<NodeData> = vec![NodeData {
             id: root_uuid,
-            name: source_stem.to_string(),
+            name: source_stem.into(),
             order: 0,
             parent: None,
             // Strict v1 requires the `dimension` key on every node; every node
             // this importer produces carries a 2D transform.
-            dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
+            dimension: Some(NodeDimension::D2.as_serialized_key().into()),
             transform_3d: None,
             transform_2d: Some(TransformData2D::default()),
             components: acacia_binary::Table::new(),
@@ -200,10 +201,10 @@ impl Importer for TiledMapImporter {
 
             nodes.push(NodeData {
                 id: node_uuid,
-                name: info.node_name.clone(),
+                name: info.node_name.as_str().into(),
                 order: idx as i32,
                 parent: Some(root_uuid),
-                dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
+                dimension: Some(NodeDimension::D2.as_serialized_key().into()),
                 transform_3d: None,
                 transform_2d: Some(TransformData2D {
                     position: [info.offset_x as f32, info.offset_y as f32],
@@ -342,13 +343,13 @@ impl Importer for TiledMapImporter {
                 nodes.push(NodeData {
                     id: node_uuid,
                     name: if obj.name.is_empty() {
-                        format!("Object{}", obj.id)
+                        format!("Object{}", obj.id).into()
                     } else {
-                        obj.name.clone()
+                        obj.name.as_str().into()
                     },
                     order: obj_node_idx as i32,
                     parent: Some(root_uuid),
-                    dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
+                    dimension: Some(NodeDimension::D2.as_serialized_key().into()),
                     transform_3d: None,
                     transform_2d: Some(TransformData2D {
                         position: [pos_x as f32, pos_y as f32],
@@ -369,7 +370,7 @@ impl Importer for TiledMapImporter {
         let node_file = NodeFile {
             header: NodeHeader {
                 id: stable_node_uuid(ctx.asset_id(), "file"),
-                name: source_stem.to_string(),
+                name: source_stem.into(),
                 format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },

@@ -5,7 +5,14 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["std", "console", "managed-scripting", "dimension-2d", "dimension-3d"]
+default = [
+    "std",
+    "console",
+    "managed-scripting",
+    "dimension-2d",
+    "dimension-3d",
+    "node-references",
+]
 std = [
     "acacia-api-desc/std",
     "acacia-app/std",
@@ -24,6 +31,7 @@ std = [
 ]
 authoring = [
     "std",
+    "node-references",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-ecs/authoring",
@@ -42,6 +50,11 @@ dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-scripting-core?/dimension-3d",
 ]
+# Decodes the per-node serialized reference tables a packed file carries, and
+# with `authoring` encodes them. Off: the codec is not compiled in and a file
+# that carries one is rejected at load naming the capability. A game build gets
+# this from the packed content it ships, not from a hand-written list.
+node-references = []
 # Registers the `node.load` console command. Off: the console crate stays out
 # of the dependency graph and no console commands are exported.
 console = ["std", "dep:acacia-console"]
@@ -61,7 +74,9 @@ acacia-app = { path = "../acacia-app", default-features = false }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+# `rc` carries the `Arc<str>` impls that let a node share one allocation per
+# distinct packed string instead of owning a copy per node.
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive", "rc"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }

@@ -57,10 +57,10 @@ fn managed_reference_node_file(
         },
         nodes: vec![acacia_node::file::NodeData {
             id: uuid::Uuid::new_v4(),
-            name: "ReferenceLifecycle".to_string(),
+            name: "ReferenceLifecycle".into(),
             order: 0,
             parent: None,
-            dimension: Some("general".to_string()),
+            dimension: Some("general".into()),
             transform_3d: None,
             transform_2d: None,
             components: acacia_binary::Table::new(),

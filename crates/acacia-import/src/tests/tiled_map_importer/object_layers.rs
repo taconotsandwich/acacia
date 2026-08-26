@@ -56,17 +56,17 @@ fn tmx_object_layer_emits_collider_nodes() {
     let wall_node = node_file
         .nodes
         .iter()
-        .find(|n| n.name == "wall")
+        .find(|n| n.name == "wall".into())
         .expect("wall node");
     let barrier_node = node_file
         .nodes
         .iter()
-        .find(|n| n.name == "barrier")
+        .find(|n| n.name == "barrier".into())
         .expect("barrier node");
     let spawn_node = node_file
         .nodes
         .iter()
-        .find(|n| n.name == "spawn")
+        .find(|n| n.name == "spawn".into())
         .expect("spawn node");
 
     // Wall: box collider.
@@ -196,7 +196,7 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
     let coin_node = node_file
         .nodes
         .iter()
-        .find(|n| n.name == "coin")
+        .find(|n| n.name == "coin".into())
         .expect("coin node");
 
     let collider_key = DescriptorKey::new("acacia.physics2d.Collider2D")

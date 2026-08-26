@@ -269,7 +269,7 @@ fn instantiate_node_file_internal(
             return Err(err);
         }
         if !node.name.is_empty() {
-            world.add_component(entity, Name::new(node.name.clone()));
+            world.add_component(entity, Name::new(node.name.to_string()));
         }
 
         match node.parent {

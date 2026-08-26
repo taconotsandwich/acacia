@@ -243,10 +243,10 @@ fn empty_world() -> NodeFile {
 fn empty_node() -> NodeData {
     NodeData {
         id: uuid::Uuid::from_u128(2),
-        name: "test".to_owned(),
+        name: "test".into(),
         order: 0,
         parent: None,
-        dimension: Some("general".to_owned()),
+        dimension: Some("general".into()),
         transform_3d: None,
         transform_2d: None,
         components: Default::default(),

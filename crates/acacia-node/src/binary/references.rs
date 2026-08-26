@@ -62,72 +62,171 @@ fn encode_reference_table(table: &SerializedReferenceTable) -> Result<Vec<u8>, N
     Ok(data)
 }
 
-fn decode_reference_table(data: &[u8]) -> Result<SerializedReferenceTable, NodeError> {
+fn decode_reference_table<'a>(data: &'a [u8]) -> Result<SerializedReferenceTable, ReadFault<'a>> {
     let mut cursor = ReferenceCursor::new(data);
-    let count = cursor.read_u32()?;
+    let count = cursor.read_u32(ReferenceSite::EntryCount)?;
     if count == 0 {
-        return Err(NodeError::BinaryDe(
-            "encoded reference table has zero entries".to_string(),
-        ));
+        return Err(ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::ZeroEntries,
+        });
     }
     let mut table = SerializedReferenceTable::new();
     let mut previous_rid = None;
     for _ in 0..count {
-        let rid = cursor.read_u64()?;
+        let rid_position = cursor.position();
+        let rid = cursor.read_u64(ReferenceSite::Rid)?;
         if rid == 0 || rid > MAX_SERIALIZED_REFERENCE_ID {
-            return Err(NodeError::BinaryDe(format!(
-                "serialized reference RID {rid} is outside 1..={MAX_SERIALIZED_REFERENCE_ID}"
-            )));
+            return Err(ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::RidOutOfRange {
+                    at: rid_position,
+                    rid,
+                },
+            });
         }
         if previous_rid.is_some_and(|previous| rid <= previous) {
-            return Err(NodeError::BinaryDe(
-                "serialized reference RIDs are duplicate or not strictly sorted".to_string(),
-            ));
+            return Err(ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::RidsNotSorted { at: rid_position },
+            });
         }
         previous_rid = Some(rid);
 
-        let type_id = cursor.read_u64()?;
+        let type_position = cursor.position();
+        let type_id = cursor.read_u64(ReferenceSite::TypeId { rid })?;
         if type_id == 0 {
-            return Err(NodeError::BinaryDe(format!(
-                "serialized reference RID {rid} has type ID zero"
-            )));
+            return Err(ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::TypeIdZero {
+                    at: type_position,
+                    rid,
+                },
+            });
         }
-        let fixed_len = cursor.read_u32()? as usize;
-        let dynamic_count = cursor.read_u32()?;
-        let fixed = cursor.read_bytes(fixed_len)?.to_vec();
+        let fixed_len_position = cursor.position();
+        let fixed_len = usize::try_from(
+            cursor.read_u32(ReferenceSite::FixedPayloadLength { rid })?,
+        )
+        .map_err(|_| ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::NotAddressable {
+                at: fixed_len_position,
+                site: ReferenceSite::FixedPayloadLength { rid },
+            },
+        })?;
+        let dynamic_count = cursor.read_u32(ReferenceSite::DynamicFieldCount { rid })?;
+        let fixed = cursor
+            .read_bytes(fixed_len, ReferenceSite::FixedPayload { rid })?
+            .to_vec();
         let mut dynamic = alloc::collections::BTreeMap::new();
-        let mut previous_name: Option<String> = None;
-        for _ in 0..dynamic_count {
-            let name_len = cursor.read_u32()? as usize;
-            let data_len = cursor.read_u32()? as usize;
-            let name_bytes = cursor.read_bytes(name_len)?;
-            let name = core::str::from_utf8(name_bytes)
-                .map_err(|error| NodeError::BinaryDe(error.to_string()))?
-                .to_string();
+        let mut previous_name: Option<&str> = None;
+        for field_index in 0..dynamic_count {
+            let field_position = cursor.position();
+            let name_len = usize::try_from(cursor.read_u32(ReferenceSite::FieldNameLength {
+                rid,
+                field: field_index,
+            })?)
+            .map_err(|_| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::NotAddressable {
+                    at: field_position,
+                    site: ReferenceSite::FieldNameLength {
+                        rid,
+                        field: field_index,
+                    },
+                },
+            })?;
+            let data_len_position = cursor.position();
+            let data_len = usize::try_from(cursor.read_u32(ReferenceSite::FieldDataLength {
+                rid,
+                field: field_index,
+            })?)
+            .map_err(|_| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::NotAddressable {
+                    at: data_len_position,
+                    site: ReferenceSite::FieldDataLength {
+                        rid,
+                        field: field_index,
+                    },
+                },
+            })?;
+            let name_bytes = cursor.read_bytes(
+                name_len,
+                ReferenceSite::FieldName {
+                    rid,
+                    field: field_index,
+                },
+            )?;
+            let name = core::str::from_utf8(name_bytes).map_err(|error| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::NameNotUtf8 {
+                    at: field_position,
+                    rid,
+                    field: field_index,
+                    error,
+                },
+            })?;
             if name.is_empty() {
-                return Err(NodeError::BinaryDe(format!(
-                    "serialized reference RID {rid} has an empty dynamic field name"
-                )));
+                return Err(ReadFault::Reference {
+                    node: None,
+                    fault: ReferenceFault::EmptyName {
+                        at: field_position,
+                        rid,
+                    },
+                });
             }
-            if previous_name
-                .as_ref()
-                .is_some_and(|previous| name.as_str() <= previous.as_str())
-            {
-                return Err(NodeError::BinaryDe(format!(
-                    "serialized reference RID {rid} dynamic field names are duplicate or not strictly sorted"
-                )));
+            if previous_name.is_some_and(|previous| name <= previous) {
+                return Err(ReadFault::Reference {
+                    node: None,
+                    fault: ReferenceFault::NamesNotSorted {
+                        at: field_position,
+                        rid,
+                    },
+                });
             }
-            previous_name = Some(name.clone());
-            dynamic.insert(name, cursor.read_bytes(data_len)?.to_vec());
+            let bytes = cursor
+                .read_bytes(
+                    data_len,
+                    ReferenceSite::FieldPayload {
+                        rid,
+                        field: field_index,
+                        name,
+                    },
+                )?
+                .to_vec();
+            previous_name = Some(name);
+            dynamic.insert(name.to_string(), bytes);
         }
-        let entry =
-            SerializedReferenceEntry::new(type_id, fixed, dynamic).map_err(NodeError::BinaryDe)?;
-        table.insert(rid, entry).map_err(NodeError::BinaryDe)?;
+        let entry = SerializedReferenceEntry::new(type_id, fixed, dynamic).map_err(|error| {
+            ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Validation {
+                    at: rid_position,
+                    rid,
+                    error,
+                },
+            }
+        })?;
+        table
+            .insert(rid, entry)
+            .map_err(|error| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Validation {
+                    at: rid_position,
+                    rid,
+                    error,
+                },
+            })?;
     }
     if !cursor.at_end() {
-        return Err(NodeError::BinaryDe(
-            "serialized reference table contains trailing bytes".to_string(),
-        ));
+        return Err(ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::TrailingBytes {
+                at: cursor.position(),
+            },
+        });
     }
     Ok(table)
 }
@@ -142,34 +241,48 @@ impl<'a> ReferenceCursor<'a> {
         Self { data, position: 0 }
     }
 
+    fn position(&self) -> usize {
+        self.position
+    }
+
     fn at_end(&self) -> bool {
         self.position == self.data.len()
     }
 
-    fn read_u32(&mut self) -> Result<u32, NodeError> {
-        let bytes: [u8; 4] = self
-            .read_bytes(4)?
-            .try_into()
-            .map_err(|_| NodeError::BinaryDe("expected four bytes".to_string()))?;
-        Ok(u32::from_le_bytes(bytes))
+    fn read_u32(&mut self, site: ReferenceSite<'a>) -> Result<u32, ReadFault<'a>> {
+        Ok(u32::from_le_bytes(
+            self.read_bytes(4, site)?.try_into().unwrap(),
+        ))
     }
 
-    fn read_u64(&mut self) -> Result<u64, NodeError> {
-        let bytes: [u8; 8] = self
-            .read_bytes(8)?
-            .try_into()
-            .map_err(|_| NodeError::BinaryDe("expected eight bytes".to_string()))?;
-        Ok(u64::from_le_bytes(bytes))
+    fn read_u64(&mut self, site: ReferenceSite<'a>) -> Result<u64, ReadFault<'a>> {
+        Ok(u64::from_le_bytes(
+            self.read_bytes(8, site)?.try_into().unwrap(),
+        ))
     }
 
-    fn read_bytes(&mut self, len: usize) -> Result<&'a [u8], NodeError> {
-        let end = self
-            .position
-            .checked_add(len)
-            .ok_or_else(|| NodeError::BinaryDe("reference payload range overflows".to_string()))?;
-        let bytes = self.data.get(self.position..end).ok_or_else(|| {
-            NodeError::BinaryDe("truncated serialized reference table".to_string())
+    fn read_bytes(
+        &mut self,
+        len: usize,
+        site: ReferenceSite<'a>,
+    ) -> Result<&'a [u8], ReadFault<'a>> {
+        let start = self.position;
+        let end = start.checked_add(len).ok_or(ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::RangeOverflow { at: start, site },
         })?;
+        let bytes = self
+            .data
+            .get(start..end)
+            .ok_or_else(|| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Truncated {
+                    at: start,
+                    site,
+                    need: len,
+                    have: self.data.len().saturating_sub(start),
+                },
+            })?;
         self.position = end;
         Ok(bytes)
     }

@@ -205,7 +205,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
 
     let instance_root = Uuid::from_u128(0xF10);
     let mut instance = node_3d(0xF10, "animated", Some(0x1), acacia_binary::Table::new());
-    instance.instance = Some(fragment_path.to_string());
+    instance.instance = Some(fragment_path.into());
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0xAAB),

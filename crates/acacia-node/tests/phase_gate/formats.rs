@@ -146,10 +146,10 @@ fn reference_tree_toml_snapshot() {
         nodes: vec![
             NodeData {
                 id: root_uuid,
-                name: "Root".to_string(),
+                name: "Root".into(),
                 order: 0,
                 parent: None,
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 transform_3d: Some(TransformData3D {
                     position: [1.0, 2.0, 3.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
@@ -164,10 +164,10 @@ fn reference_tree_toml_snapshot() {
             },
             NodeData {
                 id: child_uuid,
-                name: "Child".to_string(),
+                name: "Child".into(),
                 order: 0,
                 parent: Some(root_uuid),
-                dimension: Some("3d".to_string()),
+                dimension: Some("3d".into()),
                 transform_3d: Some(TransformData3D {
                     position: [0.0, 1.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],

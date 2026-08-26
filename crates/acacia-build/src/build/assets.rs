@@ -12,6 +12,7 @@ use acacia_scripting_core::{
     ScriptReferenceFieldRegistry,
 };
 
+use super::node_capabilities::PackedNodeCapabilities;
 use super::runtime_manifest::validated_startup_world_path;
 use super::{fs::walk_files, BuildContext, CliError};
 
@@ -152,7 +153,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
 
                         // Also check instance references.
                         if let Some(instance) = &node.instance {
-                            all_refs.push((node.name.clone(), instance.clone()));
+                            all_refs.push((node.name.to_string(), instance.to_string()));
                         }
                     }
                 }
@@ -199,7 +200,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
 pub(super) fn step_pack_nodes(
     ctx: &BuildContext,
     import_service: &ProjectImportService,
-) -> Result<(), CliError> {
+) -> Result<PackedNodeCapabilities, CliError> {
     let importer_catalog = import_service.catalog_snapshot()?;
     step_pack_nodes_with_catalog(ctx, &importer_catalog)
 }
@@ -207,8 +208,8 @@ pub(super) fn step_pack_nodes(
 pub(super) fn step_pack_nodes_with_catalog(
     ctx: &BuildContext,
     importer_catalog: &acacia_asset::ImporterCatalog,
-) -> Result<(), CliError> {
-    eprintln!("step 10/14: packing nodes...");
+) -> Result<PackedNodeCapabilities, CliError> {
+    eprintln!("step 9/14: packing nodes...");
 
     let field_map = load_build_field_map(ctx)?;
     let mut script_references = ctx.script_reference_fields.clone();
@@ -238,22 +239,23 @@ pub(super) fn step_pack_nodes_with_catalog(
         .iter()
         .map(|entry| entry.id())
         .collect();
+    let inputs = PackInputs {
+        ctx,
+        field_map: field_map.as_ref(),
+        script_references: &script_references,
+        authoring: &authoring,
+        registered_assets: &registered_assets,
+    };
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
+    let mut capabilities = PackedNodeCapabilities::default();
     let mut count = 0;
 
     let trees_dir = ctx.asset_dir.join("worlds");
     if trees_dir.exists() {
         for entry in walk_files(&trees_dir)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
-                let out_path = pack_node_file(
-                    ctx,
-                    &entry,
-                    field_map.as_ref(),
-                    &mut resolver,
-                    &script_references,
-                    &authoring,
-                    &registered_assets,
-                )?;
+                let out_path =
+                    pack_node_file(&inputs, &entry, &mut resolver, &mut capabilities)?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
                 }
@@ -265,33 +267,40 @@ pub(super) fn step_pack_nodes_with_catalog(
 
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
         let startup_path = startup_world_source_path(ctx, startup_world)?;
-        let out_path = pack_node_file(
-            ctx,
-            &startup_path,
-            field_map.as_ref(),
-            &mut resolver,
-            &script_references,
-            &authoring,
-            &registered_assets,
-        )?;
+        let out_path =
+            pack_node_file(&inputs, &startup_path, &mut resolver, &mut capabilities)?;
         if packed_outputs.insert(out_path) {
             count += 1;
         }
     }
 
     eprintln!("  packed {count} nodes");
-    Ok(())
+    Ok(capabilities)
+}
+
+/// Everything packing a world needs that is the same for every world in the
+/// project, so the per-world call carries only what actually varies.
+struct PackInputs<'a> {
+    ctx: &'a BuildContext,
+    field_map: Option<&'a FieldMapResource>,
+    script_references: &'a ScriptReferenceFieldRegistry,
+    authoring: &'a super::authoring_registry::AuthoringComponents,
+    registered_assets: &'a HashSet<acacia_core::AssetId>,
 }
 
 fn pack_node_file(
-    ctx: &BuildContext,
+    inputs: &PackInputs<'_>,
     source_path: &Path,
-    field_map: Option<&FieldMapResource>,
     resolver: &mut ProjectRegistryResolver,
-    script_references: &ScriptReferenceFieldRegistry,
-    authoring: &super::authoring_registry::AuthoringComponents,
-    registered_assets: &HashSet<acacia_core::AssetId>,
+    capabilities: &mut PackedNodeCapabilities,
 ) -> Result<PathBuf, CliError> {
+    let PackInputs {
+        ctx,
+        field_map,
+        script_references,
+        authoring,
+        registered_assets,
+    } = *inputs;
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
@@ -344,6 +353,9 @@ fn pack_node_file(
     if let Some(parent) = out_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
+    // Read after expansion and canonicalization: this tree is what write_binary
+    // encodes, so what it needs is exactly what a player must decode.
+    capabilities.observe(source_path, &tree_file);
     let bin = acacia_node::binary::write_binary(&tree_file)
         .map_err(|e| CliError::Other(format!("failed to pack {}: {e}", source_path.display())))?;
     std::fs::write(&out_path, &bin)?;

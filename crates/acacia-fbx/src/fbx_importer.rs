@@ -296,8 +296,8 @@ mod tests {
                 FBX_IMPORTER_ANIMATED_ALGORITHM,
             ],
             [
-                "typed-payload-static-emit1",
-                "typed-payload-acaciadata-animation-emit1",
+                "typed-payload-static-emit3",
+                "typed-payload-acaciadata-animation-emit3",
             ],
             "changing the shared model-import writer REQUIRES bumping \
              MODEL_IMPORT_ALGORITHM because the constant is the import cache's invalidation key"

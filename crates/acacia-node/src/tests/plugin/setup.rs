@@ -226,10 +226,10 @@ fn minimal_node_file(name: &str) -> NodeFile {
         },
         nodes: vec![NodeData {
             id: Uuid::new_v4(),
-            name: "Root".to_string(),
+            name: "Root".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
             #[cfg(feature = "dimension-3d")]
             transform_3d: Some(Default::default()),
             #[cfg(feature = "dimension-2d")]
@@ -310,15 +310,15 @@ fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
 
     let mut tree = minimal_node_file("Two Roots");
     tree.header.format_version = 1;
-    tree.nodes[0].dimension = Some(NodeDimension::D3.as_serialized_key().to_string());
+    tree.nodes[0].dimension = Some(NodeDimension::D3.as_serialized_key().to_string().into());
     let first_root_id = tree.nodes[0].id;
     let second_root_id = Uuid::new_v4();
     tree.nodes.push(NodeData {
         id: second_root_id,
-        name: "RootB".to_string(),
+        name: "RootB".into(),
         order: 1,
         parent: None,
-        dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+        dimension: Some(NodeDimension::D3.as_serialized_key().into()),
         #[cfg(feature = "dimension-3d")]
         transform_3d: Some(Default::default()),
         #[cfg(feature = "dimension-2d")]

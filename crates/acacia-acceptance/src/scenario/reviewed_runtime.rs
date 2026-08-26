@@ -482,7 +482,7 @@ fn validate_zero_gravity_fixture(world: &NodeFile) -> Result<(), String> {
     let node = world
         .nodes
         .iter()
-        .find(|node| node.name == ZERO_GRAVITY_BODY)
+        .find(|node| node.name == ZERO_GRAVITY_BODY.into())
         .ok_or_else(|| "zero-gravity fixture has no reviewed body".to_owned())?;
     if !node.scripts.is_empty()
         || node

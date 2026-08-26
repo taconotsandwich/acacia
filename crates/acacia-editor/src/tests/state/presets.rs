@@ -49,7 +49,7 @@ fn create_preset_node_seeds_all_components_with_descriptor_defaults() {
     let node_file = state.to_node_file().unwrap();
     assert_eq!(node_file.nodes.len(), 1);
     let node = &node_file.nodes[0];
-    assert_eq!(node.name, "Mesh");
+    assert_eq!(node.name, "Mesh".into());
     assert!(node.components.contains_key("MeshFilter3D"));
     let renderer = node
         .components
@@ -145,7 +145,7 @@ fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step(
     let node_file = state.to_node_file().unwrap();
     assert_eq!(node_file.nodes.len(), 1);
     let node = &node_file.nodes[0];
-    assert_eq!(node.name, "Cube");
+    assert_eq!(node.name, "Cube".into());
     let filter = node
         .components
         .get("MeshFilter3D")
@@ -180,7 +180,7 @@ fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo
     let node_file = state.to_node_file().unwrap();
     assert_eq!(node_file.nodes.len(), 1);
     let node = &node_file.nodes[0];
-    assert_eq!(node.name, "Hero");
+    assert_eq!(node.name, "Hero".into());
     let filter = node
         .components
         .get("MeshFilter3D")

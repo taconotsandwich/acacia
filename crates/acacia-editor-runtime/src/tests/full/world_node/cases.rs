@@ -83,7 +83,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
 
     let mut world = single_root_node_file("PlacedHero");
     world.header.name = "World".to_string();
-    world.nodes[0].instance = Some("assets/hero.glb#node.acacia".to_string());
+    world.nodes[0].instance = Some("assets/hero.glb#node.acacia".into());
 
     let registry = NodeComponentRegistry::new();
     let (out, _logs) = canonicalize_file(&world, &registry, None, false, project.path())
@@ -91,7 +91,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     assert!(
         out.nodes
             .iter()
-            .any(|node| node.name == "PlacedHero" && node.instance.is_none()),
+            .any(|node| node.name == "PlacedHero".into() && node.instance.is_none()),
         "the expanded instance root is present with its instance reference cleared"
     );
 }

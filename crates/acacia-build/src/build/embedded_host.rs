@@ -24,6 +24,7 @@ use super::{
         apply_release_rustflags, cargo_uses_host_default_layout, host_profile_tables_toml,
         release_build_std_env, release_profile_cargo_env, release_profile_tables_toml,
     },
+    node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
         remove_runtime_build_receipt, runtime_cargo_features_for_build,
@@ -88,13 +89,14 @@ pub(super) fn compile_embedded_host_runtime(
     ctx: &mut BuildContext,
     plugin: &EmbeddedNativePlugin,
     shader_library: Option<&Path>,
+    node_capabilities: &PackedNodeCapabilities,
 ) -> Result<PathBuf, CliError> {
     if ctx.target == TargetPlatform::Bare {
         return Err(CliError::BareHostPending);
     }
     let target_triple = ctx.rust_target();
     eprintln!(
-        "step 9/14: compiling Rust runtime for {} (embedded plugin '{}')...",
+        "step 10/14: compiling Rust runtime for {} (embedded plugin '{}')...",
         target_triple, plugin.key
     );
 
@@ -106,6 +108,13 @@ pub(super) fn compile_embedded_host_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if let Some(feature) = node_reference_cargo_feature(
+        ctx.manifest.build.features.node_references,
+        node_capabilities,
+        ctx.profile,
+    )? {
+        features.push(feature);
+    }
     if let Some(feature) =
         content_compression_cargo_feature(&ctx.manifest.build.release, ctx.profile)
     {

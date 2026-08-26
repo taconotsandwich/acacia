@@ -12,17 +12,14 @@
 //! The value tree is format-neutral. Authored text is converted before this
 //! boundary, so player builds do not carry TOML's DOM, parser, or writer.
 
-use alloc::borrow::ToOwned;
 use alloc::format;
-#[cfg(any(feature = "authoring", test))]
-use alloc::string::String;
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::binary_io::{read_bool, read_f64, read_i64, read_str32, read_u16, read_u32};
+use crate::binary_io::read_u16;
 #[cfg(any(feature = "authoring", test))]
 use crate::binary_io::{write_bool, write_f64, write_i64, write_str32, write_u16, write_u32};
-use crate::{Table, Value};
+use crate::{BinaryError, Table, Value};
 
 // ---------------------------------------------------------------------------
 // Binary format constants
@@ -40,9 +37,123 @@ const TAG_DATETIME: u8 = 4;
 const TAG_ARRAY: u8 = 5;
 const TAG_TABLE: u8 = 6;
 
+const VALUE_REFERENCE_BIT: u32 = 1 << 31;
+const VALUE_REFERENCE_MASK: u32 = VALUE_REFERENCE_BIT - 1;
+
+/// Deepest nesting [`ValueDecode::decode`] will follow before giving up.
+///
+/// Arrays and tables recurse, so a malformed file can otherwise drive the
+/// decoder past the stack and abort the process instead of returning an error.
+/// The deepest value authored across the fleet nests 6 levels, so this leaves
+/// an order of magnitude of headroom while keeping the worst case bounded on
+/// wasm, whose stack is far smaller than a desktop thread's.
+const MAX_DEPTH: u32 = 64;
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
+
+pub trait EntryResolver {
+    fn resolve(&self, index: u32) -> Result<&[u8], BinaryError>;
+}
+
+pub struct ValueDecode<'r> {
+    pub entries: Option<&'r dyn EntryResolver>,
+    pub strict_keys: bool,
+}
+
+impl ValueDecode<'_> {
+    pub fn decode(&self, bytes: &[u8], position: &mut usize) -> Result<Value, BinaryError> {
+        self.decode_at(bytes, position, 0)
+    }
+
+    fn decode_at(
+        &self,
+        bytes: &[u8],
+        position: &mut usize,
+        depth: u32,
+    ) -> Result<Value, BinaryError> {
+        let tag_position = *position;
+        if depth > MAX_DEPTH {
+            return Err(BinaryError::Deserialize(format!(
+                "byte {tag_position}: value nesting exceeds the {MAX_DEPTH} level limit"
+            )));
+        }
+        let tag = read_value_u8(bytes, position, "value tag")?;
+        match tag {
+            TAG_STRING => Ok(Value::String(self.read_text(bytes, position)?)),
+            TAG_INTEGER => Ok(Value::Integer(read_value_i64(bytes, position, "integer")?)),
+            TAG_FLOAT => Ok(Value::Float(read_value_f64(bytes, position, "float")?)),
+            TAG_BOOLEAN => Ok(Value::Boolean(read_value_bool(bytes, position)?)),
+            TAG_DATETIME => Ok(Value::Datetime(self.read_text(bytes, position)?)),
+            TAG_ARRAY => {
+                let len = read_value_u32(bytes, position, "array length")?;
+                let mut values = Vec::new();
+                for _ in 0..len {
+                    values.push(self.decode_at(bytes, position, depth + 1)?);
+                }
+                Ok(Value::Array(values))
+            }
+            TAG_TABLE => {
+                let len = read_value_u32(bytes, position, "table length")?;
+                let mut table = Table::new();
+                // The loop already holds the key it needs to compare against,
+                // so keep it here rather than descending the tree for it on
+                // every key. `clear` + `push_str` reuses one buffer, so this
+                // does not allocate past the longest key.
+                let mut previous = String::new();
+                let mut has_previous = false;
+                for _ in 0..len {
+                    let key_position = *position;
+                    let key = self.read_text(bytes, position)?;
+                    if self.strict_keys && has_previous && key.as_str() <= previous.as_str() {
+                        return Err(BinaryError::Deserialize(format!(
+                            "byte {key_position}: table keys are duplicate or not strictly sorted"
+                        )));
+                    }
+                    let value = self.decode_at(bytes, position, depth + 1)?;
+                    if self.strict_keys {
+                        previous.clear();
+                        previous.push_str(&key);
+                        has_previous = true;
+                    }
+                    table.insert(key, value);
+                }
+                Ok(Value::Table(table))
+            }
+            other => Err(BinaryError::Deserialize(format!(
+                "byte {tag_position}: unknown value tag {other}"
+            ))),
+        }
+    }
+
+    fn read_text(&self, bytes: &[u8], position: &mut usize) -> Result<String, BinaryError> {
+        let length_position = *position;
+        let encoded = read_value_u32(bytes, position, "string length or entry index")?;
+        let text_bytes = match self.entries {
+            Some(entries) if encoded & VALUE_REFERENCE_BIT != 0 => entries
+                .resolve(encoded & VALUE_REFERENCE_MASK)
+                .map_err(|error| {
+                    BinaryError::Deserialize(format!("byte {length_position}: {error}"))
+                })?,
+            _ => {
+                let len = usize::try_from(encoded).map_err(|_| {
+                    BinaryError::Deserialize(format!(
+                        "byte {length_position}: inline string length is not addressable"
+                    ))
+                })?;
+                read_value_bytes(bytes, position, len, "inline string")?
+            }
+        };
+        core::str::from_utf8(text_bytes)
+            .map(ToString::to_string)
+            .map_err(|error| {
+                BinaryError::Deserialize(format!(
+                    "byte {length_position}: string is not UTF-8: {error}"
+                ))
+            })
+    }
+}
 
 /// Encode a [`Value`] into the length-prefixed binary format.
 #[cfg(any(feature = "authoring", test))]
@@ -59,9 +170,9 @@ pub fn encode(value: &Value) -> Vec<u8> {
 /// Returns [`crate::BinaryError::Deserialize`] on a bad magic, an unsupported version,
 /// an unknown value tag, a truncated payload, or trailing bytes after the
 /// single top-level value.
-pub fn decode(bytes: &[u8]) -> Result<Value, crate::BinaryError> {
+pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
-        return Err(crate::BinaryError::Deserialize(
+        return Err(BinaryError::Deserialize(
             "binary value: bad magic".to_string(),
         ));
     }
@@ -69,14 +180,18 @@ pub fn decode(bytes: &[u8]) -> Result<Value, crate::BinaryError> {
 
     let version = read_u16(bytes, &mut pos)?;
     if version != FORMAT_VERSION {
-        return Err(crate::BinaryError::Deserialize(format!(
+        return Err(BinaryError::Deserialize(format!(
             "binary value: unsupported version: {version}"
         )));
     }
 
-    let value = read_value(bytes, &mut pos)?;
+    let value = ValueDecode {
+        entries: None,
+        strict_keys: false,
+    }
+    .decode(bytes, &mut pos)?;
     if pos != bytes.len() {
-        return Err(crate::BinaryError::Deserialize(format!(
+        return Err(BinaryError::Deserialize(format!(
             "binary value: {} trailing byte(s) after complete value",
             bytes.len() - pos
         )));
@@ -133,47 +248,63 @@ fn write_value(buf: &mut Vec<u8>, value: &Value) {
     }
 }
 
-fn read_value(bytes: &[u8], pos: &mut usize) -> Result<Value, crate::BinaryError> {
-    let tag = *bytes.get(*pos).ok_or_else(|| {
-        crate::BinaryError::Deserialize(
-            "binary value: unexpected end of buffer reading tag".to_string(),
-        )
-    })?;
-    *pos += 1;
-
-    match tag {
-        TAG_STRING => Ok(Value::String(read_str32(bytes, pos)?.to_owned())),
-        TAG_INTEGER => Ok(Value::Integer(read_i64(bytes, pos)?)),
-        TAG_FLOAT => Ok(Value::Float(read_f64(bytes, pos)?)),
-        TAG_BOOLEAN => Ok(Value::Boolean(read_bool(bytes, pos)?)),
-        TAG_DATETIME => {
-            let text = read_str32(bytes, pos)?;
-            Ok(Value::Datetime(text.to_owned()))
-        }
-        TAG_ARRAY => {
-            let len = read_u32(bytes, pos)? as usize;
-            // Do not pre-allocate from the untrusted length; each recursive read
-            // is bounds-checked and fails fast on a truncated buffer.
-            let mut items = Vec::new();
-            for _ in 0..len {
-                items.push(read_value(bytes, pos)?);
-            }
-            Ok(Value::Array(items))
-        }
-        TAG_TABLE => {
-            let len = read_u32(bytes, pos)? as usize;
-            let mut table = Table::new();
-            for _ in 0..len {
-                let key = read_str32(bytes, pos)?.to_owned();
-                let value = read_value(bytes, pos)?;
-                table.insert(key, value);
-            }
-            Ok(Value::Table(table))
-        }
-        other => Err(crate::BinaryError::Deserialize(format!(
-            "binary value: unknown value tag: {other}"
+fn read_value_bool(bytes: &[u8], position: &mut usize) -> Result<bool, BinaryError> {
+    let value_position = *position;
+    match read_value_u8(bytes, position, "boolean")? {
+        0 => Ok(false),
+        1 => Ok(true),
+        value => Err(BinaryError::Deserialize(format!(
+            "byte {value_position}: invalid boolean byte {value}"
         ))),
     }
+}
+
+fn read_value_u8(bytes: &[u8], position: &mut usize, label: &str) -> Result<u8, BinaryError> {
+    Ok(read_value_bytes(bytes, position, 1, label)?[0])
+}
+
+fn read_value_u32(bytes: &[u8], position: &mut usize, label: &str) -> Result<u32, BinaryError> {
+    Ok(u32::from_le_bytes(
+        read_value_bytes(bytes, position, 4, label)?
+            .try_into()
+            .unwrap(),
+    ))
+}
+
+fn read_value_i64(bytes: &[u8], position: &mut usize, label: &str) -> Result<i64, BinaryError> {
+    Ok(i64::from_le_bytes(
+        read_value_bytes(bytes, position, 8, label)?
+            .try_into()
+            .unwrap(),
+    ))
+}
+
+fn read_value_f64(bytes: &[u8], position: &mut usize, label: &str) -> Result<f64, BinaryError> {
+    Ok(f64::from_le_bytes(
+        read_value_bytes(bytes, position, 8, label)?
+            .try_into()
+            .unwrap(),
+    ))
+}
+
+fn read_value_bytes<'a>(
+    bytes: &'a [u8],
+    position: &mut usize,
+    len: usize,
+    label: &str,
+) -> Result<&'a [u8], BinaryError> {
+    let start = *position;
+    let end = start.checked_add(len).ok_or_else(|| {
+        BinaryError::Deserialize(format!("byte {start}: {label} range overflows"))
+    })?;
+    let value = bytes.get(start..end).ok_or_else(|| {
+        BinaryError::Deserialize(format!(
+            "byte {start}: truncated {label}; need {len} byte(s), have {}",
+            bytes.len().saturating_sub(start)
+        ))
+    })?;
+    *position = end;
+    Ok(value)
 }
 
 // ---------------------------------------------------------------------------
