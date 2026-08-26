@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use super::run;
 
+mod argument_parsing_tests;
 mod catalog_binding_tests;
 
 static FIXTURE_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -392,12 +393,17 @@ fn invoke(args: Vec<String>) -> InvocationResult {
         stdout: if stdout.is_empty() {
             Value::Null
         } else {
-            serde_json::from_slice(&stdout).unwrap()
+            serde_json::from_slice(&stdout)
+                .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&stdout).into_owned()))
         },
         stderr: if stderr.is_empty() {
             None
         } else {
-            Some(serde_json::from_slice(&stderr).unwrap())
+            Some(
+                serde_json::from_slice(&stderr).unwrap_or_else(|_| {
+                    Value::String(String::from_utf8_lossy(&stderr).into_owned())
+                }),
+            )
         },
     }
 }

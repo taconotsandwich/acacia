@@ -73,16 +73,7 @@ pub(super) fn run(
 ) -> i32 {
     let command = match parse::parse(args) {
         Ok(command) => command,
-        Err(message) => {
-            let error = ErrorReport {
-                command: None,
-                gate_passed: false,
-                complete: false,
-                report_only: false,
-                error: &message,
-            };
-            return emit_error(stderr, &error);
-        }
+        Err(error) => return emit_clap_error(error, stdout, stderr),
     };
     let command_name = command.name();
     let report_only = command.report_only();
@@ -115,6 +106,21 @@ pub(super) fn run(
             };
             emit_error(stderr, &report)
         }
+    }
+}
+
+fn emit_clap_error(error: clap::Error, stdout: &mut impl Write, stderr: &mut impl Write) -> i32 {
+    let display_only = matches!(
+        error.kind(),
+        clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+    );
+    let rendered = error.render();
+    if display_only {
+        let _ = write!(stdout, "{rendered}");
+        EXIT_SUCCESS
+    } else {
+        let _ = write!(stderr, "{rendered}");
+        EXIT_INPUT_ERROR
     }
 }
 
