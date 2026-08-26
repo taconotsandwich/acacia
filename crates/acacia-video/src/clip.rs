@@ -12,7 +12,10 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::AssetError;
 
 use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
-use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame};
+use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
+use crate::decode::{
+    default_registry, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame,
+};
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{FileSource, MemorySource, VideoSource};
 
@@ -181,16 +184,29 @@ impl VideoClip {
     }
 
     /// Open a video-only stream over this clip's shared compressed source.
-    pub(crate) fn open_decoder(&self) -> Result<Box<dyn VideoDecoder>, crate::decode::VideoError> {
-        Ok(Box::new(FfmpegDecoder::from_source(
+    ///
+    /// Returns which backend served it alongside the decoder: the choice is
+    /// per device, so "why is this machine on the software path?" has to be
+    /// answerable from the playback state rather than from a log line.
+    pub(crate) fn open_decoder(
+        &self,
+    ) -> Result<(Box<dyn VideoDecoder>, Selection), crate::decode::VideoError> {
+        let request = DecodeRequest::new(
+            self.codec.clone(),
+            self.container.clone(),
+            self.width,
+            self.height,
+        );
+        Ok(default_registry()?.open(
+            &request,
             self.decode_source.clone(),
-            false,
-        )?))
+            DecodeOptions::default(),
+        )?)
     }
 
     /// Decode the first frame for editor thumbnails and still previews.
     pub fn poster_frame(&self) -> Option<VideoFrame> {
-        let mut decoder = self.open_decoder().ok()?;
+        let (mut decoder, _) = self.open_decoder().ok()?;
         decoder.next_frame().ok().flatten()
     }
 }
@@ -210,6 +226,12 @@ fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, 
         .ok_or_else(|| asset_error(crate::decode::VideoError::Empty))
 }
 
+/// Open FFmpeg directly, for the paths that run before there is any metadata
+/// to build a [`DecodeRequest`] from.
+///
+/// Load, validate, and poster all exist to *discover* what a clip is, so they
+/// cannot ask the registry which backend decodes it. They are also the editor
+/// and importer paths, which keep FFmpeg when the engine stops carrying it.
 fn open_decoder(
     source: Arc<dyn VideoSource>,
     decode_audio: bool,

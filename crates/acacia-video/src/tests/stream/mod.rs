@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::*;
+use crate::decode::registry::{BackendId, Selection};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
 
@@ -29,7 +30,7 @@ fn frame(pts: f64) -> VideoFrame {
 }
 
 fn stream_with_worker(
-    requests: mpsc::SyncSender<DecodeRequest>,
+    requests: mpsc::SyncSender<FrameRequest>,
     responses: mpsc::Receiver<DecodeResponse>,
     worker: JoinHandle<()>,
 ) -> StreamState {
@@ -44,6 +45,12 @@ fn stream_with_worker(
         generation: 0,
         requested_clock: None,
         pending_request: None,
+        // A hand-built stream bypasses the registry, so it names the backend
+        // the fixture would have reached.
+        selection: Selection {
+            chosen: BackendId::Ffmpeg,
+            declined: Vec::new(),
+        },
     }
 }
 

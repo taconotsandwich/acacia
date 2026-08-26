@@ -1,4 +1,5 @@
 use super::*;
+use crate::decode::registry::BackendId;
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use acacia_core::AssetId;
 
@@ -78,12 +79,39 @@ fn every_surface_over_one_clip_shares_a_single_spooled_file() {
     // FFmpeg opens paths, so a memory-backed clip has to spool one. Doing it
     // per surface would rewrite the whole container for each `<video>` on the
     // page; the clip derives it once.
+    //
+    // Going through the registry is where this is easy to lose: it hands the
+    // backend a plain `VideoSource`, and a backend that spooled whatever it
+    // was given would copy the container again per surface. Asserting on the
+    // path rather than on the `Arc` is what catches that -- the clip's field
+    // never changes either way.
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let spooled = |clip: &VideoClip| clip.decode_source.clone();
-    let first = spooled(&clip);
+    let spooled_path = clip
+        .decode_source
+        .path()
+        .expect("a memory-backed clip spools a file")
+        .to_path_buf();
     let _decoders: Vec<_> = (0..4).map(|_| clip.open_decoder().expect("open")).collect();
-    assert!(
-        Arc::ptr_eq(&first, &spooled(&clip)),
+
+    let reopened = crate::decode::ffmpeg::FfmpegSource::new(clip.decode_source.clone())
+        .expect("reopening the clip's source");
+    assert_eq!(
+        reopened.path(),
+        Some(spooled_path.as_path()),
         "opening decoders must not re-spool the container"
     );
+    assert!(
+        spooled_path.exists(),
+        "the one spooled file outlives every decoder opened over it"
+    );
+}
+
+#[test]
+fn a_clip_reports_which_backend_decodes_it() {
+    // Per device, not per build, so it cannot be inferred from the target and
+    // has to be carried with the stream.
+    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let (_, selection) = clip.open_decoder().expect("a backend accepts the fixture");
+    assert_eq!(selection.chosen, BackendId::Ffmpeg);
+    assert!(selection.declined.is_empty());
 }

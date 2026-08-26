@@ -1,15 +1,17 @@
-//! FFmpeg-backed video decoding.
+//! Video decoding, and the choice of what does it.
 //!
 //! Containers stay compressed in [`crate::VideoClip`]. Each presented surface
-//! owns one [`ffmpeg::FfmpegDecoder`] that pulls frames on demand and hands
-//! them back as planar YUV.
+//! owns one [`VideoDecoder`] that pulls frames on demand and hands them back as
+//! planar YUV; [`registry`] decides which backend produced it, per device
+//! rather than per build. [`ffmpeg`] is the only backend compiled in today.
 
 pub mod ffmpeg;
+pub mod registry;
 
 mod backend;
 mod convert;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use thiserror::Error;
 
@@ -154,6 +156,33 @@ impl From<PlaneError> for VideoError {
     fn from(error: PlaneError) -> Self {
         Self::Decode(error.to_string())
     }
+}
+
+/// The registry this build uses, assembled once per process.
+///
+/// Which backends exist is fixed at compile time; which of them may be chosen
+/// is read from the environment, so a conformance run or a bug report can pin
+/// the decoder without a rebuild. A bad override is an error rather than a
+/// warning: silently decoding on a different backend than the one named would
+/// make a conformance result meaningless.
+pub fn default_registry() -> Result<&'static registry::BackendRegistry, VideoError> {
+    static REGISTRY: OnceLock<Result<registry::BackendRegistry, String>> = OnceLock::new();
+    REGISTRY
+        .get_or_init(build_default_registry)
+        .as_ref()
+        .map_err(|error| VideoError::Unsupported(error.clone()))
+}
+
+fn build_default_registry() -> Result<registry::BackendRegistry, String> {
+    let backends: Vec<Arc<dyn registry::DecodeBackend>> =
+        vec![Arc::new(ffmpeg::FfmpegBackend) as Arc<dyn registry::DecodeBackend>];
+    let mut policy = registry::BackendPolicy::default();
+    if let Some(forced) = registry::forced_backend_from_env().map_err(|error| error.to_string())? {
+        policy = policy.force(forced);
+    }
+    registry::BackendRegistry::new(backends)
+        .map(|registry| registry.with_policy(policy))
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

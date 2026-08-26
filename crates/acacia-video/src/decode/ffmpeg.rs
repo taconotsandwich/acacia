@@ -27,6 +27,9 @@ use crate::source::{MemorySource, VideoSource};
 use audio::{decode_all_audio, probe_audio_metadata};
 
 mod audio;
+mod backend;
+
+pub use backend::FfmpegBackend;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
 const DEFAULT_FRAME_RATE: f32 = 30.0;
@@ -94,8 +97,34 @@ impl FfmpegSource {
         }))
     }
 
-    fn path(&self) -> &std::path::Path {
+    /// The path itself, without the trait's "if there is one" wrapper.
+    ///
+    /// Distinct from `VideoSource::path` on the same type, which has to answer
+    /// `Option`. This one always has an answer, which is the whole point of
+    /// the type.
+    fn file_path(&self) -> &std::path::Path {
         &self.path
+    }
+}
+
+/// A source in its own right, so a clip can hold the path-bearing form and
+/// hand it to the registry like any other source.
+///
+/// Without this the registry's backend-neutral `Arc<dyn VideoSource>` would
+/// force a fresh spool per surface: the backend would see a source with no
+/// path and copy the whole container again. Wrapping one of these is free --
+/// `FfmpegSource::new` finds the path and opens it where it lies.
+impl VideoSource for FfmpegSource {
+    fn size(&self) -> u64 {
+        self._source.size()
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<usize, VideoError> {
+        self._source.read_at(offset, buf)
+    }
+
+    fn path(&self) -> Option<&std::path::Path> {
+        Some(&self.path)
     }
 }
 
@@ -177,7 +206,7 @@ impl FfmpegDecoder {
     ) -> Result<Self, VideoError> {
         init_ffmpeg()?;
 
-        let ictx = ff::format::input(source.path())
+        let ictx = ff::format::input(source.file_path())
             .map_err(|e| VideoError::Decode(format!("open input (video): {e}")))?;
         let container_secs = ictx.duration() as f64 / 1_000_000.0;
         let container = ictx.format().name().to_string();
@@ -307,7 +336,7 @@ impl FfmpegDecoder {
         decoder.staging.push_front(first);
 
         if decode_audio {
-            let ictx_audio = ff::format::input(decoder._source.path())
+            let ictx_audio = ff::format::input(decoder._source.file_path())
                 .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
             decoder.audio = decode_all_audio(ictx_audio, video_start_seconds, duration)?;
         }

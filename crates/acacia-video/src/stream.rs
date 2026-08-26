@@ -8,6 +8,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 
 use crate::clip::VideoClip;
+use crate::decode::registry::Selection;
 use crate::decode::{VideoDecoder, VideoError, VideoFrame};
 
 const REQUEST_QUEUE_CAPACITY: usize = 1;
@@ -15,7 +16,7 @@ const DECODED_QUEUE_CAPACITY: usize = 2;
 
 /// Live decode position for one presented surface.
 pub struct StreamState {
-    requests: Option<mpsc::SyncSender<DecodeRequest>>,
+    requests: Option<mpsc::SyncSender<FrameRequest>>,
     responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
     worker: Option<JoinHandle<()>>,
     clip: Arc<VideoClip>,
@@ -24,7 +25,8 @@ pub struct StreamState {
     next_sequence: u64,
     generation: u64,
     requested_clock: Option<f64>,
-    pending_request: Option<DecodeRequest>,
+    pending_request: Option<FrameRequest>,
+    selection: Selection,
 }
 
 struct DecoderPosition {
@@ -44,7 +46,7 @@ enum DecodeUpdate {
 }
 
 #[derive(Clone, Copy)]
-struct DecodeRequest {
+struct FrameRequest {
     sequence: u64,
     generation: u64,
     clock: f64,
@@ -59,12 +61,13 @@ struct DecodeResponse {
 
 impl StreamState {
     pub fn for_clip(clip: Arc<VideoClip>) -> Result<Self, VideoError> {
+        let (decoder, selection) = clip.open_decoder()?;
         let decoder = DecoderPosition {
-            decoder: clip.open_decoder()?,
+            decoder,
             current: None,
         };
         let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
-        // Every response owns at most one RGBA frame, so this capacity bounds
+        // Every response owns at most one decoded frame, so this capacity bounds
         // both queued frame count and queued pixel bytes while the caller stalls.
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
         let worker = std::thread::Builder::new()
@@ -82,7 +85,16 @@ impl StreamState {
             generation: 0,
             requested_clock: None,
             pending_request: None,
+            selection,
         })
+    }
+
+    /// Which backend decodes this surface, and what the others said.
+    ///
+    /// Per device rather than per build, so it belongs to the live stream
+    /// rather than to the clip.
+    pub fn selection(&self) -> &Selection {
+        &self.selection
     }
 
     /// Advance to the frame covering `clock`, blocking until that frame is
@@ -126,7 +138,7 @@ impl StreamState {
         }
         self.drain_responses()?;
         self.next_sequence = self.next_sequence.wrapping_add(1).max(1);
-        let mut request = DecodeRequest {
+        let mut request = FrameRequest {
             sequence: self.next_sequence,
             generation: self.generation,
             clock: clock.max(0.0),
@@ -241,7 +253,7 @@ impl Drop for StreamState {
 
 fn decode_worker(
     mut decoder: DecoderPosition,
-    requests: mpsc::Receiver<DecodeRequest>,
+    requests: mpsc::Receiver<FrameRequest>,
     responses: mpsc::SyncSender<DecodeResponse>,
 ) {
     for request in requests {

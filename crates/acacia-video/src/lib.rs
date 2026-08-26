@@ -1,13 +1,15 @@
 //! Video playback for the Acacia engine.
 //!
-//! FFmpeg demuxes and decodes compressed clips on demand. Decoded frames leave
+//! Compressed clips are demuxed and decoded on demand. Decoded frames leave
 //! the decoder as planar YUV 4:2:0 and are presented through the dynamic image
 //! source each `<video>` element owns; decoded PCM is routed to the audio mixer
 //! when the `audio` feature is enabled.
 //!
 //! # Capabilities
-//! * **One backend:** FFmpeg handles container probing, metadata, video, audio,
-//!   scaling, resampling, and seeking for every clip.
+//! * **Decoding behind a registry:** backends are probed against the device and
+//!   the first that accepts serves the clip, degrading to one that runs
+//!   everywhere. Which one was chosen, and why the others declined, is
+//!   readable from the stream. FFmpeg is the only backend compiled in today.
 //! * **Multiple simultaneous videos** — each `<video>` element owns one dynamic
 //!   image source, so each samples its own GPU texture.
 //! * **Full transport:** play / pause / stop / **seek** through
@@ -45,9 +47,13 @@ pub use authoring::{
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
+pub use decode::registry::{
+    BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend,
+    DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,
+};
 pub use decode::{
-    ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, PlaneError, VideoAudioMetadata,
-    VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    default_registry, ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, PlaneError,
+    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
