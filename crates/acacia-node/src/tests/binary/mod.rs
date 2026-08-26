@@ -128,7 +128,7 @@ mod tests {
         let second = write_binary(&tree).unwrap();
         assert_eq!(first, second);
         assert_eq!(read_binary(&first).unwrap(), tree);
-        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 1);
+        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 2);
     }
 
     #[test]
@@ -189,19 +189,17 @@ mod tests {
     }
 
     #[test]
-    fn binary_header_magic_and_version() {
+    fn binary_header_magic_identifies_the_file() {
         let tree = make_test_tree();
         let data = write_binary(&tree).unwrap();
         assert_eq!(&data[0..4], b"ACND");
-        let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
-        assert_eq!(version, 1);
     }
 
     #[test]
     fn binary_node_count_matches() {
         let tree = make_test_tree();
         let data = write_binary(&tree).unwrap();
-        let node_count = u32::from_le_bytes(data[8..12].try_into().unwrap());
+        let node_count = u32::from_le_bytes(data[4..8].try_into().unwrap());
         assert_eq!(node_count, 2);
     }
 

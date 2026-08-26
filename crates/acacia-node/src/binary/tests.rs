@@ -23,18 +23,59 @@ mod packed_entry_tests {
 
     #[test]
     fn packed_layout_sizes_and_unique_payload_arithmetic() {
-        assert_eq!(HEADER_SIZE, 40);
-        assert_eq!(NODE_RECORD_SIZE, 80);
+        assert_eq!(HEADER_SIZE, 36);
+        assert_eq!(BASE_NODE_RECORD_SIZE, 24);
         assert_eq!(COMPONENT_BLOB_SIZE, 8);
         assert_eq!(ENTRY_SIZE, 4);
-        assert_eq!(104 + 3 * 6 - (NODE_RECORD_SIZE + 6 * ENTRY_SIZE), 18);
+        assert_eq!(node_record_stride(0), 24);
+        assert_eq!(node_record_stride(FIELD_MASK_KNOWN), 57);
+        assert_eq!(
+            node_record_stride(FIELD_PARENT | FIELD_TRANSFORM | FIELD_ORDER),
+            36
+        );
         assert_eq!(16 + 6 - (COMPONENT_BLOB_SIZE + 2 * ENTRY_SIZE), 6);
-        assert_eq!(2 * ENTRY_SIZE + 1 - 6, 3);
+    }
+
+    #[test]
+    fn a_field_costs_nothing_until_some_node_varies_it() {
+        let mut tree = super::tests::make_test_tree();
+        let uniform = write_binary(&tree).unwrap();
+        assert_eq!(field_mask(&uniform) & FIELD_ORDER, FIELD_ORDER);
+        assert_eq!(field_mask(&uniform) & FIELD_DIMENSION, 0);
+        assert_eq!(field_mask(&uniform) & FIELD_TRANSFORM_KIND, 0);
+
+        for node in &mut tree.nodes {
+            node.order = 0;
+        }
+        let flat = write_binary(&tree).unwrap();
+        assert_eq!(field_mask(&flat) & FIELD_ORDER, 0);
+        assert_eq!(
+            record_stride(&flat) + ENTRY_SIZE,
+            record_stride(&uniform),
+            "dropping the last nonzero order should narrow every record"
+        );
+        assert!(flat.len() < uniform.len());
+        assert_eq!(read_binary(&flat).unwrap(), tree);
+
+        // browser-quest ships one node whose kind and dimension differ from the
+        // other 392. The per-node path has a real user, so keep it exercised.
+        tree.nodes[1].dimension = Some("general".to_string());
+        #[cfg(feature = "dimension-3d")]
+        {
+            tree.nodes[1].transform_3d = None;
+        }
+        #[cfg(all(feature = "dimension-2d", not(feature = "dimension-3d")))]
+        {
+            tree.nodes[1].transform_2d = None;
+        }
+        let mixed = write_binary(&tree).unwrap();
+        assert_eq!(field_mask(&mixed) & FIELD_DIMENSION, FIELD_DIMENSION);
+        assert_eq!(read_binary(&mixed).unwrap(), tree);
     }
 
     #[test]
     fn short_repeated_strings_and_ties_stay_inline() {
-        for (text, count) in [("", 20), ("x", 2), ("abcde", 2), ("ab", 3)] {
+        for (text, count) in [("", 20), ("x", 2), ("abcd", 2), ("ab", 3)] {
             let value = repeated_strings(text, count);
             let mut counts = ValueStringCounts::new();
             counts.count_value(&value);
@@ -105,13 +146,16 @@ mod packed_entry_tests {
         assert!(Entries::parse(&[1, 0, 0, 0], &[], 0).is_err());
         assert!(Entries::parse(&[0, 0, 0, 0, 0, 0, 0, 0], &[0], 1).is_err());
         assert!(Entries::parse(&[0, 0, 0, 0, 2, 0, 0, 0], &[0], 1).is_err());
-        assert!(Entries::parse(&[0, 0, 0, 0, 1, 0, 0, 0], &[1], 1).is_err());
+        // Only a decrease is a fault; two equal offsets are an empty payload.
+        assert!(Entries::parse(&[0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0], &[7], 2).is_err());
 
-        let entries = Entries::parse(&[0, 0, 0, 0, 1, 0, 0, 0], &[0], 1).unwrap();
+        let entries =
+            Entries::parse(&[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], &[7], 2).unwrap();
         assert!(entries.finish().is_err());
         assert_eq!(entries.resolve(0).unwrap(), b"");
+        assert_eq!(entries.resolve(1).unwrap(), &[7]);
         entries.finish().unwrap();
-        assert!(entries.resolve(1).is_err());
+        assert!(entries.resolve(2).is_err());
     }
 
     #[test]
@@ -176,13 +220,24 @@ mod packed_entry_tests {
         u32::from_le_bytes(data[offset..offset + 4].try_into().unwrap())
     }
 
-    fn read_u64_at(data: &[u8], offset: usize) -> u64 {
-        u64::from_le_bytes(data[offset..offset + 8].try_into().unwrap())
+    fn field_mask(data: &[u8]) -> u32 {
+        read_u32_at(data, 20)
+    }
+
+    fn record_stride(data: &[u8]) -> usize {
+        node_record_stride(field_mask(data))
+    }
+
+    /// Byte position of one node's name entry, which follows the UUID and the
+    /// parent slot when the file stores one.
+    fn name_entry_position(data: &[u8], node_index: usize) -> usize {
+        let parent = usize::from(field_mask(data) & FIELD_PARENT != 0) * ENTRY_SIZE;
+        HEADER_SIZE + node_index * record_stride(data) + 16 + parent
     }
 
     fn entry_layout(data: &[u8]) -> (usize, usize, usize) {
-        let entry_count = usize::try_from(read_u32_at(data, 16)).unwrap();
-        let entry_table_offset = usize::try_from(read_u64_at(data, 32)).unwrap();
+        let entry_count = usize::try_from(read_u32_at(data, 12)).unwrap();
+        let entry_table_offset = usize::try_from(read_u32_at(data, 32)).unwrap();
         let data_offset = entry_table_offset + (entry_count + 1) * ENTRY_SIZE;
         (entry_count, entry_table_offset, data_offset)
     }
@@ -208,41 +263,40 @@ mod packed_entry_tests {
         assert_eq!(restored.nodes[0].name, "");
         assert_eq!(restored.nodes[0].instance.as_deref(), Some(""));
         assert_eq!(restored.nodes[1].instance, None);
-        assert_eq!(read_u32_at(&data, HEADER_SIZE + 32), 0);
+        assert_eq!(read_u32_at(&data, name_entry_position(&data, 0)), 0);
     }
 
     #[test]
-    fn full_file_rejects_bad_entry_offsets_terminators_and_dead_entries() {
+    fn full_file_rejects_bad_entry_offsets_and_dead_entries() {
         let data = write_binary(&super::tests::make_test_tree()).unwrap();
-        let (entry_count, table_offset, data_offset) = entry_layout(&data);
+        let (entry_count, table_offset, _) = entry_layout(&data);
+        assert!(entry_count >= 3, "the decrease below needs three offsets");
 
         let mut bad_start = data.clone();
         bad_start[table_offset..table_offset + 4].copy_from_slice(&1u32.to_le_bytes());
         assert!(read_binary(&bad_start).is_err());
 
-        let mut non_increasing = data.clone();
-        let first = read_u32_at(&data, table_offset);
-        non_increasing[table_offset + 4..table_offset + 8]
-            .copy_from_slice(&first.to_le_bytes());
-        assert!(read_binary(&non_increasing).is_err());
-
-        let mut bad_final = data.clone();
+        // Equal offsets are legal now that an empty payload has no terminator
+        // to make it one byte wide, so the malformed case is an actual decrease.
+        let mut decreasing = data.clone();
         let final_offset_position = table_offset + entry_count * ENTRY_SIZE;
         let final_offset = read_u32_at(&data, final_offset_position);
+        decreasing[table_offset + ENTRY_SIZE..table_offset + 2 * ENTRY_SIZE]
+            .copy_from_slice(&final_offset.to_le_bytes());
+        let error = read_binary(&decreasing).unwrap_err().to_string();
+        assert!(error.contains("entry offsets 1 and 2 decrease"), "{error}");
+
+        let mut bad_final = data.clone();
         bad_final[final_offset_position..final_offset_position + 4]
             .copy_from_slice(&(final_offset - 1).to_le_bytes());
         assert!(read_binary(&bad_final).is_err());
 
-        let mut bad_terminator = data.clone();
-        let first_end = usize::try_from(read_u32_at(&data, table_offset + ENTRY_SIZE)).unwrap();
-        bad_terminator[data_offset + first_end - 1] = 1;
-        assert!(read_binary(&bad_terminator).is_err());
-
         let mut dead_entry = data;
-        let first_name = read_u32_at(&dead_entry, HEADER_SIZE + 32);
-        let second_name_position = HEADER_SIZE + NODE_RECORD_SIZE + 32;
-        assert_ne!(read_u32_at(&dead_entry, second_name_position), first_name);
-        dead_entry[second_name_position..second_name_position + 4]
+        let first_position = name_entry_position(&dead_entry, 0);
+        let second_position = name_entry_position(&dead_entry, 1);
+        let first_name = read_u32_at(&dead_entry, first_position);
+        assert_ne!(read_u32_at(&dead_entry, second_position), first_name);
+        dead_entry[second_position..second_position + 4]
             .copy_from_slice(&first_name.to_le_bytes());
         let error = read_binary(&dead_entry).unwrap_err().to_string();
         assert!(error.contains("unreferenced entry"));
@@ -257,32 +311,29 @@ mod packed_entry_tests {
         );
         let data = write_binary(&tree).unwrap();
 
-        let mut bad_reference_offset = data.clone();
-        let reference_offset = read_u64_at(&data, 24);
-        bad_reference_offset[24..32]
-            .copy_from_slice(&(reference_offset + 1).to_le_bytes());
-        assert!(read_binary(&bad_reference_offset).is_err());
+        let mut unknown_mask = data.clone();
+        unknown_mask[20..24].copy_from_slice(&(field_mask(&data) | 1 << 31).to_le_bytes());
+        let error = read_binary(&unknown_mask).unwrap_err().to_string();
+        assert!(error.contains("sets bits this reader does not know"), "{error}");
 
-        let mut bad_absent_reference_offset = data.clone();
-        let refs_offset_position = HEADER_SIZE + NODE_RECORD_SIZE - 12;
-        bad_absent_reference_offset[refs_offset_position..refs_offset_position + 4]
-            .copy_from_slice(&1u32.to_le_bytes());
-        let error = read_binary(&bad_absent_reference_offset)
-            .unwrap_err()
-            .to_string();
+        let mut bad_parent = data.clone();
+        let parent_position = HEADER_SIZE + record_stride(&data) + 16;
+        assert_eq!(read_u32_at(&bad_parent, parent_position), 0);
+        bad_parent[parent_position..parent_position + 4].copy_from_slice(&2u32.to_le_bytes());
+        let error = read_binary(&bad_parent).unwrap_err().to_string();
         assert!(error.contains(&format!(
-            "node {} references: absent payload has nonzero offset 1",
-            tree.nodes[0].id
+            "node {} names parent index 2, which is not a record in this file",
+            tree.nodes[1].id
         )));
 
         let mut bad_header_entry = data.clone();
-        let entry_count = read_u32_at(&data, 16);
-        bad_header_entry[20..24].copy_from_slice(&entry_count.to_le_bytes());
+        let entry_count = read_u32_at(&data, 12);
+        bad_header_entry[16..20].copy_from_slice(&entry_count.to_le_bytes());
         let error = read_binary(&bad_header_entry).unwrap_err().to_string();
         assert!(error.contains("node header: entry index"));
 
-        let node_count = usize::try_from(read_u32_at(&data, 8)).unwrap();
-        let component_table_offset = HEADER_SIZE + node_count * NODE_RECORD_SIZE;
+        let node_count = usize::try_from(read_u32_at(&data, 4)).unwrap();
+        let component_table_offset = HEADER_SIZE + node_count * record_stride(&data);
         let component_data_entry = read_u32_at(&data, component_table_offset + 4);
         let payload_start = entry_payload_start(&data, component_data_entry);
         assert_eq!(data[payload_start], VALUE_TAG_STRING);

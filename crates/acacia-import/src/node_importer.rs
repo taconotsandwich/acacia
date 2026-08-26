@@ -12,7 +12,7 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node-entry-table";
+pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node-magic-record-mask";
 
 pub struct NodeImporter;
 

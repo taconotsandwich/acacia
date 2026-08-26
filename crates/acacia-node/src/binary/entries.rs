@@ -42,22 +42,17 @@ impl<'a> Entries<'a> {
                 expected: data.len(),
             });
         }
+        // Non-decreasing rather than increasing: an empty payload is a real
+        // entry, and the writer deduplicates, so at most one pair can be equal.
+        // Together with a zero first offset and a final offset equal to the
+        // data length this bounds every offset by `data.len()`, which is what
+        // keeps `resolve` from slicing out of range.
         for (index, pair) in offsets.windows(2).enumerate() {
-            let (start, end) = (pair[0], pair[1]);
-            if start >= end {
-                return Err(ReadFault::EntryOffsetsNotIncreasing {
+            if pair[0] > pair[1] {
+                return Err(ReadFault::EntryOffsetsDecrease {
                     first: index,
                     second: index + 1,
                 });
-            }
-            // `end` is not yet known to land inside `data`. Only the pairs
-            // walked so far are known to increase, so a later pair can still
-            // decrease and leave this one out of range; index through `get` so
-            // a malformed table cannot panic here. Walking both checks
-            // together is what makes this reachable — the two-pass form
-            // established full monotonicity before indexing at all.
-            if data.get(end - 1) != Some(&0) {
-                return Err(ReadFault::EntryNonzeroTerminator { index });
             }
         }
 
@@ -87,7 +82,7 @@ impl<'a> Entries<'a> {
         #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
         self.used[addressable].set(true);
         let start = self.offsets[addressable];
-        let end = self.offsets[addressable + 1] - 1;
+        let end = self.offsets[addressable + 1];
         Ok(&self.data[start..end])
     }
 
@@ -148,14 +143,10 @@ impl EntryBuilder {
             ));
         }
 
-        let terminated_len = bytes
-            .len()
-            .checked_add(1)
-            .ok_or_else(|| NodeError::BinarySer("entry payload length overflows".to_string()))?;
         let new_data_len = self
             .data
             .len()
-            .checked_add(terminated_len)
+            .checked_add(bytes.len())
             .ok_or_else(|| NodeError::BinarySer("entry data length overflows".to_string()))?;
         u32::try_from(new_data_len).map_err(|_| {
             NodeError::BinarySer("entry data section exceeds 4 GiB".to_string())
@@ -168,7 +159,6 @@ impl EntryBuilder {
         })?;
         self.offsets.push(offset);
         self.data.extend_from_slice(bytes);
-        self.data.push(0);
         self.indices.insert(bytes.to_vec(), index);
         Ok(index)
     }

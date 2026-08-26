@@ -55,12 +55,16 @@ impl ValueStringCounts {
         *count = count.saturating_add(1);
     }
 
+    /// Interning a payload costs one offset slot in the entry table and stores
+    /// the bytes once; inlining stores them at every occurrence. It pays once
+    /// the repeated bytes it removes outweigh that slot. A tie stays inline,
+    /// which keeps the entry table smaller for the same file size.
     fn should_intern(&self, text: &str) -> bool {
         let occurrences = self.counts.get(text).copied().unwrap_or(0);
         occurrences
             .saturating_sub(1)
             .checked_mul(text.len())
-            .is_none_or(|bytes| bytes > 5)
+            .is_none_or(|bytes| bytes > ENTRY_SIZE)
     }
 }
 

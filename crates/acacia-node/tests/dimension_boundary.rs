@@ -3,7 +3,7 @@ use acacia_ecs::World;
 use acacia_node::{
     binary::{
         read_binary,
-        test_layout::{ENTRY_SIZE, HEADER_SIZE, NODE_RECORD_SIZE},
+        test_layout::{BASE_NODE_RECORD_SIZE, ENTRY_SIZE, HEADER_SIZE},
     },
     NODE_FILE_FORMAT,
 };
@@ -11,6 +11,12 @@ use acacia_node::{
 use acacia_node::{load::load_node_file, NodeComponentRegistry, NodeError};
 use uuid::Uuid;
 
+/// One transformless node with an authored dimension, hand-assembled so the
+/// boundary is tested against the format itself rather than the writer. Its
+/// field mask is empty: the parent, transform, order, instance, overrides and
+/// reference slots all take the reader's constants, and the dimension and the
+/// transform kind come from the header defaults. That leaves the narrowest
+/// record the format can emit.
 fn packed_transformless_node(dimension: &str) -> Vec<u8> {
     let mut header = acacia_binary::Table::new();
     header.insert(
@@ -37,40 +43,27 @@ fn packed_transformless_node(dimension: &str) -> Vec<u8> {
     let mut entry_offsets = vec![0u32];
     for payload in payloads {
         entry_data.extend_from_slice(payload);
-        entry_data.push(0);
         entry_offsets.push(u32::try_from(entry_data.len()).unwrap());
     }
     let entry_count = u32::try_from(entry_offsets.len() - 1).unwrap();
-    let reference_data_offset = HEADER_SIZE + NODE_RECORD_SIZE;
-    let entry_table_offset = reference_data_offset;
+    let entry_table_offset = HEADER_SIZE + BASE_NODE_RECORD_SIZE;
     let data_offset = entry_table_offset + entry_offsets.len() * ENTRY_SIZE;
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ACND");
     bytes.extend_from_slice(&1u32.to_le_bytes());
-    bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
     bytes.extend_from_slice(&entry_count.to_le_bytes());
     bytes.extend_from_slice(&node_header_entry.to_le_bytes());
-    bytes.extend_from_slice(&u64::try_from(reference_data_offset).unwrap().to_le_bytes());
-    bytes.extend_from_slice(&u64::try_from(entry_table_offset).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&0u32.to_le_bytes());
+    bytes.extend_from_slice(&dimension_entry.to_le_bytes());
+    bytes.extend_from_slice(&0u32.to_le_bytes());
+    bytes.extend_from_slice(&u32::try_from(entry_table_offset).unwrap().to_le_bytes());
     assert_eq!(bytes.len(), HEADER_SIZE);
 
     bytes.extend_from_slice(Uuid::from_u128(2).as_bytes());
-    bytes.extend_from_slice(&[0; 16]);
     bytes.extend_from_slice(&name_entry.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    bytes.extend_from_slice(&u32::MAX.to_le_bytes());
-    bytes.extend_from_slice(&u32::MAX.to_le_bytes());
-    bytes.extend_from_slice(&u32::MAX.to_le_bytes());
-    bytes.extend_from_slice(&u32::MAX.to_le_bytes());
-    bytes.extend_from_slice(&dimension_entry.to_le_bytes());
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.push(0);
-    bytes.extend_from_slice(&[0; 3]);
-    assert_eq!(bytes.len(), HEADER_SIZE + NODE_RECORD_SIZE);
+    assert_eq!(bytes.len(), HEADER_SIZE + BASE_NODE_RECORD_SIZE);
 
     for offset in entry_offsets {
         bytes.extend_from_slice(&offset.to_le_bytes());

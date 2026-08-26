@@ -11,7 +11,6 @@ enum ReadContext<'a> {
     NodeOverrides(Uuid),
     NodeComponentDescriptorType { node: Uuid, descriptor: usize },
     NodeComponent { node: Uuid, type_name: &'a str },
-    NodeReferences(Uuid),
 }
 
 #[derive(Debug)]
@@ -25,7 +24,6 @@ enum ReadContextIssue {
     Static(&'static str),
     AbsentEntry { index: u32 },
     PresentEntryAbsent,
-    NonzeroOffset { offset: usize },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -79,12 +77,15 @@ enum ReferenceFault<'a> {
 #[derive(Debug)]
 enum ReadFault<'a> {
     Static(&'static str),
-    UnsupportedPackedNodeFormat {
-        version: u32,
+    UnknownFieldMaskBits {
+        mask: u32,
     },
-    ReferenceDataOffsetMismatch {
-        actual: usize,
-        expected: usize,
+    DefaultTransformKindOutOfRange {
+        kind: u32,
+    },
+    ParentIndexOutOfRange {
+        node: Uuid,
+        index: u32,
     },
     ReferenceDataOffsetExceedsEntryTable {
         reference_data_offset: usize,
@@ -107,17 +108,11 @@ enum ReadFault<'a> {
         node: Uuid,
         kind: u8,
     },
-    ComponentFieldNotAddressable {
+    ComponentCountNotAddressable {
         node: Uuid,
-        field: &'static str,
     },
     ComponentRangeOverflow {
         node: Uuid,
-    },
-    ComponentRangeStartMismatch {
-        node: Uuid,
-        actual: usize,
-        expected: usize,
     },
     ComponentRangeExceedsCount {
         node: Uuid,
@@ -129,14 +124,8 @@ enum ReadFault<'a> {
         node: Uuid,
         type_name: &'a str,
     },
-    ReferenceFieldNotAddressable {
+    ReferenceLengthNotAddressable {
         node: Uuid,
-        field: &'static str,
-    },
-    ReferenceTableStartMismatch {
-        node: Uuid,
-        actual: usize,
-        expected: usize,
     },
     ReferenceRangeOverflow {
         node: Uuid,
@@ -154,9 +143,6 @@ enum ReadFault<'a> {
         label: &'static str,
     },
     NodeRecordExceedsTable {
-        offset: usize,
-    },
-    NodeRecordNonzeroPadding {
         offset: usize,
     },
     ComponentTableExceedsData {
@@ -192,12 +178,9 @@ enum ReadFault<'a> {
         actual: usize,
         expected: usize,
     },
-    EntryOffsetsNotIncreasing {
+    EntryOffsetsDecrease {
         first: usize,
         second: usize,
-    },
-    EntryNonzeroTerminator {
-        index: usize,
     },
     #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     UnreferencedEntry {
@@ -247,7 +230,6 @@ impl fmt::Display for ReadFault<'_> {
                 ReadContext::NodeComponent { node, type_name } => {
                     write!(formatter, "node {node} component {type_name:?}")
                 }
-                ReadContext::NodeReferences(node) => write!(formatter, "node {node} references"),
             };
         let write_reference_site =
             |formatter: &mut fmt::Formatter<'_>, site: &ReferenceSite<'_>| match site {
@@ -284,12 +266,17 @@ impl fmt::Display for ReadFault<'_> {
 
         match self {
             Self::Static(message) => formatter.write_str(message),
-            Self::UnsupportedPackedNodeFormat { version } => {
-                write!(formatter, "unsupported packed-node format: {version}")
-            }
-            Self::ReferenceDataOffsetMismatch { actual, expected } => write!(
+            Self::UnknownFieldMaskBits { mask } => write!(
                 formatter,
-                "reference_data_offset ({actual}) does not exactly follow component table ({expected})"
+                "field mask {mask:#010x} sets bits this reader does not know"
+            ),
+            Self::DefaultTransformKindOutOfRange { kind } => write!(
+                formatter,
+                "header default transform kind {kind} does not fit in a byte"
+            ),
+            Self::ParentIndexOutOfRange { node, index } => write!(
+                formatter,
+                "node {node} names parent index {index}, which is not a record in this file"
             ),
             Self::ReferenceDataOffsetExceedsEntryTable {
                 reference_data_offset,
@@ -318,9 +305,6 @@ impl fmt::Display for ReadFault<'_> {
                     ),
                     ReadContextIssue::PresentEntryAbsent => formatter
                         .write_str("present payload uses the absent u32::MAX sentinel"),
-                    ReadContextIssue::NonzeroOffset { offset } => {
-                        write!(formatter, "absent payload has nonzero offset {offset}")
-                    }
                 }
             }
             #[cfg(any(not(feature = "dimension-3d"), not(feature = "dimension-2d")))]
@@ -331,21 +315,12 @@ impl fmt::Display for ReadFault<'_> {
             Self::UnsupportedTransformKind { node, kind } => {
                 write!(formatter, "node {node} has unsupported transform kind {kind}")
             }
-            Self::ComponentFieldNotAddressable { node, field } => write!(
-                formatter,
-                "node {node} component {field} is not addressable"
-            ),
+            Self::ComponentCountNotAddressable { node } => {
+                write!(formatter, "node {node} component count is not addressable")
+            }
             Self::ComponentRangeOverflow { node } => {
                 write!(formatter, "node {node} component range overflows")
             }
-            Self::ComponentRangeStartMismatch {
-                node,
-                actual,
-                expected,
-            } => write!(
-                formatter,
-                "node {node} component range starts at {actual}, expected {expected}"
-            ),
             Self::ComponentRangeExceedsCount {
                 node,
                 start,
@@ -361,17 +336,9 @@ impl fmt::Display for ReadFault<'_> {
                     "node {node} contains duplicate component key {type_name:?}"
                 )
             }
-            Self::ReferenceFieldNotAddressable { node, field } => write!(
+            Self::ReferenceLengthNotAddressable { node } => write!(
                 formatter,
-                "node {node} references {field} is not addressable"
-            ),
-            Self::ReferenceTableStartMismatch {
-                node,
-                actual,
-                expected,
-            } => write!(
-                formatter,
-                "node {node} reference table starts at {actual}, expected {expected}"
+                "node {node} reference table length is not addressable"
             ),
             Self::ReferenceRangeOverflow { node } => {
                 write!(formatter, "node {node} reference range overflows")
@@ -387,9 +354,6 @@ impl fmt::Display for ReadFault<'_> {
             Self::SizeOverflow { label } => write!(formatter, "{label} size overflows"),
             Self::NodeRecordExceedsTable { offset } => {
                 write!(formatter, "node record at byte {offset} exceeds node table")
-            }
-            Self::NodeRecordNonzeroPadding { offset } => {
-                write!(formatter, "node record at byte {offset} has nonzero padding")
             }
             Self::ComponentTableExceedsData { end, len } => write!(
                 formatter,
@@ -422,13 +386,10 @@ impl fmt::Display for ReadFault<'_> {
                 formatter,
                 "final entry offset is {actual}, expected data section length {expected}"
             ),
-            Self::EntryOffsetsNotIncreasing { first, second } => write!(
+            Self::EntryOffsetsDecrease { first, second } => write!(
                 formatter,
-                "entry offsets {first} and {second} are not strictly increasing"
+                "entry offsets {first} and {second} decrease"
             ),
-            Self::EntryNonzeroTerminator { index } => {
-                write!(formatter, "entry {index} has a nonzero terminator")
-            }
             #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
             Self::UnreferencedEntry { index } => {
                 write!(formatter, "entry table contains unreferenced entry {index}")

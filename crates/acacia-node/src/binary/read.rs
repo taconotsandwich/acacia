@@ -7,43 +7,37 @@ fn read_binary_inner(data: &[u8]) -> Result<NodeFile, ReadFault<'_>> {
     if header.magic != MAGIC {
         return Err(ReadFault::Static("invalid magic bytes"));
     }
-    if header.version != BINARY_FORMAT {
-        return Err(ReadFault::UnsupportedPackedNodeFormat {
-            version: header.version,
-        });
-    }
     read_binary_body(data, header)
 }
 
 fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadFault<'_>> {
+    let layout = read_record_layout(&header)?;
     let node_count = usize::try_from(header.node_count)
         .map_err(|_| ReadFault::Static("node count is not addressable"))?;
     let component_blob_count = usize::try_from(header.component_blob_count)
         .map_err(|_| ReadFault::Static("component count is not addressable"))?;
     let entry_count = usize::try_from(header.entry_count)
         .map_err(|_| ReadFault::Static("entry count is not addressable"))?;
-    let reference_data_offset =
-        read_usize_u64(header.reference_data_offset, "reference_data_offset")?;
-    let entry_table_offset = read_usize_u64(header.entry_table_offset, "entry_table_offset")?;
+    let entry_table_offset = usize::try_from(header.entry_table_offset).map_err(|_| {
+        ReadFault::NotAddressable {
+            label: "entry_table_offset",
+        }
+    })?;
 
-    let node_table_len = checked_read_mul(node_count, NODE_RECORD_SIZE, "node table")?;
+    let node_table_len = checked_read_mul(node_count, layout.stride, "node table")?;
     let component_table_offset = checked_read_add(HEADER_SIZE, node_table_len, "node table")?;
     let component_table_len = checked_read_mul(
         component_blob_count,
         COMPONENT_BLOB_SIZE,
         "component table",
     )?;
-    let expected_reference_data_offset = checked_read_add(
+    // Each section starts where the previous one ends, so only the entry table
+    // needs a stored offset.
+    let reference_data_offset = checked_read_add(
         component_table_offset,
         component_table_len,
         "component table",
     )?;
-    if reference_data_offset != expected_reference_data_offset {
-        return Err(ReadFault::ReferenceDataOffsetMismatch {
-            actual: reference_data_offset,
-            expected: expected_reference_data_offset,
-        });
-    }
     if reference_data_offset > entry_table_offset {
         return Err(ReadFault::ReferenceDataOffsetExceedsEntryTable {
             reference_data_offset,
@@ -80,22 +74,25 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
     let component_blobs =
         read_component_blobs(data, component_table_offset, component_blob_count)?;
     let mut nodes = Vec::with_capacity(node_count);
-    let mut expected_component_start = 0usize;
-    let mut expected_reference_offset = 0usize;
+    let mut next_component_start = 0usize;
+    let mut next_reference_offset = 0usize;
 
     for node_index in 0..node_count {
         let record_offset = checked_read_add(
             HEADER_SIZE,
-            checked_read_mul(node_index, NODE_RECORD_SIZE, "node record")?,
+            checked_read_mul(node_index, layout.stride, "node record")?,
             "node record",
         )?;
-        let record = read_node_record(data, record_offset)?;
+        let record = read_node_record(data, record_offset, layout)?;
         let uuid = Uuid::from_bytes(record.uuid);
-        let parent = if record.parent_uuid == [0; 16] {
-            None
-        } else {
-            Some(Uuid::from_bytes(record.parent_uuid))
-        };
+        let parent = read_parent_uuid(
+            data,
+            HEADER_SIZE,
+            node_count,
+            layout,
+            uuid,
+            record.parent_index,
+        )?;
         let name =
             resolve_entry_string(&entries, record.name_entry, ReadContext::NodeName(uuid))?;
 
@@ -199,28 +196,14 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             }
         };
 
-        let component_start = usize::try_from(record.component_start).map_err(|_| {
-            ReadFault::ComponentFieldNotAddressable {
-                node: uuid,
-                field: "start",
-            }
-        })?;
-        let component_count = usize::try_from(record.component_count).map_err(|_| {
-            ReadFault::ComponentFieldNotAddressable {
-                node: uuid,
-                field: "count",
-            }
-        })?;
+        let component_count = usize::try_from(record.component_count)
+            .map_err(|_| ReadFault::ComponentCountNotAddressable { node: uuid })?;
+        // A node's blobs begin where the previous node's ended, so the start is
+        // carried rather than read back and checked against itself.
+        let component_start = next_component_start;
         let component_end = component_start
             .checked_add(component_count)
             .ok_or(ReadFault::ComponentRangeOverflow { node: uuid })?;
-        if component_start != expected_component_start {
-            return Err(ReadFault::ComponentRangeStartMismatch {
-                node: uuid,
-                actual: component_start,
-                expected: expected_component_start,
-            });
-        }
         if component_end > component_blobs.len() {
             return Err(ReadFault::ComponentRangeExceedsCount {
                 node: uuid,
@@ -229,7 +212,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
                 count: component_blobs.len(),
             });
         }
-        expected_component_start = component_end;
+        next_component_start = component_end;
 
         let mut components = acacia_binary::Table::new();
         for (component_index, blob) in component_blobs[component_start..component_end]
@@ -261,36 +244,21 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             }
         }
 
-        let refs_offset = usize::try_from(record.refs_offset).map_err(|_| {
-            ReadFault::ReferenceFieldNotAddressable {
-                node: uuid,
-                field: "offset",
-            }
-        })?;
-        let refs_len = usize::try_from(record.refs_len).map_err(|_| {
-            ReadFault::ReferenceFieldNotAddressable {
-                node: uuid,
-                field: "length",
-            }
-        })?;
+        let refs_len = usize::try_from(record.refs_len)
+            .map_err(|_| ReadFault::ReferenceLengthNotAddressable { node: uuid })?;
         let refs = if refs_len == 0 {
-            validate_absent_offset(refs_offset, ReadContext::NodeReferences(uuid))?;
             SerializedReferenceTable::new()
         } else {
-            if refs_offset != expected_reference_offset {
-                return Err(ReadFault::ReferenceTableStartMismatch {
-                    node: uuid,
-                    actual: refs_offset,
-                    expected: expected_reference_offset,
-                });
-            }
-            let end = refs_offset
+            // Same carry as the component range: consecutive tables, so the
+            // offset is where the previous one ended.
+            let start = next_reference_offset;
+            let end = start
                 .checked_add(refs_len)
                 .ok_or(ReadFault::ReferenceRangeOverflow { node: uuid })?;
             let bytes = reference_data
-                .get(refs_offset..end)
+                .get(start..end)
                 .ok_or(ReadFault::ReferenceRangeExceedsSection { node: uuid })?;
-            expected_reference_offset = end;
+            next_reference_offset = end;
             decode_reference_table(bytes)
                 .map_err(|fault| fault.in_node_references(uuid))?
         };
@@ -319,12 +287,12 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
     // of range. A player build does not pay for them.
     #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     {
-        if expected_component_start != component_blobs.len() {
+        if next_component_start != component_blobs.len() {
             return Err(ReadFault::Static(
                 "component table contains unreferenced descriptors",
             ));
         }
-        if expected_reference_offset != reference_data.len() {
+        if next_reference_offset != reference_data.len() {
             return Err(ReadFault::Static(
                 "reference-data section contains unreferenced bytes",
             ));
@@ -416,23 +384,6 @@ fn require_present_entry<'a>(
         });
     }
     Ok(())
-}
-
-fn validate_absent_offset<'a>(
-    offset: usize,
-    context: ReadContext<'a>,
-) -> Result<(), ReadFault<'a>> {
-    if offset != 0 {
-        return Err(ReadFault::Context {
-            context,
-            issue: ReadContextIssue::NonzeroOffset { offset },
-        });
-    }
-    Ok(())
-}
-
-fn read_usize_u64<'a>(value: u64, label: &'static str) -> Result<usize, ReadFault<'a>> {
-    usize::try_from(value).map_err(|_| ReadFault::NotAddressable { label })
 }
 
 fn checked_read_add<'a>(
