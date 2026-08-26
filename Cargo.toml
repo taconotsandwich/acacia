@@ -209,7 +209,7 @@ cssparser = "=0.37.0"
 selectors = "=0.40.0"
 html5ever = "=0.39.0"
 markup5ever = "=0.39.0"
-taffy = "=0.7.7"
+taffy = "=0.14.0"
 cosmic-text = "=0.19.0"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.4", default-features = false, features = ["rustls"] }
