@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::decode::{FramePayload, Yuv420Planes};
+use crate::format::{VideoCodec, VideoContainer};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A decoder over a synthetic clip: `count` frames, each a flat grey plane.
@@ -95,12 +96,15 @@ impl VideoDecoder for CountingDecoder {
         None
     }
 
-    fn codec(&self) -> &str {
-        "counting"
+    // A backend naming something the engine does not model is the case
+    // `Other` exists for, so the synthetic decoder uses it rather than
+    // borrowing a real codec's name.
+    fn codec(&self) -> VideoCodec {
+        VideoCodec::Other("counting".into())
     }
 
-    fn container(&self) -> &str {
-        "none"
+    fn container(&self) -> VideoContainer {
+        VideoContainer::Other("none".into())
     }
 
     fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
@@ -202,11 +206,11 @@ fn a_decoder_without_an_interrupt_says_so_rather_than_pretending() {
         fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
             None
         }
-        fn codec(&self) -> &str {
-            "none"
+        fn codec(&self) -> VideoCodec {
+            VideoCodec::Other("none".into())
         }
-        fn container(&self) -> &str {
-            "none"
+        fn container(&self) -> VideoContainer {
+            VideoContainer::Other("none".into())
         }
     }
     assert!(Uninterruptible.interrupt_handle().is_none());

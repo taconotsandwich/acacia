@@ -1,5 +1,6 @@
 use super::*;
 use crate::clip::VideoClipLoader;
+use crate::format::VideoCodec;
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
 use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
@@ -143,7 +144,7 @@ fn creates_streaming_playback_and_marks_node() {
         assert_eq!(playback.state, PlaybackState::Playing);
         let clip = playback.clip.get().expect("clip loaded");
         assert_eq!((clip.width, clip.height), (64, 64));
-        assert_eq!(clip.codec, "av1");
+        assert_eq!(clip.codec, VideoCodec::Av1);
         assert_eq!(
             state
                 .events

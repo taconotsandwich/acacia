@@ -1,4 +1,5 @@
 use super::*;
+use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use acacia_core::AssetId;
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
@@ -10,8 +11,8 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
     let clip = loader.load(WEBM, &mut context).expect("webm loads");
 
     assert_eq!((clip.width, clip.height), (64, 64));
-    assert_eq!(clip.codec, "av1");
-    assert!(clip.container.contains("webm"));
+    assert_eq!(clip.codec, VideoCodec::Av1);
+    assert_eq!(clip.container, VideoContainer::WebM);
     assert!(clip.duration > 0.0);
     #[cfg(feature = "audio")]
     assert!(clip.audio.is_some());
@@ -20,8 +21,8 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
     assert_eq!(
         clip.audio_metadata
             .as_ref()
-            .map(|audio| audio.codec.as_str()),
-        Some("opus")
+            .map(|audio| audio.codec.clone()),
+        Some(VideoAudioCodec::Opus)
     );
 
     let poster = clip.poster_frame().expect("poster decodes on demand");
@@ -50,7 +51,7 @@ fn lightweight_probe_validates_video_and_reports_audio_metadata() {
     let metadata = VideoClip::probe(WEBM).expect("probe succeeds");
     assert_eq!((metadata.width, metadata.height), (64, 64));
     let audio = metadata.audio.expect("audio metadata");
-    assert_eq!(audio.codec, "opus");
+    assert_eq!(audio.codec, VideoAudioCodec::Opus);
     assert_eq!(audio.sample_rate, 48_000);
 }
 

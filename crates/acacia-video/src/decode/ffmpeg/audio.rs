@@ -1,6 +1,7 @@
 use ffmpeg_next as ff;
 
 use super::{VideoAudioMetadata, VideoAudioTrack, VideoError};
+use crate::format::VideoAudioCodec;
 
 const MAX_DECODED_AUDIO_BYTES: usize = 512 * 1024 * 1024;
 
@@ -326,7 +327,7 @@ pub(super) fn probe_audio_metadata(
         return Ok(None);
     };
     let parameters = stream.parameters();
-    let codec = parameters.id().name().to_string();
+    let codec = VideoAudioCodec::from_backend_name(parameters.id().name());
     let decoder = ff::codec::context::Context::from_parameters(parameters)
         .map_err(|e| VideoError::Decode(format!("audio metadata codec context: {e}")))?
         .decoder()

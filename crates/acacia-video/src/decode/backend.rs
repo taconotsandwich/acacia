@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use super::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
+use crate::format::{VideoCodec, VideoContainer};
 
 /// Aborts a decoder's in-flight work from another thread.
 ///
@@ -57,11 +58,11 @@ pub trait VideoDecoder: Send {
     /// Audio stream description, available without decoding the samples.
     fn audio_metadata(&self) -> Option<VideoAudioMetadata>;
 
-    /// Name of the video codec, as the backend reports it.
-    fn codec(&self) -> &str;
+    /// The video codec, mapped out of whatever the backend calls it.
+    fn codec(&self) -> VideoCodec;
 
-    /// Name of the container the backend selected.
-    fn container(&self) -> &str;
+    /// The container the backend opened, in the same vocabulary.
+    fn container(&self) -> VideoContainer;
 
     /// A handle that aborts this decoder's in-flight work, if it has one.
     ///

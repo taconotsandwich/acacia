@@ -13,6 +13,7 @@ use acacia_loader::AssetError;
 
 use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
 use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame};
+use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{FileSource, MemorySource, VideoSource};
 
 /// Source extensions claimed by the video importer.
@@ -34,8 +35,8 @@ pub struct VideoMetadata {
     pub height: u32,
     pub frame_rate: f32,
     pub duration: f64,
-    pub codec: String,
-    pub container: String,
+    pub codec: VideoCodec,
+    pub container: VideoContainer,
     pub audio: Option<VideoAudioMetadata>,
 }
 
@@ -56,10 +57,10 @@ pub struct VideoClip {
     pub height: u32,
     pub frame_rate: f32,
     pub duration: f64,
-    /// FFmpeg codec name, such as `av1`, `h264`, `mjpeg`, or `gif`.
-    pub codec: String,
-    /// FFmpeg demuxer name selected for the container.
-    pub container: String,
+    /// The video codec, in the engine's vocabulary rather than a backend's.
+    pub codec: VideoCodec,
+    /// The container the clip's streams are packed in.
+    pub container: VideoContainer,
     /// Decoded audio shared by every playback of this clip.
     pub audio: Option<VideoAudioTrack>,
     /// Audio stream metadata retained separately from the PCM payload.
@@ -225,8 +226,8 @@ fn metadata_from_decoder(decoder: &dyn VideoDecoder) -> VideoMetadata {
         height,
         frame_rate: decoder.frame_rate(),
         duration: decoder.duration(),
-        codec: decoder.codec().to_string(),
-        container: decoder.container().to_string(),
+        codec: decoder.codec(),
+        container: decoder.container(),
         audio: decoder.audio_metadata(),
     }
 }

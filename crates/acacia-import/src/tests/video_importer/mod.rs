@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
+use acacia_video::{VideoCodec, VideoContainer};
 
 const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
@@ -38,7 +39,8 @@ fn import_preserves_compressed_container() {
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_eq!(cached, WEBM);
     let clip = acacia_video::VideoClip::from_bytes(&cached).expect("cached video loads");
-    assert_eq!(clip.codec, "av1");
+    assert_eq!(clip.codec, VideoCodec::Av1);
+    assert_eq!(clip.container, VideoContainer::WebM);
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

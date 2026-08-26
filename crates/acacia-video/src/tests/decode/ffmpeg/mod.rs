@@ -1,4 +1,5 @@
 use super::*;
+use crate::format::{VideoCodec, VideoContainer};
 
 const WEBM: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_opus.webm");
 const MP4: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_aac.mp4");
@@ -44,8 +45,8 @@ fn drain(decoder: &mut FfmpegDecoder) -> Vec<VideoFrame> {
 fn decodes_av1_opus_webm() {
     let mut decoder = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
     assert_eq!(decoder.dimensions(), (64, 64));
-    assert_eq!(decoder.codec(), "av1");
-    assert!(decoder.container().contains("webm"));
+    assert_eq!(decoder.codec(), VideoCodec::Av1);
+    assert_eq!(decoder.container(), VideoContainer::WebM);
 
     let audio = decoder.audio().expect("webm carries Opus audio");
     assert_eq!(audio.sample_rate, 48_000);
@@ -62,7 +63,7 @@ fn decodes_av1_opus_webm() {
 fn decodes_av1_aac_mp4() {
     let mut decoder = FfmpegDecoder::from_bytes(MP4).expect("mp4 decodes");
     assert_eq!(decoder.dimensions(), (64, 64));
-    assert_eq!(decoder.codec(), "av1");
+    assert_eq!(decoder.codec(), VideoCodec::Av1);
 
     let audio = decoder.audio().expect("mp4 carries AAC audio");
     assert_eq!(audio.sample_rate, 48_000);

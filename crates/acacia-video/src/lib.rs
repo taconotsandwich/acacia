@@ -28,6 +28,7 @@ pub mod authoring;
 pub mod clip;
 pub mod decode;
 pub mod events;
+pub mod format;
 pub mod instance;
 pub mod plugin;
 pub mod source;
@@ -49,6 +50,7 @@ pub use decode::{
     VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
+pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{PlaybackState, VideoPlayback, VideoState, VideoSurfaceId};
 pub use plugin::VideoPlugin;
 pub use source::{FileSource, MemorySource, VideoSource};

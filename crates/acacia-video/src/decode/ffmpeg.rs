@@ -22,6 +22,7 @@ use super::{
     ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, VideoAudioMetadata, VideoAudioTrack,
     VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
+use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
 use audio::{decode_all_audio, probe_audio_metadata};
 
@@ -422,13 +423,13 @@ impl FfmpegDecoder {
 
 impl VideoDecoder for FfmpegDecoder {
     /// The codec label the container's video stream decoded as.
-    fn codec(&self) -> &str {
-        &self.codec
+    fn codec(&self) -> VideoCodec {
+        VideoCodec::from_backend_name(&self.codec)
     }
 
     /// FFmpeg demuxer name selected for the source container.
-    fn container(&self) -> &str {
-        &self.container
+    fn container(&self) -> VideoContainer {
+        VideoContainer::from_backend_name(&self.container)
     }
 
     /// Pixel dimensions of the decoded video stream.

@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+use crate::format::VideoAudioCodec;
+
 pub use backend::{DecodeInterrupt, VideoDecoder};
 pub use convert::PlaneError;
 
@@ -133,7 +135,7 @@ impl std::fmt::Debug for VideoAudioTrack {
 /// Audio stream metadata available without decoding the full PCM payload.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VideoAudioMetadata {
-    pub codec: String,
+    pub codec: VideoAudioCodec,
     pub sample_rate: u32,
     pub channels: u16,
 }
