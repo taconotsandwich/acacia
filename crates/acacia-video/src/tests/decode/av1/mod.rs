@@ -5,7 +5,7 @@ use super::decoder::Av1Decoder;
 use crate::decode::registry::{
     BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
 };
-use crate::decode::{FramePayload, VideoDecoder, VideoFrame};
+use crate::decode::{FramePayload, VideoDecoder, VideoError, VideoFrame};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
 
@@ -17,7 +17,7 @@ const FRAMES: usize = 6;
 const SIZE: u32 = 64;
 
 fn open(bytes: &'static [u8]) -> Av1Decoder {
-    Av1Decoder::open(MemorySource::new(bytes)).expect("fixture opens")
+    Av1Decoder::open(MemorySource::new(bytes), false).expect("fixture opens")
 }
 
 fn drain(decoder: &mut Av1Decoder) -> Vec<VideoFrame> {
@@ -66,7 +66,7 @@ fn the_canonical_profile_decodes_from_bytes_alone() {
         "the fixture source must not offer a path, or this proves nothing"
     );
 
-    let mut decoder = Av1Decoder::open(source).expect("fixture opens");
+    let mut decoder = Av1Decoder::open(source, false).expect("fixture opens");
     assert_eq!(decoder.dimensions(), (SIZE, SIZE));
     assert_eq!(decoder.container(), VideoContainer::WebM);
     assert_eq!(decoder.codec(), VideoCodec::Av1);
@@ -154,10 +154,10 @@ fn seeking_to_the_start_replays_the_clip() {
 }
 
 /// The audio track is described from the container without any of it being
-/// decoded, which is what the importer reads and what a `None` from `audio()`
-/// deliberately does not hide.
+/// decoded, so the importer can report a clip's soundtrack without paying for
+/// its samples.
 #[test]
-fn audio_is_described_but_not_decoded() {
+fn audio_is_described_without_being_decoded() {
     let decoder = open(WEBM);
     let audio = decoder.audio_metadata().expect("the fixture has audio");
     assert_eq!(audio.codec, VideoAudioCodec::Opus);
@@ -165,7 +165,47 @@ fn audio_is_described_but_not_decoded() {
     assert!(audio.channels >= 1);
     assert!(
         decoder.audio().is_none(),
-        "this backend does not decode audio yet and must not claim to"
+        "audio was not asked for and must not be decoded anyway"
+    );
+}
+
+/// Opus decodes here too, so a clip with a soundtrack no longer has to leave
+/// this backend to be heard.
+///
+/// The sample count is checked against the video duration rather than against
+/// a recorded number: audio and video are stated separately in the container
+/// and the mixer treats a clip as one timeline, so the two spans matching is
+/// the property that matters.
+#[test]
+fn opus_decodes_into_the_video_timeline() {
+    let decoder = Av1Decoder::open(MemorySource::new(WEBM), true).expect("fixture opens");
+    let metadata = decoder.audio_metadata().expect("the fixture has audio");
+    let audio = decoder.audio().expect("the soundtrack decodes");
+
+    assert_eq!(audio.sample_rate, 48_000);
+    assert_eq!(audio.channels, metadata.channels);
+    let frames = (decoder.duration() * 48_000.0).round() as usize;
+    assert_eq!(audio.samples.len(), frames * usize::from(audio.channels));
+    assert!(
+        audio.samples.iter().any(|sample| sample.abs() > 1.0e-4),
+        "the fixture's soundtrack is not silence"
+    );
+    assert!(
+        audio.samples.iter().all(|sample| sample.is_finite()),
+        "decoded samples are finite"
+    );
+}
+
+/// A soundtrack the Rust path cannot decode is refused at open rather than
+/// dropped, because a clip that silently lost its audio looks like it played.
+#[test]
+fn a_non_opus_soundtrack_is_refused_rather_than_dropped() {
+    let error = Av1Decoder::open(MemorySource::new(MP4), true)
+        .err()
+        .expect("AAC is not the canonical profile");
+    assert!(
+        matches!(&error, VideoError::Unsupported(message) if message.contains("aac")),
+        "expected an unsupported-codec refusal, got {error}"
     );
 }
 
@@ -191,12 +231,14 @@ fn the_backend_declines_what_it_cannot_decode() {
         Err(Unsupported::Container(VideoContainer::Ogg))
     );
 
-    // Declining an audio request is what stops a clip with a soundtrack from
-    // being played silently here instead of on a backend that can decode it.
-    let with_audio = playable.with_audio(Some(VideoAudioCodec::Opus));
+    // The canonical profile's soundtrack is served here; anything else has to
+    // reach a backend that can decode it rather than being played silently.
+    let with_opus = playable.clone().with_audio(Some(VideoAudioCodec::Opus));
+    assert!(backend.probe(&with_opus).is_ok());
+    let with_aac = playable.with_audio(Some(VideoAudioCodec::Aac));
     assert_eq!(
-        backend.probe(&with_audio),
-        Err(Unsupported::AudioCodec(VideoAudioCodec::Opus))
+        backend.probe(&with_aac),
+        Err(Unsupported::AudioCodec(VideoAudioCodec::Aac))
     );
 }
 

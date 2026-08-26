@@ -43,9 +43,12 @@ uuid.workspace      = true
 # port of dav1d (BSD-2-Clause); it is preferred over the `rav1d` crate itself
 # because the published `rav1d` omits `src/arm/asm-offsets.h`, which its own
 # ARM64 assembly includes, so `rav1d` builds on aarch64 only with the assembly
-# switched off. `symphonia` demuxes the container from a byte stream, which is
-# what lets a clip decode straight out of a packed archive with no path.
+# switched off. `ropus` is a Rust port of the xiph Opus decoder (BSD-3-Clause);
+# Symphonia ships no Opus decoder of its own. `symphonia` demuxes the container
+# from a byte stream, which is what lets a clip decode straight out of a packed
+# archive with no path.
 re_rav1d  = "0.1.3"
+ropus     = "0.12.18"
 symphonia = { version = "0.6.1", default-features = false, features = ["mkv", "isomp4"] }
 
 # The editor's demux, decode, scale, and resample backend. Native builds

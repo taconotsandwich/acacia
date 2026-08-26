@@ -3,8 +3,8 @@
 //! This backend is the one that has to say yes wherever the codec is right,
 //! because nothing else is guaranteed to exist on a given machine. Its probe
 //! therefore turns only on the media, never on the device: the answers it can
-//! give are "that is not AV1", "that is not a container I demux", and "you
-//! asked for audio I cannot decode yet".
+//! give are "that is not AV1", "that is not a container I demux", and "that
+//! is not a soundtrack I decode".
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use crate::decode::registry::{
     BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
 };
 use crate::decode::{VideoDecoder, VideoError};
-use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
+use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 
 pub struct Av1Backend;
@@ -30,16 +30,13 @@ impl DecodeBackend for Av1Backend {
         if !demuxable(&request.container) {
             return Err(Unsupported::Container(request.container.clone()));
         }
-        // Audio is not decoded here yet. Declining is what keeps a clip with a
-        // soundtrack on a backend that can still play it, rather than playing
-        // it silently.
-        if request.decode_audio {
-            return Err(Unsupported::AudioCodec(
-                request
-                    .audio
-                    .clone()
-                    .unwrap_or_else(|| VideoAudioCodec::Other("unknown".into())),
-            ));
+        // Only the canonical profile's soundtrack. A clip carrying anything
+        // else has to reach a backend that can produce sound from it, so this
+        // declines rather than plays it silently.
+        if let Some(audio) = &request.audio {
+            if request.decode_audio && !audio.is_playable() {
+                return Err(Unsupported::AudioCodec(audio.clone()));
+            }
         }
         Ok(())
     }
@@ -47,9 +44,10 @@ impl DecodeBackend for Av1Backend {
     fn open(
         &self,
         source: Arc<dyn VideoSource>,
-        _options: DecodeOptions,
+        options: DecodeOptions,
     ) -> Result<Box<dyn VideoDecoder>, VideoError> {
-        Av1Decoder::open(source).map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+        Av1Decoder::open(source, options.decode_audio)
+            .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 }
 

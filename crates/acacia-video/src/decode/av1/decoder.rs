@@ -12,6 +12,7 @@
 
 use std::sync::Arc;
 
+use super::audio;
 use super::demux::Demuxer;
 use crate::decode::{
     ColorMatrix, ColorRange, FramePayload, VideoAudioMetadata, VideoAudioTrack, VideoDecoder,
@@ -54,11 +55,18 @@ pub(crate) struct Av1Decoder {
     /// Discard decoded frames before this time, in seconds. Set by a seek,
     /// cleared as soon as a frame lands at or after it.
     discard_before: Option<f64>,
+    /// The whole decoded soundtrack, when this decoder was opened to produce
+    /// one. Shared rather than streamed, which is what the trait can express.
+    audio: Option<VideoAudioTrack>,
+    audio_metadata: Option<VideoAudioMetadata>,
 }
 
 impl Av1Decoder {
-    pub(crate) fn open(source: Arc<dyn VideoSource>) -> Result<Self, VideoError> {
-        let mut demuxer = Demuxer::open(source)?;
+    pub(crate) fn open(
+        source: Arc<dyn VideoSource>,
+        decode_audio: bool,
+    ) -> Result<Self, VideoError> {
+        let mut demuxer = Demuxer::open(Arc::clone(&source))?;
         let track = demuxer.video().clone();
 
         // rav1d decodes AV1 and nothing else, so a container that names some
@@ -91,6 +99,17 @@ impl Av1Decoder {
         let decoder = Decoder::with_settings(&settings)
             .map_err(|error| VideoError::Decode(format!("open AV1 decoder: {error}")))?;
 
+        // A second demuxer over the same shared source, because draining the
+        // soundtrack walks the cursor past every video packet on the way. The
+        // source is read by range and shared already, so this costs a header
+        // parse rather than a second copy of the container.
+        let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
+        let audio = if decode_audio {
+            audio::decode_track(Demuxer::open(source)?, duration)?
+        } else {
+            None
+        };
+
         Ok(Self {
             demuxer,
             decoder,
@@ -102,6 +121,8 @@ impl Av1Decoder {
             duration,
             frame_duration,
             discard_before: None,
+            audio,
+            audio_metadata,
         })
     }
 
@@ -246,13 +267,13 @@ impl VideoDecoder for Av1Decoder {
     }
 
     fn audio(&self) -> Option<VideoAudioTrack> {
-        // Opus decoding lands with the audio path; the track is described
-        // below either way, which is what the importer reads.
-        None
+        self.audio.clone()
     }
 
+    /// Described whether or not it was decoded, which is what the importer
+    /// reads to report a clip's soundtrack without paying for its samples.
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
-        self.demuxer.audio().map(|track| track.metadata.clone())
+        self.audio_metadata.clone()
     }
 
     fn codec(&self) -> VideoCodec {

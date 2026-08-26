@@ -110,7 +110,14 @@ pub(crate) struct VideoTrack {
 /// The audio track a demuxer found, if there is one.
 #[derive(Clone, Debug)]
 pub(crate) struct AudioTrack {
+    pub id: u32,
     pub metadata: VideoAudioMetadata,
+    /// The codec's private setup bytes -- `OpusHead` for the canonical
+    /// profile, which is where the pre-skip lives. Symphonia leaves the
+    /// track's `delay` empty for Matroska, so this is the only place the
+    /// encoder's priming sample count is stated.
+    pub extra_data: Option<Vec<u8>>,
+    pub time_base: Option<TimeBase>,
 }
 
 /// One packet of coded bytes, timed in seconds.
@@ -217,6 +224,35 @@ impl Demuxer {
             return Ok(Some(packet));
         }
         self.read_video_packet()
+    }
+
+    /// The next packet on the audio track, skipping every other track.
+    ///
+    /// Draining audio moves this demuxer's cursor past the video packets it
+    /// walks over, so a caller that wants both opens two demuxers over the one
+    /// shared source rather than interleaving on a single cursor.
+    pub(crate) fn next_audio_packet(&mut self) -> Result<Option<Packet>, VideoError> {
+        let Some(audio) = self.audio.as_ref() else {
+            return Ok(None);
+        };
+        let (id, time_base) = (audio.id, audio.time_base);
+        loop {
+            let packet = self
+                .reader
+                .next_packet()
+                .map_err(|error| VideoError::Decode(format!("read packet: {error}")))?;
+            let Some(packet) = packet else {
+                return Ok(None);
+            };
+            if packet.track_id != id {
+                continue;
+            }
+            return Ok(Some(Packet {
+                pts: time_base.map(|base| seconds(base, packet.pts.get())),
+                duration: time_base.map(|base| seconds(base, packet.dur.get() as i64)),
+                data: packet.data.into_vec(),
+            }));
+        }
     }
 
     /// Read the next video packet without consuming it.
@@ -456,6 +492,9 @@ fn audio_track(reader: &dyn FormatReader) -> Option<AudioTrack> {
         return None;
     };
     Some(AudioTrack {
+        id: track.id,
+        extra_data: params.extra_data.as_ref().map(|data| data.to_vec()),
+        time_base: track.time_base,
         metadata: VideoAudioMetadata {
             codec: audio_codec(params.codec),
             sample_rate: params.sample_rate.unwrap_or(0),

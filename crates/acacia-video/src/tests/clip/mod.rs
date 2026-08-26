@@ -119,33 +119,26 @@ fn a_clip_reports_which_backend_decodes_it() {
     );
 }
 
+/// The canonical profile is one codec pair wide, and the software backend
+/// covers both halves of it -- so a clip with a soundtrack stays there.
+#[test]
+fn a_clip_with_the_canonical_soundtrack_stays_on_the_software_backend() {
+    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let (_, selection) = open_with_audio(&clip, VideoAudioCodec::Opus);
+    assert_eq!(selection.chosen, BackendId::Av1Software);
+}
+
 /// The decline has to be visible rather than being expressed by the request
 /// simply landing further down the list, because "why is this machine on
 /// FFmpeg?" is answerable only from the reasons the backends ahead of it gave.
 #[test]
-fn a_clip_with_audio_falls_past_the_video_only_backend() {
-    use crate::decode::registry::{DeclineReason, DecodeOptions, DecodeRequest, Unsupported};
+fn a_clip_with_a_foreign_soundtrack_falls_past_the_software_backend() {
+    use crate::decode::registry::{DeclineReason, Unsupported};
 
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let request = DecodeRequest::new(
-        clip.codec.clone(),
-        clip.container.clone(),
-        clip.width,
-        clip.height,
-    )
-    .with_audio(Some(VideoAudioCodec::Opus));
-
-    let (_, selection) = crate::decode::default_registry()
-        .expect("the default registry builds")
-        .open(
-            &request,
-            clip.decode_source.clone(),
-            DecodeOptions {
-                decode_audio: true,
-                ..DecodeOptions::default()
-            },
-        )
-        .expect("a backend accepts the fixture");
+    // The container's own audio is Opus; what the request names is what the
+    // backends answer about, and this asks for one the Rust path cannot decode.
+    let (_, selection) = open_with_audio(&clip, VideoAudioCodec::Aac);
 
     assert_eq!(selection.chosen, BackendId::Ffmpeg);
     let declined = selection
@@ -160,4 +153,35 @@ fn a_clip_with_audio_falls_past_the_video_only_backend() {
         ),
         "expected an audio-codec decline, got {declined}"
     );
+}
+
+/// Open `clip` through the whole registry asking for `audio`, which is what
+/// decides between the backends rather than the clip's own metadata.
+fn open_with_audio(
+    clip: &VideoClip,
+    audio: VideoAudioCodec,
+) -> (
+    Box<dyn crate::decode::VideoDecoder>,
+    crate::decode::registry::Selection,
+) {
+    use crate::decode::registry::{DecodeOptions, DecodeRequest};
+
+    let request = DecodeRequest::new(
+        clip.codec.clone(),
+        clip.container.clone(),
+        clip.width,
+        clip.height,
+    )
+    .with_audio(Some(audio));
+    crate::decode::default_registry()
+        .expect("the default registry builds")
+        .open(
+            &request,
+            clip.decode_source.clone(),
+            DecodeOptions {
+                decode_audio: true,
+                ..DecodeOptions::default()
+            },
+        )
+        .expect("a backend accepts the fixture")
 }
