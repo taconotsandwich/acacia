@@ -18,6 +18,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(viewport_steps());
     steps.extend(tilemap_steps());
     steps.extend(physics_steps());
+    steps.extend(video_steps());
     steps.extend(headless_acceptance_steps());
     steps.extend(coreclr_steps());
     steps.extend(dogfood_runtime_steps());

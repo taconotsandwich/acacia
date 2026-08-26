@@ -21,6 +21,7 @@ const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-physics2d-rapier",
     "acacia-physics3d",
     "acacia-physics3d-rapier",
+    "acacia-video",
 ];
 
 /// Packages that claim no test coverage at all, each with a reasoned rationale.
