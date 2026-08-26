@@ -40,6 +40,15 @@ const TAG_TABLE: u8 = 6;
 const VALUE_REFERENCE_BIT: u32 = 1 << 31;
 const VALUE_REFERENCE_MASK: u32 = VALUE_REFERENCE_BIT - 1;
 
+/// Deepest nesting [`ValueDecode::decode`] will follow before giving up.
+///
+/// Arrays and tables recurse, so a malformed file can otherwise drive the
+/// decoder past the stack and abort the process instead of returning an error.
+/// The deepest value authored across the fleet nests 6 levels, so this leaves
+/// an order of magnitude of headroom while keeping the worst case bounded on
+/// wasm, whose stack is far smaller than a desktop thread's.
+const MAX_DEPTH: u32 = 64;
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -55,7 +64,21 @@ pub struct ValueDecode<'r> {
 
 impl ValueDecode<'_> {
     pub fn decode(&self, bytes: &[u8], position: &mut usize) -> Result<Value, BinaryError> {
+        self.decode_at(bytes, position, 0)
+    }
+
+    fn decode_at(
+        &self,
+        bytes: &[u8],
+        position: &mut usize,
+        depth: u32,
+    ) -> Result<Value, BinaryError> {
         let tag_position = *position;
+        if depth > MAX_DEPTH {
+            return Err(BinaryError::Deserialize(format!(
+                "byte {tag_position}: value nesting exceeds the {MAX_DEPTH} level limit"
+            )));
+        }
         let tag = read_value_u8(bytes, position, "value tag")?;
         match tag {
             TAG_STRING => Ok(Value::String(self.read_text(bytes, position)?)),
@@ -67,7 +90,7 @@ impl ValueDecode<'_> {
                 let len = read_value_u32(bytes, position, "array length")?;
                 let mut values = Vec::new();
                 for _ in 0..len {
-                    values.push(self.decode(bytes, position)?);
+                    values.push(self.decode_at(bytes, position, depth + 1)?);
                 }
                 Ok(Value::Array(values))
             }
@@ -86,7 +109,7 @@ impl ValueDecode<'_> {
                             "byte {key_position}: table keys are duplicate or not strictly sorted"
                         )));
                     }
-                    let value = self.decode(bytes, position)?;
+                    let value = self.decode_at(bytes, position, depth + 1)?;
                     table.insert(key, value);
                 }
                 Ok(Value::Table(table))

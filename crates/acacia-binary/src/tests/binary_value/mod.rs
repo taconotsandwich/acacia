@@ -173,3 +173,30 @@ fn decode_rejects_trailing_bytes() {
     let err = decode(&bytes).expect_err("trailing bytes must fail");
     assert!(matches!(err, crate::BinaryError::Deserialize(_)));
 }
+
+#[test]
+fn decode_rejects_value_nested_past_the_depth_limit() {
+    // One level deeper than the decoder will follow. Built by hand rather than
+    // through `encode` so the test does not itself recurse past the limit.
+    let mut bytes = header();
+    for _ in 0..=MAX_DEPTH + 1 {
+        bytes.push(TAG_ARRAY);
+        write_u32(&mut bytes, 1);
+    }
+    bytes.push(TAG_BOOLEAN);
+    bytes.push(1);
+    let err = decode(&bytes).expect_err("over-deep nesting must fail");
+    assert!(matches!(err, crate::BinaryError::Deserialize(_)));
+}
+
+#[test]
+fn decode_accepts_value_nested_to_the_depth_limit() {
+    let mut bytes = header();
+    for _ in 0..MAX_DEPTH {
+        bytes.push(TAG_ARRAY);
+        write_u32(&mut bytes, 1);
+    }
+    bytes.push(TAG_BOOLEAN);
+    bytes.push(1);
+    decode(&bytes).expect("nesting at the limit must decode");
+}
