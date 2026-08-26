@@ -5,6 +5,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 include!("binary/layout.rs");
+include!("binary/read_fault.rs");
 include!("binary/entries.rs");
 include!("binary/value_intern.rs");
 include!("binary/references.rs");

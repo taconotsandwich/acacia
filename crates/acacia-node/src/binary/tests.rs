@@ -119,7 +119,9 @@ mod packed_entry_tests {
         let entries = Entries::parse(&[0, 0, 0, 0], &[], 0).unwrap();
         let mut bad_index = vec![VALUE_TAG_STRING];
         bad_index.extend_from_slice(&(VALUE_REFERENCE_BIT | 7).to_le_bytes());
-        let error = decode_packed_value(&bad_index, &entries).unwrap_err();
+        let error = decode_packed_value(&bad_index, &entries)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("byte 1: entry index 7 exceeds entry_count 0"));
 
         let mut unsorted = vec![VALUE_TAG_TABLE];
@@ -130,11 +132,15 @@ mod packed_entry_tests {
             unsorted.push(VALUE_TAG_BOOLEAN);
             unsorted.push(0);
         }
-        let error = decode_packed_value(&unsorted, &entries).unwrap_err();
+        let error = decode_packed_value(&unsorted, &entries)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("table keys are duplicate or not strictly sorted"));
         let mut duplicate = unsorted;
         duplicate[9] = b'a';
-        let error = decode_packed_value(&duplicate, &entries).unwrap_err();
+        let error = decode_packed_value(&duplicate, &entries)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("table keys are duplicate or not strictly sorted"));
 
         let mut builder = EntryBuilder::new();
@@ -148,12 +154,16 @@ mod packed_entry_tests {
             indexed_unsorted.push(VALUE_TAG_BOOLEAN);
             indexed_unsorted.push(0);
         }
-        let error = decode_packed_value(&indexed_unsorted, &indexed_entries).unwrap_err();
+        let error = decode_packed_value(&indexed_unsorted, &indexed_entries)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("table keys are duplicate or not strictly sorted"));
         indexed_entries.finish().unwrap();
 
         let mut trailing = vec![VALUE_TAG_BOOLEAN, 0, 0];
-        let error = decode_packed_value(&trailing, &entries).unwrap_err();
+        let error = decode_packed_value(&trailing, &entries)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("byte 2: 1 trailing byte"));
         trailing.pop();
         assert_eq!(

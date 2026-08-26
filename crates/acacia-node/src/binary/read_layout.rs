@@ -1,6 +1,6 @@
-fn read_binary_header(data: &[u8]) -> Result<BinaryHeader, NodeError> {
+fn read_binary_header(data: &[u8]) -> Result<BinaryHeader, ReadFault<'_>> {
     if data.len() < HEADER_SIZE {
-        return Err(NodeError::BinaryDe("file too small for header".to_string()));
+        return Err(ReadFault::Static("file too small for header"));
     }
     let mut cursor = LayoutCursor::new(&data[..HEADER_SIZE], 0);
     let header = BinaryHeader {
@@ -17,13 +17,13 @@ fn read_binary_header(data: &[u8]) -> Result<BinaryHeader, NodeError> {
     Ok(header)
 }
 
-fn read_node_record(data: &[u8], offset: usize) -> Result<BinaryNodeRecord, NodeError> {
+fn read_node_record(data: &[u8], offset: usize) -> Result<BinaryNodeRecord, ReadFault<'_>> {
     let end = offset
         .checked_add(NODE_RECORD_SIZE)
-        .ok_or_else(|| NodeError::BinaryDe("node record end overflows".to_string()))?;
-    let bytes = data.get(offset..end).ok_or_else(|| {
-        NodeError::BinaryDe(format!("node record at byte {offset} exceeds node table"))
-    })?;
+        .ok_or(ReadFault::Static("node record end overflows"))?;
+    let bytes = data
+        .get(offset..end)
+        .ok_or(ReadFault::NodeRecordExceedsTable { offset })?;
     let mut cursor = LayoutCursor::new(bytes, offset);
     let record = BinaryNodeRecord {
         uuid: cursor.read_array("node UUID")?,
@@ -43,9 +43,7 @@ fn read_node_record(data: &[u8], offset: usize) -> Result<BinaryNodeRecord, Node
         _pad: cursor.read_array("node record padding")?,
     };
     if record._pad != [0; 3] {
-        return Err(NodeError::BinaryDe(format!(
-            "node record at byte {offset} has nonzero padding"
-        )));
+        return Err(ReadFault::NodeRecordNonzeroPadding { offset });
     }
     cursor.finish("node record")?;
     Ok(record)
@@ -55,19 +53,19 @@ fn read_component_blobs(
     data: &[u8],
     offset: usize,
     count: usize,
-) -> Result<Vec<BinaryComponentBlob>, NodeError> {
+) -> Result<Vec<BinaryComponentBlob>, ReadFault<'_>> {
     let table_len = count
         .checked_mul(COMPONENT_BLOB_SIZE)
-        .ok_or_else(|| NodeError::BinaryDe("component table size overflows".to_string()))?;
+        .ok_or(ReadFault::Static("component table size overflows"))?;
     let end = offset
         .checked_add(table_len)
-        .ok_or_else(|| NodeError::BinaryDe("component table end overflows".to_string()))?;
-    let bytes = data.get(offset..end).ok_or_else(|| {
-        NodeError::BinaryDe(format!(
-            "component table end {end} exceeds data length {}",
-            data.len()
-        ))
-    })?;
+        .ok_or(ReadFault::Static("component table end overflows"))?;
+    let bytes = data
+        .get(offset..end)
+        .ok_or(ReadFault::ComponentTableExceedsData {
+            end,
+            len: data.len(),
+        })?;
     let mut cursor = LayoutCursor::new(bytes, offset);
     let mut blobs = Vec::with_capacity(count);
     for _ in 0..count {
@@ -95,49 +93,61 @@ impl<'a> LayoutCursor<'a> {
         }
     }
 
-    fn read_array<const N: usize>(&mut self, label: &str) -> Result<[u8; N], NodeError> {
-        self.read_bytes(N, label)?.try_into().map_err(|_| {
-            NodeError::BinaryDe(format!("expected {N} bytes while reading {label}"))
-        })
+    fn read_array<const N: usize>(
+        &mut self,
+        label: &'static str,
+    ) -> Result<[u8; N], ReadFault<'a>> {
+        self.read_bytes(N, label)?
+            .try_into()
+            .map_err(|_| ReadFault::ExpectedBytes { expected: N, label })
     }
 
-    fn read_u8(&mut self, label: &str) -> Result<u8, NodeError> {
+    fn read_u8(&mut self, label: &'static str) -> Result<u8, ReadFault<'a>> {
         Ok(self.read_bytes(1, label)?[0])
     }
 
-    fn read_u32(&mut self, label: &str) -> Result<u32, NodeError> {
+    fn read_u32(&mut self, label: &'static str) -> Result<u32, ReadFault<'a>> {
         Ok(u32::from_le_bytes(self.read_array(label)?))
     }
 
-    fn read_i32(&mut self, label: &str) -> Result<i32, NodeError> {
+    fn read_i32(&mut self, label: &'static str) -> Result<i32, ReadFault<'a>> {
         Ok(i32::from_le_bytes(self.read_array(label)?))
     }
 
-    fn read_u64(&mut self, label: &str) -> Result<u64, NodeError> {
+    fn read_u64(&mut self, label: &'static str) -> Result<u64, ReadFault<'a>> {
         Ok(u64::from_le_bytes(self.read_array(label)?))
     }
 
-    fn read_bytes(&mut self, len: usize, label: &str) -> Result<&'a [u8], NodeError> {
-        let absolute = self.base_offset.checked_add(self.position).ok_or_else(|| {
-            NodeError::BinaryDe(format!("byte position overflows while reading {label}"))
-        })?;
+    fn read_bytes(
+        &mut self,
+        len: usize,
+        label: &'static str,
+    ) -> Result<&'a [u8], ReadFault<'a>> {
+        let absolute = self
+            .base_offset
+            .checked_add(self.position)
+            .ok_or(ReadFault::BytePositionOverflow { label })?;
         let end = self
             .position
             .checked_add(len)
-            .ok_or_else(|| NodeError::BinaryDe(format!("{label} range overflows")))?;
-        let bytes = self.bytes.get(self.position..end).ok_or_else(|| {
-            NodeError::BinaryDe(format!("byte {absolute}: truncated {label}"))
-        })?;
+            .ok_or(ReadFault::LabelRangeOverflow { label })?;
+        let bytes = self
+            .bytes
+            .get(self.position..end)
+            .ok_or(ReadFault::TruncatedLabel {
+                at: absolute,
+                label,
+            })?;
         self.position = end;
         Ok(bytes)
     }
 
-    fn finish(&self, label: &str) -> Result<(), NodeError> {
+    fn finish(&self, label: &'static str) -> Result<(), ReadFault<'a>> {
         if self.position != self.bytes.len() {
-            return Err(NodeError::BinaryDe(format!(
-                "{label} has {} unread byte(s)",
-                self.bytes.len() - self.position
-            )));
+            return Err(ReadFault::UnreadBytes {
+                label,
+                count: self.bytes.len() - self.position,
+            });
         }
         Ok(())
     }

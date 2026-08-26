@@ -62,104 +62,171 @@ fn encode_reference_table(table: &SerializedReferenceTable) -> Result<Vec<u8>, N
     Ok(data)
 }
 
-fn decode_reference_table(data: &[u8]) -> Result<SerializedReferenceTable, String> {
+fn decode_reference_table<'a>(data: &'a [u8]) -> Result<SerializedReferenceTable, ReadFault<'a>> {
     let mut cursor = ReferenceCursor::new(data);
-    let count = cursor.read_u32("reference entry count")?;
+    let count = cursor.read_u32(ReferenceSite::EntryCount)?;
     if count == 0 {
-        return Err("byte 0: encoded reference table has zero entries".to_string());
+        return Err(ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::ZeroEntries,
+        });
     }
     let mut table = SerializedReferenceTable::new();
     let mut previous_rid = None;
     for _ in 0..count {
         let rid_position = cursor.position();
-        let rid = cursor.read_u64("reference RID")?;
+        let rid = cursor.read_u64(ReferenceSite::Rid)?;
         if rid == 0 || rid > MAX_SERIALIZED_REFERENCE_ID {
-            return Err(format!(
-                "byte {rid_position}: serialized reference RID {rid} is outside 1..={MAX_SERIALIZED_REFERENCE_ID}"
-            ));
+            return Err(ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::RidOutOfRange {
+                    at: rid_position,
+                    rid,
+                },
+            });
         }
         if previous_rid.is_some_and(|previous| rid <= previous) {
-            return Err(format!(
-                "byte {rid_position}: serialized reference RIDs are duplicate or not strictly sorted"
-            ));
+            return Err(ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::RidsNotSorted { at: rid_position },
+            });
         }
         previous_rid = Some(rid);
 
         let type_position = cursor.position();
-        let type_id = cursor.read_u64(&format!("reference RID {rid} type ID"))?;
+        let type_id = cursor.read_u64(ReferenceSite::TypeId { rid })?;
         if type_id == 0 {
-            return Err(format!(
-                "byte {type_position}: serialized reference RID {rid} has type ID zero"
-            ));
+            return Err(ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::TypeIdZero {
+                    at: type_position,
+                    rid,
+                },
+            });
         }
         let fixed_len_position = cursor.position();
         let fixed_len = usize::try_from(
-            cursor.read_u32(&format!("reference RID {rid} fixed payload length"))?,
+            cursor.read_u32(ReferenceSite::FixedPayloadLength { rid })?,
         )
-        .map_err(|_| {
-            format!(
-                "byte {fixed_len_position}: reference RID {rid} fixed payload length is not addressable"
-            )
+        .map_err(|_| ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::NotAddressable {
+                at: fixed_len_position,
+                site: ReferenceSite::FixedPayloadLength { rid },
+            },
         })?;
-        let dynamic_count =
-            cursor.read_u32(&format!("reference RID {rid} dynamic field count"))?;
+        let dynamic_count = cursor.read_u32(ReferenceSite::DynamicFieldCount { rid })?;
         let fixed = cursor
-            .read_bytes(fixed_len, &format!("reference RID {rid} fixed payload"))?
+            .read_bytes(fixed_len, ReferenceSite::FixedPayload { rid })?
             .to_vec();
         let mut dynamic = alloc::collections::BTreeMap::new();
-        let mut previous_name: Option<String> = None;
+        let mut previous_name: Option<&str> = None;
         for field_index in 0..dynamic_count {
             let field_position = cursor.position();
-            let field_site = format!("reference RID {rid} dynamic field {field_index}");
-            let name_len = usize::try_from(
-                cursor.read_u32(&format!("{field_site} name length"))?,
-            )
-            .map_err(|_| format!("byte {field_position}: {field_site} name length is not addressable"))?;
-            let data_len_position = cursor.position();
-            let data_len = usize::try_from(
-                cursor.read_u32(&format!("{field_site} data length"))?,
-            )
-            .map_err(|_| {
-                format!("byte {data_len_position}: {field_site} data length is not addressable")
+            let name_len = usize::try_from(cursor.read_u32(ReferenceSite::FieldNameLength {
+                rid,
+                field: field_index,
+            })?)
+            .map_err(|_| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::NotAddressable {
+                    at: field_position,
+                    site: ReferenceSite::FieldNameLength {
+                        rid,
+                        field: field_index,
+                    },
+                },
             })?;
-            let name_bytes = cursor.read_bytes(name_len, &format!("{field_site} name"))?;
-            let name = core::str::from_utf8(name_bytes)
-                .map_err(|error| {
-                    format!(
-                        "byte {field_position}: reference RID {rid} dynamic field {field_index} name is not UTF-8: {error}"
-                    )
-                })?
-                .to_string();
+            let data_len_position = cursor.position();
+            let data_len = usize::try_from(cursor.read_u32(ReferenceSite::FieldDataLength {
+                rid,
+                field: field_index,
+            })?)
+            .map_err(|_| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::NotAddressable {
+                    at: data_len_position,
+                    site: ReferenceSite::FieldDataLength {
+                        rid,
+                        field: field_index,
+                    },
+                },
+            })?;
+            let name_bytes = cursor.read_bytes(
+                name_len,
+                ReferenceSite::FieldName {
+                    rid,
+                    field: field_index,
+                },
+            )?;
+            let name = core::str::from_utf8(name_bytes).map_err(|error| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::NameNotUtf8 {
+                    at: field_position,
+                    rid,
+                    field: field_index,
+                    error,
+                },
+            })?;
             if name.is_empty() {
-                return Err(format!(
-                    "byte {field_position}: serialized reference RID {rid} has an empty dynamic field name"
-                ));
+                return Err(ReadFault::Reference {
+                    node: None,
+                    fault: ReferenceFault::EmptyName {
+                        at: field_position,
+                        rid,
+                    },
+                });
             }
-            if previous_name
-                .as_ref()
-                .is_some_and(|previous| name.as_str() <= previous.as_str())
-            {
-                return Err(format!(
-                    "byte {field_position}: serialized reference RID {rid} dynamic field names are duplicate or not strictly sorted"
-                ));
+            if previous_name.is_some_and(|previous| name <= previous) {
+                return Err(ReadFault::Reference {
+                    node: None,
+                    fault: ReferenceFault::NamesNotSorted {
+                        at: field_position,
+                        rid,
+                    },
+                });
             }
-            previous_name = Some(name.clone());
             let bytes = cursor
-                .read_bytes(data_len, &format!("{field_site} {name:?} payload"))?
+                .read_bytes(
+                    data_len,
+                    ReferenceSite::FieldPayload {
+                        rid,
+                        field: field_index,
+                        name,
+                    },
+                )?
                 .to_vec();
-            dynamic.insert(name, bytes);
+            previous_name = Some(name);
+            dynamic.insert(name.to_string(), bytes);
         }
-        let entry = SerializedReferenceEntry::new(type_id, fixed, dynamic)
-            .map_err(|error| format!("byte {rid_position}: reference RID {rid}: {error}"))?;
+        let entry = SerializedReferenceEntry::new(type_id, fixed, dynamic).map_err(|error| {
+            ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Validation {
+                    at: rid_position,
+                    rid,
+                    error,
+                },
+            }
+        })?;
         table
             .insert(rid, entry)
-            .map_err(|error| format!("byte {rid_position}: reference RID {rid}: {error}"))?;
+            .map_err(|error| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Validation {
+                    at: rid_position,
+                    rid,
+                    error,
+                },
+            })?;
     }
     if !cursor.at_end() {
-        return Err(format!(
-            "byte {}: serialized reference table contains trailing bytes",
-            cursor.position()
-        ));
+        return Err(ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::TrailingBytes {
+                at: cursor.position(),
+            },
+        });
     }
     Ok(table)
 }
@@ -182,29 +249,40 @@ impl<'a> ReferenceCursor<'a> {
         self.position == self.data.len()
     }
 
-    fn read_u32(&mut self, label: &str) -> Result<u32, String> {
+    fn read_u32(&mut self, site: ReferenceSite<'a>) -> Result<u32, ReadFault<'a>> {
         Ok(u32::from_le_bytes(
-            self.read_bytes(4, label)?.try_into().unwrap(),
+            self.read_bytes(4, site)?.try_into().unwrap(),
         ))
     }
 
-    fn read_u64(&mut self, label: &str) -> Result<u64, String> {
+    fn read_u64(&mut self, site: ReferenceSite<'a>) -> Result<u64, ReadFault<'a>> {
         Ok(u64::from_le_bytes(
-            self.read_bytes(8, label)?.try_into().unwrap(),
+            self.read_bytes(8, site)?.try_into().unwrap(),
         ))
     }
 
-    fn read_bytes(&mut self, len: usize, label: &str) -> Result<&'a [u8], String> {
+    fn read_bytes(
+        &mut self,
+        len: usize,
+        site: ReferenceSite<'a>,
+    ) -> Result<&'a [u8], ReadFault<'a>> {
         let start = self.position;
-        let end = start
-            .checked_add(len)
-            .ok_or_else(|| format!("byte {start}: {label} range overflows"))?;
-        let bytes = self.data.get(start..end).ok_or_else(|| {
-            format!(
-                "byte {start}: truncated {label}; need {len} byte(s), have {}",
-                self.data.len().saturating_sub(start)
-            )
+        let end = start.checked_add(len).ok_or(ReadFault::Reference {
+            node: None,
+            fault: ReferenceFault::RangeOverflow { at: start, site },
         })?;
+        let bytes = self
+            .data
+            .get(start..end)
+            .ok_or_else(|| ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Truncated {
+                    at: start,
+                    site,
+                    need: len,
+                    have: self.data.len().saturating_sub(start),
+                },
+            })?;
         self.position = end;
         Ok(bytes)
     }

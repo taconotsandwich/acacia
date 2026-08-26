@@ -169,13 +169,15 @@ mod tests {
 
         let mut truncated_type = 1u32.to_le_bytes().to_vec();
         truncated_type.extend_from_slice(&7u64.to_le_bytes());
-        let error = decode_reference_table(&truncated_type).unwrap_err();
+        let error = decode_reference_table(&truncated_type).unwrap_err().to_string();
         assert!(error.contains("byte 12: truncated reference RID 7 type ID"));
 
         let mut truncated_dynamic = 1u32.to_le_bytes().to_vec();
         append_raw_reference_entry(&mut truncated_dynamic, 7, 10, &[], &[("x", &[])]);
         truncated_dynamic.truncate(28);
-        let error = decode_reference_table(&truncated_dynamic).unwrap_err();
+        let error = decode_reference_table(&truncated_dynamic)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("byte 28: truncated reference RID 7 dynamic field 0 name length"));
     }
 

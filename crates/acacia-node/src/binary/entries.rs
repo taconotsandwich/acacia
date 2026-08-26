@@ -5,55 +5,49 @@ struct Entries<'a> {
 }
 
 impl<'a> Entries<'a> {
-    fn parse(table: &[u8], data: &'a [u8], count: usize) -> Result<Self, NodeError> {
+    fn parse(table: &[u8], data: &'a [u8], count: usize) -> Result<Self, ReadFault<'a>> {
         let offset_count = count
             .checked_add(1)
-            .ok_or_else(|| NodeError::BinaryDe("entry offset count overflows".to_string()))?;
+            .ok_or(ReadFault::Static("entry offset count overflows"))?;
         let expected_len = offset_count
             .checked_mul(ENTRY_SIZE)
-            .ok_or_else(|| NodeError::BinaryDe("entry table size overflows".to_string()))?;
+            .ok_or(ReadFault::Static("entry table size overflows"))?;
         if table.len() != expected_len {
-            return Err(NodeError::BinaryDe(format!(
-                "entry table has {} bytes, expected {expected_len}",
-                table.len()
-            )));
+            return Err(ReadFault::EntryTableLengthMismatch {
+                actual: table.len(),
+                expected: expected_len,
+            });
         }
 
         let mut offsets = Vec::with_capacity(offset_count);
         for bytes in table.chunks_exact(ENTRY_SIZE) {
             let offset = u32::from_le_bytes(bytes.try_into().unwrap());
-            offsets.push(usize::try_from(offset).map_err(|_| {
-                NodeError::BinaryDe(format!(
-                    "entry data offset {offset} is not addressable on this platform"
-                ))
-            })?);
+            offsets.push(
+                usize::try_from(offset)
+                    .map_err(|_| ReadFault::EntryDataOffsetNotAddressable { offset })?,
+            );
         }
 
         if offsets.first() != Some(&0) {
-            return Err(NodeError::BinaryDe(
-                "entry offsets must start at zero".to_string(),
-            ));
+            return Err(ReadFault::Static("entry offsets must start at zero"));
         }
         if offsets.last() != Some(&data.len()) {
-            return Err(NodeError::BinaryDe(format!(
-                "final entry offset is {}, expected data section length {}",
-                offsets.last().copied().unwrap_or(0),
-                data.len()
-            )));
+            return Err(ReadFault::FinalEntryOffsetMismatch {
+                actual: offsets.last().copied().unwrap_or(0),
+                expected: data.len(),
+            });
         }
         for (index, pair) in offsets.windows(2).enumerate() {
             if pair[0] >= pair[1] {
-                return Err(NodeError::BinaryDe(format!(
-                    "entry offsets {index} and {} are not strictly increasing",
-                    index + 1
-                )));
+                return Err(ReadFault::EntryOffsetsNotIncreasing {
+                    first: index,
+                    second: index + 1,
+                });
             }
         }
         for (index, pair) in offsets.windows(2).enumerate() {
             if data[pair[1] - 1] != 0 {
-                return Err(NodeError::BinaryDe(format!(
-                    "entry {index} has a nonzero terminator"
-                )));
+                return Err(ReadFault::EntryNonzeroTerminator { index });
             }
         }
 
@@ -68,35 +62,33 @@ impl<'a> Entries<'a> {
         self.used.len()
     }
 
-    fn resolve(&self, index: u32) -> Result<&'a [u8], String> {
-        let index = usize::try_from(index)
-            .map_err(|_| format!("entry index {index} is not addressable on this platform"))?;
-        if index >= self.len() {
-            return Err(format!(
-                "entry index {index} exceeds entry_count {}",
-                self.len()
-            ));
-        }
-        self.used[index].set(true);
-        let start = self.offsets[index];
-        let end = self.offsets[index + 1] - 1;
+    fn resolve(&self, index: u32) -> Result<&'a [u8], acacia_binary::BinaryError> {
+        let count = self.len();
+        let Some(addressable) = usize::try_from(index)
+            .ok()
+            .filter(|addressable| *addressable < count)
+        else {
+            return Err(acacia_binary::BinaryError::Deserialize(format!(
+                "entry index {index} exceeds entry_count {count}"
+            )));
+        };
+        self.used[addressable].set(true);
+        let start = self.offsets[addressable];
+        let end = self.offsets[addressable + 1] - 1;
         Ok(&self.data[start..end])
     }
 
-    fn resolve_string(&self, index: u32) -> Result<String, String> {
-        let bytes = self.resolve(index)?;
-        core::str::from_utf8(bytes)
-            .map(ToString::to_string)
-            .map_err(|error| format!("entry index {index} is not UTF-8: {error}"))
-    }
-
-    fn finish(&self) -> Result<(), NodeError> {
+    fn finish(&self) -> Result<(), ReadFault<'a>> {
         if let Some(index) = self.used.iter().position(|used| !used.get()) {
-            return Err(NodeError::BinaryDe(format!(
-                "entry table contains unreferenced entry {index}"
-            )));
+            return Err(ReadFault::UnreferencedEntry { index });
         }
         Ok(())
+    }
+}
+
+impl acacia_binary::binary_value::EntryResolver for Entries<'_> {
+    fn resolve(&self, index: u32) -> Result<&[u8], acacia_binary::BinaryError> {
+        Entries::resolve(self, index)
     }
 }
 

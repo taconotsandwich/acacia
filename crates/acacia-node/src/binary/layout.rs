@@ -104,5 +104,5 @@ const _: [(); 8] = [(); COMPONENT_BLOB_SIZE];
 const ENTRY_SIZE: usize = core::mem::size_of::<u32>();
 const _: [(); 4] = [(); ENTRY_SIZE];
 const ABSENT_ENTRY: u32 = u32::MAX;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 const VALUE_REFERENCE_BIT: u32 = 1 << 31;
-const VALUE_REFERENCE_MASK: u32 = VALUE_REFERENCE_BIT - 1;

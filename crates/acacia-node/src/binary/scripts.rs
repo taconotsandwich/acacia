@@ -12,9 +12,20 @@ fn write_scripts_blob(
 }
 
 /// Decode the sole packed scripts representation back into a `scripts` table.
-fn read_scripts_blob(bytes: &[u8], entries: &Entries<'_>) -> Result<acacia_binary::Table, String> {
-    match decode_packed_value(bytes, entries)? {
+fn read_scripts_blob<'a>(
+    bytes: &[u8],
+    entries: &Entries<'a>,
+    context: ReadContext<'a>,
+) -> Result<acacia_binary::Table, ReadFault<'a>> {
+    let value = decode_packed_value(bytes, entries).map_err(|error| ReadFault::Context {
+        context,
+        issue: ReadContextIssue::Binary(error),
+    })?;
+    match value {
         acacia_binary::Value::Table(table) => Ok(table),
-        _ => Err("scripts payload is not a table".to_string()),
+        _ => Err(ReadFault::Context {
+            context,
+            issue: ReadContextIssue::Static("payload is not a table"),
+        }),
     }
 }
