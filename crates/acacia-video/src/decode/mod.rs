@@ -162,6 +162,27 @@ impl From<PlaneError> for VideoError {
     }
 }
 
+/// Open the terminal backend directly, without asking the registry.
+///
+/// Loading a clip is what *discovers* its codec and container, so it has
+/// nothing to build a [`registry::DecodeRequest`] from yet. Going to the
+/// terminal backend is the right answer rather than a shortcut: it is the one
+/// backend guaranteed to be present, and every other backend decodes the same
+/// bitstream, so what it reports about a clip does not vary by device.
+pub(crate) fn open_canonical(
+    source: Arc<dyn crate::source::VideoSource>,
+    decode_audio: bool,
+) -> Result<Box<dyn VideoDecoder>, VideoError> {
+    registry::DecodeBackend::open(
+        &av1::Av1Backend,
+        source,
+        registry::DecodeOptions {
+            decode_audio,
+            ..registry::DecodeOptions::default()
+        },
+    )
+}
+
 /// The registry this build uses, assembled once per process.
 ///
 /// Which backends exist is fixed at compile time; which of them may be chosen
@@ -178,15 +199,11 @@ pub fn default_registry() -> Result<&'static registry::BackendRegistry, VideoErr
 }
 
 fn build_default_registry() -> Result<registry::BackendRegistry, String> {
-    let backends: Vec<Arc<dyn registry::DecodeBackend>> = vec![
-        Arc::new(av1::Av1Backend) as Arc<dyn registry::DecodeBackend>,
-        Arc::new(ffmpeg::FfmpegBackend) as Arc<dyn registry::DecodeBackend>,
-    ];
+    let backends: Vec<Arc<dyn registry::DecodeBackend>> =
+        vec![Arc::new(av1::Av1Backend) as Arc<dyn registry::DecodeBackend>];
     // The software AV1 decoder is on by default. The policy's off-by-default
     // rule exists for hardware backends whose conformance suite has not run on
-    // that class of device; this one has no device to be unproven on. FFmpeg
-    // stays terminal until the AV1 path decodes audio too, since a clip with a
-    // soundtrack still has to reach a backend that can produce it.
+    // that class of device; this one has no device to be unproven on.
     let mut policy = registry::BackendPolicy::default().enable(registry::BackendId::Av1Software);
     if let Some(forced) = registry::forced_backend_from_env().map_err(|error| error.to_string())? {
         policy = policy.force(forced);

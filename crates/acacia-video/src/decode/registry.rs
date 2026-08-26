@@ -43,8 +43,6 @@ pub enum BackendId {
     VideoToolbox,
     /// The browser's own `VideoDecoder`.
     WebCodecs,
-    /// FFmpeg. Editor and importer only -- probe, validate, poster, transcode.
-    Ffmpeg,
 }
 
 impl BackendId {
@@ -55,7 +53,6 @@ impl BackendId {
             Self::Vulkan => "vulkan",
             Self::VideoToolbox => "videotoolbox",
             Self::WebCodecs => "webcodecs",
-            Self::Ffmpeg => "ffmpeg",
         }
     }
 
@@ -66,7 +63,6 @@ impl BackendId {
         Self::Vulkan,
         Self::VideoToolbox,
         Self::WebCodecs,
-        Self::Ffmpeg,
     ];
 }
 

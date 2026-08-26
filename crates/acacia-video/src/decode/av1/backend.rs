@@ -1,10 +1,10 @@
 //! Registering the software AV1 decoder with the backend registry.
 //!
-//! This backend is the one that has to say yes wherever the codec is right,
-//! because nothing else is guaranteed to exist on a given machine. Its probe
-//! therefore turns only on the media, never on the device: the answers it can
-//! give are "that is not AV1", "that is not a container I demux", and "that
-//! is not a soundtrack I decode".
+//! This backend is the terminal fallback: it is always compiled in, it runs on
+//! every device, and every other backend degrades to it. Its probe therefore
+//! turns only on the media, never on the device -- the answers it can give are
+//! "that is not AV1", "that is not a container I demux", and "that is not a
+//! soundtrack I decode", each of which would be true on any machine.
 
 use std::sync::Arc;
 
@@ -48,6 +48,15 @@ impl DecodeBackend for Av1Backend {
     ) -> Result<Box<dyn VideoDecoder>, VideoError> {
         Av1Decoder::open(source, options.decode_audio)
             .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+    }
+
+    /// The one backend that is always compiled in and always allowed.
+    ///
+    /// It answers about the media rather than the device, so wherever it
+    /// declines, no other backend on that machine would have succeeded either:
+    /// the hardware backends decode the same bitstream, faster.
+    fn is_terminal(&self) -> bool {
+        true
     }
 }
 

@@ -1,16 +1,20 @@
-//! Sole video decode backend, built on `ffmpeg-next`.
+//! The editor and importer's decoder, built on `ffmpeg-next`.
 //!
-//! FFmpeg demuxes every supported container, decodes audio once per clip, and
-//! streams video per presented surface. Frames are converted to planar
-//! YUV 4:2:0 by libswscale -- the layout every AV1 decoder produces, and the
-//! one the presentation path samples; audio is converted to interleaved f32 by
-//! libswresample.
+//! No longer a playback backend: the runtime plays the canonical profile
+//! through [`super::av1`] and never reaches this module. What is left is the
+//! work that runs against whatever a person dropped into a project -- probe,
+//! validate, and the editor's poster frame -- where the question being asked
+//! is precisely "what is this, and can it be imported?". That is why it still
+//! demuxes every container it can and decodes every codec its build carries.
+//!
+//! Frames are converted to planar YUV 4:2:0 by libswscale -- the layout every
+//! AV1 decoder produces, and the one the presentation path samples; audio is
+//! converted to interleaved f32 by libswresample.
 //!
 //! FFmpeg's safe Rust API opens paths and nothing else, so a [`VideoSource`]
 //! that is not already a file is spooled to a temporary one that lives as long
 //! as the [`FfmpegSource`] handle. A source that *is* a file is opened where it
-//! lies. Both cases end when the engine's own demuxer reads the byte range
-//! directly and this backend becomes editor-only.
+//! lies. Both cases leave the engine entirely with the crate split.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -27,9 +31,6 @@ use crate::source::{MemorySource, VideoSource};
 use audio::{decode_all_audio, probe_audio_metadata};
 
 mod audio;
-mod backend;
-
-pub use backend::FfmpegBackend;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
 const DEFAULT_FRAME_RATE: f32 = 30.0;

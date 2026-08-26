@@ -48,7 +48,7 @@ fn stream_with_worker(
         // A hand-built stream bypasses the registry, so it names the backend
         // the fixture would have reached.
         selection: Selection {
-            chosen: BackendId::Ffmpeg,
+            chosen: BackendId::Av1Software,
             declined: Vec::new(),
         },
     }

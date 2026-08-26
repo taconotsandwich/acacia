@@ -1,8 +1,12 @@
 //! Compressed video asset and runtime loader.
 //!
-//! Every clip is probed and decoded through FFmpeg. Video packets remain
-//! compressed until a presented surface asks for frames; audio is decoded once
-//! at clip load because the mixer consumes a shared PCM buffer.
+//! The runtime path -- load, play, poster -- goes through the engine's own
+//! decoder and reads the container as a byte range, so a clip needs no path
+//! and no copy. FFmpeg stays on the paths that exist to inspect arbitrary
+//! author media rather than to play it: probe, validate, and the editor's
+//! poster frame. Video packets remain compressed until a presented surface
+//! asks for frames; audio is decoded once at clip load because the mixer
+//! consumes a shared PCM buffer.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -14,7 +18,7 @@ use acacia_loader::AssetError;
 use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
 use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
 use crate::decode::{
-    default_registry, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame,
+    default_registry, open_canonical, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{FileSource, MemorySource, VideoSource};
@@ -49,11 +53,6 @@ pub struct VideoClip {
     /// The compressed bytes, however they are stored. Shared by every
     /// decoder opened over this clip.
     source: Arc<dyn VideoSource>,
-    /// The path FFmpeg opens, derived from `source` once at load rather than
-    /// once per surface. Transitional, and it leaves with the FFmpeg backend:
-    /// a demuxer that reads the byte range needs neither the path nor the copy
-    /// behind it.
-    decode_source: Arc<FfmpegSource>,
     /// Exact frame count when the container provides one.
     pub frame_count: Option<usize>,
     pub width: u32,
@@ -92,20 +91,22 @@ impl std::fmt::Debug for VideoClip {
 }
 
 impl VideoClip {
-    /// Probe compressed container bytes through FFmpeg.
+    /// Load compressed container bytes through the engine's own decoder.
+    ///
+    /// Nothing here touches the filesystem: the container is read as a byte
+    /// range, which is what lets a clip decode straight out of a packed asset
+    /// archive where it has no path of its own.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AssetError> {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
 
         let source: Arc<dyn VideoSource> = MemorySource::new(bytes);
-        let decode_source = FfmpegSource::new(source.clone()).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(decode_source.clone(), cfg!(feature = "audio"))
-            .map_err(asset_error)?;
-        let metadata = metadata_from_decoder(&decoder);
+        let decoder =
+            open_canonical(Arc::clone(&source), cfg!(feature = "audio")).map_err(asset_error)?;
+        let metadata = metadata_from_decoder(decoder.as_ref());
         Ok(Self {
             source,
-            decode_source,
             frame_count: metadata.frame_count,
             width: metadata.width,
             height: metadata.height,
@@ -199,7 +200,7 @@ impl VideoClip {
         );
         Ok(default_registry()?.open(
             &request,
-            self.decode_source.clone(),
+            Arc::clone(&self.source),
             DecodeOptions::default(),
         )?)
     }
@@ -226,12 +227,12 @@ fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, 
         .ok_or_else(|| asset_error(crate::decode::VideoError::Empty))
 }
 
-/// Open FFmpeg directly, for the paths that run before there is any metadata
-/// to build a [`DecodeRequest`] from.
+/// Open FFmpeg directly, for the paths that inspect arbitrary author media.
 ///
-/// Load, validate, and poster all exist to *discover* what a clip is, so they
-/// cannot ask the registry which backend decodes it. They are also the editor
-/// and importer paths, which keep FFmpeg when the engine stops carrying it.
+/// Probe, validate, and the editor's poster frame all run against whatever a
+/// person dropped into a project, which is not yet the canonical profile --
+/// deciding whether it can be imported at all is the point of running them.
+/// The runtime paths use [`open_canonical`] instead.
 fn open_decoder(
     source: Arc<dyn VideoSource>,
     decode_audio: bool,

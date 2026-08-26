@@ -75,34 +75,24 @@ fn a_clip_exposes_its_bytes_without_naming_a_backend() {
 }
 
 #[test]
-fn every_surface_over_one_clip_shares_a_single_spooled_file() {
-    // FFmpeg opens paths, so a memory-backed clip has to spool one. Doing it
-    // per surface would rewrite the whole container for each `<video>` on the
-    // page; the clip derives it once.
-    //
-    // Going through the registry is where this is easy to lose: it hands the
-    // backend a plain `VideoSource`, and a backend that spooled whatever it
-    // was given would copy the container again per surface. Asserting on the
-    // path rather than on the `Arc` is what catches that -- the clip's field
-    // never changes either way.
+fn no_surface_over_a_memory_clip_ever_touches_the_filesystem() {
+    // The reason the source trait is range-readable rather than path-shaped: a
+    // clip in a packed asset archive is a byte range with no path of its own,
+    // and the previous backend had to copy that range to a temporary file
+    // before it could open anything. Nothing on the runtime path does now, so
+    // the property to hold is the absence of a path rather than the sharing of
+    // one spooled file.
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let spooled_path = clip
-        .decode_source
-        .path()
-        .expect("a memory-backed clip spools a file")
-        .to_path_buf();
-    let _decoders: Vec<_> = (0..4).map(|_| clip.open_decoder().expect("open")).collect();
-
-    let reopened = crate::decode::ffmpeg::FfmpegSource::new(clip.decode_source.clone())
-        .expect("reopening the clip's source");
-    assert_eq!(
-        reopened.path(),
-        Some(spooled_path.as_path()),
-        "opening decoders must not re-spool the container"
-    );
     assert!(
-        spooled_path.exists(),
-        "the one spooled file outlives every decoder opened over it"
+        clip.source().path().is_none(),
+        "a memory-backed clip has no path and must not acquire one"
+    );
+
+    let decoders: Vec<_> = (0..4).map(|_| clip.open_decoder().expect("open")).collect();
+    assert_eq!(decoders.len(), 4);
+    assert!(
+        clip.source().path().is_none(),
+        "opening decoders must not spool the container"
     );
 }
 
@@ -124,25 +114,29 @@ fn a_clip_reports_which_backend_decodes_it() {
 #[test]
 fn a_clip_with_the_canonical_soundtrack_stays_on_the_software_backend() {
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let (_, selection) = open_with_audio(&clip, VideoAudioCodec::Opus);
+    let (_, selection) =
+        open_with_audio(&clip, VideoAudioCodec::Opus).expect("the canonical profile is served");
     assert_eq!(selection.chosen, BackendId::Av1Software);
 }
 
-/// The decline has to be visible rather than being expressed by the request
-/// simply landing further down the list, because "why is this machine on
-/// FFmpeg?" is answerable only from the reasons the backends ahead of it gave.
+/// Outside the canonical profile there is nothing left to fall to, and the
+/// refusal has to say what was refused: "no backend accepted it" alone leaves
+/// the importer with nothing to tell a person.
 #[test]
-fn a_clip_with_a_foreign_soundtrack_falls_past_the_software_backend() {
-    use crate::decode::registry::{DeclineReason, Unsupported};
+fn a_clip_with_a_foreign_soundtrack_is_refused_by_name() {
+    use crate::decode::registry::{DeclineReason, SelectionError, Unsupported};
 
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
     // The container's own audio is Opus; what the request names is what the
-    // backends answer about, and this asks for one the Rust path cannot decode.
-    let (_, selection) = open_with_audio(&clip, VideoAudioCodec::Aac);
+    // backends answer about, and this asks for one no backend can decode.
+    let error = open_with_audio(&clip, VideoAudioCodec::Aac)
+        .err()
+        .expect("nothing in the engine decodes AAC");
 
-    assert_eq!(selection.chosen, BackendId::Ffmpeg);
-    let declined = selection
-        .declined
+    let SelectionError::NoBackend(declined) = error else {
+        panic!("expected every backend to decline, got {error}");
+    };
+    let declined = declined
         .iter()
         .find(|declined| declined.backend == BackendId::Av1Software)
         .expect("the software backend states why it passed");
@@ -160,10 +154,13 @@ fn a_clip_with_a_foreign_soundtrack_falls_past_the_software_backend() {
 fn open_with_audio(
     clip: &VideoClip,
     audio: VideoAudioCodec,
-) -> (
-    Box<dyn crate::decode::VideoDecoder>,
-    crate::decode::registry::Selection,
-) {
+) -> Result<
+    (
+        Box<dyn crate::decode::VideoDecoder>,
+        crate::decode::registry::Selection,
+    ),
+    crate::decode::registry::SelectionError,
+> {
     use crate::decode::registry::{DecodeOptions, DecodeRequest};
 
     let request = DecodeRequest::new(
@@ -177,11 +174,10 @@ fn open_with_audio(
         .expect("the default registry builds")
         .open(
             &request,
-            clip.decode_source.clone(),
+            Arc::clone(clip.source()),
             DecodeOptions {
                 decode_audio: true,
                 ..DecodeOptions::default()
             },
         )
-        .expect("a backend accepts the fixture")
 }
