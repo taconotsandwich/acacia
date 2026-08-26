@@ -15,6 +15,7 @@ mod actions;
 mod bench;
 mod complexity;
 mod coverage;
+mod copyleft;
 mod deny;
 mod engine_packages;
 mod formal;
@@ -91,6 +92,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "coverage" => coverage::coverage(args),
         "packages" => tasks::packages(args),
+        "copyleft" => copyleft::copyleft(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,
