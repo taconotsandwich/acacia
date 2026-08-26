@@ -193,7 +193,10 @@ fn expression_is_copyleft(expression: &str) -> bool {
 
 fn term_is_copyleft(term: &str) -> bool {
     let term = term.trim();
-    if let Some(inner) = term.strip_prefix('(').and_then(|term| term.strip_suffix(')')) {
+    if let Some(inner) = term
+        .strip_prefix('(')
+        .and_then(|term| term.strip_suffix(')'))
+    {
         return expression_is_copyleft(inner);
     }
     // `WITH` names an exception, which relaxes a copyleft licence rather than
@@ -237,10 +240,7 @@ fn crate_name(by_id: &BTreeMap<PackageId, &cargo_metadata::Package>, id: &Packag
 }
 
 fn report(violations: &[Violation]) -> Result<(), String> {
-    let known = KNOWN_VIOLATIONS
-        .iter()
-        .copied()
-        .collect::<BTreeMap<_, _>>();
+    let known = KNOWN_VIOLATIONS.iter().copied().collect::<BTreeMap<_, _>>();
     let found = violations
         .iter()
         .map(|violation| violation.package.as_str())

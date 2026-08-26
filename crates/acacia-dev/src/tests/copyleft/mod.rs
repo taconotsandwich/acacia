@@ -26,7 +26,10 @@ fn an_unrecorded_copyleft_dependency_fails_and_names_its_path() {
     found.push(violation("libsomething-sys", "licensed LGPL-3.0-only"));
     let error = report(&found).expect_err("an unrecorded violation must fail");
     assert!(error.contains("libsomething-sys"), "{error}");
-    assert!(error.contains("acacia-runtime -> libsomething-sys"), "{error}");
+    assert!(
+        error.contains("acacia-runtime -> libsomething-sys"),
+        "{error}"
+    );
 }
 
 #[test]
