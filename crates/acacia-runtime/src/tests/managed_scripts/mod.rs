@@ -3,6 +3,36 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use super::run_registered_script_dispatch_scope;
 
+/// A staged scripts tree can contain a directory symlink that points back at
+/// one of its own ancestors. Deciding directory-ness with `Path::is_dir`
+/// follows that link and walks the cycle again, so collection never reaches a
+/// fixed point: it recurses until the kernel refuses the ever-growing path and
+/// yields a tree full of paths that do not name distinct files. Collection must
+/// read the entry's own type instead, report the link as a plain entry, and
+/// terminate with exactly the three staged entries.
+#[cfg(unix)]
+#[test]
+fn collect_files_does_not_descend_a_symlink_to_its_own_ancestor() {
+    let root = tempfile::tempdir().expect("temp project dir");
+    let scripts_dir = root.path().join("scripts");
+    let nested = scripts_dir.join("nested");
+    std::fs::create_dir_all(&nested).expect("create staged scripts tree");
+    std::fs::write(scripts_dir.join("game.dll"), b"managed").expect("stage managed assembly");
+    std::fs::write(nested.join("game.pdb"), b"symbols").expect("stage managed symbols");
+    std::os::unix::fs::symlink("..", nested.join("cycle")).expect("stage ancestor symlink");
+
+    let files = super::collect_files(&scripts_dir).expect("collection must terminate");
+
+    assert_eq!(
+        files,
+        vec![
+            scripts_dir.join("game.dll"),
+            nested.join("cycle"),
+            nested.join("game.pdb"),
+        ]
+    );
+}
+
 fn reject_scope(
     _world: &mut acacia_ecs::World,
     _callback: &mut dyn FnMut(&mut acacia_ecs::World),

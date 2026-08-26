@@ -228,7 +228,6 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-fs = { path = "../acacia-fs" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
@@ -236,6 +235,7 @@ acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-fs = { path = "../acacia-fs" }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }

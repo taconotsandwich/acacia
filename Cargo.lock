@@ -1898,6 +1898,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-fs",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
