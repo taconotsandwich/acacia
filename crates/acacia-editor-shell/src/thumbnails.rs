@@ -264,13 +264,11 @@ fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = project_asset_source_path(project_path, source);
     let frame = acacia_video::VideoClip::poster_frame_from_path(&full).ok()?;
-    if frame.width == 0
-        || frame.height == 0
-        || frame.rgba.len() != (frame.width as usize) * (frame.height as usize) * 4
-    {
+    if frame.width == 0 || frame.height == 0 {
         return None;
     }
-    let poster = image::RgbaImage::from_raw(frame.width, frame.height, frame.rgba.clone())?;
+    let rgba = frame.to_rgba8().ok()?;
+    let poster = image::RgbaImage::from_raw(frame.width, frame.height, rgba)?;
     let thumb = image::DynamicImage::ImageRgba8(poster)
         .thumbnail(THUMB_SIZE, THUMB_SIZE)
         .to_rgba8();

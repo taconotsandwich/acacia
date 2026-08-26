@@ -50,13 +50,20 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         if sink.uploaded_revision(id) == Some(revision) {
             continue;
         }
+        let rgba = match frame.to_rgba8() {
+            Ok(rgba) => rgba,
+            Err(error) => {
+                tracing::warn!(%error, "failed to convert video frame for upload");
+                continue;
+            }
+        };
         if let Err(error) = sink.submit(
             id,
             UiDynamicFrame {
                 width: frame.width,
                 height: frame.height,
                 revision,
-                pixels: &frame.rgba,
+                pixels: &rgba,
             },
         ) {
             tracing::warn!(%error, "failed to upload a video frame");

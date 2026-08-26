@@ -1,9 +1,9 @@
 //! Video playback for the Acacia engine.
 //!
-//! FFmpeg demuxes and decodes compressed clips on demand. Decoded RGBA frames
-//! are presented through the dynamic image source each `<video>` element owns;
-//! decoded PCM is routed to the audio mixer when the `audio` feature is
-//! enabled.
+//! FFmpeg demuxes and decodes compressed clips on demand. Decoded frames leave
+//! the decoder as planar YUV 4:2:0 and are presented through the dynamic image
+//! source each `<video>` element owns; decoded PCM is routed to the audio mixer
+//! when the `audio` feature is enabled.
 //!
 //! # Capabilities
 //! * **One backend:** FFmpeg handles container probing, metadata, video, audio,
@@ -43,7 +43,10 @@ pub use authoring::{
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
-pub use decode::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
+pub use decode::{
+    ColorMatrix, ColorRange, FramePayload, PlaneError, VideoAudioMetadata, VideoAudioTrack,
+    VideoError, VideoFrame, Yuv420Planes,
+};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 pub use plugin::VideoPlugin;

@@ -9,11 +9,20 @@ fn clip() -> Arc<VideoClip> {
     Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"))
 }
 
+/// One black pixel: a 1x1 frame still carries a full 2x2 chroma block.
 fn frame(pts: f64) -> VideoFrame {
     VideoFrame {
-        rgba: vec![0, 0, 0, 255],
+        payload: crate::decode::FramePayload::Yuv420Planar(crate::decode::Yuv420Planes {
+            y: vec![16],
+            u: vec![128],
+            v: vec![128],
+            y_stride: 1,
+            uv_stride: 1,
+        }),
         width: 1,
         height: 1,
+        matrix: crate::decode::ColorMatrix::Bt709,
+        range: crate::decode::ColorRange::Limited,
         pts,
         duration: 0.04,
     }

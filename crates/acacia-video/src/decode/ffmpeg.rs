@@ -1,8 +1,10 @@
 //! Sole video decode backend, built on `ffmpeg-next`.
 //!
 //! FFmpeg demuxes every supported container, decodes audio once per clip, and
-//! streams video per presented surface. Frames are converted to packed RGBA8 by
-//! libswscale; audio is converted to interleaved f32 by libswresample.
+//! streams video per presented surface. Frames are converted to planar
+//! YUV 4:2:0 by libswscale -- the layout every AV1 decoder produces, and the
+//! one the presentation path samples; audio is converted to interleaved f32 by
+//! libswresample.
 //!
 //! Asset loaders provide bytes, while FFmpeg's safe Rust API opens paths. One
 //! shared temporary file therefore backs each loaded clip. Every surface opens
@@ -14,13 +16,21 @@ use std::sync::{Arc, OnceLock};
 
 use ffmpeg_next as ff;
 
-use super::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
+use super::{
+    ColorMatrix, ColorRange, FramePayload, VideoAudioMetadata, VideoAudioTrack, VideoError,
+    VideoFrame, Yuv420Planes,
+};
 use audio::{decode_all_audio, probe_audio_metadata};
 
 mod audio;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
 const DEFAULT_FRAME_RATE: f32 = 30.0;
+
+/// The one pixel format leaving this decoder. Three `R8Unorm`-shaped planes
+/// with 2x2 chroma subsampling -- `wgpu::ExternalTextureFormat::Yu12`'s layout,
+/// and what an AV1 decoder hands back natively.
+const PLANAR_FORMAT: ff::format::Pixel = ff::format::Pixel::YUV420P;
 
 static FFMPEG_INIT: OnceLock<Result<(), String>> = OnceLock::new();
 
@@ -189,7 +199,7 @@ impl FfmpegDecoder {
             )
         };
 
-        // Video decoder + RGBA scaler (both own their state).
+        // Video decoder + planar scaler (both own their state).
         let video_decoder = ff::codec::context::Context::from_parameters(vparams)
             .map_err(|e| VideoError::Decode(format!("video codec context: {e}")))?
             .decoder()
@@ -207,12 +217,12 @@ impl FfmpegDecoder {
             source_format,
             width,
             height,
-            ff::format::Pixel::RGBA,
+            PLANAR_FORMAT,
             width,
             height,
             ff::software::scaling::flag::Flags::BILINEAR,
         )
-        .map_err(|e| VideoError::Decode(format!("rgba scaler: {e}")))?;
+        .map_err(|e| VideoError::Decode(format!("planar scaler: {e}")))?;
 
         let stream_secs = if stream_duration > 0 && tb_den != 0 {
             stream_duration as f64 * tb_num as f64 / tb_den as f64
@@ -284,8 +294,8 @@ impl FfmpegDecoder {
         &self.container
     }
 
-    /// Drain every currently-decodable video frame, scaling each to packed RGBA
-    /// and pushing it onto the staging queue.
+    /// Drain every currently-decodable video frame, scaling each to planar
+    /// YUV 4:2:0 and pushing it onto the staging queue.
     fn drain_into_staging(&mut self) -> Result<(), VideoError> {
         let mut decoded = ff::frame::Video::empty();
         loop {
@@ -308,43 +318,35 @@ impl FfmpegDecoder {
                 _ => self.produced as f64 / self.frame_rate as f64,
             };
 
-            let mut rgba_frame = ff::frame::Video::empty();
+            let mut planar = ff::frame::Video::empty();
             self.scaler
                 .0
-                .run(&decoded, &mut rgba_frame)
-                .map_err(|e| VideoError::Decode(format!("rgba scale: {e}")))?;
+                .run(&decoded, &mut planar)
+                .map_err(|e| VideoError::Decode(format!("planar scale: {e}")))?;
 
-            // libswscale rows carry padding: `stride(0)` may exceed `width * 4`.
-            // Copy the meaningful `width * 4` bytes of each row to pack tightly.
-            let stride = rgba_frame.stride(0);
-            let src = rgba_frame.data(0);
-            let row_bytes = usize::try_from(self.width)
-                .ok()
-                .and_then(|width| width.checked_mul(4))
-                .ok_or_else(|| VideoError::Decode("video frame row is too large".into()))?;
-            let rgba_len = row_bytes
-                .checked_mul(self.height as usize)
-                .ok_or_else(|| VideoError::Decode("video frame is too large".into()))?;
-            let mut rgba = Vec::new();
-            rgba.try_reserve_exact(rgba_len)
-                .map_err(|_| VideoError::Decode("video frame allocation is too large".into()))?;
-            for row in 0..self.height as usize {
-                let start = row
-                    .checked_mul(stride)
-                    .ok_or_else(|| VideoError::Decode("video frame stride overflow".into()))?;
-                let end = start
-                    .checked_add(row_bytes)
-                    .ok_or_else(|| VideoError::Decode("video frame row overflow".into()))?;
-                let row = src.get(start..end).ok_or_else(|| {
-                    VideoError::Decode("scaled video frame has truncated row data".into())
-                })?;
-                rgba.extend_from_slice(row);
+            // Every YUV420P buffer libswscale allocates gives both chroma
+            // planes one linesize. Check rather than assume: the alternative is
+            // reading the Cr plane at the Cb plane's stride.
+            let uv_stride = planar.stride(1);
+            if planar.stride(2) != uv_stride {
+                return Err(VideoError::Decode(
+                    "scaled video frame has mismatched chroma strides".into(),
+                ));
             }
+            let payload = FramePayload::Yuv420Planar(Yuv420Planes {
+                y: copy_plane(&planar, 0)?,
+                u: copy_plane(&planar, 1)?,
+                v: copy_plane(&planar, 2)?,
+                y_stride: planar.stride(0),
+                uv_stride,
+            });
 
             let frame = VideoFrame {
-                rgba,
+                payload,
                 width: self.width,
                 height: self.height,
+                matrix: frame_matrix(&decoded, self.width, self.height),
+                range: frame_range(&decoded),
                 pts,
                 duration: 0.0,
             };
@@ -414,12 +416,12 @@ impl FfmpegDecoder {
                 format,
                 width,
                 height,
-                ff::format::Pixel::RGBA,
+                PLANAR_FORMAT,
                 width,
                 height,
                 ff::software::scaling::flag::Flags::BILINEAR,
             )
-            .map_err(|e| VideoError::Decode(format!("rgba scaler reconfigure: {e}")))?,
+            .map_err(|e| VideoError::Decode(format!("planar scaler reconfigure: {e}")))?,
         );
         self.source_format = format;
         self.width = width;
@@ -503,6 +505,39 @@ fn positive_frame_duration(duration: f64, frame_rate: f32) -> f64 {
         duration
     } else {
         1.0 / f64::from(frame_rate.max(f32::EPSILON))
+    }
+}
+
+/// libswscale allocates each plane with its own aligned stride, so copy the
+/// plane verbatim and carry the stride rather than repacking every row.
+fn copy_plane(frame: &ff::frame::Video, index: usize) -> Result<Vec<u8>, VideoError> {
+    let source = frame.data(index);
+    let mut plane = Vec::new();
+    plane
+        .try_reserve_exact(source.len())
+        .map_err(|_| VideoError::Decode("video frame allocation is too large".into()))?;
+    plane.extend_from_slice(source);
+    Ok(plane)
+}
+
+/// An unspecified matrix is the common case in the wild. FFmpeg's own default
+/// for that is the resolution split at SD: BT.601 below it, BT.709 at and above.
+fn frame_matrix(frame: &ff::frame::Video, width: u32, height: u32) -> ColorMatrix {
+    use ff::util::color::Space;
+
+    match frame.color_space() {
+        Space::BT470BG | Space::SMPTE170M | Space::SMPTE240M => ColorMatrix::Bt601,
+        Space::Unspecified if width < 1280 && height <= 576 => ColorMatrix::Bt601,
+        _ => ColorMatrix::Bt709,
+    }
+}
+
+/// Unspecified means limited: full-range video is the exception and signals
+/// itself.
+fn frame_range(frame: &ff::frame::Video) -> ColorRange {
+    match frame.color_range() {
+        ff::util::color::Range::JPEG => ColorRange::Full,
+        _ => ColorRange::Limited,
     }
 }
 
