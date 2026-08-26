@@ -6,7 +6,7 @@ use crate::formal::{is_test_bearing, projection_fingerprint_for_step};
 
 use super::super::{
     cache::{
-        environment_file_identity, inherited_environment_identity,
+        changed_source_paths, environment_file_identity, inherited_environment_identity,
         qualification_implementation_identity, whole_tree_source_identity, FingerprintMemo,
         StepCache, ToolIdentityMemo,
     },
@@ -19,11 +19,37 @@ pub(super) const SOURCES_MOVED: &str =
 
 const SOURCES_UNCHECKABLE: &str = "could not recheck Git-visible workspace source stability: ";
 
+/// Enough paths to identify the writer without turning one failed step into a
+/// wall of text; every step in the run repeats this message.
+const SOURCES_MOVED_PATH_LIMIT: usize = 10;
+
 pub(super) fn source_stability_error(root: &Path, expected: &str) -> Option<String> {
     match whole_tree_source_identity(root) {
         Ok(actual) if actual == expected => None,
-        Ok(_) => Some(SOURCES_MOVED.to_string()),
+        Ok(_) => Some(sources_moved_message(root)),
         Err(reason) => Some(format!("{SOURCES_UNCHECKABLE}{reason}")),
+    }
+}
+
+/// The guard fires long after the write, so the message has to carry the
+/// evidence: without the paths every step in the run reports the same sentence
+/// and none of them names the file that actually moved.
+fn sources_moved_message(root: &Path) -> String {
+    let changed = changed_source_paths(root);
+    if changed.is_empty() {
+        return SOURCES_MOVED.to_string();
+    }
+    let shown = changed
+        .iter()
+        .take(SOURCES_MOVED_PATH_LIMIT)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    let remainder = changed.len().saturating_sub(SOURCES_MOVED_PATH_LIMIT);
+    if remainder == 0 {
+        format!("{SOURCES_MOVED}; changed: {shown}")
+    } else {
+        format!("{SOURCES_MOVED}; changed: {shown} (and {remainder} more)")
     }
 }
 

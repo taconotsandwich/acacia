@@ -224,6 +224,34 @@ pub(crate) fn whole_tree_source_identity(root: &Path) -> Result<String, String> 
     source_identity(root, &[String::from(".")])
 }
 
+/// Paths Git reports as moved, for the stability guard's error message.
+///
+/// The identity is one hash over every Git-visible file, so a mismatch alone
+/// says nothing about which file moved. Asking Git costs one command and only
+/// on the failure path, and it names the culprit instead of leaving the reader
+/// to run `git status` themselves.
+pub(crate) fn changed_source_paths(root: &Path) -> Vec<String> {
+    let mut command = Command::new("git");
+    command
+        .current_dir(root)
+        .args(["status", "--porcelain", "--untracked-files=all"]);
+    let Ok(output) = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT) else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let Ok(text) = String::from_utf8(output.stdout) else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(|line| line.get(3..))
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> {
     let paths = crate::git_source_files::enumerate(
         root,
