@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 acacia-build = { path = "../acacia-build" }
+acacia-fs = { path = "../acacia-fs" }
 acacia-project = { path = "../acacia-project" }
 thiserror.workspace = true
 

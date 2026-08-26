@@ -333,11 +333,11 @@ fn prepare_platform_build_params_rejects_empty_project() {
 }
 
 #[test]
-fn which_on_path_resolves_shell() {
+fn path_lookup_resolves_shell() {
     // `sh` is on PATH on every unix host the editor builds for; prove the PATH
     // walk in resolve_acacia_binary's fallback actually finds an executable.
-    assert!(which_on_path("sh").is_some());
-    assert!(which_on_path("definitely-not-a-real-binary-xyz").is_none());
+    assert!(acacia_fs::find_executable("sh").is_some());
+    assert!(acacia_fs::find_executable("definitely-not-a-real-binary-xyz").is_none());
 }
 
 #[test]

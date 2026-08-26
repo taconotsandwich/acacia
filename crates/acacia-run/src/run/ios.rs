@@ -9,8 +9,6 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
 
-use super::which;
-
 pub(super) fn run_ios_simulator(
     project_dir: &Path,
     profile: BuildProfile,
@@ -127,13 +125,13 @@ fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf
 }
 
 fn resolve_xcodebuild() -> Result<PathBuf, CliError> {
-    which("xcodebuild").ok_or_else(|| {
+    acacia_fs::find_executable("xcodebuild").ok_or_else(|| {
         CliError::Other("could not find `xcodebuild` on PATH; install Xcode".to_string())
     })
 }
 
 fn resolve_xcrun() -> Result<PathBuf, CliError> {
-    which("xcrun")
+    acacia_fs::find_executable("xcrun")
         .ok_or_else(|| CliError::Other("could not find `xcrun` on PATH; install Xcode".to_string()))
 }
 

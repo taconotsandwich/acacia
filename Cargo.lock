@@ -507,6 +507,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-cli",
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-gpu",
  "acacia-project",
  "acacia-rhi",
@@ -596,6 +597,7 @@ dependencies = [
  "acacia-editor-test-support",
  "acacia-editor-theme",
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-graph",
  "acacia-import",
  "acacia-import-protocol",
@@ -1878,6 +1880,7 @@ name = "acacia-run"
 version = "0.1.0"
 dependencies = [
  "acacia-build",
+ "acacia-fs",
  "acacia-project",
  "tempfile",
  "thiserror 2.0.20",

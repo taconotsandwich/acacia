@@ -9,8 +9,6 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
 
-use super::which;
-
 pub(super) fn run_android(
     project_dir: &Path,
     profile: BuildProfile,
@@ -130,7 +128,7 @@ fn resolve_gradle() -> Result<PathBuf, CliError> {
             return Ok(path);
         }
     }
-    if which("gradle").is_some() {
+    if acacia_fs::find_executable("gradle").is_some() {
         return Ok(PathBuf::from("gradle"));
     }
     Err(CliError::Other(
@@ -164,7 +162,7 @@ fn resolve_adb() -> Result<PathBuf, CliError> {
             return Ok(adb);
         }
     }
-    if which("adb").is_some() {
+    if acacia_fs::find_executable("adb").is_some() {
         return Ok(PathBuf::from("adb"));
     }
     Err(CliError::Other(

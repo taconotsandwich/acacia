@@ -1,4 +1,5 @@
 use std::{
+    ffi::OsString,
     fs::{self, ReadDir},
     io,
     path::{Path, PathBuf},
@@ -208,6 +209,106 @@ pub fn copy_dir_if_exists(src: &Path, dst: &Path) -> io::Result<()> {
         return Ok(());
     }
     copy_dir_recursive(src, dst)
+}
+
+/// Locate the executable `name` on the process `PATH`.
+///
+/// Directories are searched in `PATH` order and the first match wins. An unset
+/// `PATH` resolves nothing rather than falling back to the current directory,
+/// so a caller that wants to distinguish "no `PATH`" from "tool missing" must
+/// read [`std::env::var_os`] itself.
+///
+/// A `name` holding a path separator is not a `PATH` name and is rejected
+/// instead of being joined onto every search directory: a caller that already
+/// has a path should use that path directly.
+#[must_use]
+pub fn find_executable(name: &str) -> Option<PathBuf> {
+    find_executable_on(name, std::env::var_os("PATH"))
+}
+
+/// Locate the executable `name` in `dirs`, in the order given.
+///
+/// Matching follows the same rules as [`find_executable`], over
+/// caller-supplied directories instead of `PATH`.
+#[must_use]
+pub fn find_executable_in<D: AsRef<Path>>(
+    name: &str,
+    dirs: impl IntoIterator<Item = D>,
+) -> Option<PathBuf> {
+    if name.is_empty() || name.chars().any(std::path::is_separator) {
+        return None;
+    }
+
+    let names = executable_candidate_names(name);
+    dirs.into_iter().find_map(|dir| {
+        names.iter().find_map(|candidate| {
+            let path = dir.as_ref().join(candidate);
+            is_executable_file(&path).then_some(path)
+        })
+    })
+}
+
+/// [`find_executable`] with the `PATH` value supplied, so the unset case stays
+/// testable without mutating the process environment.
+fn find_executable_on(name: &str, paths: Option<OsString>) -> Option<PathBuf> {
+    let paths = paths?;
+    find_executable_in(name, std::env::split_paths(&paths))
+}
+
+/// Extensions probed on Windows when `PATHEXT` is unset or empty.
+#[cfg(windows)]
+const DEFAULT_EXECUTABLE_EXTENSIONS: [&str; 4] = [".exe", ".cmd", ".bat", ".com"];
+
+/// The file names that can satisfy `name` inside one search directory.
+///
+/// Windows resolution tries the bare name first and then each `PATHEXT`
+/// extension, so a `cargo` lookup finds `cargo.exe`.
+#[cfg(windows)]
+fn executable_candidate_names(name: &str) -> Vec<String> {
+    let configured = std::env::var("PATHEXT").unwrap_or_default();
+    let mut extensions: Vec<&str> = configured
+        .split(';')
+        .map(str::trim)
+        .filter(|extension| !extension.is_empty())
+        .collect();
+    if extensions.is_empty() {
+        extensions.extend(DEFAULT_EXECUTABLE_EXTENSIONS);
+    }
+
+    let mut names = Vec::with_capacity(extensions.len() + 1);
+    names.push(name.to_string());
+    names.extend(
+        extensions
+            .iter()
+            .map(|extension| format!("{name}{extension}")),
+    );
+    names
+}
+
+/// Every other platform names its executables exactly as they are invoked.
+#[cfg(not(windows))]
+fn executable_candidate_names(name: &str) -> Vec<String> {
+    vec![name.to_string()]
+}
+
+/// Whether `path` is a regular file with an executable mode bit set.
+///
+/// This is the reason every lookup funnels through here: a plain `is_file`
+/// test accepts a non-executable file that happens to carry a tool's name, and
+/// resolving one only defers the failure to the spawn.
+#[cfg(unix)]
+fn is_executable_file(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::metadata(path)
+        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+}
+
+/// Whether `path` is a regular file. Windows carries no executable mode bit;
+/// the extension list in [`executable_candidate_names`] does that work.
+#[cfg(not(unix))]
+fn is_executable_file(path: &Path) -> bool {
+    path.is_file()
 }
 
 #[cfg(test)]

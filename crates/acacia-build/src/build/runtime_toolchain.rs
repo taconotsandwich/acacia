@@ -111,13 +111,15 @@ fn resolve_linux_cross_tool(tool: &str) -> Result<PathBuf, CliError> {
     )))
 }
 
+/// Search `dirs` in order, trying both GNU prefixes inside each directory
+/// before moving on, so a directory holding either spelling wins over a later
+/// one.
 fn find_linux_cross_tool(tool: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
     let names = linux_cross_tool_names(tool);
     dirs.into_iter().find_map(|dir| {
         names
             .iter()
-            .map(|name| dir.join(name))
-            .find(|candidate| candidate.is_file())
+            .find_map(|name| acacia_fs::find_executable_in(name, [dir.as_path()]))
     })
 }
 
@@ -193,6 +195,9 @@ fn configure_windows_runtime_build_env(
 /// `x86_64-w64-mingw32-gcc`). Searches `PATH` plus the common Homebrew bin
 /// directories, so a Windows cross-build works even when the caller's PATH omits
 /// Homebrew (the editor invokes the CLI with a controlled PATH).
+///
+/// The `.exe` spelling is not probed here: a Windows host gets it from
+/// `PATHEXT` inside the lookup, and no Unix host ships a suffixed cross tool.
 fn resolve_mingw_tool(name: &str) -> Result<PathBuf, CliError> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|paths| std::env::split_paths(&paths).collect())
@@ -200,9 +205,7 @@ fn resolve_mingw_tool(name: &str) -> Result<PathBuf, CliError> {
     for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
         dirs.push(PathBuf::from(extra));
     }
-    dirs.into_iter()
-        .flat_map(|dir| [dir.join(name), dir.join(format!("{name}.exe"))])
-        .find(|candidate| candidate.is_file())
+    acacia_fs::find_executable_in(name, dirs)
         .ok_or_else(|| {
             CliError::Other(format!(
                 "Windows cross-build requires the MinGW-w64 toolchain: `{name}` was not found on PATH or in the common Homebrew bin directories. Install it with `brew install mingw-w64`."
