@@ -97,8 +97,9 @@ pub struct VideoClip {
     pub codec: VideoCodec,
     /// The container the clip's streams are packed in.
     pub container: VideoContainer,
-    /// Decoded audio shared by every playback of this clip.
-    pub audio: Option<VideoAudioTrack>,
+    /// Decoded audio shared by every playback of this clip. Read through
+    /// [`VideoClip::audio`], which is where the shape is explained.
+    audio: Option<VideoAudioTrack>,
     /// Audio stream metadata retained separately from the PCM payload.
     pub audio_metadata: Option<VideoAudioMetadata>,
 }
@@ -193,6 +194,25 @@ impl VideoClip {
             Arc::clone(&self.source),
             DecodeOptions::default(),
         )?)
+    }
+
+    /// The clip's decoded soundtrack, or `None` for a silent clip or a build
+    /// without the `audio` feature.
+    ///
+    /// The whole track is materialised at load, which is not what the plan
+    /// wanted and is not the decoder's doing. Every voice the mixer can start
+    /// holds one `Arc<[f32]>` (`acacia_audio::mixer::state::Voice::clip_data`),
+    /// and its `VoiceSource::Streaming` names how a clip was authored rather
+    /// than how it is fed -- that path decodes to a full buffer too. So there is
+    /// nowhere to stream *to*: sample buffers from the Opus decoder would be
+    /// concatenated into the same allocation one call later.
+    ///
+    /// It is an accessor rather than the public field it used to be for what
+    /// happens when that changes. A pull-based voice makes this answer a handle
+    /// to a producer instead of a slice, and a public field would have had to be
+    /// deleted to say so.
+    pub fn audio(&self) -> Option<&VideoAudioTrack> {
+        self.audio.as_ref()
     }
 
     /// Decode the first frame for editor thumbnails and still previews.

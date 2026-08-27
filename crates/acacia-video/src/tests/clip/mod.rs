@@ -16,9 +16,9 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
     assert_eq!(clip.container, VideoContainer::WebM);
     assert!(clip.duration > 0.0);
     #[cfg(feature = "audio")]
-    assert!(clip.audio.is_some());
+    assert!(clip.audio().is_some());
     #[cfg(not(feature = "audio"))]
-    assert!(clip.audio.is_none());
+    assert!(clip.audio().is_none());
     assert_eq!(
         clip.audio_metadata
             .as_ref()

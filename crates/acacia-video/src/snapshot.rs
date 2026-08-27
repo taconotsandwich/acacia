@@ -76,7 +76,7 @@ impl VideoSnapshot {
             duration: session.duration(),
             speed: session.speed(),
             looping: session.looping(),
-            has_audio: clip.as_ref().is_some_and(|clip| clip.audio.is_some()),
+            has_audio: clip.as_ref().is_some_and(|clip| clip.audio().is_some()),
             audio,
             presentation,
             width: clip.as_ref().map_or(0, |clip| clip.width),

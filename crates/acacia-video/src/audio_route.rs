@@ -22,7 +22,7 @@ pub(crate) fn route_audio_and_master(
 
     let audio_state = audio_state?;
     let audio_clock = audio_clock?;
-    let track = clip.audio.as_ref()?;
+    let track = clip.audio()?;
     let clock = &audio_clock.0;
     let now = clock.current_samples();
     let output_rate = clock.sample_rate().max(1);

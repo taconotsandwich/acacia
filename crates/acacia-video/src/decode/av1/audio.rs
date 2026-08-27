@@ -7,8 +7,10 @@
 //!
 //! The whole track is decoded at open, which matches what the FFmpeg backend
 //! does today and what [`VideoAudioTrack`] can express: one shared buffer of
-//! interleaved samples. Streaming it is a change to the trait rather than to
-//! this module, and belongs with the transport work.
+//! interleaved samples. Streaming it is a change to the *mixer* rather than to
+//! this module or to the trait -- every voice `acacia-audio` can start holds one
+//! `Arc<[f32]>`, so a decoder handing out sample buffers would have them
+//! concatenated into the same allocation by the caller.
 
 use super::demux::Demuxer;
 use crate::decode::{VideoAudioTrack, VideoError};
