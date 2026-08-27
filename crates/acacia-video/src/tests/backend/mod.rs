@@ -57,8 +57,7 @@ impl VideoDecoder for CountingDecoder {
             }),
             width: 2,
             height: 2,
-            matrix: Default::default(),
-            range: Default::default(),
+            color: Default::default(),
             pts: index as f64 / f64::from(FRAME_RATE),
             duration: 1.0 / f64::from(FRAME_RATE),
         }))

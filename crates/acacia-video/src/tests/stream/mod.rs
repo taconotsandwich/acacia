@@ -22,8 +22,11 @@ fn frame(pts: f64) -> VideoFrame {
         }),
         width: 1,
         height: 1,
-        matrix: crate::decode::ColorMatrix::Bt709,
-        range: crate::decode::ColorRange::Limited,
+        color: crate::decode::FrameColor {
+            matrix: crate::decode::ColorMatrix::Bt709,
+            range: crate::decode::ColorRange::Limited,
+            ..Default::default()
+        },
         pts,
         duration: 0.04,
     }

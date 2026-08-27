@@ -343,7 +343,9 @@ pub fn video_ui_bind_system(world: &mut World) {
                 v: &planes.v,
                 y_stride: planes.y_stride,
                 uv_stride: planes.uv_stride,
-                yuv_conversion_matrix: frame.yuv_conversion_matrix(),
+                yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
+                gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
+                src_transfer_function: frame.color.src_transfer_function(),
                 sample_transform,
             },
         ) {

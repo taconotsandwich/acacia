@@ -59,8 +59,9 @@ pub use decode::registry::{
     DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,
 };
 pub use decode::{
-    default_registry, ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, PlaneError,
-    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    default_registry, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, FrameColor,
+    FramePayload, PlaneError, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder,
+    VideoError, VideoFrame, Yuv420Planes,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};

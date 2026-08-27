@@ -20,6 +20,12 @@ struct UiVideoColor {
     // reduce to: a scale and an offset per axis. Rotation and flip would make
     // it an affine, and that is Lane 7's change rather than this one's.
     sample_transform: vec4<f32>,
+    // Linear RGB in the source's primaries to linear RGB in the output space.
+    // The identity for the canonical profile, which is most clips.
+    gamut_conversion_matrix: mat3x3<f32>,
+    // (a, b, g, k) for the curve the samples are encoded with. The output
+    // curve is not here: an sRGB render target encodes on write.
+    src_transfer_function: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
@@ -30,16 +36,23 @@ struct UiVideoColor {
 @group(1) @binding(3) var plane_sampler: sampler;
 @group(1) @binding(4) var<uniform> video: UiVideoColor;
 
-// The transfer function, applied explicitly rather than by asking the sampler
-// to treat the texture as sRGB. Three R8Unorm planes carry no colour space of
-// their own, so this is the only place the curve is named -- which is the
-// point: the packed-RGBA path it replaces let an Rgba8UnormSrgb texture make
-// this decision silently.
-fn transfer_to_linear(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.04045);
-    let linear_lo = c / 12.92;
-    let linear_hi = pow((max(c, vec3<f32>(0.0)) + 0.055) / 1.055, vec3<f32>(2.4));
-    return select(linear_hi, linear_lo, c <= cutoff);
+// Undo the source's own transfer curve, given as (a, b, g, k): encoding is
+// k * linear below b and a * pow(linear, 1/g) - (a - 1) at or above it, so the
+// breakpoint in the encoded domain is k * b. These are the parameters
+// wgpu::ExternalTextureTransferFunction publishes, so a source curve travels
+// here as four floats and the shader names no curve of its own.
+//
+// Three R8Unorm planes carry no colour space, which is what makes this the
+// only place the curve exists: the packed-RGBA path it replaced let an
+// Rgba8UnormSrgb texture decide silently, and always the same way.
+fn transfer_to_linear(c: vec3<f32>, tf: vec4<f32>) -> vec3<f32> {
+    let a = tf.x;
+    let b = tf.y;
+    let g = tf.z;
+    let k = tf.w;
+    let linear_lo = c / k;
+    let linear_hi = pow(max(c + (a - 1.0), vec3<f32>(0.0)) / a, vec3<f32>(g));
+    return select(linear_hi, linear_lo, c < vec3<f32>(k * b));
 }
 
 fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
@@ -115,6 +128,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         vec3<f32>(0.0),
         vec3<f32>(1.0),
     );
-    let linear = transfer_to_linear(encoded);
+    // Encoded source colour, then linear source light, then linear output
+    // light. A wide-gamut source can name colours the output has no way to
+    // show, and the clamp is what decides between them -- clipping, which is
+    // the same answer the display would give.
+    let linear = clamp(
+        video.gamut_conversion_matrix * transfer_to_linear(encoded, video.src_transfer_function),
+        vec3<f32>(0.0),
+        vec3<f32>(1.0),
+    );
     return encode_target(vec4<f32>(linear, 1.0) * in.color);
 }

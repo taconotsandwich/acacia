@@ -24,6 +24,26 @@ fn flat(luma: u8, cb: u8, cr: u8, width: usize, height: usize) -> Yuv420Planes {
     )
 }
 
+/// The canonical profile at full range, which the plane-shape tests use: they
+/// are about strides and bounds, so the colour only has to be some colour.
+const FULL_RANGE: FrameColor = FrameColor {
+    matrix: ColorMatrix::Bt709,
+    range: ColorRange::Full,
+    primaries: ColorPrimaries::Bt709,
+    transfer: TransferFunction::Srgb,
+};
+
+/// The canonical profile with one matrix and range chosen: primaries and
+/// transfer are the output's, which is what every test above the colour-space
+/// ones is about.
+fn canonical(matrix: ColorMatrix, range: ColorRange) -> FrameColor {
+    FrameColor {
+        matrix,
+        range,
+        ..FrameColor::default()
+    }
+}
+
 fn convert(
     planes: &Yuv420Planes,
     width: u32,
@@ -31,7 +51,11 @@ fn convert(
     matrix: ColorMatrix,
     range: ColorRange,
 ) -> Vec<u8> {
-    yuv420_to_rgba8(planes, width, height, matrix, range).expect("planes describe a whole frame")
+    convert_in(planes, width, height, canonical(matrix, range))
+}
+
+fn convert_in(planes: &Yuv420Planes, width: u32, height: u32, color: FrameColor) -> Vec<u8> {
+    yuv420_to_rgba8(planes, width, height, color).expect("planes describe a whole frame")
 }
 
 #[test]
@@ -103,7 +127,7 @@ fn the_last_row_needs_its_own_bytes_and_no_padding_behind_them() {
     // Two rows at stride 4, but the trailing padding of the final row absent:
     // 4 + 2 bytes is exactly enough and must be accepted.
     let source = planes(vec![128; 6], vec![NEUTRAL; 1], vec![NEUTRAL; 1], 4, 1);
-    assert!(yuv420_to_rgba8(&source, 2, 2, ColorMatrix::Bt709, ColorRange::Full).is_ok());
+    assert!(yuv420_to_rgba8(&source, 2, 2, FULL_RANGE).is_ok());
 }
 
 #[test]
@@ -111,7 +135,7 @@ fn a_short_plane_is_rejected_rather_than_read_past() {
     let mut source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
     source.y.pop();
     assert_eq!(
-        yuv420_to_rgba8(&source, 2, 2, ColorMatrix::Bt709, ColorRange::Full),
+        yuv420_to_rgba8(&source, 2, 2, FULL_RANGE),
         Err(PlaneError::Truncated {
             plane: "luma",
             len: 3,
@@ -125,7 +149,7 @@ fn a_stride_narrower_than_the_row_is_rejected() {
     let mut source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
     source.y_stride = 1;
     assert_eq!(
-        yuv420_to_rgba8(&source, 2, 2, ColorMatrix::Bt709, ColorRange::Full),
+        yuv420_to_rgba8(&source, 2, 2, FULL_RANGE),
         Err(PlaneError::Stride {
             plane: "luma",
             stride: 1,
@@ -138,7 +162,7 @@ fn a_stride_narrower_than_the_row_is_rejected() {
 fn zero_dimensions_are_rejected() {
     let source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
     assert_eq!(
-        yuv420_to_rgba8(&source, 0, 2, ColorMatrix::Bt709, ColorRange::Full),
+        yuv420_to_rgba8(&source, 0, 2, FULL_RANGE),
         Err(PlaneError::Dimensions {
             width: 0,
             height: 2,
@@ -190,6 +214,213 @@ fn the_shader_matrix_reproduces_the_cpu_conversion() {
                              y={luma} cb={cb} cr={cr}: shader {actual}, cpu {expected}"
                         );
                     }
+                }
+            }
+        }
+    }
+}
+
+/// The canonical profile is the identity all the way through, which is what
+/// makes the fast path in `yuv420_to_rgba8` a fast path rather than a second
+/// answer. A clip that signals nothing lands here too, because unspecified
+/// primaries and an unspecified curve fall back to the output's own.
+#[test]
+fn the_output_space_costs_nothing_to_convert_into() {
+    let canonical = FrameColor::default();
+    assert!(canonical.is_output_space());
+    assert_eq!(canonical.primaries, ColorPrimaries::Bt709);
+    assert_eq!(canonical.transfer, TransferFunction::Srgb);
+    assert_eq!(canonical.gamut_conversion_matrix(), IDENTITY_GAMUT);
+    assert_eq!(
+        canonical.src_transfer_function(),
+        canonical.dst_transfer_function()
+    );
+}
+
+/// White is the one colour every gamut matrix has to agree on: the matrices
+/// are built between primaries that share the D65 white point, so equal linear
+/// RGB in has to be equal linear RGB out. A matrix derived with the wrong white
+/// point, or transposed, tints white and passes nothing else here.
+#[test]
+fn every_gamut_matrix_leaves_white_where_it_is() {
+    for primaries in [
+        ColorPrimaries::Bt709,
+        ColorPrimaries::Bt601,
+        ColorPrimaries::Bt2020,
+    ] {
+        let gamut = gamut_conversion_matrix(primaries);
+        for row in 0..3 {
+            let sum = gamut[row] + gamut[row + 3] + gamut[row + 6];
+            assert!(
+                (sum - 1.0).abs() <= 1e-3,
+                "{primaries:?} row {row} sums to {sum}, so white would be tinted"
+            );
+        }
+    }
+}
+
+/// BT.2020 is wide enough that ignoring it is visible, and the matrix is what
+/// says so: a saturated primary moves by most of the range. BT.601's is the
+/// identity on purpose rather than by omission -- `re_rav1d` reports H.273
+/// values 5 and 6 as one enum, so the two SD primary sets are indistinguishable
+/// by the time they arrive, and applying either one's matrix to the other's
+/// content is measurably worse than applying none.
+#[test]
+fn bt2020_earns_a_matrix_and_bt601_deliberately_does_not() {
+    assert_eq!(
+        gamut_conversion_matrix(ColorPrimaries::Bt601),
+        IDENTITY_GAMUT
+    );
+    let wide = gamut_conversion_matrix(ColorPrimaries::Bt2020);
+    assert_ne!(wide, IDENTITY_GAMUT);
+    // Pure BT.2020 green is far outside sRGB, so the matrix has to pull red and
+    // blue negative to say so rather than clamping them at zero.
+    assert!(wide[3] < -0.5, "green column red term is {}", wide[3]);
+    assert!(wide[5] < 0.0, "green column blue term is {}", wide[5]);
+}
+
+/// The parameter form is only worth carrying if it reproduces the curves it
+/// stands for. Checked against the closed forms rather than against itself.
+#[test]
+fn the_transfer_parameters_reproduce_the_curves_they_name() {
+    let srgb = transfer_parameters(TransferFunction::Srgb);
+    assert!((to_linear(0.5, srgb) - 0.214_041).abs() <= 1e-4);
+    // Below the breakpoint sRGB is a straight line through the origin.
+    assert!((to_linear(0.03, srgb) - 0.03 / 12.92).abs() <= 1e-6);
+
+    for (transfer, gamma) in [
+        (TransferFunction::Gamma22, 2.2f32),
+        (TransferFunction::Gamma28, 2.8),
+    ] {
+        let parameters = transfer_parameters(transfer);
+        for encoded in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+            let want = encoded.powf(gamma);
+            let got = to_linear(encoded, parameters);
+            assert!(
+                (got - want).abs() <= 1e-5,
+                "{transfer:?} at {encoded}: {got}, want {want}"
+            );
+        }
+    }
+
+    let linear = transfer_parameters(TransferFunction::Linear);
+    for encoded in [0.0f32, 0.3, 1.0] {
+        assert!((to_linear(encoded, linear) - encoded).abs() <= 1e-6);
+    }
+}
+
+/// The slow path with identity matrices has to be the fast path.
+///
+/// BT.601 primaries are the case that reaches it: they are not the output's,
+/// so `is_output_space` is false and the whole round trip through linear light
+/// runs -- with a gamut matrix that does nothing and a curve that is undone and
+/// immediately reapplied. If that round trip is not lossless the canonical
+/// profile is one refactor away from shifting, and nothing else would say so.
+#[test]
+fn undoing_and_reapplying_the_output_curve_returns_the_same_bytes() {
+    let identical = FrameColor {
+        primaries: ColorPrimaries::Bt601,
+        ..FrameColor::default()
+    };
+    assert!(!identical.is_output_space());
+    for luma in [16u8, 40, 90, 128, 190, 235] {
+        for (cb, cr) in [(128u8, 128u8), (90, 240), (240, 60)] {
+            let source = flat(luma, cb, cr, 2, 2);
+            let fast = convert_in(&source, 2, 2, FrameColor::default());
+            let slow = convert_in(&source, 2, 2, identical);
+            for (channel, (a, b)) in fast.iter().zip(&slow).enumerate() {
+                assert!(
+                    a.abs_diff(*b) <= 1,
+                    "y={luma} cb={cb} cr={cr} channel {channel}: fast {a}, slow {b}"
+                );
+            }
+        }
+    }
+}
+
+/// A curve the source signals and the output does not is a real shift, not a
+/// rounding difference -- which is why refusing to carry the four fields would
+/// have been a visible bug rather than a tidy simplification.
+///
+/// Gamma 2.8 is the largest of them: read as sRGB, a mid grey lands about
+/// 17 levels away from where it belongs.
+#[test]
+fn a_source_curve_that_is_not_the_output_curve_moves_the_picture() {
+    let source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
+    let canonical = convert_in(&source, 2, 2, FrameColor::default());
+    for (transfer, least) in [
+        (TransferFunction::Gamma22, 1u8),
+        (TransferFunction::Gamma28, 10),
+        (TransferFunction::Linear, 40),
+    ] {
+        let shifted = convert_in(
+            &source,
+            2,
+            2,
+            FrameColor {
+                transfer,
+                ..FrameColor::default()
+            },
+        );
+        let moved = canonical[0].abs_diff(shifted[0]);
+        assert!(
+            moved >= least,
+            "{transfer:?} moved mid grey by {moved} levels, want at least {least}"
+        );
+    }
+}
+
+/// Apply the shader's transfer function the way WGSL does, from the same four
+/// parameters the uniform carries.
+fn shader_to_linear(encoded: f32, [a, b, g, k]: [f32; 4]) -> f32 {
+    if encoded < k * b {
+        encoded / k
+    } else {
+        ((encoded + (a - 1.0)) / a).max(0.0).powf(g)
+    }
+}
+
+/// The same claim `the_shader_matrix_reproduces_the_cpu_conversion` makes about
+/// the matrix, for the two steps after it. The shader and `to_rgba8` are two
+/// implementations of one conversion, and the readback test can only compare
+/// them where a GPU exists -- this compares the arithmetic everywhere.
+#[test]
+fn the_shader_colour_steps_reproduce_the_cpu_conversion() {
+    for primaries in [ColorPrimaries::Bt709, ColorPrimaries::Bt2020] {
+        for transfer in [
+            TransferFunction::Srgb,
+            TransferFunction::Gamma22,
+            TransferFunction::Gamma28,
+            TransferFunction::Linear,
+        ] {
+            let color = FrameColor {
+                primaries,
+                transfer,
+                ..FrameColor::default()
+            };
+            let gamut = color.gamut_conversion_matrix();
+            let parameters = color.src_transfer_function();
+            for encoded in [[0.0f32; 3], [0.25, 0.5, 0.75], [1.0, 0.0, 0.5], [1.0; 3]] {
+                let linear = encoded.map(|channel| shader_to_linear(channel, parameters));
+                let shader: [f32; 3] = std::array::from_fn(|row| {
+                    (gamut[row] * linear[0]
+                        + gamut[row + 3] * linear[1]
+                        + gamut[row + 6] * linear[2])
+                        .clamp(0.0, 1.0)
+                });
+                let cpu = to_output_space(encoded, color);
+                for (channel, value) in shader.iter().enumerate() {
+                    // The CPU path ends in the output's own encoding, because
+                    // it writes bytes; the shader hands linear light to a
+                    // render target that encodes it. Compare where they are
+                    // the same quantity.
+                    let encoded_shader = from_output_linear(*value);
+                    assert!(
+                        (encoded_shader - cpu[channel]).abs() <= 1e-4,
+                        "{primaries:?}/{transfer:?} channel {channel} at {encoded:?}: \
+                         shader {encoded_shader}, cpu {}",
+                        cpu[channel]
+                    );
                 }
             }
         }

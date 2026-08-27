@@ -30,7 +30,10 @@ use acacia_gpu::api::{
 use acacia_gpu::{read_texture_rgba8, GpuDevice};
 use acacia_shader::ShaderLibrary;
 use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload, UiTextInstance};
-use acacia_video::{ColorMatrix, ColorRange, FramePayload, VideoClip, VideoFrame, Yuv420Planes};
+use acacia_video::{
+    ColorMatrix, ColorPrimaries, ColorRange, FrameColor, FramePayload, TransferFunction, VideoClip,
+    VideoFrame, Yuv420Planes,
+};
 
 /// One canonical-profile clip, 64x64 and six frames, decoded through the same
 /// registry playback uses.
@@ -143,7 +146,9 @@ impl Presenter {
                     v: &planes.v,
                     y_stride: planes.y_stride,
                     uv_stride: planes.uv_stride,
-                    yuv_conversion_matrix: frame.yuv_conversion_matrix(),
+                    yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
+                    gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
+                    src_transfer_function: frame.color.src_transfer_function(),
                     // The quad is the picture's own size, so every fit reduces
                     // to the identity here and this test stays about colour.
                     sample_transform: [1.0, 1.0, 0.0, 0.0],
@@ -301,8 +306,8 @@ fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
             for range in [ColorRange::Limited, ColorRange::Full] {
                 for (luma, cb, cr) in probes {
                     let mut frame = flat_frame(&base, luma, cb, cr);
-                    frame.matrix = matrix;
-                    frame.range = range;
+                    frame.color.matrix = matrix;
+                    frame.color.range = range;
                     let expected = frame.to_rgba8().expect("the CPU conversion is the oracle");
                     let actual = presenter.present(&gpu, &frame);
                     assert_eq!(actual.len(), expected.len());
@@ -317,6 +322,77 @@ fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
                              pixel {index}: presented {got:?}, decoder says {want:?}",
                         );
                     }
+                }
+            }
+        }
+    }
+}
+
+/// The same comparison over source colour spaces that are not the output's.
+///
+/// The flat test above covers the canonical profile, where the gamut matrix is
+/// the identity and the source curve is the output curve -- so it pins the YUV
+/// matrix and nothing after it. Both would still pass with the gamut matrix
+/// dropped from the uniform and the transfer parameters ignored, because on
+/// that path neither does anything.
+///
+/// These do something. BT.2020 primaries rotate every channel and gamma 2.8
+/// bends the whole ramp, so a shader that reads the wrong uniform offset, or
+/// packs a `mat3x3` without WGSL's column padding, or applies the curve with
+/// the parameters in the wrong order, moves these pixels and cannot move the
+/// ones above.
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
+    let Some(gpu) = wgpu_gpu() else {
+        eprintln!("no GPU adapter: skipping video presentation readback");
+        return;
+    };
+    let shaders = shader_library();
+    let base = poster();
+
+    // Spread across the ramp rather than at its ends: a transfer curve is
+    // nearly flat near black and nearly linear near white, so a mid-tone is
+    // what separates one curve from another.
+    let probes: [(u8, u8, u8); 5] = [
+        (16, 128, 128),
+        (64, 128, 128),
+        (128, 128, 128),
+        (200, 128, 128),
+        (82, 90, 240),
+    ];
+    let spaces = [
+        (ColorPrimaries::Bt2020, TransferFunction::Srgb),
+        (ColorPrimaries::Bt709, TransferFunction::Gamma22),
+        (ColorPrimaries::Bt709, TransferFunction::Gamma28),
+        (ColorPrimaries::Bt709, TransferFunction::Linear),
+        (ColorPrimaries::Bt2020, TransferFunction::Gamma28),
+    ];
+
+    for format in [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb] {
+        let mut presenter = Presenter::new(&gpu, &shaders, format);
+        for (primaries, transfer) in spaces {
+            for (luma, cb, cr) in probes {
+                let mut frame = flat_frame(&base, luma, cb, cr);
+                frame.color = FrameColor {
+                    matrix: ColorMatrix::Bt709,
+                    range: ColorRange::Limited,
+                    primaries,
+                    transfer,
+                };
+                let expected = frame.to_rgba8().expect("the CPU conversion is the oracle");
+                let actual = presenter.present(&gpu, &frame);
+                assert_eq!(actual.len(), expected.len());
+                for (index, (got, want)) in actual
+                    .chunks_exact(4)
+                    .zip(expected.chunks_exact(4))
+                    .enumerate()
+                {
+                    assert!(
+                        channels_match(got, want),
+                        "{format:?} {primaries:?} {transfer:?} yuv=({luma},{cb},{cr}) \
+                         pixel {index}: presented {got:?}, decoder says {want:?}",
+                    );
                 }
             }
         }

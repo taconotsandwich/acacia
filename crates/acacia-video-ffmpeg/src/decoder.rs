@@ -22,9 +22,9 @@ use std::sync::Arc;
 use ffmpeg_next as ff;
 
 use acacia_video::{
-    ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, MemorySource, VideoAudioMetadata,
-    VideoAudioTrack, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame,
-    Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, FrameColor, FramePayload,
+    MemorySource, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoCodec,
+    VideoContainer, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use audio::{decode_all_audio, probe_audio_metadata};
 
@@ -320,8 +320,12 @@ impl FfmpegDecoder {
             });
 
             let mut frame = VideoFrame::new(payload, self.width, self.height);
-            frame.matrix = frame_matrix(&decoded, self.width, self.height);
-            frame.range = frame_range(&decoded);
+            frame.color = FrameColor {
+                matrix: frame_matrix(&decoded, self.width, self.height),
+                range: frame_range(&decoded),
+                primaries: frame_primaries(decoded.color_primaries()),
+                transfer: frame_transfer(decoded.color_transfer_characteristic())?,
+            };
             frame.pts = pts;
             if let Some(mut previous) = self.pending.replace(frame) {
                 let next_pts = self.pending.as_ref().expect("frame was inserted").pts;
@@ -524,6 +528,58 @@ fn frame_range(frame: &ff::frame::Video) -> ColorRange {
     match frame.color_range() {
         ff::util::color::Range::JPEG => ColorRange::Full,
         _ => ColorRange::Limited,
+    }
+}
+
+/// The primaries, merged exactly as far as the engine's own backend merges
+/// them and no further.
+///
+/// FFmpeg can separate BT.470BG from SMPTE 170M and `re_rav1d` cannot, so this
+/// deliberately throws that distinction away. Keeping it would put two
+/// backends on different answers for one file, and the conformance suite
+/// compares them frame by frame -- a disagreement there reads as a decoder bug
+/// and would be neither backend's. The engine's colour model is bounded by the
+/// decoder that has to be correct on every device.
+fn frame_primaries(primaries: ff::util::color::Primaries) -> ColorPrimaries {
+    use ff::util::color::Primaries;
+
+    match primaries {
+        Primaries::BT470M
+        | Primaries::BT470BG
+        | Primaries::SMPTE170M
+        | Primaries::SMPTE240M
+        // Named through the alias rather than the variant: ffmpeg-next spells
+        // H.273 value 22 `EBU3213` on a modern FFmpeg and `JEDEC_P22` on an
+        // old one, and the alias is what both builds answer to.
+        | Primaries::JEDEC_P22 => ColorPrimaries::Bt601,
+        Primaries::BT2020 => ColorPrimaries::Bt2020,
+        _ => ColorPrimaries::Bt709,
+    }
+}
+
+/// The transfer curve, refusing high dynamic range for the reason the engine's
+/// own backend refuses it: an SDR surface cannot show absolute luminance, and
+/// approximating it produces a flat grey picture rather than a slightly wrong
+/// one. The editor refuses it at the same boundary, so an HDR source is named
+/// at import rather than discovered on a player.
+fn frame_transfer(
+    curve: ff::util::color::TransferCharacteristic,
+) -> Result<TransferFunction, VideoError> {
+    use ff::util::color::TransferCharacteristic as Curve;
+
+    match curve {
+        Curve::SMPTE2084 | Curve::ARIB_STD_B67 => Err(VideoError::Unsupported(format!(
+            "high dynamic range video is not supported: this source signals the {} transfer \
+             function, which carries absolute luminance an SDR surface cannot show",
+            match curve {
+                Curve::SMPTE2084 => "SMPTE ST 2084 (PQ)",
+                _ => "ARIB STD-B67 (HLG)",
+            }
+        ))),
+        Curve::GAMMA22 => Ok(TransferFunction::Gamma22),
+        Curve::GAMMA28 => Ok(TransferFunction::Gamma28),
+        Curve::Linear => Ok(TransferFunction::Linear),
+        _ => Ok(TransferFunction::Srgb),
     }
 }
 

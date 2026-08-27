@@ -112,3 +112,71 @@ fn decoder_drains() {
 fn rejects_garbage() {
     assert!(FfmpegDecoder::from_bytes(b"not a video at all").is_err());
 }
+
+/// FFmpeg sees more than the runtime decoder does, and this is where that is
+/// thrown away on purpose.
+///
+/// The conformance suite decodes one file with both backends and compares the
+/// pixels. A distinction only one of them can draw would show up there as a
+/// frame-by-frame disagreement that is neither backend's bug, so the editor's
+/// colour model is bounded by the runtime's: SMPTE 170M and BT.470BG name
+/// different chromaticities and both land on `Bt601`, which is the identity.
+#[test]
+fn the_primaries_are_merged_exactly_as_far_as_the_runtime_backend_merges_them() {
+    use ff::util::color::Primaries;
+
+    for signalled in [
+        Primaries::BT470M,
+        Primaries::BT470BG,
+        Primaries::SMPTE170M,
+        Primaries::SMPTE240M,
+        Primaries::JEDEC_P22,
+    ] {
+        assert_eq!(frame_primaries(signalled), ColorPrimaries::Bt601);
+    }
+    assert_eq!(frame_primaries(Primaries::BT2020), ColorPrimaries::Bt2020);
+    for signalled in [Primaries::BT709, Primaries::Unspecified] {
+        assert_eq!(frame_primaries(signalled), ColorPrimaries::Bt709);
+    }
+}
+
+/// The same refusal the runtime backend makes, at the earlier boundary.
+///
+/// An HDR source that reached a player would be a file the editor imported and
+/// said nothing about, so the editor has to refuse it in the same words -- and
+/// a game that acts on the message must not have to know which decoder read
+/// the file.
+#[test]
+fn high_dynamic_range_is_refused_here_too_and_by_name() {
+    use ff::util::color::TransferCharacteristic as Curve;
+
+    assert_eq!(
+        frame_transfer(Curve::GAMMA22).expect("gamma 2.2 is SDR"),
+        TransferFunction::Gamma22
+    );
+    assert_eq!(
+        frame_transfer(Curve::GAMMA28).expect("gamma 2.8 is SDR"),
+        TransferFunction::Gamma28
+    );
+    assert_eq!(
+        frame_transfer(Curve::Linear).expect("linear is SDR"),
+        TransferFunction::Linear
+    );
+    for signalled in [Curve::BT709, Curve::IEC61966_2_1, Curve::Unspecified] {
+        assert_eq!(
+            frame_transfer(signalled).expect("SDR"),
+            TransferFunction::Srgb
+        );
+    }
+
+    for (signalled, named) in [
+        (Curve::SMPTE2084, "SMPTE ST 2084 (PQ)"),
+        (Curve::ARIB_STD_B67, "ARIB STD-B67 (HLG)"),
+    ] {
+        let message = frame_transfer(signalled)
+            .expect_err("HDR is refused")
+            .to_string();
+        assert!(message.contains(named), "{message}");
+        assert!(message.contains("high dynamic range"), "{message}");
+    }
+}

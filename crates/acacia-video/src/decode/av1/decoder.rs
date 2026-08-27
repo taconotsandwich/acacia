@@ -15,8 +15,8 @@ use std::sync::Arc;
 use super::audio;
 use super::demux::Demuxer;
 use crate::decode::{
-    ColorMatrix, ColorRange, FramePayload, VideoAudioMetadata, VideoAudioTrack, VideoDecoder,
-    VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, FrameColor, FramePayload, TransferFunction,
+    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -202,8 +202,12 @@ impl Av1Decoder {
             payload: FramePayload::Yuv420Planar(planes),
             width,
             height,
-            matrix: color_matrix(picture.matrix_coefficients(), width, height),
-            range: color_range(picture.color_range()),
+            color: FrameColor {
+                matrix: color_matrix(picture.matrix_coefficients(), width, height),
+                range: color_range(picture.color_range()),
+                primaries: color_primaries(picture.color_primaries()),
+                transfer: transfer_function(picture.transfer_characteristic())?,
+            },
             pts,
             duration: self.frame_duration,
         }))
@@ -324,5 +328,62 @@ fn color_range(range: pixel::YUVRange) -> ColorRange {
     match range {
         pixel::YUVRange::Full => ColorRange::Full,
         pixel::YUVRange::Limited => ColorRange::Limited,
+    }
+}
+
+/// Pick the primaries, falling back to the output space rather than to a guess.
+///
+/// The opposite default to [`color_matrix`], and for a reason worth stating:
+/// the matrix answers what the *encoder* did, where SD dimensions really are
+/// evidence, and getting it wrong shifts every hue. The primaries answer which
+/// display the content was graded on, where an unsignalled source is far more
+/// likely to have been graded on an sRGB monitor than on a CRT -- so guessing
+/// there would rotate a gamut that was never rotated.
+///
+/// `re_rav1d` reports H.273 values 5 (the 625-line PAL set) and 6 (SMPTE
+/// 170M, the 525-line NTSC set) as one `BT470BG`, so the two standard-
+/// definition primary sets arrive here already merged; see
+/// [`crate::decode::FrameColor::gamut_conversion_matrix`] for what the engine
+/// does with that and why.
+pub(super) fn color_primaries(primaries: pixel::ColorPrimaries) -> ColorPrimaries {
+    match primaries {
+        pixel::ColorPrimaries::BT470M
+        | pixel::ColorPrimaries::BT470BG
+        | pixel::ColorPrimaries::ST240M
+        | pixel::ColorPrimaries::Tech3213 => ColorPrimaries::Bt601,
+        pixel::ColorPrimaries::BT2020 => ColorPrimaries::Bt2020,
+        _ => ColorPrimaries::Bt709,
+    }
+}
+
+/// Pick the transfer curve, or refuse the source.
+///
+/// Perceptual quantization and hybrid log-gamma are refused rather than
+/// approximated. They are not curves with a different exponent: they carry
+/// absolute luminance up to ten thousand nits, and presenting one through an
+/// SDR curve is not a slightly wrong picture but a flat grey one. Tone mapping
+/// them needs a target luminance the engine is not told, so v1 says no by name
+/// -- which a game can act on -- instead of showing something broken.
+///
+/// Everything else falls back to the output curve, including the log and
+/// xvYCC oddities: they are SDR, they are vanishingly rare, and a clip that
+/// plays slightly wrong beats a clip that does not play.
+pub(super) fn transfer_function(
+    transfer: pixel::TransferCharacteristic,
+) -> Result<TransferFunction, VideoError> {
+    match transfer {
+        pixel::TransferCharacteristic::PerceptualQuantizer
+        | pixel::TransferCharacteristic::HybridLogGamma => Err(VideoError::Unsupported(format!(
+            "high dynamic range video is not supported: this source signals the {} transfer \
+             function, which carries absolute luminance an SDR surface cannot show",
+            match transfer {
+                pixel::TransferCharacteristic::PerceptualQuantizer => "SMPTE ST 2084 (PQ)",
+                _ => "ARIB STD-B67 (HLG)",
+            }
+        ))),
+        pixel::TransferCharacteristic::BT470M => Ok(TransferFunction::Gamma22),
+        pixel::TransferCharacteristic::BT470BG => Ok(TransferFunction::Gamma28),
+        pixel::TransferCharacteristic::Linear => Ok(TransferFunction::Linear),
+        _ => Ok(TransferFunction::Srgb),
     }
 }

@@ -7,14 +7,15 @@
 //! shader. Both read [`coefficients`], which is the point: the two paths
 //! cannot drift apart into two different pictures of the same frame.
 //!
-//! The transfer function is deliberately left alone: these coefficients undo
-//! the YUV matrix and nothing else, so the RGB that comes out is encoded with
-//! whatever curve the source used. Reinterpreting it is the colour contract's
-//! job, not this function's.
+//! The YUV matrix is only the first of three steps, and the other two are
+//! here too: the source's transfer function taking encoded samples to linear
+//! light, and a gamut matrix taking that light into the output space. For the
+//! canonical profile both are the identity, so the whole of it collapses to
+//! the matrix and nothing but the matrix.
 
 use thiserror::Error;
 
-use super::{ColorMatrix, ColorRange, Yuv420Planes};
+use super::{ColorMatrix, ColorPrimaries, ColorRange, FrameColor, TransferFunction, Yuv420Planes};
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum PlaneError {
@@ -129,12 +130,107 @@ pub(super) fn yuv_conversion_matrix(matrix: ColorMatrix, range: ColorRange) -> [
     ]
 }
 
+/// A source primary set's 3x3 column-major matrix into
+/// [`FrameColor::OUTPUT_PRIMARIES`], operating on linear light.
+///
+/// Derived from the published chromaticities rather than copied: each set's
+/// RGB-to-XYZ matrix is built from its primaries and D65 white, and the result
+/// is `XYZ_to_sRGB * RGB_to_XYZ`. Both spaces are D65, so no chromatic
+/// adaptation is involved and every matrix here maps white to white exactly --
+/// which is the property the test checks, because it is the one a transposed
+/// or mis-scaled matrix loses.
+///
+/// See [`FrameColor::gamut_conversion_matrix`] for why the standard-definition
+/// primaries return the identity.
+pub(super) fn gamut_conversion_matrix(primaries: ColorPrimaries) -> [f32; 9] {
+    match primaries {
+        ColorPrimaries::Bt709 | ColorPrimaries::Bt601 => IDENTITY_GAMUT,
+        ColorPrimaries::Bt2020 => BT2020_TO_SRGB,
+    }
+}
+
+const IDENTITY_GAMUT: [f32; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+
+const BT2020_TO_SRGB: [f32; 9] = [
+    1.660_491,
+    -0.124_550_48,
+    -0.018_150_764,
+    -0.587_641_1,
+    1.132_899_9,
+    -0.100_578_9,
+    -0.072_849_86,
+    -0.008_349_422,
+    1.118_729_7,
+];
+
+/// `(a, b, g, k)` for a curve, in the form
+/// `wgpu::ExternalTextureTransferFunction` publishes: encoding is
+/// `k * linear` below `b` and `a * linear^(1/g) - (a - 1)` at or above it, so
+/// decoding is `encoded / k` below `k * b` and
+/// `((encoded + (a - 1)) / a)^g` at or above it.
+///
+/// A pure power law has no linear segment, which this form expresses by
+/// putting the breakpoint at zero: nothing is below it, `a` is one, and the
+/// whole curve is the power branch. `Linear` puts the breakpoint at one
+/// instead, so nothing reaches the power branch and `k` of one leaves the
+/// value alone -- the same shape `ExternalTextureTransferFunction::default`
+/// uses for exactly that reason.
+pub(super) fn transfer_parameters(transfer: TransferFunction) -> [f32; 4] {
+    match transfer {
+        TransferFunction::Srgb => [1.055, 0.003_130_8, 2.4, 12.92],
+        TransferFunction::Gamma22 => [1.0, 0.0, 2.2, 1.0],
+        TransferFunction::Gamma28 => [1.0, 0.0, 2.8, 1.0],
+        TransferFunction::Linear => [1.0, 1.0, 1.0, 1.0],
+    }
+}
+
+/// Undo `transfer`, reaching linear light.
+fn to_linear(value: f32, [a, b, g, k]: [f32; 4]) -> f32 {
+    if value < k * b {
+        value / k
+    } else {
+        ((value + (a - 1.0)) / a).max(0.0).powf(g)
+    }
+}
+
+/// Apply [`FrameColor::OUTPUT_TRANSFER`], leaving the output space.
+fn from_output_linear(value: f32) -> f32 {
+    let [a, b, g, k] = transfer_parameters(FrameColor::OUTPUT_TRANSFER);
+    if value < b {
+        value * k
+    } else {
+        a * value.max(0.0).powf(1.0 / g) - (a - 1.0)
+    }
+}
+
+/// Move one encoded pixel from the source's colour space into the output's.
+///
+/// Out-of-gamut light is clipped rather than mapped. A BT.2020 source can
+/// name colours sRGB has no way to show, and inventing a rendering intent for
+/// them is a decision this lane does not have the evidence to make -- clipping
+/// is at least the same decision the display would make.
+///
+/// The input is clamped first for a different reason. Limited-range luma below
+/// 16 or above 235 leaves the matrix outside 0..1, and that is not a colour in
+/// the source's space at all -- there is no light it names for a curve to undo.
+/// The shader clamps in the same place and for the same reason, and the two
+/// have to agree pixel for pixel.
+fn to_output_space(rgb: [f32; 3], color: FrameColor) -> [f32; 3] {
+    let source = color.src_transfer_function();
+    let gamut = gamut_conversion_matrix(color.primaries);
+    let linear = rgb.map(|channel| to_linear(channel.clamp(0.0, 1.0), source));
+    std::array::from_fn(|row| {
+        let mixed =
+            gamut[row] * linear[0] + gamut[row + 3] * linear[1] + gamut[row + 6] * linear[2];
+        from_output_linear(mixed.clamp(0.0, 1.0))
+    })
+}
+
 pub(super) fn yuv420_to_rgba8(
     planes: &Yuv420Planes,
     width: u32,
     height: u32,
-    matrix: ColorMatrix,
-    range: ColorRange,
+    color: FrameColor,
 ) -> Result<Vec<u8>, PlaneError> {
     let out_of_range = PlaneError::Dimensions { width, height };
     let (columns, rows) = (width as usize, height as usize);
@@ -168,7 +264,13 @@ pub(super) fn yuv420_to_rgba8(
     rgba.try_reserve_exact(len)
         .map_err(|_| PlaneError::Allocation)?;
 
-    let coefficients = coefficients(matrix, range);
+    // A source already in the output space skips the round trip through linear
+    // light entirely, rather than multiplying by an identity and undoing a
+    // curve it is about to reapply. That is every clip the canonical import
+    // path produces and every clip that signals nothing, so the branch is the
+    // common case rather than a shortcut for one.
+    let convert = !color.is_output_space();
+    let coefficients = coefficients(color.matrix, color.range);
     for row in 0..rows {
         let luma_row = &planes.y[row * planes.y_stride..][..columns];
         let chroma_offset = (row >> 1) * planes.uv_stride;
@@ -178,9 +280,16 @@ pub(super) fn yuv420_to_rgba8(
             let luma = (f32::from(luma) - coefficients.y_offset) * coefficients.y_scale;
             let cb = f32::from(cb_row[column >> 1]) - 128.0;
             let cr = f32::from(cr_row[column >> 1]) - 128.0;
-            rgba.push(to_u8(luma + coefficients.r_v * cr));
-            rgba.push(to_u8(luma + coefficients.g_u * cb + coefficients.g_v * cr));
-            rgba.push(to_u8(luma + coefficients.b_u * cb));
+            let mut rgb = [
+                luma + coefficients.r_v * cr,
+                luma + coefficients.g_u * cb + coefficients.g_v * cr,
+                luma + coefficients.b_u * cb,
+            ];
+            if convert {
+                rgb = to_output_space(rgb.map(|channel| channel / 255.0), color)
+                    .map(|channel| channel * 255.0);
+            }
+            rgba.extend(rgb.map(to_u8));
             rgba.push(u8::MAX);
         }
     }

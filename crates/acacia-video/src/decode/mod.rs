@@ -87,6 +87,144 @@ pub enum ColorRange {
     Full,
 }
 
+/// The chromaticities the R, G, and B samples are defined against.
+///
+/// Separate from [`ColorMatrix`], which AV1 signals separately and which
+/// answers a different question: the matrix says how the *encoder* split
+/// colour into luma and chroma, and the primaries say which three lights the
+/// result was mixed from. Getting the matrix wrong shifts hues; getting the
+/// primaries wrong rotates the whole gamut.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ColorPrimaries {
+    /// BT.709's, which are sRGB's exactly. The canonical profile, the output
+    /// space, and what an unspecified signal is taken to mean.
+    #[default]
+    Bt709,
+    /// The standard-definition family: BT.470M, BT.470BG (the 625-line PAL
+    /// set), SMPTE 170M (the 525-line NTSC set), and EBU Tech 3213-E, which
+    /// are four different sets of chromaticities.
+    ///
+    /// One variant rather than four because the decoder that must be correct
+    /// everywhere cannot tell two of them apart -- see
+    /// [`FrameColor::gamut_conversion_matrix`], which is also where the
+    /// consequence is measured.
+    Bt601,
+    /// BT.2020's wide gamut. Wide gamut is not by itself high dynamic range:
+    /// BT.2020 with an SDR transfer function is ordinary content and plays.
+    Bt2020,
+}
+
+/// The curve that maps an encoded R'G'B' sample to display light.
+///
+/// A *display* curve, which is the half worth stating out loud. A camera's
+/// BT.709 OETF is not this: presenting with its inverse and re-encoding for an
+/// sRGB surface lifts an encoded 0.05 to 0.107 -- level 13 to level 27 -- which
+/// is the washed-out-blacks error, and BT.1886's gamma 2.4 crushes the same
+/// sample to zero in the other direction. Both were measured before this list
+/// was written; see [`FrameColor::src_transfer_function`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TransferFunction {
+    /// sRGB's curve, and the one every ordinary video signal is presented
+    /// with: BT.709, SMPTE 170M, BT.2020 10- and 12-bit, IEC 61966-2-1, and an
+    /// unspecified signal all decode with it.
+    #[default]
+    Srgb,
+    /// BT.470M's pure gamma 2.2. Close to sRGB -- 2.0 levels of mean error
+    /// against it, 8.5 at worst -- but not the same curve.
+    Gamma22,
+    /// BT.470BG's pure gamma 2.8, which is far enough from sRGB to matter:
+    /// 16.6 levels of mean error, 24.5 at worst.
+    Gamma28,
+    /// Samples that are already display light. Presenting one as sRGB is
+    /// wrong by 48.2 levels on average.
+    Linear,
+}
+
+/// How a frame's samples become colour, in the four terms
+/// `wgpu::ExternalTextureDescriptor` states them in.
+///
+/// One value rather than four fields on [`VideoFrame`] because these are
+/// answerable only together: the matrix undoes the luma/chroma split, the
+/// transfer function undoes the encoding curve, and the gamut matrix moves the
+/// result into the output space. A presenter that took three of them and
+/// defaulted the fourth would produce a picture that is wrong in a way none of
+/// the three can explain.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FrameColor {
+    pub matrix: ColorMatrix,
+    pub range: ColorRange,
+    pub primaries: ColorPrimaries,
+    pub transfer: TransferFunction,
+}
+
+impl FrameColor {
+    /// Every video surface is normalized into sRGB: BT.709 primaries, sRGB
+    /// transfer. It is the space the UI already composites in, so choosing
+    /// anything else would mean converting every other element instead.
+    pub const OUTPUT_PRIMARIES: ColorPrimaries = ColorPrimaries::Bt709;
+    /// See [`Self::OUTPUT_PRIMARIES`].
+    pub const OUTPUT_TRANSFER: TransferFunction = TransferFunction::Srgb;
+
+    /// Whether the samples are already in the output space, so the transfer
+    /// and gamut halves of the conversion are both the identity.
+    ///
+    /// True for the canonical profile and for every source that signals
+    /// nothing, which is most of them -- so this is the fast path rather than
+    /// an optimization for a corner.
+    pub fn is_output_space(&self) -> bool {
+        self.primaries == Self::OUTPUT_PRIMARIES && self.transfer == Self::OUTPUT_TRANSFER
+    }
+
+    /// Column-major, taking normalized `(Y, Cb, Cr, 1)` -- what sampling three
+    /// `R8Unorm` planes yields -- to non-linear R'G'B' in the *source* space.
+    /// The result is encoded colour, in the source's own primaries.
+    pub fn yuv_conversion_matrix(&self) -> [f32; 16] {
+        convert::yuv_conversion_matrix(self.matrix, self.range)
+    }
+
+    /// 3x3 column-major, taking linear RGB in the source's primaries to linear
+    /// RGB in [`Self::OUTPUT_PRIMARIES`].
+    ///
+    /// [`ColorPrimaries::Bt601`] returns the identity, deliberately, and the
+    /// reason is measured rather than assumed. `re_rav1d` reports H.273
+    /// primaries 5 (BT.470 System B, G -- the 625-line PAL set) and 6 (SMPTE
+    /// 170M -- the 525-line NTSC set) as one value, so the runtime decoder
+    /// cannot tell which of the two a source means, and the two are far apart.
+    /// Over a uniform sample of encoded colours, against the truth for SMPTE
+    /// 170M content: ignoring primaries costs 4.4 levels of mean error, and
+    /// applying the 625-line set's matrix costs 6.9. Guessing is worse than
+    /// not guessing, so the engine does not guess -- and says so, rather than
+    /// leaving a reader to assume the case was missed. Splitting the variant
+    /// is what happens the day the sequence header's `color_config` is parsed
+    /// here instead.
+    ///
+    /// BT.2020 has no such ambiguity and is not close to the output space:
+    /// ignoring it costs 19.9 levels of mean error and 167 at worst.
+    pub fn gamut_conversion_matrix(&self) -> [f32; 9] {
+        convert::gamut_conversion_matrix(self.primaries)
+    }
+
+    /// The source's curve as `(a, b, g, k)`, the parameters
+    /// `wgpu::ExternalTextureTransferFunction` publishes:
+    /// `encoded = k * linear` below `b`, and `a * linear^(1/g) - (a - 1)`
+    /// at or above it. A presenter applies the *inverse* to reach linear.
+    pub fn src_transfer_function(&self) -> [f32; 4] {
+        convert::transfer_parameters(self.transfer)
+    }
+
+    /// [`Self::OUTPUT_TRANSFER`]'s parameters, in the same form.
+    ///
+    /// Constant, and the presenter does not upload it: a render target in an
+    /// sRGB format encodes on write, so the framebuffer is what applies this.
+    /// It is published anyway because it is half of what makes the source
+    /// curve meaningful, and because an `ExternalTexture` would carry both.
+    pub fn dst_transfer_function(&self) -> [f32; 4] {
+        convert::transfer_parameters(Self::OUTPUT_TRANSFER)
+    }
+}
+
 /// A single decoded frame: planar pixel data, the colour metadata needed to
 /// interpret it, and presentation timing.
 ///
@@ -98,8 +236,7 @@ pub struct VideoFrame {
     pub payload: FramePayload,
     pub width: u32,
     pub height: u32,
-    pub matrix: ColorMatrix,
-    pub range: ColorRange,
+    pub color: FrameColor,
     /// Presentation timestamp, seconds from the start of the clip.
     pub pts: f64,
     /// How long this frame is shown, in seconds.
@@ -118,44 +255,34 @@ impl VideoFrame {
     /// takes a default and every backend outside this crate still compiles,
     /// which is the reason the attribute is on the type at all.
     ///
-    /// The defaults are the two fallbacks every decoder already reaches for
-    /// when a container signals nothing: BT.709, limited range.
+    /// The defaults are what every decoder already reaches for when a
+    /// container signals nothing: BT.709 matrix and primaries, limited range,
+    /// and the sRGB curve -- which together are the output space, so a frame
+    /// that says nothing about its colour is presented untouched.
     pub fn new(payload: FramePayload, width: u32, height: u32) -> Self {
         Self {
             payload,
             width,
             height,
-            matrix: ColorMatrix::Bt709,
-            range: ColorRange::Limited,
+            color: FrameColor::default(),
             pts: 0.0,
             duration: 0.0,
         }
     }
 
-    /// Convert to tightly packed RGBA8, `width * height * 4` bytes.
+    /// Convert to tightly packed RGBA8 in the output space,
+    /// `width * height * 4` bytes.
     ///
     /// For the paths that want pixels on the CPU and always will: the editor's
     /// poster frames and thumbnails. **Playback does not call this** -- it
-    /// uploads the planes untouched and converts per fragment with
-    /// [`Self::yuv_conversion_matrix`], which is why a full-frame colour
-    /// conversion no longer runs once per frame per surface.
+    /// uploads the planes untouched and converts per fragment from the same
+    /// [`FrameColor`], which is why a full-frame colour conversion no longer
+    /// runs once per frame per surface. That the two share the description
+    /// rather than each deriving one is what keeps a thumbnail and the picture
+    /// it is a thumbnail of the same colour.
     pub fn to_rgba8(&self) -> Result<Vec<u8>, PlaneError> {
         let FramePayload::Yuv420Planar(planes) = &self.payload;
-        convert::yuv420_to_rgba8(planes, self.width, self.height, self.matrix, self.range)
-    }
-
-    /// This frame's YUV-to-R'G'B' matrix, column-major, for a shader uniform.
-    ///
-    /// Takes normalized `(Y, Cb, Cr, 1)` -- what sampling three `R8Unorm`
-    /// planes yields -- to non-linear R'G'B'. The result is *encoded* colour:
-    /// applying the transfer function is the presenter's job, and stating so
-    /// out loud is the point, since the old path silently assumed sRGB.
-    ///
-    /// Handing out a matrix rather than a `ColorMatrix` and a `ColorRange` is
-    /// what lets the presentation crate stay ignorant of video: it uploads
-    /// sixteen floats, and every codec question stays on this side.
-    pub fn yuv_conversion_matrix(&self) -> [f32; 16] {
-        convert::yuv_conversion_matrix(self.matrix, self.range)
+        convert::yuv420_to_rgba8(planes, self.width, self.height, self.color)
     }
 }
 
