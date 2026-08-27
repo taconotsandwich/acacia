@@ -2,11 +2,39 @@ use std::{
     fs::{self, File},
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
+    sync::atomic::{AtomicU32, Ordering},
     thread,
     time::Duration,
 };
 
 use wait_timeout::ChildExt;
+
+// `xvfb-run -a` picks a display by testing for its lock file and starting a
+// server when none is there, so spawns that race each other all settle on the
+// same number: the first child to exit then tears down the server the others
+// are still drawing on, and they die with `X connection to :N broken`. Hand
+// every child a number of its own instead. The process id seeds the base so
+// two test binaries on one machine start in different ranges, and the lock
+// file check skips a number some other process already holds.
+const DISPLAY_FIRST: u32 = 100;
+const DISPLAY_RANGE: u32 = 300;
+
+static NEXT_DISPLAY_OFFSET: AtomicU32 = AtomicU32::new(0);
+
+fn reserve_display_number() -> u32 {
+    let base = std::process::id() % DISPLAY_RANGE;
+    for _ in 0..DISPLAY_RANGE {
+        let offset = NEXT_DISPLAY_OFFSET.fetch_add(1, Ordering::Relaxed);
+        let candidate = DISPLAY_FIRST + (base + offset) % DISPLAY_RANGE;
+        if !Path::new(&format!("/tmp/.X{candidate}-lock")).exists() {
+            return candidate;
+        }
+    }
+    panic!(
+        "no free X display number in {DISPLAY_FIRST}..{}",
+        DISPLAY_FIRST + DISPLAY_RANGE
+    );
+}
 
 pub(super) struct ProcessGuard {
     child: Child,
@@ -42,7 +70,8 @@ impl ProcessGuard {
     ) -> Self {
         let mut command = Command::new("xvfb-run");
         command
-            .arg("-a")
+            .arg("-n")
+            .arg(reserve_display_number().to_string())
             .arg("--server-args=-screen 0 1280x720x24 -nolisten tcp")
             .arg(executable);
         Self::spawn_command(

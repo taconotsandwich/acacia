@@ -1,14 +1,14 @@
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
-#[path = "backend_conformance/build.rs"]
+#[path = "product_harness/build.rs"]
 mod build;
-#[path = "backend_conformance/http.rs"]
+#[path = "product_harness/http.rs"]
 mod http;
-#[path = "backend_conformance/process.rs"]
+#[path = "product_harness/process.rs"]
 mod process;
 #[path = "backend_conformance/scenario.rs"]
 mod scenario;
-#[path = "backend_conformance/support.rs"]
+#[path = "product_harness/support.rs"]
 mod support;
 
 use std::{env, fs};
@@ -27,7 +27,7 @@ fn backend_conformance() {
         .tempdir()
         .expect("create backend conformance staging directory");
     let project = staged.path().join("project");
-    copy_dir_recursive(&fixture_root(), &project);
+    copy_dir_recursive(&fixture_root("backend-conformance"), &project);
 
     let cargo_lock = CargoLockSnapshot::capture(&workspace);
     build_cli(&workspace, &cargo_lock);
