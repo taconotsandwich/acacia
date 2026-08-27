@@ -429,7 +429,7 @@ facade_feature_entries = ["dep:acacia-graph-view-ui"]
 [[packages]]
 id = "acacia-video"
 display_name = "Video"
-description = "FFmpeg-backed video assets, UI playback, lifecycle events, and audio routing."
+description = "AV1 video assets, UI playback, lifecycle events, and audio routing."
 kind = "optional"
 domain = "feature"
 server_runtime_features = []

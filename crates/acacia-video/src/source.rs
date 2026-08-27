@@ -3,9 +3,8 @@
 //! The runtime reads containers out of a packed asset archive, which is one
 //! file holding many assets: a clip is a byte range inside it and has no path
 //! of its own. A decoder that insists on a path forces every caller to copy
-//! that range into a temporary file first, which is exactly what this crate
-//! does today ([`crate::decode::ffmpeg`]) and the reason the trait is
-//! range-readable rather than path-shaped.
+//! that range into a temporary file first, which is what the engine used to do
+//! and the reason the trait is range-readable rather than path-shaped.
 
 use std::fmt::Debug;
 use std::fs::File;
@@ -29,9 +28,9 @@ pub trait VideoSource: Send + Sync + Debug {
 
     /// A filesystem path already holding these exact bytes, if there is one.
     ///
-    /// Only for backends that cannot take a byte range -- FFmpeg's demuxer
-    /// opens paths and nothing else. `None` means a caller that needs a path
-    /// has to materialise one; it never means the source is unreadable.
+    /// Only for backends that cannot take a byte range -- the editor's FFmpeg
+    /// decoder opens paths and nothing else. `None` means a caller that needs a
+    /// path has to materialise one; it never means the source is unreadable.
     fn path(&self) -> Option<&Path> {
         None
     }

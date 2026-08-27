@@ -36,7 +36,7 @@ pub(super) fn video_inspector_fields(
             "Source file missing",
         )];
     };
-    let clip = acacia_video::VideoClip::probe_path(&source_file);
+    let clip = acacia_video_ffmpeg::probe_path(&source_file);
 
     match clip {
         Ok(clip) => {

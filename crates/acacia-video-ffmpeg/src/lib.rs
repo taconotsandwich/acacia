@@ -1,0 +1,95 @@
+//! FFmpeg, for the editor and the importer only.
+//!
+//! The player decodes one profile -- AV1 and Opus -- with `acacia-video`'s own
+//! backends, and links nothing copyleft. What still needs FFmpeg is the work
+//! that runs against whatever a person dropped into a project: probe it,
+//! validate it, and pull a poster frame out of it, so the editor can say what
+//! a file is and whether it can be imported at all.
+//!
+//! Keeping that in a separate crate is what makes the claim checkable rather
+//! than intended. Nothing a game ships depends on this crate, so no game
+//! inherits FFmpeg's licence terms or the patent questions of the codecs it
+//! carries, and `just copyleft` fails if that ever stops being true.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use acacia_video::{
+    FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata, VideoSource,
+};
+
+mod decoder;
+
+pub use decoder::FfmpegDecoder;
+
+use decoder::FfmpegSource;
+
+/// Read a container's metadata without decoding all of it.
+pub fn probe(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
+    Ok(VideoMetadata::from_decoder(&open(
+        MemorySource::new(bytes),
+        false,
+    )?))
+}
+
+/// Probe a filesystem source without copying the complete container.
+pub fn probe_path(path: &Path) -> Result<VideoMetadata, VideoError> {
+    Ok(VideoMetadata::from_decoder(&open(
+        FileSource::open(path)?,
+        false,
+    )?))
+}
+
+/// Decode every video packet and the complete audio stream, discarding frames
+/// after validation. The importer runs this before preserving a source.
+pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
+    validate_source(MemorySource::new(bytes))
+}
+
+/// Validate a filesystem source without first reading it into a second buffer.
+pub fn validate_path(path: &Path) -> Result<VideoMetadata, VideoError> {
+    validate_source(FileSource::open(path)?)
+}
+
+/// Decode only the first frame from raw container bytes.
+pub fn poster_frame_from_bytes(bytes: &[u8]) -> Result<VideoFrame, VideoError> {
+    poster_frame_from_source(MemorySource::new(bytes))
+}
+
+/// Decode only the first frame from a filesystem source without copying it.
+pub fn poster_frame_from_path(path: &Path) -> Result<VideoFrame, VideoError> {
+    poster_frame_from_source(FileSource::open(path)?)
+}
+
+fn validate_source(source: Arc<dyn VideoSource>) -> Result<VideoMetadata, VideoError> {
+    let mut decoder = open(source, true)?;
+    let metadata = VideoMetadata::from_decoder(&decoder);
+    while decoder.next_frame()?.is_some() {}
+    Ok(metadata)
+}
+
+fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, VideoError> {
+    open(source, false)?.next_frame()?.ok_or(VideoError::Empty)
+}
+
+/// Open FFmpeg directly rather than through the engine's registry.
+///
+/// The registry answers "which of our backends plays this?", and every one of
+/// them declines anything outside the canonical profile. These paths exist to
+/// ask a different question about media that is not yet canonical, so they go
+/// straight to the decoder that opens almost everything.
+fn open(source: Arc<dyn VideoSource>, decode_audio: bool) -> Result<FfmpegDecoder, VideoError> {
+    // A source with nothing in it reaches FFmpeg as a container it cannot
+    // identify, and the error it returns for that names a probe score rather
+    // than the file. `FileSource::open` already refuses a zero-byte file as
+    // `Empty`, so answering the same way here is what makes a byte slice and a
+    // path give one answer instead of two wordings of the same fact.
+    if source.size() == 0 {
+        return Err(VideoError::Empty);
+    }
+    FfmpegDecoder::from_source(FfmpegSource::new(source)?, decode_audio)
+}
+
+#[cfg(test)]
+#[path = "tests/lib/mod.rs"]
+mod tests;

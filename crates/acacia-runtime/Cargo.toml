@@ -506,8 +506,9 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optiona
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
-# Video UI and audio playback (default features = ui + audio). FFmpeg is the
-# crate's native decode backend. All engine transitive dependencies
+# Video UI and audio playback (default features = ui + audio). Decoding is the
+# crate's own AV1 backend -- a player links nothing copyleft, which
+# `just copyleft` checks. All engine transitive dependencies
 # (acacia-ui-paint/-layout, acacia-gpu, acacia-audio) are already in the runtime
 # graph.
 acacia-video = { path = "../acacia-video", optional = true }

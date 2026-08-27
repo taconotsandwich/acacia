@@ -287,7 +287,7 @@ pub(super) fn validate_engine_package_target_support(
 ) -> Result<(), CliError> {
     if role != ImportRole::Server && packages.contains("acacia-video") && !target.is_native_host() {
         return Err(CliError::Other(format!(
-            "engine package 'acacia-video' requires target-native system FFmpeg and currently supports native desktop builds only; target '{}' is unsupported on this host",
+            "engine package 'acacia-video' has only been built and tested for native desktop targets; target '{}' is unsupported on this host",
             target.package_token()
         )));
     }

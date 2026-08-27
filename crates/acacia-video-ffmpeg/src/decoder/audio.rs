@@ -1,7 +1,6 @@
 use ffmpeg_next as ff;
 
-use super::{VideoAudioMetadata, VideoAudioTrack, VideoError};
-use crate::format::VideoAudioCodec;
+use acacia_video::{VideoAudioCodec, VideoAudioMetadata, VideoAudioTrack, VideoError};
 
 const MAX_DECODED_AUDIO_BYTES: usize = 512 * 1024 * 1024;
 

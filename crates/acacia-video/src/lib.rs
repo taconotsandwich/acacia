@@ -9,11 +9,12 @@
 //! * **Decoding behind a registry:** backends are probed against the device and
 //!   the first that accepts serves the clip, degrading to one that runs
 //!   everywhere. Which one was chosen, and why the others declined, is
-//!   readable from the stream. FFmpeg is the only backend compiled in today.
+//!   readable from the stream. The software AV1 decoder is the one that always
+//!   ships, and it is what the others degrade to.
 //! * **Multiple simultaneous videos** — each `<video>` element owns one dynamic
 //!   image source, so each samples its own GPU texture.
 //! * **Full transport:** play / pause / stop / **seek** through
-//!   [`UiVideoStreams`], **loop** and **playback speed** from the element's own
+//!   [`VideoState`], **loop** and **playback speed** from the element's own
 //!   attributes, and time / length / progress / state read back off
 //!   [`VideoState`] (feature `ui`).
 //! * **Audio + A/V sync** (feature `audio`, default on): a clip's PCM is routed

@@ -252,7 +252,10 @@ fn flat_frame(base: &VideoFrame, luma: u8, cb: u8, cr: u8) -> VideoFrame {
 }
 
 fn poster() -> VideoFrame {
-    VideoClip::poster_frame_from_bytes(FIXTURE).expect("decode the fixture's first frame")
+    VideoClip::from_bytes(FIXTURE)
+        .expect("load the fixture")
+        .poster_frame()
+        .expect("decode the fixture's first frame")
 }
 
 fn channels_match(got: &[u8], want: &[u8]) -> bool {

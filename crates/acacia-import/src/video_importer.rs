@@ -5,7 +5,8 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-/// Validates video through FFmpeg and preserves its compressed container bytes.
+/// Validates video through the editor's FFmpeg decoder and preserves its
+/// compressed container bytes.
 pub struct VideoImporter;
 
 impl Importer for VideoImporter {
@@ -34,7 +35,7 @@ impl Importer for VideoImporter {
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source_path = Path::new(ctx.source_path());
-        acacia_video::VideoClip::validate_path(source_path)
+        acacia_video_ffmpeg::validate_path(source_path)
             .map_err(|error| AssetRegistryError::Import(format!("video decode failed: {error}")))?;
 
         let output_path_str = ctx.output_path(ctx.asset_id());

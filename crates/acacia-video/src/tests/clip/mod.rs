@@ -48,18 +48,9 @@ fn loader_lists_supported_container_extensions() {
 }
 
 #[test]
-fn lightweight_probe_validates_video_and_reports_audio_metadata() {
-    let metadata = VideoClip::probe(WEBM).expect("probe succeeds");
-    assert_eq!((metadata.width, metadata.height), (64, 64));
-    let audio = metadata.audio.expect("audio metadata");
-    assert_eq!(audio.codec, VideoAudioCodec::Opus);
-    assert_eq!(audio.sample_rate, 48_000);
-}
-
-#[test]
 fn a_clip_exposes_its_bytes_without_naming_a_backend() {
     // The clip is opened from memory, so the source it publishes must be the
-    // bytes themselves rather than the temporary file FFmpeg happens to need.
+    // bytes themselves rather than a path materialised for a decoder.
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
     let source = clip.source();
     assert_eq!(source.size(), WEBM.len() as u64);

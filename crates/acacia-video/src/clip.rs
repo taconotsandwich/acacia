@@ -1,27 +1,24 @@
 //! Compressed video asset and runtime loader.
 //!
-//! The runtime path -- load, play, poster -- goes through the engine's own
-//! decoder and reads the container as a byte range, so a clip needs no path
-//! and no copy. FFmpeg stays on the paths that exist to inspect arbitrary
-//! author media rather than to play it: probe, validate, and the editor's
-//! poster frame. Video packets remain compressed until a presented surface
-//! asks for frames; audio is decoded once at clip load because the mixer
-//! consumes a shared PCM buffer.
+//! Load, play, and poster all go through the engine's own decoder and read the
+//! container as a byte range, so a clip needs no path and no copy. Inspecting
+//! media the engine cannot play -- probe, validate, the editor's thumbnail --
+//! is `acacia-video-ffmpeg`'s job and is not reachable from here. Video packets
+//! remain compressed until a presented surface asks for frames; audio is
+//! decoded once at clip load because the mixer consumes a shared PCM buffer.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use acacia_core::{Asset, Resource};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::AssetError;
 
-use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
 use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
 use crate::decode::{
     default_registry, open_canonical, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame,
 };
 use crate::format::{VideoCodec, VideoContainer};
-use crate::source::{FileSource, MemorySource, VideoSource};
+use crate::source::{MemorySource, VideoSource};
 
 /// Source extensions claimed by the video importer.
 pub const IMPORTABLE_VIDEO_EXTENSIONS: &[&str] = &[
@@ -45,6 +42,28 @@ pub struct VideoMetadata {
     pub codec: VideoCodec,
     pub container: VideoContainer,
     pub audio: Option<VideoAudioMetadata>,
+}
+
+impl VideoMetadata {
+    /// Everything an opened decoder already knows, in one record.
+    ///
+    /// Public because the editor's FFmpeg decoder answers the same trait and
+    /// reports the same metadata, and it lives in another crate: a clip is the
+    /// engine's asset type, while this is what any decoder can say about any
+    /// container -- including one no engine backend would accept.
+    pub fn from_decoder(decoder: &dyn VideoDecoder) -> Self {
+        let (width, height) = decoder.dimensions();
+        Self {
+            frame_count: decoder.frame_count(),
+            width,
+            height,
+            frame_rate: decoder.frame_rate(),
+            duration: decoder.duration(),
+            codec: decoder.codec(),
+            container: decoder.container(),
+            audio: decoder.audio_metadata(),
+        }
+    }
 }
 
 /// Compressed video metadata and shared source backing.
@@ -104,7 +123,7 @@ impl VideoClip {
         let source: Arc<dyn VideoSource> = MemorySource::new(bytes);
         let decoder =
             open_canonical(Arc::clone(&source), cfg!(feature = "audio")).map_err(asset_error)?;
-        let metadata = metadata_from_decoder(decoder.as_ref());
+        let metadata = VideoMetadata::from_decoder(decoder.as_ref());
         Ok(Self {
             source,
             frame_count: metadata.frame_count,
@@ -117,50 +136,6 @@ impl VideoClip {
             audio: decoder.audio(),
             audio_metadata: metadata.audio,
         })
-    }
-
-    /// Validate the container and first video frame without decoding full PCM.
-    pub fn probe(bytes: &[u8]) -> Result<VideoMetadata, AssetError> {
-        if bytes.is_empty() {
-            return Err(AssetError::Deserialize("video file is empty".into()));
-        }
-        Ok(metadata_from_decoder(&open_decoder(
-            MemorySource::new(bytes),
-            false,
-        )?))
-    }
-
-    /// Probe a filesystem source without copying the complete container.
-    pub fn probe_path(path: &Path) -> Result<VideoMetadata, AssetError> {
-        let source = FileSource::open(path).map_err(asset_error)?;
-        Ok(metadata_from_decoder(&open_decoder(source, false)?))
-    }
-
-    /// Decode every video packet and the complete audio stream, discarding
-    /// frames after validation. Importers use this before preserving the source.
-    pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, AssetError> {
-        if bytes.is_empty() {
-            return Err(AssetError::Deserialize("video file is empty".into()));
-        }
-        validate_source(MemorySource::new(bytes))
-    }
-
-    /// Validate a filesystem source without first reading it into a second buffer.
-    pub fn validate_path(path: &Path) -> Result<VideoMetadata, AssetError> {
-        validate_source(FileSource::open(path).map_err(asset_error)?)
-    }
-
-    /// Decode only the first frame from raw container bytes.
-    pub fn poster_frame_from_bytes(bytes: &[u8]) -> Result<VideoFrame, AssetError> {
-        if bytes.is_empty() {
-            return Err(AssetError::Deserialize("video file is empty".into()));
-        }
-        poster_frame_from_source(MemorySource::new(bytes))
-    }
-
-    /// Decode only the first frame from a filesystem source without copying it.
-    pub fn poster_frame_from_path(path: &Path) -> Result<VideoFrame, AssetError> {
-        poster_frame_from_source(FileSource::open(path).map_err(asset_error)?)
     }
 
     /// The compressed bytes behind this clip.
@@ -212,54 +187,11 @@ impl VideoClip {
     }
 }
 
-fn validate_source(source: Arc<dyn VideoSource>) -> Result<VideoMetadata, AssetError> {
-    let mut decoder = open_decoder(source, true)?;
-    let metadata = metadata_from_decoder(&decoder);
-    while decoder.next_frame().map_err(asset_error)?.is_some() {}
-    Ok(metadata)
-}
-
-fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, AssetError> {
-    let mut decoder = open_decoder(source, false)?;
-    decoder
-        .next_frame()
-        .map_err(asset_error)?
-        .ok_or_else(|| asset_error(crate::decode::VideoError::Empty))
-}
-
-/// Open FFmpeg directly, for the paths that inspect arbitrary author media.
-///
-/// Probe, validate, and the editor's poster frame all run against whatever a
-/// person dropped into a project, which is not yet the canonical profile --
-/// deciding whether it can be imported at all is the point of running them.
-/// The runtime paths use [`open_canonical`] instead.
-fn open_decoder(
-    source: Arc<dyn VideoSource>,
-    decode_audio: bool,
-) -> Result<FfmpegDecoder, AssetError> {
-    let source = FfmpegSource::new(source).map_err(asset_error)?;
-    FfmpegDecoder::from_source(source, decode_audio).map_err(asset_error)
-}
-
-fn metadata_from_decoder(decoder: &dyn VideoDecoder) -> VideoMetadata {
-    let (width, height) = decoder.dimensions();
-    VideoMetadata {
-        frame_count: decoder.frame_count(),
-        width,
-        height,
-        frame_rate: decoder.frame_rate(),
-        duration: decoder.duration(),
-        codec: decoder.codec(),
-        container: decoder.container(),
-        audio: decoder.audio_metadata(),
-    }
-}
-
 fn asset_error(error: crate::decode::VideoError) -> AssetError {
     AssetError::Deserialize(error.to_string())
 }
 
-/// Runtime loader for FFmpeg-supported video containers.
+/// Runtime loader for the containers the engine can play.
 pub struct VideoClipLoader;
 
 impl AssetLoader for VideoClipLoader {

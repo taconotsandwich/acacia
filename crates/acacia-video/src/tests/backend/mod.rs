@@ -117,7 +117,7 @@ fn boxed(count: usize) -> Box<dyn VideoDecoder> {
 }
 
 #[test]
-fn a_backend_that_is_not_ffmpeg_satisfies_the_decode_contract() {
+fn any_decoder_answering_the_trait_satisfies_the_decode_contract() {
     let mut decoder = boxed(3);
     assert_eq!(decoder.dimensions(), (2, 2));
     assert_eq!(decoder.frame_count(), Some(3));

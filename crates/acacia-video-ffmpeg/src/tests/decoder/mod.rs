@@ -1,13 +1,13 @@
 use super::*;
-use crate::format::{VideoCodec, VideoContainer};
 
-const WEBM: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_opus.webm");
-const MP4: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_aac.mp4");
+use crate::tests::{MP4, WEBM};
 
 /// The planes have to describe the frame's whole extent: luma one sample per
 /// pixel, chroma one per 2x2 block, every row reachable at its own stride.
 fn assert_planes_cover(frame: &VideoFrame, width: usize, height: usize) {
-    let FramePayload::Yuv420Planar(planes) = &frame.payload;
+    let FramePayload::Yuv420Planar(planes) = &frame.payload else {
+        panic!("this decoder produces planar YUV and nothing else");
+    };
     let chroma_width = width.div_ceil(2);
     assert!(planes.y_stride >= width, "luma stride {}", planes.y_stride);
     assert!(

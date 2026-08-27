@@ -133,6 +133,7 @@ acacia-video = [
     "acacia-audio",
     "dep:acacia-video",
     "acacia-video/authoring",
+    "dep:acacia-video-ffmpeg",
 ]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
@@ -258,6 +259,9 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", features = [
     "authoring",
 ], optional = true }
+# Import faces whatever a person dropped into a project, which is the one job
+# FFmpeg is still here for. Nothing a game ships depends on this crate.
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }

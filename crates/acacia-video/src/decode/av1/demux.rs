@@ -1,7 +1,7 @@
 //! Reading a container's packets out of a byte source.
 //!
-//! FFmpeg's demuxer opens paths, which is why every clip is spooled to a
-//! temporary file before it can be decoded ([`crate::decode::ffmpeg`]). This
+//! FFmpeg's demuxer opens paths, which is why the engine used to spool every
+//! clip to a temporary file before it could be decoded. This
 //! one reads a [`VideoSource`] directly, so a clip that lives as a byte range
 //! inside a packed archive is demuxed where it lies.
 //!

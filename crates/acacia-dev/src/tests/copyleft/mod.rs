@@ -8,23 +8,32 @@ fn violation(package: &str, reason: &str) -> Violation {
     }
 }
 
+/// A recorded list to test the ratchet against.
+///
+/// The real one is empty -- that emptiness is the proof the video backend split
+/// worked, and `just copyleft` is what checks it against the actual dependency
+/// graph. Neither half of what a ratchet does can be shown with an empty list,
+/// so these build one. The entry is the violation the split removed, which is
+/// also the one most likely to come back.
+const RECORDED: &[(&str, &str)] = &[("ffmpeg-sys-next", "links FFmpeg, LGPL-2.1-or-later at best")];
+
 #[test]
 fn the_recorded_violations_pass_and_nothing_else_does() {
-    let recorded = KNOWN_VIOLATIONS
+    let found = RECORDED
         .iter()
         .map(|(package, _)| violation(package, "recorded"))
         .collect::<Vec<_>>();
-    assert!(report(&recorded).is_ok());
+    assert!(report_against(RECORDED, &found).is_ok());
 }
 
 #[test]
 fn an_unrecorded_copyleft_dependency_fails_and_names_its_path() {
-    let mut found = KNOWN_VIOLATIONS
+    let mut found = RECORDED
         .iter()
         .map(|(package, _)| violation(package, "recorded"))
         .collect::<Vec<_>>();
     found.push(violation("libsomething-sys", "licensed LGPL-3.0-only"));
-    let error = report(&found).expect_err("an unrecorded violation must fail");
+    let error = report_against(RECORDED, &found).expect_err("an unrecorded violation must fail");
     assert!(error.contains("libsomething-sys"), "{error}");
     assert!(
         error.contains("acacia-runtime -> libsomething-sys"),
@@ -34,10 +43,19 @@ fn an_unrecorded_copyleft_dependency_fails_and_names_its_path() {
 
 #[test]
 fn a_violation_that_no_longer_applies_fails_so_the_list_cannot_go_stale() {
-    let error = report(&[]).expect_err("a stale entry must fail");
-    for (package, _) in KNOWN_VIOLATIONS {
-        assert!(error.contains(package), "{error}");
-    }
+    let error = report_against(RECORDED, &[]).expect_err("a stale entry must fail");
+    assert!(error.contains("ffmpeg-sys-next"), "{error}");
+    assert!(error.contains("no longer"), "{error}");
+}
+
+/// The gate reads `KNOWN_VIOLATIONS`, and that list is empty -- so the player
+/// reaching anything at all is unrecorded, and nothing can be stale.
+#[test]
+fn the_gate_accepts_a_player_that_reaches_no_copyleft_at_all() {
+    assert!(report(&[]).is_ok());
+    let error = report(&[violation("ffmpeg-sys-next", "linked by the player")])
+        .expect_err("nothing is recorded, so every violation is unrecorded");
+    assert!(error.contains("ffmpeg-sys-next"), "{error}");
 }
 
 #[test]

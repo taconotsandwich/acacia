@@ -3,11 +3,10 @@
 //! Containers stay compressed in [`crate::VideoClip`]. Each presented surface
 //! owns one [`VideoDecoder`] that pulls frames on demand and hands them back as
 //! planar YUV; [`registry`] decides which backend produced it, per device
-//! rather than per build. [`av1`] decodes the canonical profile with no FFmpeg
-//! and no copyleft; [`ffmpeg`] serves everything else, and only the editor is
-//! meant to still need it.
+//! rather than per build. [`av1`] decodes the canonical profile, which is the
+//! only profile the engine plays -- nothing here links FFmpeg, and reading
+//! arbitrary author media is `acacia-video-ffmpeg`'s job in the editor.
 
-pub mod ffmpeg;
 pub mod registry;
 
 pub mod av1;
@@ -108,6 +107,31 @@ pub struct VideoFrame {
 }
 
 impl VideoFrame {
+    /// A frame carrying only what a decoder cannot avoid knowing: the pixels
+    /// and their extent. Colour and timing are assigned afterwards, through
+    /// the public fields.
+    ///
+    /// Public because a decode backend can live in another crate -- the
+    /// editor's FFmpeg one does -- and `#[non_exhaustive]` is exactly what
+    /// stops such a crate writing this struct out field by field. Leaving the
+    /// rest to assignment is what keeps that promise: a field added here later
+    /// takes a default and every backend outside this crate still compiles,
+    /// which is the reason the attribute is on the type at all.
+    ///
+    /// The defaults are the two fallbacks every decoder already reaches for
+    /// when a container signals nothing: BT.709, limited range.
+    pub fn new(payload: FramePayload, width: u32, height: u32) -> Self {
+        Self {
+            payload,
+            width,
+            height,
+            matrix: ColorMatrix::Bt709,
+            range: ColorRange::Limited,
+            pts: 0.0,
+            duration: 0.0,
+        }
+    }
+
     /// Convert to tightly packed RGBA8, `width * height * 4` bytes.
     ///
     /// For the paths that want pixels on the CPU and always will: the editor's

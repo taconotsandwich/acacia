@@ -48,19 +48,14 @@ const NATIVE_COPYLEFT_CRATES: &[(&str, &str)] = &[
 /// Violations that already exist, each with the work that removes it.
 ///
 /// A ratchet, not an allowlist: the gate fails if a violation appears that is
-/// not listed here, and equally if a listed one is gone. Emptying this list is
-/// the mechanical test that the FFmpeg split actually worked.
-const KNOWN_VIOLATIONS: &[(&str, &str)] = &[
-    (
-        "ffmpeg-next",
-        "acacia-video decodes with FFmpeg until the video v1 backend split moves it \
-         into an editor-only crate",
-    ),
-    (
-        "ffmpeg-sys-next",
-        "pulled in by ffmpeg-next; leaves with it",
-    ),
-];
+/// not listed here, and equally if a listed one is gone.
+///
+/// Empty since the video v1 backend split moved FFmpeg into `acacia-video-ffmpeg`,
+/// which only the editor and the importer depend on. That emptiness is the
+/// mechanical proof the split worked, and it is what fails if it regresses:
+/// anything that puts a copyleft native library back on a player's path has to
+/// be written down here to build, and writing it down is the argument.
+const KNOWN_VIOLATIONS: &[(&str, &str)] = &[];
 
 pub(crate) fn copyleft(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
@@ -240,7 +235,17 @@ fn crate_name(by_id: &BTreeMap<PackageId, &cargo_metadata::Package>, id: &Packag
 }
 
 fn report(violations: &[Violation]) -> Result<(), String> {
-    let known = KNOWN_VIOLATIONS.iter().copied().collect::<BTreeMap<_, _>>();
+    report_against(KNOWN_VIOLATIONS, violations)
+}
+
+/// The ratchet itself, taking the recorded list rather than reading it.
+///
+/// `KNOWN_VIOLATIONS` is empty, and staying empty is what the split bought. A
+/// list that is empty by design cannot demonstrate either half of what a
+/// ratchet does, so the tests hand this one they built.
+fn report_against(known: &[(&str, &str)], violations: &[Violation]) -> Result<(), String> {
+    let recorded = known;
+    let known = known.iter().copied().collect::<BTreeMap<_, _>>();
     let found = violations
         .iter()
         .map(|violation| violation.package.as_str())
@@ -258,7 +263,7 @@ fn report(violations: &[Violation]) -> Result<(), String> {
             violation.path.join(" -> ")
         ));
     }
-    for (package, rationale) in KNOWN_VIOLATIONS {
+    for (package, rationale) in recorded {
         if !found.contains(package) {
             failures.push(format!(
                 "  `{package}` is recorded as a known violation but the player no longer \

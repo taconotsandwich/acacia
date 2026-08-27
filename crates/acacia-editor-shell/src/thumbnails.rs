@@ -263,7 +263,7 @@ fn is_video_extension(extension: &str) -> bool {
 fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = project_asset_source_path(project_path, source);
-    let frame = acacia_video::VideoClip::poster_frame_from_path(&full).ok()?;
+    let frame = acacia_video_ffmpeg::poster_frame_from_path(&full).ok()?;
     if frame.width == 0 || frame.height == 0 {
         return None;
     }
