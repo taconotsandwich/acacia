@@ -1,0 +1,20 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    # Acacia's Linux server is fixed to linux/amd64, so the node is pinned to
+    # the linux/amd64 child manifest of kind v0.33.0's default node image
+    # rather than the multi-arch index. An arm64 node carries no binfmt/QEMU
+    # registration of its own, so it could not run the server image at all.
+    # On an Apple Silicon host the whole node therefore runs under emulation
+    # and is slow; that is expected, not a hang.
+    image: kindest/node:v1.37.0@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6
+    extraPortMappings:
+      - containerPort: 30777
+        hostPort: 30777
+        listenAddress: "127.0.0.1"
+        protocol: UDP
+      - containerPort: 30080
+        hostPort: 30080
+        listenAddress: "127.0.0.1"
+        protocol: TCP

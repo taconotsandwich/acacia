@@ -1,0 +1,651 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Checks that the packaged dedicated server satisfies a single-Pod Kubernetes
+# deployment lifecycle: explicit readiness admission, Service endpoint gating,
+# QUIC and managed HTTP client round-trips, endpoint removal before termination,
+# replacement admission, and graceful SIGTERM drain. Invoke from the repository:
+#   containers/kubernetes/conformance
+# Requires a Linux x86_64 host. containers/server/build-image cross-compiles the
+# server product natively, and that step dies in libudev-sys' pkg-config probe on
+# macOS, so this recipe fails at server-image there before creating any cluster.
+# Requires Docker (colima) running, and pulls an emulated linux/amd64 Kind node.
+# Exit status is the number of failed checks. Client processes, port-forwards,
+# temporary files, and the Kind cluster are cleaned up on every exit path.
+#
+# Scope limit: a replicated Deployment behind a generic UDP Service is not a
+# valid live match-server topology. Kubernetes Service proxying picks one backend
+# endpoint, QUIC permits connection migration across client address changes, and
+# nothing in that path routes by QUIC connection identity. These manifests are a
+# single-Pod deployment-conformance target, not a production fleet topology.
+failures=0
+workspace_root="" temporary_dir=""
+cluster_name="acacia-conformance-$$"
+cluster_cleanup_needed=0
+kubectl_context="kind-$cluster_name"
+port_forward_pid="" port_forward_log="" forwarded_http_port=""
+port_forward_count=0
+delete_pid="" started_client_pid=""
+client_pids=()
+client_process_groups=0
+pass() {
+    printf 'ok    %-18s %s\n' "$1" "$2"
+}
+fail() {
+    printf 'FAIL  %-18s %s\n' "$1" "$2" >&2
+    failures=$((failures + 1))
+}
+job_is_running() {
+    local expected="$1" active
+    while IFS= read -r active; do
+        [[ "$active" == "$expected" ]] && return 0
+    done < <(jobs -p)
+    return 1
+}
+client_needs_kill() {
+    [[ "$client_process_groups" -eq 1 ]] || job_is_running "$1"
+}
+signal_client() {
+    local signal="$1" pid="$2" target="$2"
+    [[ "$client_process_groups" -eq 1 ]] && target="-$pid"
+    kill "-$signal" -- "$target" >/dev/null 2>&1 || true
+}
+stop_port_forward() {
+    if [[ -n "$port_forward_pid" ]]; then
+        kill -TERM "$port_forward_pid" >/dev/null 2>&1 || true
+        sleep 0.1
+        job_is_running "$port_forward_pid" && kill -KILL "$port_forward_pid" >/dev/null 2>&1 || true
+        wait "$port_forward_pid" >/dev/null 2>&1 || true
+        port_forward_pid=""
+    fi
+    forwarded_http_port=""
+}
+cleanup() {
+    local status=$? pid
+    trap - EXIT
+    trap '' HUP INT TERM
+    stop_port_forward
+    if [[ -n "$delete_pid" ]]; then
+        kill -TERM "$delete_pid" >/dev/null 2>&1 || true
+        sleep 0.25
+        job_is_running "$delete_pid" && kill -KILL "$delete_pid" >/dev/null 2>&1 || true
+        wait "$delete_pid" >/dev/null 2>&1 || true
+    fi
+    if (( ${#client_pids[@]} > 0 )); then
+        for pid in "${client_pids[@]}"; do
+            [[ -n "$pid" ]] && signal_client TERM "$pid"
+        done
+        sleep 0.25
+        for pid in "${client_pids[@]}"; do
+            [[ -n "$pid" ]] && client_needs_kill "$pid" && signal_client KILL "$pid"
+        done
+        for pid in "${client_pids[@]}"; do
+            [[ -n "$pid" ]] && wait "$pid" >/dev/null 2>&1 || true
+        done
+    fi
+    if [[ "$cluster_cleanup_needed" -eq 1 ]]; then
+        kind delete cluster --name "$cluster_name" >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$temporary_dir" ]]; then
+        rm -rf -- "$temporary_dir"
+    fi
+    return "$status"
+}
+trap cleanup EXIT
+finish() {
+    if [[ "$failures" -eq 0 ]]; then
+        printf 'all checks passed\n'
+    else
+        printf '%s check(s) failed\n' "$failures" >&2
+    fi
+    exit "$failures"
+}
+on_signal() {
+    fail interrupted "received $1"
+    finish
+}
+trap 'on_signal SIGINT' INT
+trap 'on_signal SIGTERM' TERM
+trap 'on_signal SIGHUP' HUP
+require_command() {
+    if command -v "$1" >/dev/null 2>&1; then pass prerequisite "$1"; else fail prerequisite "$1 is required"; fi
+}
+pod_value() {
+    local pod="$1" expression="$2"
+    kubectl --context "$kubectl_context" get pod "$pod" -o "jsonpath=$expression" 2>/dev/null
+}
+list_pods() {
+    kubectl --context "$kubectl_context" get pods \
+        -l app.kubernetes.io/name=acacia-server \
+        -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null
+}
+wait_for_new_pod() {
+    local excluded="$1" timeout_seconds="$2"
+    local deadline pod deletion_timestamp
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        while IFS= read -r pod; do
+            if [[ -z "$pod" || "$pod" == "$excluded" ]]; then
+                continue
+            fi
+            deletion_timestamp="$(pod_value "$pod" '{.metadata.deletionTimestamp}')" || continue
+            if [[ -z "$deletion_timestamp" ]]; then
+                printf '%s\n' "$pod"
+                return 0
+            fi
+        done < <(list_pods)
+        sleep 0.25
+    done
+    return 1
+}
+wait_for_pod_state() {
+    local pod="$1" expected_ready="$2" timeout_seconds="$3"
+    local deadline phase ready
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        phase="$(pod_value "$pod" '{.status.phase}')" || phase=""
+        ready="$(pod_value "$pod" '{.status.conditions[?(@.type=="Ready")].status}')" || ready=""
+        if [[ "$phase" == Running && "$ready" == "$expected_ready" ]]; then
+            return 0
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+ready_endpoint_pods() {
+    kubectl --context "$kubectl_context" get endpoints acacia-server -o 'jsonpath={range .subsets[*].addresses[*]}{.targetRef.name}{"\n"}{end}' 2>/dev/null
+}
+endpoint_has_pod() {
+    local expected="$1" endpoints pod
+    endpoints="$(ready_endpoint_pods)" || return 2
+    while IFS= read -r pod; do
+        if [[ "$pod" == "$expected" ]]; then
+            return 0
+        fi
+    done <<<"$endpoints"
+    return 1
+}
+wait_for_endpoint_state() {
+    local pod="$1" expected_present="$2" timeout_seconds="$3"
+    local deadline endpoint_status
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        if endpoint_has_pod "$pod"; then
+            endpoint_status=0
+        else
+            endpoint_status=$?
+        fi
+        if [[ "$endpoint_status" -eq 0 && "$expected_present" -eq 1 ]]; then
+            return 0
+        elif [[ "$endpoint_status" -eq 1 && "$expected_present" -eq 0 ]]; then
+            return 0
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+start_port_forward() {
+    local pod="$1" deadline output
+    stop_port_forward
+    port_forward_count=$((port_forward_count + 1))
+    port_forward_log="$temporary_dir/port-forward-$port_forward_count.log"
+    : >"$port_forward_log"
+    kubectl --context "$kubectl_context" port-forward \
+        --address 127.0.0.1 "pod/$pod" :8080 >"$port_forward_log" 2>&1 &
+    port_forward_pid=$!
+    deadline=$((SECONDS + 15))
+    while (( SECONDS < deadline )); do
+        output="$(<"$port_forward_log")"
+        if [[ "$output" =~ Forwarding\ from\ 127\.0\.0\.1:([0-9]+)\ -\> ]]; then
+            forwarded_http_port="${BASH_REMATCH[1]}"
+            return 0
+        fi
+        if ! kill -0 "$port_forward_pid" >/dev/null 2>&1; then
+            wait "$port_forward_pid" >/dev/null 2>&1 || true
+            port_forward_pid=""
+            return 1
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+admit_pod() {
+    local pod="$1" closed_label="$2" post_label="$3" ready_label="$4" endpoint_label="$5"
+    local deadline status
+    if ! start_port_forward "$pod"; then
+        fail "$post_label" "could not forward the Pod HTTP port: $(<"$port_forward_log")"
+        stop_port_forward
+        return 1
+    fi
+    deadline=$((SECONDS + 10))
+    status="000"
+    while (( SECONDS < deadline )); do
+        status="$(
+            curl --silent --show-error \
+                --request GET \
+                --output /dev/null \
+                --write-out '%{http_code}' \
+                --max-time 2 \
+                "http://127.0.0.1:$forwarded_http_port/health/ready" 2>/dev/null
+        )" || status="000"
+        if [[ "$status" == 503 ]]; then
+            break
+        fi
+        sleep 0.25
+    done
+    if [[ "$status" == 503 ]]; then
+        pass "$closed_label" "GET /health/ready returned 503 before admission"
+    else
+        fail "$closed_label" "expected 503 before admission, got $status"
+        stop_port_forward
+        return 1
+    fi
+    if status="$(
+        curl --silent --show-error \
+            --request POST \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            --max-time 5 \
+            "http://127.0.0.1:$forwarded_http_port/control/ready" 2>/dev/null
+    )" && [[ "$status" == 202 ]]; then
+        pass "$post_label" "POST /control/ready returned 202"
+    else
+        fail "$post_label" "expected 202 from POST /control/ready, got ${status:-000}"
+        stop_port_forward
+        return 1
+    fi
+    stop_port_forward
+    if wait_for_pod_state "$pod" True 60; then
+        pass "$ready_label" "$pod became Ready"
+    else
+        fail "$ready_label" "$pod did not become Ready within 60s"
+        return 1
+    fi
+    if wait_for_endpoint_state "$pod" 1 30; then
+        pass "$endpoint_label" "$pod joined the Service endpoints"
+    else
+        fail "$endpoint_label" "$pod did not join the Service endpoints within 30s"
+        return 1
+    fi
+}
+start_client() {
+    local nonce="$1" log_path="$2"
+    (
+        cd -- "$client_working_dir" || exit 125
+        exec env \
+            ACACIA_CONFORMANCE_ROLE=client \
+            ACACIA_CONFORMANCE_TRANSPORT=quic \
+            "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$host_http_port" \
+            "ACACIA_CONFORMANCE_NETWORK_PORT=$host_network_port" \
+            "ACACIA_CONFORMANCE_CLIENT_NONCE=$nonce" \
+            "ACACIA_CONFORMANCE_ITERATIONS=$client_iterations" \
+            ACACIA_CONFORMANCE_SOAK_SECONDS=0 \
+            "${client_command[@]}"
+    ) >"$log_path" 2>&1 &
+    started_client_pid=$!
+    client_pids+=("$started_client_pid")
+}
+wait_for_process() {
+    local pid="$1" timeout_seconds="$2" deadline
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        if ! kill -0 "$pid" >/dev/null 2>&1; then
+            wait "$pid"
+            return $?
+        fi
+        sleep 0.25
+    done
+    signal_client TERM "$pid"
+    sleep 1
+    client_needs_kill "$pid" && signal_client KILL "$pid"
+    wait "$pid" >/dev/null 2>&1 || true
+    return 124
+}
+valid_client_result() {
+    local log_path="$1" result="" line field
+    while IFS= read -r line; do
+        case "$line" in
+            'ACACIA_BACKEND_CONFORMANCE_CLIENT '*)
+                result="${line#ACACIA_BACKEND_CONFORMANCE_CLIENT }"
+                ;;
+        esac
+    done <"$log_path"
+    if [[ -z "$result" ]]; then
+        return 1
+    fi
+    for field in Succeeded TypedHttp ServiceInjection WorldThread BroadcastReceived ReplayRejected; do
+        if [[ "$result" != *"\"$field\":true"* ]]; then
+            return 1
+        fi
+    done
+    if [[ "$result" =~ \"Pongs\":([0-9]+) ]] \
+        && (( BASH_REMATCH[1] >= client_iterations )); then
+        return 0
+    fi
+    return 1
+}
+check_client() {
+    local label="$1" pid="$2" log_path="$3" status index
+    if wait_for_process "$pid" 90; then
+        status=0
+    else
+        status=$?
+    fi
+    for (( index = 0; index < ${#client_pids[@]}; index++ )); do
+        if [[ "${client_pids[$index]}" == "$pid" ]]; then
+            client_pids[$index]=""
+        fi
+    done
+    if [[ "$status" -eq 0 ]] && valid_client_result "$log_path"; then
+        pass "$label" "authenticated QUIC and HTTP round-trips completed"
+    else
+        fail "$label" "client failed or returned incomplete proof (status $status)"
+        printf '%s logs:\n%s\n' "$label" "$(<"$log_path")" >&2
+    fi
+}
+observe_endpoint_removal_before_termination() {
+    local pod="$1" deadline deletion_timestamp endpoint_status running_since
+    deadline=$((SECONDS + 20))
+    while (( SECONDS < deadline )); do
+        if endpoint_has_pod "$pod"; then
+            endpoint_status=0
+        else
+            endpoint_status=$?
+        fi
+        if [[ "$endpoint_status" -eq 1 ]]; then
+            deletion_timestamp="$(pod_value "$pod" '{.metadata.deletionTimestamp}')" || {
+                fail endpoint-order "$pod terminated before endpoint removal was observed"
+                return 1
+            }
+            running_since="$(pod_value "$pod" '{.status.containerStatuses[0].state.running.startedAt}')" || running_since=""
+            if [[ -n "$deletion_timestamp" && -n "$running_since" ]]; then
+                pass endpoint-order "endpoint removed while $pod was still running"
+                return 0
+            fi
+            fail endpoint-order "endpoint removal was not observed during Pod termination"
+            return 1
+        fi
+        if ! kubectl --context "$kubectl_context" get pod "$pod" >/dev/null 2>&1; then
+            fail endpoint-order "$pod terminated before endpoint removal was observed"
+            return 1
+        fi
+        sleep 0.1
+    done
+    fail endpoint-order "endpoint was not removed within 20s of deletion"
+    return 1
+}
+wait_for_pod_deletion() {
+    local pod="$1" timeout_seconds="$2" deadline output
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        if output="$(kubectl --context "$kubectl_context" get pod "$pod" --ignore-not-found -o name 2>/dev/null)"; then
+            if [[ -z "$output" ]]; then
+                return 0
+            fi
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+termination_event_output=""
+wait_for_killing_event() {
+    local pod_uid="$1" timeout_seconds="$2" deadline output
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        if output="$(kubectl --context "$kubectl_context" get events \
+            --field-selector "involvedObject.uid=$pod_uid" \
+            -o 'jsonpath={range .items[*]}{.reason}{"|"}{.type}{"|"}{.message}{"\n"}{end}' 2>/dev/null)"; then
+            termination_event_output="$output"
+            if [[ "$output" == *"Killing|Normal|Stopping container acacia-server"* ]]; then
+                return 0
+            fi
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+if (( $# != 0 )); then
+    fail usage "expected: containers/kubernetes/conformance"
+    finish
+fi
+if ! script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)"; then
+    fail script-dir "cannot resolve containers/kubernetes"
+    finish
+fi
+if ! workspace_root="$(cd -- "$script_dir/../.." 2>/dev/null && pwd -P)"; then
+    fail workspace-root "cannot resolve the repository root"
+    finish
+fi
+for required in cargo curl kind kubectl; do
+    require_command "$required"
+done
+if [[ "$failures" -ne 0 ]]; then
+    finish
+fi
+fixture_dir="$workspace_root/crates/acacia-dev/tests/fixtures/backend-conformance"
+kind_config="$workspace_root/containers/kubernetes/base/kind-cluster.yaml"
+deployment_manifest="$workspace_root/containers/kubernetes/base/deployment.yaml"
+service_manifest="$workspace_root/containers/kubernetes/base/service.yaml"
+image_tag="localhost/acacia-server:backend-conformance"
+host_network_port=30777
+host_http_port=30080
+client_iterations=16
+kind_config_contents="$(<"$kind_config")"
+if [[ "$kind_config_contents" == *REPLACE_WITH_LINUX_AMD64_MANIFEST_DIGEST* ]]; then
+    fail node-image "replace the linux/amd64 Kind node digest placeholder first"
+    finish
+fi
+host_identity="$(uname -s)/$(uname -m)"
+client_command=()
+if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-k8s-conformance.XXXXXX")"; then
+    pass temporary-dir "$temporary_dir"
+else
+    fail temporary-dir "could not create a private temporary directory"
+    finish
+fi
+project_dir="$temporary_dir/project"
+if cp -R -- "$fixture_dir" "$project_dir"; then
+    # Build output a local in-place `acacia build` leaves inside the fixture tree.
+    # It is gitignored, so it is invisible to git, yet staging it hands the staged
+    # build a foreign configuration: an `obj/` from another output path makes
+    # MSBuild emit a second TargetFrameworkAttribute and the C# compile fails
+    # before any container is built. The fixture tracks no directory under these
+    # names.
+    find "$project_dir" -type d \( -name bin -o -name obj -o -name build \
+        -o -name .acacia-cache \) -prune -exec rm -rf -- {} +
+    pass fixture-stage "$project_dir"
+else
+    fail fixture-stage "could not stage the backend-conformance fixture"
+    finish
+fi
+case "$host_identity" in
+    Darwin/arm64)
+        client_executable="$project_dir/build/aarch64-apple-darwin/release/bundle/backend-conformance.app/Contents/MacOS/backend-conformance"
+        client_working_dir="$(dirname -- "$client_executable")"
+        ;;
+    Linux/x86_64)
+        for required in xvfb-run setsid; do require_command "$required"; done
+        if [[ "$failures" -ne 0 ]]; then
+            finish
+        fi
+        client_executable="$project_dir/build/x86_64-unknown-linux-gnu/release/bundle/backend-conformance/backend-conformance"
+        client_working_dir="$(dirname -- "$client_executable")"
+        ;;
+    *)
+        fail client-host "unsupported conformance client host: $host_identity"
+        finish
+        ;;
+esac
+if "$workspace_root/containers/server/build-image" "$project_dir"; then
+    pass server-image "$image_tag"
+else
+    fail server-image "containers/server/build-image failed"
+    finish
+fi
+if (
+    cd -- "$workspace_root" || exit 1
+    cargo run --quiet -p acacia-cli -- build --project "$project_dir" --profile release
+); then
+    pass client-build "$host_identity release product"
+else
+    fail client-build "native release client build failed"
+    finish
+fi
+if [[ ! -x "$client_executable" ]]; then
+    fail client-product "executable is missing: $client_executable"
+    finish
+fi
+if [[ "$host_identity" == Linux/x86_64 ]]; then
+    client_process_groups=1
+    client_command=(setsid xvfb-run -a '--server-args=-screen 0 1280x720x24 -nolisten tcp' "$client_executable")
+else
+    client_command=("$client_executable")
+fi
+pass client-product "$client_executable"
+cluster_cleanup_needed=1
+if kind create cluster --name "$cluster_name" --config "$kind_config"; then
+    pass cluster-create "$cluster_name"
+else
+    fail cluster-create "Kind cluster creation failed"
+    finish
+fi
+node_architecture="$(
+    kubectl --context "$kubectl_context" get nodes \
+        -o 'jsonpath={.items[0].status.nodeInfo.architecture}' 2>/dev/null
+)" || node_architecture=""
+if [[ "$node_architecture" == amd64 ]]; then
+    pass node-architecture "Kind node reports amd64"
+else
+    fail node-architecture "expected amd64 Kind node, got ${node_architecture:-unknown}"
+    finish
+fi
+if kind load docker-image "$image_tag" --name "$cluster_name"; then
+    pass image-load "$image_tag"
+else
+    fail image-load "could not load $image_tag into $cluster_name"
+    finish
+fi
+# kind-cluster.yaml is a Kind CLI config, not an API-server resource, so the two
+# Kubernetes resources in base/ must be applied explicitly rather than applying
+# that directory wholesale.
+if kubectl --context "$kubectl_context" apply \
+    -f "$deployment_manifest" \
+    -f "$service_manifest"; then
+    pass manifest-apply "Deployment and Service applied"
+else
+    fail manifest-apply "kubectl apply failed"
+    finish
+fi
+if initial_pod="$(wait_for_new_pod "" 120)"; then
+    pass pod-created "$initial_pod"
+else
+    fail pod-created "Deployment produced no Pod within 120s"
+    finish
+fi
+if wait_for_pod_state "$initial_pod" False 120; then
+    pass not-ready-window "$initial_pod is Running but NotReady"
+else
+    fail not-ready-window "$initial_pod was not Running/NotReady within 120s"
+    finish
+fi
+if endpoint_has_pod "$initial_pod"; then
+    endpoint_status=0
+else
+    endpoint_status=$?
+fi
+if [[ "$endpoint_status" -eq 0 ]]; then
+    fail endpoint-closed "$initial_pod entered ready endpoints before admission"
+    finish
+elif [[ "$endpoint_status" -eq 1 ]]; then
+    pass endpoint-closed "$initial_pod is absent from ready Service endpoints"
+else
+    fail endpoint-closed "could not inspect Service endpoints"
+    finish
+fi
+if ! admit_pod "$initial_pod" ready-closed admission-post pod-ready endpoint-ready; then
+    finish
+fi
+client_one_log="$temporary_dir/client-1.log"
+client_two_log="$temporary_dir/client-2.log"
+start_client 2703024129 "$client_one_log"
+client_one_pid="$started_client_pid"
+start_client 2703024130 "$client_two_log"
+client_two_pid="$started_client_pid"
+check_client client-1 "$client_one_pid" "$client_one_log"
+check_client client-2 "$client_two_pid" "$client_two_log"
+if [[ "$failures" -ne 0 ]]; then
+    finish
+fi
+delete_log="$temporary_dir/delete-pod.log"
+kubectl --context "$kubectl_context" delete pod "$initial_pod" \
+    --wait=true --timeout=45s >"$delete_log" 2>&1 &
+delete_pid=$!
+observe_endpoint_removal_before_termination "$initial_pod" || true
+if wait "$delete_pid"; then
+    pass pod-delete "$initial_pod terminated after endpoint removal"
+else
+    fail pod-delete "kubectl delete failed: $(<"$delete_log")"
+fi
+delete_pid=""
+if [[ "$failures" -ne 0 ]]; then
+    finish
+fi
+if replacement_pod="$(wait_for_new_pod "$initial_pod" 120)"; then
+    pass replacement "$replacement_pod"
+else
+    fail replacement "Deployment produced no replacement Pod within 120s"
+    finish
+fi
+if wait_for_pod_state "$replacement_pod" False 120; then
+    pass replace-closed "$replacement_pod is Running but NotReady"
+else
+    fail replace-closed "$replacement_pod was not Running/NotReady within 120s"
+    finish
+fi
+if ! admit_pod "$replacement_pod" replace-503 replace-admission replace-ready replace-endpoint; then
+    finish
+fi
+replacement_uid="$(pod_value "$replacement_pod" '{.metadata.uid}')" || replacement_uid=""
+if [[ -z "$replacement_uid" ]]; then
+    fail pod-uid "could not read the replacement Pod UID"
+    finish
+fi
+scale_started=$SECONDS
+graceful_stop=0
+if kubectl --context "$kubectl_context" scale deployment/acacia-server --replicas=0; then
+    pass scale-zero "SIGTERM drain requested"
+else
+    fail scale-zero "kubectl scale failed"
+    finish
+fi
+if wait_for_pod_deletion "$replacement_pod" 30; then
+    scale_elapsed=$((SECONDS - scale_started))
+    if (( scale_elapsed < 30 )); then
+        pass graceful-stop "$replacement_pod exited in ${scale_elapsed}s"
+        graceful_stop=1
+    else
+        fail graceful-stop "$replacement_pod took ${scale_elapsed}s after scale-to-zero"
+    fi
+else
+    fail graceful-stop "$replacement_pod exceeded the 30s grace period"
+fi
+if [[ "$graceful_stop" -ne 1 ]]; then
+    fail force-kill "clean termination inside the grace period was not established"
+elif wait_for_killing_event "$replacement_uid" 10; then
+    if [[ "$termination_event_output" == *FailedKillPod* \
+        || "$termination_event_output" == *KillContainerError* \
+        || "$termination_event_output" == *SIGKILL* \
+        || "$termination_event_output" == *"force kill"* \
+        || "$termination_event_output" == *"force-kill"* \
+        || "$termination_event_output" == *"forced kill"* \
+        || "$termination_event_output" == *"failed to kill"* \
+        || "$termination_event_output" == *"grace period expired"* \
+        || "$termination_event_output" == *"grace period exceeded"* ]]; then
+        fail force-kill "termination events report a forced kill: $termination_event_output"
+    else
+        pass force-kill "normal SIGTERM event; no forced-kill event reported"
+    fi
+else
+    fail force-kill "could not observe the replacement Pod's SIGTERM event"
+fi
+finish

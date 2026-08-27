@@ -121,3 +121,6 @@ engine-package-sync-check:
 
 engine-package-sync-write:
     @cargo run --quiet -p acacia-dev -- engine-package-sync --write
+
+k8s-conformance *args:
+    @containers/kubernetes/conformance {{args}}
