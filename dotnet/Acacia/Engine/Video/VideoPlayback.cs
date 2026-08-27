@@ -25,6 +25,11 @@ public readonly struct VideoSnapshot
         Speed = native.Speed;
         IsLooping = native.Looping != 0;
         HasAudio = native.HasAudio != 0;
+        Volume = native.AudioVolume;
+        IsMuted = native.AudioMuted != 0;
+        AudioEnabled = native.AudioEnabled != 0;
+        AudioBus = native.AudioBus;
+        AudioPriority = native.AudioPriority;
         Width = native.Width;
         Height = native.Height;
         Backend = native.Backend;
@@ -70,6 +75,25 @@ public readonly struct VideoSnapshot
 
     /// <summary>Whether the clip carries an audio track at all.</summary>
     public bool HasAudio { get; }
+
+    /// <summary>
+    /// Linear gain, where one is the clip as authored. Belongs to the surface
+    /// rather than to the clip on it, so it reads the same across a source
+    /// change and is answerable before any source has loaded.
+    /// </summary>
+    public float Volume { get; }
+
+    /// <summary>Whether the surface is silenced while still holding its voice.</summary>
+    public bool IsMuted { get; }
+
+    /// <summary>Whether the surface routes audio to the mixer at all.</summary>
+    public bool AudioEnabled { get; }
+
+    /// <summary>The mixer bus the voice plays on; zero is the master bus.</summary>
+    public uint AudioBus { get; }
+
+    /// <summary>What the voice is worth when the mixer runs out of them.</summary>
+    public byte AudioPriority { get; }
 
     public uint Width { get; }
 
@@ -138,6 +162,53 @@ public readonly partial struct VideoSurface
     /// <summary>Set the rate the clip plays at.</summary>
     public void SetSpeed(float speed) =>
         Command(NativeMethods.acacia_video_set_speed(Id, speed), "Video set speed failed");
+
+    /// <summary>
+    /// Set the linear gain, where one is the clip as authored. Not capped
+    /// there; negative and non-finite values are refused.
+    /// </summary>
+    /// <remarks>
+    /// This and the four below belong to the surface rather than to the clip on
+    /// it, so unlike the transport they apply to a surface with no clip and
+    /// survive a source change. They reach the mixer on the next update.
+    /// </remarks>
+    public void SetVolume(float volume) =>
+        Command(NativeMethods.acacia_video_set_volume(Id, volume), "Video set volume failed");
+
+    /// <summary>
+    /// Silence the surface without giving up its mixer voice, so the clock it
+    /// follows keeps running and unmuting does not have to find the picture
+    /// again. <see cref="SetAudioEnabled"/> is the one that releases the voice.
+    /// </summary>
+    public void SetMuted(bool muted) =>
+        Command(
+            NativeMethods.acacia_video_set_muted(Id, muted ? (byte)1 : (byte)0),
+            "Video set muted failed");
+
+    /// <summary>
+    /// Set whether the surface routes audio to the mixer at all. Switching it
+    /// off releases the voice, and playback then follows engine time.
+    /// </summary>
+    public void SetAudioEnabled(bool enabled) =>
+        Command(
+            NativeMethods.acacia_video_set_audio_enabled(Id, enabled ? (byte)1 : (byte)0),
+            "Video set audio enabled failed");
+
+    /// <summary>
+    /// Set the mixer bus the voice plays on; zero is the master bus. A bus is
+    /// chosen when a voice starts, so this restarts a running one.
+    /// </summary>
+    public void SetAudioBus(uint bus) =>
+        Command(NativeMethods.acacia_video_set_audio_bus(Id, bus), "Video set audio bus failed");
+
+    /// <summary>
+    /// Set what the voice is worth when the mixer runs out of them. Restarts a
+    /// running voice the way the bus does.
+    /// </summary>
+    public void SetAudioPriority(byte priority) =>
+        Command(
+            NativeMethods.acacia_video_set_audio_priority(Id, priority),
+            "Video set audio priority failed");
 
     /// <summary>
     /// Play <paramref name="src"/> here instead of the source the element's

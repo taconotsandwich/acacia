@@ -145,3 +145,60 @@ fn a_cleared_source_is_recorded_rather_than_forgotten() {
         "clearing the picture does not end the surface"
     );
 }
+
+/// They belong to the surface, so unlike the transport they apply to one that
+/// has no clip on it -- which is the state a game configuring a surface up
+/// front is in.
+#[test]
+fn the_audio_settings_apply_to_a_surface_with_no_session() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    state.observe(&id);
+
+    let mut surface = state.surface(id.token()).expect("the document holds it");
+    surface.set_volume(0.25);
+    surface.set_muted(true);
+    surface.set_audio_bus(2);
+    surface.set_audio_priority(10);
+
+    let settings = surface.audio();
+    assert_eq!(settings.volume(), 0.25);
+    assert!(settings.muted());
+    assert_eq!(settings.bus(), 2);
+    assert_eq!(settings.priority(), 10);
+    assert_eq!(
+        surface.snapshot().audio,
+        settings,
+        "the snapshot is where a game reading the rest of the surface takes them from"
+    );
+}
+
+/// Switching audio off is the one that gives the voice back, so it has to be
+/// distinguishable from a mute in what the surface reports.
+#[test]
+fn disabling_audio_is_not_the_same_reading_as_muting() {
+    let (mut state, id) = state_with_surface();
+    let mut surface = state.surface(id.token()).expect("the surface is live");
+
+    surface.set_muted(true);
+    assert_eq!(surface.audio().mixer_volume(), Some(0.0));
+
+    surface.set_audio_enabled(false);
+    assert_eq!(surface.audio().mixer_volume(), None);
+    assert!(
+        surface.audio().muted(),
+        "the mute is remembered for when the audio comes back"
+    );
+}
+
+#[test]
+fn each_surface_asks_for_its_own_sound() {
+    let (mut state, id) = state_with_surface();
+    let other = VideoSurfaceId::authored(Entity::new(1, 0), "outro");
+    state.observe(&other);
+
+    state.surface(id.token()).expect("live").set_volume(0.5);
+
+    assert_eq!(state.audio_settings(&id).volume(), 0.5);
+    assert_eq!(state.audio_settings(&other).volume(), 1.0);
+}

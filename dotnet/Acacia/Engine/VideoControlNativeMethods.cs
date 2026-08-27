@@ -39,6 +39,26 @@ internal static partial class NativeMethods
 
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_volume(ulong surface, float volume);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_muted(ulong surface, byte muted);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_audio_enabled(ulong surface, byte enabled);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_audio_bus(ulong surface, uint bus);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_audio_priority(ulong surface, byte priority);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_video_set_source(ulong surface, IntPtr src, int srcLen);
 
     [LibraryImport(BindgenLibName)]

@@ -10,7 +10,7 @@ use acacia_scripting_core::{
 use acacia_video::{PlaybackError, VideoState, VideoSurface, VideoSurfaceToken};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 56);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 64);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -27,6 +27,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_category) == 46);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_backend) == 47);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_retryable) == 48);
+    // The mixer settings, appended so that everything above keeps the offset it
+    // already had. Three of them fit padding the record already carried.
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_muted) == 49);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_enabled) == 50);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 51);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 52);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 56);
 };
 
 thread_local! {
@@ -137,6 +144,11 @@ pub unsafe extern "C" fn acacia_video_read_snapshot(
                     .map_or(0, |backend| backend.code()),
             ),
             error_retryable: u8::from(error.is_some_and(PlaybackError::is_retryable)),
+            audio_muted: u8::from(snapshot.audio.muted()),
+            audio_enabled: u8::from(snapshot.audio.enabled()),
+            audio_priority: snapshot.audio.priority(),
+            audio_volume: snapshot.audio.volume(),
+            audio_bus: snapshot.audio.bus(),
         };
         Some((ffi, message))
     });
@@ -231,6 +243,47 @@ pub extern "C" fn acacia_video_set_looping(surface: u64, looping: u8) -> StatusC
 #[no_mangle]
 pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_speed(speed))
+}
+
+/// Set the surface's linear gain. One is the clip as authored, and it is not
+/// capped there; negative and non-finite values are refused.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCode {
+    with_surface(surface, |mut surface| surface.set_volume(volume))
+}
+
+/// Silence the surface without giving up its mixer voice.
+///
+/// A muted surface keeps a voice running at zero gain, so the sample cursor the
+/// video clock follows keeps running. `acacia_video_set_audio_enabled` is the
+/// one that gives the voice back.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_muted(surface: u64, muted: u8) -> StatusCode {
+    with_surface(surface, |mut surface| surface.set_muted(muted != 0))
+}
+
+/// Set whether the surface routes audio to the mixer at all.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> StatusCode {
+    with_surface(surface, |mut surface| {
+        surface.set_audio_enabled(enabled != 0)
+    })
+}
+
+/// Set the mixer bus the surface's voice plays on; zero is the master bus.
+///
+/// A bus is chosen when a voice starts, so this restarts a running one on the
+/// next update.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
+    with_surface(surface, |mut surface| surface.set_audio_bus(bus))
+}
+
+/// Set what the surface's voice is worth when the mixer runs out of them.
+/// Restarts a running voice the way the bus does.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
+    with_surface(surface, |mut surface| surface.set_audio_priority(priority))
 }
 
 /// Play `src` on the surface instead of the source its markup names.

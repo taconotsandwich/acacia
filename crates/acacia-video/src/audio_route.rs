@@ -6,6 +6,7 @@
 
 use acacia_audio::{AudioClock, AudioState};
 
+use crate::audio_settings::VideoAudioSettings;
 use crate::clip::VideoClip;
 use crate::session::{PlaybackSession, PlaybackState};
 
@@ -13,6 +14,7 @@ pub(crate) fn route_audio_and_master(
     session: &mut PlaybackSession,
     clip: &VideoClip,
     voice_id: u32,
+    settings: VideoAudioSettings,
     audio_state: Option<&AudioState>,
     audio_clock: Option<&AudioClock>,
 ) -> Option<f64> {
@@ -26,9 +28,22 @@ pub(crate) fn route_audio_and_master(
     let output_rate = clock.sample_rate().max(1);
     let speed = finite_nonnegative(session.speed());
 
+    // A surface with its audio switched off holds no voice, so there is no
+    // master to follow and the clock falls back to engine time -- the same
+    // answer a silent clip gives.
+    let Some(volume) = settings.mixer_volume() else {
+        stop_audio(session, Some(audio_state));
+        return None;
+    };
+
+    // Bus and priority are chosen when a voice starts and cannot be changed on
+    // one that is running, so a change to either restarts it -- the rule speed
+    // and looping already follow.
     if session.audio.voice.is_some()
         && ((session.audio.speed - speed).abs() > f32::EPSILON
-            || session.audio.looping != session.looping())
+            || session.audio.looping != session.looping()
+            || session.audio.bus != settings.bus()
+            || session.audio.priority != settings.priority())
     {
         stop_audio(session, Some(audio_state));
     }
@@ -52,14 +67,14 @@ pub(crate) fn route_audio_and_master(
                 let command = AudioCommand::PlayVoice {
                     voice_id: VoiceId(voice_id),
                     source: VoiceSource::Buffer,
-                    bus: BusId(0),
-                    priority: 200,
+                    bus: BusId(settings.bus()),
+                    priority: settings.priority(),
                     clip_data: track.samples.clone(),
                     clip_sample_rate: track.sample_rate,
                     clip_channels: track.channels,
                     start_frame,
                     fade_in_samples: 0,
-                    volume: 1.0,
+                    volume,
                     pitch: speed,
                     pan: 0.0,
                     looping: session.looping(),
@@ -73,6 +88,9 @@ pub(crate) fn route_audio_and_master(
                     session.audio.looping = session.looping();
                     session.audio.paused = false;
                     session.audio.pause_started = None;
+                    session.audio.bus = settings.bus();
+                    session.audio.priority = settings.priority();
+                    session.audio.volume = volume;
                 }
             } else if let Some(voice) = session.audio.voice.filter(|_| session.audio.paused) {
                 if audio_state
@@ -108,6 +126,25 @@ pub(crate) fn route_audio_and_master(
             }
         }
         PlaybackState::Stopped => stop_audio(session, Some(audio_state)),
+    }
+
+    // Gain is the one setting a running voice can be handed, and it is sent
+    // only when it differs from what that voice was last told. Muting is a gain
+    // of zero rather than a stop, so the sample cursor the clock follows keeps
+    // running and unmuting does not have to find the picture again.
+    if let Some(voice) = session.audio.voice {
+        if (session.audio.volume - volume).abs() > f32::EPSILON
+            && audio_state
+                .command_tx
+                .send(AudioCommand::SetVoiceVolume {
+                    voice_id: VoiceId(voice),
+                    volume,
+                    fade_ms: 0,
+                })
+                .is_ok()
+        {
+            session.audio.volume = volume;
+        }
     }
 
     if session.state() != PlaybackState::Playing || session.audio.paused {

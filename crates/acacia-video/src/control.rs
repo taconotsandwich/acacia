@@ -18,6 +18,15 @@
 //! collapse to the last one. A game may seek every frame it holds a scrub bar
 //! without asking the decoder for a position nobody will see.
 //!
+//! The audio settings -- [`set_volume`], [`set_muted`], [`set_audio_enabled`],
+//! [`set_audio_bus`], [`set_audio_priority`] -- are recorded on the spot and
+//! reach the mixer on that same next frame, when the tick sends whatever the
+//! running voice does not already match. They differ from everything above in
+//! two ways worth knowing. They apply to a surface that has no session at all,
+//! because they belong to the surface rather than to the clip on it; and for
+//! the same reason they outlive a source change, so a surface a game turned
+//! down does not come back at full volume on the next clip.
+//!
 //! [`play`]: VideoSurface::play
 //! [`pause`]: VideoSurface::pause
 //! [`stop`]: VideoSurface::stop
@@ -27,9 +36,15 @@
 //! [`seek`]: VideoSurface::seek
 //! [`set_source`]: VideoSurface::set_source
 //! [`clear_source`]: VideoSurface::clear_source
+//! [`set_volume`]: VideoSurface::set_volume
+//! [`set_muted`]: VideoSurface::set_muted
+//! [`set_audio_enabled`]: VideoSurface::set_audio_enabled
+//! [`set_audio_bus`]: VideoSurface::set_audio_bus
+//! [`set_audio_priority`]: VideoSurface::set_audio_priority
 
 use acacia_core::Entity;
 
+use crate::audio_settings::VideoAudioSettings;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
@@ -178,6 +193,57 @@ impl VideoSurface<'_> {
         if let Some(session) = self.session() {
             session.set_speed(speed);
         }
+    }
+
+    /// What this surface asks of the mixer, read together.
+    ///
+    /// Also on [`VideoSnapshot::audio`], which is where a game reading the rest
+    /// of the surface should take it from. This is for the case where the
+    /// settings are all that is wanted.
+    pub fn audio(&self) -> VideoAudioSettings {
+        self.state.audio_settings(&self.id)
+    }
+
+    /// Linear gain, one being the clip as it was authored. Not capped at one;
+    /// negative and non-finite values are refused.
+    pub fn set_volume(&mut self, volume: f32) {
+        self.state.audio_settings_mut(&self.id).set_volume(volume);
+    }
+
+    /// Silence the surface without giving up its voice.
+    ///
+    /// A muted surface still holds a mixer voice running at zero gain, so the
+    /// sample cursor the video clock follows keeps running and unmuting does
+    /// not have to find the picture again. [`Self::set_audio_enabled`] is the
+    /// one that gives the voice back.
+    pub fn set_muted(&mut self, muted: bool) {
+        self.state.audio_settings_mut(&self.id).set_muted(muted);
+    }
+
+    /// Whether this surface routes audio to the mixer at all.
+    ///
+    /// Switching it off releases the voice, which is the point: a wall of
+    /// background clips should not each hold one. The video clock then falls
+    /// back to engine time, the same as for a clip with no audio track and for
+    /// a build without the `audio` feature.
+    pub fn set_audio_enabled(&mut self, enabled: bool) {
+        self.state.audio_settings_mut(&self.id).set_enabled(enabled);
+    }
+
+    /// The mixer bus the voice plays on; zero is the master bus.
+    ///
+    /// A bus can only be chosen when a voice starts, so changing it restarts
+    /// the voice on the next tick -- audible as a gap if the surface is playing.
+    pub fn set_audio_bus(&mut self, bus: u32) {
+        self.state.audio_settings_mut(&self.id).set_bus(bus);
+    }
+
+    /// What the voice is worth when the mixer runs out of them. Chosen when a
+    /// voice starts, so changing it restarts the voice the way the bus does.
+    pub fn set_audio_priority(&mut self, priority: u8) {
+        self.state
+            .audio_settings_mut(&self.id)
+            .set_priority(priority);
     }
 
     fn session(&mut self) -> Option<&mut PlaybackSession> {

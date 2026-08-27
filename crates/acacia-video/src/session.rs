@@ -112,6 +112,10 @@ pub struct AudioRoute<'a> {
     pub state: Option<&'a acacia_audio::AudioState>,
     pub clock: Option<&'a acacia_audio::AudioClock>,
     pub voice: u32,
+    /// What the surface asks of the mixer. Passed in rather than held by the
+    /// session because the surface owns it -- a source change replaces the
+    /// session and must not replace the volume with it.
+    pub settings: crate::audio_settings::VideoAudioSettings,
 }
 
 /// What a tick needs from the audio engine, or nothing at all in a build
@@ -133,6 +137,15 @@ pub(crate) struct AudioRouting {
     pub(crate) looping: bool,
     pub(crate) paused: bool,
     pub(crate) pause_started: Option<u64>,
+    /// What the running voice was last told, which is not what the surface
+    /// asks for -- the difference between the two is the command to send. The
+    /// first three can only be chosen when a voice starts, so a change to any
+    /// of them restarts it; the gain can be changed on a voice already
+    /// playing. All three are meaningful only while `voice` is `Some`, and
+    /// starting one writes all three, so a stop leaves them where they were.
+    pub(crate) bus: u32,
+    pub(crate) priority: u8,
+    pub(crate) volume: f32,
 }
 
 #[cfg(feature = "audio")]
@@ -146,6 +159,9 @@ impl AudioRouting {
             looping: false,
             paused: false,
             pause_started: None,
+            bus: 0,
+            priority: 200,
+            volume: 1.0,
         }
     }
 }
@@ -363,6 +379,7 @@ impl PlaybackSession {
             self,
             clip,
             route.voice,
+            route.settings,
             route.state,
             route.clock,
         )

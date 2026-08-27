@@ -26,6 +26,11 @@ fn blank_snapshot() -> FfiVideoSnapshot {
         error_category: FfiVideoErrorCategory(0),
         error_backend: FfiVideoBackend(0),
         error_retryable: 0,
+        audio_muted: 0,
+        audio_enabled: 0,
+        audio_priority: 0,
+        audio_volume: 0.0,
+        audio_bus: 0,
     }
 }
 
@@ -170,6 +175,59 @@ fn the_transport_commands_reach_the_session() {
     assert_eq!(playing.looping, 1);
     assert_eq!(playing.speed, 2.0);
     assert_eq!(paused.state.0, PlaybackState::Paused.code());
+}
+
+/// The defaults a surface reports are what the routing hardcoded before these
+/// were settable, so a game that reads them and writes them back changes
+/// nothing.
+#[test]
+fn the_audio_settings_cross_the_abi_and_read_back() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let (_, before) = read(id.token().get());
+    assert_eq!(before.audio_volume, 1.0);
+    assert_eq!(before.audio_muted, 0);
+    assert_eq!(before.audio_enabled, 1);
+    assert_eq!(before.audio_bus, 0);
+    assert_eq!(before.audio_priority, 200);
+
+    let surface = id.token().get();
+    assert_eq!(acacia_video_set_volume(surface, 0.25), StatusCode::Ok);
+    assert_eq!(acacia_video_set_muted(surface, 1), StatusCode::Ok);
+    assert_eq!(acacia_video_set_audio_enabled(surface, 0), StatusCode::Ok);
+    assert_eq!(acacia_video_set_audio_bus(surface, 3), StatusCode::Ok);
+    assert_eq!(acacia_video_set_audio_priority(surface, 10), StatusCode::Ok);
+
+    let (_, after) = read(surface);
+    clear_world_ptr();
+
+    assert_eq!(after.audio_volume, 0.25);
+    assert_eq!(after.audio_muted, 1);
+    assert_eq!(after.audio_enabled, 0);
+    assert_eq!(after.audio_bus, 3);
+    assert_eq!(after.audio_priority, 10);
+}
+
+/// They belong to the surface rather than to the clip on it, so unlike the
+/// transport they are meaningful on one that failed to load a source.
+#[test]
+fn the_audio_settings_apply_to_a_surface_with_no_session() {
+    let (mut world, id) = world_with_surface();
+    let failed = VideoSurfaceId::authored(id.entity(), "outro");
+    world
+        .get_resource_mut::<VideoState>()
+        .unwrap()
+        .fail(&failed, PlaybackError::source("no such file"));
+    set_world_ptr(&mut world);
+
+    let status = acacia_video_set_volume(failed.token().get(), 0.5);
+    let (_, snapshot) = read(failed.token().get());
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(snapshot.audio_volume, 0.5);
+    assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
 }
 
 #[test]

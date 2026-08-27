@@ -845,6 +845,11 @@ pub struct FfiVideoSnapshot {
     pub error_category: FfiVideoErrorCategory,
     pub error_backend: FfiVideoBackend,
     pub error_retryable: u8,
+    pub audio_muted: u8,
+    pub audio_enabled: u8,
+    pub audio_priority: u8,
+    pub audio_volume: f32,
+    pub audio_bus: u32,
 }
 
 #[repr(C)]

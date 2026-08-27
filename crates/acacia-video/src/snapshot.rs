@@ -1,5 +1,6 @@
 //! Everything a game can ask about one surface, read at a single instant.
 
+use crate::audio_settings::VideoAudioSettings;
 use crate::decode::registry::Selection;
 use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
@@ -37,6 +38,10 @@ pub struct VideoSnapshot {
     /// Whether the clip carries an audio track at all. A silent clip is not a
     /// failure, and a game muting one should not have to guess which it has.
     pub has_audio: bool,
+    /// What this surface asks of the mixer. A property of the surface rather
+    /// than of the clip on it, so it reads the same across a source change and
+    /// is answerable before any source has loaded.
+    pub audio: VideoAudioSettings,
     /// Frame size in pixels, or zero by zero before the clip has loaded.
     pub width: u32,
     pub height: u32,
@@ -49,7 +54,12 @@ pub struct VideoSnapshot {
 }
 
 impl VideoSnapshot {
-    pub(crate) fn of(id: &VideoSurfaceId, generation: u32, session: &PlaybackSession) -> Self {
+    pub(crate) fn of(
+        id: &VideoSurfaceId,
+        generation: u32,
+        audio: VideoAudioSettings,
+        session: &PlaybackSession,
+    ) -> Self {
         let clip = session.clip().get();
         Self {
             surface: id.token(),
@@ -62,6 +72,7 @@ impl VideoSnapshot {
             speed: session.speed(),
             looping: session.looping(),
             has_audio: clip.as_ref().is_some_and(|clip| clip.audio.is_some()),
+            audio,
             width: clip.as_ref().map_or(0, |clip| clip.width),
             height: clip.as_ref().map_or(0, |clip| clip.height),
             selection: session.selection().cloned(),
@@ -79,6 +90,7 @@ impl VideoSnapshot {
     pub(crate) fn without_session(
         id: &VideoSurfaceId,
         generation: u32,
+        audio: VideoAudioSettings,
         last_error: Option<PlaybackError>,
     ) -> Self {
         Self {
@@ -96,6 +108,7 @@ impl VideoSnapshot {
             speed: 1.0,
             looping: false,
             has_audio: false,
+            audio,
             width: 0,
             height: 0,
             selection: None,

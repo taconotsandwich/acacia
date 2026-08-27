@@ -6,6 +6,7 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 
+use crate::audio_settings::VideoAudioSettings;
 use crate::error::PlaybackError;
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
@@ -165,6 +166,7 @@ struct SurfaceRecord {
     generation: u32,
     last_error: Option<PlaybackError>,
     source: Option<SourceRequest>,
+    audio: VideoAudioSettings,
 }
 
 /// A source asked for through the API rather than written in the markup.
@@ -232,6 +234,23 @@ impl VideoState {
         }
     }
 
+    /// What this surface asks of the mixer, or the defaults for one the
+    /// document does not hold.
+    pub fn audio_settings(&self, id: &VideoSurfaceId) -> VideoAudioSettings {
+        self.surfaces
+            .get(id)
+            .map_or_else(VideoAudioSettings::default, |record| record.audio)
+    }
+
+    /// Change what this surface asks of the mixer, from the next tick.
+    ///
+    /// Kept on the surface rather than on the session so that it outlives a
+    /// source change: a game that turned a surface down is talking about the
+    /// surface, not about the clip that happens to be on it.
+    pub fn audio_settings_mut(&mut self, id: &VideoSurfaceId) -> &mut VideoAudioSettings {
+        &mut self.surfaces.entry(id.clone()).or_default().audio
+    }
+
     /// Queue an event for a surface, stamped with the source it is about.
     ///
     /// The only way events are made. The generation is read from the surface's
@@ -296,10 +315,13 @@ impl VideoState {
         let id = self.find(token)?;
         let record = self.surfaces.get(id)?;
         Some(match self.sessions.get(id) {
-            Some(session) => VideoSnapshot::of(id, record.generation, session),
-            None => {
-                VideoSnapshot::without_session(id, record.generation, record.last_error.clone())
-            }
+            Some(session) => VideoSnapshot::of(id, record.generation, record.audio, session),
+            None => VideoSnapshot::without_session(
+                id,
+                record.generation,
+                record.audio,
+                record.last_error.clone(),
+            ),
         })
     }
 }

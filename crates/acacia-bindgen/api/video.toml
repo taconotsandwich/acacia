@@ -71,6 +71,15 @@ fields = [
     { name = "error_category", type = "VideoErrorCategory" },
     { name = "error_backend", type = "VideoBackend" },
     { name = "error_retryable", type = "u8" },
+    # What the surface asks of the mixer. Appended rather than grouped with
+    # `has_audio`, so every offset already asserted stays put: the three bytes
+    # land in tail padding the record already had, and the two wider fields
+    # follow.
+    { name = "audio_muted", type = "u8" },
+    { name = "audio_enabled", type = "u8" },
+    { name = "audio_priority", type = "u8" },
+    { name = "audio_volume", type = "f32" },
+    { name = "audio_bus", type = "u32" },
 ]
 
 # Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which
@@ -236,6 +245,61 @@ params = [
     { name = "speed", type = "f32" },
 ]
 doc = "Set the rate the surface plays at."
+
+# The audio settings belong to the surface rather than to the clip on it, so
+# unlike the transport they apply to a surface with no session and survive a
+# source change. They are recorded here and reach the mixer on the next update,
+# when the tick sends whatever the running voice does not already match.
+
+[[functions]]
+name = "acacia_video_set_volume"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set the surface's linear gain; one is the clip as authored, and it is not capped there."
+
+[[functions]]
+name = "acacia_video_set_muted"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "muted", type = "u8" },
+]
+doc = "Silence the surface without giving up its mixer voice (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_video_set_audio_enabled"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set whether the surface routes audio at all; switching it off releases the voice (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_video_set_audio_bus"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "bus", type = "u32" },
+]
+doc = "Set the mixer bus the surface's voice plays on; zero is the master bus. Restarts a running voice."
+
+[[functions]]
+name = "acacia_video_set_audio_priority"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "priority", type = "u8" },
+]
+doc = "Set what the surface's voice is worth when the mixer runs out of them. Restarts a running voice."
 
 [[functions]]
 name = "acacia_video_set_source"

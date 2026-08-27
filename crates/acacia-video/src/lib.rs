@@ -26,6 +26,7 @@
 pub(crate) mod audio_route;
 #[cfg(feature = "authoring")]
 pub mod authoring;
+pub mod audio_settings;
 pub mod clip;
 pub mod control;
 pub mod decode;
@@ -46,6 +47,7 @@ pub use authoring::{
     video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
     VIDEO_RUNTIME_EXTENSION,
 };
+pub use audio_settings::VideoAudioSettings;
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };

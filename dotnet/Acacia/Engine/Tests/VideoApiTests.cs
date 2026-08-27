@@ -171,7 +171,7 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(56, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(64, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -188,6 +188,15 @@ public class VideoApiTests
         Assert.Equal(46, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorCategory)).ToInt32());
         Assert.Equal(47, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorBackend)).ToInt32());
         Assert.Equal(48, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorRetryable)).ToInt32());
+
+        // The audio settings were appended rather than grouped with HasAudio, so
+        // every offset above is the one it was before they existed. The three
+        // bytes land in tail padding the 56-byte record already carried.
+        Assert.Equal(49, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioMuted)).ToInt32());
+        Assert.Equal(50, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioEnabled)).ToInt32());
+        Assert.Equal(51, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioPriority)).ToInt32());
+        Assert.Equal(52, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioVolume)).ToInt32());
+        Assert.Equal(56, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioBus)).ToInt32());
     }
 
     [Fact]
@@ -222,6 +231,14 @@ public class VideoApiTests
         Assert.Throws<InvalidOperationException>(surface.Play);
         Assert.Throws<InvalidOperationException>(() => surface.Seek(1.0));
         Assert.Throws<InvalidOperationException>(() => surface.SetSource("clip.webm"));
+
+        // The audio settings apply to a surface with no clip, but not to one the
+        // document does not hold at all -- which is what this surface is.
+        Assert.Throws<InvalidOperationException>(() => surface.SetVolume(0.5f));
+        Assert.Throws<InvalidOperationException>(() => surface.SetMuted(true));
+        Assert.Throws<InvalidOperationException>(() => surface.SetAudioEnabled(false));
+        Assert.Throws<InvalidOperationException>(() => surface.SetAudioBus(1));
+        Assert.Throws<InvalidOperationException>(() => surface.SetAudioPriority(10));
     }
 
     [Fact]

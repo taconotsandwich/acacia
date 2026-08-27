@@ -129,11 +129,13 @@ fn audio_tick<'a>(
     voice: u32,
     audio_state: OptionalAudioState<'a>,
     audio_clock: Option<&'a acacia_audio::AudioClock>,
+    settings: crate::audio_settings::VideoAudioSettings,
 ) -> crate::session::AudioTick<'a> {
     Some(crate::session::AudioRoute {
         state: audio_state,
         clock: audio_clock,
         voice,
+        settings,
     })
 }
 
@@ -353,6 +355,10 @@ pub fn ui_video_system(world: &mut World) {
                 );
             }
 
+            // Read before the session borrow: the settings live on the
+            // surface, and the tick that applies them takes the state mutably.
+            #[cfg(feature = "audio")]
+            let audio_settings = state.audio_settings(&id);
             let Some(session) = state.sessions.get_mut(&id) else {
                 continue;
             };
@@ -396,7 +402,10 @@ pub fn ui_video_system(world: &mut World) {
             }
 
             #[cfg(feature = "audio")]
-            let update = session.tick(dt, audio_tick(surface_key, audio_state, audio_clock));
+            let update = session.tick(
+                dt,
+                audio_tick(surface_key, audio_state, audio_clock, audio_settings),
+            );
             #[cfg(not(feature = "audio"))]
             let update = session.tick(dt, ());
 
