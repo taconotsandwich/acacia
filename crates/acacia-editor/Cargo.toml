@@ -188,6 +188,7 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
+acacia-fs = { path = "../acacia-fs" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light3d = { path = "../acacia-light3d", optional = true }

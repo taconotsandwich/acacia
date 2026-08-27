@@ -31,47 +31,13 @@ pub(super) fn copy_file_to_dir(source: &Path, dest_dir: &Path) -> Result<(), Str
 }
 
 pub(super) fn copy_dir_contents(source_dir: &Path, dest_dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dest_dir).map_err(|err| format!("create {}: {err}", dest_dir.display()))?;
-    for entry in
-        fs::read_dir(source_dir).map_err(|err| format!("read {}: {err}", source_dir.display()))?
-    {
-        let entry = entry.map_err(|err| format!("read {} entry: {err}", source_dir.display()))?;
-        let source = entry.path();
-        let dest = dest_dir.join(entry.file_name());
-        if entry
-            .file_type()
-            .map_err(|err| format!("read {} entry: {err}", source_dir.display()))?
-            .is_dir()
-        {
-            copy_dir_recursive(&source, &dest)?;
-        } else {
-            fs::copy(&source, &dest)
-                .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
-        }
-    }
-    Ok(())
-}
-
-fn copy_dir_recursive(source_dir: &Path, dest_dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dest_dir).map_err(|err| format!("create {}: {err}", dest_dir.display()))?;
-    for entry in
-        fs::read_dir(source_dir).map_err(|err| format!("read {}: {err}", source_dir.display()))?
-    {
-        let entry = entry.map_err(|err| format!("read {} entry: {err}", source_dir.display()))?;
-        let source = entry.path();
-        let dest = dest_dir.join(entry.file_name());
-        if entry
-            .file_type()
-            .map_err(|err| format!("read {} entry: {err}", source_dir.display()))?
-            .is_dir()
-        {
-            copy_dir_recursive(&source, &dest)?;
-        } else {
-            fs::copy(&source, &dest)
-                .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
-        }
-    }
-    Ok(())
+    acacia_fs::copy_dir_recursive(source_dir, dest_dir).map_err(|err| {
+        format!(
+            "copy {} to {}: {err}",
+            source_dir.display(),
+            dest_dir.display()
+        )
+    })
 }
 
 #[cfg(unix)]

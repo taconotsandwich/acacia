@@ -118,30 +118,18 @@ pub(crate) fn load_managed_scripts(
     }
 }
 
+/// Recursively collect every staged file under the managed scripts directory.
+///
+/// Directory-ness comes from the directory entry's own type, never from
+/// `Path::is_dir`, which follows symbolic links: a directory symlink pointing
+/// back at one of its own ancestors is reported as a plain entry rather than
+/// descended into, so a link cycle terminates. The result is sorted; both
+/// callers that inspect the contents pick the first match by sorted order.
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub(super) fn collect_files(
     dir: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
-    let mut files = Vec::new();
-    collect_files_inner(dir, &mut files)?;
-    Ok(files)
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-fn collect_files_inner(
-    dir: &std::path::Path,
-    files: &mut Vec<std::path::PathBuf>,
-) -> Result<(), std::io::Error> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.is_dir() {
-            collect_files_inner(&path, files)?;
-        } else {
-            files.push(path);
-        }
-    }
-    Ok(())
+    acacia_fs::walk_files(dir, acacia_fs::WalkOptions::default())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32"), feature = "scripting"))]

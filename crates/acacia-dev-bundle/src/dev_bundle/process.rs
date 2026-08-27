@@ -4,8 +4,12 @@ use std::{env, path::Path, process::Command};
 use std::os::unix::process::ExitStatusExt;
 
 pub(super) fn require_tool_in_path(tool: &str) -> Result<(), String> {
-    let paths = env::var_os("PATH").ok_or_else(|| "PATH is not set".to_string())?;
-    if env::split_paths(&paths).any(|path| path.join(tool).is_file()) {
+    // `find_executable` reports a missing tool and an unset `PATH` the same
+    // way, so the environment is checked first to keep the two messages apart.
+    if env::var_os("PATH").is_none() {
+        return Err("PATH is not set".to_string());
+    }
+    if acacia_fs::find_executable(tool).is_some() {
         return Ok(());
     }
     Err(format!("{tool} is required"))

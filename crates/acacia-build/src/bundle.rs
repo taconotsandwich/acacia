@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use acacia_fs::{walk_files, WalkOptions};
+
 mod android;
 mod bare;
 mod desktop;
@@ -16,28 +18,6 @@ fn executable_parent_payload(executable: &Path) -> PathBuf {
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default()
-}
-
-fn copy_optional_dir(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
-    if !src.exists() {
-        return Ok(());
-    }
-    copy_dir_recursive(src, dst)
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
-    std::fs::create_dir_all(dst)?;
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let src_path = entry.path();
-        let dst_path = dst.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_dir_recursive(&src_path, &dst_path)?;
-        } else {
-            std::fs::copy(&src_path, &dst_path)?;
-        }
-    }
-    Ok(())
 }
 
 fn replace_bundle_dir(
@@ -87,31 +67,8 @@ fn replace_bundle_dir(
     Ok(())
 }
 
-fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
-    let mut files = Vec::new();
-    if !dir.exists() {
-        return Ok(files);
-    }
-    collect_files_inner(dir, &mut files)?;
-    files.sort();
-    Ok(files)
-}
-
-fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::io::Error> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            collect_files_inner(&path, files)?;
-        } else {
-            files.push(path);
-        }
-    }
-    Ok(())
-}
-
 fn find_named_or_ext(dir: &Path, name: &str, ext: &str) -> Option<PathBuf> {
-    let files = collect_files(dir).ok()?;
+    let files = walk_files(dir, WalkOptions::default().missing_dir_empty()).ok()?;
     files
         .iter()
         .find(|path| path.file_name().and_then(|value| value.to_str()) == Some(name))

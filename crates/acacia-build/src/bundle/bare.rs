@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use super::{copy_dir_recursive, replace_bundle_dir};
+use acacia_fs::copy_dir_recursive;
+
+use super::replace_bundle_dir;
 
 pub fn bundle_bare(
     output_dir: &Path,

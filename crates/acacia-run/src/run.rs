@@ -7,7 +7,7 @@
 //! the `.app` with `simctl`, and launches it. Web serves the generated browser
 //! bundle on localhost. Other targets return a clear unsupported-target error.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
@@ -128,15 +128,6 @@ fn smoke_duration(smoke_seconds: Option<u64>) -> Result<Option<Duration>, CliErr
             }
         })
         .transpose()
-}
-
-/// Minimal `which`: is `name` resolvable on `PATH`?
-fn which(name: &str) -> Option<PathBuf> {
-    let paths = std::env::var_os("PATH")?;
-    std::env::split_paths(&paths).find_map(|dir| {
-        let candidate = dir.join(name);
-        candidate.is_file().then_some(candidate)
-    })
 }
 
 #[cfg(test)]

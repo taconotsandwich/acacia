@@ -362,6 +362,7 @@ dependencies = [
  "acacia-cloth",
  "acacia-core",
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-graph-view-ui",
  "acacia-import",
  "acacia-light2d",
@@ -506,6 +507,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-cli",
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-gpu",
  "acacia-project",
  "acacia-rhi",
@@ -532,6 +534,7 @@ name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "clap",
@@ -594,6 +597,7 @@ dependencies = [
  "acacia-editor-test-support",
  "acacia-editor-theme",
  "acacia-engine-packages",
+ "acacia-fs",
  "acacia-graph",
  "acacia-import",
  "acacia-import-protocol",
@@ -929,6 +933,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-fs"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
@@ -1098,6 +1109,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-engine-packages",
  "acacia-fbx",
+ "acacia-fs",
  "acacia-gltf",
  "acacia-graph",
  "acacia-graph-view",
@@ -1716,6 +1728,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-engine-packages",
+ "acacia-fs",
  "serde",
  "serde_json",
  "tempfile",
@@ -1867,6 +1880,7 @@ name = "acacia-run"
 version = "0.1.0"
 dependencies = [
  "acacia-build",
+ "acacia-fs",
  "acacia-project",
  "tempfile",
  "thiserror 2.0.20",
@@ -1887,6 +1901,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-fs",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -1998,6 +2013,7 @@ dependencies = [
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-fs",
  "acacia-paths",
  "acacia-scripting-core",
  "clap",
@@ -2376,6 +2392,7 @@ dependencies = [
 name = "acacia-validation"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "serde",
  "serde_json",
  "sha2",

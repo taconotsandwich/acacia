@@ -1,13 +1,14 @@
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
+use acacia_fs::copy_dir_if_exists;
 use acacia_project::bundle_staging::{
     declared_source_metadata, declared_source_path, stage_native_libraries, stage_resources,
     StagedDestinations,
 };
 use acacia_project::manifest::{BundleSection, ProjectManifest};
 
-use super::{copy_optional_dir, executable_parent_payload, replace_bundle_dir};
+use super::{executable_parent_payload, replace_bundle_dir};
 
 mod macos;
 #[cfg(test)]
@@ -45,11 +46,11 @@ pub fn bundle_macos(
             executable_destination.clone(),
             "bundle executable".to_string(),
         )]);
-        copy_optional_dir(
+        copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &resources.join("data"),
         )?;
-        copy_optional_dir(
+        copy_dir_if_exists(
             &executable_parent_payload(executable).join("scripts"),
             &resources.join("scripts"),
         )?;
@@ -85,11 +86,11 @@ pub fn bundle_windows(
         std::fs::copy(executable, &executable_destination)?;
         let mut destinations =
             StagedDestinations::from([(executable_destination, "bundle executable".to_string())]);
-        copy_optional_dir(
+        copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &bundle_dir.join("data"),
         )?;
-        copy_optional_dir(
+        copy_dir_if_exists(
             &executable_parent_payload(executable).join("scripts"),
             &bundle_dir.join("scripts"),
         )?;
@@ -126,11 +127,11 @@ pub fn bundle_linux(
                 "generated Linux launch script".to_string(),
             ),
         ]);
-        copy_optional_dir(
+        copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &bundle_dir.join("data"),
         )?;
-        copy_optional_dir(
+        copy_dir_if_exists(
             &executable_parent_payload(executable).join("scripts"),
             &bundle_dir.join("scripts"),
         )?;

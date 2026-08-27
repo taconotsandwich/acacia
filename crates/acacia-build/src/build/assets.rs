@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
+use acacia_fs::{walk_files, WalkOptions};
 use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
@@ -14,7 +15,7 @@ use acacia_scripting_core::{
 
 use super::node_capabilities::PackedNodeCapabilities;
 use super::runtime_manifest::validated_startup_world_path;
-use super::{fs::walk_files, BuildContext, CliError};
+use super::{BuildContext, CliError};
 
 pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
     let data_dir = ctx.build_dir.join("data");
@@ -138,7 +139,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
         let worlds_dir = dir.join("node_assets");
         let mut all_refs = Vec::new();
         if worlds_dir.exists() {
-            for entry in walk_files(&worlds_dir)? {
+            for entry in walk_files(&worlds_dir, WalkOptions::default().unsorted())? {
                 if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                     let content = std::fs::read_to_string(&entry)?;
                     let tree_file = acacia_node::parse_node_file(&content).map_err(|e| {
@@ -252,7 +253,7 @@ pub(super) fn step_pack_nodes_with_catalog(
 
     let trees_dir = ctx.asset_dir.join("worlds");
     if trees_dir.exists() {
-        for entry in walk_files(&trees_dir)? {
+        for entry in walk_files(&trees_dir, WalkOptions::default().unsorted())? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                 let out_path = pack_node_file(&inputs, &entry, &mut resolver, &mut capabilities)?;
                 if packed_outputs.insert(out_path) {

@@ -1,7 +1,9 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use super::{fs::walk_files, BuildContext, CliError};
+use acacia_fs::{walk_files, WalkOptions};
+
+use super::{BuildContext, CliError};
 
 const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.js",
@@ -91,7 +93,7 @@ pub(super) fn stage_relinked_browser_native_assets(
     let obj_root = ctx.cache_dir.join("scripts/obj");
     let mut wasm_candidates = Vec::new();
     if obj_root.exists() {
-        for path in walk_files(&obj_root)? {
+        for path in walk_files(&obj_root, WalkOptions::default().unsorted())? {
             if path.file_name() == Some(OsStr::new("dotnet.native.wasm"))
                 && is_browser_publish_native_asset(&path, configuration)
             {

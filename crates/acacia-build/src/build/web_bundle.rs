@@ -1,11 +1,11 @@
 use std::path::{Component, Path};
 
 use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
+use acacia_fs::{walk_files, WalkOptions};
 use serde::Serialize;
 
 use super::{
-    fs::walk_files, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files,
-    BuildContext, CliError,
+    runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files, BuildContext, CliError,
 };
 
 const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";
@@ -50,7 +50,7 @@ pub(super) fn bundle_web(
 pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError> {
     let manifest_path = output_dir.join(WEB_ASSET_MANIFEST_FILE);
     let mut files = Vec::new();
-    for path in walk_files(output_dir).map_err(|err| {
+    for path in walk_files(output_dir, WalkOptions::default()).map_err(|err| {
         CliError::Other(format!(
             "failed to walk Web bundle {}: {err}",
             output_dir.display()

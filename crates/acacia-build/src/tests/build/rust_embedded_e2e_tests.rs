@@ -64,7 +64,7 @@ fn rust_embedded_scripts_pack_and_link_without_managed_artifacts() {
     // project compiles no `field_map.bin`/`behavior_manifest.json`; their
     // presence would mean a managed compile crept back into the pipeline, whereas
     // the pack step no longer requires them for native scripts.
-    let build_files = walk_files(&ctx.build_dir).expect("walk the build output tree");
+    let build_files = walk_files(&ctx.build_dir, WalkOptions::default()).expect("walk the build output tree");
     for artifact in managed_metadata::RUNTIME_METADATA_ARTIFACTS {
         let offenders: Vec<&PathBuf> = build_files
             .iter()
@@ -80,7 +80,7 @@ fn rust_embedded_scripts_pack_and_link_without_managed_artifacts() {
     // the host cargo graph, so `data/plugins` is never populated.
     let plugins_dir = ctx.build_dir.join("data").join("plugins");
     let staged_plugin_dylibs = if plugins_dir.is_dir() {
-        walk_files(&plugins_dir).expect("walk the staged plugins dir")
+        walk_files(&plugins_dir, WalkOptions::default()).expect("walk the staged plugins dir")
     } else {
         Vec::new()
     };

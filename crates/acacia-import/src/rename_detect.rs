@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{hash_file, AssetRegistry, Sha256Digest};
 use acacia_core::AssetId;
+use acacia_fs::{walk_files, WalkOptions};
 
 /// Detects file renames and moves by comparing content hashes.
 ///
@@ -63,7 +64,7 @@ impl RenameDetector {
             return Ok(renames);
         }
 
-        for file_path in collect_files_recursive(asset_dir)? {
+        for file_path in walk_files(asset_dir, WalkOptions::default().unsorted())? {
             let relative = file_path
                 .strip_prefix(asset_dir)
                 .unwrap_or(&file_path)
@@ -90,25 +91,6 @@ impl RenameDetector {
 fn source_path_from_registry_path(path: &str) -> Option<&str> {
     let source_path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
     source_path.strip_prefix("assets/")
-}
-
-fn collect_files_recursive(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
-    let mut files = Vec::new();
-    collect_inner(dir, &mut files)?;
-    Ok(files)
-}
-
-fn collect_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::io::Error> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            collect_inner(&path, files)?;
-        } else {
-            files.push(path);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

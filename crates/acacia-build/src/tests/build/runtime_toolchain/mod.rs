@@ -5,7 +5,7 @@ fn linux_cross_tool_resolver_accepts_both_common_prefixes() {
     for prefix in ["x86_64-linux-gnu", "x86_64-unknown-linux-gnu"] {
         let temp = tempfile::tempdir().unwrap();
         let tool = temp.path().join(format!("{prefix}-gcc"));
-        std::fs::write(&tool, []).unwrap();
+        write_executable(&tool);
 
         assert_eq!(
             find_linux_cross_tool("gcc", [temp.path().to_path_buf()]),
@@ -54,4 +54,16 @@ fn linux_cross_defaults_preserve_explicit_overrides() {
     );
 
     assert_eq!(command.get_envs().count(), 0);
+}
+
+/// Cross-tool resolution requires an executable mode bit, so a fixture tool
+/// has to be written as one rather than as an empty regular file.
+fn write_executable(path: &std::path::Path) {
+    std::fs::write(path, []).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
 }

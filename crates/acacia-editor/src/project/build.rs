@@ -30,12 +30,12 @@ pub(super) use managed::{
     resolve_editor_dotnet_tools_from_candidates, resolve_existing_package_script_projects,
     workspace_root, EditorDotnetToolSource,
 };
+#[cfg(test)]
+pub(super) use platform::run_streaming_command;
 pub use platform::{
     prepare_platform_build_params, run_platform_build_blocking, PlatformBuildError,
     PlatformBuildParams, PlatformBuildSummary,
 };
-#[cfg(test)]
-pub(super) use platform::{run_streaming_command, which_on_path};
 pub(in crate::project) use process::run_cancellable_command;
 pub use process::BuildCancelHandle;
 

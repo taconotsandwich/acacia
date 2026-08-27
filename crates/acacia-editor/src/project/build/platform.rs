@@ -174,7 +174,7 @@ pub(super) fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
             }
         }
     }
-    if let Some(path) = which_on_path(path_cli_name()) {
+    if let Some(path) = acacia_fs::find_executable(path_cli_name()) {
         return Ok(path);
     }
     Err(PlatformBuildError::CliNotFound(
@@ -183,15 +183,6 @@ pub(super) fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
          `cargo install --path crates/acacia-cli`"
             .to_string(),
     ))
-}
-
-/// Minimal `which`: the first `PATH` entry containing an executable file `name`.
-pub(in crate::project) fn which_on_path(name: &str) -> Option<PathBuf> {
-    let paths = std::env::var_os("PATH")?;
-    std::env::split_paths(&paths).find_map(|dir| {
-        let candidate = dir.join(name);
-        candidate.is_file().then_some(candidate)
-    })
 }
 
 /// Run `acacia build` (or `acacia run`) for the requested target/profile, streaming

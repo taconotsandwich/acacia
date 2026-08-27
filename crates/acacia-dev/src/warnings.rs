@@ -30,6 +30,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-dev-bundle",
     "acacia-dylib",
     "acacia-ecs",
+    "acacia-fs",
     "acacia-editor-manifest",
     "acacia-editor-play",
     "acacia-editor-protocol",

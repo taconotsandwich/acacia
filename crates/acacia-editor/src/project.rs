@@ -149,7 +149,7 @@ pub use build::{
 use build::{
     ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
     resolve_editor_dotnet_tools_from_candidates, run_cancellable_command, run_streaming_command,
-    which_on_path, workspace_root, EditorDotnetToolSource,
+    workspace_root, EditorDotnetToolSource,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]

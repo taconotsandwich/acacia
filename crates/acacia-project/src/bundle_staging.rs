@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
+use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
+
 use crate::manifest::{BundleNativeLibrary, BundleSection};
 
 /// Destinations already claimed during one staging pass, mapped to the
@@ -100,7 +102,7 @@ pub fn stage_resources(
         let owner = format!("bundle resource source '{}'", resource.source);
         if metadata.is_dir() {
             reject_reserved_destination(destinations, &destination, &owner)?;
-            for source_file in collect_files(&source)? {
+            for source_file in walk_files(&source, WalkOptions::default().missing_dir_empty())? {
                 let relative = source_file.strip_prefix(&source).map_err(|error| {
                     Error::other(format!(
                         "failed to map bundle resource source '{}': {error}",
@@ -276,44 +278,6 @@ pub fn reject_reserved_destination(
 /// Interpret a declared path with either separator as a portable path.
 pub fn portable_bundle_path(path: &str) -> PathBuf {
     PathBuf::from(path.replace('\\', "/"))
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), Error> {
-    std::fs::create_dir_all(dst)?;
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let src_path = entry.path();
-        let dst_path = dst.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_dir_recursive(&src_path, &dst_path)?;
-        } else {
-            std::fs::copy(&src_path, &dst_path)?;
-        }
-    }
-    Ok(())
-}
-
-fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, Error> {
-    let mut files = Vec::new();
-    if !dir.exists() {
-        return Ok(files);
-    }
-    collect_files_inner(dir, &mut files)?;
-    files.sort();
-    Ok(files)
-}
-
-fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Error> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            collect_files_inner(&path, files)?;
-        } else {
-            files.push(path);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
