@@ -34,6 +34,7 @@ include!("distribution_artifacts.rs");
 include!("gpu_tiers.rs");
 include!("gpu_inventory.rs");
 include!("acceptance_tier.rs");
+include!("tier_capabilities.rs");
 include!("tiers.rs");
 include!("tiers_membership.rs");
 include!("coverage.rs");
