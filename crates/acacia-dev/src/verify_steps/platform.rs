@@ -408,6 +408,36 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
     .no_cache()]
 }
 
+pub(crate) fn net_impairment_steps() -> Vec<Step> {
+    vec![required_libtest_step(
+        "net.impairment",
+        "network impairment conformance",
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-dev",
+            "--test",
+            "net_impairment",
+            "net_impairment",
+            "--",
+            "--ignored",
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+        ],
+        RequiredCapabilityKind::LinuxNetworkIsolation,
+        LibtestSelection::new(Some("net_impairment"), true, true),
+        vec![LibtestSuite::new(
+            "acacia-dev",
+            CargoTestTarget::IntegrationTest("net_impairment"))],
+    )
+    .requiring_host(HostPlatform::LinuxX86_64)
+    .with_env("RUST_TEST_THREADS", "1")
+    .with_timeout(Duration::from_secs(1_800))
+    .no_cache()]
+}
+
 pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {
     let mut steps = coreclr_fixture_steps();
     steps.extend([

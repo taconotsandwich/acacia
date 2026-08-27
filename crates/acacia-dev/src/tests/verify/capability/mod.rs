@@ -28,6 +28,10 @@ fn capability_names_are_closed_and_canonical() {
         ),
         (RequiredCapabilityKind::UnixTar, "unix-tar"),
         (RequiredCapabilityKind::LinuxX86_64Host, "linux-x86_64-host"),
+        (
+            RequiredCapabilityKind::LinuxNetworkIsolation,
+            "linux-network-isolation",
+        ),
     ];
     for (capability, name) in names {
         assert_eq!(capability.as_str(), name);
@@ -80,12 +84,25 @@ fn non_gpu_capabilities_do_not_invoke_the_gpu_probe() {
         RequiredCapabilityKind::MacOsCodesignHdiutil,
         RequiredCapabilityKind::UnixTar,
         RequiredCapabilityKind::LinuxX86_64Host,
+        RequiredCapabilityKind::LinuxNetworkIsolation,
     ] {
         assert_eq!(
-            preflight_with(capability, || panic!("unexpected GPU probe")),
+            preflight_with(capability, || panic!("unexpected GPU probe"), || Ok(()),),
             CapabilityPreflight::Ready
         );
     }
+}
+
+#[test]
+fn network_isolation_probe_failure_is_unavailable() {
+    let CapabilityPreflight::Unavailable(reason) = preflight_with(
+        RequiredCapabilityKind::LinuxNetworkIsolation,
+        || panic!("unexpected GPU probe"),
+        || Err("injected netem denial".to_string()),
+    ) else {
+        panic!("network isolation probe failure must be unavailable");
+    };
+    assert!(reason.contains("injected netem denial"));
 }
 
 #[test]
@@ -94,6 +111,7 @@ fn configured_target_device_capability_is_ready() {
     let result = target_device_step().validate_required_artifacts_and_capability_with(
         root.path(),
         || panic!("unexpected GPU probe"),
+        || panic!("unexpected network probe"),
         |name| match name {
             TARGET_DEVICE_RUNNER_PATH_ENV | TARGET_DEVICE_ID_ENV => Some(OsString::new()),
             _ => panic!("unexpected environment lookup: {name}"),
@@ -110,6 +128,7 @@ fn unconfigured_target_device_capability_is_unavailable() {
         .validate_required_artifacts_and_capability_with(
             root.path(),
             || panic!("unexpected GPU probe"),
+            || panic!("unexpected network probe"),
             |_| None,
         )
     else {
@@ -127,6 +146,7 @@ fn target_device_runner_without_device_id_fails() {
         .validate_required_artifacts_and_capability_with(
             root.path(),
             || panic!("unexpected GPU probe"),
+            || panic!("unexpected network probe"),
             |name| (name == TARGET_DEVICE_RUNNER_PATH_ENV).then(OsString::new),
         )
     else {
@@ -143,6 +163,7 @@ fn target_device_id_without_runner_fails() {
         .validate_required_artifacts_and_capability_with(
             root.path(),
             || panic!("unexpected GPU probe"),
+            || panic!("unexpected network probe"),
             |name| (name == TARGET_DEVICE_ID_ENV).then(OsString::new),
         )
     else {
@@ -161,6 +182,7 @@ fn steps_without_target_device_marker_do_not_read_target_device_environment() {
         .validate_required_artifacts_and_capability_with(
             root.path(),
             || panic!("unexpected GPU probe"),
+            || panic!("unexpected network probe"),
             |_| panic!("unexpected target-device environment lookup"),
         )
         .is_ok());
@@ -178,6 +200,7 @@ fn required_artifact_failure_precedes_gpu_unavailability() {
     let Err(StepOutcome::Failed(reason)) = step.validate_required_artifacts_and_capability_with(
         root.path(),
         || panic!("GPU probe must not run before required artifact validation"),
+        || panic!("network probe must not run before required artifact validation"),
         |_| panic!("environment lookup must not run before required artifact validation"),
     ) else {
         panic!("missing required artifact must fail");

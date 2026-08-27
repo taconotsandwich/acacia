@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, ffi::OsString, path::Path, sync::OnceLock};
+use std::{collections::BTreeMap, ffi::OsString, path::Path, process::Command, sync::OnceLock};
 
 use acacia_gpu::{
     test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
@@ -24,6 +24,7 @@ pub(crate) enum RequiredCapabilityKind {
     MacOsCodesignHdiutil,
     UnixTar,
     LinuxX86_64Host,
+    LinuxNetworkIsolation,
 }
 
 impl RequiredCapabilityKind {
@@ -37,6 +38,7 @@ impl RequiredCapabilityKind {
             Self::MacOsCodesignHdiutil => "macos-codesign-hdiutil",
             Self::UnixTar => "unix-tar",
             Self::LinuxX86_64Host => "linux-x86_64-host",
+            Self::LinuxNetworkIsolation => "linux-network-isolation",
         }
     }
 }
@@ -50,6 +52,7 @@ enum CapabilityPreflight {
 
 static HARDWARE_GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
 static SOFTWARE_GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
+static LINUX_NETWORK_ISOLATION_PREFLIGHT: OnceLock<Result<(), String>> = OnceLock::new();
 const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
 const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
 
@@ -79,6 +82,7 @@ impl Step {
         self.validate_required_artifacts_and_capability_with(
             root,
             || cached_gpu_probe(self),
+            cached_network_isolation_probe,
             std::env::var_os,
         )
     }
@@ -87,6 +91,7 @@ impl Step {
         &self,
         root: &Path,
         gpu_probe: impl FnOnce() -> Result<(), GpuProbeFailure>,
+        network_probe: impl FnOnce() -> Result<(), String>,
         mut environment: impl FnMut(&'static str) -> Option<OsString>,
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
         let digests =
@@ -96,7 +101,9 @@ impl Step {
         if let Some(outcome) = self
             .evidence_policy
             .required_capability()
-            .and_then(|capability| preflight_with(capability, gpu_probe).into_outcome())
+            .and_then(|capability| {
+                preflight_with(capability, gpu_probe, network_probe).into_outcome()
+            })
         {
             return Err(outcome);
         }
@@ -154,12 +161,22 @@ fn cached_gpu_probe(step: &Step) -> Result<(), GpuProbeFailure> {
     }
 }
 
+fn cached_network_isolation_probe() -> Result<(), String> {
+    LINUX_NETWORK_ISOLATION_PREFLIGHT
+        .get_or_init(probe_network_isolation)
+        .clone()
+}
+
 fn preflight_with(
     capability: RequiredCapabilityKind,
     gpu_probe: impl FnOnce() -> Result<(), GpuProbeFailure>,
+    network_probe: impl FnOnce() -> Result<(), String>,
 ) -> CapabilityPreflight {
     match capability {
         RequiredCapabilityKind::GpuAdapter => classify_gpu_adapter(gpu_probe()),
+        RequiredCapabilityKind::LinuxNetworkIsolation => {
+            classify_network_isolation(network_probe())
+        }
         RequiredCapabilityKind::AudioOutputDevice
         | RequiredCapabilityKind::MetalToolchain
         | RequiredCapabilityKind::LinuxKdeGui
@@ -168,6 +185,63 @@ fn preflight_with(
         | RequiredCapabilityKind::UnixTar
         | RequiredCapabilityKind::LinuxX86_64Host => CapabilityPreflight::Ready,
     }
+}
+
+fn probe_network_isolation() -> Result<(), String> {
+    run_network_isolation_probe_part(
+        "mapped user and network namespace creation",
+        &["--user", "--map-root-user", "--net", "--", "true"],
+    )?;
+    run_network_isolation_probe_part(
+        "private loopback activation",
+        &[
+            "--user",
+            "--map-root-user",
+            "--net",
+            "--",
+            "ip",
+            "link",
+            "set",
+            "lo",
+            "up",
+        ],
+    )?;
+    run_network_isolation_probe_part(
+        "netem qdisc lifecycle",
+        &[
+            "--user",
+            "--map-root-user",
+            "--net",
+            "--",
+            "sh",
+            "-c",
+            "ip link set lo up && tc qdisc add dev lo root netem delay 1ms && tc qdisc del dev lo root",
+        ],
+    )
+}
+
+fn run_network_isolation_probe_part(part: &str, arguments: &[&str]) -> Result<(), String> {
+    let output = Command::new("unshare")
+        .args(arguments)
+        .output()
+        .map_err(|error| {
+            format!(
+                "{part} failed to launch unshare: {error}; child stderr: <unavailable because the child did not start>"
+            )
+        })?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = if stderr.trim().is_empty() {
+        "<empty>"
+    } else {
+        stderr.trim()
+    };
+    Err(format!(
+        "{part} failed: unshare exited with {}; child stderr: {stderr}",
+        output.status
+    ))
 }
 
 fn probe_gpu_adapter(adapter: &'static str) -> Result<(), GpuProbeFailure> {
@@ -210,6 +284,15 @@ fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> CapabilityPrefli
         Err(failure) => CapabilityPreflight::Failed(format!(
             "gpu-adapter capability preflight failed: {}",
             gpu_failure_detail(&failure)
+        )),
+    }
+}
+
+fn classify_network_isolation(result: Result<(), String>) -> CapabilityPreflight {
+    match result {
+        Ok(()) => CapabilityPreflight::Ready,
+        Err(reason) => CapabilityPreflight::Unavailable(format!(
+            "required linux-network-isolation capability is unavailable: {reason}"
         )),
     }
 }
