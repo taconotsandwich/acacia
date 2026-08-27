@@ -27,6 +27,7 @@ pub(crate) mod audio_route;
 #[cfg(feature = "authoring")]
 pub mod authoring;
 pub mod clip;
+pub mod control;
 pub mod decode;
 pub mod error;
 pub mod events;
@@ -48,6 +49,7 @@ pub use authoring::{
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
+pub use control::VideoSurface;
 pub use decode::registry::{
     BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend,
     DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,

@@ -294,6 +294,14 @@ impl PlaybackSession {
         }
     }
 
+    /// The seek waiting for the next tick, if one was asked for.
+    ///
+    /// Successive seeks collapse to the last one, which is what this reports:
+    /// asking three times before a tick moves the transport once.
+    pub fn pending_seek(&self) -> Option<f64> {
+        self.seek_request
+    }
+
     /// Advance one frame of engine time: route audio, move the clock, and keep
     /// the decoder pointed at the frame the clock now covers.
     pub fn tick(&mut self, dt: f64, audio: AudioTick<'_>) -> SessionUpdate {
