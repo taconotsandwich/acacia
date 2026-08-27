@@ -218,6 +218,37 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
+        // The plugin-dylib script tests are gated on three non-default
+        // features at once, so no other step in this tier compiles them. They
+        // are the only coverage of the host/plugin ABI layout guard, which is
+        // exactly the check that goes quiet when a feature silently changes a
+        // struct's layout on one side of the boundary.
+        libtest_step(
+            "fast.runtime-plugin-dylib-scripts",
+            "runtime plugin dylib script contracts",
+            vec![
+                "test",
+                "-p",
+                "acacia-runtime",
+                "--no-default-features",
+                "--features",
+                "scripting-rs,native-plugin-dylib,acacia-physics3d",
+                "--lib",
+                "rust_scripts::tests::",
+                "--",
+                // Each test loads a plugin dylib into this process and
+                // registers its components; two at once collide in the
+                // archetype table and abort the harness.
+                "--test-threads=1",
+            ],
+            LibtestSelection::new(Some("rust_scripts::tests::"), false, false),
+            vec![LibtestSuite::new(
+                "acacia-runtime",
+                CargoTestTarget::Lib)],
+        )
+        // Builds each fixture plugin as its own cargo workspace, then queues
+        // on cargo's artifact-directory lock behind concurrent steps.
+        .with_timeout(Duration::from_secs(900)),
         libtest_step(
             "fast.editor-shell-tests",
             "editor shell unit tests",
