@@ -192,6 +192,9 @@ fn editor_runtime_package_test_step() -> Step {
                 "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("scripted_play"))
             ,
+            LibtestSuite::new(
+                "acacia-editor-runtime",
+                CargoTestTarget::IntegrationTest("video_presentation")),
             doc_tests_suite("acacia-editor-runtime", "acacia_editor_runtime"),
         ],
     )

@@ -398,7 +398,7 @@ fn heavy_and_ui_steps_use_cargo_with_explicit_timeouts() {
 #[test]
 fn gpu_subtiers_match_combined_gpu_tier() {
     assert_eq!(gpu_runtime_steps().len(), 1);
-    assert_eq!(gpu_readback_steps().len(), 2);
+    assert_eq!(gpu_readback_steps().len(), 3);
     assert_eq!(gpu_shell_steps().len(), 4);
 
     let expected = [

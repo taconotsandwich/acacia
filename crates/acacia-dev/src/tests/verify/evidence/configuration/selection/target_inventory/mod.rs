@@ -214,7 +214,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             .iter()
             .filter(|(_, _, predicate)| predicate.is_some())
             .count(),
-        36
+        37
     );
     assert_eq!(
         roots
