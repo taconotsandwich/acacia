@@ -27,6 +27,7 @@ internal static partial class ConformanceClientRole
     private static long s_nextSoakPingMilliseconds;
     private static long s_pingIntervalMilliseconds;
     private static long s_primaryElapsedMilliseconds;
+    private static TimeSpan s_pongTimeout = TimeSpan.FromSeconds(5);
     private static TimeSpan s_soakDuration;
     private static string s_transport = "";
     private static string s_baseUrl = "";
@@ -55,6 +56,7 @@ internal static partial class ConformanceClientRole
         ResetState();
         try
         {
+            s_pongTimeout = ReadPongTimeout();
             s_iterations = RequiredInt("ACACIA_CONFORMANCE_ITERATIONS");
             if (s_iterations > MaxPings)
             {
@@ -252,7 +254,7 @@ internal static partial class ConformanceClientRole
             {
                 s_pendingPing = null;
             }
-            else if (Stopwatch.GetElapsedTime(s_pendingPingStartedAt) >= TimeSpan.FromSeconds(5))
+            else if (Stopwatch.GetElapsedTime(s_pendingPingStartedAt) >= s_pongTimeout)
             {
                 throw new TimeoutException(
                     $"Pong {pending} timed out: {s_connectionError}; {Network.LastErrorDetail}");
@@ -444,6 +446,15 @@ internal static partial class ConformanceClientRole
     {
         if (Stopwatch.GetElapsedTime(s_phaseStartedAt) >= timeout)
             throw new TimeoutException(message);
+    }
+
+    private static TimeSpan ReadPongTimeout()
+    {
+        string? value = Environment.GetEnvironmentVariable(
+            "ACACIA_CONFORMANCE_CLIENT_PONG_TIMEOUT_SECONDS");
+        return int.TryParse(value, out int seconds) && seconds > 0
+            ? TimeSpan.FromSeconds(seconds)
+            : TimeSpan.FromSeconds(5);
     }
 
     private static void StopFacade()

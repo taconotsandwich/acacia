@@ -1,4 +1,5 @@
 use std::{
+    ffi::OsString,
     fs::{self, File},
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
@@ -74,6 +75,26 @@ impl ProcessGuard {
             .arg(reserve_display_number().to_string())
             .arg("--server-args=-screen 0 1280x720x24 -nolisten tcp")
             .arg(executable);
+        Self::spawn_command(
+            command,
+            executable,
+            working_dir,
+            log_dir,
+            log_name,
+            variables,
+        )
+    }
+
+    pub(super) fn spawn_with_args(
+        executable: &Path,
+        arguments: &[OsString],
+        working_dir: &Path,
+        log_dir: &Path,
+        log_name: &str,
+        variables: &[(&str, String)],
+    ) -> Self {
+        let mut command = Command::new(executable);
+        command.args(arguments);
         Self::spawn_command(
             command,
             executable,

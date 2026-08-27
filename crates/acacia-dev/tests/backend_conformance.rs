@@ -4,6 +4,9 @@
 mod build;
 #[path = "product_harness/http.rs"]
 mod http;
+// Spawning with extra arguments belongs to the impairment target; see the
+// strict-in-exactly-one-target note in net_impairment.rs.
+#[allow(dead_code)]
 #[path = "product_harness/process.rs"]
 mod process;
 #[path = "backend_conformance/scenario.rs"]

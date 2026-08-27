@@ -9,6 +9,10 @@ fn dev_test_step() -> Step {
             backend_conformance_suite(),
             LibtestSuite::new(
                 "acacia-dev",
+                CargoTestTarget::IntegrationTest("net_impairment")
+            ),
+            LibtestSuite::new(
+                "acacia-dev",
                 CargoTestTarget::IntegrationTest("dependency_contract")
             ),
         ],
@@ -351,6 +355,10 @@ fn dev_filtered_bin_suites() -> Vec<LibtestSuite> {
         empty_libtest_suite(
             "acacia-dev",
             CargoTestTarget::IntegrationTest("dependency_contract"),
+        ),
+        empty_libtest_suite(
+            "acacia-dev",
+            CargoTestTarget::IntegrationTest("net_impairment"),
         ),
     ]
 }
