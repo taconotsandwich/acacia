@@ -233,9 +233,12 @@ pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
         .is_some_and(|extension| is_video_extension(&extension))
 }
 
+/// FFmpeg's reach, not the engine's: `VIDEO_LOADER_EXTENSIONS` names the three
+/// containers a *player* can open, and a thumbnail is decoded by
+/// `acacia-video-ffmpeg`, which reads every format the importer accepts.
 #[cfg(feature = "editor-package-acacia-video")]
 fn is_video_extension(extension: &str) -> bool {
-    acacia_video::VIDEO_LOADER_EXTENSIONS.contains(&extension)
+    extension == "gif" || acacia_video::IMPORTABLE_VIDEO_EXTENSIONS.contains(&extension)
 }
 
 #[cfg(not(feature = "editor-package-acacia-video"))]

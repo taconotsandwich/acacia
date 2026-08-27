@@ -47,6 +47,42 @@ fn loader_lists_supported_container_extensions() {
     assert_eq!(VideoClipLoader.extensions(), VIDEO_LOADER_EXTENSIONS);
 }
 
+/// The list is a claim about what a player can open, so it is checked against
+/// the backend that would have to open it rather than kept in step by hand.
+#[test]
+fn every_loader_extension_names_a_container_a_backend_demuxes() {
+    use crate::decode::av1::Av1Backend;
+    use crate::decode::registry::{DecodeBackend, DecodeRequest};
+
+    let request = |extension: &str| {
+        DecodeRequest::new(
+            VideoCodec::Av1,
+            VideoContainer::from_backend_name(extension),
+            64,
+            64,
+        )
+    };
+    for extension in VIDEO_LOADER_EXTENSIONS {
+        Av1Backend
+            .probe(&request(extension))
+            .unwrap_or_else(|reason| panic!("the loader claims `{extension}`: {reason}"));
+    }
+
+    // The exclusions are asserted too, or the list could quietly regrow. GIF is
+    // the importer's example -- the image importer owns `.gif` sources -- and
+    // AVI stands for the ten other formats the list used to claim.
+    for extension in ["gif", "avi"] {
+        assert!(
+            Av1Backend.probe(&request(extension)).is_err(),
+            "no backend demuxes `{extension}`, so the loader must not claim it"
+        );
+        assert!(
+            !VIDEO_LOADER_EXTENSIONS.contains(&extension),
+            "`{extension}` is back in the loader list"
+        );
+    }
+}
+
 #[test]
 fn a_clip_exposes_its_bytes_without_naming_a_backend() {
     // The clip is opened from memory, so the source it publishes must be the

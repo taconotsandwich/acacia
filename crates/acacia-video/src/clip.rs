@@ -25,11 +25,26 @@ pub const IMPORTABLE_VIDEO_EXTENSIONS: &[&str] = &[
     "avi", "flv", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "webm", "wmv",
 ];
 
-/// Runtime loader extensions. GIF remains loadable directly even though the
-/// image importer owns `.gif` project sources.
-pub const VIDEO_LOADER_EXTENSIONS: &[&str] = &[
-    "avi", "flv", "gif", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "webm", "wmv",
-];
+/// Runtime loader extensions: the containers an engine backend can actually
+/// open, and nothing else.
+///
+/// This is a narrower list than [`IMPORTABLE_VIDEO_EXTENSIONS`] on purpose, and
+/// the two answer different questions. The importer's list is what an author
+/// may hand the editor -- arbitrary media, which import transcodes to the
+/// canonical profile. This one is what a *player* can load, so it names only
+/// what `open_canonical` demuxes: Matroska, WebM, and MP4.
+///
+/// It once carried the importer's whole list, `.gif` included. That claimed
+/// twelve formats the engine has never decoded -- a `.avi` routed here reached
+/// a decoder that refused it, so the extension bought an obscure error in place
+/// of the asset server's own "no loader for this". Answering `.gif` was the
+/// clearest case: the image importer owns `.gif` project sources, and no video
+/// backend decodes one.
+///
+/// The editor still shows a poster frame for every format FFmpeg reads. That is
+/// `acacia-video-ffmpeg`'s reach rather than the engine's, and asking this list
+/// for it was how one list came to answer both.
+pub const VIDEO_LOADER_EXTENSIONS: &[&str] = &["mkv", "mp4", "webm"];
 
 /// Container metadata obtained without decoding the complete audio payload.
 #[derive(Clone, Debug)]
