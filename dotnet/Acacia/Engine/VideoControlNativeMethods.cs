@@ -67,6 +67,23 @@ internal static partial class NativeMethods
 
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_poster_when_stopped(
+        ulong surface,
+        byte posterWhenStopped);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_poster(ulong surface, IntPtr path, int pathLen);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_error_poster(
+        ulong surface,
+        IntPtr path,
+        int pathLen);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_video_set_source(ulong surface, IntPtr src, int srcLen);
 
     [LibraryImport(BindgenLibName)]

@@ -171,7 +171,7 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(72, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(80, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -203,6 +203,12 @@ public class VideoApiTests
         Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Fit)).ToInt32());
         Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignX)).ToInt32());
         Assert.Equal(68, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignY)).ToInt32());
+
+        // And the stop behaviour after those, for the third time and the same
+        // reason: the record had no room for a byte anywhere an offset already
+        // asserted would have stayed put. The record is 8-aligned, so one byte
+        // takes it from 72 to 80 and leaves seven spare for the next addition.
+        Assert.Equal(72, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.PosterWhenStopped)).ToInt32());
     }
 
     [Fact]
@@ -255,6 +261,13 @@ public class VideoApiTests
         // same for one that is not there.
         Assert.Throws<InvalidOperationException>(() => surface.SetFit(VideoFit.Cover));
         Assert.Throws<InvalidOperationException>(() => surface.SetAlignment(0f, 1f));
+        Assert.Throws<InvalidOperationException>(() => surface.SetPosterWhenStopped(true));
+        Assert.Throws<InvalidOperationException>(() => surface.SetPoster("ui/loading.png"));
+        Assert.Throws<InvalidOperationException>(() => surface.SetErrorPoster("ui/broken.png"));
+
+        // Naming no still is a call like any other, so it reaches the export and
+        // fails there rather than being answered locally.
+        Assert.Throws<InvalidOperationException>(() => surface.SetPoster(null));
     }
 
     [Fact]

@@ -34,6 +34,7 @@ fn blank_snapshot() -> FfiVideoSnapshot {
         fit: FfiVideoFit(0),
         align_x: 0.0,
         align_y: 0.0,
+        poster_when_stopped: 0,
     }
 }
 
@@ -364,4 +365,68 @@ fn the_generated_constants_match_the_engine_codes() {
     assert_eq!(FfiVideoFit::COVER.0, VideoFit::Cover.code());
     assert_eq!(FfiVideoFit::STRETCH.0, VideoFit::Stretch.code());
     assert_eq!(FfiVideoFit::NATIVE.0, VideoFit::Native.code());
+}
+
+/// The stills are strings, so they travel as a pointer and a length and are read
+/// back from the engine rather than off the snapshot. The flag beside them fits
+/// the record and does travel on it.
+#[test]
+fn the_stills_cross_the_abi_and_the_flag_reads_back() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+
+    let poster = "project://ui/loading.png";
+    let error = "project://ui/broken.png";
+    assert_eq!(
+        unsafe { acacia_video_set_poster(surface, poster.as_ptr(), poster.len() as i32) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe { acacia_video_set_error_poster(surface, error.as_ptr(), error.len() as i32) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_video_set_poster_when_stopped(surface, 1),
+        StatusCode::Ok
+    );
+
+    let (_, after) = read(surface);
+    clear_world_ptr();
+
+    assert_eq!(after.poster_when_stopped, 1);
+    let state = world.get_resource::<VideoState>().unwrap();
+    assert_eq!(state.poster(&id), Some(poster));
+    assert_eq!(state.error_poster(&id), Some(error));
+}
+
+/// Taking a still away is naming no path rather than a second call, so a null
+/// pointer and an empty one both mean none -- and a caller with nothing to point
+/// at need not invent a pointer to point with.
+#[test]
+fn a_path_naming_no_still_takes_the_poster_away() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+
+    let poster = "project://ui/loading.png";
+    assert_eq!(
+        unsafe { acacia_video_set_poster(surface, poster.as_ptr(), poster.len() as i32) },
+        StatusCode::Ok
+    );
+    let cleared = unsafe { acacia_video_set_poster(surface, std::ptr::null(), 0) };
+    let empty = unsafe { acacia_video_set_error_poster(surface, b"x".as_ptr(), 0) };
+    let negative = unsafe { acacia_video_set_poster(surface, b"x".as_ptr(), -1) };
+    clear_world_ptr();
+
+    assert_eq!(cleared, StatusCode::Ok);
+    assert_eq!(empty, StatusCode::Ok);
+    assert_eq!(
+        negative,
+        StatusCode::InvalidArgument,
+        "a length nobody could have meant is refused rather than read"
+    );
+    let state = world.get_resource::<VideoState>().unwrap();
+    assert_eq!(state.poster(&id), None);
+    assert_eq!(state.error_poster(&id), None);
 }

@@ -169,6 +169,16 @@ struct SurfaceRecord {
     source: Option<SourceRequest>,
     audio: VideoAudioSettings,
     presentation: VideoPresentation,
+    /// The still shown whenever the surface has no picture: while a source
+    /// loads, before one is named, and after a stop that asks for it. Beside
+    /// the presentation rather than inside it because it is a string, and
+    /// [`VideoPresentation`] is the fixed-layout half that crosses the ABI by
+    /// value.
+    poster: Option<String>,
+    /// The still shown instead when the source failed, falling back to `poster`
+    /// when unset -- so an author who wants one image for both writes one
+    /// attribute.
+    error_poster: Option<String>,
 }
 
 /// A source asked for through the API rather than written in the markup.
@@ -258,6 +268,29 @@ impl VideoState {
     /// surface, and the next clip is still that surface.
     pub fn presentation_mut(&mut self, id: &VideoSurfaceId) -> &mut VideoPresentation {
         &mut self.surfaces.entry(id.clone()).or_default().presentation
+    }
+
+    /// The still this surface shows when it has no picture.
+    pub fn poster(&self, id: &VideoSurfaceId) -> Option<&str> {
+        self.surfaces.get(id)?.poster.as_deref()
+    }
+
+    /// The still this surface shows when its source failed, which is its poster
+    /// unless a different one was named for the failure.
+    pub fn error_poster(&self, id: &VideoSurfaceId) -> Option<&str> {
+        let record = self.surfaces.get(id)?;
+        record.error_poster.as_deref().or(record.poster.as_deref())
+    }
+
+    /// Name the still shown when this surface has no picture, or `None` to show
+    /// whatever the element's own style says.
+    pub fn set_poster(&mut self, id: &VideoSurfaceId, poster: Option<String>) {
+        self.surfaces.entry(id.clone()).or_default().poster = poster;
+    }
+
+    /// Name the still shown when this surface's source failed.
+    pub fn set_error_poster(&mut self, id: &VideoSurfaceId, poster: Option<String>) {
+        self.surfaces.entry(id.clone()).or_default().error_poster = poster;
     }
 
     /// Change what this surface asks of the mixer, from the next tick.

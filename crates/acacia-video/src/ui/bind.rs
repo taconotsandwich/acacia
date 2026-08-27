@@ -15,6 +15,11 @@ use super::resolve::FailedSource;
 pub(crate) struct VideoUiScratch {
     pub(super) seen_surfaces: HashSet<VideoSurfaceId>,
     pub(super) live_surface_keys: HashSet<u32>,
+    /// Which surfaces are showing their picture rather than a still. Written by
+    /// the presenter, read by the upload below: a surface showing a poster has
+    /// no use for three plane textures, and the frame it would upload is not
+    /// the one on screen.
+    pub(super) showing_picture: HashSet<u32>,
     pub(super) uploaded_revisions: HashMap<u32, u64>,
     /// The sample transform each surface's uniform was last written with.
     /// Kept because a resized box changes the transform while the picture on it
@@ -22,7 +27,9 @@ pub(crate) struct VideoUiScratch {
     /// way to move a letterbox.
     sample_transforms: HashMap<u32, [f32; 4]>,
     pub(super) surface_keys: HashMap<VideoSurfaceId, u32>,
-    pub(super) previous_backgrounds: HashMap<VideoSurfaceId, Option<String>>,
+    /// What each surface wrote over the background the element already had, so
+    /// it can be handed back when the surface stops driving it.
+    pub(super) backgrounds: HashMap<VideoSurfaceId, BackgroundMemo>,
     /// Where each surface sat in its document last frame. Purely a lookup for
     /// reaching a node whose surface has gone away: the identity itself no
     /// longer carries a position.
@@ -70,6 +77,45 @@ impl VideoUiScratch {
     }
 }
 
+/// The inline attribute this crate drives to say what the element shows.
+const BACKGROUND: &str = "style:background-image";
+
+/// What one surface has to show this frame.
+///
+/// Three states rather than one per cause, because the states are what the
+/// author writes a still for: a source that is loading, one that never opened,
+/// and one that has not been named yet are all the same nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Showing {
+    /// The decoded picture itself.
+    Picture,
+    /// No picture, and no failure to explain it: loading, not yet sourced,
+    /// cleared, or stopped on a surface that asked for its poster back.
+    Nothing,
+    /// The source failed.
+    Failed,
+}
+
+/// The `background-image` value a surface in this state should carry, or `None`
+/// to hand the element back to whatever its own style said.
+///
+/// The picture and a still travel by the same route on purpose. A poster is an
+/// ordinary image and the painter already draws those, so a placeholder costs
+/// one attribute rather than a second paint path -- and an element swapping
+/// between the two cannot show both at once, because there is only one value.
+pub(super) fn background_value(
+    showing: Showing,
+    key: u32,
+    poster: Option<&str>,
+    error_poster: Option<&str>,
+) -> Option<String> {
+    match showing {
+        Showing::Picture => Some(video_sentinel(key)),
+        Showing::Nothing => poster.and_then(poster_url),
+        Showing::Failed => error_poster.and_then(poster_url),
+    }
+}
+
 /// The `background-image` sentinel for a video surface. Any non-empty CSS value
 /// makes the painter emit the node's quad; the `video:<key>` form additionally
 /// tells the paint pipeline which texture to bind.
@@ -77,63 +123,92 @@ pub(super) fn video_sentinel(key: u32) -> String {
     format!("url(\"video:{key}\")")
 }
 
-/// Set the node's inline `background-image` to the keyed sentinel (so the
-/// painter emits its quad bound to this surface's texture) and mark it dirty so
-/// the style cascade picks it up.
-pub(super) fn set_background_sentinel(
-    dom: &mut DomTree,
-    index: usize,
-    id: &VideoSurfaceId,
-    key: u32,
-    previous_backgrounds: &mut HashMap<VideoSurfaceId, Option<String>>,
-) {
-    let attr_key = "style:background-image".to_string();
-    let sentinel = video_sentinel(key);
-    let node = &mut dom.nodes[index];
-    if node
-        .attributes
-        .iter()
-        .any(|(k, v)| *k == attr_key && *v == sentinel)
-    {
-        previous_backgrounds.entry(id.clone()).or_insert(None);
-        return;
+/// A poster path as a CSS url, or `None` for a path that cannot be written as
+/// one.
+///
+/// A quote, a backslash, or a newline would end the string early or start an
+/// escape, so such a path is refused rather than written and mis-parsed -- the
+/// rule the authored fit and position already follow. Nothing is lost by it:
+/// these are asset paths, which are slash-separated and carry none of the three.
+fn poster_url(path: &str) -> Option<String> {
+    if path.is_empty() || path.contains(['"', '\\', '\n', '\r']) {
+        return None;
     }
-    previous_backgrounds.entry(id.clone()).or_insert_with(|| {
-        node.attributes
-            .iter()
-            .find(|(key, _)| key == "style:background-image")
-            .map(|(_, value)| value.clone())
-    });
-    if let Some(existing) = node.attributes.iter_mut().find(|(k, _)| *k == attr_key) {
-        existing.1 = sentinel;
-    } else {
-        node.attributes.push((attr_key, sentinel));
-    }
-    dom.mark_dirty(
-        index as u32,
-        DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-    );
+    Some(format!("url(\"{path}\")"))
 }
 
-pub(super) fn restore_background(
+/// What the element's own style said before this crate wrote over it, and what
+/// was written, so a background the author has changed since is left alone
+/// rather than reverted to a value nobody asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct BackgroundMemo {
+    author: Option<String>,
+    written: String,
+}
+
+/// Show `value` on this node, or restore the author's own background when it is
+/// `None`.
+///
+/// One entry point rather than a setter and a restorer, because the presenter
+/// makes one decision per surface per frame and this is where it lands. The
+/// node is marked dirty only when the value actually changes, so a surface
+/// showing the same thing two frames running costs nothing.
+pub(super) fn apply_background(
     dom: &mut DomTree,
     index: usize,
     id: &VideoSurfaceId,
-    previous_backgrounds: &mut HashMap<VideoSurfaceId, Option<String>>,
+    value: Option<String>,
+    memos: &mut HashMap<VideoSurfaceId, BackgroundMemo>,
 ) {
-    let Some(previous) = previous_backgrounds.remove(id) else {
+    let current = dom.nodes[index]
+        .attributes
+        .iter()
+        .find(|(key, _)| key == BACKGROUND)
+        .map(|(_, value)| value.clone());
+    // Whatever the node carries that is not what this crate last wrote is the
+    // author's, whether they wrote it before the surface existed or since.
+    let ours = memos
+        .get(id)
+        .is_some_and(|memo| current.as_deref() == Some(memo.written.as_str()));
+    let author = match memos.get(id) {
+        Some(memo) if ours => memo.author.clone(),
+        _ => current.clone(),
+    };
+
+    let Some(value) = value else {
+        memos.remove(id);
+        if !ours {
+            return;
+        }
+        write_background(dom, index, author);
         return;
     };
+    memos.insert(
+        id.clone(),
+        BackgroundMemo {
+            author,
+            written: value.clone(),
+        },
+    );
+    if current.as_deref() == Some(value.as_str()) {
+        return;
+    }
+    write_background(dom, index, Some(value));
+}
+
+fn write_background(dom: &mut DomTree, index: usize, value: Option<String>) {
     let node = &mut dom.nodes[index];
-    let Some(position) = node.attributes.iter().position(|(key, value)| {
-        key == "style:background-image" && value.starts_with("url(\"video:")
-    }) else {
-        return;
-    };
-    if let Some(previous) = previous {
-        node.attributes[position].1 = previous;
-    } else {
-        node.attributes.remove(position);
+    let position = node
+        .attributes
+        .iter()
+        .position(|(key, _)| key == BACKGROUND);
+    match (position, value) {
+        (Some(position), Some(value)) => node.attributes[position].1 = value,
+        (Some(position), None) => {
+            node.attributes.remove(position);
+        }
+        (None, Some(value)) => node.attributes.push((BACKGROUND.to_string(), value)),
+        (None, None) => return,
     }
     dom.mark_dirty(
         index as u32,
@@ -212,6 +287,12 @@ pub fn video_ui_bind_system(world: &mut World) {
         let Some(&key) = scratch.surface_keys.get(id) else {
             continue;
         };
+        // A surface showing a still has no picture on it, so its planes are
+        // released rather than refreshed. The frame keeps decoding either way:
+        // what is suspended is the upload, not the playback.
+        if !scratch.showing_picture.contains(&key) {
+            continue;
+        }
         scratch.live_surface_keys.insert(key);
         let picture = [frame.width as f32, frame.height as f32];
         let sample_transform = state

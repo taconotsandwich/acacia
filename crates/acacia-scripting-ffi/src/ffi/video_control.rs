@@ -10,7 +10,7 @@ use acacia_scripting_core::{
 use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 72);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 80);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -40,6 +40,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, fit) == 60);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, align_x) == 64);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, align_y) == 68);
+    // Whether a stop shows the poster, appended after the alignment because the
+    // record had no padding left to fill. The record is 8-aligned, so one byte
+    // takes it from 72 to 80 and leaves seven spare for whatever comes next.
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, poster_when_stopped) == 72);
 };
 
 thread_local! {
@@ -158,6 +162,7 @@ pub unsafe extern "C" fn acacia_video_read_snapshot(
             fit: FfiVideoFit(snapshot.presentation.fit().code()),
             align_x: snapshot.presentation.alignment()[0],
             align_y: snapshot.presentation.alignment()[1],
+            poster_when_stopped: u8::from(snapshot.presentation.poster_when_stopped()),
         };
         Some((ffi, message))
     });
@@ -313,6 +318,82 @@ pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
 #[no_mangle]
 pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_alignment(x, y))
+}
+
+/// Set whether stopping returns the surface to its poster rather than leaving a
+/// picture on it.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_poster_when_stopped(
+    surface: u64,
+    poster_when_stopped: u8,
+) -> StatusCode {
+    with_surface(surface, |mut surface| {
+        surface.set_poster_when_stopped(poster_when_stopped != 0);
+    })
+}
+
+/// Show `path` whenever the surface has no picture.
+///
+/// An empty path shows whatever the element's own style says, which is how a
+/// poster is taken away: a still is one value rather than a value and a flag.
+///
+/// # Safety
+///
+/// `path` must point to `path_len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_video_set_poster(
+    surface: u64,
+    path: *const u8,
+    path_len: i32,
+) -> StatusCode {
+    let poster = match unsafe { poster_path(path, path_len) } {
+        Ok(poster) => poster,
+        Err(status) => return status,
+    };
+    with_surface(surface, |mut surface| surface.set_poster(poster))
+}
+
+/// Show `path` instead when the surface's source failed. An empty path falls
+/// back to the ordinary poster.
+///
+/// # Safety
+///
+/// `path` must point to `path_len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_video_set_error_poster(
+    surface: u64,
+    path: *const u8,
+    path_len: i32,
+) -> StatusCode {
+    let poster = match unsafe { poster_path(path, path_len) } {
+        Ok(poster) => poster,
+        Err(status) => return status,
+    };
+    with_surface(surface, |mut surface| surface.set_error_poster(poster))
+}
+
+/// A poster path from the caller, or `None` where it named no still.
+///
+/// A null pointer and an empty string both mean none, so a caller with nothing
+/// to point at need not invent a pointer to point with.
+///
+/// # Safety
+///
+/// `path` must point to `path_len` readable bytes.
+unsafe fn poster_path(path: *const u8, path_len: i32) -> Result<Option<String>, StatusCode> {
+    let Ok(len) = usize::try_from(path_len) else {
+        set_last_error("video poster length is negative");
+        return Err(StatusCode::InvalidArgument);
+    };
+    if path.is_null() || len == 0 {
+        return Ok(None);
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(path, len) };
+    let Ok(path) = std::str::from_utf8(bytes) else {
+        set_last_error("video poster path is not UTF-8");
+        return Err(StatusCode::InvalidArgument);
+    };
+    Ok(Some(path.to_string()))
 }
 
 /// Play `src` on the surface instead of the source its markup names.

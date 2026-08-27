@@ -18,108 +18,52 @@ use std::time::Instant;
 use crate::error::PlaybackError;
 use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
-use crate::presentation::{parse_alignment, VideoFit, VideoPresentation};
+use crate::presentation::VideoPresentation;
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_app::Time;
-use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui::{DomNode, UiDocumentStore};
+use acacia_ui::UiDocumentStore;
 use acacia_ui_layout::DirtyFlags;
 
 pub use bind::video_ui_bind_system;
 pub(crate) use bind::VideoUiScratch;
-use bind::{restore_background, set_background_sentinel, video_sentinel};
+use bind::{apply_background, background_value, Showing};
+pub(crate) use markup::AuthoredSurface;
+use markup::{
+    apply_play_state, authored_surface, clear_transport_status, set_node_attr, state_str,
+    surface_id, take_node_attr,
+};
 use resolve::{load_clip, FailedSource};
 
 mod bind;
+mod markup;
 mod resolve;
 
 /// Tag (lowercased by html5ever) of the video element.
 const VIDEO_TAG: &str = "video";
 
-/// Name the surface behind a `<video>` node.
+/// Put this surface's element on what it should be showing, and record whether
+/// that is the picture.
 ///
-/// An authored `id` is what the document's author controls and what survives a
-/// reorder or a hot reload, so it wins whenever the node carries one. Position
-/// is the fallback, and a playback keyed that way moves with the index -- which
-/// is why `VideoSurfaceId::is_stable` reports the difference rather than hiding
-/// it.
-fn surface_id(entity: Entity, node: &DomNode, dom_index: u32) -> VideoSurfaceId {
-    match node.id.as_deref().filter(|id| !id.is_empty()) {
-        Some(id) => VideoSurfaceId::authored(entity, id),
-        None => VideoSurfaceId::positional(entity, dom_index),
+/// One call per surface per frame, made once the readiness is known. The
+/// alternative -- each arm reaching for the background it happens to want -- is
+/// how an element ends up showing a poster over a playing clip because one path
+/// forgot to take it back.
+fn show(
+    dom: &mut acacia_ui::DomTree,
+    index: usize,
+    id: &VideoSurfaceId,
+    key: u32,
+    showing: Showing,
+    state: &VideoState,
+    scratch: &mut VideoUiScratch,
+) {
+    if showing == Showing::Picture {
+        scratch.showing_picture.insert(key);
     }
-}
-
-fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
-    attrs
-        .iter()
-        .find(|(k, _)| k == name)
-        .map(|(_, v)| v.as_str())
-}
-
-fn state_str(state: PlaybackState) -> &'static str {
-    match state {
-        PlaybackState::Stopped => "stopped",
-        PlaybackState::Playing => "playing",
-        PlaybackState::Paused => "paused",
-    }
-}
-
-/// Set (or replace) a DOM node attribute.
-fn set_node_attr(node: &mut DomNode, key: &str, value: String) {
-    if let Some(existing) = node.attributes.iter_mut().find(|(k, _)| k == key) {
-        existing.1 = value;
-    } else {
-        node.attributes.push((key.to_string(), value));
-    }
-}
-
-/// Remove a DOM node attribute, returning its value if present (one-shot reads).
-fn take_node_attr(node: &mut DomNode, key: &str) -> Option<String> {
-    let pos = node.attributes.iter().position(|(k, _)| k == key)?;
-    Some(node.attributes.remove(pos).1)
-}
-
-fn clear_transport_status(node: &mut DomNode) {
-    node.attributes
-        .retain(|(key, _)| key != "data-position" && key != "data-duration");
-}
-
-/// What a `<video>` node's attributes ask of its session this frame.
-///
-/// Kept from one frame to the next so that markup is applied when the author
-/// changes it rather than on every frame. Deriving `PartialEq` rather than
-/// comparing `speed` by hand is deliberate: the question is whether the
-/// attribute says something different, and two parses of the same text do not.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct AuthoredSurface {
-    src: String,
-    looping: bool,
-    autoplay: bool,
-    speed: f32,
-    playing: Option<String>,
-    /// `None` where the markup names none, so that removing the attribute is a
-    /// change back to the default rather than indistinguishable from never
-    /// having written one.
-    fit: Option<VideoFit>,
-    align: Option<[f32; 2]>,
-}
-
-fn authored_surface(attrs: &[(String, String)]) -> AuthoredSurface {
-    AuthoredSurface {
-        src: attr(attrs, "src").unwrap_or("").to_string(),
-        looping: attr(attrs, "loop") == Some("true"),
-        autoplay: attr(attrs, "autoplay") == Some("true"),
-        speed: attr(attrs, "playback-speed")
-            .and_then(|s| s.parse::<f32>().ok())
-            .filter(|speed| speed.is_finite())
-            .unwrap_or(1.0),
-        playing: attr(attrs, "data-playing").map(str::to_owned),
-        fit: attr(attrs, "object-fit").and_then(VideoFit::from_name),
-        align: attr(attrs, "object-position").and_then(parse_alignment),
-    }
+    let value = background_value(showing, key, state.poster(id), state.error_poster(id));
+    apply_background(dom, index, id, value, &mut scratch.backgrounds);
 }
 
 #[cfg(feature = "audio")]
@@ -207,6 +151,7 @@ pub fn ui_video_system(world: &mut World) {
         .remove_resource::<VideoUiScratch>()
         .unwrap_or_default();
     scratch.seen_surfaces.clear();
+    scratch.showing_picture.clear();
 
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         world.insert_resource(scratch);
@@ -263,6 +208,26 @@ pub fn ui_video_system(world: &mut World) {
                     .unwrap_or_else(|| VideoPresentation::default().alignment());
                 state.presentation_mut(&id).set_alignment(x, y);
             }
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.poster != markup.poster)
+            {
+                state.set_poster(&id, markup.poster.clone());
+            }
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.error_poster != markup.error_poster)
+            {
+                state.set_error_poster(&id, markup.error_poster.clone());
+            }
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.poster_when_stopped != markup.poster_when_stopped)
+            {
+                state
+                    .presentation_mut(&id)
+                    .set_poster_when_stopped(markup.poster_when_stopped.unwrap_or(false));
+            }
 
             // A source handed over through the API replaces the markup's, and
             // holds until the author names a different one. The same rule the
@@ -288,7 +253,18 @@ pub fn ui_video_system(world: &mut World) {
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 scratch.failures.remove(&id);
                 scratch.uploaded_revisions.remove(&surface_key);
-                restore_background(&mut canvas.dom, i, &id, &mut scratch.previous_backgrounds);
+                // A blank element is the poster's moment like any other, so a
+                // source that was cleared or never named falls back to the
+                // still rather than to nothing at all.
+                show(
+                    &mut canvas.dom,
+                    i,
+                    &id,
+                    surface_key,
+                    Showing::Nothing,
+                    state,
+                    &mut scratch,
+                );
                 clear_transport_status(&mut canvas.dom.nodes[i]);
                 set_node_attr(
                     &mut canvas.dom.nodes[i],
@@ -336,13 +312,6 @@ pub fn ui_video_system(world: &mut World) {
                         // the source that is loading rather than the one it
                         // replaced.
                         state.raise(&id, VideoEventKind::SourceLoading);
-                        set_background_sentinel(
-                            &mut canvas.dom,
-                            i,
-                            &id,
-                            surface_key,
-                            &mut scratch.previous_backgrounds,
-                        );
                     }
                     Err(message) => {
                         // Recorded on the surface as well as raised as an event:
@@ -356,32 +325,20 @@ pub fn ui_video_system(world: &mut World) {
                             id.clone(),
                             FailedSource::capture(&authored.src, failure_attempt),
                         );
-                        restore_background(
+                        show(
                             &mut canvas.dom,
                             i,
                             &id,
-                            &mut scratch.previous_backgrounds,
+                            surface_key,
+                            Showing::Failed,
+                            state,
+                            &mut scratch,
                         );
                         clear_transport_status(&mut canvas.dom.nodes[i]);
                         set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
                         continue;
                     }
                 }
-            }
-
-            let sentinel = video_sentinel(surface_key);
-            if state.sessions.contains_key(&id)
-                && attr(&canvas.dom.nodes[i].attributes, "style:background-image")
-                    != Some(sentinel.as_str())
-            {
-                scratch.previous_backgrounds.remove(&id);
-                set_background_sentinel(
-                    &mut canvas.dom,
-                    i,
-                    &id,
-                    surface_key,
-                    &mut scratch.previous_backgrounds,
-                );
             }
 
             // Read before the session borrow: the settings live on the
@@ -445,7 +402,9 @@ pub fn ui_video_system(world: &mut World) {
             let failure = session.last_error().cloned();
             let position = session.position();
             let duration = session.duration();
-            let state_name = state_str(session.state());
+            let transport = session.state();
+            let state_name = state_str(transport);
+            let has_picture = session.presented().is_some();
 
             let ended = update.events.contains(&VideoEventKind::Ended);
             for kind in update.events {
@@ -462,6 +421,15 @@ pub fn ui_video_system(world: &mut World) {
             match update.readiness {
                 Readiness::Loading => {
                     scratch.uploaded_revisions.remove(&surface_key);
+                    show(
+                        &mut canvas.dom,
+                        i,
+                        &id,
+                        surface_key,
+                        Showing::Nothing,
+                        state,
+                        &mut scratch,
+                    );
                     clear_transport_status(&mut canvas.dom.nodes[i]);
                     set_node_attr(
                         &mut canvas.dom.nodes[i],
@@ -470,6 +438,25 @@ pub fn ui_video_system(world: &mut World) {
                     );
                 }
                 Readiness::Ready => {
+                    // A stopped surface still holds a picture; whether it shows
+                    // one is the only thing this asks.
+                    let showing = if has_picture
+                        && !(transport == PlaybackState::Stopped
+                            && state.presentation(&id).poster_when_stopped())
+                    {
+                        Showing::Picture
+                    } else {
+                        Showing::Nothing
+                    };
+                    show(
+                        &mut canvas.dom,
+                        i,
+                        &id,
+                        surface_key,
+                        showing,
+                        state,
+                        &mut scratch,
+                    );
                     let node = &mut canvas.dom.nodes[i];
                     set_node_attr(node, "data-position", format!("{position:.6}"));
                     set_node_attr(node, "data-duration", format!("{duration:.6}"));
@@ -489,7 +476,15 @@ pub fn ui_video_system(world: &mut World) {
                     }
                     remove_session(state, &id, server, audio_state, &mut scratch.transient);
                     scratch.uploaded_revisions.remove(&surface_key);
-                    restore_background(&mut canvas.dom, i, &id, &mut scratch.previous_backgrounds);
+                    show(
+                        &mut canvas.dom,
+                        i,
+                        &id,
+                        surface_key,
+                        Showing::Failed,
+                        state,
+                        &mut scratch,
+                    );
                     clear_transport_status(&mut canvas.dom.nodes[i]);
                 }
             }
@@ -512,18 +507,19 @@ pub fn ui_video_system(world: &mut World) {
         state.forget(&id);
         // The surface is gone from the document, so its identity no longer
         // resolves to a node. Last frame's index is the only way back, and it
-        // is safe to be wrong about: `restore_background` only touches an
+        // is safe to be wrong about: handing the background back only touches an
         // attribute this crate wrote.
         let Some(dom_index) = scratch.dom_indices.get(&id).copied() else {
             continue;
         };
         if let Some(canvas) = store.get_mut(id.entity()) {
             if (dom_index as usize) < canvas.dom.nodes.len() {
-                restore_background(
+                apply_background(
                     &mut canvas.dom,
                     dom_index as usize,
                     &id,
-                    &mut scratch.previous_backgrounds,
+                    None,
+                    &mut scratch.backgrounds,
                 );
             }
         }
@@ -532,7 +528,7 @@ pub fn ui_video_system(world: &mut World) {
         .surface_keys
         .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch
-        .previous_backgrounds
+        .backgrounds
         .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch
         .dom_indices
@@ -548,17 +544,6 @@ pub fn ui_video_system(world: &mut World) {
         .retain(|id| scratch.seen_surfaces.contains(id));
     scratch.seen_surfaces.clear();
     world.insert_resource(scratch);
-}
-
-/// Apply the `data-playing` command. What the transport does with it is
-/// reported by the session's own transport events, not from here.
-fn apply_play_state(session: &mut PlaybackSession, playing_attr: Option<&str>) {
-    match playing_attr {
-        Some("true") => session.play(),
-        Some("false") => session.pause(),
-        Some("stopped") => session.stop(),
-        _ => {}
-    }
 }
 
 #[cfg(test)]

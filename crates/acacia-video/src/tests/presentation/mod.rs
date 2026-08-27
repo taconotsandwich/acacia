@@ -52,6 +52,7 @@ fn cover_crops_the_axis_that_overflows_and_shows_all_of_the_other() {
     let presentation = VideoPresentation {
         fit: VideoFit::Cover,
         align: [0.5, 0.5],
+        poster_when_stopped: false,
     };
 
     let [min, max] = corners(presentation.sample_transform([1280.0, 720.0], [400.0, 400.0]));
@@ -84,6 +85,7 @@ fn native_is_one_video_pixel_per_layout_pixel_either_way() {
     let presentation = VideoPresentation {
         fit: VideoFit::Native,
         align: [0.5, 0.5],
+        poster_when_stopped: false,
     };
 
     let smaller = presentation.sample_transform([100.0, 100.0], [400.0, 400.0]);
@@ -174,4 +176,15 @@ fn a_code_that_names_no_fit_is_refused_rather_than_rounded() {
     }
     assert_eq!(VideoFit::from_code(4), None);
     assert_eq!(VideoFit::from_code(255), None);
+}
+
+/// A stop leaves a picture on the surface unless the author asks otherwise, so
+/// the control is off by default and a stop looks the way it always has.
+#[test]
+fn a_stop_leaves_a_picture_on_the_surface_unless_asked_otherwise() {
+    let mut presentation = VideoPresentation::default();
+    assert!(!presentation.poster_when_stopped());
+
+    presentation.set_poster_when_stopped(true);
+    assert!(presentation.poster_when_stopped());
 }

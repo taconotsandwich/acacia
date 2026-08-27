@@ -97,6 +97,11 @@ fields = [
     { name = "fit", type = "VideoFit" },
     { name = "align_x", type = "f32" },
     { name = "align_y", type = "f32" },
+    # Whether a stop returns the surface to its poster. A byte appended after
+    # the two floats above, which the record had no room for without growing --
+    # so it grows at the end, where nothing already asserted can move. The
+    # record is 8-aligned, so it goes 72 to 80 and gains seven spare bytes.
+    { name = "poster_when_stopped", type = "u8" },
 ]
 
 # Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which
@@ -343,6 +348,38 @@ params = [
     { name = "y", type = "f32" },
 ]
 doc = "Set where the picture sits on each axis when the fit leaves slack, from zero at the left and top edge to one at the right and bottom."
+
+[[functions]]
+name = "acacia_video_set_poster_when_stopped"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "poster_when_stopped", type = "u8" },
+]
+doc = "Set whether stopping returns the surface to its poster rather than leaving a picture on it."
+
+[[functions]]
+name = "acacia_video_set_poster"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "path", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+]
+doc = "Show this still whenever the surface has no picture. An empty path shows whatever the element's own style says."
+
+[[functions]]
+name = "acacia_video_set_error_poster"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "path", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+]
+doc = "Show this still instead when the surface's source failed. An empty path falls back to the ordinary poster."
 
 [[functions]]
 name = "acacia_video_set_source"

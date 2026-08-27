@@ -1,6 +1,8 @@
 use super::*;
 use crate::clip::{VideoClip, VideoClipLoader};
 use crate::format::VideoCodec;
+use crate::presentation::VideoFit;
+use crate::ui::markup::attr;
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
 use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};

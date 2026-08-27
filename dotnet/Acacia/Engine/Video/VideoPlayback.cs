@@ -36,6 +36,7 @@ public readonly struct VideoSnapshot
         Fit = native.Fit;
         AlignmentX = native.AlignX;
         AlignmentY = native.AlignY;
+        PosterWhenStopped = native.PosterWhenStopped != 0;
         Error = error;
     }
 
@@ -126,6 +127,12 @@ public readonly struct VideoSnapshot
     /// at the top edge to one at the bottom.
     /// </summary>
     public float AlignmentY { get; }
+
+    /// <summary>
+    /// Whether stopping returns the surface to its poster rather than leaving a
+    /// picture on it.
+    /// </summary>
+    public bool PosterWhenStopped { get; }
 
     /// <summary>
     /// Why the surface has no picture, when it failed. This outlives the
@@ -250,6 +257,70 @@ public readonly partial struct VideoSurface
     /// </summary>
     public void SetAlignment(float x, float y) =>
         Command(NativeMethods.acacia_video_set_alignment(Id, x, y), "Video set alignment failed");
+
+    /// <summary>
+    /// Set whether stopping returns this surface to its poster rather than
+    /// leaving a picture on it.
+    /// </summary>
+    /// <remarks>
+    /// Off by default, which is a stopped surface still showing a picture. A
+    /// stop rewinds, so what stays on screen is the start of the clip rather
+    /// than the frame playback ended on. Pausing is unaffected either way.
+    /// </remarks>
+    public void SetPosterWhenStopped(bool posterWhenStopped) =>
+        Command(
+            NativeMethods.acacia_video_set_poster_when_stopped(
+                Id,
+                posterWhenStopped ? (byte)1 : (byte)0),
+            "Video set poster when stopped failed");
+
+    /// <summary>
+    /// Show <paramref name="path"/> whenever this surface has no picture --
+    /// while a source loads, before one is named, and after a stop that asks
+    /// for it. Pass <see langword="null"/> or an empty path to show whatever
+    /// the element's own style says.
+    /// </summary>
+    /// <remarks>
+    /// The path names an image the way a CSS <c>background-image</c> does, and
+    /// is drawn the way one is: a fit applies to the picture and not to the
+    /// poster, which fills the box.
+    /// </remarks>
+    public void SetPoster(string? path) =>
+        SetPoster(
+            path,
+            static (id, ptr, length) => NativeMethods.acacia_video_set_poster(id, ptr, length),
+            "Video set poster failed");
+
+    /// <summary>
+    /// Show <paramref name="path"/> instead when this surface's source failed.
+    /// Unset, a failure shows the ordinary poster.
+    /// </summary>
+    public void SetErrorPoster(string? path) =>
+        SetPoster(
+            path,
+            static (id, ptr, length) => NativeMethods.acacia_video_set_error_poster(id, ptr, length),
+            "Video set error poster failed");
+
+    private unsafe void SetPoster(
+        string? path,
+        Func<ulong, nint, int, StatusCode> native,
+        string message)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            Command(native(Id, 0, 0), message);
+            return;
+        }
+
+        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(path);
+        Span<byte> bytes = byteCount <= StackSourceBytes
+            ? stackalloc byte[byteCount]
+            : new byte[byteCount];
+        RuntimeReferenceGuards.StrictUtf8.GetBytes(path, bytes);
+
+        fixed (byte* ptr = bytes)
+            Command(native(Id, (nint)ptr, bytes.Length), message);
+    }
 
     /// <summary>
     /// Play <paramref name="src"/> here instead of the source the element's

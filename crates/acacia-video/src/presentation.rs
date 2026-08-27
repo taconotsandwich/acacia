@@ -75,6 +75,9 @@ impl VideoFit {
 pub struct VideoPresentation {
     fit: VideoFit,
     align: [f32; 2],
+    /// Whether a stop returns the surface to its poster rather than leaving a
+    /// picture on it. Off, so a stop looks the way it always has.
+    poster_when_stopped: bool,
 }
 
 impl Default for VideoPresentation {
@@ -82,6 +85,7 @@ impl Default for VideoPresentation {
         Self {
             fit: VideoFit::default(),
             align: [0.5, 0.5],
+            poster_when_stopped: false,
         }
     }
 }
@@ -109,6 +113,25 @@ impl VideoPresentation {
 
     pub fn set_alignment(&mut self, x: f32, y: f32) {
         self.align = [clamp_unit(x), clamp_unit(y)];
+    }
+
+    /// Whether stopping returns the surface to its poster.
+    ///
+    /// Off by default, which is a stopped surface still showing a picture. Note
+    /// what that picture is: a stop rewinds, so the decoder lands back on the
+    /// first frame and it is the start of the clip that stays on screen rather
+    /// than the frame playback happened to end on. Turning this on is what a
+    /// player wanting its poster back at the end of a clip asks for -- an
+    /// unlooped clip reaching its end stops, so it takes this path too.
+    ///
+    /// Pausing is unaffected either way. Holding the current frame is what a
+    /// pause is.
+    pub fn poster_when_stopped(self) -> bool {
+        self.poster_when_stopped
+    }
+
+    pub fn set_poster_when_stopped(&mut self, poster_when_stopped: bool) {
+        self.poster_when_stopped = poster_when_stopped;
     }
 
     /// The scale and offset that take a quad coordinate to a picture

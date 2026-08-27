@@ -864,6 +864,7 @@ pub struct FfiVideoSnapshot {
     pub fit: FfiVideoFit,
     pub align_x: f32,
     pub align_y: f32,
+    pub poster_when_stopped: u8,
 }
 
 #[repr(C)]
