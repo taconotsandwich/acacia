@@ -58,7 +58,7 @@ pub use decode::{
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
-pub use instance::{VideoState, VideoSurfaceId};
+pub use instance::{VideoState, VideoSurfaceId, VideoSurfaceToken};
 pub use plugin::VideoPlugin;
 pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 #[cfg(feature = "audio")]

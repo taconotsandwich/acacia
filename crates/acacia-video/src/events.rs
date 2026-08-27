@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use acacia_core::Entity;
 
 use crate::error::PlaybackError;
-use crate::instance::VideoSurfaceId;
+use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 
 /// What happened to a playing video.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,15 +50,6 @@ pub struct VideoEvent {
     /// This is the identity, and it is what decides whether two events
     /// describe the same playback.
     pub surface: VideoSurfaceId,
-    /// Where the element sat in its document when the event was raised.
-    ///
-    /// A locator for reaching the node, never an identity: an authored element
-    /// keeps one surface across a reorder while this number moves under it.
-    /// Coalescing must not consult it -- see `same_surface`.
-    ///
-    /// The managed ABI publishes this as the only surface identity it has,
-    /// which the transport API still owes a stable replacement.
-    pub dom_index: u32,
     pub kind: VideoEventKind,
 }
 
@@ -66,6 +57,11 @@ impl VideoEvent {
     /// The canvas the event's surface lives on.
     pub fn entity(&self) -> Entity {
         self.surface.entity()
+    }
+
+    /// The name the surface answers to outside the engine.
+    pub fn token(&self) -> VideoSurfaceToken {
+        self.surface.token()
     }
 
     fn same_surface(&self, other: &Self) -> bool {

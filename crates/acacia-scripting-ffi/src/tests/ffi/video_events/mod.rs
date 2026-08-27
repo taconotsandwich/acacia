@@ -1,20 +1,30 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_video::{BackendId, PlaybackError, VideoError, VideoErrorCategory, VideoSurfaceId};
+use acacia_video::{
+    BackendId, PlaybackError, VideoError, VideoErrorCategory, VideoSurfaceId, VideoSurfaceToken,
+};
 
 fn blank_event() -> FfiVideoEvent {
     FfiVideoEvent {
         entity: 0,
-        dom_index: 0,
+        surface: 0,
         event_type: 0,
         error_category: FfiVideoErrorCategory(0),
         error_backend: FfiVideoBackend(0),
         error_retryable: 0,
+        surface_stable: 0,
     }
 }
 
 fn world_with_event(kind: VideoEventKind) -> (World, acacia_core::Entity) {
+    world_with_surface_event(VideoSurfaceId::authored, kind)
+}
+
+fn world_with_surface_event(
+    surface: fn(acacia_core::Entity, &str) -> VideoSurfaceId,
+    kind: VideoEventKind,
+) -> (World, acacia_core::Entity) {
     let mut world = World::new();
     let entity = world.spawn();
     world.insert_resource(VideoState::new());
@@ -23,11 +33,14 @@ fn world_with_event(kind: VideoEventKind) -> (World, acacia_core::Entity) {
         .unwrap()
         .events
         .push(acacia_video::VideoEvent {
-            surface: VideoSurfaceId::authored(entity, "intro"),
-            dom_index: 12,
+            surface: surface(entity, "intro"),
             kind,
         });
     (world, entity)
+}
+
+fn token_for(entity: acacia_core::Entity, id: &str) -> u64 {
+    unsafe { acacia_video_surface_token(FfiEntity::from(entity).0, id.as_ptr(), id.len() as i32) }
 }
 
 fn read_message(index: i32) -> String {
@@ -49,8 +62,13 @@ fn read_drains_lifecycle_events() {
     let count = unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) };
     assert_eq!(count, 1);
     assert_eq!(out[0].entity, FfiEntity::from(entity).0);
-    assert_eq!(out[0].dom_index, 12);
     assert_eq!(out[0].event_type, 2);
+    assert_eq!(
+        out[0].surface,
+        token_for(entity, "intro"),
+        "the token an event carries is the one an authored id resolves to"
+    );
+    assert_eq!(out[0].surface_stable, 1);
     assert_eq!(
         unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
         0,
@@ -230,4 +248,78 @@ fn the_generated_backends_match_the_engine_codes() {
         FfiVideoBackend::WEB_CODECS
     );
     assert_eq!(FfiVideoBackend(0), FfiVideoBackend::UNKNOWN);
+}
+
+/// The whole point of the token: a game holds an authored id, an event carries
+/// a digest, and the two have to meet.
+#[test]
+fn an_authored_id_resolves_to_the_token_its_events_carry() {
+    let entity = acacia_core::Entity::new(7, 1);
+    assert_eq!(
+        token_for(entity, "intro"),
+        VideoSurfaceId::authored(entity, "intro").token().get()
+    );
+    assert_ne!(
+        token_for(entity, "intro"),
+        token_for(entity, "outro"),
+        "two elements on one canvas are two surfaces"
+    );
+    assert_ne!(
+        token_for(entity, "intro"),
+        token_for(acacia_core::Entity::new(8, 1), "intro"),
+        "the same id on another canvas is another surface"
+    );
+}
+
+#[test]
+fn a_token_cannot_be_asked_for_without_an_id() {
+    let entity = FfiEntity::from(acacia_core::Entity::new(7, 1)).0;
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, std::ptr::null(), 4) },
+        0
+    );
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, b"x".as_ptr(), 0) },
+        0
+    );
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, b"x".as_ptr(), -1) },
+        0
+    );
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, [0xFFu8, 0xFE].as_ptr(), 2) },
+        0,
+        "an id that is not UTF-8 names nothing"
+    );
+    assert_eq!(
+        VideoSurfaceToken::NONE.get(),
+        0,
+        "zero is the value that names no surface"
+    );
+}
+
+/// An element with no authored id is keyed by where it sits, so its token is
+/// real but says so.
+#[test]
+fn a_positional_surface_reports_that_its_token_will_move() {
+    let (mut world, entity) = world_with_surface_event(
+        |entity, _| VideoSurfaceId::positional(entity, 12),
+        VideoEventKind::Started,
+    );
+    set_world_ptr(&mut world);
+
+    let mut out = [blank_event()];
+    assert_eq!(
+        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        1
+    );
+    assert_ne!(out[0].surface, 0, "it is still a surface");
+    assert_eq!(out[0].surface_stable, 0);
+    assert_ne!(
+        out[0].surface,
+        token_for(entity, "12"),
+        "a position must not collide with the id that spells it"
+    );
+
+    clear_world_ptr();
 }

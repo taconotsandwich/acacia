@@ -30,11 +30,12 @@ generate_ffi = true
 csharp_name = "FfiVideoEvent"
 fields = [
     { name = "entity", type = "u64" },
-    { name = "dom_index", type = "u32" },
+    { name = "surface", type = "u64" },
     { name = "event_type", type = "u8" },
     { name = "error_category", type = "VideoErrorCategory" },
     { name = "error_backend", type = "VideoBackend" },
     { name = "error_retryable", type = "u8" },
+    { name = "surface_stable", type = "u8" },
 ]
 
 [[functions]]
@@ -57,3 +58,14 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Copy the message of one event from the most recent drain into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_video_surface_token"
+returns = "u64"
+skip_csharp = true
+params = [
+    { name = "entity", type = "u64" },
+    { name = "id", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+]
+doc = "The surface token for the element carrying this authored id on this canvas."

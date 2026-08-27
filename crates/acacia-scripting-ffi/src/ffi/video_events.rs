@@ -3,16 +3,17 @@ use std::cell::RefCell;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::{FfiEntity, FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent};
-use acacia_video::{PlaybackError, VideoEventKind, VideoState};
+use acacia_video::{PlaybackError, VideoEventKind, VideoState, VideoSurfaceId};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoEvent>() == 16);
+    assert!(std::mem::size_of::<FfiVideoEvent>() == 24);
     assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
-    assert!(std::mem::offset_of!(FfiVideoEvent, dom_index) == 8);
-    assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 12);
-    assert!(std::mem::offset_of!(FfiVideoEvent, error_category) == 13);
-    assert!(std::mem::offset_of!(FfiVideoEvent, error_backend) == 14);
-    assert!(std::mem::offset_of!(FfiVideoEvent, error_retryable) == 15);
+    assert!(std::mem::offset_of!(FfiVideoEvent, surface) == 8);
+    assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 16);
+    assert!(std::mem::offset_of!(FfiVideoEvent, error_category) == 17);
+    assert!(std::mem::offset_of!(FfiVideoEvent, error_backend) == 18);
+    assert!(std::mem::offset_of!(FfiVideoEvent, error_retryable) == 19);
+    assert!(std::mem::offset_of!(FfiVideoEvent, surface_stable) == 20);
 };
 
 thread_local! {
@@ -86,7 +87,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
             messages.push(error.map_or_else(String::new, |error| error.message().to_owned()));
             let ffi = FfiVideoEvent {
                 entity: FfiEntity::from(event.entity()).0,
-                dom_index: event.dom_index,
+                surface: event.token().get(),
                 event_type: event_type(&event.kind),
                 error_category: FfiVideoErrorCategory(
                     error.map_or(0, |error| error.category().code()),
@@ -97,6 +98,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
                         .map_or(0, |backend| backend.code()),
                 ),
                 error_retryable: u8::from(error.is_some_and(PlaybackError::is_retryable)),
+                surface_stable: u8::from(event.surface.is_stable()),
             };
             unsafe {
                 out_events.add(index).write(ffi);
@@ -151,6 +153,45 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
         }
         required
     })
+}
+
+/// The token naming the element that carries `id` on the canvas `entity`.
+///
+/// A game holds authored ids, and events carry tokens, so this is what turns
+/// one into the other. Computing the digest here rather than mirroring it in
+/// every binding is what keeps the two spellings from drifting apart.
+///
+/// Returns zero -- which names no surface -- when `id` is empty, null, has a
+/// negative length, or is not UTF-8. Only an element with an authored `id` can
+/// be named this way: one without is keyed by its position in the document,
+/// and a position is not something a game can hold on to.
+///
+/// # Safety
+///
+/// `id` must point to `id_len` readable bytes, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_video_surface_token(
+    entity: u64,
+    id: *const u8,
+    id_len: i32,
+) -> u64 {
+    let Ok(len) = usize::try_from(id_len) else {
+        set_last_error("video surface id length is negative");
+        return 0;
+    };
+    if id.is_null() || len == 0 {
+        set_last_error("video surface id is empty");
+        return 0;
+    }
+
+    let bytes = unsafe { std::slice::from_raw_parts(id, len) };
+    let Ok(id) = std::str::from_utf8(bytes) else {
+        set_last_error("video surface id is not UTF-8");
+        return 0;
+    };
+    VideoSurfaceId::authored(FfiEntity(entity).into(), id)
+        .token()
+        .get()
 }
 
 #[cfg(test)]

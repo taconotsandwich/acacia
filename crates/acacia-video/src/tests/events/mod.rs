@@ -2,16 +2,14 @@ use super::*;
 use crate::error::PlaybackError;
 
 fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
-    let surface = VideoSurfaceId::positional(Entity::new(1, 0), dom_index);
-    surface_event(surface, dom_index, kind)
+    surface_event(
+        VideoSurfaceId::positional(Entity::new(1, 0), dom_index),
+        kind,
+    )
 }
 
-fn surface_event(surface: VideoSurfaceId, dom_index: u32, kind: VideoEventKind) -> VideoEvent {
-    VideoEvent {
-        surface,
-        dom_index,
-        kind,
-    }
+fn surface_event(surface: VideoSurfaceId, kind: VideoEventKind) -> VideoEvent {
+    VideoEvent { surface, kind }
 }
 
 fn kinds(queue: &VideoEventQueue) -> Vec<VideoEventKind> {
@@ -159,13 +157,14 @@ fn drain_front_takes_the_oldest_and_clamps_to_length() {
 
 #[test]
 fn an_authored_surface_collapses_across_a_reorder() {
-    // The element moved from index 2 to index 5 between the two events, and it
-    // is one playback throughout, so the second `Started` says nothing the
-    // first did not. Keyed on the DOM index this pair does not collapse.
+    // The element may move anywhere in its document between these two events:
+    // an authored surface is the same surface throughout, so the second
+    // `Started` says nothing the first did not. Keyed on where the element sat
+    // -- which is what the queue used to do -- this pair does not collapse.
     let surface = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     let mut queue = VideoEventQueue::new();
-    queue.push(surface_event(surface.clone(), 2, VideoEventKind::Started));
-    queue.push(surface_event(surface, 5, VideoEventKind::Started));
+    queue.push(surface_event(surface.clone(), VideoEventKind::Started));
+    queue.push(surface_event(surface, VideoEventKind::Started));
     assert_eq!(
         kinds(&queue),
         vec![VideoEventKind::Started],
@@ -180,7 +179,7 @@ fn surfaces_sharing_a_dom_index_do_not_collapse_into_each_other() {
     let mut queue = VideoEventQueue::new();
     for canvas in [1, 2] {
         let surface = VideoSurfaceId::positional(Entity::new(canvas, 0), 0);
-        queue.push(surface_event(surface, 0, VideoEventKind::Started));
+        queue.push(surface_event(surface, VideoEventKind::Started));
     }
     assert_eq!(
         kinds(&queue),

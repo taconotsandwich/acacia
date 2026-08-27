@@ -10,13 +10,14 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoEvent_LayoutIsStable()
     {
-        Assert.Equal(16, Marshal.SizeOf<FfiVideoEvent>());
+        Assert.Equal(24, Marshal.SizeOf<FfiVideoEvent>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Entity)).ToInt32());
-        Assert.Equal(8, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.DomIndex)).ToInt32());
-        Assert.Equal(12, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.EventType)).ToInt32());
-        Assert.Equal(13, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorCategory)).ToInt32());
-        Assert.Equal(14, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorBackend)).ToInt32());
-        Assert.Equal(15, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorRetryable)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Surface)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.EventType)).ToInt32());
+        Assert.Equal(17, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorCategory)).ToInt32());
+        Assert.Equal(18, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorBackend)).ToInt32());
+        Assert.Equal(19, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorRetryable)).ToInt32());
+        Assert.Equal(20, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.SurfaceStable)).ToInt32());
     }
 
     [Fact]
@@ -44,7 +45,13 @@ public class VideoApiTests
 
         VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
         {
-            new() { Entity = entity.Bits, DomIndex = 3, EventType = (byte)VideoEventType.LoopReached },
+            new()
+            {
+                Entity = entity.Bits,
+                Surface = 0x00AB_CDEF_0000_0001UL,
+                EventType = (byte)VideoEventType.LoopReached,
+                SurfaceStable = 1,
+            },
         });
         Events.Swap();
 
@@ -52,7 +59,8 @@ public class VideoApiTests
         Assert.Equal(1, events.Count);
         Assert.Equal(VideoEventType.LoopReached, events[0].Type);
         Assert.Equal(new EntityRef(entity), events[0].Entity);
-        Assert.Equal(3u, events[0].DomIndex);
+        Assert.Equal(0x00AB_CDEF_0000_0001UL, events[0].Surface.Id);
+        Assert.True(events[0].SurfaceIsStable);
         Assert.Null(events[0].Error);
     }
 
@@ -67,7 +75,7 @@ public class VideoApiTests
             new()
             {
                 Entity = entity.Bits,
-                DomIndex = 3,
+                Surface = 0x00AB_CDEF_0000_0002UL,
                 EventType = (byte)VideoEventType.Error,
                 ErrorCategory = VideoErrorCategory.Source,
                 ErrorBackend = VideoBackend.Unknown,
@@ -109,5 +117,56 @@ public class VideoApiTests
     public void VideoClipAsset_IsAnAsset()
     {
         Assert.True(typeof(Asset).IsAssignableFrom(typeof(VideoClipAsset)));
+    }
+
+    /// <summary>
+    /// The token an event carries is the one an authored id resolves to, and the
+    /// digest behind it is the engine's -- this side never computes one, which
+    /// is why this is the one video test that needs the native library.
+    /// </summary>
+    [Fact]
+    public void VideoSurface_ResolvesAnAuthoredIdToTheTokenEventsCarry()
+    {
+        if (!VideoFfiAvailability.EventsAreAvailable) return;
+
+        var canvas = new EntityRef(new Entity { Bits = 0x0000_0000_0000_0001UL });
+
+        var surface = VideoSurface.ForAuthoredId(canvas, "intro");
+
+        Assert.Equal(0xF564_7EB2_33B5_416BUL, surface.Id);
+        Assert.False(surface.IsNone);
+        Assert.Equal(surface, VideoSurface.ForAuthoredId(canvas, "intro"));
+        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(canvas, "outro"));
+        Assert.NotEqual(
+            surface,
+            VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 2 }), "intro"));
+    }
+
+    [Fact]
+    public void VideoSurface_NamesNothingWithoutAnId()
+    {
+        var canvas = new EntityRef(new Entity { Bits = 1 });
+
+        Assert.True(VideoSurface.ForAuthoredId(canvas, string.Empty).IsNone);
+        Assert.True(VideoSurface.None.IsNone);
+        Assert.Equal(0UL, VideoSurface.None.Id);
+        Assert.Throws<ArgumentNullException>(() => VideoSurface.ForAuthoredId(canvas, null!));
+    }
+
+    [Fact]
+    public void VideoEvents_PositionalSurfaceSaysItWillMove()
+    {
+        Events.ClearForTests();
+
+        VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
+        {
+            new() { Entity = 1, Surface = 42, EventType = (byte)VideoEventType.Started },
+        });
+        Events.Swap();
+
+        var events = Events.Read<VideoEvent>();
+        Assert.Equal(1, events.Count);
+        Assert.False(events[0].SurfaceIsStable);
+        Assert.Equal(42UL, events[0].Surface.Id);
     }
 }
