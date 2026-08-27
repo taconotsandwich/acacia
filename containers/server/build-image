@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Builds a release, self-contained CoreCLR dedicated-server bundle, packages
+# that bundle as a linux/amd64 runtime image, and checks every ELF file inside
+# the finished image for unresolved shared libraries. Uses docker when present,
+# otherwise podman:
+#   containers/server/build-image <project-dir> [image-tag]
+# The image build and the closure check run under linux/amd64, which is
+# emulated on Apple Silicon at roughly 2x native cost - a slow run is not
+# necessarily a hung one. The cargo step is NOT emulated: it is a native
+# cross-compile to the fixed x86_64-unknown-linux-gnu target, and on a non-Linux
+# host it fails in a C dependency's pkg-config probe rather than anywhere
+# informative. Run this on a Linux x86_64 host, or inside the workspace build
+# image (see containers/fedora). Exit status is the number of failed checks.
+
+failures=0
+
+pass() {
+    printf 'ok    %-18s %s\n' "$1" "$2"
+}
+
+fail() {
+    printf 'FAIL  %-18s %s\n' "$1" "$2" >&2
+    failures=$((failures + 1))
+}
+
+finish() {
+    if [[ "$failures" -eq 0 ]]; then
+        printf 'all checks passed\n'
+    else
+        printf '%s check(s) failed\n' "$failures" >&2
+    fi
+    exit "$failures"
+}
+
+read_project_name() {
+    awk '
+        /^[[:space:]]*\[project\][[:space:]]*(#.*)?$/ {
+            in_project = 1
+            next
+        }
+        /^[[:space:]]*\[[^]]+\]/ {
+            in_project = 0
+        }
+        in_project && /^[[:space:]]*name[[:space:]]*=/ {
+            value = $0
+            sub(/^[[:space:]]*name[[:space:]]*=[[:space:]]*"/, "", value)
+            if (value == $0) {
+                exit 2
+            }
+            if (value !~ /"[[:space:]]*(#.*)?$/) {
+                exit 2
+            }
+            sub(/"[[:space:]]*(#.*)?$/, "", value)
+            print value
+            exit
+        }
+    ' "$1"
+}
+
+if (( $# < 1 || $# > 2 )); then
+    fail usage "expected: containers/server/build-image <project-dir> [image-tag]"
+    finish
+fi
+
+project_input="$1"
+if [[ ! -d "$project_input" ]]; then
+    fail project-dir "directory does not exist: $project_input"
+    finish
+fi
+
+if ! project_dir="$(cd -- "$project_input" 2>/dev/null && pwd -P)"; then
+    fail project-dir "cannot resolve directory: $project_input"
+    finish
+fi
+manifest="$project_dir/acacia.toml"
+if [[ ! -f "$manifest" ]]; then
+    fail manifest "file does not exist: $manifest"
+    finish
+fi
+
+project_name="$(read_project_name "$manifest")"
+project_name_status=$?
+if [[ "$project_name_status" -ne 0 || -z "$project_name" || "$project_name" == */* ]]; then
+    fail project-name "cannot read a valid [project] name from $manifest"
+    finish
+fi
+pass project-name "$project_name"
+
+if ! script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"; then
+    fail script-dir "cannot resolve containers/server"
+    finish
+fi
+if ! workspace_root="$(cd -- "$script_dir/../.." && pwd -P)"; then
+    fail workspace-root "cannot resolve the repository root"
+    finish
+fi
+containerfile="$script_dir/Containerfile"
+if [[ ! -f "$containerfile" ]]; then
+    fail containerfile "file does not exist: $containerfile"
+    finish
+fi
+
+container_engine=""
+if command -v docker >/dev/null 2>&1; then
+    container_engine=docker
+elif command -v podman >/dev/null 2>&1; then
+    container_engine=podman
+else
+    fail container-engine "docker or podman is required"
+    finish
+fi
+pass container-engine "$container_engine"
+
+# A warning rather than a failure: any host with a working cross-toolchain for
+# the target is legitimate, but the common case is macOS, where the cargo step
+# dies far from its cause.
+if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
+    printf 'warning: %s\n' \
+        "building on $(uname -s)/$(uname -m); the target is x86_64 Linux and cross-compiling it needs a Linux sysroot" >&2
+fi
+
+printf 'building release server bundle for %s\n' "$project_name"
+if (
+    cd -- "$workspace_root" || exit 1
+    # `acacia build` prepares imports in a worker process it resolves only as a
+    # sibling of the running host executable, so both binaries are compiled into
+    # the workspace target directory and the CLI is then run from there. An
+    # inherited CARGO_BUILD_TARGET would add a triple component to those paths
+    # and the CLI would not find its worker.
+    env -u CARGO_BUILD_TARGET cargo build -q --locked -p acacia-cli \
+        --features build --bin acacia || exit 1
+    env -u CARGO_BUILD_TARGET cargo build -q --locked -p acacia-import \
+        --features import-worker --bin acacia-import-worker || exit 1
+    ./target/debug/acacia build \
+        --project "$project_dir" \
+        --server \
+        --target linux \
+        --profile release
+); then
+    pass acacia-build "release self-contained server build completed"
+else
+    fail acacia-build "release server build failed"
+    finish
+fi
+
+bundle_dir="$project_dir/build/x86_64-unknown-linux-gnu/release/server/bundle/${project_name}Server"
+if [[ ! -d "$bundle_dir" ]]; then
+    fail bundle "expected bundle directory does not exist: $bundle_dir"
+    finish
+fi
+pass bundle "$bundle_dir"
+
+# Podman qualifies an unregistried local tag with a `localhost/` prefix while
+# docker leaves it bare, and containerd inside a Kind node resolves a bare name
+# as `docker.io/library/...`, so an image loaded from podman never matches a
+# manifest that names it bare. Qualifying the tag here makes one string agree
+# across both engines, the node containerd, and the Kubernetes manifests.
+image_tag="${2:-localhost/acacia-server:$project_name}"
+printf 'building runtime image %s\n' "$image_tag"
+if (
+    cd -- "$workspace_root" || exit 1
+    "$container_engine" build \
+        --platform linux/amd64 \
+        -f containers/server/Containerfile \
+        --build-arg "ACACIA_SERVER_BINARY=${project_name}Server" \
+        -t "$image_tag" \
+        "$bundle_dir"
+); then
+    pass image-build "$image_tag"
+else
+    fail image-build "container image build failed: $image_tag"
+    finish
+fi
+
+# This recursively applies ldd to every regular bundle file inside the
+# unmodified runtime image. Non-ELF ldd errors are ignored; any "not found"
+# line fails the closure check. This is equivalent to the find/file/ldd check
+# without requiring diagnostic packages that could mask a missing runtime lib.
+closure_output=""
+if closure_output="$(
+    "$container_engine" run --rm \
+        --platform linux/amd64 \
+        --user 0 \
+        --entrypoint /bin/bash \
+        "$image_tag" -c '
+set -uo pipefail
+
+if ! command -v ldd >/dev/null 2>&1; then
+    printf "ELF closure check cannot run: ldd is unavailable\n" >&2
+    exit 1
+fi
+if [[ ! -d /opt/acacia ]]; then
+    printf "ELF closure check cannot run: /opt/acacia is missing\n" >&2
+    exit 1
+fi
+
+missing_files=0
+scan_elf_closure() {
+    local root="$1" path output
+    shopt -s dotglob nullglob
+    for path in "$root"/*; do
+        if [[ -L "$path" ]]; then
+            continue
+        elif [[ -d "$path" ]]; then
+            scan_elf_closure "$path"
+        elif [[ -f "$path" ]]; then
+            output="$(ldd "$path" 2>&1)" || true
+            if [[ "$output" == *"not found"* ]]; then
+                printf "%s:\n%s\n" "$path" "$output"
+                missing_files=$((missing_files + 1))
+            fi
+        fi
+    done
+}
+
+scan_elf_closure /opt/acacia
+if [[ "$missing_files" -ne 0 ]]; then
+    exit 1
+fi
+exit 0
+'
+)"; then
+    if [[ -n "$closure_output" ]]; then
+        fail elf-closure "unexpected output from closure check: $closure_output"
+    else
+        pass elf-closure "no unresolved shared libraries"
+    fi
+else
+    fail elf-closure "unresolved libraries or verifier failure in $image_tag"
+    if [[ -n "$closure_output" ]]; then
+        printf '%s\n' "$closure_output" >&2
+    fi
+fi
+
+finish
