@@ -425,6 +425,8 @@ fn disappearing_or_empty_node_releases_stream() {
 
 include!("transport.rs");
 
+include!("lifecycle.rs");
+
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
 

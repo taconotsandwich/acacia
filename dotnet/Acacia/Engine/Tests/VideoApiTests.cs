@@ -10,7 +10,7 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoEvent_LayoutIsStable()
     {
-        Assert.Equal(24, Marshal.SizeOf<FfiVideoEvent>());
+        Assert.Equal(32, Marshal.SizeOf<FfiVideoEvent>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Entity)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Surface)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.EventType)).ToInt32());
@@ -18,15 +18,28 @@ public class VideoApiTests
         Assert.Equal(18, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorBackend)).ToInt32());
         Assert.Equal(19, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorRetryable)).ToInt32());
         Assert.Equal(20, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.SurfaceStable)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Generation)).ToInt32());
     }
 
+    /// <summary>
+    /// The order is the order the kinds were added, not the lifecycle order the
+    /// engine declares them in. A saved recording or a shipped game reads these
+    /// bytes, so the four that were here first keep the values they had.
+    /// </summary>
     [Fact]
     public void VideoEventTypes_HaveStableDiscriminants()
     {
         Assert.Equal((byte)0, (byte)VideoEventType.Started);
-        Assert.Equal((byte)1, (byte)VideoEventType.Finished);
-        Assert.Equal((byte)2, (byte)VideoEventType.LoopReached);
+        Assert.Equal((byte)1, (byte)VideoEventType.Ended);
+        Assert.Equal((byte)2, (byte)VideoEventType.Looped);
         Assert.Equal((byte)3, (byte)VideoEventType.Error);
+        Assert.Equal((byte)4, (byte)VideoEventType.SourceLoading);
+        Assert.Equal((byte)5, (byte)VideoEventType.SourceReplaced);
+        Assert.Equal((byte)6, (byte)VideoEventType.Ready);
+        Assert.Equal((byte)7, (byte)VideoEventType.Paused);
+        Assert.Equal((byte)8, (byte)VideoEventType.Stopped);
+        Assert.Equal((byte)9, (byte)VideoEventType.SeekCompleted);
+        Assert.Equal((byte)10, (byte)VideoEventType.Stalled);
     }
 
     [Fact]
@@ -49,18 +62,20 @@ public class VideoApiTests
             {
                 Entity = entity.Bits,
                 Surface = 0x00AB_CDEF_0000_0001UL,
-                EventType = (byte)VideoEventType.LoopReached,
+                EventType = VideoEventType.Looped,
                 SurfaceStable = 1,
+                Generation = 3,
             },
         });
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();
         Assert.Equal(1, events.Count);
-        Assert.Equal(VideoEventType.LoopReached, events[0].Type);
+        Assert.Equal(VideoEventType.Looped, events[0].Type);
         Assert.Equal(new EntityRef(entity), events[0].Entity);
         Assert.Equal(0x00AB_CDEF_0000_0001UL, events[0].Surface.Id);
         Assert.True(events[0].SurfaceIsStable);
+        Assert.Equal(3u, events[0].Generation);
         Assert.Null(events[0].Error);
     }
 
@@ -76,7 +91,7 @@ public class VideoApiTests
             {
                 Entity = entity.Bits,
                 Surface = 0x00AB_CDEF_0000_0002UL,
-                EventType = (byte)VideoEventType.Error,
+                EventType = VideoEventType.Error,
                 ErrorCategory = VideoErrorCategory.Source,
                 ErrorBackend = VideoBackend.Unknown,
                 ErrorRetryable = 1,
@@ -225,7 +240,7 @@ public class VideoApiTests
 
         VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
         {
-            new() { Entity = 1, Surface = 42, EventType = (byte)VideoEventType.Started },
+            new() { Entity = 1, Surface = 42, EventType = VideoEventType.Started },
         });
         Events.Swap();
 

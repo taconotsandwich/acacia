@@ -232,6 +232,21 @@ impl VideoState {
         }
     }
 
+    /// Queue an event for a surface, stamped with the source it is about.
+    ///
+    /// The only way events are made. The generation is read from the surface's
+    /// own record rather than passed in, because a caller that had to supply it
+    /// would be the second owner of a number that already has one -- and two
+    /// owners of one number is how they come to differ.
+    pub fn raise(&mut self, id: &VideoSurfaceId, kind: crate::events::VideoEventKind) {
+        let generation = self.surfaces.get(id).map_or(0, |record| record.generation);
+        self.events.push(crate::events::VideoEvent {
+            surface: id.clone(),
+            generation,
+            kind,
+        });
+    }
+
     /// Record why a surface has no picture, so the reason outlives whatever
     /// session carried it.
     ///

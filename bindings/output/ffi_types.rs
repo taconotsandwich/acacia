@@ -848,15 +848,34 @@ pub struct FfiVideoSnapshot {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoEventType(pub u8);
+
+impl FfiVideoEventType {
+    pub const STARTED: Self = Self(0);
+    pub const ENDED: Self = Self(1);
+    pub const LOOPED: Self = Self(2);
+    pub const ERROR: Self = Self(3);
+    pub const SOURCE_LOADING: Self = Self(4);
+    pub const SOURCE_REPLACED: Self = Self(5);
+    pub const READY: Self = Self(6);
+    pub const PAUSED: Self = Self(7);
+    pub const STOPPED: Self = Self(8);
+    pub const SEEK_COMPLETED: Self = Self(9);
+    pub const STALLED: Self = Self(10);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiVideoEvent {
     pub entity: u64,
     pub surface: u64,
-    pub event_type: u8,
+    pub event_type: FfiVideoEventType,
     pub error_category: FfiVideoErrorCategory,
     pub error_backend: FfiVideoBackend,
     pub error_retryable: u8,
     pub surface_stable: u8,
+    pub generation: u32,
 }
 
 #[repr(C)]

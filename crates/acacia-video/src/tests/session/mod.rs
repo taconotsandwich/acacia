@@ -6,6 +6,25 @@ fn session() -> PlaybackSession {
     PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into())
 }
 
+/// The audio slot a tick needs -- a mixer route under the `audio` feature and
+/// nothing at all without it, so these tests read the same either way.
+///
+/// A macro rather than a function returning `AudioTick`, because without the
+/// feature that alias is `()` and every call would then be passing a unit value
+/// to a function, which clippy refuses and is right to.
+#[cfg(feature = "audio")]
+macro_rules! no_audio {
+    () => {
+        None
+    };
+}
+#[cfg(not(feature = "audio"))]
+macro_rules! no_audio {
+    () => {
+        ()
+    };
+}
+
 #[test]
 fn a_new_session_is_stopped_at_the_start() {
     let session = session();
@@ -154,12 +173,7 @@ fn a_failure_outlives_the_event_that_reported_it() {
     let mut session = session();
     assert_eq!(session.last_error(), None);
 
-    // No mixer in a test: the tick is a routing slot under the `audio` feature
-    // and nothing at all without it.
-    #[cfg(feature = "audio")]
-    let update = session.fail(PlaybackError::source("boom"), None);
-    #[cfg(not(feature = "audio"))]
-    let update = session.fail(PlaybackError::source("boom"), ());
+    let update = session.fail(PlaybackError::source("boom"), no_audio!());
     assert_eq!(update.readiness, Readiness::Failed);
     // An event is drained once, so a game polling the surface each frame would
     // never see this one. Asking the session still answers.
@@ -167,4 +181,150 @@ fn a_failure_outlives_the_event_that_reported_it() {
 
     assert_eq!(session.last_error(), Some(&PlaybackError::source("boom")));
     assert_eq!(session.state(), PlaybackState::Stopped);
+}
+
+/// Transport events are the difference between the state and the state last
+/// reported, so a command reports itself without the command having to
+/// remember to -- and reports itself once.
+#[test]
+fn the_transport_reports_where_it_moved_to_and_not_where_it_stayed() {
+    let mut session = session();
+
+    session.play();
+    assert_eq!(
+        session.tick(0.0, no_audio!()).events,
+        [VideoEventKind::Started]
+    );
+    assert!(session.tick(0.0, no_audio!()).events.is_empty());
+
+    session.pause();
+    assert_eq!(
+        session.tick(0.0, no_audio!()).events,
+        [VideoEventKind::Paused]
+    );
+
+    session.stop();
+    assert_eq!(
+        session.tick(0.0, no_audio!()).events,
+        [VideoEventKind::Stopped]
+    );
+}
+
+/// A play and a pause between two ticks leave the transport where it started,
+/// and a report of a move that had no net effect would be a lie about a state
+/// the surface was never observed in.
+#[test]
+fn a_move_and_a_move_back_within_one_tick_reports_nothing() {
+    let mut session = session();
+    session.play();
+    session.stop();
+    assert!(session.tick(0.0, no_audio!()).events.is_empty());
+}
+
+/// `Ended` says why the transport stopped and `Stopped` says that it did. The
+/// clock raises the first and sets the state; the transport diff raises the
+/// second, which is what puts them in that order.
+#[test]
+fn an_end_is_reported_before_the_stop_it_caused() {
+    let mut session = session();
+    session.play();
+    let mut events = Vec::new();
+    session.note_transport(&mut events);
+    assert_eq!(events, [VideoEventKind::Started]);
+
+    let mut events = session.step_clock(None, 0.5, 0.2);
+    session.note_transport(&mut events);
+    assert_eq!(events, [VideoEventKind::Ended, VideoEventKind::Stopped]);
+}
+
+/// Same rule, other cause: a failure stops the transport, so the failure is
+/// reported and then the stop it caused.
+#[test]
+fn a_failure_is_reported_before_the_stop_it_caused() {
+    let mut session = session();
+    session.play();
+    session.note_transport(&mut Vec::new());
+
+    let mut events = session
+        .fail(PlaybackError::source("boom"), no_audio!())
+        .events;
+    session.note_transport(&mut events);
+    assert_eq!(
+        events,
+        [
+            VideoEventKind::Error(PlaybackError::source("boom")),
+            VideoEventKind::Stopped
+        ]
+    );
+}
+
+/// A frame where there was none is a picture appearing, whatever put it there.
+#[test]
+fn the_first_frame_is_reported_and_the_second_is_not() {
+    let mut session = session();
+    let mut events = Vec::new();
+    session.note_picture(true, &mut events);
+    assert_eq!(events, [VideoEventKind::Ready]);
+
+    let mut events = Vec::new();
+    session.note_picture(true, &mut events);
+    assert!(events.is_empty());
+}
+
+/// Only a seek a caller asked for completes. A clip restarting from its end
+/// repositions too, and a game that did not ask has no completion to hear
+/// about.
+#[test]
+fn only_a_requested_reposition_completes() {
+    let mut session = session();
+
+    // A clip restarting from its end repositions without being asked.
+    session.apply_seek(0.0, 0.3);
+    let mut events = Vec::new();
+    session.note_picture(true, &mut events);
+    assert_eq!(events, [VideoEventKind::Ready]);
+
+    // A seek a caller asked for is the one that reports arriving.
+    session.apply_seek(0.2, 0.3);
+    session.announce_seek = true;
+    let mut events = Vec::new();
+    session.note_picture(true, &mut events);
+    assert_eq!(events, [VideoEventKind::SeekCompleted]);
+}
+
+/// Having no picture is only a stall once there has been one to lose. Before
+/// that the surface is loading, which its own event already said, and while a
+/// reposition is in flight the gap is the seek rather than a stall.
+#[test]
+fn nothing_to_show_is_a_stall_only_after_something_was_shown() {
+    let mut session = session();
+    session.play();
+
+    let mut events = Vec::new();
+    session.note_picture(false, &mut events);
+    assert!(events.is_empty(), "nothing has been shown yet");
+
+    session.note_picture(true, &mut Vec::new());
+    session.apply_seek(0.1, 0.3);
+    let mut events = Vec::new();
+    session.note_picture(false, &mut events);
+    assert!(events.is_empty(), "the gap is the reposition");
+
+    session.note_picture(true, &mut Vec::new());
+    let mut events = Vec::new();
+    session.note_picture(false, &mut events);
+    assert_eq!(events, [VideoEventKind::Stalled]);
+}
+
+/// A surface that is not playing and has no picture is holding, not stalling.
+#[test]
+fn a_stopped_surface_with_no_picture_is_not_stalling() {
+    let mut session = session();
+    session.play();
+    session.note_picture(true, &mut Vec::new());
+    session.stop();
+
+    let mut events = Vec::new();
+    session.note_picture(false, &mut events);
+    assert!(events.is_empty());
 }

@@ -73,6 +73,30 @@ fields = [
     { name = "error_retryable", type = "u8" },
 ]
 
+# Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which
+# is the order the kinds were added rather than the lifecycle order the Rust enum
+# is declared in -- see `VideoEventKind::code`, which every value below is
+# asserted against.
+[[types]]
+name = "VideoEventType"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = [
+    "Started",
+    "Ended",
+    "Looped",
+    "Error",
+    "SourceLoading",
+    "SourceReplaced",
+    "Ready",
+    "Paused",
+    "Stopped",
+    "SeekCompleted",
+    "Stalled",
+]
+
 [[types]]
 name = "VideoEvent"
 kind = "struct"
@@ -81,11 +105,16 @@ csharp_name = "FfiVideoEvent"
 fields = [
     { name = "entity", type = "u64" },
     { name = "surface", type = "u64" },
-    { name = "event_type", type = "u8" },
+    { name = "event_type", type = "VideoEventType" },
     { name = "error_category", type = "VideoErrorCategory" },
     { name = "error_backend", type = "VideoBackend" },
     { name = "error_retryable", type = "u8" },
     { name = "surface_stable", type = "u8" },
+    # Which of the surface's sources the event is about. Appended rather than
+    # placed beside the other identity fields so that every offset already
+    # asserted stays put; the record was three bytes of tail padding and is now
+    # four bytes of payload followed by seven.
+    { name = "generation", type = "u32" },
 ]
 
 [[functions]]

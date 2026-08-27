@@ -489,7 +489,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_category) == 46);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_backend) == 47);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_retryable) == 48);
-    assert!(std::mem::size_of::<FfiVideoEvent>() == 24);
+    assert!(std::mem::size_of::<FfiVideoEvent>() == 32);
     assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface) == 8);
     assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 16);
@@ -497,4 +497,5 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoEvent, error_backend) == 18);
     assert!(std::mem::offset_of!(FfiVideoEvent, error_retryable) == 19);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface_stable) == 20);
+    assert!(std::mem::offset_of!(FfiVideoEvent, generation) == 24);
 };

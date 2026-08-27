@@ -2,14 +2,6 @@
 
 namespace Acacia.Engine.Video;
 
-public enum VideoEventType : byte
-{
-    Started = 0,
-    Finished = 1,
-    LoopReached = 2,
-    Error = 3,
-}
-
 /// <summary>Why one video surface stopped playing.</summary>
 public readonly struct VideoPlaybackError
 {
@@ -116,12 +108,14 @@ public readonly struct VideoEvent
         EntityRef entity,
         VideoSurface surface,
         bool surfaceIsStable,
+        uint generation,
         VideoPlaybackError? error)
     {
         Type = type;
         Entity = entity;
         Surface = surface;
         SurfaceIsStable = surfaceIsStable;
+        Generation = generation;
         Error = error;
     }
 
@@ -140,6 +134,13 @@ public readonly struct VideoEvent
     /// comparing within a frame, never worth storing.
     /// </summary>
     public bool SurfaceIsStable { get; }
+
+    /// <summary>
+    /// Which of the surface's sources this is about, counting from one. Zero
+    /// means none ever loaded. An event drained a frame late is otherwise
+    /// indistinguishable from one about the clip that replaced it.
+    /// </summary>
+    public uint Generation { get; }
 
     /// <summary>
     /// The failure, when <see cref="Type"/> is <see cref="VideoEventType.Error"/>.
@@ -213,13 +214,13 @@ public static class VideoEvents
         for (int index = 0; index < nativeEvents.Length; index++)
         {
             var native = nativeEvents[index];
-            var type = (VideoEventType)native.EventType;
-            EnumGuards.ThrowIfUndefined(type, nameof(VideoEvent.Type));
+            EnumGuards.ThrowIfUndefined(native.EventType, nameof(VideoEvent.Type));
             result.Add(new VideoEvent(
-                type,
+                native.EventType,
                 new EntityRef(new Entity { Bits = native.Entity }),
                 new VideoSurface(native.Surface),
                 native.SurfaceStable != 0,
+                native.Generation,
                 ReadError(native, withMessages ? index : -1)));
         }
     }

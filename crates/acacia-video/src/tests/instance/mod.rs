@@ -1,4 +1,5 @@
 use super::*;
+use crate::events::VideoEventKind;
 
 #[test]
 fn an_authored_identity_ignores_where_the_element_sits() {
@@ -122,6 +123,36 @@ fn a_surface_keeps_counting_its_sources_across_a_replacement() {
         2,
         "the second clip on one surface is its second source"
     );
+}
+
+/// An event drained a frame late is otherwise indistinguishable from one about
+/// the clip that replaced it, so the number the surface is already counting is
+/// stamped on every event rather than left for a reader to guess.
+#[test]
+fn an_event_carries_the_source_it_is_about() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+
+    state.open(id.clone(), session());
+    state.raise(&id, VideoEventKind::Started);
+    state.sessions.remove(&id);
+    state.open(id.clone(), session());
+    state.raise(&id, VideoEventKind::SourceLoading);
+
+    let stamped: Vec<u32> = state.events.iter().map(|event| event.generation).collect();
+    assert_eq!(stamped, vec![1, 2]);
+}
+
+/// A surface the document answers nothing for still has events worth raising --
+/// a source that failed to load never opened one. Zero names no source rather
+/// than the first.
+#[test]
+fn an_event_about_no_source_is_stamped_zero() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+
+    state.raise(&id, VideoEventKind::SourceLoading);
+    assert_eq!(state.events.iter().next().expect("event").generation, 0);
 }
 
 /// The count belongs to the surface, so it ends when the surface does rather

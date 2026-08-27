@@ -9,11 +9,12 @@ fn blank_event() -> FfiVideoEvent {
     FfiVideoEvent {
         entity: 0,
         surface: 0,
-        event_type: 0,
+        event_type: FfiVideoEventType(0),
         error_category: FfiVideoErrorCategory(0),
         error_backend: FfiVideoBackend(0),
         error_retryable: 0,
         surface_stable: 0,
+        generation: 0,
     }
 }
 
@@ -34,6 +35,7 @@ fn world_with_surface_event(
         .events
         .push(acacia_video::VideoEvent {
             surface: surface(entity, "intro"),
+            generation: 1,
             kind,
         });
     (world, entity)
@@ -62,7 +64,7 @@ fn read_drains_lifecycle_events() {
     let count = unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) };
     assert_eq!(count, 1);
     assert_eq!(out[0].entity, FfiEntity::from(entity).0);
-    assert_eq!(out[0].event_type, 2);
+    assert_eq!(out[0].event_type, FfiVideoEventType::LOOPED);
     assert_eq!(
         out[0].surface,
         token_for(entity, "intro"),
@@ -114,7 +116,7 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
         unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
         1
     );
-    assert_eq!(out[0].event_type, 3);
+    assert_eq!(out[0].event_type, FfiVideoEventType::ERROR);
     assert_eq!(
         out[0].error_category,
         FfiVideoErrorCategory(VideoErrorCategory::Decode.code())
@@ -227,6 +229,44 @@ fn the_generated_categories_match_the_engine_codes() {
         FfiVideoErrorCategory::NONE,
         "zero must stay the not-a-failure value"
     );
+}
+
+/// Same reason as the categories above, and a sharper one: the schema lists the
+/// kinds in ABI order while the engine declares them in lifecycle order, so
+/// nothing but this test holds the two lists together.
+#[test]
+fn the_generated_event_types_match_the_engine_codes() {
+    for (kind, generated) in [
+        (VideoEventKind::Started, FfiVideoEventType::STARTED),
+        (VideoEventKind::Ended, FfiVideoEventType::ENDED),
+        (VideoEventKind::Looped, FfiVideoEventType::LOOPED),
+        (
+            VideoEventKind::Error(PlaybackError::source("boom")),
+            FfiVideoEventType::ERROR,
+        ),
+        (
+            VideoEventKind::SourceLoading,
+            FfiVideoEventType::SOURCE_LOADING,
+        ),
+        (
+            VideoEventKind::SourceReplaced,
+            FfiVideoEventType::SOURCE_REPLACED,
+        ),
+        (VideoEventKind::Ready, FfiVideoEventType::READY),
+        (VideoEventKind::Paused, FfiVideoEventType::PAUSED),
+        (VideoEventKind::Stopped, FfiVideoEventType::STOPPED),
+        (
+            VideoEventKind::SeekCompleted,
+            FfiVideoEventType::SEEK_COMPLETED,
+        ),
+        (VideoEventKind::Stalled, FfiVideoEventType::STALLED),
+    ] {
+        assert_eq!(
+            FfiVideoEventType(kind.code()),
+            generated,
+            "{kind:?} disagrees with the schema"
+        );
+    }
 }
 
 #[test]

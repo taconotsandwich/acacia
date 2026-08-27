@@ -16,7 +16,7 @@
 use std::time::Instant;
 
 use crate::error::PlaybackError;
-use crate::events::{VideoEvent, VideoEventKind};
+use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_app::Time;
@@ -248,6 +248,12 @@ pub fn ui_video_system(world: &mut World) {
             }
 
             if authored.src.is_empty() {
+                // Only a surface that had a session had something to lose. One
+                // whose source never loaded is already blank, and its failure
+                // said why.
+                if state.sessions.contains_key(&id) {
+                    state.raise(&id, VideoEventKind::SourceReplaced);
+                }
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 scratch.failures.remove(&id);
                 scratch.uploaded_revisions.remove(&surface_key);
@@ -281,6 +287,9 @@ pub fn ui_video_system(world: &mut World) {
                 .is_none_or(|session| session.src() != authored.src);
             if needs_load {
                 scratch.uploaded_revisions.remove(&surface_key);
+                if state.sessions.contains_key(&id) {
+                    state.raise(&id, VideoEventKind::SourceReplaced);
+                }
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 match load_clip(server, &authored.src) {
                     Ok((handle, transient_asset)) => {
@@ -292,6 +301,10 @@ pub fn ui_video_system(world: &mut World) {
                             session.play();
                         }
                         state.open(id.clone(), session);
+                        // After `open`, so the event carries the generation of
+                        // the source that is loading rather than the one it
+                        // replaced.
+                        state.raise(&id, VideoEventKind::SourceLoading);
                         set_background_sentinel(
                             &mut canvas.dom,
                             i,
@@ -307,10 +320,7 @@ pub fn ui_video_system(world: &mut World) {
                         // the element is blank.
                         let error = PlaybackError::source(message);
                         state.fail(&id, error.clone());
-                        state.events.push(VideoEvent {
-                            surface: id.clone(),
-                            kind: VideoEventKind::Error(error),
-                        });
+                        state.raise(&id, VideoEventKind::Error(error));
                         scratch.failures.insert(
                             id.clone(),
                             FailedSource::capture(&authored.src, failure_attempt),
@@ -391,15 +401,17 @@ pub fn ui_video_system(world: &mut World) {
             let update = session.tick(dt, ());
 
             // Read while the session is still here. The failed arm below tears
-            // it down, and this is the last moment it can say why.
+            // it down, and this is the last moment it can say why -- and
+            // raising events takes the borrow this holds, so the transport
+            // readings the ready arm writes out come off it now too.
             let failure = session.last_error().cloned();
+            let position = session.position();
+            let duration = session.duration();
+            let state_name = state_str(session.state());
 
             let ended = update.events.contains(&VideoEventKind::Ended);
             for kind in update.events {
-                state.events.push(VideoEvent {
-                    surface: id.clone(),
-                    kind,
-                });
+                state.raise(&id, kind);
             }
             if ended {
                 set_node_attr(
@@ -420,9 +432,6 @@ pub fn ui_video_system(world: &mut World) {
                     );
                 }
                 Readiness::Ready => {
-                    let position = session.position();
-                    let duration = session.duration();
-                    let state_name = state_str(session.state());
                     let node = &mut canvas.dom.nodes[i];
                     set_node_attr(node, "data-position", format!("{position:.6}"));
                     set_node_attr(node, "data-duration", format!("{duration:.6}"));
@@ -503,8 +512,8 @@ pub fn ui_video_system(world: &mut World) {
     world.insert_resource(scratch);
 }
 
-/// Apply the `data-playing` command. `Started` is emitted only after the first
-/// frame is decoded successfully.
+/// Apply the `data-playing` command. What the transport does with it is
+/// reported by the session's own transport events, not from here.
 fn apply_play_state(session: &mut PlaybackSession, playing_attr: Option<&str>) {
     match playing_attr {
         Some("true") => session.play(),

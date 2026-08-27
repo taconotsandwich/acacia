@@ -2,11 +2,13 @@ use std::cell::RefCell;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
-use acacia_scripting_core::{FfiEntity, FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent};
+use acacia_scripting_core::{
+    FfiEntity, FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent, FfiVideoEventType,
+};
 use acacia_video::{PlaybackError, VideoEventKind, VideoState, VideoSurfaceId};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoEvent>() == 24);
+    assert!(std::mem::size_of::<FfiVideoEvent>() == 32);
     assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface) == 8);
     assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 16);
@@ -14,6 +16,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoEvent, error_backend) == 18);
     assert!(std::mem::offset_of!(FfiVideoEvent, error_retryable) == 19);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface_stable) == 20);
+    assert!(std::mem::offset_of!(FfiVideoEvent, generation) == 24);
 };
 
 thread_local! {
@@ -27,15 +30,6 @@ thread_local! {
     /// Non-error events park an empty string so the indices line up with the
     /// events the caller was just handed.
     static DRAINED_MESSAGES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-}
-
-fn event_type(kind: &VideoEventKind) -> u8 {
-    match kind {
-        VideoEventKind::Started => 0,
-        VideoEventKind::Ended => 1,
-        VideoEventKind::Looped => 2,
-        VideoEventKind::Error(_) => 3,
-    }
 }
 
 /// Replace the parked messages. Every return path does this, so a call that
@@ -88,7 +82,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
             let ffi = FfiVideoEvent {
                 entity: FfiEntity::from(event.entity()).0,
                 surface: event.token().get(),
-                event_type: event_type(&event.kind),
+                event_type: FfiVideoEventType(event.kind.code()),
                 error_category: FfiVideoErrorCategory(
                     error.map_or(0, |error| error.category().code()),
                 ),
@@ -99,6 +93,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
                 ),
                 error_retryable: u8::from(error.is_some_and(PlaybackError::is_retryable)),
                 surface_stable: u8::from(event.surface.is_stable()),
+                generation: event.generation,
             };
             unsafe {
                 out_events.add(index).write(ffi);

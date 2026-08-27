@@ -13,20 +13,70 @@ use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 
 /// What happened to a playing video.
+///
+/// Declared in lifecycle order. The ABI order is [`Self::code`]'s, which is the
+/// order the codes were assigned in -- the two differ because renumbering a
+/// code that has already crossed the boundary is not worth a tidier list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VideoEventKind {
-    /// Playback started from a stopped state.
+    /// A source began loading on this surface. Its generation is the event's.
+    SourceLoading,
+    /// The clip this surface was showing was torn down, because the source
+    /// changed or was cleared. The generation is the one that ended.
+    ///
+    /// A source that failed to load never reaches this: nothing was showing,
+    /// and the failure already said so.
+    SourceReplaced,
+    /// A frame is presentable where none was -- the first of a source, the
+    /// first after a seek, or the first after a stall.
+    Ready,
+    /// The transport began playing, from stopped or from paused.
     Started,
+    /// The transport is holding the frame it was showing.
+    Paused,
+    /// The transport stopped and the position reset to zero. Accompanies
+    /// [`Self::Ended`], which says why that particular stop happened.
+    Stopped,
+    /// The frame at a seek target is presentable. Only a seek a caller asked
+    /// for raises this; a clip restarting from its end repositions too, and a
+    /// game that did not ask has no completion to hear about.
+    SeekCompleted,
     /// A non-looping clip reached its end and stopped.
     Ended,
     /// A looping clip wrapped back to the start.
     Looped,
+    /// The transport is playing and there is no frame to show. Raised only once
+    /// a source has shown something: before that the surface is loading, which
+    /// [`Self::SourceLoading`] already said.
+    Stalled,
     /// Playback failed. Carries a category a game can branch on, the text,
     /// and the backend that produced it when one did.
     Error(PlaybackError),
 }
 
 impl VideoEventKind {
+    /// The value this kind travels as across the ABI.
+    ///
+    /// Written out rather than derived from the discriminant, for the reason
+    /// `PlaybackState::code` is: the list is declared in lifecycle order and
+    /// the codes were assigned in the order the kinds were added, so deriving
+    /// them would renumber every event the day a kind is inserted.
+    pub fn code(&self) -> u8 {
+        match self {
+            Self::Started => 0,
+            Self::Ended => 1,
+            Self::Looped => 2,
+            Self::Error(_) => 3,
+            Self::SourceLoading => 4,
+            Self::SourceReplaced => 5,
+            Self::Ready => 6,
+            Self::Paused => 7,
+            Self::Stopped => 8,
+            Self::SeekCompleted => 9,
+            Self::Stalled => 10,
+        }
+    }
+
     fn is_error(&self) -> bool {
         matches!(self, Self::Error(_))
     }
@@ -34,11 +84,24 @@ impl VideoEventKind {
     /// Whether repeating this kind back-to-back on one surface says anything
     /// the previous one did not.
     ///
-    /// `Started` and `Ended` describe a transport state, so a second identical
-    /// one is noise. `Looped` counts wraps and `Error` carries a distinct
-    /// failure, so neither collapses.
+    /// The kinds that describe a state a surface is now in collapse: a second
+    /// identical one is noise. The kinds that count an occurrence do not --
+    /// `Looped` counts wraps, `SeekCompleted` counts landings, `SourceReplaced`
+    /// counts teardowns, and each `Error` carries its own failure.
+    ///
+    /// `Ended` collapses because the transport reaching its end and staying
+    /// there is one fact rather than one per frame.
     fn collapses_when_repeated(&self) -> bool {
-        matches!(self, Self::Started | Self::Ended)
+        matches!(
+            self,
+            Self::SourceLoading
+                | Self::Ready
+                | Self::Started
+                | Self::Paused
+                | Self::Stopped
+                | Self::Ended
+                | Self::Stalled
+        )
     }
 }
 
@@ -50,6 +113,13 @@ pub struct VideoEvent {
     /// This is the identity, and it is what decides whether two events
     /// describe the same playback.
     pub surface: VideoSurfaceId,
+    /// Which of the surface's sources this is about, counting from one.
+    ///
+    /// Without it an event drained a frame late cannot be told from one about
+    /// the clip that replaced it. Stamped by
+    /// [`crate::instance::VideoState::raise`] from the surface's own count, so
+    /// there is only ever one copy of the number.
+    pub generation: u32,
     pub kind: VideoEventKind,
 }
 
@@ -154,11 +224,16 @@ impl VideoEventQueue {
         if !event.kind.collapses_when_repeated() {
             return false;
         }
+        // Same kind about a different source is not a repeat: the first is the
+        // last word on a clip that has been replaced, and collapsing it would
+        // leave the queue describing the new source with the old one's event.
         self.events
             .iter()
             .rev()
             .find(|queued| queued.same_surface(event))
-            .is_some_and(|latest| latest.kind == event.kind)
+            .is_some_and(|latest| {
+                latest.kind == event.kind && latest.generation == event.generation
+            })
     }
 
     fn evict_one(&mut self) {

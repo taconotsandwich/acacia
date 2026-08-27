@@ -9,7 +9,11 @@ fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
 }
 
 fn surface_event(surface: VideoSurfaceId, kind: VideoEventKind) -> VideoEvent {
-    VideoEvent { surface, kind }
+    VideoEvent {
+        surface,
+        generation: 1,
+        kind,
+    }
 }
 
 fn kinds(queue: &VideoEventQueue) -> Vec<VideoEventKind> {
@@ -39,6 +43,27 @@ fn repeated_transport_states_collapse_per_surface() {
         "one per surface; the third collapses against surface 0's latest"
     );
     assert_eq!(queue.dropped(), 0, "collapsing is not a drop");
+}
+
+/// Collapsing is what keeps a surface stuck on one state from filling the
+/// queue. It must not reach across a source change: the two events are about
+/// different clips, and the queue would end up describing the new one with the
+/// old one's report.
+#[test]
+fn a_repeat_about_a_different_source_is_not_a_repeat() {
+    let surface = VideoSurfaceId::positional(Entity::new(1, 0), 0);
+    let mut queue = VideoEventQueue::new();
+    queue.push(VideoEvent {
+        surface: surface.clone(),
+        generation: 1,
+        kind: VideoEventKind::SourceLoading,
+    });
+    queue.push(VideoEvent {
+        surface,
+        generation: 2,
+        kind: VideoEventKind::SourceLoading,
+    });
+    assert_eq!(queue.len(), 2);
 }
 
 #[test]
