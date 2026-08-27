@@ -56,6 +56,20 @@ impl BackendId {
         }
     }
 
+    /// The value that crosses the ABI. Stable for the life of the contract.
+    ///
+    /// Zero is deliberately unused, so a zeroed struct reads as "no backend"
+    /// rather than as software AV1. A failure that happened before a backend
+    /// was chosen genuinely has none.
+    pub fn code(self) -> u8 {
+        match self {
+            Self::Av1Software => 1,
+            Self::Vulkan => 2,
+            Self::VideoToolbox => 3,
+            Self::WebCodecs => 4,
+        }
+    }
+
     /// Every name [`BackendId::as_str`] can produce, for parsing and for
     /// telling a person what they could have written instead.
     pub const ALL: &'static [BackendId] = &[

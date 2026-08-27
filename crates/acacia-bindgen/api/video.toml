@@ -1,5 +1,28 @@
 # FFI surface for lifecycle events produced by UI video playback.
 
+# Mirrors `acacia_video::VideoErrorCategory`. `None` occupies the zero the Rust
+# enum deliberately leaves unused, so a non-error event reads as `None` rather
+# than as a real category, and the variant order matches
+# `VideoErrorCategory::code`. Generated public enums live in `Acacia.Engine`
+# alongside `HandleState` and `ProjectionType`; the schema has no say in that.
+[[types]]
+name = "VideoErrorCategory"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["None", "Source", "Unsupported", "Decode", "Empty"]
+
+# Mirrors `acacia_video::BackendId`, with zero for a failure that happened
+# before any backend was chosen. Order matches `BackendId::code`.
+[[types]]
+name = "VideoBackend"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
+
 [[types]]
 name = "VideoEvent"
 kind = "struct"
@@ -9,6 +32,9 @@ fields = [
     { name = "entity", type = "u64" },
     { name = "dom_index", type = "u32" },
     { name = "event_type", type = "u8" },
+    { name = "error_category", type = "VideoErrorCategory" },
+    { name = "error_backend", type = "VideoBackend" },
+    { name = "error_retryable", type = "u8" },
 ]
 
 [[functions]]
@@ -20,3 +46,14 @@ params = [
     { name = "out_capacity", type = "i32" },
 ]
 doc = "Drain queued UI video lifecycle events into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_video_event_message"
+returns = "i32"
+skip_csharp = true
+params = [
+    { name = "index", type = "i32" },
+    { name = "buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the message of one event from the most recent drain into a caller-provided buffer."

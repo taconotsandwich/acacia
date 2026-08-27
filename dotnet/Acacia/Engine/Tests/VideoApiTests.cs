@@ -14,6 +14,9 @@ public class VideoApiTests
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Entity)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.DomIndex)).ToInt32());
         Assert.Equal(12, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.EventType)).ToInt32());
+        Assert.Equal(13, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorCategory)).ToInt32());
+        Assert.Equal(14, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorBackend)).ToInt32());
+        Assert.Equal(15, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorRetryable)).ToInt32());
     }
 
     [Fact]
@@ -50,6 +53,56 @@ public class VideoApiTests
         Assert.Equal(VideoEventType.LoopReached, events[0].Type);
         Assert.Equal(new EntityRef(entity), events[0].Entity);
         Assert.Equal(3u, events[0].DomIndex);
+        Assert.Null(events[0].Error);
+    }
+
+    [Fact]
+    public void VideoEvents_ErrorEventCarriesItsCategory()
+    {
+        Events.ClearForTests();
+        var entity = new Entity { Bits = 0x0000_0002_0000_0001UL };
+
+        VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
+        {
+            new()
+            {
+                Entity = entity.Bits,
+                DomIndex = 3,
+                EventType = (byte)VideoEventType.Error,
+                ErrorCategory = VideoErrorCategory.Source,
+                ErrorBackend = VideoBackend.Unknown,
+                ErrorRetryable = 1,
+            },
+        });
+        Events.Swap();
+
+        var events = Events.Read<VideoEvent>();
+        Assert.Equal(1, events.Count);
+        var error = events[0].Error;
+        Assert.NotNull(error);
+        Assert.Equal(VideoErrorCategory.Source, error!.Value.Category);
+        Assert.Equal(VideoBackend.Unknown, error.Value.Backend);
+        Assert.True(error.Value.IsRetryable);
+    }
+
+    [Fact]
+    public void VideoErrorCategories_HaveStableDiscriminants()
+    {
+        Assert.Equal((byte)0, (byte)VideoErrorCategory.None);
+        Assert.Equal((byte)1, (byte)VideoErrorCategory.Source);
+        Assert.Equal((byte)2, (byte)VideoErrorCategory.Unsupported);
+        Assert.Equal((byte)3, (byte)VideoErrorCategory.Decode);
+        Assert.Equal((byte)4, (byte)VideoErrorCategory.Empty);
+    }
+
+    [Fact]
+    public void VideoBackends_HaveStableDiscriminants()
+    {
+        Assert.Equal((byte)0, (byte)VideoBackend.Unknown);
+        Assert.Equal((byte)1, (byte)VideoBackend.Av1Software);
+        Assert.Equal((byte)2, (byte)VideoBackend.Vulkan);
+        Assert.Equal((byte)3, (byte)VideoBackend.VideoToolbox);
+        Assert.Equal((byte)4, (byte)VideoBackend.WebCodecs);
     }
 
     [Fact]

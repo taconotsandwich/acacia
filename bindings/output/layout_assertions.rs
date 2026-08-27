@@ -468,4 +468,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
     assert!(std::mem::offset_of!(FfiVideoEvent, dom_index) == 8);
     assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 12);
+    assert!(std::mem::offset_of!(FfiVideoEvent, error_category) == 13);
+    assert!(std::mem::offset_of!(FfiVideoEvent, error_backend) == 14);
+    assert!(std::mem::offset_of!(FfiVideoEvent, error_retryable) == 15);
 };
