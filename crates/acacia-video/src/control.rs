@@ -1,4 +1,32 @@
 //! The typed way a game drives one video surface.
+//!
+//! # When a command takes effect
+//!
+//! Transport commands -- [`play`], [`pause`], [`stop`], [`set_looping`],
+//! [`set_speed`] -- move the session on the spot, so the next
+//! [`snapshot`] already reads the new state.
+//!
+//! [`seek`], [`set_source`], and [`clear_source`] are requests the surface
+//! holds until the next run of the video system, one frame later. That is not
+//! laziness in either case. A seek has to be clamped against a duration that a
+//! clip still loading does not have yet, so applying it on the spot would clamp
+//! it against zero; and opening a source needs the asset server, which the
+//! presenter has and a controller does not. One frame is the same boundary a
+//! markup change is honoured on.
+//!
+//! What follows from the delay is that repeated requests before that frame
+//! collapse to the last one. A game may seek every frame it holds a scrub bar
+//! without asking the decoder for a position nobody will see.
+//!
+//! [`play`]: VideoSurface::play
+//! [`pause`]: VideoSurface::pause
+//! [`stop`]: VideoSurface::stop
+//! [`set_looping`]: VideoSurface::set_looping
+//! [`set_speed`]: VideoSurface::set_speed
+//! [`snapshot`]: VideoSurface::snapshot
+//! [`seek`]: VideoSurface::seek
+//! [`set_source`]: VideoSurface::set_source
+//! [`clear_source`]: VideoSurface::clear_source
 
 use acacia_core::Entity;
 
@@ -67,7 +95,6 @@ impl VideoSurface<'_> {
             .expect("a resolved surface is still in the state that resolved it")
     }
 
-    /// Start or resume. A clip sitting at its end restarts from zero.
     /// Play this source instead of the one the element's markup names.
     ///
     /// It does not open here: opening needs the asset server, which the
@@ -77,6 +104,10 @@ impl VideoSurface<'_> {
     ///
     /// The request holds until the markup names a different source, at which
     /// point the document wins again -- the rule authored transport follows.
+    ///
+    /// The surface starts over on the source it is handed: a new session, at
+    /// position zero, stopped unless the element autoplays, and counting one
+    /// generation higher.
     pub fn set_source(&mut self, src: impl Into<String>) {
         self.state
             .request_source(&self.id, SourceRequest::Set(src.into()));
@@ -91,6 +122,11 @@ impl VideoSurface<'_> {
         self.state.request_source(&self.id, SourceRequest::Clear);
     }
 
+    /// Start, or resume from a pause.
+    ///
+    /// A clip sitting at its end restarts from zero rather than ending again
+    /// immediately, which is the only reading of `play` that does anything.
+    /// That restart happens on the next tick, because it is a seek.
     pub fn play(&mut self) {
         if let Some(session) = self.session() {
             session.play();
@@ -105,7 +141,9 @@ impl VideoSurface<'_> {
         }
     }
 
-    /// Stop and rewind to the start.
+    /// Stop and rewind to the start, so the next [`Self::play`] begins from
+    /// zero. The frame on screen is the one that was showing until the decoder
+    /// has the first frame again.
     pub fn stop(&mut self) {
         if let Some(session) = self.session() {
             session.stop();
@@ -124,6 +162,9 @@ impl VideoSurface<'_> {
         }
     }
 
+    /// Whether reaching the end wraps to the start instead of stopping. Read
+    /// by the tick that crosses the end, so setting it during the last frame of
+    /// a clip still decides what that clip does.
     pub fn set_looping(&mut self, looping: bool) {
         if let Some(session) = self.session() {
             session.set_looping(looping);

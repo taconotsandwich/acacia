@@ -328,3 +328,45 @@ fn a_stopped_surface_with_no_picture_is_not_stalling() {
     session.note_picture(false, &mut events);
     assert!(events.is_empty());
 }
+
+/// Rate zero is a hold, not a stop. The transport stays `Playing`, so the frame
+/// on screen is still the clip's rather than what a stop would have rewound to,
+/// and resuming is a rate change rather than a restart.
+#[test]
+fn a_rate_of_zero_holds_the_position_without_leaving_playing() {
+    let mut session = session();
+    session.play();
+    session.step_clock(None, 0.1, 1.0);
+    let held = session.position();
+    assert!(held > 0.0);
+
+    session.set_speed(0.0);
+    assert!(session.step_clock(None, 0.5, 1.0).is_empty());
+    assert_eq!(session.position(), held);
+    assert_eq!(session.state(), PlaybackState::Playing);
+
+    session.set_speed(1.0);
+    session.step_clock(None, 0.1, 1.0);
+    assert!(
+        session.position() > held,
+        "the rate was the only thing holding it"
+    );
+}
+
+/// Pausing keeps the position it paused at, so playing again continues from
+/// there. That is the whole of the difference between a pause and a stop.
+#[test]
+fn a_pause_holds_the_position_it_paused_at() {
+    let mut session = session();
+    session.play();
+    session.step_clock(None, 0.1, 1.0);
+    let held = session.position();
+
+    session.pause();
+    assert!(session.step_clock(None, 0.5, 1.0).is_empty());
+    assert_eq!(session.position(), held);
+
+    session.play();
+    session.step_clock(None, 0.1, 1.0);
+    assert!((session.position() - (held + 0.1)).abs() < 1e-9);
+}

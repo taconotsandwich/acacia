@@ -339,3 +339,117 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
 
     std::fs::remove_file(video).ok();
 }
+
+/// A seek is a request the next tick applies, and this is what that buys: one
+/// issued before the clip loaded still lands. There is no duration to clamp
+/// against until then, and clamping against the zero a loading surface reports
+/// would answer every such seek with zero.
+///
+/// Loaded from the catalog rather than from a temp file, because a file the
+/// loader can read on the spot is `Ready` by the end of the first tick and
+/// there is no loading surface to seek.
+#[test]
+fn a_seek_issued_while_the_source_is_loading_still_lands() {
+    let key = "project://assets/videos/seek-while-loading.webm";
+    let markup = format!("<Panel><Video id=\"clip\" src=\"{key}\"/></Panel>");
+    let (mut world, entity) = world_with_video(&markup);
+    install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
+    ui_video_system(&mut world);
+
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .readiness(),
+        Readiness::Loading,
+        "the point of the test is a seek arriving before the clip does"
+    );
+    world
+        .resource_mut::<VideoState>()
+        .surface_by_element(entity, "clip")
+        .expect("surface")
+        .seek(1.0e6);
+
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.readiness() == Readiness::Ready)
+    });
+
+    let state = world.resource::<VideoState>();
+    let session = state.sessions.values().next().expect("session");
+    assert!(
+        (session.position() - session.duration()).abs() < 1e-6,
+        "a seek past the end is clamped against the duration the tick knows, \
+         not against the zero the surface reported while loading: {} of {}",
+        session.position(),
+        session.duration()
+    );
+}
+
+/// A source change is a new clip rather than a new position in the old one, so
+/// the surface starts over. The transport a game left running belonged to the
+/// clip that is gone.
+#[test]
+fn a_source_change_resets_the_transport() {
+    let first = write_temp_video("reset-transport-first");
+    let second = write_temp_video("reset-transport-second");
+    let markup = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        first.to_string_lossy()
+    );
+    let (mut world, entity) = world_with_video(&markup);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.readiness() == Readiness::Ready)
+    });
+
+    {
+        let session = world
+            .resource_mut::<VideoState>()
+            .sessions
+            .values_mut()
+            .next()
+            .expect("session");
+        session.play();
+        // These tests carry no `Time`, so nothing advances on its own.
+        session.park_at(session.duration() * 0.5);
+    }
+
+    world
+        .resource_mut::<VideoState>()
+        .surface_by_element(entity, "clip")
+        .expect("surface")
+        .set_source(second.to_string_lossy().to_string());
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.readiness() == Readiness::Ready)
+    });
+
+    let state = world.resource::<VideoState>();
+    let session = state.sessions.values().next().expect("session");
+    assert_eq!(session.src(), second.to_string_lossy());
+    assert_eq!(session.position(), 0.0);
+    assert_eq!(
+        session.state(),
+        PlaybackState::Stopped,
+        "markup that does not autoplay does not autoplay the replacement either"
+    );
+
+    std::fs::remove_file(first).ok();
+    std::fs::remove_file(second).ok();
+}
