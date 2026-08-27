@@ -96,7 +96,12 @@ fn a_raw_string_prefix_only_counts_at_an_identifier_boundary() {
 #[test]
 fn the_exempt_crate_list_is_sorted() {
     for pair in UNRELATED_CRATES.windows(2) {
-        assert!(pair[0] < pair[1], "{} must sort before {}", pair[0], pair[1]);
+        assert!(
+            pair[0] < pair[1],
+            "{} must sort before {}",
+            pair[0],
+            pair[1]
+        );
     }
 }
 

@@ -75,7 +75,10 @@ pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     for message in &violations {
         eprintln!("{message}");
     }
-    Err(format!("{} external-texture violation(s)", violations.len()))
+    Err(format!(
+        "{} external-texture violation(s)",
+        violations.len()
+    ))
 }
 
 fn is_forbidden(identifier: &str) -> bool {
