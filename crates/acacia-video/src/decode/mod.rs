@@ -13,6 +13,7 @@ pub mod av1;
 
 mod backend;
 mod convert;
+mod geometry;
 
 use std::sync::{Arc, OnceLock};
 
@@ -22,6 +23,7 @@ use crate::format::VideoAudioCodec;
 
 pub use backend::{DecodeInterrupt, VideoDecoder};
 pub use convert::PlaneError;
+pub use geometry::{compose, CropRect, DisplayGeometry, Rotation, IDENTITY_TRANSFORM};
 
 /// Three separately allocated `R8Unorm` planes with 2x2 chroma subsampling.
 ///
@@ -228,8 +230,8 @@ impl FrameColor {
 /// A single decoded frame: planar pixel data, the colour metadata needed to
 /// interpret it, and presentation timing.
 ///
-/// `#[non_exhaustive]`: the display metadata Lane 7 pins down -- rotation,
-/// pixel aspect ratio, clean aperture -- lands here without a breaking change.
+/// `#[non_exhaustive]` still, because a decoder may yet learn something about
+/// a frame that nothing here records.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct VideoFrame {
@@ -237,6 +239,10 @@ pub struct VideoFrame {
     pub width: u32,
     pub height: u32,
     pub color: FrameColor,
+    /// How the coded picture is meant to be seen: rotation, mirroring, the
+    /// crop that trims coded padding, and non-square pixels. Identity unless a
+    /// container said otherwise, which for the canonical profile is always.
+    pub geometry: DisplayGeometry,
     /// Presentation timestamp, seconds from the start of the clip.
     pub pts: f64,
     /// How long this frame is shown, in seconds.
@@ -258,13 +264,16 @@ impl VideoFrame {
     /// The defaults are what every decoder already reaches for when a
     /// container signals nothing: BT.709 matrix and primaries, limited range,
     /// and the sRGB curve -- which together are the output space, so a frame
-    /// that says nothing about its colour is presented untouched.
+    /// that says nothing about its colour is presented untouched. The geometry
+    /// defaults the same way, to the identity that shows the coded picture as
+    /// it is.
     pub fn new(payload: FramePayload, width: u32, height: u32) -> Self {
         Self {
             payload,
             width,
             height,
             color: FrameColor::default(),
+            geometry: DisplayGeometry::default(),
             pts: 0.0,
             duration: 0.0,
         }
@@ -272,6 +281,13 @@ impl VideoFrame {
 
     /// Convert to tightly packed RGBA8 in the output space,
     /// `width * height * 4` bytes.
+    ///
+    /// **Coded pixels, with [`Self::geometry`] not applied.** Rotation and
+    /// crop could be, but a non-square pixel aspect ratio could not without
+    /// resampling the picture, and a converter that honoured three of the four
+    /// would be worse than one that honours none: a caller could not tell from
+    /// the result which it had got. Presentation applies all four in the
+    /// sampler, for free, which is the reason they are carried as an affine.
     ///
     /// For the paths that want pixels on the CPU and always will: the editor's
     /// poster frames and thumbnails. **Playback does not call this** -- it

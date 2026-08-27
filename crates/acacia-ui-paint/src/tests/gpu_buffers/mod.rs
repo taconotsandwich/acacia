@@ -35,26 +35,29 @@ fn a_three_by_three_matrix_is_padded_a_column_at_a_time() {
 /// The uniform's fields are written at four separate offsets, so the offsets
 /// and the size are one description of one struct and have to stay one.
 ///
-/// Every field is 16-aligned because WGSL aligns `mat4x4`, `mat3x3` and `vec4`
-/// to 16, and each has to start where the one before it ends: a field that
-/// overlaps its neighbour is written and then overwritten, which looks like a
-/// decoder bug from every direction except this one.
+/// Each field starts where the one before it ends and on its own alignment: a
+/// field that overlaps its neighbour is written and then overwritten, which
+/// looks like a decoder bug from every direction except this one. The three
+/// 16-aligned fields come first so the 8-aligned `mat3x2` cannot open a hole,
+/// and the struct rounds up to 16 -- so the tail is padding rather than a
+/// field nobody wrote to.
 #[test]
 fn the_colour_uniform_offsets_tile_the_buffer_exactly() {
-    let fields: [(u64, u64); 4] = [
-        (0, 64),                             // yuv_conversion_matrix
-        (VIDEO_SAMPLE_TRANSFORM_OFFSET, 16), // sample_transform
-        (VIDEO_GAMUT_MATRIX_OFFSET, 48),     // gamut_conversion_matrix
-        (VIDEO_TRANSFER_OFFSET, 16),         // src_transfer_function
+    let fields: [(u64, u64, u64); 4] = [
+        (0, 64, 16),                            // yuv_conversion_matrix
+        (VIDEO_GAMUT_MATRIX_OFFSET, 48, 16),    // gamut_conversion_matrix
+        (VIDEO_TRANSFER_OFFSET, 16, 16),        // src_transfer_function
+        (VIDEO_SAMPLE_TRANSFORM_OFFSET, 24, 8), // sample_transform
     ];
     let mut end = 0;
-    for (offset, size) in fields {
-        assert_eq!(offset % 16, 0, "offset {offset} is not 16-aligned");
+    for (offset, size, align) in fields {
+        assert_eq!(offset % align, 0, "offset {offset} is not {align}-aligned");
         assert_eq!(
             offset, end,
             "field at {offset} does not follow the one before"
         );
         end = offset + size;
     }
-    assert_eq!(end, VIDEO_COLOR_UNIFORM_SIZE);
+    assert!(end <= VIDEO_COLOR_UNIFORM_SIZE, "fields overrun the buffer");
+    assert_eq!(VIDEO_COLOR_UNIFORM_SIZE, end.next_multiple_of(16));
 }

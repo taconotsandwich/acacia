@@ -27,6 +27,7 @@ fn frame(pts: f64) -> VideoFrame {
             range: crate::decode::ColorRange::Limited,
             ..Default::default()
         },
+        geometry: crate::decode::DisplayGeometry::default(),
         pts,
         duration: 0.04,
     }

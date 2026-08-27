@@ -15,8 +15,9 @@ use std::sync::Arc;
 use super::audio;
 use super::demux::Demuxer;
 use crate::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, FrameColor, FramePayload, TransferFunction,
-    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, FramePayload,
+    TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame,
+    Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -208,6 +209,23 @@ impl Av1Decoder {
                 primaries: color_primaries(picture.color_primaries()),
                 transfer: transfer_function(picture.transfer_characteristic())?,
             },
+            // Identity, and unavoidably so on both sides of this backend.
+            //
+            // Symphonia surfaces no geometry at all: `VideoCodecParameters` is
+            // codec, profile, level, width, height, and extra data, so a
+            // Matroska `PixelCrop` or display size, or an MP4 `clap`, `pasp`,
+            // or display matrix, reaches this crate as nothing. And AV1's own
+            // `render_width` / `render_height` are parsed by `re_rav1d` --
+            // `src/obu.rs` reads them -- but `Picture.inner` is private and no
+            // accessor publishes them, so the bitstream's own answer is out of
+            // reach as well.
+            //
+            // The engine plays the canonical profile, which is upright and
+            // square-pixelled, so the identity is the right answer for every
+            // clip the importer produces. It is a real gap only for media that
+            // reached the player another way, and closing either half is
+            // upstream work rather than a change here.
+            geometry: DisplayGeometry::default(),
             pts,
             duration: self.frame_duration,
         }))

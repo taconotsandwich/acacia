@@ -22,13 +22,14 @@ use std::sync::Arc;
 use ffmpeg_next as ff;
 
 use acacia_video::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, FrameColor, FramePayload,
-    MemorySource, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoCodec,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor,
+    FramePayload, MemorySource, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoCodec,
     VideoContainer, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use audio::{decode_all_audio, probe_audio_metadata};
 
 mod audio;
+mod geometry;
 mod source;
 
 use source::init_ffmpeg;
@@ -76,6 +77,9 @@ pub struct FfmpegDecoder {
     height: u32,
     codec: String,
     container: String,
+    /// The track's rotation and mirror, read once at open because they belong
+    /// to the track. Each frame's own aspect ratio is folded in as it decodes.
+    stream_geometry: DisplayGeometry,
     frame_count: Option<usize>,
     /// Frames decoded but not yet handed out, in presentation order.
     staging: VecDeque<VideoFrame>,
@@ -121,6 +125,7 @@ impl FfmpegDecoder {
             frame_rate,
             stream_frames,
             stream_duration,
+            stream_geometry,
             vparams,
         ) = {
             let stream = ictx
@@ -155,6 +160,7 @@ impl FfmpegDecoder {
                 frame_rate,
                 stream.frames(),
                 stream.duration(),
+                geometry::stream_geometry(&stream),
                 params,
             )
         };
@@ -254,6 +260,7 @@ impl FfmpegDecoder {
             height,
             codec,
             container,
+            stream_geometry,
             frame_count,
             staging: VecDeque::new(),
             pending: None,
@@ -326,6 +333,7 @@ impl FfmpegDecoder {
                 primaries: frame_primaries(decoded.color_primaries()),
                 transfer: frame_transfer(decoded.color_transfer_characteristic())?,
             };
+            frame.geometry = geometry::frame_geometry(self.stream_geometry, &decoded)?;
             frame.pts = pts;
             if let Some(mut previous) = self.pending.replace(frame) {
                 let next_pts = self.pending.as_ref().expect("frame was inserted").pts;

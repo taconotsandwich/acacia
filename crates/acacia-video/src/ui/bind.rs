@@ -6,7 +6,7 @@ use acacia_ui::{DomTree, UiDocumentStore};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload};
 
-use crate::decode::FramePayload;
+use crate::decode::{compose, FramePayload};
 use crate::instance::{VideoState, VideoSurfaceId};
 
 use super::resolve::FailedSource;
@@ -25,7 +25,7 @@ pub(crate) struct VideoUiScratch {
     /// Kept because a resized box changes the transform while the picture on it
     /// does not, and re-uploading three planes to say so would be the expensive
     /// way to move a letterbox.
-    sample_transforms: HashMap<u32, [f32; 4]>,
+    sample_transforms: HashMap<u32, [f32; 6]>,
     /// What each surface's upload did this frame, applied to [`VideoState`]
     /// once the borrows the upload loop holds have ended. Held here rather than
     /// allocated per frame, for the reason `live_surface_keys` is.
@@ -303,16 +303,24 @@ pub fn video_ui_bind_system(world: &mut World) {
             continue;
         }
         scratch.live_surface_keys.insert(key);
-        let picture = [frame.width as f32, frame.height as f32];
-        let sample_transform = state
+        // The fit is computed against the size the picture is *displayed* at,
+        // not the size it is coded at: a quarter turn exchanges the axes and a
+        // non-square pixel stretches one of them, so a box that letterboxes
+        // the coded shape correctly letterboxes the displayed shape wrongly.
+        // The two transforms then compose, geometry last, because the fit
+        // works in displayed coordinates and the planes are coded ones.
+        let coded = [frame.width as f32, frame.height as f32];
+        let display = frame.geometry.display_size(coded);
+        let fit = state
             .presentation(id)
-            .sample_transform(picture, box_size(store, &scratch, id).unwrap_or(picture));
+            .fit_transform(display, box_size(store, &scratch, id).unwrap_or(display));
+        let sample_transform = compose(frame.geometry.sample_transform(coded), fit);
         if scratch.uploaded_revisions.get(&key) == Some(&revision)
             && buffers.has_surface_planes(key)
         {
             // The picture has not changed but the box may have. Rewriting the
-            // transform alone is what makes a resize cost sixteen bytes rather
-            // than a frame.
+            // transform alone is what makes a resize cost twenty-four bytes
+            // rather than a frame.
             if scratch.sample_transforms.get(&key) != Some(&sample_transform) {
                 match buffers.write_surface_transform(gpu, key, sample_transform) {
                     Ok(()) => {

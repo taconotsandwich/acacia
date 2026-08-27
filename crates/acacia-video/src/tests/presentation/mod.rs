@@ -1,9 +1,12 @@
 use super::*;
 
-/// `picture = quad * scale + offset`, so this is what the shader would sample
-/// at the four corners of the box.
-fn corners(transform: [f32; 4]) -> [[f32; 2]; 2] {
-    let [sx, sy, ox, oy] = transform;
+/// The picture coordinates the two opposite corners of the box map to.
+///
+/// The fit is diagonal -- it scales and offsets each axis on its own, and only
+/// the media's own rotation makes the transform anything else -- so the two
+/// corners describe all four.
+fn corners(transform: [f32; 6]) -> [[f32; 2]; 2] {
+    let [sx, _, _, sy, ox, oy] = transform;
     [[ox, oy], [sx + ox, sy + oy]]
 }
 
@@ -19,7 +22,7 @@ fn a_box_the_shape_of_the_picture_needs_no_fit_at_all() {
     for fit in [VideoFit::Contain, VideoFit::Cover, VideoFit::Stretch] {
         let mut presentation = VideoPresentation::default();
         presentation.set_fit(fit);
-        let [min, max] = corners(presentation.sample_transform(picture, box_size));
+        let [min, max] = corners(presentation.fit_transform(picture, box_size));
         assert!(
             close(min[0], 0.0) && close(min[1], 0.0) && close(max[0], 1.0) && close(max[1], 1.0),
             "{fit:?} moved a picture that already fit exactly"
@@ -35,7 +38,7 @@ fn a_box_the_shape_of_the_picture_needs_no_fit_at_all() {
 fn contain_leaves_the_box_on_the_axis_that_runs_out_first() {
     let presentation = VideoPresentation::default();
 
-    let [min, max] = corners(presentation.sample_transform([1280.0, 720.0], [400.0, 400.0]));
+    let [min, max] = corners(presentation.fit_transform([1280.0, 720.0], [400.0, 400.0]));
     assert!(close(min[0], 0.0) && close(max[0], 1.0), "no crop across");
     assert!(min[1] < 0.0 && max[1] > 1.0, "bars above and below");
     assert!(
@@ -55,7 +58,7 @@ fn cover_crops_the_axis_that_overflows_and_shows_all_of_the_other() {
         poster_when_stopped: false,
     };
 
-    let [min, max] = corners(presentation.sample_transform([1280.0, 720.0], [400.0, 400.0]));
+    let [min, max] = corners(presentation.fit_transform([1280.0, 720.0], [400.0, 400.0]));
     assert!(close(min[1], 0.0) && close(max[1], 1.0), "no crop down");
     assert!(min[0] > 0.0 && max[0] < 1.0, "cropped left and right");
     assert!(close(min[0], 1.0 - max[0]), "centred, so the crop is even");
@@ -68,12 +71,12 @@ fn alignment_decides_which_side_the_slack_is_on() {
     let mut presentation = VideoPresentation::default();
     presentation.set_alignment(0.0, 0.0);
 
-    let [min, max] = corners(presentation.sample_transform([1280.0, 720.0], [400.0, 400.0]));
+    let [min, max] = corners(presentation.fit_transform([1280.0, 720.0], [400.0, 400.0]));
     assert!(close(min[1], 0.0), "flush with the top");
     assert!(max[1] > 1.0, "and all the bar below it");
 
     presentation.set_alignment(1.0, 1.0);
-    let [min, max] = corners(presentation.sample_transform([1280.0, 720.0], [400.0, 400.0]));
+    let [min, max] = corners(presentation.fit_transform([1280.0, 720.0], [400.0, 400.0]));
     assert!(close(max[1], 1.0), "flush with the bottom");
     assert!(min[1] < 0.0, "and all the bar above it");
 }
@@ -88,12 +91,12 @@ fn native_is_one_video_pixel_per_layout_pixel_either_way() {
         poster_when_stopped: false,
     };
 
-    let smaller = presentation.sample_transform([100.0, 100.0], [400.0, 400.0]);
+    let smaller = presentation.fit_transform([100.0, 100.0], [400.0, 400.0]);
     assert!(close(smaller[0], 4.0), "a quarter of the box, so bordered");
 
-    let larger = presentation.sample_transform([800.0, 800.0], [400.0, 400.0]);
+    let larger = presentation.fit_transform([800.0, 800.0], [400.0, 400.0]);
     assert!(close(larger[0], 0.5), "twice the box, so cropped");
-    assert!(close(larger[2], 0.25), "and centred on the crop");
+    assert!(close(larger[4], 0.25), "and centred on the crop");
 }
 
 /// Both of these describe a surface that is not on screen, and neither has a
@@ -104,12 +107,12 @@ fn a_box_or_a_picture_with_no_area_takes_the_identity() {
     let presentation = VideoPresentation::default();
 
     assert_eq!(
-        presentation.sample_transform([1280.0, 720.0], [0.0, 400.0]),
-        [1.0, 1.0, 0.0, 0.0]
+        presentation.fit_transform([1280.0, 720.0], [0.0, 400.0]),
+        crate::decode::IDENTITY_TRANSFORM
     );
     assert_eq!(
-        presentation.sample_transform([0.0, 0.0], [400.0, 400.0]),
-        [1.0, 1.0, 0.0, 0.0]
+        presentation.fit_transform([0.0, 0.0], [400.0, 400.0]),
+        crate::decode::IDENTITY_TRANSFORM
     );
 }
 

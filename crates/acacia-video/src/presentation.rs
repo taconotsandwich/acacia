@@ -134,8 +134,14 @@ impl VideoPresentation {
         self.poster_when_stopped = poster_when_stopped;
     }
 
-    /// The scale and offset that take a quad coordinate to a picture
-    /// coordinate: `picture = quad * [x, y] + [z, w]`.
+    /// The 3x2 column-major affine taking a quad coordinate to a coordinate in
+    /// the *displayed* picture, which is what
+    /// [`crate::DisplayGeometry::sample_transform`] then takes to a coded one.
+    ///
+    /// `picture` is therefore the display size rather than the coded size --
+    /// [`crate::DisplayGeometry::display_size`] -- because a quarter turn
+    /// exchanges the axes and a non-square pixel stretches one of them, and a
+    /// letterbox computed against the coded shape would be the wrong shape.
     ///
     /// One transform covers all four fits because all four are the same
     /// question -- what fraction of the box does the picture occupy, and where
@@ -145,11 +151,17 @@ impl VideoPresentation {
     /// draws as nothing. That is where the bars come from: they are not
     /// geometry, they are the absence of picture.
     ///
+    /// It is also why this cannot be handed to `ExternalTextureDescriptor`
+    /// unchanged, whose `sample_transform` is documented to keep the unit
+    /// square inside the texture. Contain and native routinely leave it, on
+    /// purpose. Adopting an external texture later means giving it the
+    /// geometry alone and keeping the fit where it is.
+    ///
     /// A box or a picture with no area has no fit to compute, so it takes the
     /// identity and the surface is drawn stretched -- which is what a zero-sized
     /// quad shows either way.
-    pub fn sample_transform(self, picture: [f32; 2], box_size: [f32; 2]) -> [f32; 4] {
-        const IDENTITY: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
+    pub fn fit_transform(self, picture: [f32; 2], box_size: [f32; 2]) -> [f32; 6] {
+        use crate::decode::IDENTITY_TRANSFORM as IDENTITY;
         if !picture.iter().chain(box_size.iter()).all(|v| *v > 0.0) {
             return IDENTITY;
         }
@@ -182,6 +194,8 @@ impl VideoPresentation {
         ];
         [
             1.0 / occupancy[0],
+            0.0,
+            0.0,
             1.0 / occupancy[1],
             -origin[0] / occupancy[0],
             -origin[1] / occupancy[1],

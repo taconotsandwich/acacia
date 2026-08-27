@@ -15,17 +15,23 @@ struct UiImageInstance {
 // name, so adopting that type later needs no reinterpretation here.
 struct UiVideoColor {
     yuv_conversion_matrix: mat4x4<f32>,
-    // (scale_x, scale_y, offset_x, offset_y), taking a quad coordinate to a
-    // picture coordinate. This is what contain, cover, stretch and native all
-    // reduce to: a scale and an offset per axis. Rotation and flip would make
-    // it an affine, and that is Lane 7's change rather than this one's.
-    sample_transform: vec4<f32>,
     // Linear RGB in the source's primaries to linear RGB in the output space.
     // The identity for the canonical profile, which is most clips.
     gamut_conversion_matrix: mat3x3<f32>,
     // (a, b, g, k) for the curve the samples are encoded with. The output
     // curve is not here: an sRGB render target encodes on write.
     src_transfer_function: vec4<f32>,
+    // Quad coordinate to plane coordinate. Two transforms are folded into it
+    // on the CPU: the authored fit -- contain, cover, stretch, native, and the
+    // alignment inside the slack -- and the media's own display transform,
+    // which is a quarter turn, a mirror, and a crop. Composing them there
+    // rather than here is what keeps this a single multiply whichever of the
+    // two moved, and why a rotated clip costs the same as an upright one.
+    //
+    // Last in the struct because a mat3x2 is 8-aligned where everything above
+    // is 16-aligned, so the eight spare bytes land in the tail instead of
+    // between two fields.
+    sample_transform: mat3x2<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
@@ -111,7 +117,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // whose picture coordinate falls outside the picture. Discarding rather
     // than clamping is what keeps the sampler from smearing the edge row
     // across them.
-    let uv = in.uv * video.sample_transform.xy + video.sample_transform.zw;
+    let uv = video.sample_transform * vec3<f32>(in.uv, 1.0);
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
         discard;
     }
