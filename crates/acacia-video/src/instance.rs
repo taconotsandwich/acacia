@@ -6,7 +6,9 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 
+use crate::error::PlaybackError;
 use crate::session::PlaybackSession;
+use crate::snapshot::VideoSnapshot;
 
 /// Which `<video>` element a playback belongs to, within one canvas.
 ///
@@ -132,6 +134,27 @@ fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
 pub struct VideoState {
     pub sessions: HashMap<VideoSurfaceId, PlaybackSession>,
     pub events: crate::events::VideoEventQueue,
+    /// What is known about each surface the document has shown, whether or not
+    /// it currently has a session.
+    ///
+    /// Separate from the session because a source change and a failure both
+    /// replace or destroy one: a count kept there would restart at one every
+    /// time, and a failure recorded there would vanish in the same frame the
+    /// presenter tore the session down. An entry lives exactly as long as the
+    /// surface does -- [`Self::forget`] is what ends it -- so this map is
+    /// bounded by what the document holds rather than by everything it ever
+    /// held.
+    surfaces: HashMap<VideoSurfaceId, SurfaceRecord>,
+}
+
+/// What outlives a surface's session.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct SurfaceRecord {
+    /// How many sources this surface has had, counting from one. Zero means no
+    /// source ever loaded, which is the state a surface whose first `src`
+    /// failed is left in.
+    generation: u32,
+    last_error: Option<PlaybackError>,
 }
 
 impl Resource for VideoState {}
@@ -141,7 +164,77 @@ impl VideoState {
         Self {
             sessions: HashMap::new(),
             events: crate::events::VideoEventQueue::new(),
+            surfaces: HashMap::new(),
         }
+    }
+
+    /// Install a session for `id` as that surface's next source.
+    ///
+    /// Going through here rather than inserting directly is what keeps the
+    /// generation counting across a source change, which is the only thing that
+    /// tells a game its last reading was of a different clip. The previous
+    /// source's failure is cleared with it: a new source has not failed.
+    pub fn open(&mut self, id: VideoSurfaceId, session: PlaybackSession) {
+        let record = self.surfaces.entry(id.clone()).or_default();
+        record.generation = record.generation.saturating_add(1);
+        record.last_error = None;
+        self.sessions.insert(id, session);
+    }
+
+    /// Record why a surface has no picture, so the reason outlives whatever
+    /// session carried it.
+    ///
+    /// Both failures reach a game this way. A `src` that will not load never
+    /// produces a session at all, and a session that fails while playing is
+    /// torn down by the presenter in the same frame it failed -- so without
+    /// this, a game polling the surface finds nothing where a failure was just
+    /// reported. The event says a failure happened; this says it is still true.
+    pub fn fail(&mut self, id: &VideoSurfaceId, error: PlaybackError) {
+        self.surfaces.entry(id.clone()).or_default().last_error = Some(error);
+    }
+
+    /// Drop everything held for a surface that no longer exists.
+    ///
+    /// A source change removes the session and keeps the record; this is the
+    /// other case, where the element itself is gone and there is nothing left
+    /// to remember it for.
+    pub fn forget(&mut self, id: &VideoSurfaceId) {
+        self.sessions.remove(id);
+        self.surfaces.remove(id);
+    }
+
+    /// Every surface the document holds, whether or not it has a session.
+    ///
+    /// A caller sweeping surfaces against the document has to work from this
+    /// rather than from `sessions`: a surface whose source failed has a record
+    /// and no session, and sweeping the sessions alone would leave it behind.
+    pub fn surface_ids(&self) -> impl Iterator<Item = &VideoSurfaceId> {
+        self.surfaces.keys()
+    }
+
+    /// The surface a token names, if the document still holds one.
+    ///
+    /// A scan rather than a reverse map: a token is a digest, so the map would
+    /// have to be maintained alongside the surfaces for a lookup over the
+    /// handful of them one document shows at once.
+    pub fn find(&self, token: VideoSurfaceToken) -> Option<&VideoSurfaceId> {
+        self.surfaces.keys().find(|id| id.token() == token)
+    }
+
+    /// Read one surface's transport, source, and failure together.
+    ///
+    /// Answers for a surface with no session as well as one with, because the
+    /// case a game most wants to poll -- a source that failed to load -- is
+    /// exactly the case where there is no session to read.
+    pub fn snapshot(&self, token: VideoSurfaceToken) -> Option<VideoSnapshot> {
+        let id = self.find(token)?;
+        let record = self.surfaces.get(id)?;
+        Some(match self.sessions.get(id) {
+            Some(session) => VideoSnapshot::of(id, record.generation, session),
+            None => {
+                VideoSnapshot::without_session(id, record.generation, record.last_error.clone())
+            }
+        })
     }
 }
 

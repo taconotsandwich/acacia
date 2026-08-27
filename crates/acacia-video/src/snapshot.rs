@@ -1,0 +1,99 @@
+//! Everything a game can ask about one surface, read at a single instant.
+
+use crate::decode::registry::Selection;
+use crate::error::PlaybackError;
+use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
+use crate::session::{PlaybackSession, PlaybackState, Readiness};
+
+/// One surface's transport, source, and failure, as of one moment.
+///
+/// Transport values are read together rather than one at a time. Reading them
+/// separately -- the way the `<Video>` DOM attributes are read today -- can
+/// return a position from before a seek beside a state from after it, which
+/// describes a moment that never happened. A game branching on that pair acts
+/// on a state the engine was never in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VideoSnapshot {
+    /// The surface this describes.
+    pub surface: VideoSurfaceToken,
+    /// Whether [`Self::surface`] survives an edit to the document. False means
+    /// the element carries no authored id, so the token is worth comparing
+    /// within a frame and never worth storing.
+    pub surface_is_stable: bool,
+    /// Which source this is for the surface, counting from one, or zero when no
+    /// source ever loaded. A source change resets the transport without changing
+    /// the identity, so this is what separates a stale reading from a current
+    /// one.
+    pub generation: u32,
+    pub readiness: Readiness,
+    pub state: PlaybackState,
+    /// Seconds from the start of the clip.
+    pub position: f64,
+    /// The clip's length, or zero while it is still loading.
+    pub duration: f64,
+    /// Playback rate. Zero holds the picture without leaving [`PlaybackState::Playing`].
+    pub speed: f32,
+    pub looping: bool,
+    /// Whether the clip carries an audio track at all. A silent clip is not a
+    /// failure, and a game muting one should not have to guess which it has.
+    pub has_audio: bool,
+    /// Frame size in pixels, or zero by zero before the clip has loaded.
+    pub width: u32,
+    pub height: u32,
+    /// Which backend is decoding this source, and what the ones ahead of it
+    /// said. `None` until a decoder has been opened, which is also the answer
+    /// while the source is still loading and after it has failed.
+    pub selection: Option<Selection>,
+    /// Why the surface stopped, if it did. Outlives the event that reported it.
+    pub last_error: Option<PlaybackError>,
+}
+
+impl VideoSnapshot {
+    pub(crate) fn of(id: &VideoSurfaceId, generation: u32, session: &PlaybackSession) -> Self {
+        let clip = session.clip().get();
+        Self {
+            surface: id.token(),
+            surface_is_stable: id.is_stable(),
+            generation,
+            readiness: session.readiness(),
+            state: session.state(),
+            position: session.position(),
+            duration: session.duration(),
+            speed: session.speed(),
+            looping: session.looping(),
+            has_audio: clip.as_ref().is_some_and(|clip| clip.audio.is_some()),
+            width: clip.as_ref().map_or(0, |clip| clip.width),
+            height: clip.as_ref().map_or(0, |clip| clip.height),
+            selection: session.selection().cloned(),
+            last_error: session.last_error().cloned(),
+        }
+    }
+
+    /// A surface the document still holds but nothing is playing on.
+    ///
+    /// There is no transport to report, so the fields that describe one read as
+    /// a stopped clip of no length. What the surface does carry is why: either a
+    /// source that would not load, or a session that failed and was torn down.
+    pub(crate) fn without_session(
+        id: &VideoSurfaceId,
+        generation: u32,
+        last_error: Option<PlaybackError>,
+    ) -> Self {
+        Self {
+            surface: id.token(),
+            surface_is_stable: id.is_stable(),
+            generation,
+            readiness: Readiness::Failed,
+            state: PlaybackState::Stopped,
+            position: 0.0,
+            duration: 0.0,
+            speed: 1.0,
+            looping: false,
+            has_audio: false,
+            width: 0,
+            height: 0,
+            selection: None,
+            last_error,
+        }
+    }
+}

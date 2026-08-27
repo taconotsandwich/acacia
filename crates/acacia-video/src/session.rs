@@ -141,6 +141,10 @@ pub struct PlaybackSession {
     /// The next decode request must seek rather than poll forward.
     stream_seek: bool,
     started_emitted: bool,
+    /// The failure that stopped this session, kept after the event carrying it
+    /// has been drained. A game that polls rather than listens has no other way
+    /// to ask why a surface went quiet.
+    last_error: Option<PlaybackError>,
     #[cfg(feature = "audio")]
     pub(crate) audio: AudioRouting,
 }
@@ -158,6 +162,7 @@ impl PlaybackSession {
             seek_request: None,
             stream_seek: false,
             started_emitted: false,
+            last_error: None,
             #[cfg(feature = "audio")]
             audio: AudioRouting::new(),
         }
@@ -230,6 +235,14 @@ impl PlaybackSession {
                 }
             }
         }
+    }
+
+    /// Why this session stopped, or `None` if it has not failed.
+    ///
+    /// Outlives the event that reported it: an event is drained once, and a
+    /// game that polls a surface each frame would otherwise never see one.
+    pub fn last_error(&self) -> Option<&PlaybackError> {
+        self.last_error.as_ref()
     }
 
     /// Which backend decodes this session, and what the others said. `None`
@@ -398,6 +411,7 @@ impl PlaybackSession {
         self.state = PlaybackState::Stopped;
         self.stream = None;
         self.stop_audio(audio);
+        self.last_error = Some(error.clone());
         SessionUpdate {
             events: vec![VideoEventKind::Error(error)],
             readiness: Readiness::Failed,

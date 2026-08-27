@@ -34,6 +34,7 @@ pub mod format;
 pub mod instance;
 pub mod plugin;
 pub mod session;
+pub mod snapshot;
 pub mod source;
 pub mod stream;
 #[cfg(feature = "ui")]
@@ -66,6 +67,7 @@ pub use session::AudioRoute;
 pub use session::{
     AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate,
 };
+pub use snapshot::VideoSnapshot;
 pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;
 

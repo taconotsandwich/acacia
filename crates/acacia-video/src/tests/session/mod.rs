@@ -148,3 +148,23 @@ fn progress_is_zero_while_the_clip_has_no_duration() {
     assert_eq!(session.progress(), 0.0);
     assert_eq!(session.duration(), 0.0);
 }
+
+#[test]
+fn a_failure_outlives_the_event_that_reported_it() {
+    let mut session = session();
+    assert_eq!(session.last_error(), None);
+
+    // No mixer in a test: the tick is a routing slot under the `audio` feature
+    // and nothing at all without it.
+    #[cfg(feature = "audio")]
+    let update = session.fail(PlaybackError::source("boom"), None);
+    #[cfg(not(feature = "audio"))]
+    let update = session.fail(PlaybackError::source("boom"), ());
+    assert_eq!(update.readiness, Readiness::Failed);
+    // An event is drained once, so a game polling the surface each frame would
+    // never see this one. Asking the session still answers.
+    drop(update);
+
+    assert_eq!(session.last_error(), Some(&PlaybackError::source("boom")));
+    assert_eq!(session.state(), PlaybackState::Stopped);
+}
