@@ -29,15 +29,34 @@ pub trait DecodeInterrupt: Send + Sync {
 /// required and `Sync` deliberately is not: exactly one thread owns a decoder
 /// at a time. Anything another thread needs mid-decode goes through
 /// [`VideoDecoder::interrupt_handle`].
+///
+/// Everything a decoder publishes about *when* a frame is shown is stated in
+/// track time and has to satisfy the contract in
+/// [`FrameTimeline`](super::FrameTimeline): times start at zero however the
+/// container numbers them, they only ever move forward, and every frame lasts
+/// a finite positive time. Backends run their raw timestamps through that type
+/// rather than re-deriving the rules, so a container that times its frames
+/// badly is handled once and identically everywhere.
 pub trait VideoDecoder: Send {
     /// Decode the next frame in presentation order, or `None` at end of stream.
+    ///
+    /// **Presentation order, not decode order.** A codec that reorders --
+    /// AV1's forward keyframes, H.264's B-frames -- reorders inside the
+    /// decoder; nothing above this trait re-sorts, and a timestamp arriving
+    /// out of order is read as a discontinuity in the container instead.
+    ///
+    /// At end of stream a decoder first hands over everything it still holds
+    /// and then answers `None` to every later call, without erroring and
+    /// without restarting.
     fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError>;
 
-    /// Position the decoder so the next frame covers `time`, in seconds.
+    /// Position the decoder so the next frame covers `time`, in seconds of
+    /// track time.
     ///
     /// Implementations locate the enclosing keyframe and decode forward,
     /// discarding output, so this is bounded by the source's GOP length rather
-    /// than being free.
+    /// than being free. A track whose container numbers it from somewhere
+    /// other than zero has the offset added back here and nowhere else.
     fn seek(&mut self, time: f64) -> Result<(), VideoError>;
 
     /// Coded frame size in pixels.
@@ -46,7 +65,11 @@ pub trait VideoDecoder: Send {
     /// Nominal frames per second. Never zero, so callers may divide by it.
     fn frame_rate(&self) -> f32;
 
-    /// Stream duration in seconds.
+    /// Clip duration in seconds of track time.
+    ///
+    /// The whole clip rather than the picture alone: a soundtrack that outlasts
+    /// the last frame extends this, because it is what a viewer experiences and
+    /// what a transport clamps a seek against.
     fn duration(&self) -> f64;
 
     /// Exact frame count when the container states one.

@@ -333,3 +333,94 @@ fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
         assert!(message.contains("high dynamic range"), "{message}");
     }
 }
+
+/// The duration a container states per packet reaches the frame that packet
+/// produced, rather than one nominal value standing in for all of them.
+///
+/// rav1d reorders, so by the time a picture emerges the packet it came from is
+/// several packets back -- carrying the duration alongside the timestamp is
+/// what keeps the pair together, and this is the test that says so. It reads
+/// the container twice: once through the demuxer for what was stated, once
+/// through the decoder for what came out. A constant duration would pass an
+/// ordinary constant-rate check, so it is checked packet by packet.
+#[test]
+fn each_frames_duration_is_the_one_its_packet_stated() {
+    let mut demuxer =
+        super::demux::Demuxer::open(MemorySource::new(WEBM)).expect("fixture demuxes");
+    let mut stated = Vec::new();
+    while let Some(packet) = demuxer.next_video_packet().expect("packet reads") {
+        stated.push(packet.duration.expect("the fixture states durations"));
+    }
+
+    let frames = drain(&mut open(WEBM));
+    assert_eq!(frames.len(), stated.len());
+    for (index, (frame, want)) in frames.iter().zip(&stated).enumerate() {
+        assert!(
+            (frame.duration - want).abs() < 1e-6,
+            "frame {index} lasts {} where its packet said {want}",
+            frame.duration
+        );
+    }
+}
+
+/// Frames tile the clip: in order, never overlapping, and covering it to the
+/// end. A frame that began before its predecessor finished would be shown
+/// twice, and a clip whose frames stop short of its stated length ends on a
+/// held picture.
+///
+/// The tiling is near-exact rather than exact, and the slack is the
+/// container's rather than the engine's: Matroska states both timestamps and
+/// block durations in milliseconds, and a thirtieth of a second is not a whole
+/// number of them. So the fixture's frames start at 0, 33, 67, 100, 133, and
+/// 167 ms while each states a 33 ms duration, leaving a one-millisecond hole
+/// twice in six frames. Nothing is wrong with either number; asking for a
+/// perfect tiling would be asking the container to state a time it cannot.
+#[test]
+fn the_frames_tile_the_clip_without_a_gap() {
+    /// One millisecond, the fixture's timestamp resolution, and a little.
+    const SLACK: f64 = 1.5e-3;
+
+    let mut decoder = open(WEBM);
+    let duration = decoder.duration();
+    let frames = drain(&mut decoder);
+    for pair in frames.windows(2) {
+        let end = pair[0].pts + pair[0].duration;
+        let gap = pair[1].pts - end;
+        assert!(
+            (-1e-9..SLACK).contains(&gap),
+            "a frame ending at {end} is followed by one starting at {}",
+            pair[1].pts
+        );
+    }
+    // The picture reaches the end of the clip, but need not be the thing that
+    // defines it: the clip is as long as its longest track, and this fixture's
+    // Opus soundtrack outlasts its six frames by a few milliseconds. So the
+    // claim is that the picture covers the clip to within one frame -- tight
+    // enough to catch frames stopping halfway, loose enough to be true of a
+    // clip whose audio runs on.
+    let last = frames.last().expect("a last frame");
+    let end = last.pts + last.duration;
+    let short = duration - end;
+    assert!(
+        (-SLACK..last.duration).contains(&short),
+        "the frames cover {end}s of a {duration}s clip"
+    );
+}
+
+/// The end of the stream is a state rather than an event: everything the
+/// decoder still held comes out first, and then asking again keeps answering
+/// the same way instead of erroring or starting over.
+#[test]
+fn the_end_of_the_stream_is_reported_the_same_way_every_time() {
+    let mut decoder = open(WEBM);
+    assert_eq!(drain(&mut decoder).len(), FRAMES);
+    for _ in 0..3 {
+        assert!(
+            decoder
+                .next_frame()
+                .expect("asking past the end is not an error")
+                .is_none(),
+            "the decoder produced a frame after the stream ended"
+        );
+    }
+}

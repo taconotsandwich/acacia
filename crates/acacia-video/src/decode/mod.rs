@@ -14,6 +14,7 @@ pub mod av1;
 mod backend;
 mod convert;
 mod geometry;
+mod timing;
 
 use std::sync::{Arc, OnceLock};
 
@@ -24,6 +25,7 @@ use crate::format::VideoAudioCodec;
 pub use backend::{DecodeInterrupt, VideoDecoder};
 pub use convert::PlaneError;
 pub use geometry::{compose, CropRect, DisplayGeometry, Rotation, IDENTITY_TRANSFORM};
+pub use timing::{FrameTimeline, Placed};
 
 /// Three separately allocated `R8Unorm` planes with 2x2 chroma subsampling.
 ///

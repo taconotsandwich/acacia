@@ -536,16 +536,28 @@ fn audio_codec(codec: symphonia::core::codecs::audio::AudioCodecId) -> VideoAudi
     }
 }
 
-/// The stream's length in seconds, preferring what the video track states.
+/// The stream's length in seconds, preferring what the container states.
+///
+/// The container's own duration spans every track, so a clip whose audio
+/// outlasts its picture reports the length a viewer experiences rather than
+/// stopping when the last frame decodes. The video track answers only where
+/// the container states nothing, which is the ordinary Matroska case.
+///
+/// The order matters beyond taste: the FFmpeg backend reads the same two
+/// numbers, and a conformance run finding the two backends disagreeing about a
+/// clip's length would be reporting a difference in preference rather than in
+/// decoding.
 fn duration_of(reader: &dyn FormatReader, video: &VideoTrack) -> Option<f64> {
-    let track = video
+    let info = reader.media_info();
+    let container = info
         .time_base
-        .zip(video.duration_ticks)
-        .map(|(base, ticks)| seconds(base, ticks as i64));
-    track.or_else(|| {
-        let info = reader.media_info();
-        info.time_base
-            .zip(info.duration)
-            .map(|(base, duration)| seconds(base, duration.get() as i64))
+        .zip(info.duration)
+        .map(|(base, duration)| seconds(base, duration.get() as i64))
+        .filter(|duration| *duration > 0.0);
+    container.or_else(|| {
+        video
+            .time_base
+            .zip(video.duration_ticks)
+            .map(|(base, ticks)| seconds(base, ticks as i64))
     })
 }

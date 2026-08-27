@@ -16,19 +16,14 @@ use super::audio;
 use super::demux::Demuxer;
 use crate::decode::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, FramePayload,
-    TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame,
-    Yuv420Planes,
+    FrameTimeline, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError,
+    VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 use re_rav1d::dav1d::{
     pixel, Decoder, Error as Rav1dError, PixelLayout, PlanarImageComponent, Settings,
 };
-
-/// Shown for a frame whose container states no duration, and used to derive a
-/// frame rate when nothing else does. Thirty is what the canonical profile's
-/// import path produces.
-const ASSUMED_FRAME_RATE: f32 = 30.0;
 
 /// Where the decoder is in the source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,8 +46,8 @@ pub(crate) struct Av1Decoder {
     height: u32,
     frame_rate: f32,
     duration: f64,
-    /// How long a frame is shown when its packet states no duration.
-    frame_duration: f64,
+    /// The engine's timing contract, applied to whatever the container states.
+    timeline: FrameTimeline,
     /// Discard decoded frames before this time, in seconds. Set by a seek,
     /// cleared as soon as a frame lands at or after it.
     discard_before: Option<f64>,
@@ -86,14 +81,20 @@ impl Av1Decoder {
         // a video track duration in every case, so timing is assembled from
         // whatever is present: the track, then the container, then the first
         // packet. The first packet is peeked rather than decoded because
-        // `frame_rate` has to answer before playback starts.
+        // `frame_rate` and the track's origin both have to answer before
+        // playback starts -- the origin especially, since a decoder that
+        // seeks before it decodes anything would otherwise take its landing
+        // point for the start of the clip.
         let first = demuxer.peek_video_packet()?;
         let frame_duration = first
             .and_then(|packet| packet.duration)
-            .filter(|duration| *duration > 0.0)
-            .unwrap_or_else(|| f64::from(ASSUMED_FRAME_RATE).recip());
-        let frame_rate = (1.0 / frame_duration) as f32;
-        let duration = demuxer.duration().unwrap_or(0.0);
+            .filter(|duration| duration.is_finite() && *duration > 0.0);
+        let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
+        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| {
+            (1.0 / duration) as f32
+        });
+        let timeline = FrameTimeline::new(frame_rate, origin);
+        let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
 
         let mut settings = Settings::new();
         settings.set_apply_grain(APPLY_FILM_GRAIN);
@@ -120,7 +121,7 @@ impl Av1Decoder {
             height: track.height,
             frame_rate,
             duration,
-            frame_duration,
+            timeline,
             discard_before: None,
             audio,
             audio_metadata,
@@ -144,8 +145,18 @@ impl Av1Decoder {
             self.feeding = Feeding::Draining;
             return Ok(());
         };
+        // Both travel with the packet rather than being re-derived on the way
+        // out: rav1d reorders, so by the time a picture emerges the packet it
+        // came from is several packets back and a variable-frame-rate clip's
+        // durations would be attached to the wrong frames.
         let timestamp = packet.pts.map(|pts| (pts / TIMESTAMP_TICK).round() as i64);
-        match self.decoder.send_data(packet.data, None, timestamp, None) {
+        let duration = packet
+            .duration
+            .map(|duration| (duration / TIMESTAMP_TICK).round() as i64);
+        match self
+            .decoder
+            .send_data(packet.data, None, timestamp, duration)
+        {
             Ok(()) => {}
             Err(error) if error.is_again() => self.has_pending = true,
             Err(error) => return Err(decode_error("send packet", error)),
@@ -183,10 +194,14 @@ impl Av1Decoder {
 
         let width = picture.width();
         let height = picture.height();
-        let pts = picture
-            .timestamp()
-            .map(|ticks| ticks as f64 * TIMESTAMP_TICK)
-            .unwrap_or(0.0);
+        // rav1d states a zero duration for a packet that carried none, which
+        // is not a claim that the frame is shown for no time.
+        let placed = self.timeline.place(
+            picture
+                .timestamp()
+                .map(|ticks| ticks as f64 * TIMESTAMP_TICK),
+            Some(picture.duration() as f64 * TIMESTAMP_TICK),
+        );
 
         // rav1d owns its plane memory and lends it out; `Yuv420Planes` owns
         // its rows. The copy is what bridges the two, and it disappears when
@@ -226,8 +241,8 @@ impl Av1Decoder {
             // reached the player another way, and closing either half is
             // upstream work rather than a change here.
             geometry: DisplayGeometry::default(),
-            pts,
-            duration: self.frame_duration,
+            pts: placed.pts,
+            duration: placed.duration,
         }))
     }
 }
@@ -261,11 +276,14 @@ impl VideoDecoder for Av1Decoder {
 
     fn seek(&mut self, time: f64) -> Result<(), VideoError> {
         let time = time.max(0.0);
-        self.demuxer.seek(time)?;
+        // The container is asked in its own origin; everything else in this
+        // decoder is stated in track time.
+        self.demuxer.seek(self.timeline.container_time(time))?;
         // Everything queued belongs to the old position.
         self.decoder.flush();
         self.has_pending = false;
         self.feeding = Feeding::Packets;
+        self.timeline.reset_to(time);
         self.discard_before = Some(time);
         Ok(())
     }

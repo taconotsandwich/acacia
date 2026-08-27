@@ -180,3 +180,63 @@ fn high_dynamic_range_is_refused_here_too_and_by_name() {
         assert!(message.contains("high dynamic range"), "{message}");
     }
 }
+
+/// The two backends read the same bytes and have to answer the same way about
+/// when each frame is shown.
+///
+/// This is not two implementations of one calculation being compared against
+/// each other -- it is the engine's timing contract asserted across the seam it
+/// is most likely to drift at. The two decoders reach the same numbers by
+/// different routes: FFmpeg times a frame from the following frame's
+/// presentation stamp, rav1d carries the container's own per-packet duration
+/// through the reorder, and the two containers state a clip's length in
+/// different places. A conformance run finding the two disagreeing here would
+/// be reporting a difference in preference rather than in decoding, which is
+/// the failure this exists to prevent.
+#[test]
+fn the_engine_backend_times_this_clip_the_same_way() {
+    /// The fixture's timestamps are stated in whole milliseconds, and the two
+    /// decoders round them at different points.
+    const SLACK: f64 = 1.5e-3;
+
+    let source = acacia_video::MemorySource::new(WEBM);
+    let registry = acacia_video::default_registry().expect("the engine has a registry");
+    let request = acacia_video::DecodeRequest::new(
+        acacia_video::VideoCodec::Av1,
+        acacia_video::VideoContainer::WebM,
+        64,
+        64,
+    );
+    let (mut engine, _) = registry
+        .open(&request, source, acacia_video::DecodeOptions::default())
+        .expect("the engine backend opens the fixture");
+
+    let mut ours = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
+    assert!(
+        (ours.duration() - engine.duration()).abs() < SLACK,
+        "FFmpeg says {}s where the engine says {}s",
+        ours.duration(),
+        engine.duration()
+    );
+
+    let mine = drain(&mut ours);
+    let mut theirs = Vec::new();
+    while let Some(frame) = engine.next_frame().expect("frame decodes") {
+        theirs.push(frame);
+    }
+    assert_eq!(mine.len(), theirs.len(), "the two decoded different clips");
+    for (index, (mine, theirs)) in mine.iter().zip(&theirs).enumerate() {
+        assert!(
+            (mine.pts - theirs.pts).abs() < SLACK,
+            "frame {index} at {} for FFmpeg and {} for the engine",
+            mine.pts,
+            theirs.pts
+        );
+        assert!(
+            (mine.duration - theirs.duration).abs() < SLACK,
+            "frame {index} lasts {} for FFmpeg and {} for the engine",
+            mine.duration,
+            theirs.duration
+        );
+    }
+}

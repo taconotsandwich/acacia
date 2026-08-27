@@ -23,8 +23,9 @@ use ffmpeg_next as ff;
 
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor,
-    FramePayload, MemorySource, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoCodec,
-    VideoContainer, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    FramePayload, FrameTimeline, MemorySource, TransferFunction, VideoAudioMetadata,
+    VideoAudioTrack, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame,
+    Yuv420Planes,
 };
 use audio::{decode_all_audio, probe_audio_metadata};
 
@@ -36,7 +37,9 @@ use source::init_ffmpeg;
 pub(crate) use source::FfmpegSource;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
-const DEFAULT_FRAME_RATE: f32 = 30.0;
+/// The engine's own fallback, so the two backends do not time an untimed clip
+/// differently.
+const DEFAULT_FRAME_RATE: f32 = FrameTimeline::FALLBACK_FRAME_RATE;
 
 /// The one pixel format leaving this decoder. Three `R8Unorm`-shaped planes
 /// with 2x2 chroma subsampling -- `wgpu::ExternalTextureFormat::Yu12`'s layout,
@@ -70,7 +73,6 @@ pub struct FfmpegDecoder {
     /// Video stream time base (numerator / denominator) for pts conversion.
     tb_num: i32,
     tb_den: i32,
-    start_pts: i64,
     frame_rate: f32,
     duration: f64,
     width: u32,
@@ -88,9 +90,10 @@ pub struct FfmpegDecoder {
     pending: Option<VideoFrame>,
     /// Set once the demuxer is exhausted and the decoder has been flushed.
     eof: bool,
-    /// Count of frames pushed to `staging`, used only for the pts fallback when
-    /// a decoded frame carries no presentation timestamp.
-    produced: usize,
+    /// The engine's timing contract: track-relative presentation times, the
+    /// nominal rate where the container states none, and a sequence that only
+    /// ever moves forward.
+    timeline: FrameTimeline,
     /// The full audio track, decoded eagerly up front.
     audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
@@ -173,7 +176,7 @@ impl FfmpegDecoder {
         let frame_count = (stream_frames > 0)
             .then(|| usize::try_from(stream_frames).ok())
             .flatten();
-        let duration = if container_secs.is_finite() && container_secs > 0.0 {
+        let stated = if container_secs.is_finite() && container_secs > 0.0 {
             container_secs
         } else if stream_secs.is_finite() && stream_secs > 0.0 {
             stream_secs
@@ -185,6 +188,8 @@ impl FfmpegDecoder {
         } else {
             start_pts as f64 * tb_num as f64 / tb_den as f64
         };
+        let timeline = FrameTimeline::new(frame_rate, video_start_seconds);
+        let duration = timeline.track_duration(stated);
 
         // The audio pass runs before the video decoder exists, and that
         // ordering is load-bearing rather than stylistic. Opening a second
@@ -253,7 +258,6 @@ impl FfmpegDecoder {
             source_format,
             tb_num,
             tb_den,
-            start_pts,
             frame_rate,
             duration,
             width,
@@ -265,7 +269,7 @@ impl FfmpegDecoder {
             staging: VecDeque::new(),
             pending: None,
             eof: false,
-            produced: 0,
+            timeline,
             audio: decoded_audio,
             audio_metadata,
             _source: source,
@@ -294,14 +298,22 @@ impl FfmpegDecoder {
             }
             self.update_scaler_for(&decoded)?;
 
-            // Presentation timestamp from the decoded frame; fall back to a
-            // synthesized index-based stamp when the container omits one.
-            let pts = match decoded.pts() {
-                Some(ts) if self.tb_den != 0 => {
-                    (ts - self.start_pts) as f64 * self.tb_num as f64 / self.tb_den as f64
-                }
-                _ => self.produced as f64 / self.frame_rate as f64,
-            };
+            // Handed over in the container's own origin and units; the
+            // timeline is what makes it track-relative, forward-moving, and
+            // present at all when the container omits it.
+            //
+            // The duration is not offered here because libavcodec's is
+            // unreliable for the containers this backend exists to read. It is
+            // derived below from the following frame's presentation time
+            // instead, which is what makes a variable-frame-rate clip expose
+            // the durations it was authored with.
+            let placed = self.timeline.place(
+                decoded
+                    .pts()
+                    .filter(|_| self.tb_den != 0)
+                    .map(|ts| ts as f64 * self.tb_num as f64 / self.tb_den as f64),
+                None,
+            );
 
             let mut planar = ff::frame::Video::empty();
             self.scaler
@@ -334,21 +346,27 @@ impl FfmpegDecoder {
                 transfer: frame_transfer(decoded.color_transfer_characteristic())?,
             };
             frame.geometry = geometry::frame_geometry(self.stream_geometry, &decoded)?;
-            frame.pts = pts;
+            frame.pts = placed.pts;
+            frame.duration = placed.duration;
             if let Some(mut previous) = self.pending.replace(frame) {
                 let next_pts = self.pending.as_ref().expect("frame was inserted").pts;
-                previous.duration =
-                    positive_frame_duration(next_pts - previous.pts, self.frame_rate);
+                let gap = next_pts - previous.pts;
+                if gap.is_finite() && gap > 0.0 {
+                    previous.duration = gap;
+                }
                 self.staging.push_back(previous);
             }
-            self.produced += 1;
         }
         Ok(())
     }
 
+    /// Hand over the frame held back to time the one before it.
+    ///
+    /// Its own duration is the nominal one the timeline already gave it: there
+    /// is no following frame to measure against, and the last frame of a clip
+    /// is exactly where guessing long or short is least visible.
     fn finish_pending(&mut self) {
-        if let Some(mut frame) = self.pending.take() {
-            frame.duration = positive_frame_duration(frame.duration, self.frame_rate);
+        if let Some(frame) = self.pending.take() {
             self.staging.push_back(frame);
         }
     }
@@ -464,12 +482,9 @@ impl VideoDecoder for FfmpegDecoder {
             return Err(VideoError::Decode("seek time must be finite".into()));
         }
         let clamped = time.clamp(0.0, self.duration);
-        let start_seconds = if self.tb_den == 0 {
-            0.0
-        } else {
-            self.start_pts as f64 * self.tb_num as f64 / self.tb_den as f64
-        };
-        let timestamp = (start_seconds + clamped) * 1_000_000.0;
+        // The container is asked in its own origin; every time this decoder
+        // publishes is stated from the start of the video track.
+        let timestamp = self.timeline.container_time(clamped) * 1_000_000.0;
         if !timestamp.is_finite() || timestamp < i64::MIN as f64 || timestamp > i64::MAX as f64 {
             return Err(VideoError::Decode("seek timestamp is out of range".into()));
         }
@@ -481,7 +496,7 @@ impl VideoDecoder for FfmpegDecoder {
         self.staging.clear();
         self.pending = None;
         self.eof = false;
-        self.produced = (clamped * f64::from(self.frame_rate)).floor() as usize;
+        self.timeline.reset_to(clamped);
         Ok(())
     }
 
@@ -495,14 +510,6 @@ impl VideoDecoder for FfmpegDecoder {
     /// editor-bound, where teardown is not on a frame budget.
     fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
         None
-    }
-}
-
-fn positive_frame_duration(duration: f64, frame_rate: f32) -> f64 {
-    if duration.is_finite() && duration > 0.0 {
-        duration
-    } else {
-        1.0 / f64::from(frame_rate.max(f32::EPSILON))
     }
 }
 
