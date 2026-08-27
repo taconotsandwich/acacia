@@ -21,6 +21,10 @@ use crate::decode::{VideoError, VideoFrame};
 use crate::events::VideoEventKind;
 use crate::stream::StreamState;
 
+pub mod clock;
+
+pub use clock::{ClockSource, ClockStep, Motion, PlaybackClock};
+
 /// What the transport is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PlaybackState {
@@ -126,10 +130,7 @@ pub struct PlaybackSession {
     state: PlaybackState,
     looping: bool,
     speed: f32,
-    clock: f64,
-    /// Which wrap of a looping clip the master clock is on, so a crossed loop
-    /// boundary is reported once rather than every tick that stays past it.
-    loop_index: u64,
+    clock: PlaybackClock,
     stream: Option<StreamState>,
     /// A seek asked for since the last tick. Held rather than applied on the
     /// spot so it lands after the restart-from-end check and so a seek issued
@@ -151,8 +152,7 @@ impl PlaybackSession {
             state: PlaybackState::Stopped,
             looping: false,
             speed: 1.0,
-            clock: 0.0,
-            loop_index: 0,
+            clock: PlaybackClock::default(),
             stream: None,
             seek_request: None,
             stream_seek: false,
@@ -185,7 +185,18 @@ impl PlaybackSession {
 
     /// Where the transport currently sits, in seconds.
     pub fn position(&self) -> f64 {
-        self.clock
+        self.clock.position()
+    }
+
+    /// What moves this session's position.
+    pub fn clock_source(&self) -> ClockSource {
+        self.clock.source()
+    }
+
+    /// Hand the clock to a different master. The position stays put, so a
+    /// clip handed to a timeline mid-play does not jump.
+    pub fn set_clock_source(&mut self, source: ClockSource) {
+        self.clock.set_source(source);
     }
 
     /// The clip's length, or zero while it is still loading.
@@ -196,7 +207,7 @@ impl PlaybackSession {
     pub fn progress(&self) -> f64 {
         let duration = finite_nonnegative_f64(self.duration());
         if duration > 0.0 {
-            finite_nonnegative_f64(self.clock / duration).clamp(0.0, 1.0)
+            finite_nonnegative_f64(self.clock.position() / duration).clamp(0.0, 1.0)
         } else {
             0.0
         }
@@ -257,8 +268,7 @@ impl PlaybackSession {
 
     pub fn stop(&mut self) {
         self.state = PlaybackState::Stopped;
-        self.clock = 0.0;
-        self.loop_index = 0;
+        self.clock.rewind();
         self.started_emitted = false;
     }
 
@@ -315,7 +325,7 @@ impl PlaybackSession {
         if self.state == PlaybackState::Playing
             && duration.is_finite()
             && duration > 0.0
-            && self.clock >= duration
+            && self.clock.position() >= duration
         {
             self.apply_seek(0.0, duration);
             self.reset_audio_after_seek(audio);
@@ -326,7 +336,7 @@ impl PlaybackSession {
         }
 
         let master = self.route_audio(clip, audio);
-        let mut events = self.advance_synced(master, dt, duration);
+        let mut events = self.step_clock(master, dt, duration);
         if events.contains(&VideoEventKind::Ended) {
             self.started_emitted = false;
             self.stop_audio(audio);
@@ -358,7 +368,7 @@ impl PlaybackSession {
     /// session has none yet. Reports whether a frame is ready to present.
     fn drive_stream(&mut self, clip: &Arc<VideoClip>) -> Result<bool, VideoError> {
         let seek = std::mem::take(&mut self.stream_seek);
-        let clock = self.clock;
+        let clock = self.clock.position();
         if self.stream.is_none() {
             // A fresh decoder starts wherever the clock already is, so the
             // first request polls: `StreamState` seeks on its own when it has
@@ -393,86 +403,40 @@ impl PlaybackSession {
     }
 
     fn apply_seek(&mut self, seconds: f64, duration: f64) {
-        if !seconds.is_finite() {
-            return;
-        }
-        let duration = finite_nonnegative_f64(duration);
-        self.clock = if duration > 0.0 {
-            seconds.clamp(0.0, duration)
-        } else {
-            0.0
-        };
-        self.loop_index = 0;
+        self.clock.seek_to(seconds, duration);
         self.stream_seek = true;
     }
 
-    /// Move the clock on engine time alone.
-    pub(crate) fn advance(&mut self, dt: f64, duration: f64) -> Vec<VideoEventKind> {
-        let mut events = Vec::new();
-        let duration = finite_nonnegative_f64(duration);
-        let dt = finite_nonnegative_f64(dt);
-        let speed = finite_nonnegative_f32(self.speed);
-        if !self.clock.is_finite() {
-            self.clock = 0.0;
-        }
-        if self.state == PlaybackState::Playing && duration > 0.0 {
-            self.clock += dt * f64::from(speed);
-            if self.clock >= duration {
-                if self.looping {
-                    self.clock = self.clock.rem_euclid(duration);
-                    events.push(VideoEventKind::Looped);
-                } else {
-                    self.clock = duration;
-                    self.state = PlaybackState::Stopped;
-                    events.push(VideoEventKind::Ended);
-                }
-            }
-        }
-        events
-    }
-
-    /// Move the clock, following a master position when one exists.
-    ///
-    /// The master is the audio sample cursor today. Without one -- a silent
-    /// clip, a build without `audio`, a mixer that has not started the voice --
-    /// engine time drives instead, because refusing to advance would stall the
-    /// picture rather than keep it in sync with anything.
-    pub(crate) fn advance_synced(
+    /// Move the clock one tick and translate what it crossed into transport
+    /// state and events. The clock reports boundaries; deciding that reaching
+    /// the end of a non-looping clip stops the transport is this side's call.
+    pub(crate) fn step_clock(
         &mut self,
-        master_seconds: Option<f64>,
+        master: Option<f64>,
         dt: f64,
         duration: f64,
     ) -> Vec<VideoEventKind> {
-        let duration = finite_nonnegative_f64(duration);
-        let Some(master) = master_seconds.filter(|value| value.is_finite()) else {
-            return self.advance(dt, duration);
+        let motion = Motion {
+            duration,
+            speed: self.speed,
+            looping: self.looping,
+            playing: self.state == PlaybackState::Playing,
         };
-
-        let mut events = Vec::new();
-        if self.state == PlaybackState::Playing && duration > 0.0 {
-            if self.looping {
-                let loop_index = (master / duration).floor().max(0.0) as u64;
-                if loop_index > self.loop_index {
-                    events.push(VideoEventKind::Looped);
-                }
-                self.loop_index = loop_index;
-                self.clock = master.rem_euclid(duration);
-            } else if master >= duration {
-                self.clock = duration;
+        match self.clock.step(master, dt, motion) {
+            ClockStep::Advanced => Vec::new(),
+            ClockStep::Looped => vec![VideoEventKind::Looped],
+            ClockStep::Ended => {
                 self.state = PlaybackState::Stopped;
-                events.push(VideoEventKind::Ended);
-            } else {
-                self.clock = master.max(0.0);
+                vec![VideoEventKind::Ended]
             }
         }
-        events
     }
 
     /// Forget which wrap of a looping clip the master clock was on. A voice
     /// that has been stopped and restarted counts wraps from zero again.
     #[cfg(feature = "audio")]
     pub(crate) fn reset_loop_index(&mut self) {
-        self.loop_index = 0;
+        self.clock.reset_loop_index();
     }
 
     #[cfg(feature = "audio")]
@@ -519,7 +483,7 @@ impl PlaybackSession {
     /// that state for real means decoding the whole clip.
     #[cfg(all(test, feature = "ui"))]
     pub(crate) fn park_ended(&mut self) {
-        self.clock = self.duration();
+        self.clock.set_position(self.duration());
         self.state = PlaybackState::Stopped;
         self.started_emitted = false;
     }
@@ -527,7 +491,7 @@ impl PlaybackSession {
     /// Place the clock without asking the transport or the decoder. Tests only.
     #[cfg(all(test, feature = "ui"))]
     pub(crate) fn park_at(&mut self, seconds: f64) {
-        self.clock = seconds;
+        self.clock.set_position(seconds);
     }
 }
 

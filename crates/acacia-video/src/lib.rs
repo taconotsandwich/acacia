@@ -58,6 +58,7 @@ pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACI
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{VideoState, VideoSurfaceId};
 pub use plugin::VideoPlugin;
+pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;
 pub use session::{
