@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Acacia.Engine;
 using Acacia.Engine.Http;
+using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 

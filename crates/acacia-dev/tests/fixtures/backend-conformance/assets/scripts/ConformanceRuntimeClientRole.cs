@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 

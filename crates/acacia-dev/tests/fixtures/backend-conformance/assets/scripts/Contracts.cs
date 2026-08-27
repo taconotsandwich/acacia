@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 
