@@ -1,110 +1,133 @@
-//! UI integration for the `<video>` element.
+//! UI integration for the `<Video>` element.
 //!
-//! Video is an engine package: a document that writes `<video>` records that it
-//! needs `acacia-video.ui`, and a runtime that has the plugin registers
-//! [`VideoUiExtension`] under that key. acacia-ui then hands this package the
-//! elements it owns -- as handles, once, at mount -- and runs it once a frame.
-//! There is no DOM scan here, no node index used as an identity, and no CSS
-//! written back: what a `<video>` presents is a dynamic image source this
-//! package attaches to it and feeds frames to.
+//! Two exclusive systems wire video into the existing UI paint pipeline:
 //!
-//! Two pieces do that:
+//! * [`ui_video_system`] (LateUpdate) scans each canvas DOM for `<video>`
+//!   nodes, keeps a [`PlaybackSession`] per node in sync with its attributes
+//!   (`src`, `loop`, `autoplay`, `playback-speed`, `data-playing`), ticks the
+//!   session, and marks the node so the painter draws a quad.
+//! * [`video_ui_bind_system`] (PreRender) uploads each changed frame into that
+//!   surface's keyed UI texture.
 //!
-//! * [`VideoUiExtension`] (LateUpdate, through acacia-ui's extension driver)
-//!   keeps a [`crate::VideoPlayback`] per element in sync with its attributes
-//!   (`src`, `loop`, `autoplay`, `playback-speed`), applies queued transport
-//!   commands, and advances the playback clock.
-//! * [`video_ui_bind_pump`] (a paint frame pump, run from the UI's GPU upload)
-//!   submits each changed decoded frame to the element's dynamic image source.
+//! Everything here is presenter-side. Deciding what a session does lives in
+//! [`crate::session`]; this module only translates authored markup into
+//! commands and the resulting state back into attributes.
 
-use std::collections::HashMap;
 use std::time::Instant;
 
-use crate::decode::VideoFrame;
-use crate::instance::{SurfaceId, VideoState};
-use crate::stream::StreamState;
+use crate::error::PlaybackError;
+use crate::events::{VideoEvent, VideoEventKind};
+use crate::instance::{VideoState, VideoSurfaceId};
+use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_app::Time;
-use acacia_ecs::Resource;
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui::{UiExtensionElement, UiExtensionFrame, UiMountedExtension};
-use resolve::{load_clip, FailedSource};
+use acacia_ui::{DomNode, UiDocumentStore};
+use acacia_ui_layout::DirtyFlags;
 
-pub use bind::video_ui_bind_pump;
-pub use transport::VideoCommand;
+pub use bind::video_ui_bind_system;
+pub(crate) use bind::VideoUiScratch;
+use bind::{restore_background, set_background_sentinel, video_sentinel};
+use resolve::{load_clip, FailedSource};
 
 mod bind;
 mod resolve;
-mod transport;
-mod update;
 
-/// The element tag this package owns.
-const VIDEO_ELEMENTS: &[&str] = &["video"];
+/// Tag (lowercased by html5ever) of the video element.
+const VIDEO_TAG: &str = "video";
 
-/// Per-element FFmpeg workers, polled in `LateUpdate` and uploaded in
-/// `PreRender` without blocking either phase on decode work.
-#[derive(Default)]
-pub struct UiVideoStreams {
-    map: HashMap<SurfaceId, StreamState>,
-    failures: HashMap<SurfaceId, FailedSource>,
-    /// Transport requests waiting for the next update, in the order they were
-    /// made.
-    commands: Vec<(SurfaceId, VideoCommand)>,
-    /// The mixer voice each element's audio plays on. Allocated on demand and
-    /// released with the element, so two videos never share a voice.
-    voices: HashMap<SurfaceId, u32>,
-    next_voice: u32,
+/// Name the surface behind a `<video>` node.
+///
+/// An authored `id` is what the document's author controls and what survives a
+/// reorder or a hot reload, so it wins whenever the node carries one. Position
+/// is the fallback, and a playback keyed that way moves with the index -- which
+/// is why `VideoSurfaceId::is_stable` reports the difference rather than hiding
+/// it.
+fn surface_id(entity: Entity, node: &DomNode, dom_index: u32) -> VideoSurfaceId {
+    match node.id.as_deref().filter(|id| !id.is_empty()) {
+        Some(id) => VideoSurfaceId::authored(entity, id),
+        None => VideoSurfaceId::positional(entity, dom_index),
+    }
 }
 
-impl Resource for UiVideoStreams {}
+fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    attrs
+        .iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+}
 
-impl UiVideoStreams {
-    pub fn new() -> Self {
-        Self::default()
+fn state_str(state: PlaybackState) -> &'static str {
+    match state {
+        PlaybackState::Stopped => "stopped",
+        PlaybackState::Playing => "playing",
+        PlaybackState::Paused => "paused",
     }
+}
 
-    pub fn len(&self) -> usize {
-        self.map.len()
+/// Set (or replace) a DOM node attribute.
+fn set_node_attr(node: &mut DomNode, key: &str, value: String) {
+    if let Some(existing) = node.attributes.iter_mut().find(|(k, _)| k == key) {
+        existing.1 = value;
+    } else {
+        node.attributes.push((key.to_string(), value));
     }
+}
 
-    pub fn is_empty(&self) -> bool {
-        self.map.is_empty()
-    }
+/// Remove a DOM node attribute, returning its value if present (one-shot reads).
+fn take_node_attr(node: &mut DomNode, key: &str) -> Option<String> {
+    let pos = node.attributes.iter().position(|(k, _)| k == key)?;
+    Some(node.attributes.remove(pos).1)
+}
 
-    pub fn current_for(&self, id: SurfaceId) -> Option<&VideoFrame> {
-        self.map.get(&id).and_then(|s| s.current())
-    }
+fn clear_transport_status(node: &mut DomNode) {
+    node.attributes
+        .retain(|(key, _)| key != "data-position" && key != "data-duration");
+}
 
-    fn current_with_revision(&self, id: SurfaceId) -> Option<(&VideoFrame, u64)> {
-        let stream = self.map.get(&id)?;
-        Some((stream.current()?, stream.revision()))
-    }
+/// What a `<video>` node's attributes ask of its session this frame.
+struct AuthoredSurface {
+    src: String,
+    looping: bool,
+    autoplay: bool,
+    speed: f32,
+    playing: Option<String>,
+}
 
-    /// The mixer voice this element plays its audio on.
-    fn voice_for(&mut self, id: SurfaceId) -> u32 {
-        if let Some(&voice) = self.voices.get(&id) {
-            return voice;
+/// The transport an element's markup asked for, as of one frame.
+///
+/// Compared against last frame's so that markup is applied when the author
+/// changes it rather than on every frame. Deriving `PartialEq` rather than
+/// comparing `speed` by hand is deliberate: the question is whether the
+/// attribute says something different, and two parses of the same text do not.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AuthoredTransport {
+    looping: bool,
+    speed: f32,
+    playing: Option<String>,
+}
+
+impl AuthoredTransport {
+    fn of(authored: &AuthoredSurface) -> Self {
+        Self {
+            looping: authored.looping,
+            speed: authored.speed,
+            playing: authored.playing.clone(),
         }
-        loop {
-            self.next_voice = if self.next_voice >= 0x7fff_ffff {
-                1
-            } else {
-                self.next_voice + 1
-            };
-            let voice = 0x8000_0000 | self.next_voice;
-            if !self.voices.values().any(|existing| *existing == voice) {
-                self.voices.insert(id, voice);
-                return voice;
-            }
-        }
     }
+}
 
-    /// Drop everything this element held: its worker, its failure backoff, its
-    /// queued commands and its voice.
-    fn forget(&mut self, id: SurfaceId) {
-        self.map.remove(&id);
-        self.failures.remove(&id);
-        self.voices.remove(&id);
-        self.commands.retain(|(queued, _)| *queued != id);
+fn authored_surface(attrs: &[(String, String)]) -> AuthoredSurface {
+    AuthoredSurface {
+        src: attr(attrs, "src").unwrap_or("").to_string(),
+        looping: attr(attrs, "loop") == Some("true"),
+        autoplay: attr(attrs, "autoplay") == Some("true"),
+        speed: attr(attrs, "playback-speed")
+            .and_then(|s| s.parse::<f32>().ok())
+            .filter(|speed| speed.is_finite())
+            .unwrap_or(1.0),
+        playing: attr(attrs, "data-playing").map(str::to_owned),
     }
 }
 
@@ -113,92 +136,380 @@ type OptionalAudioState<'a> = Option<&'a acacia_audio::AudioState>;
 #[cfg(not(feature = "audio"))]
 type OptionalAudioState<'a> = ();
 
+/// The mixer handles a session tick needs, for the voice this surface owns.
+///
+/// The surface key doubles as the voice id: it is already unique per live
+/// surface and is what the paint pipeline keys the texture on, so one number
+/// names the picture and the sound together.
+#[cfg(feature = "audio")]
+fn audio_tick<'a>(
+    voice: u32,
+    audio_state: OptionalAudioState<'a>,
+    audio_clock: Option<&'a acacia_audio::AudioClock>,
+) -> crate::session::AudioTick<'a> {
+    Some(crate::session::AudioRoute {
+        state: audio_state,
+        clock: audio_clock,
+        voice,
+    })
+}
+
 // Without `audio` the state handle is a unit placeholder that keeps one call
 // shape across both builds, so the parameter goes unread there.
 #[cfg_attr(not(feature = "audio"), allow(unused_variables))]
-fn remove_playback(
+fn remove_session(
     state: &mut VideoState,
-    id: SurfaceId,
+    id: &VideoSurfaceId,
     server: &AssetServer,
     audio_state: OptionalAudioState<'_>,
+    transient: &mut std::collections::HashSet<VideoSurfaceId>,
 ) {
-    let Some(playback) = state.playbacks.remove(&id) else {
+    let was_transient = transient.remove(id);
+    let Some(session) = state.sessions.remove(id) else {
         return;
     };
     #[cfg(feature = "audio")]
-    let playback = {
-        let mut playback = playback;
-        crate::audio_route::stop_audio(&mut playback, audio_state);
-        playback
+    let session = {
+        let mut session = session;
+        crate::audio_route::stop_audio(&mut session, audio_state);
+        session
     };
-    let asset_id = playback.clip.id();
-    let release_transient = playback.transient_asset
+    let asset_id = session.clip().id();
+    let release_transient = was_transient
         && !state
-            .playbacks
-            .values()
-            .any(|other| other.transient_asset && other.clip.id() == asset_id);
-    drop(playback);
+            .sessions
+            .iter()
+            .any(|(other_id, other)| transient.contains(other_id) && other.clip().id() == asset_id);
+    drop(session);
     if release_transient {
         server.release(asset_id);
     }
 }
 
-/// What this package does with the `<video>` elements it owns.
-pub struct VideoUiExtension;
-
-impl UiMountedExtension for VideoUiExtension {
-    fn key(&self) -> &'static str {
-        crate::authoring::VIDEO_RUNTIME_EXTENSION
-    }
-
-    fn elements(&self) -> &'static [&'static str] {
-        VIDEO_ELEMENTS
-    }
-
-    fn values(&self) -> &'static [&'static str] {
-        crate::authoring::VIDEO_ATTRIBUTES
-    }
-
-    fn update(&self, frame: &mut UiExtensionFrame<'_>) {
-        update::advance_elements(frame);
-    }
-
-    /// The element is gone: its playback, its worker and its audio voice go
-    /// with it. Its dynamic image source is retired by acacia-ui, which is the
-    /// half that knows the element stopped existing.
-    fn on_unmount(&self, frame: &mut UiExtensionFrame<'_>, element: UiExtensionElement) {
-        let id: SurfaceId = (element.canvas, element.node);
-        let Some(mut state) = frame.world.remove_resource::<VideoState>() else {
-            return;
-        };
-        let Some(mut streams) = frame.world.remove_resource::<UiVideoStreams>() else {
-            frame.world.insert_resource(state);
-            return;
-        };
-        {
-            let server = frame.world.get_resource::<AssetServer>();
-            #[cfg(feature = "audio")]
-            let audio = frame.world.get_resource::<acacia_audio::AudioState>();
-            #[cfg(feature = "audio")]
-            let audio_state = audio.as_deref();
-            #[cfg(not(feature = "audio"))]
-            let audio_state = ();
-            if let Some(server) = server.as_deref() {
-                remove_playback(&mut state, id, server, audio_state);
-            } else {
-                state.playbacks.remove(&id);
-            }
-            streams.forget(id);
-        }
-        frame.world.insert_resource(streams);
-        frame.world.insert_resource(state);
-    }
-}
-
-/// The frame time an update advances playback by.
-fn delta_seconds(frame: &UiExtensionFrame<'_>) -> f64 {
-    frame
-        .world
+/// LateUpdate: reconcile `<video>` DOM nodes with their sessions and tick them.
+pub fn ui_video_system(world: &mut World) {
+    let dt = world
         .get_resource::<Time>()
-        .map_or(0.0, |time| f64::from(time.delta_secs()))
+        .map_or(0.0, |t| f64::from(t.delta_secs()));
+
+    let server_ptr: *const AssetServer = match world.get_resource::<AssetServer>() {
+        Some(server) => &*server,
+        None => return,
+    };
+    let state_ptr: *mut VideoState = match world.get_resource_mut::<VideoState>() {
+        Some(state) => state,
+        None => return,
+    };
+    // Audio is optional: route PCM + read the master clock only if both the
+    // audio engine and clock are installed (else fall back to the dt clock).
+    #[cfg(feature = "audio")]
+    let audio_state_ptr: Option<*const acacia_audio::AudioState> = world
+        .get_resource::<acacia_audio::AudioState>()
+        .map(|s| &*s as *const _);
+    #[cfg(feature = "audio")]
+    let audio_clock_ptr: Option<*const acacia_audio::AudioClock> = world
+        .get_resource::<acacia_audio::AudioClock>()
+        .map(|c| &*c as *const _);
+    let mut scratch = world
+        .remove_resource::<VideoUiScratch>()
+        .unwrap_or_default();
+    scratch.seen_surfaces.clear();
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        world.insert_resource(scratch);
+        return;
+    };
+
+    // SAFETY: AssetServer, VideoState, UiDocumentStore, AudioState and
+    // AudioClock are distinct resources occupying separate slots; we never
+    // borrow the same one twice, and only VideoState is mutated through its
+    // pointer.
+    let server = unsafe { &*server_ptr };
+    let state = unsafe { &mut *state_ptr };
+    #[cfg(feature = "audio")]
+    let audio_state = audio_state_ptr.map(|p| unsafe { &*p });
+    #[cfg(feature = "audio")]
+    let audio_clock = audio_clock_ptr.map(|p| unsafe { &*p });
+    #[cfg(not(feature = "audio"))]
+    let audio_state = ();
+
+    for (&entity, canvas) in store.iter_mut() {
+        for i in 0..canvas.dom.nodes.len() {
+            if canvas.dom.nodes[i].tag != VIDEO_TAG {
+                continue;
+            }
+            let id = surface_id(entity, &canvas.dom.nodes[i], i as u32);
+            scratch.seen_surfaces.insert(id.clone());
+            scratch.dom_indices.insert(id.clone(), i as u32);
+            let surface_key = scratch.key_for(&id);
+            let authored = authored_surface(&canvas.dom.nodes[i].attributes);
+
+            if authored.src.is_empty() {
+                remove_session(state, &id, server, audio_state, &mut scratch.transient);
+                scratch.failures.remove(&id);
+                scratch.uploaded_revisions.remove(&surface_key);
+                restore_background(&mut canvas.dom, i, &id, &mut scratch.previous_backgrounds);
+                clear_transport_status(&mut canvas.dom.nodes[i]);
+                set_node_attr(
+                    &mut canvas.dom.nodes[i],
+                    "data-state",
+                    "stopped".to_string(),
+                );
+                continue;
+            }
+
+            // A source that failed is retried on a backoff, and immediately
+            // once the file behind it changes.
+            let failure_attempt = match scratch.failures.get(&id) {
+                Some(failure) if failure.is_same_source(&authored.src) => {
+                    if Instant::now() < failure.retry_at {
+                        continue;
+                    }
+                    failure.attempts.saturating_add(1)
+                }
+                _ => 0,
+            };
+            scratch.failures.remove(&id);
+
+            // (Re)create the session when missing or when `src` changed.
+            let needs_load = state
+                .sessions
+                .get(&id)
+                .is_none_or(|session| session.src() != authored.src);
+            if needs_load {
+                scratch.uploaded_revisions.remove(&surface_key);
+                remove_session(state, &id, server, audio_state, &mut scratch.transient);
+                match load_clip(server, &authored.src) {
+                    Ok((handle, transient_asset)) => {
+                        let mut session = PlaybackSession::new(handle, authored.src.clone());
+                        if transient_asset {
+                            scratch.transient.insert(id.clone());
+                        }
+                        if authored.autoplay {
+                            session.play();
+                        }
+                        state.open(id.clone(), session);
+                        set_background_sentinel(
+                            &mut canvas.dom,
+                            i,
+                            &id,
+                            surface_key,
+                            &mut scratch.previous_backgrounds,
+                        );
+                    }
+                    Err(message) => {
+                        // Recorded on the surface as well as raised as an event:
+                        // no session exists to hold it, and a game that polls
+                        // rather than listens still has to be able to ask why
+                        // the element is blank.
+                        let error = PlaybackError::source(message);
+                        state.fail(&id, error.clone());
+                        state.events.push(VideoEvent {
+                            surface: id.clone(),
+                            kind: VideoEventKind::Error(error),
+                        });
+                        scratch.failures.insert(
+                            id.clone(),
+                            FailedSource::capture(&authored.src, failure_attempt),
+                        );
+                        restore_background(
+                            &mut canvas.dom,
+                            i,
+                            &id,
+                            &mut scratch.previous_backgrounds,
+                        );
+                        clear_transport_status(&mut canvas.dom.nodes[i]);
+                        set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
+                        continue;
+                    }
+                }
+            }
+
+            let sentinel = video_sentinel(surface_key);
+            if state.sessions.contains_key(&id)
+                && attr(&canvas.dom.nodes[i].attributes, "style:background-image")
+                    != Some(sentinel.as_str())
+            {
+                scratch.previous_backgrounds.remove(&id);
+                set_background_sentinel(
+                    &mut canvas.dom,
+                    i,
+                    &id,
+                    surface_key,
+                    &mut scratch.previous_backgrounds,
+                );
+            }
+
+            let Some(session) = state.sessions.get_mut(&id) else {
+                continue;
+            };
+
+            // Authored transport is applied when the author changes it, not on
+            // every frame. Re-applying it every frame would make the markup the
+            // only thing able to drive a session: a `play()` from game code
+            // would be undone before the next frame drew, and the typed
+            // transport API would be a suggestion rather than a contract. A
+            // session that was just created has nothing to compare against and
+            // takes all of it.
+            let asked = AuthoredTransport::of(&authored);
+            let previous = scratch.authored_transport.insert(id.clone(), asked.clone());
+            let previous = if needs_load { None } else { previous };
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.looping != asked.looping)
+            {
+                session.set_looping(asked.looping);
+            }
+            if previous.as_ref().is_none_or(|was| was.speed != asked.speed) {
+                session.set_speed(asked.speed);
+            }
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.playing != asked.playing)
+            {
+                apply_play_state(session, asked.playing.as_deref());
+            }
+
+            // A seek is consumed only once the clip can say how long it is;
+            // until then the attribute stays on the node and is read again.
+            if session.readiness() == Readiness::Ready {
+                if let Some(seek_str) = take_node_attr(&mut canvas.dom.nodes[i], "data-seek") {
+                    if let Ok(secs) = seek_str.parse::<f64>() {
+                        session.seek(secs);
+                    }
+                    canvas.dom.mark_dirty(i as u32, DirtyFlags::PAINT_DIRTY);
+                }
+            }
+
+            #[cfg(feature = "audio")]
+            let update = session.tick(dt, audio_tick(surface_key, audio_state, audio_clock));
+            #[cfg(not(feature = "audio"))]
+            let update = session.tick(dt, ());
+
+            // Read while the session is still here. The failed arm below tears
+            // it down, and this is the last moment it can say why.
+            let failure = session.last_error().cloned();
+
+            let ended = update.events.contains(&VideoEventKind::Ended);
+            for kind in update.events {
+                state.events.push(VideoEvent {
+                    surface: id.clone(),
+                    kind,
+                });
+            }
+            if ended {
+                set_node_attr(
+                    &mut canvas.dom.nodes[i],
+                    "data-playing",
+                    "false".to_string(),
+                );
+            }
+
+            match update.readiness {
+                Readiness::Loading => {
+                    scratch.uploaded_revisions.remove(&surface_key);
+                    clear_transport_status(&mut canvas.dom.nodes[i]);
+                    set_node_attr(
+                        &mut canvas.dom.nodes[i],
+                        "data-state",
+                        "loading".to_string(),
+                    );
+                }
+                Readiness::Ready => {
+                    let position = session.position();
+                    let duration = session.duration();
+                    let state_name = state_str(session.state());
+                    let node = &mut canvas.dom.nodes[i];
+                    set_node_attr(node, "data-position", format!("{position:.6}"));
+                    set_node_attr(node, "data-duration", format!("{duration:.6}"));
+                    set_node_attr(node, "data-state", state_name.to_string());
+                }
+                Readiness::Failed => {
+                    scratch.failures.insert(
+                        id.clone(),
+                        FailedSource::capture(&authored.src, failure_attempt),
+                    );
+                    set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
+                    // The session is about to go; its reason has to stay behind,
+                    // or a game polling the surface finds nothing at all one
+                    // frame after a failure was reported.
+                    if let Some(error) = failure {
+                        state.fail(&id, error);
+                    }
+                    remove_session(state, &id, server, audio_state, &mut scratch.transient);
+                    scratch.uploaded_revisions.remove(&surface_key);
+                    restore_background(&mut canvas.dom, i, &id, &mut scratch.previous_backgrounds);
+                    clear_transport_status(&mut canvas.dom.nodes[i]);
+                }
+            }
+        }
+    }
+
+    // Over the surfaces rather than the sessions: a surface whose source failed
+    // has a record and no session, and it has to be swept too or it outlives the
+    // element it belongs to.
+    let removed: Vec<VideoSurfaceId> = state
+        .surface_ids()
+        .filter(|id| !scratch.seen_surfaces.contains(id))
+        .cloned()
+        .collect();
+    for id in removed {
+        remove_session(state, &id, server, audio_state, &mut scratch.transient);
+        // The element is gone rather than reloaded, so what is remembered about
+        // the surface goes with it. `remove_session` keeps the record, because a
+        // source change comes through there too and has to keep counting.
+        state.forget(&id);
+        // The surface is gone from the document, so its identity no longer
+        // resolves to a node. Last frame's index is the only way back, and it
+        // is safe to be wrong about: `restore_background` only touches an
+        // attribute this crate wrote.
+        let Some(dom_index) = scratch.dom_indices.get(&id).copied() else {
+            continue;
+        };
+        if let Some(canvas) = store.get_mut(id.entity()) {
+            if (dom_index as usize) < canvas.dom.nodes.len() {
+                restore_background(
+                    &mut canvas.dom,
+                    dom_index as usize,
+                    &id,
+                    &mut scratch.previous_backgrounds,
+                );
+            }
+        }
+    }
+    scratch
+        .surface_keys
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch
+        .previous_backgrounds
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch
+        .dom_indices
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch
+        .failures
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch
+        .authored_transport
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch
+        .transient
+        .retain(|id| scratch.seen_surfaces.contains(id));
+    scratch.seen_surfaces.clear();
+    world.insert_resource(scratch);
 }
+
+/// Apply the `data-playing` command. `Started` is emitted only after the first
+/// frame is decoded successfully.
+fn apply_play_state(session: &mut PlaybackSession, playing_attr: Option<&str>) {
+    match playing_attr {
+        Some("true") => session.play(),
+        Some("false") => session.pause(),
+        Some("stopped") => session.stop(),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/ui/mod.rs"]
+mod tests;
