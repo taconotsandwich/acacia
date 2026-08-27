@@ -509,8 +509,7 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
         }
         let text = std::fs::read_to_string(&manifest_path)
             .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-        let manifest_value = text
-            .parse::<toml::Value>()
+        let manifest_value = toml::from_str::<toml::Value>(&text)
             .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
         let dependencies = read_cargo_dependencies(&manifest_path, &manifest_value)?;
         mismatches.extend(crate_ownership_mismatches(

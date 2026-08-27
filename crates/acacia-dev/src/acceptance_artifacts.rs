@@ -136,8 +136,7 @@ fn build_test_worker(root: &Path) -> Result<PathBuf, String> {
 }
 
 fn locked_wasm_bindgen_version(lock: &str) -> Result<String, String> {
-    let document = lock
-        .parse::<toml::Value>()
+    let document = toml::from_str::<toml::Value>(lock)
         .map_err(|error| format!("parse workspace Cargo.lock: {error}"))?;
     let packages = document
         .get("package")

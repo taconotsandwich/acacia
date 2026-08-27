@@ -180,8 +180,7 @@ fn verify_build_dependency_isolation(
     let manifest_path = root.join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest_path)
         .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-    let manifest = text
-        .parse::<toml::Value>()
+    let manifest = toml::from_str::<toml::Value>(&text)
         .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
     let resolver = manifest
         .get("workspace")
@@ -216,8 +215,7 @@ fn read_game_linkable_graph(root: &Path) -> Result<BTreeMap<String, GraphNode>, 
         let manifest_path = crates.join(&crate_id).join("Cargo.toml");
         let text = std::fs::read_to_string(&manifest_path)
             .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-        let manifest = text
-            .parse::<toml::Value>()
+        let manifest = toml::from_str::<toml::Value>(&text)
             .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
         let name = manifest
             .get("package")

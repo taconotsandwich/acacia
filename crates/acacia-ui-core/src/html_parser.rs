@@ -4,7 +4,7 @@ use std::cell::{Ref, RefCell};
 use html5ever::tendril::{StrTendril, TendrilSink};
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{Attribute, QualName};
-use markup5ever::{local_name, namespace_url, ns};
+use markup5ever::{local_name, ns};
 
 use crate::dom::{DomNode, DomTree};
 

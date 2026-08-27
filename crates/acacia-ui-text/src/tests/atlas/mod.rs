@@ -147,12 +147,12 @@ fn shape_glyphs(
 ) -> Vec<(GlyphKey, cosmic_text::CacheKey)> {
     let metrics = cosmic_text::Metrics::new(font_size, line_height);
     let mut buffer = cosmic_text::Buffer::new(font_system.inner_mut(), metrics);
-    buffer.set_size(font_system.inner_mut(), Some(500.0), None);
+    buffer.set_size(Some(500.0), None);
     buffer.set_text(
-        font_system.inner_mut(),
         text,
-        cosmic_text::Attrs::new(),
+        &cosmic_text::Attrs::new(),
         cosmic_text::Shaping::Advanced,
+        None,
     );
     buffer.shape_until_scroll(font_system.inner_mut(), false);
 

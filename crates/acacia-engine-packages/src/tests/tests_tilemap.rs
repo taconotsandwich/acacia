@@ -23,9 +23,8 @@ fn tilemap_managed_server_features_are_data_only() {
     let tilemap_ffi = cargo_feature_entries(ACACIA_TILEMAP_CARGO_TOML, "ffi");
     assert!(!tilemap_ffi.contains(&"render".to_string()));
 
-    let scripting_ffi_manifest = ACACIA_SCRIPTING_FFI_CARGO_TOML
-        .parse::<toml::Value>()
-        .unwrap();
+    let scripting_ffi_manifest =
+        toml::from_str::<toml::Value>(ACACIA_SCRIPTING_FFI_CARGO_TOML).unwrap();
     let scripting_tilemap_dependency = scripting_ffi_manifest
         .get("dependencies")
         .and_then(toml::Value::as_table)

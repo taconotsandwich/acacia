@@ -25,6 +25,25 @@ pub struct LayoutTree {
     root: Option<taffy::NodeId>,
 }
 
+// SAFETY: taffy 0.8 packed the length types into `CompactLength`, a tagged
+// `*const ()`, which makes `taffy::Style` — and so `TaffyTree` — neither `Send`
+// nor `Sync` even though the tree is otherwise plain owned data with no
+// interior mutability. That pointer holds a real address in exactly one
+// variant, `calc()`, where it is an opaque application-supplied handle; every
+// other variant packs an f32 and a tag, or just a tag, into the pointer's bits.
+//
+// The workspace builds taffy without its `calc` feature, which compiles out
+// `CompactLength::calc` — the only constructor that stores an address — so no
+// value of these types can carry a pointer at all. The tagged pointer is then
+// pure integer payload, and the tree is safe to move and share between
+// threads. `UiNodeData` is `Send + Sync` on its own.
+//
+// Re-enabling `calc` invalidates this, and must be paired with a real `Send`
+// story for the handles it would introduce.
+unsafe impl Send for LayoutTree {}
+// SAFETY: see the `Send` impl above.
+unsafe impl Sync for LayoutTree {}
+
 impl LayoutTree {
     pub fn new() -> Self {
         Self {
@@ -108,7 +127,7 @@ impl LayoutTree {
     /// The text crate provides the closure (acacia-ui-layout must not depend on
     /// it); the node context carried per leaf is [`UiNodeData`], so the closure
     /// can map a measured node back to its DOM index.
-    pub fn compute_with_measure<F>(&mut self, width: f32, height: f32, measure_fn: F)
+    pub fn compute_with_measure<F>(&mut self, width: f32, height: f32, mut measure_fn: F)
     where
         F: FnMut(
             taffy::Size<Option<f32>>,
@@ -126,7 +145,21 @@ impl LayoutTree {
                         width: taffy::AvailableSpace::Definite(width),
                         height: taffy::AvailableSpace::Definite(height),
                     },
-                    measure_fn,
+                    // Since 0.14 the hook is handed the whole `LayoutInput` and
+                    // owns producing the `LayoutOutput`. Running the measured
+                    // size back through `compute_leaf_layout` is what taffy did
+                    // internally for leaves up to 0.13, so the leaf still gets
+                    // its style's size/min/max/padding/border applied on top of
+                    // the measurement. The `calc` feature is off, so the
+                    // resolver argument is never consulted.
+                    |input, node, context, style| {
+                        taffy::compute_leaf_layout(
+                            input,
+                            style,
+                            |_, _| 0.0,
+                            |known, available| measure_fn(known, available, node, context, style),
+                        )
+                    },
                 )
                 .expect("compute_layout should not fail");
         }

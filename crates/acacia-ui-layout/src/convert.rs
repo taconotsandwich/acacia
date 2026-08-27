@@ -6,24 +6,24 @@ use taffy::prelude::TaffyGridLine;
 
 fn convert_lpa(value: &LengthPercentageAuto) -> taffy::LengthPercentageAuto {
     match value {
-        LengthPercentageAuto::Px(v) => taffy::LengthPercentageAuto::Length(*v),
-        LengthPercentageAuto::Percent(v) => taffy::LengthPercentageAuto::Percent(*v / 100.0),
-        LengthPercentageAuto::Auto => taffy::LengthPercentageAuto::Auto,
+        LengthPercentageAuto::Px(v) => taffy::LengthPercentageAuto::length(*v),
+        LengthPercentageAuto::Percent(v) => taffy::LengthPercentageAuto::percent(*v / 100.0),
+        LengthPercentageAuto::Auto => taffy::LengthPercentageAuto::auto(),
     }
 }
 
 fn convert_lp(value: &LengthPercentage) -> taffy::LengthPercentage {
     match value {
-        LengthPercentage::Px(v) => taffy::LengthPercentage::Length(*v),
-        LengthPercentage::Percent(v) => taffy::LengthPercentage::Percent(*v / 100.0),
+        LengthPercentage::Px(v) => taffy::LengthPercentage::length(*v),
+        LengthPercentage::Percent(v) => taffy::LengthPercentage::percent(*v / 100.0),
     }
 }
 
 fn convert_dimension(value: &LengthPercentageAuto) -> taffy::Dimension {
     match value {
-        LengthPercentageAuto::Px(v) => taffy::Dimension::Length(*v),
-        LengthPercentageAuto::Percent(v) => taffy::Dimension::Percent(*v / 100.0),
-        LengthPercentageAuto::Auto => taffy::Dimension::Auto,
+        LengthPercentageAuto::Px(v) => taffy::Dimension::length(*v),
+        LengthPercentageAuto::Percent(v) => taffy::Dimension::percent(*v / 100.0),
+        LengthPercentageAuto::Auto => taffy::Dimension::auto(),
     }
 }
 
@@ -75,22 +75,22 @@ fn convert_flex_direction(dir: &FlexDirection) -> taffy::FlexDirection {
 
 fn convert_justify_content(jc: &JustifyContent) -> Option<taffy::JustifyContent> {
     Some(match jc {
-        JustifyContent::FlexStart => taffy::JustifyContent::FlexStart,
-        JustifyContent::FlexEnd => taffy::JustifyContent::FlexEnd,
-        JustifyContent::Center => taffy::JustifyContent::Center,
-        JustifyContent::SpaceBetween => taffy::JustifyContent::SpaceBetween,
-        JustifyContent::SpaceAround => taffy::JustifyContent::SpaceAround,
-        JustifyContent::SpaceEvenly => taffy::JustifyContent::SpaceEvenly,
+        JustifyContent::FlexStart => taffy::JustifyContent::FLEX_START,
+        JustifyContent::FlexEnd => taffy::JustifyContent::FLEX_END,
+        JustifyContent::Center => taffy::JustifyContent::CENTER,
+        JustifyContent::SpaceBetween => taffy::JustifyContent::SPACE_BETWEEN,
+        JustifyContent::SpaceAround => taffy::JustifyContent::SPACE_AROUND,
+        JustifyContent::SpaceEvenly => taffy::JustifyContent::SPACE_EVENLY,
     })
 }
 
 fn convert_align_items(ai: &AlignItems) -> Option<taffy::AlignItems> {
     Some(match ai {
-        AlignItems::FlexStart => taffy::AlignItems::FlexStart,
-        AlignItems::FlexEnd => taffy::AlignItems::FlexEnd,
-        AlignItems::Center => taffy::AlignItems::Center,
-        AlignItems::Stretch => taffy::AlignItems::Stretch,
-        AlignItems::Baseline => taffy::AlignItems::Baseline,
+        AlignItems::FlexStart => taffy::AlignItems::FLEX_START,
+        AlignItems::FlexEnd => taffy::AlignItems::FLEX_END,
+        AlignItems::Center => taffy::AlignItems::CENTER,
+        AlignItems::Stretch => taffy::AlignItems::STRETCH,
+        AlignItems::Baseline => taffy::AlignItems::BASELINE,
     })
 }
 
@@ -111,34 +111,39 @@ fn convert_overflow(overflow: &Overflow) -> taffy::Point<taffy::Overflow> {
     taffy::Point { x: v, y: v }
 }
 
-fn convert_track_size(track: &TrackSize) -> taffy::TrackSizingFunction {
-    let nrtf = match track {
-        TrackSize::Fr(v) => taffy::NonRepeatedTrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::Auto,
-            max: taffy::MaxTrackSizingFunction::Fraction(*v),
+/// A track is always a single non-repeated sizing function here, so the custom
+/// identifier type `S` (which only names `repeat()` line names and grid areas)
+/// is left to be inferred from the [`taffy::Style`] the tracks land in.
+fn convert_track_size<S: taffy::CheapCloneStr>(
+    track: &TrackSize,
+) -> taffy::GridTemplateComponent<S> {
+    let sizing = match track {
+        TrackSize::Fr(v) => taffy::TrackSizingFunction {
+            min: taffy::MinTrackSizingFunction::auto(),
+            max: taffy::MaxTrackSizingFunction::fr(*v),
         },
-        TrackSize::Px(v) => taffy::NonRepeatedTrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::Fixed(taffy::LengthPercentage::Length(*v)),
-            max: taffy::MaxTrackSizingFunction::Fixed(taffy::LengthPercentage::Length(*v)),
+        TrackSize::Px(v) => taffy::TrackSizingFunction {
+            min: taffy::MinTrackSizingFunction::length(*v),
+            max: taffy::MaxTrackSizingFunction::length(*v),
         },
-        TrackSize::Percent(v) => taffy::NonRepeatedTrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::Fixed(taffy::LengthPercentage::Percent(*v / 100.0)),
-            max: taffy::MaxTrackSizingFunction::Fixed(taffy::LengthPercentage::Percent(*v / 100.0)),
+        TrackSize::Percent(v) => taffy::TrackSizingFunction {
+            min: taffy::MinTrackSizingFunction::percent(*v / 100.0),
+            max: taffy::MaxTrackSizingFunction::percent(*v / 100.0),
         },
-        TrackSize::MinContent => taffy::NonRepeatedTrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::MinContent,
-            max: taffy::MaxTrackSizingFunction::MinContent,
+        TrackSize::MinContent => taffy::TrackSizingFunction {
+            min: taffy::MinTrackSizingFunction::min_content(),
+            max: taffy::MaxTrackSizingFunction::min_content(),
         },
-        TrackSize::MaxContent => taffy::NonRepeatedTrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::MinContent,
-            max: taffy::MaxTrackSizingFunction::MaxContent,
+        TrackSize::MaxContent => taffy::TrackSizingFunction {
+            min: taffy::MinTrackSizingFunction::min_content(),
+            max: taffy::MaxTrackSizingFunction::max_content(),
         },
-        TrackSize::Auto => taffy::NonRepeatedTrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::Auto,
-            max: taffy::MaxTrackSizingFunction::Auto,
+        TrackSize::Auto => taffy::TrackSizingFunction {
+            min: taffy::MinTrackSizingFunction::auto(),
+            max: taffy::MaxTrackSizingFunction::auto(),
         },
     };
-    taffy::TrackSizingFunction::Single(nrtf)
+    taffy::GridTemplateComponent::Single(sizing)
 }
 
 fn convert_grid_placement(start: i16, end: i16) -> taffy::Line<taffy::GridPlacement> {
@@ -167,13 +172,15 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
             width: convert_dimension(&style.width),
             height: convert_dimension(&style.height),
         },
+        // 0.14 narrowed min_size/max_size from `Dimension` to
+        // `LengthPercentageAuto`; px/percent/auto map across unchanged.
         min_size: taffy::Size {
-            width: convert_dimension(&style.min_width),
-            height: convert_dimension(&style.min_height),
+            width: convert_lpa(&style.min_width),
+            height: convert_lpa(&style.min_height),
         },
         max_size: taffy::Size {
-            width: convert_dimension(&style.max_width),
-            height: convert_dimension(&style.max_height),
+            width: convert_lpa(&style.max_width),
+            height: convert_lpa(&style.max_height),
         },
 
         margin: convert_sides_lpa(&style.margin),
