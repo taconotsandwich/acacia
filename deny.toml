@@ -18,7 +18,6 @@ ignore = [
     { id = "RUSTSEC-2026-0195", reason = "quick-xml is locked transitively pending an upstream upgrade" },
     { id = "RUSTSEC-2026-0204", reason = "crossbeam-epoch is locked transitively pending an upstream upgrade" },
     { id = "RUSTSEC-2026-0206", reason = "rustybuzz is locked transitively pending upstream migration" },
-    { crate = "spin@0.9.8", reason = "locked transitive pending upstream replacement of the yanked release" },
 ]
 
 [licenses]
