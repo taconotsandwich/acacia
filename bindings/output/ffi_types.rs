@@ -792,6 +792,7 @@ impl FfiVideoErrorCategory {
     pub const UNSUPPORTED: Self = Self(2);
     pub const DECODE: Self = Self(3);
     pub const EMPTY: Self = Self(4);
+    pub const PRESENTATION: Self = Self(5);
 }
 
 #[repr(C)]

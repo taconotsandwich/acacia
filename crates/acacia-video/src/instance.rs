@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 
 use crate::audio_settings::VideoAudioSettings;
-use crate::error::PlaybackError;
+use crate::error::{PlaybackError, VideoErrorCategory};
 use crate::presentation::VideoPresentation;
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
@@ -329,6 +329,52 @@ impl VideoState {
         self.surfaces.entry(id.clone()).or_default().last_error = Some(error);
     }
 
+    /// Report what became of one decoded frame on its way to the GPU.
+    ///
+    /// `Err` records why the surface is blank and raises one
+    /// [`crate::events::VideoEventKind::Error`]; `Ok` clears a failure the
+    /// surface has recovered from and raises
+    /// [`crate::events::VideoEventKind::Ready`], which is already the
+    /// vocabulary for a frame being presentable where none was. Clearing it
+    /// silently would leave a game that reacted to the failure with nothing to
+    /// react to when it ended, short of polling.
+    ///
+    /// Both edges, rather than one report per frame. The upload is attempted
+    /// once per frame and a device that refuses one frame refuses the next, so
+    /// reporting each attempt would say one thing sixty times a second --
+    /// [`crate::events::VideoEventKind::Error`] deliberately does not collapse,
+    /// and the queue evicts non-errors first, so it would empty the queue of
+    /// exactly the events it exists to keep. The surface's own record is what
+    /// remembers, so there is no second copy of the fact to drift from it.
+    ///
+    /// Nothing is torn down either way. The session decoded the frame; it was
+    /// the frame that had nowhere to go. Only a presentation failure is cleared
+    /// by a success, because a source that would not load and a bitstream a
+    /// decoder rejected are not answered by a later frame going up.
+    pub fn record_presentation(&mut self, id: &VideoSurfaceId, outcome: Result<(), String>) {
+        let failing = self
+            .surfaces
+            .get(id)
+            .and_then(|record| record.last_error.as_ref())
+            .map(PlaybackError::category)
+            == Some(VideoErrorCategory::Presentation);
+        match outcome {
+            // A surface that is failing has a record already, so this reaches
+            // for one rather than making one: a frame going up is not news
+            // about a surface nothing was ever wrong with.
+            Ok(()) if failing => {
+                self.surfaces.entry(id.clone()).or_default().last_error = None;
+                self.raise(id, crate::events::VideoEventKind::Ready);
+            }
+            Err(message) if !failing => {
+                let error = PlaybackError::presentation(message);
+                self.surfaces.entry(id.clone()).or_default().last_error = Some(error.clone());
+                self.raise(id, crate::events::VideoEventKind::Error(error));
+            }
+            Ok(()) | Err(_) => {}
+        }
+    }
+
     /// Drop everything held for a surface that no longer exists.
     ///
     /// A source change removes the session and keeps the record; this is the
@@ -372,6 +418,15 @@ impl VideoState {
                 record.audio,
                 record.presentation,
                 session,
+                // The surface's copy first. A live session's own failure is at
+                // most a frame old -- the presenter tears down a failed session
+                // where it finds it, copying the reason here on the way -- so
+                // the only failure a *playing* surface can carry is one the
+                // session never had: a frame the GPU refused.
+                record
+                    .last_error
+                    .clone()
+                    .or_else(|| session.last_error().cloned()),
             ),
             None => VideoSnapshot::without_session(
                 id,

@@ -7,6 +7,7 @@ fn category_codes_are_distinct_and_never_zero() {
         VideoErrorCategory::Unsupported,
         VideoErrorCategory::Decode,
         VideoErrorCategory::Empty,
+        VideoErrorCategory::Presentation,
     ];
     let mut codes: Vec<u8> = categories.iter().map(|c| c.code()).collect();
     codes.sort_unstable();
@@ -16,11 +17,24 @@ fn category_codes_are_distinct_and_never_zero() {
 }
 
 #[test]
-fn only_a_missing_source_is_worth_retrying() {
+fn only_a_missing_source_and_a_refused_frame_are_worth_retrying() {
     assert!(VideoErrorCategory::Source.is_retryable());
+    // The asker differs from the source case -- the next frame's upload is what
+    // tries again -- but the answer to "could this come back?" is the same yes.
+    assert!(VideoErrorCategory::Presentation.is_retryable());
     assert!(!VideoErrorCategory::Unsupported.is_retryable());
     assert!(!VideoErrorCategory::Decode.is_retryable());
     assert!(!VideoErrorCategory::Empty.is_retryable());
+}
+
+/// The frame decoded. Naming a backend would point at the half that worked.
+#[test]
+fn a_presentation_failure_names_no_backend() {
+    let error = PlaybackError::presentation("the GPU refused a video frame: out of memory");
+    assert_eq!(error.category(), VideoErrorCategory::Presentation);
+    assert_eq!(error.backend(), None);
+    assert!(error.is_retryable());
+    assert!(error.message().contains("out of memory"));
 }
 
 #[test]

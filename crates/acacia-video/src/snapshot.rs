@@ -53,7 +53,15 @@ pub struct VideoSnapshot {
     /// said. `None` until a decoder has been opened, which is also the answer
     /// while the source is still loading and after it has failed.
     pub selection: Option<Selection>,
-    /// Why the surface stopped, if it did. Outlives the event that reported it.
+    /// Why the surface has no picture, if it has none. Outlives the event that
+    /// reported it.
+    ///
+    /// It can be set while [`Self::readiness`] is [`Readiness::Ready`] and the
+    /// transport is playing, and that pair is not a contradiction: a
+    /// [`crate::VideoErrorCategory::Presentation`] failure is a decoded frame
+    /// the GPU refused, so the clip is healthy and the box is blank. Readiness
+    /// is not moved to `Failed` for one, because that would say the source
+    /// failed, and it did not.
     pub last_error: Option<PlaybackError>,
 }
 
@@ -64,6 +72,7 @@ impl VideoSnapshot {
         audio: VideoAudioSettings,
         presentation: VideoPresentation,
         session: &PlaybackSession,
+        last_error: Option<PlaybackError>,
     ) -> Self {
         let clip = session.clip().get();
         Self {
@@ -82,7 +91,7 @@ impl VideoSnapshot {
             width: clip.as_ref().map_or(0, |clip| clip.width),
             height: clip.as_ref().map_or(0, |clip| clip.height),
             selection: session.selection().cloned(),
-            last_error: session.last_error().cloned(),
+            last_error,
         }
     }
 

@@ -26,6 +26,10 @@ pub(crate) struct VideoUiScratch {
     /// does not, and re-uploading three planes to say so would be the expensive
     /// way to move a letterbox.
     sample_transforms: HashMap<u32, [f32; 4]>,
+    /// What each surface's upload did this frame, applied to [`VideoState`]
+    /// once the borrows the upload loop holds have ended. Held here rather than
+    /// allocated per frame, for the reason `live_surface_keys` is.
+    presentation: Vec<(VideoSurfaceId, Result<(), String>)>,
     pub(super) surface_keys: HashMap<VideoSurfaceId, u32>,
     /// What each surface wrote over the background the element already had, so
     /// it can be handed back when the surface stops driving it.
@@ -261,13 +265,18 @@ pub fn video_ui_bind_system(world: &mut World) {
         .remove_resource::<VideoUiScratch>()
         .unwrap_or_default();
     scratch.live_surface_keys.clear();
+    scratch.presentation.clear();
     let Some(buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
         world.insert_resource(scratch);
         return;
     };
 
     // SAFETY: VideoState, GpuDevice, UiPipelineRes, UiDocumentStore and
-    // UiGpuBuffers are distinct resources; only UiGpuBuffers is mutated.
+    // UiGpuBuffers are distinct resources, and only UiGpuBuffers is mutated
+    // while these shared references are live. VideoState is mutated below,
+    // through a borrow taken from the world after `state` has been read for the
+    // last time -- which is why the upload loop records what it did rather than
+    // reporting it where it happens.
     let state = unsafe { &*state_ptr };
     let gpu = unsafe { &*gpu_ptr };
     let pipeline_res = unsafe { &*pipeline_ptr };
@@ -308,8 +317,12 @@ pub fn video_ui_bind_system(world: &mut World) {
                 match buffers.write_surface_transform(gpu, key, sample_transform) {
                     Ok(()) => {
                         scratch.sample_transforms.insert(key, sample_transform);
+                        scratch.presentation.push((id.clone(), Ok(())));
                     }
-                    Err(error) => tracing::warn!(%error, "failed to fit video UI surface"),
+                    Err(error) => scratch.presentation.push((
+                        id.clone(),
+                        Err(format!("the GPU refused a video surface's fit: {error}")),
+                    )),
                 }
             }
             continue;
@@ -318,7 +331,7 @@ pub fn video_ui_bind_system(world: &mut World) {
         // presenting a frame costs three texture writes and no CPU pass over
         // the picture.
         let FramePayload::Yuv420Planar(planes) = &frame.payload;
-        if let Err(error) = buffers.upload_surface_planes(
+        match buffers.upload_surface_planes(
             gpu,
             pipeline_res,
             UiSurfacePlanarUpload {
@@ -334,10 +347,15 @@ pub fn video_ui_bind_system(world: &mut World) {
                 sample_transform,
             },
         ) {
-            tracing::warn!(%error, "failed to upload video UI surface");
-        } else {
-            scratch.uploaded_revisions.insert(key, revision);
-            scratch.sample_transforms.insert(key, sample_transform);
+            Ok(()) => {
+                scratch.uploaded_revisions.insert(key, revision);
+                scratch.sample_transforms.insert(key, sample_transform);
+                scratch.presentation.push((id.clone(), Ok(())));
+            }
+            Err(error) => scratch.presentation.push((
+                id.clone(),
+                Err(format!("the GPU refused a video frame: {error}")),
+            )),
         }
     }
     buffers.clear_unused_surfaces(&scratch.live_surface_keys);
@@ -348,5 +366,14 @@ pub fn video_ui_bind_system(world: &mut World) {
         .sample_transforms
         .retain(|key, _| scratch.live_surface_keys.contains(key));
     scratch.live_surface_keys.clear();
+    // A failure here is not the session's, so nothing is torn down: the surface
+    // records why it is blank and says so once. Reporting it at all is what
+    // stops a device refusing every frame from reading, to a game, exactly like
+    // a clip that plays perfectly.
+    if let Some(state) = world.get_resource_mut::<VideoState>() {
+        for (id, outcome) in scratch.presentation.drain(..) {
+            state.record_presentation(&id, outcome);
+        }
+    }
     world.insert_resource(scratch);
 }

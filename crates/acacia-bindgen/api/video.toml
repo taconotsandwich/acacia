@@ -11,7 +11,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["None", "Source", "Unsupported", "Decode", "Empty"]
+variants = ["None", "Source", "Unsupported", "Decode", "Empty", "Presentation"]
 
 # Mirrors `acacia_video::BackendId`, with zero for a failure that happened
 # before any backend was chosen. Order matches `BackendId::code`.

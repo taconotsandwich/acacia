@@ -50,6 +50,13 @@ const VIDEO_TAG: &str = "video";
 /// alternative -- each arm reaching for the background it happens to want -- is
 /// how an element ends up showing a poster over a playing clip because one path
 /// forgot to take it back.
+///
+/// [`Showing`] is decided from the session's readiness alone, so a surface
+/// whose frames the GPU is refusing keeps asking for the picture rather than
+/// falling back to the error still. That is required rather than an oversight:
+/// only a surface in `Picture` is uploaded to, so switching it to `Failed`
+/// would stop the retry that is the only way out of a transient refusal, and
+/// the surface would stay blank for good.
 fn show(
     dom: &mut acacia_ui::DomTree,
     index: usize,

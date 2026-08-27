@@ -209,6 +209,92 @@ fn a_source_that_never_loaded_still_answers() {
     assert!(state.sessions.is_empty());
 }
 
+/// The upload runs once per frame, so a device that refuses one frame refuses
+/// sixty a second. `Error` deliberately does not collapse, and the queue evicts
+/// non-errors first, so reporting each attempt would empty the queue of exactly
+/// the events it exists to keep.
+#[test]
+fn a_refused_frame_is_reported_once_however_often_it_is_refused() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    state.open(id.clone(), session());
+
+    for _ in 0..3 {
+        state.record_presentation(&id, Err("the GPU refused a video frame".into()));
+    }
+
+    let errors = state
+        .events
+        .iter()
+        .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
+        .count();
+    assert_eq!(errors, 1, "one failure, one event");
+}
+
+/// The session is alive and healthy -- it decoded the frame -- so the failure
+/// has to be readable from a surface that still has one. The session's own
+/// `last_error` cannot carry it: nothing failed there.
+#[test]
+fn a_refused_frame_is_readable_while_the_clip_is_still_playing() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    state.open(id.clone(), session());
+
+    state.record_presentation(&id, Err("the GPU refused a video frame".into()));
+
+    assert!(state.sessions.contains_key(&id), "nothing was torn down");
+    let snapshot = state.snapshot(id.token()).expect("the surface is known");
+    let error = snapshot.last_error.expect("the failure is readable");
+    assert_eq!(error.category(), VideoErrorCategory::Presentation);
+    assert!(error.is_retryable(), "the next frame's upload tries again");
+    assert_eq!(error.backend(), None);
+}
+
+/// Clearing it silently would leave a game that reacted to the failure with
+/// nothing to react to when it ended.
+#[test]
+fn a_frame_reaching_the_gpu_ends_the_failure_and_says_so() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    state.open(id.clone(), session());
+
+    state.record_presentation(&id, Err("the GPU refused a video frame".into()));
+    state.record_presentation(&id, Ok(()));
+
+    let snapshot = state.snapshot(id.token()).expect("the surface is known");
+    assert_eq!(snapshot.last_error, None);
+    assert_eq!(
+        state.events.iter().last().map(|event| &event.kind),
+        Some(&VideoEventKind::Ready),
+    );
+
+    let before = state.events.len();
+    state.record_presentation(&id, Ok(()));
+    assert_eq!(
+        state.events.len(),
+        before,
+        "a surface that was never failing has recovered from nothing"
+    );
+}
+
+/// A frame going up says nothing about a source that would not load or a
+/// bitstream a decoder rejected, so it must not answer for either.
+#[test]
+fn a_frame_reaching_the_gpu_leaves_every_other_failure_alone() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+
+    state.fail(&id, PlaybackError::source("no such file"));
+    state.record_presentation(&id, Ok(()));
+
+    let snapshot = state.snapshot(id.token()).expect("the surface is known");
+    assert_eq!(
+        snapshot.last_error,
+        Some(PlaybackError::source("no such file"))
+    );
+    assert_eq!(snapshot.readiness, crate::session::Readiness::Failed);
+}
+
 /// A new source has not failed, whatever the last one did.
 #[test]
 fn opening_a_new_source_clears_the_last_failure() {

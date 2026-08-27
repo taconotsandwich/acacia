@@ -16,8 +16,8 @@ use crate::decode::VideoError;
 ///
 /// The discriminants are part of the v1 contract: [`VideoErrorCategory::code`]
 /// is what crosses the ABI, and a value never changes meaning. `#[non_exhaustive]`
-/// because later categories are additions -- a seek that cannot be satisfied and
-/// a GPU that refuses a frame are both coming, and neither has a producer yet.
+/// because later categories are additions -- a seek that cannot be satisfied is
+/// still coming, and has no producer yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum VideoErrorCategory {
@@ -31,6 +31,9 @@ pub enum VideoErrorCategory {
     Decode,
     /// The source opened and carried no frames.
     Empty,
+    /// A frame decoded and could not be put on the GPU, so the surface shows
+    /// nothing while the playback behind it is healthy.
+    Presentation,
 }
 
 impl VideoErrorCategory {
@@ -44,6 +47,7 @@ impl VideoErrorCategory {
             Self::Unsupported => 2,
             Self::Decode => 3,
             Self::Empty => 4,
+            Self::Presentation => 5,
         }
     }
 
@@ -54,19 +58,26 @@ impl VideoErrorCategory {
             Self::Unsupported => "unsupported",
             Self::Decode => "decode",
             Self::Empty => "empty",
+            Self::Presentation => "presentation",
         }
     }
 
     /// Whether asking again could plausibly succeed without anything else
     /// changing.
     ///
-    /// Only a missing source qualifies: a file being written, an asset still
-    /// importing, a catalog that has not finished loading. A container nothing
-    /// decodes, a bitstream a decoder rejected, and a clip with no frames all
-    /// fail again identically, and retrying them is a busy loop that reports
-    /// nothing new.
+    /// Two qualify, for different reasons and with different askers. A missing
+    /// source is a file still being written, an asset still importing, or a
+    /// catalog that has not finished loading, and the caller is what asks
+    /// again. A presentation failure is a device that refused memory or a
+    /// submission, and the next frame's upload asks again on its own -- so the
+    /// flag says the picture may come back, rather than inviting a game to
+    /// reload a clip that decoded perfectly well.
+    ///
+    /// A container nothing decodes, a bitstream a decoder rejected, and a clip
+    /// with no frames all fail again identically, and retrying them is a busy
+    /// loop that reports nothing new.
     pub fn is_retryable(self) -> bool {
-        matches!(self, Self::Source)
+        matches!(self, Self::Source | Self::Presentation)
     }
 }
 
@@ -91,6 +102,19 @@ impl PlaybackError {
     pub fn source(message: impl Into<String>) -> Self {
         Self {
             category: VideoErrorCategory::Source,
+            message: message.into(),
+            backend: None,
+        }
+    }
+
+    /// A frame decoded and could not be presented.
+    ///
+    /// No backend, and not for want of knowing which one: the decoder that
+    /// produced the frame did its job, so naming it would point a reader at the
+    /// half that worked.
+    pub fn presentation(message: impl Into<String>) -> Self {
+        Self {
+            category: VideoErrorCategory::Presentation,
             message: message.into(),
             backend: None,
         }
