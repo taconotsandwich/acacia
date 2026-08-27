@@ -331,16 +331,28 @@ impl FfmpegDecoder {
             _source: source,
         };
 
-        // Probing must prove that the selected video stream can produce a real
-        // frame. Put it back so callers still observe the complete stream.
-        let first = decoder.next_frame()?.ok_or(VideoError::Empty)?;
-        decoder.staging.push_front(first);
-
+        // Audio first, and the ordering is load-bearing rather than stylistic.
+        // Opening a second demuxer over the lifetime of a video decode corrupts
+        // that decode: measured on FFmpeg 7.1.5 with libdav1d, an AV1 decoder
+        // two packets into an MP4 rejects the next inter frame with "Invalid
+        // data found when processing input" once any other input context has
+        // been opened and closed, whatever file that context named. The packets
+        // themselves stay intact -- sizes and keyframe flags read back correct
+        // -- so what the second `avformat_find_stream_info` and its teardown
+        // disturb is the live decoder's reference state, not the container.
+        // Opening a second *decoder* is harmless; only a second demuxer is not.
+        // Decoding the whole audio track before the video decoder sees its
+        // first packet leaves that decode uninterrupted from start to finish.
         if decode_audio {
             let ictx_audio = ff::format::input(decoder._source.file_path())
                 .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
             decoder.audio = decode_all_audio(ictx_audio, video_start_seconds, duration)?;
         }
+
+        // Probing must prove that the selected video stream can produce a real
+        // frame. Put it back so callers still observe the complete stream.
+        let first = decoder.next_frame()?.ok_or(VideoError::Empty)?;
+        decoder.staging.push_front(first);
 
         Ok(decoder)
     }
