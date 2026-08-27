@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::VideoClipLoader;
+use crate::clip::{VideoClip, VideoClipLoader};
 use crate::format::VideoCodec;
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};

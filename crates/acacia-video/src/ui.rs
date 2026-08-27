@@ -18,58 +18,27 @@
 //!   submits each changed decoded frame to the element's dynamic image source.
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::Instant;
 
-use crate::clip::VideoClip;
 use crate::decode::VideoFrame;
 use crate::instance::{SurfaceId, VideoState};
 use crate::stream::StreamState;
 use acacia_app::Time;
-use acacia_core::AssetId;
 use acacia_ecs::Resource;
-use acacia_loader::{AssetError, AssetServer, Handle, HandleState};
+use acacia_loader::AssetServer;
 use acacia_ui::{UiExtensionElement, UiExtensionFrame, UiMountedExtension};
-use uuid::Uuid;
+use resolve::{load_clip, FailedSource};
 
 pub use bind::video_ui_bind_pump;
 pub use transport::VideoCommand;
 
 mod bind;
+mod resolve;
 mod transport;
 mod update;
 
 /// The element tag this package owns.
 const VIDEO_ELEMENTS: &[&str] = &["video"];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SourceFingerprint {
-    len: u64,
-    modified: Option<SystemTime>,
-}
-
-#[derive(Clone, Debug)]
-struct FailedSource {
-    src: String,
-    fingerprint: Option<SourceFingerprint>,
-    attempts: u8,
-    retry_at: Instant,
-}
-
-impl FailedSource {
-    fn capture(src: &str, attempts: u8) -> Self {
-        let multiplier = 1u32 << u32::from(attempts.min(5));
-        Self {
-            src: src.to_string(),
-            fingerprint: source_fingerprint(src),
-            attempts,
-            retry_at: Instant::now() + Duration::from_millis(250).saturating_mul(multiplier),
-        }
-    }
-
-    fn is_same_source(&self, src: &str) -> bool {
-        self.src == src && self.fingerprint == source_fingerprint(src)
-    }
-}
 
 /// Per-element FFmpeg workers, polled in `LateUpdate` and uploaded in
 /// `PreRender` without blocking either phase on decode work.
@@ -137,46 +106,6 @@ impl UiVideoStreams {
         self.voices.remove(&id);
         self.commands.retain(|(queued, _)| *queued != id);
     }
-}
-
-fn source_fingerprint(src: &str) -> Option<SourceFingerprint> {
-    let metadata = std::fs::metadata(src).ok()?;
-    Some(SourceFingerprint {
-        len: metadata.len(),
-        modified: metadata.modified().ok(),
-    })
-}
-
-/// Resolve a catalog key first, with direct filesystem paths reserved for
-/// external/development sources that are not present in the catalog.
-fn load_clip(server: &AssetServer, src: &str) -> Result<(Handle<VideoClip>, bool), String> {
-    match server.load_key::<VideoClip>(src) {
-        Ok(handle) => {
-            let handle = if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-                server.retry::<VideoClip>(handle.id())
-            } else {
-                handle
-            };
-            return Ok((handle, false));
-        }
-        Err(AssetError::NotFound(_)) => {}
-        Err(error) => return Err(format!("load video asset '{src}': {error}")),
-    }
-
-    let bytes = std::fs::read(src).map_err(|e| format!("read '{src}': {e}"))?;
-    let namespace = Uuid::new_v5(&Uuid::NAMESPACE_URL, b"acacia://runtime/video");
-    let id = AssetId::from_uuid(Uuid::new_v5(&namespace, &bytes));
-    let handle = server.load_from_bytes::<VideoClip>(id, &bytes);
-    if handle.state() == HandleState::Failed {
-        let detail = handle
-            .error()
-            .map(|error| error.to_string())
-            .unwrap_or_else(|| "unknown loader error".to_string());
-        drop(handle);
-        server.release(id);
-        return Err(format!("decode '{src}' failed: {detail}"));
-    }
-    Ok((handle, true))
 }
 
 #[cfg(feature = "audio")]
