@@ -16,8 +16,8 @@ use acacia_render::frame_target::FrameTargetDescriptor;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 use super::{
-    app_stack, project_config, render_preview, ui_bridge, viewport, world_node, OwnedApp,
-    SCRIPTS_DIR,
+    app_stack, imported_assets, project_config, render_preview, ui_bridge, viewport, world_node,
+    OwnedApp, SCRIPTS_DIR,
 };
 
 #[cfg(feature = "editor-package-acacia-rendering")]
@@ -108,8 +108,22 @@ pub(super) fn render_frame(
                     ))
                 },
             )?;
+            // Fill the world's imported mesh, material, and animation handles from
+            // the project's import store. An editor-time project has no built
+            // runtime catalog, so the asset server resolves none of them and no
+            // number of extra frames would: nothing ever issues the load. This
+            // is the same hydration the interactive viewport performs, so a
+            // screenshot shows what Game View shows.
+            imported_assets::hydrate_render_assets_from_project(&mut app.world, project_root)
+                .map_err(|error| {
+                    PlayError::backend(format!(
+                        "failed to hydrate imported render assets from the import manifest: {error}"
+                    ))
+                })?;
             viewport::apply_to_world(&mut app.world, width, height, true);
 
+            // After hydration, so placeholders stand in only for geometry the
+            // import store could not serve.
             #[cfg(feature = "editor-package-acacia-rendering3d")]
             render_preview::inject_placeholder_geometry(&mut app.world);
 

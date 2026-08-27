@@ -10,6 +10,8 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, Mesh};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+use acacia_render3d::SkinnedMeshRenderer3D;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
@@ -38,6 +40,9 @@ pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
 /// Give every unresolved mesh renderer a placeholder cube and default material
 /// so offscreen editor screenshots show world structure instead of an empty
 /// frame. Renderers whose mesh and material already resolve are left untouched.
+///
+/// Run this after imported assets are hydrated, so a placeholder only ever
+/// stands in for geometry the project's import store could not serve.
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(super) fn inject_placeholder_geometry(world: &mut World) {
     let placeholder = Handle::<Mesh>::new(AssetId::new());
@@ -62,6 +67,13 @@ pub(super) fn inject_placeholder_geometry(world: &mut World) {
                     lod_meshes: Vec::new(),
                 },
             );
+            // Draw-list collection routes any entity carrying
+            // `SkinnedMeshRenderer3D` down the skinned path only, and that path
+            // drops the entity unless the skin's influences match the mesh
+            // vertex for vertex. The placeholder cube never will, so a skinned
+            // renderer with an unresolved mesh would vanish instead of standing
+            // in. Drop the marker and let it draw as ordinary geometry.
+            world.remove_component::<SkinnedMeshRenderer3D>(entity);
         }
 
         let has_material = world

@@ -95,6 +95,7 @@ editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "acacia-runtime/acacia-animation3d",
+    "acacia-world-hydrate?/animation3d",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
@@ -172,6 +173,7 @@ editor-package-acacia-rendering3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
+    "dep:acacia-world-hydrate",
     "acacia-animation3d?/runtime-render",
     "acacia-runtime/acacia-rendering3d",
 ]
@@ -258,6 +260,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 # Video-enabled render apps install UI playback and audio routing.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
+acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
 serde.workspace = true
@@ -277,4 +280,5 @@ acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 [dev-dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-fbx = { path = "../acacia-fbx", features = ["mesh", "animation"] }
 tempfile = { workspace = true }

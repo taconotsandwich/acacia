@@ -13,6 +13,10 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
+// Rendering worlds whose geometry only the project's import store can serve.
+#[path = "render_frame/imported_fbx.rs"]
+mod imported_fbx;
+
 const CAMERA_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RenderTest"
