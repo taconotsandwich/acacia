@@ -1,12 +1,16 @@
-//! Audio routing and sample-clock synchronization for UI video playback.
+//! Audio routing and sample-clock synchronization for a playback session.
+//!
+//! The session owns the voice; this module is the part that talks to the
+//! mixer, and the part that turns the mixer's sample cursor into the master
+//! position the video clock follows.
 
 use acacia_audio::{AudioClock, AudioState};
 
 use crate::clip::VideoClip;
-use crate::instance::{PlaybackState, VideoPlayback};
+use crate::session::{PlaybackSession, PlaybackState};
 
 pub(crate) fn route_audio_and_master(
-    playback: &mut VideoPlayback,
+    session: &mut PlaybackSession,
     clip: &VideoClip,
     voice_id: u32,
     audio_state: Option<&AudioState>,
@@ -20,20 +24,20 @@ pub(crate) fn route_audio_and_master(
     let clock = &audio_clock.0;
     let now = clock.current_samples();
     let output_rate = clock.sample_rate().max(1);
-    let speed = finite_nonnegative(playback.speed);
+    let speed = finite_nonnegative(session.speed());
 
-    if playback.audio_voice.is_some()
-        && ((playback.audio_speed - speed).abs() > f32::EPSILON
-            || playback.audio_looping != playback.looping)
+    if session.audio.voice.is_some()
+        && ((session.audio.speed - speed).abs() > f32::EPSILON
+            || session.audio.looping != session.looping())
     {
-        stop_audio(playback, Some(audio_state));
+        stop_audio(session, Some(audio_state));
     }
 
-    match playback.state {
+    match session.state() {
         PlaybackState::Playing if speed > 0.0 => {
-            if playback.audio_voice.is_none() {
-                let start_seconds = if playback.clock.is_finite() {
-                    playback.clock.max(0.0)
+            if session.audio.voice.is_none() {
+                let start_seconds = if session.position().is_finite() {
+                    session.position().max(0.0)
                 } else {
                     0.0
                 };
@@ -58,19 +62,19 @@ pub(crate) fn route_audio_and_master(
                     volume: 1.0,
                     pitch: speed,
                     pan: 0.0,
-                    looping: playback.looping,
+                    looping: session.looping(),
                     spatial: None,
                 };
                 if audio_state.command_tx.send(command).is_ok() {
-                    playback.audio_voice = Some(voice_id);
-                    playback.audio_start_samples = Some(now);
-                    playback.audio_start_position = playback.clock;
-                    playback.audio_speed = speed;
-                    playback.audio_looping = playback.looping;
-                    playback.audio_paused = false;
-                    playback.audio_pause_started = None;
+                    session.audio.voice = Some(voice_id);
+                    session.audio.start_samples = Some(now);
+                    session.audio.start_position = session.position();
+                    session.audio.speed = speed;
+                    session.audio.looping = session.looping();
+                    session.audio.paused = false;
+                    session.audio.pause_started = None;
                 }
-            } else if let Some(voice) = playback.audio_voice.filter(|_| playback.audio_paused) {
+            } else if let Some(voice) = session.audio.voice.filter(|_| session.audio.paused) {
                 if audio_state
                     .command_tx
                     .send(AudioCommand::ResumeVoice {
@@ -79,18 +83,18 @@ pub(crate) fn route_audio_and_master(
                     .is_ok()
                 {
                     if let (Some(start), Some(paused_at)) = (
-                        playback.audio_start_samples.as_mut(),
-                        playback.audio_pause_started.take(),
+                        session.audio.start_samples.as_mut(),
+                        session.audio.pause_started.take(),
                     ) {
                         *start = start.saturating_add(now.saturating_sub(paused_at));
                     }
-                    playback.audio_paused = false;
+                    session.audio.paused = false;
                 }
             }
         }
         PlaybackState::Playing | PlaybackState::Paused => {
-            if let Some(voice) = playback.audio_voice {
-                if !playback.audio_paused
+            if let Some(voice) = session.audio.voice {
+                if !session.audio.paused
                     && audio_state
                         .command_tx
                         .send(AudioCommand::PauseVoice {
@@ -98,36 +102,36 @@ pub(crate) fn route_audio_and_master(
                         })
                         .is_ok()
                 {
-                    playback.audio_paused = true;
-                    playback.audio_pause_started = Some(now);
+                    session.audio.paused = true;
+                    session.audio.pause_started = Some(now);
                 }
             }
         }
-        PlaybackState::Stopped => stop_audio(playback, Some(audio_state)),
+        PlaybackState::Stopped => stop_audio(session, Some(audio_state)),
     }
 
-    if playback.state != PlaybackState::Playing || playback.audio_paused {
-        return playback.audio_voice.map(|_| playback.clock);
+    if session.state() != PlaybackState::Playing || session.audio.paused {
+        return session.audio.voice.map(|_| session.position());
     }
 
-    playback.audio_start_samples.map(|start| {
-        playback.audio_start_position
+    session.audio.start_samples.map(|start| {
+        session.audio.start_position
             + now.saturating_sub(start) as f64 / f64::from(output_rate)
-                * f64::from(playback.audio_speed)
+                * f64::from(session.audio.speed)
     })
 }
 
 pub(crate) fn reset_audio_after_seek(
-    playback: &mut VideoPlayback,
+    session: &mut PlaybackSession,
     audio_state: Option<&AudioState>,
 ) {
-    stop_audio(playback, audio_state);
+    stop_audio(session, audio_state);
 }
 
-pub(crate) fn stop_audio(playback: &mut VideoPlayback, audio_state: Option<&AudioState>) {
+pub(crate) fn stop_audio(session: &mut PlaybackSession, audio_state: Option<&AudioState>) {
     use acacia_audio::{AudioCommand, VoiceId};
 
-    if let Some(voice) = playback.audio_voice.take() {
+    if let Some(voice) = session.audio.voice.take() {
         if let Some(audio_state) = audio_state {
             let _ = audio_state.command_tx.send(AudioCommand::StopVoice {
                 voice_id: VoiceId(voice),
@@ -135,13 +139,13 @@ pub(crate) fn stop_audio(playback: &mut VideoPlayback, audio_state: Option<&Audi
             });
         }
     }
-    playback.audio_start_samples = None;
-    playback.audio_start_position = playback.clock;
-    playback.audio_speed = finite_nonnegative(playback.speed);
-    playback.audio_looping = playback.looping;
-    playback.audio_paused = false;
-    playback.audio_pause_started = None;
-    playback.audio_loop_index = 0;
+    session.audio.start_samples = None;
+    session.audio.start_position = session.position();
+    session.audio.speed = finite_nonnegative(session.speed());
+    session.audio.looping = session.looping();
+    session.audio.paused = false;
+    session.audio.pause_started = None;
+    session.reset_loop_index();
 }
 
 fn finite_nonnegative(value: f32) -> f32 {

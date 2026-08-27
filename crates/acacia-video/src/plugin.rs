@@ -7,7 +7,7 @@ use acacia_loader::AssetServer;
 use crate::clip::VideoClipLoader;
 use crate::instance::VideoState;
 #[cfg(feature = "ui")]
-use crate::ui::{UiVideoStreams, VideoUiExtension};
+use crate::ui::VideoUiExtension;
 
 /// Marker resource: the `VideoClipLoader` has been registered with the asset
 /// server (guards against double-registration across plugin reinstalls).
@@ -73,11 +73,6 @@ impl Plugin for VideoPlugin {
                 .get_resource_mut::<acacia_ui::UiMountedExtensions>()
                 .expect("the extensions were just inserted when absent")
                 .register(Box::new(VideoUiExtension));
-        }
-
-        #[cfg(feature = "ui")]
-        if app.world.get_resource::<UiVideoStreams>().is_none() {
-            app.add_resource(UiVideoStreams::new());
         }
 
         // Frames reach paint through its pump registry rather than through a

@@ -20,7 +20,6 @@ fn write_temp_video(tag: &str) -> std::path::PathBuf {
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
     world.insert_resource(VideoState::new());
-    world.insert_resource(UiVideoStreams::new());
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
     world.insert_resource(server);
@@ -65,6 +64,16 @@ fn build_canvas(markup: &str) -> acacia_ui::UICanvasState {
             face_camera: false,
         },
     )
+}
+
+/// How many surfaces currently hold a decoder.
+fn streaming_count(world: &World) -> usize {
+    world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .filter(|session| session.stream().is_some())
+        .count()
 }
 
 fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
@@ -128,21 +137,21 @@ fn creates_streaming_playback_and_marks_node() {
     install_catalog_video(&mut world, key, asset_id, WEBM);
 
     update_until(&mut world, |world| {
-        let streams = world.resource::<UiVideoStreams>();
-        streams
-            .map
-            .keys()
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
             .next()
-            .is_some_and(|id| streams.current_for(id).is_some())
+            .is_some_and(|session| session.presented().is_some())
     });
 
     let (id, handle) = {
         let state = world.resource::<VideoState>();
-        let (id, playback) = state.playbacks.iter().next().expect("playback");
+        let (id, session) = state.sessions.iter().next().expect("session");
         let id = id.clone();
-        assert_eq!(playback.clip.id(), asset_id);
-        assert_eq!(playback.state, PlaybackState::Playing);
-        let clip = playback.clip.get().expect("clip loaded");
+        assert_eq!(session.clip().id(), asset_id);
+        assert_eq!(session.state(), PlaybackState::Playing);
+        let clip = session.clip().get().expect("clip loaded");
         assert_eq!((clip.width, clip.height), (64, 64));
         assert_eq!(clip.codec, VideoCodec::Av1);
         assert_eq!(
@@ -153,11 +162,13 @@ fn creates_streaming_playback_and_marks_node() {
                 .count(),
             1
         );
-        (id, playback.clip.clone())
+        (id, session.clip().clone())
     };
     assert!(world
-        .resource::<UiVideoStreams>()
-        .current_for(&id)
+        .resource::<VideoState>()
+        .sessions
+        .get(&id)
+        .and_then(|session| session.presented())
         .is_some());
 
     let store = world.resource::<UiDocumentStore>();
@@ -178,16 +189,18 @@ fn creates_streaming_playback_and_marks_node() {
     assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
     update_until(&mut world, |world| {
-        let streams = world.resource::<UiVideoStreams>();
-        streams
-            .map
+        world
+            .resource::<VideoState>()
+            .sessions
             .get(&id)
+            .and_then(|session| session.stream())
             .is_some_and(|stream| stream.matches_clip(&replacement) && stream.current().is_some())
     });
     assert!(world
-        .resource::<UiVideoStreams>()
-        .map
+        .resource::<VideoState>()
+        .sessions
         .get(&id)
+        .and_then(|session| session.stream())
         .expect("replacement stream")
         .matches_clip(&replacement));
 
@@ -230,17 +243,18 @@ fn supports_multiple_video_surfaces() {
 
     ui_video_system(&mut world);
 
+    assert_eq!(streaming_count(&world), 2);
     let state = world.resource::<VideoState>();
-    assert_eq!(state.playbacks.len(), 2);
-    assert_eq!(world.resource::<UiVideoStreams>().len(), 2);
-    let ids: Vec<_> = state.playbacks.keys().cloned().collect();
+    assert_eq!(state.sessions.len(), 2);
+    let ids: Vec<_> = state.sessions.keys().cloned().collect();
     let scratch = world.resource::<VideoUiScratch>();
-    let keys: HashSet<_> = ids.iter().map(|id| scratch.surface_keys[id]).collect();
+    let keys: std::collections::HashSet<_> =
+        ids.iter().map(|id| scratch.surface_keys[id]).collect();
     assert_eq!(keys.len(), 2);
-    let asset_ids: HashSet<_> = state
-        .playbacks
+    let asset_ids: std::collections::HashSet<_> = state
+        .sessions
         .values()
-        .map(|playback| playback.clip.id())
+        .map(|session| session.clip().id())
         .collect();
     assert_eq!(
         asset_ids.len(),
@@ -263,22 +277,19 @@ fn seek_repositions_stream_and_publishes_status() {
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
-            .playbacks
-            .keys()
+            .sessions
+            .values()
             .next()
-            .is_some_and(|id| world.resource::<UiVideoStreams>().current_for(id).is_some())
+            .is_some_and(|session| session.presented().is_some())
     });
 
     let duration = world
         .resource::<VideoState>()
-        .playbacks
+        .sessions
         .values()
         .next()
-        .expect("playback")
-        .clip
-        .get()
-        .expect("clip")
-        .duration;
+        .expect("session")
+        .duration();
     let target = duration * 0.5;
     {
         let canvas = world
@@ -296,22 +307,20 @@ fn seek_repositions_stream_and_publishes_status() {
     }
 
     update_until(&mut world, |world| {
-        let state = world.resource::<VideoState>();
-        let Some(id) = state.playbacks.keys().next() else {
-            return false;
-        };
         world
-            .resource::<UiVideoStreams>()
-            .current_for(id)
-            .is_some_and(|frame| frame.pts <= target + 1e-6)
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .and_then(|session| session.presented())
+            .is_some_and(|presented| presented.frame.pts <= target + 1e-6)
     });
 
     let state = world.resource::<VideoState>();
-    let (id, playback) = state.playbacks.iter().next().expect("playback");
-    assert!((playback.clock - target).abs() < 1e-6);
-    let streams = world.resource::<UiVideoStreams>();
-    let frame = streams.current_for(id).expect("frame after seek");
-    assert!(frame.pts <= target + 1e-6);
+    let session = state.sessions.values().next().expect("session");
+    assert!((session.position() - target).abs() < 1e-6);
+    let presented = session.presented().expect("frame after seek");
+    assert!(presented.frame.pts <= target + 1e-6);
 
     let store = world.resource::<UiDocumentStore>();
     let node = store
@@ -341,18 +350,13 @@ fn playing_again_after_end_restarts_from_zero() {
     let (mut world, entity) = world_with_video(&markup);
     ui_video_system(&mut world);
 
-    {
-        let playback = world
-            .resource_mut::<VideoState>()
-            .playbacks
-            .values_mut()
-            .next()
-            .expect("playback");
-        let duration = playback.clip.get().expect("clip").duration;
-        playback.clock = duration;
-        playback.state = PlaybackState::Stopped;
-        playback.started_emitted = false;
-    }
+    world
+        .resource_mut::<VideoState>()
+        .sessions
+        .values_mut()
+        .next()
+        .expect("session")
+        .park_ended();
     {
         let node = world
             .resource_mut::<UiDocumentStore>()
@@ -368,9 +372,9 @@ fn playing_again_after_end_restarts_from_zero() {
 
     ui_video_system(&mut world);
     let state = world.resource::<VideoState>();
-    let playback = state.playbacks.values().next().expect("playback");
-    assert_eq!(playback.state, PlaybackState::Playing);
-    assert_eq!(playback.clock, 0.0);
+    let session = state.sessions.values().next().expect("session");
+    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.position(), 0.0);
 
     std::fs::remove_file(video).ok();
 }
@@ -390,7 +394,7 @@ fn missing_source_reports_error() {
     ui_video_system(&mut world);
 
     let state = world.resource::<VideoState>();
-    assert!(state.playbacks.is_empty());
+    assert!(state.sessions.is_empty());
     let error_count = state
         .events
         .iter()
@@ -419,9 +423,9 @@ fn missing_source_reports_error() {
             .any(|event| matches!(event.kind, VideoEventKind::Started))
     });
     let state = world.resource::<VideoState>();
-    assert_eq!(state.playbacks.len(), 1);
+    assert_eq!(state.sessions.len(), 1);
     assert_eq!(
-        state.playbacks.values().next().expect("playback").state,
+        state.sessions.values().next().expect("session").state(),
         PlaybackState::Playing
     );
     assert_eq!(
@@ -460,14 +464,14 @@ fn disappearing_or_empty_node_releases_stream() {
         ));
     }
     ui_video_system(&mut world);
-    assert_eq!(world.resource::<UiVideoStreams>().len(), 1);
+    assert_eq!(streaming_count(&world), 1);
     let asset_id = world
         .resource::<VideoState>()
-        .playbacks
+        .sessions
         .values()
         .next()
-        .expect("playback")
-        .clip
+        .expect("session")
+        .clip()
         .id();
 
     {
@@ -507,8 +511,8 @@ fn disappearing_or_empty_node_releases_stream() {
             .clear();
     }
     ui_video_system(&mut world);
-    assert!(world.resource::<VideoState>().playbacks.is_empty());
-    assert!(world.resource::<UiVideoStreams>().is_empty());
+    assert!(world.resource::<VideoState>().sessions.is_empty());
+    assert_eq!(streaming_count(&world), 0);
     assert!(world
         .resource::<AssetServer>()
         .get_handle::<VideoClip>(asset_id)
@@ -555,18 +559,18 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
-            .playbacks
+            .sessions
             .values()
             .next()
-            .is_some_and(|playback| playback.clip.get().is_some())
+            .is_some_and(|session| session.clip().get().is_some())
     });
     world
         .resource_mut::<VideoState>()
-        .playbacks
+        .sessions
         .values_mut()
         .next()
-        .expect("playback")
-        .clock = MARK;
+        .expect("session")
+        .park_at(MARK);
 
     reload_document(&mut world, entity, &after);
     ui_video_system(&mut world);
@@ -582,9 +586,9 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
         .expect("video node") as u32;
     let survived = world
         .resource::<VideoState>()
-        .playbacks
+        .sessions
         .values()
-        .any(|playback| playback.clock == MARK);
+        .any(|session| session.position() == MARK);
     std::fs::remove_file(&video).ok();
     (survived, dom_index)
 }

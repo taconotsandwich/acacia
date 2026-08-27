@@ -20,10 +20,9 @@
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so sound and video share one transport clock.
 
-// Audio routing exists to serve the UI presenter: every entry point is
-// called from `ui.rs`. Without `ui` there is no presenter to route for,
-// so the module would compile dead.
-#[cfg(all(feature = "audio", feature = "ui"))]
+// Audio routing serves the playback session rather than any one presenter,
+// so it follows the `audio` feature alone.
+#[cfg(feature = "audio")]
 pub(crate) mod audio_route;
 #[cfg(feature = "authoring")]
 pub mod authoring;
@@ -33,8 +32,8 @@ pub mod events;
 pub mod format;
 pub mod instance;
 pub mod plugin;
+pub mod session;
 pub mod source;
-#[cfg(feature = "ui")]
 pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
@@ -57,12 +56,15 @@ pub use decode::{
 };
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
-pub use instance::{PlaybackState, VideoPlayback, VideoState, VideoSurfaceId};
+pub use instance::{VideoState, VideoSurfaceId};
 pub use plugin::VideoPlugin;
+#[cfg(feature = "audio")]
+pub use session::AudioRoute;
+pub use session::{
+    AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate,
+};
 pub use source::{FileSource, MemorySource, VideoSource};
-
-#[cfg(feature = "ui")]
 pub use stream::StreamState;
 
 #[cfg(feature = "ui")]
-pub use ui::{video_ui_bind_pump, UiVideoStreams, VideoCommand, VideoUiExtension};
+pub use ui::{video_ui_bind_pump, VideoCommand, VideoUiExtension};
