@@ -25,7 +25,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor-host/src/tests/viewport/guides/mod.rs", "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch"),
     ("crates/acacia-editor-host/src/tests/viewport/world_loading/mod.rs", "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading"),
     ("crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs", "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap"),
-    ("crates/acacia-editor-host/src/tests/viewport_world/assets/mod.rs", "viewport_world::assets::tests::material_hydration_is_split_from_mesh_hydration"),
     ("crates/acacia-editor-runtime/src/tests/full/architecture.rs", "full::tests::architecture::scripting_app_installs_recurring_pending_script_attach_pass"),
     ("crates/acacia-editor-runtime/tests/input_injection.rs", "input_injection::injected_keys_reach_a_script_via_the_keyboard_api"),
     ("crates/acacia-editor-runtime/tests/runtime_api_probe.rs", "runtime_api_probe::runtime_window_input_and_asset_server_apis"),

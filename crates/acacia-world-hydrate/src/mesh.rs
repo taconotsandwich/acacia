@@ -6,17 +6,6 @@ use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render3d::components::MeshFilter3D;
 
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "assets/animation.rs"]
-mod animation;
-#[path = "assets/material.rs"]
-mod material;
-
-#[cfg(feature = "editor-package-acacia-animation3d")]
-pub use animation::{hydrate_animation_assets, refresh_animation_assets};
-pub use material::clear_direct_hydrated_material_assets;
-pub use material::hydrate_material_assets;
-
 pub fn hydrate_mesh_assets(
     world: &mut World,
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
@@ -193,5 +182,5 @@ fn replace_mesh_handle(handle: &mut Handle<Mesh>, asset_id: AssetId, mesh: Mesh)
 }
 
 #[cfg(test)]
-#[path = "../tests/viewport_world/assets/mod.rs"]
+#[path = "tests/mesh.rs"]
 mod tests;

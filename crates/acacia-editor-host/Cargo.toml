@@ -47,6 +47,7 @@ editor-package-acacia-animation2d = ["dep:acacia-animation2d"]
 editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
+    "acacia-world-hydrate/animation3d",
 ]
 editor-package-acacia-audio = []
 editor-package-acacia-behavior = []
@@ -171,6 +172,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
+acacia-world-hydrate = { path = "../acacia-world-hydrate" }
 glam = { workspace = true }
 pollster.workspace = true
 serde = { workspace = true }

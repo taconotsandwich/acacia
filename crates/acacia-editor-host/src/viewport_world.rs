@@ -1,7 +1,5 @@
 #[path = "viewport_world/app.rs"]
 pub mod app;
-#[path = "viewport_world/assets.rs"]
-mod assets;
 #[path = "viewport_world/authored_renderer.rs"]
 mod authored_renderer;
 #[path = "viewport_world/canonicalize.rs"]
@@ -30,17 +28,17 @@ mod ui;
 #[path = "viewport_world/video.rs"]
 mod video;
 
+pub use acacia_world_hydrate::{
+    clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
+    rehydrate_mesh_assets, remove_mesh_assets,
+};
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub use acacia_world_hydrate::{hydrate_animation_assets, refresh_animation_assets};
 #[cfg(test)]
 pub use app::build_editor_viewport_app;
 pub use app::build_editor_viewport_app_with_gpu;
 #[cfg(any(test, feature = "test-support"))]
 pub use app::shared_test_gpu;
-pub use assets::{
-    clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
-    rehydrate_mesh_assets, remove_mesh_assets,
-};
-#[cfg(feature = "editor-package-acacia-animation3d")]
-pub use assets::{hydrate_animation_assets, refresh_animation_assets};
 #[cfg_attr(test, allow(unused_imports))]
 pub use authored_renderer::compile_project_renderer;
 pub use canonicalize::{canonicalize_node_file, canonicalize_project_node_file};

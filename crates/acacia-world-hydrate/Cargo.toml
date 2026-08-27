@@ -1,0 +1,34 @@
+[package]
+name = "acacia-world-hydrate"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+animation3d = ["dep:acacia-animation3d"]
+
+[dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = [
+    "runtime",
+], optional = true }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-image = { path = "../acacia-image" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = [
+    "std",
+    "lz4",
+    "zstd",
+] }
+acacia-material = { path = "../acacia-material" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-render3d = { path = "../acacia-render3d" }
+tracing = { workspace = true }
+
+[dev-dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = [
+    "authoring",
+] }
+glam = { workspace = true }
+image = { workspace = true }
+toml = { workspace = true }

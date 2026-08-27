@@ -276,5 +276,5 @@ fn replace_asset_handle<T: Asset + Clone>(handle: &mut Handle<T>, id: AssetId, a
 }
 
 #[cfg(test)]
-#[path = "../../tests/viewport_world/assets/animation/mod.rs"]
+#[path = "tests/animation/mod.rs"]
 mod tests;

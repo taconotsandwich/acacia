@@ -118,6 +118,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-wgsl-minify",
     "acacia-window",
     "acacia-winit",
+    "acacia-world-hydrate",
 ];
 
 /// Editor products and workspace packages whose all-targets build reaches one.

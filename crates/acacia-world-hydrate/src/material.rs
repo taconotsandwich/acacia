@@ -237,5 +237,5 @@ fn material_type_header(bytes: &[u8]) -> Option<String> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/viewport_world/assets/material/mod.rs"]
+#[path = "tests/material/mod.rs"]
 mod tests;

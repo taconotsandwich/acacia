@@ -699,6 +699,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-video",
  "acacia-window",
+ "acacia-world-hydrate",
  "glam 0.33.5",
  "image",
  "pollster 1.0.1",
@@ -2480,6 +2481,25 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "winit",
+]
+
+[[package]]
+name = "acacia-world-hydrate"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-image",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-render3d",
+ "glam 0.33.5",
+ "image",
+ "toml",
+ "tracing",
 ]
 
 [[package]]
