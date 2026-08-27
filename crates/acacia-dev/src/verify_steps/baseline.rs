@@ -99,6 +99,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // the check itself is seconds.
         .with_timeout(Duration::from_secs(900)),
         Step::command(
+            "fast.external-texture",
+            "wgpu external texture ban",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "external-texture"],
+        )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
+        // Queues on cargo's artifact-directory lock behind concurrent steps;
+        // the check itself is seconds.
+        .with_timeout(Duration::from_secs(900)),
+        Step::command(
             "fast.game-cli-clippy",
             "game CLI baseline clippy",
             "cargo",

@@ -18,6 +18,7 @@ mod copyleft;
 mod coverage;
 mod deny;
 mod engine_packages;
+mod external_texture;
 mod formal;
 mod git_source_files;
 mod import_artifacts;
@@ -93,6 +94,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "coverage" => coverage::coverage(args),
         "packages" => tasks::packages(args),
         "copyleft" => copyleft::copyleft(args),
+        "external-texture" => external_texture::external_texture(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,
