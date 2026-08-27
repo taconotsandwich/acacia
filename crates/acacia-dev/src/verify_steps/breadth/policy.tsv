@@ -76,7 +76,7 @@ default	-	-	acacia-render	-	-	1200	none	gpu-adapter
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
 default	-	-	acacia-scripting-core	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	-	1200	none	none
-default	-	-	acacia-scripting-ffi	test|-p|acacia-scripting-ffi|--features|acacia-collections	-	1200	none	none
+default	-	-	acacia-scripting-ffi	test|-p|acacia-scripting-ffi|--features|acacia-collections,acacia-video	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	-	600	none	none
