@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::Component;
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
-use acacia_mesh::{orthonormalize_tangent, Mesh, VertexFormat, SURFACE_VERTEX_STRIDE};
+use acacia_mesh::{orthonormalize_tangent, Mesh, SurfaceVertex, VertexFormat};
 use glam::{Mat4, Vec3};
 
 /// Four-bone influence data for one skinned vertex.
@@ -53,22 +53,29 @@ impl Component for SkinnedMeshRenderer3D {
 }
 
 impl SkinnedMeshRenderer3D {
+    /// Skin this mesh's geometry into canonical `SurfaceVertex` bytes.
+    ///
+    /// The bytes feed a draw's `vertex_buffer_override`, and that draw still
+    /// binds the pipeline layout `Mesh::vertex_buffer_layout` describes, so the
+    /// stride here must be the canonical one for every vertex format rather
+    /// than the mesh's own authored attribute set.
     pub fn build_vertex_bytes(&self, mesh: &Mesh) -> Option<Vec<u8>> {
         let vertex_count = mesh.positions.len();
         if self.skin_matrices.is_empty() || self.influences.len() != vertex_count {
             return None;
         }
-        if matches!(
+        let has_normals = matches!(
             mesh.vertex_format,
             VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-        ) && mesh.normals.len() != vertex_count
-        {
+        );
+        if has_normals && mesh.normals.len() != vertex_count {
             return None;
         }
-        if mesh.vertex_format == VertexFormat::PositionNormalUv && mesh.uvs.len() != vertex_count {
+        let has_uvs = mesh.vertex_format == VertexFormat::PositionNormalUv;
+        if has_uvs && mesh.uvs.len() != vertex_count {
             return None;
         }
-        let tangents = if mesh.vertex_format == VertexFormat::PositionNormalUv {
+        let tangents = if has_uvs {
             let tangents = mesh.resolved_tangents();
             if tangents.len() != vertex_count {
                 return None;
@@ -78,12 +85,9 @@ impl SkinnedMeshRenderer3D {
             Vec::new()
         };
 
-        let stride = match mesh.vertex_format {
-            VertexFormat::Position => 12,
-            VertexFormat::PositionNormal => 24,
-            VertexFormat::PositionNormalUv => SURFACE_VERTEX_STRIDE as usize,
-        };
-        let mut bytes = Vec::with_capacity(vertex_count * stride);
+        let mut positions = Vec::with_capacity(vertex_count);
+        let mut normals = Vec::with_capacity(if has_normals { vertex_count } else { 0 });
+        let mut skinned_tangents = Vec::with_capacity(tangents.len());
         for (index, influence) in self.influences.iter().copied().enumerate() {
             let base_position =
                 apply_delta(mesh.positions[index], &self.morph_position_deltas, index);
@@ -92,42 +96,31 @@ impl SkinnedMeshRenderer3D {
                 influence,
                 &self.skin_matrices,
             )?;
-            push_f32x3(&mut bytes, position.to_array());
+            positions.push(position.to_array());
 
-            let mut skinned_normal = None;
-            if matches!(
-                mesh.vertex_format,
-                VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-            ) {
+            if has_normals {
                 let normal = apply_delta(mesh.normals[index], &self.morph_normal_deltas, index);
                 let normal = skin_normal(Vec3::from_array(normal), influence, &self.skin_matrices)?;
-                push_f32x3(&mut bytes, normal.to_array());
-                skinned_normal = Some(normal);
+                normals.push(normal.to_array());
             }
-            if mesh.vertex_format == VertexFormat::PositionNormalUv {
-                push_f32x2(&mut bytes, mesh.uvs[index]);
-                push_f32x4(
-                    &mut bytes,
-                    mesh.colors
-                        .get(index)
-                        .copied()
-                        .unwrap_or([1.0, 1.0, 1.0, 1.0]),
-                );
-                let source_tangent = tangents[index];
+            if has_uvs {
+                let source = tangents[index];
                 let tangent = skin_normal(
-                    Vec3::from_array([source_tangent[0], source_tangent[1], source_tangent[2]]),
+                    Vec3::from_array([source[0], source[1], source[2]]),
                     influence,
                     &self.skin_matrices,
                 )?;
-                let tangent = orthonormalize_tangent(
-                    skinned_normal?.to_array(),
-                    [tangent.x, tangent.y, tangent.z, source_tangent[3]],
-                );
-                push_f32x4(&mut bytes, tangent);
+                skinned_tangents.push([tangent.x, tangent.y, tangent.z, source[3]]);
             }
         }
 
-        Some(bytes)
+        // Formats that carry no authored normals get theirs regenerated from
+        // the skinned positions, so the deformed surface still lights.
+        let mut vertices = mesh.surface_vertices_for_geometry(&positions, &normals);
+        for (vertex, tangent) in vertices.iter_mut().zip(skinned_tangents) {
+            vertex.tangent = orthonormalize_tangent(vertex.normal, tangent);
+        }
+        Some(SurfaceVertex::encode(&vertices))
     }
 }
 
@@ -306,24 +299,6 @@ fn apply_delta(base: [f32; 3], deltas: &[[f32; 3]], index: usize) -> [f32; 3] {
         return base;
     };
     [base[0] + delta[0], base[1] + delta[1], base[2] + delta[2]]
-}
-
-fn push_f32x3(bytes: &mut Vec<u8>, values: [f32; 3]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x2(bytes: &mut Vec<u8>, values: [f32; 2]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x4(bytes: &mut Vec<u8>, values: [f32; 4]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_mesh::BoundingBox;
+use acacia_mesh::{BoundingBox, SURFACE_VERTEX_STRIDE};
 
 fn test_mesh() -> Mesh {
     let uvs = vec![[0.0, 0.0], [1.0, 0.0]];
@@ -106,4 +106,91 @@ fn rejects_zero_weight_vertices() {
     let mut renderer = renderer();
     renderer.influences = vec![SkinInfluence::default(); 2];
     assert!(renderer.build_vertex_bytes(&test_mesh()).is_none());
+}
+
+fn triangle_mesh(vertex_format: VertexFormat) -> Mesh {
+    let has_normals = !matches!(vertex_format, VertexFormat::Position);
+    let has_uvs = matches!(vertex_format, VertexFormat::PositionNormalUv);
+    let uvs = if has_uvs {
+        vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
+    } else {
+        Vec::new()
+    };
+    Mesh {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+        normals: if has_normals {
+            vec![[0.0, 1.0, 0.0]; 3]
+        } else {
+            Vec::new()
+        },
+        uvs: uvs.clone(),
+        uv_sets: if has_uvs { vec![uvs] } else { Vec::new() },
+        colors: Vec::new(),
+        tangents: Vec::new(),
+        indices: vec![0, 1, 2],
+        bounds: BoundingBox {
+            min: [0.0, 0.0, 0.0],
+            max: [1.0, 0.0, 1.0],
+        },
+        vertex_format,
+        lods: Vec::new(),
+    }
+}
+
+fn triangle_renderer() -> SkinnedMeshRenderer3D {
+    SkinnedMeshRenderer3D {
+        skin_matrices: vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
+        influences: vec![
+            SkinInfluence {
+                joints: [0, 0, 0, 0],
+                weights: [1.0, 0.0, 0.0, 0.0],
+            };
+            3
+        ],
+        morph_position_deltas: Vec::new(),
+        morph_normal_deltas: Vec::new(),
+    }
+}
+
+/// The skinned bytes replace the mesh's own vertex buffer while the draw keeps
+/// the pipeline layout built from `Mesh::vertex_buffer_layout`, so a mesh
+/// without UVs or normals must still produce full-stride surface vertices.
+#[test]
+fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
+    let stride = SURFACE_VERTEX_STRIDE as usize;
+    for vertex_format in [
+        VertexFormat::Position,
+        VertexFormat::PositionNormal,
+        VertexFormat::PositionNormalUv,
+    ] {
+        let mesh = triangle_mesh(vertex_format);
+        let bytes = triangle_renderer().build_vertex_bytes(&mesh).unwrap();
+
+        assert_eq!(
+            bytes.len(),
+            mesh.positions.len() * stride,
+            "{vertex_format:?} skinned bytes must match the canonical stride"
+        );
+        assert_eq!(bytes.len(), mesh.interleaved_vertex_data().len());
+        assert_eq!(read_f32(&bytes, 0), 2.0);
+        assert_eq!(read_f32(&bytes, stride), 3.0);
+        assert_eq!(read_f32(&bytes, 2 * stride), 2.0);
+        assert_eq!(read_f32(&bytes, 2 * stride + 8), 1.0);
+    }
+}
+
+/// A position-only mesh has no authored normals, so they are regenerated from
+/// the deformed positions rather than left at zero.
+#[test]
+fn position_only_meshes_take_normals_from_the_skinned_geometry() {
+    let stride = SURFACE_VERTEX_STRIDE as usize;
+    let mesh = triangle_mesh(VertexFormat::Position);
+    let bytes = triangle_renderer().build_vertex_bytes(&mesh).unwrap();
+
+    for index in 0..mesh.positions.len() {
+        let normal = index * stride + 12;
+        assert_eq!(read_f32(&bytes, normal), 0.0);
+        assert!((read_f32(&bytes, normal + 4).abs() - 1.0).abs() < 1e-6);
+        assert_eq!(read_f32(&bytes, normal + 8), 0.0);
+    }
 }

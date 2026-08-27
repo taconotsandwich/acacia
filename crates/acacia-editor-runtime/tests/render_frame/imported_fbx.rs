@@ -474,3 +474,55 @@ fn render_imported_skinned_fbx_geometry_to_image() {
         100.0 * coverage
     );
 }
+
+const UV_LAYER_ELEMENT: &str = r#"		LayerElementUV: 0 {
+			Version: 101
+			Name: "UVMap"
+			MappingInformationType: "ByPolygonVertex"
+			ReferenceInformationType: "Direct"
+			UV: *8 {
+				a: 0,0, 1,0, 1,1, 0,1
+			}
+		}
+"#;
+
+const UV_LAYER_ENTRY: &str = r#"			LayerElement:  {
+				Type: "LayerElementUV"
+				TypedIndex: 0
+			}
+"#;
+
+/// The skinned wall with its UV layer removed. The importer bakes that as
+/// `VertexFormat::PositionNormal`, which carries no UVs and no tangents.
+fn skinned_wall_fbx_without_uvs() -> String {
+    let mut fbx = SKINNED_WALL_FBX.to_string();
+    for block in [UV_LAYER_ELEMENT, UV_LAYER_ENTRY] {
+        assert!(
+            fbx.contains(block),
+            "the skinned wall fixture no longer contains the UV block this strips"
+        );
+        fbx = fbx.replace(block, "");
+    }
+    fbx
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_imported_skinned_fbx_without_uvs_to_image() {
+    let Some(coverage) = imported_wall_coverage(
+        SKINNED_SCENE,
+        &skinned_wall_fbx_without_uvs(),
+        Some(SKINNED_MANIFEST),
+        "imported-skinned-no-uvs",
+    ) else {
+        return;
+    };
+    assert!(
+        coverage > FULL_COVERAGE,
+        "a skinned mesh without UVs bakes as PositionNormal, and its skinned vertex buffer \
+         still feeds a pipeline laid out for canonical surface vertices, so it should cover \
+         the frame exactly as the textured skinned wall does, but only {:.1}% of pixels \
+         differ from the clear colour",
+        100.0 * coverage
+    );
+}
