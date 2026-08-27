@@ -14,6 +14,8 @@ freetype-devel
 gcc
 gcc-c++
 git
+iproute
+iproute-tc
 libX11-devel
 libXcursor-devel
 libXi-devel
