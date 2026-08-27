@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 
-use crate::instance::{VideoState, VideoSurfaceId, VideoSurfaceToken};
+use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
 
@@ -68,6 +68,29 @@ impl VideoSurface<'_> {
     }
 
     /// Start or resume. A clip sitting at its end restarts from zero.
+    /// Play this source instead of the one the element's markup names.
+    ///
+    /// It does not open here: opening needs the asset server, which the
+    /// presenter has and a controller does not. The next run of the video
+    /// system loads it, which is the same frame boundary a markup `src` change
+    /// is honoured on.
+    ///
+    /// The request holds until the markup names a different source, at which
+    /// point the document wins again -- the rule authored transport follows.
+    pub fn set_source(&mut self, src: impl Into<String>) {
+        self.state
+            .request_source(&self.id, SourceRequest::Set(src.into()));
+    }
+
+    /// Show nothing, whatever the markup says.
+    ///
+    /// The surface stays addressable and keeps its history: what it is, how
+    /// many sources it has had, and why the last one failed all outlive the
+    /// clip. Only the picture goes.
+    pub fn clear_source(&mut self) {
+        self.state.request_source(&self.id, SourceRequest::Clear);
+    }
+
     pub fn play(&mut self) {
         if let Some(session) = self.session() {
             session.play();

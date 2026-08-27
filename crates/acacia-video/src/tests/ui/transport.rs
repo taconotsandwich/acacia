@@ -186,3 +186,156 @@ fn changed_markup_still_drives_the_session() {
 
     std::fs::remove_file(video).ok();
 }
+
+/// A source handed over by the API is the one that plays, and it is opened once
+/// rather than reopened every frame.
+#[test]
+fn a_source_set_through_the_api_replaces_the_markup() {
+    let authored = write_temp_video("api-source-authored");
+    let asked = write_temp_video("api-source-asked");
+    let markup = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        authored.to_string_lossy()
+    );
+    let (mut world, entity) = world_with_video(&markup);
+    ui_video_system(&mut world);
+
+    let token = {
+        let state = world.resource_mut::<VideoState>();
+        let mut surface = state
+            .surface_by_element(entity, "clip")
+            .expect("the markup named it");
+        surface.set_source(asked.to_string_lossy().to_string());
+        surface.token()
+    };
+
+    ui_video_system(&mut world);
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .src(),
+        asked.to_string_lossy()
+    );
+    let generation = world
+        .resource::<VideoState>()
+        .snapshot(token)
+        .expect("surface")
+        .generation;
+    assert_eq!(generation, 2, "the authored source, then the asked-for one");
+
+    ui_video_system(&mut world);
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .snapshot(token)
+            .expect("surface")
+            .generation,
+        generation,
+        "an unchanged request must not reopen the clip"
+    );
+
+    std::fs::remove_file(authored).ok();
+    std::fs::remove_file(asked).ok();
+}
+
+/// The other half of the same rule the transport follows: the document wins
+/// again the moment the author names a different source.
+#[test]
+fn changed_markup_takes_the_source_back() {
+    let first = write_temp_video("api-source-first");
+    let asked = write_temp_video("api-source-asked-back");
+    let third = write_temp_video("api-source-third");
+    let markup = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        first.to_string_lossy()
+    );
+    let (mut world, entity) = world_with_video(&markup);
+    ui_video_system(&mut world);
+    world
+        .resource_mut::<VideoState>()
+        .surface_by_element(entity, "clip")
+        .expect("the markup named it")
+        .set_source(asked.to_string_lossy().to_string());
+    ui_video_system(&mut world);
+
+    {
+        let node = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .expect("canvas")
+            .dom
+            .nodes
+            .iter_mut()
+            .find(|node| node.tag == VIDEO_TAG)
+            .expect("video node");
+        set_node_attr(node, "src", third.to_string_lossy().to_string());
+    }
+    ui_video_system(&mut world);
+
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .src(),
+        third.to_string_lossy()
+    );
+
+    std::fs::remove_file(first).ok();
+    std::fs::remove_file(asked).ok();
+    std::fs::remove_file(third).ok();
+}
+
+/// Clearing takes the picture away and leaves the surface, which is what lets a
+/// game hand it another source afterwards.
+#[test]
+fn a_cleared_source_blanks_the_surface_without_ending_it() {
+    let video = write_temp_video("api-source-cleared");
+    let markup = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        video.to_string_lossy()
+    );
+    let (mut world, entity) = world_with_video(&markup);
+    ui_video_system(&mut world);
+
+    let token = {
+        let state = world.resource_mut::<VideoState>();
+        let mut surface = state
+            .surface_by_element(entity, "clip")
+            .expect("the markup named it");
+        surface.clear_source();
+        surface.token()
+    };
+    ui_video_system(&mut world);
+
+    assert!(world.resource::<VideoState>().sessions.is_empty());
+    let snapshot = world
+        .resource::<VideoState>()
+        .snapshot(token)
+        .expect("the surface outlives the clip");
+    assert_eq!(snapshot.state, PlaybackState::Stopped);
+    assert_eq!(snapshot.generation, 1, "it did play one source");
+
+    let state_attr = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas")
+        .dom
+        .nodes
+        .iter()
+        .find(|node| node.tag == VIDEO_TAG)
+        .expect("video node")
+        .attributes
+        .iter()
+        .find(|(key, _)| key == "data-state")
+        .map(|(_, value)| value.clone());
+    assert_eq!(state_attr.as_deref(), Some("stopped"));
+
+    std::fs::remove_file(video).ok();
+}

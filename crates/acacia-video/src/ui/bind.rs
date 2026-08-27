@@ -30,11 +30,11 @@ pub(crate) struct VideoUiScratch {
     /// last one releases the asset. Presenter bookkeeping: the session holds a
     /// handle and neither knows nor cares who else asked for the same file.
     pub(super) transient: HashSet<VideoSurfaceId>,
-    /// What each surface's markup last asked of its transport. Presenter
-    /// bookkeeping, because it records what the document said rather than what
-    /// the session is doing -- and the difference between the two is the whole
-    /// point of keeping it.
-    pub(super) authored_transport: HashMap<VideoSurfaceId, super::AuthoredTransport>,
+    /// What each surface's markup last said. Presenter bookkeeping, because it
+    /// records what the document asked for rather than what the session is
+    /// doing -- and the difference between the two is the whole point of
+    /// keeping it.
+    pub(super) last_authored: HashMap<VideoSurfaceId, super::AuthoredSurface>,
     pipeline_layout: Option<acacia_gpu::api::BindGroupLayout>,
     next_surface_key: u32,
 }

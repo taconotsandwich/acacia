@@ -4,7 +4,7 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 
 use crate::error::PlaybackError;
-use crate::session::PlaybackState;
+use crate::session::{PlaybackState, Readiness};
 
 fn state_with_surface() -> (VideoState, VideoSurfaceId) {
     let mut state = VideoState::new();
@@ -106,5 +106,42 @@ fn commands_on_a_surface_with_no_session_are_quiet() {
     assert_eq!(
         snapshot.last_error,
         Some(PlaybackError::source("no such file"))
+    );
+}
+
+/// The element existing is what makes the surface exist. A `<video>` with no
+/// source yet is the case a game most wants to address, since handing it one is
+/// the whole point.
+#[test]
+fn a_surface_with_no_source_yet_is_still_addressable() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+
+    assert!(state.surface(id.token()).is_none());
+
+    state.observe(&id);
+    let mut bound = state.surface(id.token()).expect("the document holds it");
+    bound.set_source("clip.webm");
+
+    let snapshot = bound.snapshot();
+    assert_eq!(snapshot.generation, 0);
+    assert_eq!(snapshot.readiness, Readiness::Loading);
+    assert!(snapshot.last_error.is_none());
+    assert_eq!(
+        state.source_request(&id),
+        Some(&SourceRequest::Set("clip.webm".into()))
+    );
+}
+
+#[test]
+fn a_cleared_source_is_recorded_rather_than_forgotten() {
+    let (mut state, id) = state_with_surface();
+
+    state.surface(id.token()).expect("live").clear_source();
+
+    assert_eq!(state.source_request(&id), Some(&SourceRequest::Clear));
+    assert!(
+        state.snapshot(id.token()).is_some(),
+        "clearing the picture does not end the surface"
     );
 }

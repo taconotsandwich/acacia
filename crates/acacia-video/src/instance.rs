@@ -155,6 +155,21 @@ struct SurfaceRecord {
     /// failed is left in.
     generation: u32,
     last_error: Option<PlaybackError>,
+    source: Option<SourceRequest>,
+}
+
+/// A source asked for through the API rather than written in the markup.
+///
+/// Held on the surface rather than applied on the spot because opening a clip
+/// needs the asset server, which only the presenter has. It replaces what the
+/// markup says until the markup says something different, which is the same
+/// rule the transport follows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SourceRequest {
+    /// Play this instead of the markup's `src`.
+    Set(String),
+    /// Play nothing, whatever the markup says.
+    Clear,
 }
 
 impl Resource for VideoState {}
@@ -179,6 +194,33 @@ impl VideoState {
         record.generation = record.generation.saturating_add(1);
         record.last_error = None;
         self.sessions.insert(id, session);
+    }
+
+    /// Note that the document holds this surface.
+    ///
+    /// A `<video>` element with no source yet is still a surface a game can
+    /// bind to and hand a source to. Without this it would be unaddressable
+    /// until something else gave it a record, which is backwards: the element
+    /// existing is what makes the surface exist.
+    pub fn observe(&mut self, id: &VideoSurfaceId) {
+        self.surfaces.entry(id.clone()).or_default();
+    }
+
+    /// Ask for a source, replacing whatever the markup names.
+    pub fn request_source(&mut self, id: &VideoSurfaceId, request: SourceRequest) {
+        self.surfaces.entry(id.clone()).or_default().source = Some(request);
+    }
+
+    /// The source asked for through the API, if one still stands.
+    pub fn source_request(&self, id: &VideoSurfaceId) -> Option<&SourceRequest> {
+        self.surfaces.get(id)?.source.as_ref()
+    }
+
+    /// Drop the API's source, handing the surface back to its markup.
+    pub fn clear_source_request(&mut self, id: &VideoSurfaceId) {
+        if let Some(record) = self.surfaces.get_mut(id) {
+            record.source = None;
+        }
     }
 
     /// Record why a surface has no picture, so the reason outlives whatever

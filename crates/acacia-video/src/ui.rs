@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use crate::error::PlaybackError;
 use crate::events::{VideoEvent, VideoEventKind};
-use crate::instance::{VideoState, VideoSurfaceId};
+use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_app::Time;
 use acacia_core::Entity;
@@ -87,35 +87,18 @@ fn clear_transport_status(node: &mut DomNode) {
 }
 
 /// What a `<video>` node's attributes ask of its session this frame.
-struct AuthoredSurface {
+///
+/// Kept from one frame to the next so that markup is applied when the author
+/// changes it rather than on every frame. Deriving `PartialEq` rather than
+/// comparing `speed` by hand is deliberate: the question is whether the
+/// attribute says something different, and two parses of the same text do not.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AuthoredSurface {
     src: String,
     looping: bool,
     autoplay: bool,
     speed: f32,
     playing: Option<String>,
-}
-
-/// The transport an element's markup asked for, as of one frame.
-///
-/// Compared against last frame's so that markup is applied when the author
-/// changes it rather than on every frame. Deriving `PartialEq` rather than
-/// comparing `speed` by hand is deliberate: the question is whether the
-/// attribute says something different, and two parses of the same text do not.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct AuthoredTransport {
-    looping: bool,
-    speed: f32,
-    playing: Option<String>,
-}
-
-impl AuthoredTransport {
-    fn of(authored: &AuthoredSurface) -> Self {
-        Self {
-            looping: authored.looping,
-            speed: authored.speed,
-            playing: authored.playing.clone(),
-        }
-    }
 }
 
 fn authored_surface(attrs: &[(String, String)]) -> AuthoredSurface {
@@ -242,7 +225,27 @@ pub fn ui_video_system(world: &mut World) {
             scratch.seen_surfaces.insert(id.clone());
             scratch.dom_indices.insert(id.clone(), i as u32);
             let surface_key = scratch.key_for(&id);
-            let authored = authored_surface(&canvas.dom.nodes[i].attributes);
+            let markup = authored_surface(&canvas.dom.nodes[i].attributes);
+            let previous = scratch.last_authored.insert(id.clone(), markup.clone());
+
+            // The element existing is what makes the surface exist, so record it
+            // before anything has played: a `<video>` with no source yet is
+            // still one a game can bind to and hand a source to.
+            state.observe(&id);
+
+            // A source handed over through the API replaces the markup's, and
+            // holds until the author names a different one. The same rule the
+            // transport follows below, for the same reason: markup that has not
+            // changed must not undo a call a game made.
+            if previous.as_ref().is_none_or(|was| was.src != markup.src) {
+                state.clear_source_request(&id);
+            }
+            let mut authored = markup;
+            match state.source_request(&id) {
+                Some(SourceRequest::Set(src)) => authored.src.clone_from(src),
+                Some(SourceRequest::Clear) => authored.src.clear(),
+                None => {}
+            }
 
             if authored.src.is_empty() {
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
@@ -351,23 +354,24 @@ pub fn ui_video_system(world: &mut World) {
             // transport API would be a suggestion rather than a contract. A
             // session that was just created has nothing to compare against and
             // takes all of it.
-            let asked = AuthoredTransport::of(&authored);
-            let previous = scratch.authored_transport.insert(id.clone(), asked.clone());
             let previous = if needs_load { None } else { previous };
             if previous
                 .as_ref()
-                .is_none_or(|was| was.looping != asked.looping)
+                .is_none_or(|was| was.looping != authored.looping)
             {
-                session.set_looping(asked.looping);
-            }
-            if previous.as_ref().is_none_or(|was| was.speed != asked.speed) {
-                session.set_speed(asked.speed);
+                session.set_looping(authored.looping);
             }
             if previous
                 .as_ref()
-                .is_none_or(|was| was.playing != asked.playing)
+                .is_none_or(|was| was.speed != authored.speed)
             {
-                apply_play_state(session, asked.playing.as_deref());
+                session.set_speed(authored.speed);
+            }
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.playing != authored.playing)
+            {
+                apply_play_state(session, authored.playing.as_deref());
             }
 
             // A seek is consumed only once the clip can say how long it is;
@@ -490,7 +494,7 @@ pub fn ui_video_system(world: &mut World) {
         .failures
         .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch
-        .authored_transport
+        .last_authored
         .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch
         .transient

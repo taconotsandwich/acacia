@@ -72,8 +72,10 @@ impl VideoSnapshot {
     /// A surface the document still holds but nothing is playing on.
     ///
     /// There is no transport to report, so the fields that describe one read as
-    /// a stopped clip of no length. What the surface does carry is why: either a
-    /// source that would not load, or a session that failed and was torn down.
+    /// a stopped clip of no length. What the surface does carry is why. A
+    /// failure recorded against it means a source that would not load or a
+    /// session that failed and was torn down; no failure means no source yet,
+    /// which is not an error and does not read as one.
     pub(crate) fn without_session(
         id: &VideoSurfaceId,
         generation: u32,
@@ -83,7 +85,11 @@ impl VideoSnapshot {
             surface: id.token(),
             surface_is_stable: id.is_stable(),
             generation,
-            readiness: Readiness::Failed,
+            readiness: if last_error.is_some() {
+                Readiness::Failed
+            } else {
+                Readiness::Loading
+            },
             state: PlaybackState::Stopped,
             position: 0.0,
             duration: 0.0,
