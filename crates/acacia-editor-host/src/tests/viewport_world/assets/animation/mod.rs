@@ -32,6 +32,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     let skin = Skin {
         skeleton_id,
         influences: vec![SkinInfluence::default()],
+        bind_correction: Vec::new(),
     };
     let morph = MorphTargetData {
         vertex_count: 1,

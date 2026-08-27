@@ -23,10 +23,20 @@ impl Default for SkinInfluence {
     }
 }
 
+/// Per-vertex bone influences for one skinned mesh, plus that mesh's bind pose
+/// relative to the skeleton's.
+///
+/// A source file may bind each mesh at a different pose while the skeleton holds
+/// a single inverse-bind palette. `bind_correction` holds one matrix per bone,
+/// `skeleton_inverse_bind[j].inverse() * mesh_inverse_bind[j]`, right-multiplied
+/// onto the shared skinning matrix to recover this mesh's own bind pose. Empty
+/// when the mesh binds exactly like the skeleton, which is every single-skin
+/// model.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Skin {
     pub skeleton_id: AssetId,
     pub influences: Vec<SkinInfluence>,
+    pub bind_correction: Vec<Mat4>,
 }
 
 impl Resource for Skin {}

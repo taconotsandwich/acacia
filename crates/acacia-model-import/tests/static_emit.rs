@@ -41,6 +41,7 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
                 joints: vec![0],
                 weights: vec![1.0],
             }],
+            ..Default::default()
         }],
         morphs: vec![ModelMorph {
             name: "Shape".to_string(),

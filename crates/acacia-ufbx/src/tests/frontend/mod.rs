@@ -327,4 +327,106 @@ Connections:  {"#,
                 && line.contains("ignores the factor map's alpha")
         }));
     }
+
+    #[test]
+    fn each_mesh_keeps_its_own_bind_pose() {
+        let scene = ufbx::load_memory(
+            include_bytes!("../../../tests/fixtures/multi_skin.fbx"),
+            ufbx::LoadOpts {
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load multi-skin fixture");
+        let ctx = execute_request("multi_skin.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
+                .expect("resolve settings");
+        let document =
+            build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
+
+        let skeleton = document.skeleton.as_ref().expect("skeleton");
+        assert_eq!(document.skins.len(), 2, "one skin per skinned mesh");
+
+        // The skeleton can hold only one inverse-bind matrix per bone, so at
+        // least one mesh must carry a correction away from it.
+        let corrected: Vec<&Vec<glam::Mat4>> = document
+            .skins
+            .iter()
+            .map(|skin| &skin.bind_correction)
+            .filter(|correction| !correction.is_empty())
+            .collect();
+        assert_eq!(
+            corrected.len(),
+            1,
+            "exactly one mesh should differ from the skeleton's bind pose"
+        );
+        assert_eq!(corrected[0].len(), skeleton.bone_names.len());
+
+        // Recover each mesh's bind matrix from the shared palette and compare
+        // against the bind matrices the file actually stores per cluster.
+        let mut authored: Vec<Vec<glam::Mat4>> = Vec::new();
+        for mesh in &document.meshes {
+            let Some(skin_index) = mesh.skin else {
+                continue;
+            };
+            let correction = &document.skins[skin_index].bind_correction;
+            let recovered: Vec<glam::Mat4> = skeleton
+                .inverse_bind_matrices
+                .iter()
+                .enumerate()
+                .map(|(bone, ibm)| {
+                    if correction.is_empty() {
+                        *ibm
+                    } else {
+                        *ibm * correction[bone]
+                    }
+                })
+                .collect();
+            authored.push(recovered);
+        }
+        assert_eq!(authored.len(), 2);
+
+        // The Root bone (index 0) is bound at 1.0 by one mesh and 1.1177547 by
+        // the other; the recovered matrices must reproduce both.
+        let mut root_scales: Vec<f32> = authored
+            .iter()
+            .map(|matrices| matrices[0].x_axis.x)
+            .collect();
+        root_scales.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert!(
+            (root_scales[0] - 1.0).abs() < 1.0e-5,
+            "unscaled bind not recovered: {root_scales:?}"
+        );
+        assert!(
+            (root_scales[1] - 1.117_754_7).abs() < 1.0e-5,
+            "scaled bind not recovered: {root_scales:?}"
+        );
+    }
+
+    #[test]
+    fn a_single_skin_model_stores_no_bind_correction() {
+        let scene = ufbx::load_memory(
+            include_bytes!("../../../../acacia-fbx/tests/fixtures/skinned.fbx"),
+            ufbx::LoadOpts {
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load skinned fixture");
+        let ctx = execute_request("skinned.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
+                .expect("resolve settings");
+        let document =
+            build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
+
+        assert!(!document.skins.is_empty(), "fixture is skinned");
+        for skin in &document.skins {
+            assert!(
+                skin.bind_correction.is_empty(),
+                "a model whose meshes bind like the skeleton must stay uncorrected"
+            );
+        }
+    }
 }

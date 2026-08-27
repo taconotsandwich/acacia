@@ -117,6 +117,7 @@ fn rigged_document() -> ModelDocument {
                 weights: vec![0.7, 0.3],
             })
             .collect(),
+        ..Default::default()
     };
 
     let morph = ModelMorph {
@@ -427,6 +428,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
             joints: vec![5, 1, 3, 2, 4, 6],
             weights: vec![0.05, 0.30, 0.10, 0.25, 0.20, 0.10],
         }],
+        ..Default::default()
     }];
 
     let Emitted {

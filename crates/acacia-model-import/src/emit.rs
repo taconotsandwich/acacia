@@ -280,6 +280,7 @@ pub fn emit_model(
                     .iter()
                     .map(truncate_influence)
                     .collect(),
+                bind_correction: model_skin.bind_correction.clone(),
             };
             let bytes = acacia_animation3d::asset_codec::encode(&skin)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;

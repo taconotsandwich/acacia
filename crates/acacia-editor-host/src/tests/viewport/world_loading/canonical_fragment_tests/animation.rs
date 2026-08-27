@@ -110,6 +110,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     let skin = Skin {
         skeleton_id,
         influences: vec![SkinInfluence::default()],
+        bind_correction: Vec::new(),
     };
     let morph = MorphTargetData {
         vertex_count: 1,

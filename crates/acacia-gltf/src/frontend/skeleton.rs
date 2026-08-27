@@ -9,7 +9,11 @@ impl<'a> Builder<'a> {
         let animated_nodes = self.animation_target_nodes();
 
         // Collect every joint node across all skins with its inverse-bind
-        // matrix (first skin that references a joint wins).
+        // matrix (first skin that references a joint wins). Skins may bind the
+        // same joint differently, so this palette is only the reference frame:
+        // each skin's own bind pose is preserved as a
+        // `ModelSkin::bind_correction` relative to it (see
+        // `Builder::bind_correction`).
         let mut joint_set: HashSet<usize> = HashSet::new();
         let mut ibm_by_node: HashMap<usize, Mat4> = HashMap::new();
         for skin in &skins {

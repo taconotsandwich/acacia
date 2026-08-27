@@ -97,6 +97,8 @@ struct Builder<'a> {
     node_index: HashMap<usize, usize>,
     /// (glTF mesh index, skin index) -> its per-primitive `doc.meshes` indices.
     mesh_cache: HashMap<(usize, Option<usize>), Vec<usize>>,
+    /// glTF skin index -> that skin's bind pose relative to the skeleton's.
+    bind_correction_cache: HashMap<usize, Vec<Mat4>>,
     diagnostics: Vec<String>,
 }
 
@@ -130,6 +132,7 @@ impl<'a> Builder<'a> {
             bone_index: HashMap::new(),
             node_index: HashMap::new(),
             mesh_cache: HashMap::new(),
+            bind_correction_cache: HashMap::new(),
             diagnostics: Vec::new(),
         }
     }

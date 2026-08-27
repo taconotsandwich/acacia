@@ -220,9 +220,47 @@ impl<'a> Builder<'a> {
             }
             skin.influences.push(ModelInfluence { joints, weights });
         }
+        skin.set_bind_correction(self.bind_correction(mesh));
         let index = self.doc.skins.len();
         self.doc.skins.push(skin);
         Some(index)
+    }
+
+    /// This mesh's bind pose expressed relative to the skeleton's.
+    ///
+    /// FBX stores one cluster per (bone, mesh) pair, so a file with several
+    /// skinned meshes carries several inverse-bind matrices per bone; the
+    /// skeleton keeps only the first one seen. Entry `j` is
+    /// `skeleton_inverse_bind[j].inverse() * mesh_inverse_bind[j]`, which the
+    /// runtime right-multiplies onto the shared skinning matrix to recover this
+    /// mesh's own bind pose. Bones this mesh does not skin get identity.
+    fn bind_correction(&mut self, mesh: &Mesh) -> Vec<Mat4> {
+        let key = mesh.element.element_id;
+        if let Some(existing) = self.bind_correction_cache.get(&key) {
+            return existing.clone();
+        }
+        let Some(skeleton) = self.doc.skeleton.as_ref() else {
+            return Vec::new();
+        };
+        let skeleton_bind = &skeleton.inverse_bind_matrices;
+        let mut correction = vec![Mat4::IDENTITY; skeleton_bind.len()];
+        for deformer in &mesh.skin_deformers {
+            for cluster in &deformer.clusters {
+                let Some(bone) = &cluster.bone_node else {
+                    continue;
+                };
+                let Some(&bone_idx) = self.bone_index.get(&bone.element.element_id) else {
+                    continue;
+                };
+                let Some(skeleton_ibm) = skeleton_bind.get(bone_idx as usize) else {
+                    continue;
+                };
+                let mesh_ibm = matrix_to_mat4(cluster.geometry_to_bone);
+                correction[bone_idx as usize] = skeleton_ibm.inverse() * mesh_ibm;
+            }
+        }
+        self.bind_correction_cache.insert(key, correction.clone());
+        correction
     }
 
     fn control_point_influences(&mut self, mesh: &Mesh) -> Vec<Vec<(u16, f32)>> {

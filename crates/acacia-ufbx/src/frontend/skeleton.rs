@@ -42,7 +42,11 @@ impl<'a> Builder<'a> {
         }
 
         // `geometry_to_bone` is the inverse bind matrix; take the first cluster
-        // seen per bone.
+        // seen per bone. A bone skinning several meshes has one cluster per mesh
+        // and those matrices can differ, so this palette is only the reference
+        // frame: each mesh's own bind pose is preserved as a
+        // `ModelSkin::bind_correction` relative to it (see
+        // `Builder::bind_correction`).
         let mut inverse_bind: HashMap<u32, Mat4> = HashMap::new();
         for cluster in &scene.skin_clusters {
             if let Some(bone) = &cluster.bone_node {

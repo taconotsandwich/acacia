@@ -371,6 +371,87 @@ mod mesh_feature {
 
     #[test]
     #[cfg(feature = "animation")]
+    fn skins_sharing_a_joint_keep_their_own_bind_pose() {
+        use acacia_animation3d::Skin;
+
+        // Two nodes render the same mesh through different skins, and the two skins
+        // bind the shared joint at different scales (1.0 and 1.1177547). The
+        // skeleton can hold only one inverse-bind matrix per bone, so the second
+        // skin has to carry a correction away from it.
+        let imported =
+            import_path(&fixtures_dir().join("multi_skin.gltf")).expect("multi-skin import");
+
+        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
+            &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(skeleton.bone_count, 1, "the fixture has one joint");
+
+        let skins: Vec<Skin> = imported
+            .result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "acacia.animation3d.skin")
+            .map(|output| {
+                acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap())
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(skins.len(), 2, "one skin asset per skinned node");
+
+        // Recover each skin's own inverse-bind matrix from the shared palette.
+        let mut scales: Vec<f32> = skins
+            .iter()
+            .map(|skin| {
+                let shared = skeleton.inverse_bind_matrices[0];
+                let recovered = match skin.bind_correction.first() {
+                    Some(correction) => shared * *correction,
+                    None => shared,
+                };
+                recovered.x_axis.x
+            })
+            .collect();
+        scales.sort_by(|a, b| a.partial_cmp(b).unwrap());
+
+        assert!(
+            (scales[0] - 1.0).abs() < 1.0e-5,
+            "unscaled bind not recovered: {scales:?}"
+        );
+        assert!(
+            (scales[1] - 1.117_754_7).abs() < 1.0e-5,
+            "scaled bind not recovered: {scales:?}"
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "animation")]
+    fn a_single_skin_model_stores_no_bind_correction() {
+        use acacia_animation3d::Skin;
+
+        let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf"))
+            .expect("SimpleSkin import");
+
+        let skins: Vec<Skin> = imported
+            .result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "acacia.animation3d.skin")
+            .map(|output| {
+                acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap())
+                    .unwrap()
+            })
+            .collect();
+        assert!(!skins.is_empty(), "fixture is skinned");
+        for skin in &skins {
+            assert!(
+                skin.bind_correction.is_empty(),
+                "a model whose meshes bind like the skeleton must stay uncorrected"
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "animation")]
     fn unskinned_morph_animation_emits_controller_and_morph_track() {
         use acacia_animation3d::{parse_scoped_morph_target_name, AnimationClip3D};
 

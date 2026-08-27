@@ -429,9 +429,38 @@ impl Default for ModelBoneTransform {
 
 /// Per-vertex skin influences, one entry per mesh vertex, with unbounded
 /// width. The emitter truncates to the top four weights and renormalizes.
+///
+/// `bind_correction` carries this mesh's own bind pose relative to the one
+/// stored on the shared skeleton. A source file may bind each mesh at a
+/// different pose (FBX writes one cluster per bone *and* mesh, glTF one
+/// inverse-bind array per skin), while the skeleton can only hold a single
+/// palette. Entry `j` is `skeleton_inverse_bind[j].inverse() * mesh_inverse_bind[j]`,
+/// right-multiplied onto the shared skinning matrix at render time. Empty when
+/// the mesh binds exactly like the skeleton, which is every single-skin model.
 #[derive(Debug, Clone, Default)]
 pub struct ModelSkin {
     pub influences: Vec<ModelInfluence>,
+    pub bind_correction: Vec<Mat4>,
+}
+
+/// Largest per-element deviation from identity still treated as "binds like the
+/// skeleton". Bind matrices are authored in centimeters and round-tripped
+/// through f64, so exact equality is too strict.
+const BIND_CORRECTION_EPSILON: f32 = 1e-6;
+
+impl ModelSkin {
+    /// Record this mesh's bind correction, dropping it when every entry is
+    /// identity within [`BIND_CORRECTION_EPSILON`]. Single-skin models then emit
+    /// exactly what they emitted before per-mesh bind poses were preserved.
+    pub fn set_bind_correction(&mut self, correction: Vec<Mat4>) {
+        let trivial = correction.iter().all(|m| {
+            m.to_cols_array()
+                .iter()
+                .zip(Mat4::IDENTITY.to_cols_array().iter())
+                .all(|(a, b)| (a - b).abs() <= BIND_CORRECTION_EPSILON)
+        });
+        self.bind_correction = if trivial { Vec::new() } else { correction };
+    }
 }
 
 #[derive(Debug, Clone, Default)]

@@ -124,6 +124,8 @@ struct Builder<'a> {
     mesh_cache: HashMap<u32, Vec<usize>>,
     /// ufbx mesh `element_id` -> per-control-point skin influences.
     cp_influences_cache: HashMap<u32, Vec<Vec<(u16, f32)>>>,
+    /// ufbx mesh `element_id` -> this mesh's bind pose relative to the skeleton.
+    bind_correction_cache: HashMap<u32, Vec<Mat4>>,
 }
 
 impl<'a> Builder<'a> {
@@ -147,6 +149,7 @@ impl<'a> Builder<'a> {
             node_index: HashMap::new(),
             mesh_cache: HashMap::new(),
             cp_influences_cache: HashMap::new(),
+            bind_correction_cache: HashMap::new(),
         }
     }
 }
