@@ -171,7 +171,7 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(64, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(72, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -197,6 +197,12 @@ public class VideoApiTests
         Assert.Equal(51, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioPriority)).ToInt32());
         Assert.Equal(52, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioVolume)).ToInt32());
         Assert.Equal(56, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioBus)).ToInt32());
+
+        // The presentation was appended after them for the same reason. The
+        // 64-byte record had no padding left, so these three take fresh space.
+        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Fit)).ToInt32());
+        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignX)).ToInt32());
+        Assert.Equal(68, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignY)).ToInt32());
     }
 
     [Fact]
@@ -209,6 +215,11 @@ public class VideoApiTests
         Assert.Equal((byte)0, (byte)VideoPlaybackState.Stopped);
         Assert.Equal((byte)1, (byte)VideoPlaybackState.Playing);
         Assert.Equal((byte)2, (byte)VideoPlaybackState.Paused);
+
+        Assert.Equal((byte)0, (byte)VideoFit.Contain);
+        Assert.Equal((byte)1, (byte)VideoFit.Cover);
+        Assert.Equal((byte)2, (byte)VideoFit.Stretch);
+        Assert.Equal((byte)3, (byte)VideoFit.Native);
     }
 
     /// <summary>
@@ -239,6 +250,11 @@ public class VideoApiTests
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioEnabled(false));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioBus(1));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioPriority(10));
+
+        // The presentation belongs to the surface the same way, and answers the
+        // same for one that is not there.
+        Assert.Throws<InvalidOperationException>(() => surface.SetFit(VideoFit.Cover));
+        Assert.Throws<InvalidOperationException>(() => surface.SetAlignment(0f, 1f));
     }
 
     [Fact]

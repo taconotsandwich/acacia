@@ -144,6 +144,9 @@ impl Presenter {
                     y_stride: planes.y_stride,
                     uv_stride: planes.uv_stride,
                     yuv_conversion_matrix: frame.yuv_conversion_matrix(),
+                    // The quad is the picture's own size, so every fit reduces
+                    // to the identity here and this test stays about colour.
+                    sample_transform: [1.0, 1.0, 0.0, 0.0],
                 },
             )
             .expect("upload the frame planes");

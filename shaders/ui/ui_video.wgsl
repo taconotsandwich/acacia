@@ -15,6 +15,11 @@ struct UiImageInstance {
 // name, so adopting that type later needs no reinterpretation here.
 struct UiVideoColor {
     yuv_conversion_matrix: mat4x4<f32>,
+    // (scale_x, scale_y, offset_x, offset_y), taking a quad coordinate to a
+    // picture coordinate. This is what contain, cover, stretch and native all
+    // reduce to: a scale and an offset per axis. Rotation and flip would make
+    // it an affine, and that is Lane 7's change rather than this one's.
+    sample_transform: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
@@ -89,12 +94,21 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    // The bars a `contain` fit leaves are not geometry: they are the fragments
+    // whose picture coordinate falls outside the picture. Discarding rather
+    // than clamping is what keeps the sampler from smearing the edge row
+    // across them.
+    let uv = in.uv * video.sample_transform.xy + video.sample_transform.zw;
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        discard;
+    }
+
     // Each plane is sized to its own visible extent, so the chroma planes take
     // the same normalized coordinate as luma and the sampler does the 2x
     // upsampling. Nothing here has to know the decoder's row padding.
-    let luma = textureSample(y_plane, plane_sampler, in.uv).r;
-    let cb = textureSample(cb_plane, plane_sampler, in.uv).r;
-    let cr = textureSample(cr_plane, plane_sampler, in.uv).r;
+    let luma = textureSample(y_plane, plane_sampler, uv).r;
+    let cb = textureSample(cb_plane, plane_sampler, uv).r;
+    let cr = textureSample(cr_plane, plane_sampler, uv).r;
 
     let encoded = clamp(
         (video.yuv_conversion_matrix * vec4<f32>(luma, cb, cr, 1.0)).rgb,

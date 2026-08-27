@@ -8,6 +8,7 @@ use acacia_ecs::Resource;
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::error::PlaybackError;
+use crate::presentation::VideoPresentation;
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
 
@@ -167,6 +168,7 @@ struct SurfaceRecord {
     last_error: Option<PlaybackError>,
     source: Option<SourceRequest>,
     audio: VideoAudioSettings,
+    presentation: VideoPresentation,
 }
 
 /// A source asked for through the API rather than written in the markup.
@@ -242,6 +244,22 @@ impl VideoState {
             .map_or_else(VideoAudioSettings::default, |record| record.audio)
     }
 
+    /// How this surface's picture is placed in its box.
+    pub fn presentation(&self, id: &VideoSurfaceId) -> VideoPresentation {
+        self.surfaces
+            .get(id)
+            .map_or_else(VideoPresentation::default, |record| record.presentation)
+    }
+
+    /// Change how this surface's picture is placed, from the next frame drawn.
+    ///
+    /// On the surface rather than on the session for the reason the audio
+    /// settings are: a game that asked for letterboxing is talking about the
+    /// surface, and the next clip is still that surface.
+    pub fn presentation_mut(&mut self, id: &VideoSurfaceId) -> &mut VideoPresentation {
+        &mut self.surfaces.entry(id.clone()).or_default().presentation
+    }
+
     /// Change what this surface asks of the mixer, from the next tick.
     ///
     /// Kept on the surface rather than on the session so that it outlives a
@@ -315,11 +333,18 @@ impl VideoState {
         let id = self.find(token)?;
         let record = self.surfaces.get(id)?;
         Some(match self.sessions.get(id) {
-            Some(session) => VideoSnapshot::of(id, record.generation, record.audio, session),
+            Some(session) => VideoSnapshot::of(
+                id,
+                record.generation,
+                record.audio,
+                record.presentation,
+                session,
+            ),
             None => VideoSnapshot::without_session(
                 id,
                 record.generation,
                 record.audio,
+                record.presentation,
                 record.last_error.clone(),
             ),
         })

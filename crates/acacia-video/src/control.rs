@@ -27,6 +27,11 @@
 //! the same reason they outlive a source change, so a surface a game turned
 //! down does not come back at full volume on the next clip.
 //!
+//! [`set_fit`] and [`set_alignment`] behave the same way and for the same
+//! reason: how a picture is placed in its box belongs to the box, which the
+//! surface has and the clip does not. They are read by the next frame drawn
+//! rather than by the next tick, since nothing in the session consults them.
+//!
 //! [`play`]: VideoSurface::play
 //! [`pause`]: VideoSurface::pause
 //! [`stop`]: VideoSurface::stop
@@ -41,11 +46,14 @@
 //! [`set_audio_enabled`]: VideoSurface::set_audio_enabled
 //! [`set_audio_bus`]: VideoSurface::set_audio_bus
 //! [`set_audio_priority`]: VideoSurface::set_audio_priority
+//! [`set_fit`]: VideoSurface::set_fit
+//! [`set_alignment`]: VideoSurface::set_alignment
 
 use acacia_core::Entity;
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
+use crate::presentation::{VideoFit, VideoPresentation};
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
 
@@ -244,6 +252,29 @@ impl VideoSurface<'_> {
         self.state
             .audio_settings_mut(&self.id)
             .set_priority(priority);
+    }
+
+    /// How this surface's picture is placed in its box, read together.
+    ///
+    /// Also on [`VideoSnapshot::presentation`], which is where a game reading
+    /// the rest of the surface should take it from.
+    pub fn presentation(&self) -> VideoPresentation {
+        self.state.presentation(&self.id)
+    }
+
+    /// How the picture is scaled into the box the layout gave it.
+    ///
+    /// Read by the next frame drawn rather than by the next tick, because
+    /// nothing in the session consults it -- the presenter turns this and the
+    /// laid-out box into the transform the shader samples with.
+    pub fn set_fit(&mut self, fit: VideoFit) {
+        self.state.presentation_mut(&self.id).set_fit(fit);
+    }
+
+    /// Where the picture sits on each axis when the fit leaves slack, from zero
+    /// at the left and top edge to one at the right and bottom.
+    pub fn set_alignment(&mut self, x: f32, y: f32) {
+        self.state.presentation_mut(&self.id).set_alignment(x, y);
     }
 
     fn session(&mut self) -> Option<&mut PlaybackSession> {

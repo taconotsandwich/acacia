@@ -4,6 +4,7 @@ use crate::audio_settings::VideoAudioSettings;
 use crate::decode::registry::Selection;
 use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
+use crate::presentation::VideoPresentation;
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 
 /// One surface's transport, source, and failure, as of one moment.
@@ -42,6 +43,9 @@ pub struct VideoSnapshot {
     /// than of the clip on it, so it reads the same across a source change and
     /// is answerable before any source has loaded.
     pub audio: VideoAudioSettings,
+    /// How the picture is placed in the box the layout gave it. A property of
+    /// the surface for the same reason [`Self::audio`] is.
+    pub presentation: VideoPresentation,
     /// Frame size in pixels, or zero by zero before the clip has loaded.
     pub width: u32,
     pub height: u32,
@@ -58,6 +62,7 @@ impl VideoSnapshot {
         id: &VideoSurfaceId,
         generation: u32,
         audio: VideoAudioSettings,
+        presentation: VideoPresentation,
         session: &PlaybackSession,
     ) -> Self {
         let clip = session.clip().get();
@@ -73,6 +78,7 @@ impl VideoSnapshot {
             looping: session.looping(),
             has_audio: clip.as_ref().is_some_and(|clip| clip.audio.is_some()),
             audio,
+            presentation,
             width: clip.as_ref().map_or(0, |clip| clip.width),
             height: clip.as_ref().map_or(0, |clip| clip.height),
             selection: session.selection().cloned(),
@@ -91,6 +97,7 @@ impl VideoSnapshot {
         id: &VideoSurfaceId,
         generation: u32,
         audio: VideoAudioSettings,
+        presentation: VideoPresentation,
         last_error: Option<PlaybackError>,
     ) -> Self {
         Self {
@@ -109,6 +116,7 @@ impl VideoSnapshot {
             looping: false,
             has_audio: false,
             audio,
+            presentation,
             width: 0,
             height: 0,
             selection: None,

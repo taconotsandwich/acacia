@@ -35,6 +35,7 @@ pub mod events;
 pub mod format;
 pub mod instance;
 pub mod plugin;
+pub mod presentation;
 pub mod session;
 pub mod snapshot;
 pub mod source;
@@ -65,6 +66,7 @@ pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACI
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 pub use plugin::VideoPlugin;
+pub use presentation::{VideoFit, VideoPresentation};
 pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;

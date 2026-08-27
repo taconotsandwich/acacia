@@ -41,6 +41,16 @@ generate_ffi = true
 public = true
 variants = ["Stopped", "Playing", "Paused"]
 
+# Mirrors `acacia_video::VideoFit`. The names are `object-fit`'s, and the order
+# matches `VideoFit::code`.
+[[types]]
+name = "VideoFit"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Contain", "Cover", "Stretch", "Native"]
+
 # Everything a game can ask about one surface, read at a single instant --
 # `acacia_video::VideoSnapshot` flattened for the ABI. Reading the fields one
 # call at a time can pair a position from before a seek with a state from after
@@ -80,6 +90,13 @@ fields = [
     { name = "audio_priority", type = "u8" },
     { name = "audio_volume", type = "f32" },
     { name = "audio_bus", type = "u32" },
+    # How the picture is placed in the box. Appended for the same reason the
+    # audio settings were: the record was 64 bytes with nothing after
+    # `audio_bus`, so these three take fresh space and move no offset already
+    # asserted.
+    { name = "fit", type = "VideoFit" },
+    { name = "align_x", type = "f32" },
+    { name = "align_y", type = "f32" },
 ]
 
 # Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which
@@ -300,6 +317,32 @@ params = [
     { name = "priority", type = "u8" },
 ]
 doc = "Set what the surface's voice is worth when the mixer runs out of them. Restarts a running voice."
+
+# Presentation belongs to the box rather than to the clip, so like the audio
+# settings it applies to a surface with no session and survives a source change.
+# It is read by the next frame drawn rather than by the next tick, since nothing
+# in the session consults it.
+
+[[functions]]
+name = "acacia_video_set_fit"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "fit", type = "u8" },
+]
+doc = "Set how the surface scales its picture into the box, as a `VideoFit` code; an unknown code is rejected."
+
+[[functions]]
+name = "acacia_video_set_alignment"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+]
+doc = "Set where the picture sits on each axis when the fit leaves slack, from zero at the left and top edge to one at the right and bottom."
 
 [[functions]]
 name = "acacia_video_set_source"

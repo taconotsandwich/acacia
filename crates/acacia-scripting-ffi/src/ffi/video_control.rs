@@ -4,13 +4,13 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{
-    FfiVideoBackend, FfiVideoErrorCategory, FfiVideoPlaybackState, FfiVideoReadiness,
+    FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness,
     FfiVideoSnapshot,
 };
-use acacia_video::{PlaybackError, VideoState, VideoSurface, VideoSurfaceToken};
+use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 64);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 72);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -34,6 +34,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 51);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 52);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 56);
+    // The presentation, appended after them for the same reason. The record had
+    // no padding left by then, so these three take fresh space rather than
+    // filling any.
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, fit) == 60);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, align_x) == 64);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, align_y) == 68);
 };
 
 thread_local! {
@@ -149,6 +155,9 @@ pub unsafe extern "C" fn acacia_video_read_snapshot(
             audio_priority: snapshot.audio.priority(),
             audio_volume: snapshot.audio.volume(),
             audio_bus: snapshot.audio.bus(),
+            fit: FfiVideoFit(snapshot.presentation.fit().code()),
+            align_x: snapshot.presentation.alignment()[0],
+            align_y: snapshot.presentation.alignment()[1],
         };
         Some((ffi, message))
     });
@@ -284,6 +293,26 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 #[no_mangle]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_audio_priority(priority))
+}
+
+/// Set how the surface scales its picture into the box it was laid out in.
+///
+/// Takes a `VideoFit` code; one naming no fit is refused rather than rounded to
+/// a fit nobody asked for.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
+    let Some(fit) = VideoFit::from_code(fit) else {
+        set_last_error("video fit code names no fit");
+        return StatusCode::InvalidArgument;
+    };
+    with_surface(surface, |mut surface| surface.set_fit(fit))
+}
+
+/// Set where the picture sits on each axis when the fit leaves slack, from zero
+/// at the left and top edge to one at the right and bottom.
+#[no_mangle]
+pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> StatusCode {
+    with_surface(surface, |mut surface| surface.set_alignment(x, y))
 }
 
 /// Play `src` on the surface instead of the source its markup names.

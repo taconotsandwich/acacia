@@ -827,6 +827,17 @@ impl FfiVideoPlaybackState {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoFit(pub u8);
+
+impl FfiVideoFit {
+    pub const CONTAIN: Self = Self(0);
+    pub const COVER: Self = Self(1);
+    pub const STRETCH: Self = Self(2);
+    pub const NATIVE: Self = Self(3);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiVideoSnapshot {
     pub surface: u64,
@@ -850,6 +861,9 @@ pub struct FfiVideoSnapshot {
     pub audio_priority: u8,
     pub audio_volume: f32,
     pub audio_bus: u32,
+    pub fit: FfiVideoFit,
+    pub align_x: f32,
+    pub align_y: f32,
 }
 
 #[repr(C)]

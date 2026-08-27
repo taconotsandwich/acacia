@@ -18,6 +18,7 @@ use std::time::Instant;
 use crate::error::PlaybackError;
 use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
+use crate::presentation::{parse_alignment, VideoFit, VideoPresentation};
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_app::Time;
 use acacia_core::Entity;
@@ -99,6 +100,11 @@ pub(crate) struct AuthoredSurface {
     autoplay: bool,
     speed: f32,
     playing: Option<String>,
+    /// `None` where the markup names none, so that removing the attribute is a
+    /// change back to the default rather than indistinguishable from never
+    /// having written one.
+    fit: Option<VideoFit>,
+    align: Option<[f32; 2]>,
 }
 
 fn authored_surface(attrs: &[(String, String)]) -> AuthoredSurface {
@@ -111,6 +117,8 @@ fn authored_surface(attrs: &[(String, String)]) -> AuthoredSurface {
             .filter(|speed| speed.is_finite())
             .unwrap_or(1.0),
         playing: attr(attrs, "data-playing").map(str::to_owned),
+        fit: attr(attrs, "object-fit").and_then(VideoFit::from_name),
+        align: attr(attrs, "object-position").and_then(parse_alignment),
     }
 }
 
@@ -234,6 +242,27 @@ pub fn ui_video_system(world: &mut World) {
             // before anything has played: a `<video>` with no source yet is
             // still one a game can bind to and hand a source to.
             state.observe(&id);
+
+            // Presentation is applied before anything about the source is
+            // decided, because it belongs to the box rather than to the clip: a
+            // surface with no source yet still has a fit, and one whose source
+            // failed keeps the one it was given. Edge-triggered for the reason
+            // the transport below is -- markup that has not changed must not
+            // undo a call a game made.
+            if previous.as_ref().is_none_or(|was| was.fit != markup.fit) {
+                state
+                    .presentation_mut(&id)
+                    .set_fit(markup.fit.unwrap_or_default());
+            }
+            if previous
+                .as_ref()
+                .is_none_or(|was| was.align != markup.align)
+            {
+                let [x, y] = markup
+                    .align
+                    .unwrap_or_else(|| VideoPresentation::default().alignment());
+                state.presentation_mut(&id).set_alignment(x, y);
+            }
 
             // A source handed over through the API replaces the markup's, and
             // holds until the author names a different one. The same rule the

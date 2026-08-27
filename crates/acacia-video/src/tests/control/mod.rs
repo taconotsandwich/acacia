@@ -202,3 +202,50 @@ fn each_surface_asks_for_its_own_sound() {
     assert_eq!(state.audio_settings(&id).volume(), 0.5);
     assert_eq!(state.audio_settings(&other).volume(), 1.0);
 }
+
+/// Presentation is a property of the box, which a surface has before it has a
+/// clip and keeps after one fails -- so, like the audio settings, it answers on
+/// a surface with no session.
+#[test]
+fn the_presentation_applies_to_a_surface_with_no_session() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    state.observe(&id);
+
+    let mut surface = state.surface(id.token()).expect("the document holds it");
+    assert_eq!(
+        surface.presentation(),
+        VideoPresentation::default(),
+        "contain and centred until something says otherwise"
+    );
+
+    surface.set_fit(VideoFit::Cover);
+    surface.set_alignment(0.0, 1.0);
+
+    assert_eq!(surface.presentation().fit(), VideoFit::Cover);
+    assert_eq!(surface.presentation().alignment(), [0.0, 1.0]);
+    assert_eq!(
+        surface.snapshot().presentation,
+        surface.presentation(),
+        "the snapshot is where a game reading the rest of the surface takes it from"
+    );
+}
+
+/// A source change replaces the session, so anything kept there would come back
+/// at its default on the next clip. This is the same reason the audio settings
+/// live on the surface, checked for the setting that has no session to lose.
+#[test]
+fn the_presentation_outlives_the_clip_it_was_set_on() {
+    let (mut state, id) = state_with_surface();
+    state
+        .surface(id.token())
+        .expect("live")
+        .set_fit(VideoFit::Native);
+
+    state.open(
+        id.clone(),
+        PlaybackSession::new(Handle::new(AssetId::new()), "other.webm".into()),
+    );
+
+    assert_eq!(state.presentation(&id).fit(), VideoFit::Native);
+}

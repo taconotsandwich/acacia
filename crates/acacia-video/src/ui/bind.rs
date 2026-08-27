@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
-use acacia_ui::DomTree;
+use acacia_ui::{DomTree, UiDocumentStore};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload};
 
@@ -16,6 +16,11 @@ pub(crate) struct VideoUiScratch {
     pub(super) seen_surfaces: HashSet<VideoSurfaceId>,
     pub(super) live_surface_keys: HashSet<u32>,
     pub(super) uploaded_revisions: HashMap<u32, u64>,
+    /// The sample transform each surface's uniform was last written with.
+    /// Kept because a resized box changes the transform while the picture on it
+    /// does not, and re-uploading three planes to say so would be the expensive
+    /// way to move a letterbox.
+    sample_transforms: HashMap<u32, [f32; 4]>,
     pub(super) surface_keys: HashMap<VideoSurfaceId, u32>,
     pub(super) previous_backgrounds: HashMap<VideoSurfaceId, Option<String>>,
     /// Where each surface sat in its document last frame. Purely a lookup for
@@ -136,6 +141,29 @@ pub(super) fn restore_background(
     );
 }
 
+/// The box the layout gave this surface's element, in layout pixels.
+///
+/// Only the size is read, so this is the node's own box rather than the
+/// walked-up absolute rect the hit test needs: the quad the painter emits for
+/// the background sentinel is exactly this size, with the picture spanning its
+/// whole `uv`.
+///
+/// `None` while the layout has not run, which is the frame a surface first
+/// appears on. The caller falls back to the picture's own size, which is the
+/// identity transform -- the surface draws stretched for one frame rather than
+/// blank, and is fitted from the next.
+fn box_size(
+    store: Option<&UiDocumentStore>,
+    scratch: &VideoUiScratch,
+    id: &VideoSurfaceId,
+) -> Option<[f32; 2]> {
+    let canvas = store?.get(id.entity())?;
+    let index = *scratch.dom_indices.get(id)? as usize;
+    let taffy = canvas.dom.nodes.get(index)?.taffy_node?;
+    let layout = canvas.layout_tree.layout(taffy);
+    Some([layout.width, layout.height])
+}
+
 /// PreRender: upload changed frames and release textures for removed surfaces.
 pub fn video_ui_bind_system(world: &mut World) {
     let state_ptr: *const VideoState = match world.get_resource::<VideoState>() {
@@ -150,6 +178,10 @@ pub fn video_ui_bind_system(world: &mut World) {
         Some(pipeline) => &*pipeline,
         None => return,
     };
+    let store_ptr: Option<*const UiDocumentStore> = match world.get_resource::<UiDocumentStore>() {
+        Some(store) => Some(&*store),
+        None => None,
+    };
     let mut scratch = world
         .remove_resource::<VideoUiScratch>()
         .unwrap_or_default();
@@ -159,13 +191,15 @@ pub fn video_ui_bind_system(world: &mut World) {
         return;
     };
 
-    // SAFETY: VideoState, GpuDevice, UiPipelineRes and UiGpuBuffers are
-    // distinct resources; only UiGpuBuffers is mutated.
+    // SAFETY: VideoState, GpuDevice, UiPipelineRes, UiDocumentStore and
+    // UiGpuBuffers are distinct resources; only UiGpuBuffers is mutated.
     let state = unsafe { &*state_ptr };
     let gpu = unsafe { &*gpu_ptr };
     let pipeline_res = unsafe { &*pipeline_ptr };
+    let store = store_ptr.map(|store| unsafe { &*store });
     if scratch.pipeline_layout.as_ref() != Some(&pipeline_res.video_bg_layout) {
         scratch.uploaded_revisions.clear();
+        scratch.sample_transforms.clear();
         scratch.pipeline_layout = Some(pipeline_res.video_bg_layout.clone());
         buffers.clear_surface_planes();
     }
@@ -179,9 +213,24 @@ pub fn video_ui_bind_system(world: &mut World) {
             continue;
         };
         scratch.live_surface_keys.insert(key);
+        let picture = [frame.width as f32, frame.height as f32];
+        let sample_transform = state
+            .presentation(id)
+            .sample_transform(picture, box_size(store, &scratch, id).unwrap_or(picture));
         if scratch.uploaded_revisions.get(&key) == Some(&revision)
             && buffers.has_surface_planes(key)
         {
+            // The picture has not changed but the box may have. Rewriting the
+            // transform alone is what makes a resize cost sixteen bytes rather
+            // than a frame.
+            if scratch.sample_transforms.get(&key) != Some(&sample_transform) {
+                match buffers.write_surface_transform(gpu, key, sample_transform) {
+                    Ok(()) => {
+                        scratch.sample_transforms.insert(key, sample_transform);
+                    }
+                    Err(error) => tracing::warn!(%error, "failed to fit video UI surface"),
+                }
+            }
             continue;
         }
         // The planes go up untouched and the shader converts per fragment, so
@@ -201,16 +250,21 @@ pub fn video_ui_bind_system(world: &mut World) {
                 y_stride: planes.y_stride,
                 uv_stride: planes.uv_stride,
                 yuv_conversion_matrix: frame.yuv_conversion_matrix(),
+                sample_transform,
             },
         ) {
             tracing::warn!(%error, "failed to upload video UI surface");
         } else {
             scratch.uploaded_revisions.insert(key, revision);
+            scratch.sample_transforms.insert(key, sample_transform);
         }
     }
     buffers.clear_unused_surfaces(&scratch.live_surface_keys);
     scratch
         .uploaded_revisions
+        .retain(|key, _| scratch.live_surface_keys.contains(key));
+    scratch
+        .sample_transforms
         .retain(|key, _| scratch.live_surface_keys.contains(key));
     scratch.live_surface_keys.clear();
     world.insert_resource(scratch);

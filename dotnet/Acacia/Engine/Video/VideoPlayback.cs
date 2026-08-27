@@ -33,6 +33,9 @@ public readonly struct VideoSnapshot
         Width = native.Width;
         Height = native.Height;
         Backend = native.Backend;
+        Fit = native.Fit;
+        AlignmentX = native.AlignX;
+        AlignmentY = native.AlignY;
         Error = error;
     }
 
@@ -104,6 +107,25 @@ public readonly struct VideoSnapshot
     /// build. <see cref="VideoBackend.Unknown"/> when nothing is loaded.
     /// </summary>
     public VideoBackend Backend { get; }
+
+    /// <summary>
+    /// How the picture is scaled into the box the layout gave it. Belongs to
+    /// the surface rather than to the clip, so it reads the same across a
+    /// source change.
+    /// </summary>
+    public VideoFit Fit { get; }
+
+    /// <summary>
+    /// Where the picture sits horizontally when the fit leaves slack, from zero
+    /// at the left edge to one at the right.
+    /// </summary>
+    public float AlignmentX { get; }
+
+    /// <summary>
+    /// Where the picture sits vertically when the fit leaves slack, from zero
+    /// at the top edge to one at the bottom.
+    /// </summary>
+    public float AlignmentY { get; }
 
     /// <summary>
     /// Why the surface has no picture, when it failed. This outlives the
@@ -211,6 +233,25 @@ public readonly partial struct VideoSurface
             "Video set audio priority failed");
 
     /// <summary>
+    /// Set how the picture is scaled into the box the layout gave this surface.
+    /// </summary>
+    /// <remarks>
+    /// This and <see cref="SetAlignment"/> belong to the surface for the reason
+    /// the audio settings do, so they apply to a surface with no clip and
+    /// survive a source change. They are read by the next frame drawn rather
+    /// than by the next update, since nothing in playback consults them.
+    /// </remarks>
+    public void SetFit(VideoFit fit) =>
+        Command(NativeMethods.acacia_video_set_fit(Id, (byte)fit), "Video set fit failed");
+
+    /// <summary>
+    /// Set where the picture sits on each axis when the fit leaves slack, from
+    /// zero at the left and top edge to one at the right and bottom.
+    /// </summary>
+    public void SetAlignment(float x, float y) =>
+        Command(NativeMethods.acacia_video_set_alignment(Id, x, y), "Video set alignment failed");
+
+    /// <summary>
     /// Play <paramref name="src"/> here instead of the source the element's
     /// markup names.
     /// </summary>
@@ -255,6 +296,7 @@ public readonly partial struct VideoSurface
         EnumGuards.ThrowIfUndefined(native.Readiness, nameof(VideoSnapshot.Readiness));
         EnumGuards.ThrowIfUndefined(native.State, nameof(VideoSnapshot.State));
         EnumGuards.ThrowIfUndefined(native.Backend, nameof(VideoSnapshot.Backend));
+        EnumGuards.ThrowIfUndefined(native.Fit, nameof(VideoSnapshot.Fit));
         snapshot = new VideoSnapshot(native, ReadError(native));
         return true;
     }

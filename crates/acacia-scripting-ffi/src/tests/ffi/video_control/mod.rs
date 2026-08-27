@@ -5,7 +5,7 @@ use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_video::{
     BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError,
-    VideoErrorCategory, VideoSurfaceId,
+    VideoErrorCategory, VideoFit, VideoSurfaceId,
 };
 
 fn blank_snapshot() -> FfiVideoSnapshot {
@@ -31,6 +31,9 @@ fn blank_snapshot() -> FfiVideoSnapshot {
         audio_priority: 0,
         audio_volume: 0.0,
         audio_bus: 0,
+        fit: FfiVideoFit(0),
+        align_x: 0.0,
+        align_y: 0.0,
     }
 }
 
@@ -230,6 +233,51 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
 }
 
+/// The presentation belongs to the surface the way the audio settings do, so
+/// it too answers on one whose source never loaded.
+#[test]
+fn the_presentation_crosses_the_abi_and_reads_back() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+
+    let (_, before) = read(surface);
+    assert_eq!(before.fit.0, VideoFit::Contain.code());
+    assert_eq!(before.align_x, 0.5);
+    assert_eq!(before.align_y, 0.5);
+
+    assert_eq!(
+        acacia_video_set_fit(surface, VideoFit::Cover.code()),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_video_set_alignment(surface, 0.0, 1.0),
+        StatusCode::Ok
+    );
+
+    let (_, after) = read(surface);
+    clear_world_ptr();
+
+    assert_eq!(after.fit.0, VideoFit::Cover.code());
+    assert_eq!(after.align_x, 0.0);
+    assert_eq!(after.align_y, 1.0);
+}
+
+/// A code from a newer build names a fit this one cannot honour, and guessing
+/// at it would leave the surface presenting something nobody asked for.
+#[test]
+fn a_fit_code_this_build_does_not_know_is_rejected() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let status = acacia_video_set_fit(id.token().get(), 9);
+    let (_, snapshot) = read(id.token().get());
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(snapshot.fit.0, VideoFit::Contain.code());
+}
+
 #[test]
 fn a_command_on_a_token_naming_no_surface_is_rejected() {
     let (mut world, _) = world_with_surface();
@@ -312,4 +360,8 @@ fn the_generated_constants_match_the_engine_codes() {
         FfiVideoPlaybackState::PAUSED.0,
         PlaybackState::Paused.code()
     );
+    assert_eq!(FfiVideoFit::CONTAIN.0, VideoFit::Contain.code());
+    assert_eq!(FfiVideoFit::COVER.0, VideoFit::Cover.code());
+    assert_eq!(FfiVideoFit::STRETCH.0, VideoFit::Stretch.code());
+    assert_eq!(FfiVideoFit::NATIVE.0, VideoFit::Native.code());
 }
