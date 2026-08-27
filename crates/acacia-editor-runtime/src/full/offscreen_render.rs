@@ -15,7 +15,10 @@ use acacia_node::{load_node_file_into_world, NodeComponentRegistry};
 use acacia_render::frame_target::FrameTargetDescriptor;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
-use super::{app_stack, render_preview, ui_bridge, viewport, world_node, OwnedApp, SCRIPTS_DIR};
+use super::{
+    app_stack, project_config, render_preview, ui_bridge, viewport, world_node, OwnedApp,
+    SCRIPTS_DIR,
+};
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn with_offscreen_app<T>(
@@ -58,6 +61,12 @@ pub(super) fn render_frame(
         let height = height.max(1);
 
         with_offscreen_app(app_stack::build_render_app(), |app| {
+            // Install the project's engine packages before anything reads the
+            // component registry: canonicalization rejects any component whose
+            // plugin is absent, so an unanimated stack fails every scene that
+            // uses one (`unknown component: <uuid>`).
+            project_config::apply_engine_packages(app, project_root)?;
+
             let scripts_dir = project_root.join(SCRIPTS_DIR);
             let field_map = if scripts_dir.join("field_map.bin").exists()
                 || scripts_dir.join("behavior_manifest.json").exists()

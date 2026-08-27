@@ -81,6 +81,47 @@ Material = "00000000-0000-0000-0000-0000000000f1"
 Enabled = true
 "#;
 
+// A camera plus an animated node, written the way the editor saves a scene:
+// components keyed by stable descriptor id rather than by name. Canonicalization
+// passes a descriptor-id key through untouched, so `Animator3D`
+// (267c3952-600c-59c9-a66a-1cdf91bddbbb) reaches the world loader as-is and the
+// load fails with "unknown component" unless the project's
+// `acacia-animation3d` engine package registered it first.
+const ANIMATED_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ae"
+name = "AnimatedTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000e1"
+name = "Camera"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 3.0]
+rotation = [0.0, 1.0, 0.0, 0.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.05
+ClearColorG = 0.55
+ClearColorB = 0.65
+ClearColorA = 1.0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000e2"
+name = "Animated"
+order = 1
+dimension = "3d"
+
+# Animator3D: Speed = 1.0, LodLevel = 0, Enabled = true.
+[node.components.267c3952-600c-59c9-a66a-1cdf91bddbbb.fields]
+17ed646f-2c2e-5b4e-b8c7-55108950a3ee = 1.0
+2003feab-64c3-541d-b854-4d0debbbe0cc = 0
+9086343c-d216-51b1-b733-aed4377e5aee = true
+"#;
+
 const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
 
 const UI_SCENE: &str = r#"[node_file]
@@ -290,5 +331,43 @@ fn render_cube_geometry_to_image() {
     assert!(
         frame.non_blank,
         "expected the placeholder cube to render visible geometry (non-uniform frame)"
+    );
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_animated_scene_installs_project_engine_packages() {
+    let world: NodeFile = toml::from_str(ANIMATED_SCENE).expect("parse animated world");
+    let project = tempfile::tempdir().expect("create temp project");
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        r#"[project]
+name = "animated-render-test"
+
+[engine]
+version = "test-engine"
+
+[engine.packages]
+enabled = ["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"]
+"#,
+    )
+    .expect("write project manifest");
+
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-animated.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&world, project.path(), 320, 180, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    assert!(out.is_file(), "image file should be written");
+    assert_eq!((frame.width, frame.height), (320, 180));
+    assert!(
+        frame.mean_luma > 0.05,
+        "expected a non-black clear color, got mean luma {}",
+        frame.mean_luma
     );
 }
