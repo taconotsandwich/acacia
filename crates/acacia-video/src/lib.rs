@@ -28,6 +28,7 @@ pub(crate) mod audio_route;
 pub mod authoring;
 pub mod clip;
 pub mod decode;
+pub mod error;
 pub mod events;
 pub mod format;
 pub mod instance;
@@ -54,6 +55,7 @@ pub use decode::{
     default_registry, ColorMatrix, ColorRange, DecodeInterrupt, FramePayload, PlaneError,
     VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
+pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{VideoState, VideoSurfaceId};

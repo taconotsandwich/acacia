@@ -163,6 +163,7 @@ pub struct VideoAudioMetadata {
 }
 
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum VideoError {
     #[error("video decode failed: {0}")]
     Decode(String),
@@ -170,6 +171,27 @@ pub enum VideoError {
     Unsupported(String),
     #[error("video has no frames")]
     Empty,
+    /// The clip never opened. Raised by the playback path rather than by a
+    /// decoder, which is why no decode site constructs it: by the time a
+    /// backend is asked for anything, the source is already open.
+    #[error("video source unavailable: {0}")]
+    Source(String),
+}
+
+impl VideoError {
+    /// How a game should classify this failure. See
+    /// [`crate::error::VideoErrorCategory`] for why the decoder's own
+    /// vocabulary is not what crosses the ABI.
+    pub fn category(&self) -> crate::error::VideoErrorCategory {
+        use crate::error::VideoErrorCategory as Category;
+
+        match self {
+            Self::Decode(_) => Category::Decode,
+            Self::Unsupported(_) => Category::Unsupported,
+            Self::Empty => Category::Empty,
+            Self::Source(_) => Category::Source,
+        }
+    }
 }
 
 impl From<PlaneError> for VideoError {

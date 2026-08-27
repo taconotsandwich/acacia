@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 
 use acacia_core::Entity;
 
+use crate::error::PlaybackError;
 use crate::instance::VideoSurfaceId;
 
 /// What happened to a playing video.
@@ -20,8 +21,9 @@ pub enum VideoEventKind {
     Ended,
     /// A looping clip wrapped back to the start.
     Looped,
-    /// Playback failed (decode/load error). Carries a message.
-    Error(String),
+    /// Playback failed. Carries a category a game can branch on, the text,
+    /// and the backend that produced it when one did.
+    Error(PlaybackError),
 }
 
 impl VideoEventKind {
@@ -33,8 +35,8 @@ impl VideoEventKind {
     /// the previous one did not.
     ///
     /// `Started` and `Ended` describe a transport state, so a second identical
-    /// one is noise. `Looped` counts wraps and `Error` carries distinct text,
-    /// so neither collapses.
+    /// one is noise. `Looped` counts wraps and `Error` carries a distinct
+    /// failure, so neither collapses.
     fn collapses_when_repeated(&self) -> bool {
         matches!(self, Self::Started | Self::Ended)
     }

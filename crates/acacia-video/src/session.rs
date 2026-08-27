@@ -18,6 +18,7 @@ use acacia_loader::{Handle, HandleState};
 use crate::clip::VideoClip;
 use crate::decode::registry::Selection;
 use crate::decode::{VideoError, VideoFrame};
+use crate::error::PlaybackError;
 use crate::events::VideoEventKind;
 use crate::stream::StreamState;
 
@@ -291,7 +292,7 @@ impl PlaybackSession {
                     .map(|error| error.to_string())
                     .unwrap_or_else(|| "video asset is missing".to_string());
                 let message = format!("load video asset '{}' failed: {detail}", self.src);
-                self.fail(message, audio)
+                self.fail(PlaybackError::source(message), audio)
             }
             Readiness::Loading => {
                 // The decoder holds a clip that is being replaced under it.
@@ -344,7 +345,8 @@ impl PlaybackSession {
 
         match self.drive_stream(clip) {
             Err(error) => {
-                let mut update = self.fail(error.to_string(), audio);
+                let backend = self.selection().map(|selection| selection.chosen);
+                let mut update = self.fail(PlaybackError::decode(&error, backend), audio);
                 events.append(&mut update.events);
                 SessionUpdate {
                     events,
@@ -392,12 +394,12 @@ impl PlaybackSession {
     /// Stop on an error: the transport halts and the decoder is released, so a
     /// caller that keeps the session sees a `Failed` readiness rather than a
     /// stalled picture.
-    fn fail(&mut self, message: String, audio: AudioTick<'_>) -> SessionUpdate {
+    fn fail(&mut self, error: PlaybackError, audio: AudioTick<'_>) -> SessionUpdate {
         self.state = PlaybackState::Stopped;
         self.stream = None;
         self.stop_audio(audio);
         SessionUpdate {
-            events: vec![VideoEventKind::Error(message)],
+            events: vec![VideoEventKind::Error(error)],
             readiness: Readiness::Failed,
         }
     }
