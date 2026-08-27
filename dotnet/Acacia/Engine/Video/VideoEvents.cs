@@ -57,7 +57,7 @@ public readonly struct VideoPlaybackError
 /// <see cref="ForAuthoredId"/> and compare it against the surface an event
 /// carries.
 /// </remarks>
-public readonly struct VideoSurface : IEquatable<VideoSurface>
+public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 {
     internal VideoSurface(ulong id) => Id = id;
 

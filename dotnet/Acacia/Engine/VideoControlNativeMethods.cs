@@ -1,0 +1,47 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+internal static partial class NativeMethods
+{
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_read_snapshot(ulong surface, IntPtr outSnapshot);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_video_snapshot_message(IntPtr buf, int bufLen);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_play(ulong surface);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_pause(ulong surface);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_stop(ulong surface);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_seek(ulong surface, double seconds);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_looping(ulong surface, byte looping);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_speed(ulong surface, float speed);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_set_source(ulong surface, IntPtr src, int srcLen);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_video_clear_source(ulong surface);
+}

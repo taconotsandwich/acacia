@@ -154,6 +154,71 @@ public class VideoApiTests
     }
 
     [Fact]
+    public void FfiVideoSnapshot_LayoutIsStable()
+    {
+        Assert.Equal(56, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Speed)).ToInt32());
+        Assert.Equal(28, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Width)).ToInt32());
+        Assert.Equal(32, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Height)).ToInt32());
+        Assert.Equal(36, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Generation)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Readiness)).ToInt32());
+        Assert.Equal(41, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.State)).ToInt32());
+        Assert.Equal(42, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Looping)).ToInt32());
+        Assert.Equal(43, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.HasAudio)).ToInt32());
+        Assert.Equal(44, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.SurfaceStable)).ToInt32());
+        Assert.Equal(45, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Backend)).ToInt32());
+        Assert.Equal(46, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorCategory)).ToInt32());
+        Assert.Equal(47, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorBackend)).ToInt32());
+        Assert.Equal(48, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorRetryable)).ToInt32());
+    }
+
+    [Fact]
+    public void VideoTransportEnums_HaveStableDiscriminants()
+    {
+        Assert.Equal((byte)0, (byte)VideoReadiness.Loading);
+        Assert.Equal((byte)1, (byte)VideoReadiness.Ready);
+        Assert.Equal((byte)2, (byte)VideoReadiness.Failed);
+
+        Assert.Equal((byte)0, (byte)VideoPlaybackState.Stopped);
+        Assert.Equal((byte)1, (byte)VideoPlaybackState.Playing);
+        Assert.Equal((byte)2, (byte)VideoPlaybackState.Paused);
+    }
+
+    /// <summary>
+    /// There is no engine world in this process, so what a real call proves here
+    /// is that the binding reaches the export and reports a failure rather than
+    /// inventing a snapshot. A surface a game cannot reach must never read as a
+    /// stopped one.
+    /// </summary>
+    [Fact]
+    public void VideoSurface_SnapshotReportsFailureRatherThanInventingOne()
+    {
+        if (!VideoFfiAvailability.ControlIsAvailable) return;
+
+        var surface = VideoSurface.ForAuthoredId(
+            new EntityRef(new Entity { Bits = 1 }),
+            "intro");
+
+        Assert.False(surface.TryGetSnapshot(out _));
+        Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
+        Assert.Throws<InvalidOperationException>(surface.Play);
+        Assert.Throws<InvalidOperationException>(() => surface.Seek(1.0));
+        Assert.Throws<InvalidOperationException>(() => surface.SetSource("clip.webm"));
+    }
+
+    [Fact]
+    public void VideoSurface_RejectsASourceItCannotSend()
+    {
+        var surface = VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 1 }), "intro");
+
+        Assert.Throws<ArgumentNullException>(() => surface.SetSource(null!));
+        Assert.Throws<ArgumentException>(() => surface.SetSource(string.Empty));
+    }
+
+    [Fact]
     public void VideoEvents_PositionalSurfaceSaysItWillMove()
     {
         Events.ClearForTests();

@@ -35,6 +35,21 @@ pub enum PlaybackState {
     Paused,
 }
 
+impl PlaybackState {
+    /// The value this state travels as across the ABI.
+    ///
+    /// Written out rather than derived from the discriminant so that reordering
+    /// the variants cannot silently renumber a contract, which is the same
+    /// reason `VideoErrorCategory::code` exists.
+    pub fn code(self) -> u8 {
+        match self {
+            Self::Stopped => 0,
+            Self::Playing => 1,
+            Self::Paused => 2,
+        }
+    }
+}
+
 /// How far along a session is, as a presenter sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Readiness {
@@ -44,6 +59,18 @@ pub enum Readiness {
     Ready,
     /// The session stopped on an error and holds no decoder.
     Failed,
+}
+
+impl Readiness {
+    /// The value this readiness travels as across the ABI. Written out for the
+    /// reason [`PlaybackState::code`] is.
+    pub fn code(self) -> u8 {
+        match self {
+            Self::Loading => 0,
+            Self::Ready => 1,
+            Self::Failed => 2,
+        }
+    }
 }
 
 /// The frame a presenter should be showing, and a revision that changes only

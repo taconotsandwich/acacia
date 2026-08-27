@@ -16,4 +16,11 @@ internal static class VideoFfiAvailability
         "acacia_video_events_read",
         "acacia_video_event_message",
         "acacia_video_surface_token");
+
+    public static bool ControlIsAvailable => NativeFfiFixture.IsAvailable(
+        "video.control",
+        "acacia_video_read_snapshot",
+        "acacia_video_snapshot_message",
+        "acacia_video_play",
+        "acacia_video_set_source");
 }

@@ -772,10 +772,91 @@ pub struct FfiFfiUiCanvas {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFfiUiActionEvent {
+    pub action_id: u64,
+    pub event_type: u8,
+    pub x: f32,
+    pub y: f32,
+    pub dx: f32,
+    pub dy: f32,
+    pub button: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoErrorCategory(pub u8);
+
+impl FfiVideoErrorCategory {
+    pub const NONE: Self = Self(0);
+    pub const SOURCE: Self = Self(1);
+    pub const UNSUPPORTED: Self = Self(2);
+    pub const DECODE: Self = Self(3);
+    pub const EMPTY: Self = Self(4);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoBackend(pub u8);
+
+impl FfiVideoBackend {
+    pub const UNKNOWN: Self = Self(0);
+    pub const AV1_SOFTWARE: Self = Self(1);
+    pub const VULKAN: Self = Self(2);
+    pub const VIDEO_TOOLBOX: Self = Self(3);
+    pub const WEB_CODECS: Self = Self(4);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoReadiness(pub u8);
+
+impl FfiVideoReadiness {
+    pub const LOADING: Self = Self(0);
+    pub const READY: Self = Self(1);
+    pub const FAILED: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoPlaybackState(pub u8);
+
+impl FfiVideoPlaybackState {
+    pub const STOPPED: Self = Self(0);
+    pub const PLAYING: Self = Self(1);
+    pub const PAUSED: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiVideoSnapshot {
+    pub surface: u64,
+    pub position: f64,
+    pub duration: f64,
+    pub speed: f32,
+    pub width: u32,
+    pub height: u32,
+    pub generation: u32,
+    pub readiness: FfiVideoReadiness,
+    pub state: FfiVideoPlaybackState,
+    pub looping: u8,
+    pub has_audio: u8,
+    pub surface_stable: u8,
+    pub backend: FfiVideoBackend,
+    pub error_category: FfiVideoErrorCategory,
+    pub error_backend: FfiVideoBackend,
+    pub error_retryable: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiVideoEvent {
     pub entity: u64,
-    pub dom_index: u32,
+    pub surface: u64,
     pub event_type: u8,
+    pub error_category: FfiVideoErrorCategory,
+    pub error_backend: FfiVideoBackend,
+    pub error_retryable: u8,
+    pub surface_stable: u8,
 }
 
 #[repr(C)]
@@ -796,3 +877,4 @@ pub struct FfiWindowDescriptor {
     pub cursor_visible: u8,
     pub cursor_lock_mode: u8,
 }
+

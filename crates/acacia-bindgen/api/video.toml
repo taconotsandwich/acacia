@@ -23,6 +23,56 @@ generate_ffi = true
 public = true
 variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
 
+# Mirrors `acacia_video::Readiness`. Order matches `Readiness::code`.
+[[types]]
+name = "VideoReadiness"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Loading", "Ready", "Failed"]
+
+# Mirrors `acacia_video::PlaybackState`. Order matches `PlaybackState::code`.
+[[types]]
+name = "VideoPlaybackState"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Stopped", "Playing", "Paused"]
+
+# Everything a game can ask about one surface, read at a single instant --
+# `acacia_video::VideoSnapshot` flattened for the ABI. Reading the fields one
+# call at a time can pair a position from before a seek with a state from after
+# it, which describes a moment the engine was never in.
+#
+# The failure's text is the one field that cannot travel in a fixed-layout
+# record, so it is parked per read and fetched by
+# `acacia_video_snapshot_message`, the shape the event drain already uses.
+[[types]]
+name = "VideoSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiVideoSnapshot"
+fields = [
+    { name = "surface", type = "u64" },
+    { name = "position", type = "f64" },
+    { name = "duration", type = "f64" },
+    { name = "speed", type = "f32" },
+    { name = "width", type = "u32" },
+    { name = "height", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "readiness", type = "VideoReadiness" },
+    { name = "state", type = "VideoPlaybackState" },
+    { name = "looping", type = "u8" },
+    { name = "has_audio", type = "u8" },
+    { name = "surface_stable", type = "u8" },
+    { name = "backend", type = "VideoBackend" },
+    { name = "error_category", type = "VideoErrorCategory" },
+    { name = "error_backend", type = "VideoBackend" },
+    { name = "error_retryable", type = "u8" },
+]
+
 [[types]]
 name = "VideoEvent"
 kind = "struct"
@@ -69,3 +119,109 @@ params = [
     { name = "id_len", type = "i32" },
 ]
 doc = "The surface token for the element carrying this authored id on this canvas."
+
+# ---------------------------------------------------------------------------
+# Transport
+#
+# One function per command rather than one command function with an argument,
+# because the arguments are of different types and a single entry point would
+# have to erase them. Each takes the surface token an event carries or
+# `acacia_video_surface_token` resolves, and reports `InvalidHandle` for a
+# surface the document no longer holds.
+#
+# A command on a surface with no clip is accepted and does nothing: the snapshot
+# already says why it is not playing, and a status that only ever means "read
+# the snapshot" is worse than reading the snapshot.
+# ---------------------------------------------------------------------------
+
+# Named `read_snapshot` rather than `snapshot`: a C struct typedef and a
+# function share one namespace, and the generated header already carries an
+# `acacia_video_snapshot` type.
+[[functions]]
+name = "acacia_video_read_snapshot"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "out_snapshot", type = "*mut VideoSnapshot" },
+]
+doc = "Read everything known about one surface at a single instant."
+
+[[functions]]
+name = "acacia_video_snapshot_message"
+returns = "i32"
+skip_csharp = true
+params = [
+    { name = "buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the failure message from the most recent snapshot into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_video_play"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Play the surface, restarting from zero when it had ended."
+
+[[functions]]
+name = "acacia_video_pause"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Hold the surface on the frame it is showing."
+
+[[functions]]
+name = "acacia_video_stop"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Stop the surface and reset its position to zero."
+
+[[functions]]
+name = "acacia_video_seek"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "seconds", type = "f64" },
+]
+doc = "Ask the surface to move to a position; successive asks before the next update collapse to the last."
+
+[[functions]]
+name = "acacia_video_set_looping"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "looping", type = "u8" },
+]
+doc = "Set whether the surface restarts when it reaches the end (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_video_set_speed"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "speed", type = "f32" },
+]
+doc = "Set the rate the surface plays at."
+
+[[functions]]
+name = "acacia_video_set_source"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "src", type = "*const u8" },
+    { name = "src_len", type = "i32" },
+]
+doc = "Play this source on the surface instead of the one its markup names, from the next update."
+
+[[functions]]
+name = "acacia_video_clear_source"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Show nothing on the surface, whatever its markup says."

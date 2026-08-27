@@ -103,6 +103,15 @@ impl VideoSurfaceToken {
     pub fn get(self) -> u64 {
         self.0
     }
+
+    /// A token read back from outside the engine.
+    ///
+    /// No validation, and none is possible: the digest carries no structure to
+    /// check against. A value that names nothing simply resolves to no surface,
+    /// which is what [`VideoState::surface`] reports.
+    pub fn from_raw(value: u64) -> Self {
+        Self(value)
+    }
 }
 
 /// FNV-1a 64, the workspace's stable-identity digest -- see `ui_action_id`.
