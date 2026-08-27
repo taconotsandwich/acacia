@@ -15,6 +15,64 @@ use crate::error::PlaybackError;
 use crate::session::{ClockStep, Motion};
 use crate::stream::StreamState;
 
+/// What the decoder has to show this tick.
+///
+/// Three facts rather than one, because the decoder keeps its picture and the
+/// interesting states are the ones where that picture is not the answer. There
+/// is something to draw; it covers where the clock is; and no seek is still in
+/// flight. Drawing wants the first, a stall is the second going false, and a
+/// seek completes on the third.
+#[derive(Clone, Copy)]
+pub(super) struct Picture {
+    has_frame: bool,
+    covers_clock: bool,
+    settled: bool,
+}
+
+impl Picture {
+    fn of(stream: &StreamState, clock: f64) -> Self {
+        let current = stream.current();
+        Self {
+            has_frame: current.is_some(),
+            covers_clock: current.is_some_and(|frame| frame.pts + frame.duration > clock),
+            settled: stream.settled(),
+        }
+    }
+
+    /// A picture that answers where the clock is. Tests only -- the session
+    /// itself never states any of these, it reads them off the stream.
+    #[cfg(test)]
+    pub(super) fn settled(covers_clock: bool) -> Self {
+        Self {
+            has_frame: covers_clock,
+            covers_clock,
+            settled: true,
+        }
+    }
+
+    /// A picture with a seek still in flight: whatever is on screen is from
+    /// before the seek, so it is drawn and it answers nothing.
+    #[cfg(test)]
+    pub(super) fn seeking(has_frame: bool) -> Self {
+        Self {
+            has_frame,
+            covers_clock: false,
+            settled: false,
+        }
+    }
+
+    /// The decoder has fallen behind: the frame on screen no longer covers the
+    /// clock, and nothing was asked for that has not arrived.
+    #[cfg(test)]
+    pub(super) fn behind() -> Self {
+        Self {
+            has_frame: true,
+            covers_clock: false,
+            settled: true,
+        }
+    }
+}
+
 impl PlaybackSession {
     /// Advance one frame of engine time: route audio, move the clock, and keep
     /// the decoder pointed at the frame the clock now covers.
@@ -68,7 +126,6 @@ impl PlaybackSession {
                 // having none until then is loading rather than stalling.
                 self.frame_presented = false;
                 self.ever_presented = false;
-                self.repositioning = false;
                 SessionUpdate::quiet(Readiness::Loading)
             }
             Readiness::Ready => {
@@ -124,8 +181,8 @@ impl PlaybackSession {
                     readiness: update.readiness,
                 }
             }
-            Ok(has_frame) => {
-                self.note_picture(has_frame, &mut events);
+            Ok(picture) => {
+                self.note_picture(picture, &mut events);
                 SessionUpdate {
                     events,
                     readiness: Readiness::Ready,
@@ -136,29 +193,44 @@ impl PlaybackSession {
 
     /// Report what the picture did this tick.
     ///
-    /// A frame where there was none is a picture appearing, whatever put it
-    /// there, so it is one rule rather than one per cause. `SeekCompleted`
-    /// rides alongside to say the frame is the one that was asked for.
-    pub(super) fn note_picture(&mut self, has_frame: bool, events: &mut Vec<VideoEventKind>) {
-        if has_frame {
+    /// Presenting is the clock being covered rather than a frame merely
+    /// existing, and that one change is what both events here turn on. A cover
+    /// where there was none is a picture appearing, whatever put it there, so
+    /// it is one rule rather than one per cause; a cover lost while playing is
+    /// the decoder falling behind, which is what a stall is.
+    ///
+    /// Both wait on `settled`, because until a seek is answered a picture that
+    /// does not cover the clock is that seek rather than a decoder falling
+    /// behind -- a clip wrapping round to its start is the ordinary case, and
+    /// reporting one as a stall would call every loop a fault.
+    ///
+    /// `SeekCompleted` is the one that does not also wait on the clock being
+    /// covered. A seek into the tail of a clip whose soundtrack outlasts its
+    /// picture is finished when the decoder says there is nothing further;
+    /// holding it back until a frame covers a time no frame covers would never
+    /// report at all.
+    pub(super) fn note_picture(&mut self, picture: Picture, events: &mut Vec<VideoEventKind>) {
+        if picture.covers_clock {
             if !self.frame_presented {
                 events.push(VideoEventKind::Ready);
             }
             self.ever_presented = true;
-            self.repositioning = false;
-            if std::mem::take(&mut self.announce_seek) {
+        }
+        if picture.settled {
+            if picture.has_frame && std::mem::take(&mut self.announce_seek) {
                 events.push(VideoEventKind::SeekCompleted);
             }
-        } else if self.state == PlaybackState::Playing && self.ever_presented && !self.repositioning
-        {
-            events.push(VideoEventKind::Stalled);
+            if !picture.covers_clock && self.state == PlaybackState::Playing && self.ever_presented
+            {
+                events.push(VideoEventKind::Stalled);
+            }
         }
-        self.frame_presented = has_frame;
+        self.frame_presented = picture.covers_clock;
     }
 
     /// Keep the decoder on the frame the clock covers, opening one if this
-    /// session has none yet. Reports whether a frame is ready to present.
-    fn drive_stream(&mut self, clip: &Arc<VideoClip>) -> Result<bool, VideoError> {
+    /// session has none yet.
+    fn drive_stream(&mut self, clip: &Arc<VideoClip>) -> Result<Picture, VideoError> {
         let seek = std::mem::take(&mut self.stream_seek);
         let clock = self.clock.position();
         if self.stream.is_none() {
@@ -166,7 +238,9 @@ impl PlaybackSession {
             // first request polls: `StreamState` seeks on its own when it has
             // no frame and the clock is past zero.
             let mut stream = StreamState::for_clip(clip.clone())?;
-            let opened = stream.poll_frame(clock).map(|_| stream.current().is_some());
+            let opened = stream
+                .poll_frame(clock)
+                .map(|_| Picture::of(&stream, clock));
             if opened.is_ok() {
                 self.stream = Some(stream);
             }
@@ -178,7 +252,7 @@ impl PlaybackSession {
         } else {
             stream.poll_frame(clock)
         };
-        request.map(|_| stream.current().is_some())
+        request.map(|_| Picture::of(stream, clock))
     }
 
     /// Stop on an error: the transport halts and the decoder is released, so a
@@ -189,7 +263,6 @@ impl PlaybackSession {
         self.stream = None;
         self.stop_audio(audio);
         self.frame_presented = false;
-        self.repositioning = false;
         self.last_error = Some(error.clone());
         SessionUpdate {
             events: vec![VideoEventKind::Error(error)],
@@ -199,13 +272,13 @@ impl PlaybackSession {
 
     /// Move the clock and tell the decoder to fetch that position's frame.
     ///
-    /// The picture goes with it: a seek clears the stream's current frame, so
-    /// until the new one lands there is nothing to show, and that absence is a
-    /// reposition rather than a stall.
+    /// The picture stays where it was until that frame lands. The stream is
+    /// what knows a seek is in flight, so nothing here has to remember it: a
+    /// picture that stops covering the clock while a seek is unanswered is the
+    /// seek, and only once the seek is answered is it a stall.
     pub(super) fn apply_seek(&mut self, seconds: f64, duration: f64) {
         self.clock.seek_to(seconds, duration);
         self.stream_seek = true;
-        self.repositioning = true;
     }
 
     /// Move the clock one tick and translate what it crossed into transport

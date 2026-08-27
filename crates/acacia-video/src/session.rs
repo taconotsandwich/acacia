@@ -194,9 +194,6 @@ pub struct PlaybackSession {
     /// Whether this source has ever shown a frame. Before it has, having no
     /// picture is loading rather than stalling.
     ever_presented: bool,
-    /// Whether the decoder is fetching the frame at a new position. No picture
-    /// is expected until it lands, so none of it counts as a stall.
-    repositioning: bool,
     /// Whether the reposition in flight was asked for. Only then is its landing
     /// a `SeekCompleted`: a clip restarting from its end repositions too, and
     /// nobody asked.
@@ -224,7 +221,6 @@ impl PlaybackSession {
             reported_state: PlaybackState::Stopped,
             frame_presented: false,
             ever_presented: false,
-            repositioning: false,
             announce_seek: false,
             last_error: None,
             #[cfg(feature = "audio")]

@@ -43,6 +43,9 @@ fn seek_repositions_stream_and_publishes_status() {
             .push(("data-seek".to_string(), target.to_string()));
     }
 
+    // The frame has to *cover* the target rather than merely precede it: the
+    // picture from before a seek is held while the seek decodes, and it
+    // precedes every target ahead of it, so the weaker test would pass on it.
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
@@ -50,7 +53,10 @@ fn seek_repositions_stream_and_publishes_status() {
             .values()
             .next()
             .and_then(|session| session.presented())
-            .is_some_and(|presented| presented.frame.pts <= target + 1e-6)
+            .is_some_and(|presented| {
+                presented.frame.pts <= target + 1e-6
+                    && presented.frame.pts + presented.frame.duration > target
+            })
     });
 
     let state = world.resource::<VideoState>();
@@ -58,6 +64,7 @@ fn seek_repositions_stream_and_publishes_status() {
     assert!((session.position() - target).abs() < 1e-6);
     let presented = session.presented().expect("frame after seek");
     assert!(presented.frame.pts <= target + 1e-6);
+    assert!(presented.frame.pts + presented.frame.duration > target);
 
     let store = world.resource::<UiDocumentStore>();
     let node = store
@@ -452,4 +459,67 @@ fn a_source_change_resets_the_transport() {
 
     std::fs::remove_file(first).ok();
     std::fs::remove_file(second).ok();
+}
+
+/// A seek moves the clock and the soundtrack on the tick it is applied, and the
+/// picture follows when its frame has decoded. Audio cannot wait for the
+/// picture: it is the master clock, so holding it would stop time for as long
+/// as the decode takes.
+#[test]
+fn a_seek_moves_the_clock_before_it_moves_the_picture() {
+    let video = write_temp_video("seek-order");
+    let markup = format!(
+        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        video.to_string_lossy()
+    );
+    let (mut world, entity) = world_with_video(&markup);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.presented().is_some())
+    });
+
+    let (duration, before) = {
+        let state = world.resource::<VideoState>();
+        let session = state.sessions.values().next().expect("session");
+        (
+            session.duration(),
+            session.presented().expect("a picture").frame.pts,
+        )
+    };
+    let target = duration * 0.5;
+    {
+        let canvas = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .expect("canvas");
+        let node = canvas
+            .dom
+            .nodes
+            .iter_mut()
+            .find(|node| node.tag == VIDEO_TAG)
+            .expect("video node");
+        node.attributes
+            .push(("data-seek".to_string(), target.to_string()));
+    }
+
+    ui_video_system(&mut world);
+
+    let state = world.resource::<VideoState>();
+    let session = state.sessions.values().next().expect("session");
+    assert!(
+        (session.position() - target).abs() < 1e-6,
+        "the clock moved on the tick the seek was applied"
+    );
+    let presented = session
+        .presented()
+        .expect("the picture from before the seek is still there");
+    assert!(
+        (presented.frame.pts - before).abs() < 1e-9,
+        "frame {} is not the one from before the seek at {before}",
+        presented.frame.pts
+    );
 }

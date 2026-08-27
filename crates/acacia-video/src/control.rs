@@ -189,6 +189,17 @@ impl VideoSurface<'_> {
     /// against a duration that is known by then: a seek issued while the clip
     /// is still loading still lands. Successive seeks before that tick collapse
     /// to the last one.
+    ///
+    /// What a caller then observes, in order: the position moves and the
+    /// soundtrack restarts there on that same tick, and the picture follows
+    /// when its frame has been decoded. Audio arrives first because it is the
+    /// master clock -- holding it back until the picture caught up would stop
+    /// time itself while a scrub bar is being dragged. Until the frame lands
+    /// the surface keeps showing the one from before the seek rather than
+    /// blanking, and the arrival is what raises `SeekCompleted`. The frame is
+    /// the one covering the requested time; there is no exact-time mode,
+    /// because a frame occupies an interval. See [`crate::stream`] for the
+    /// whole of that contract.
     pub fn seek(&mut self, seconds: f64) {
         if let Some(session) = self.session() {
             session.seek(seconds);

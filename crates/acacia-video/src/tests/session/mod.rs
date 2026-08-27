@@ -1,3 +1,4 @@
+use super::tick::Picture;
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -263,11 +264,11 @@ fn a_failure_is_reported_before_the_stop_it_caused() {
 fn the_first_frame_is_reported_and_the_second_is_not() {
     let mut session = session();
     let mut events = Vec::new();
-    session.note_picture(true, &mut events);
+    session.note_picture(Picture::settled(true), &mut events);
     assert_eq!(events, [VideoEventKind::Ready]);
 
     let mut events = Vec::new();
-    session.note_picture(true, &mut events);
+    session.note_picture(Picture::settled(true), &mut events);
     assert!(events.is_empty());
 }
 
@@ -281,14 +282,14 @@ fn only_a_requested_reposition_completes() {
     // A clip restarting from its end repositions without being asked.
     session.apply_seek(0.0, 0.3);
     let mut events = Vec::new();
-    session.note_picture(true, &mut events);
+    session.note_picture(Picture::settled(true), &mut events);
     assert_eq!(events, [VideoEventKind::Ready]);
 
     // A seek a caller asked for is the one that reports arriving.
     session.apply_seek(0.2, 0.3);
     session.announce_seek = true;
     let mut events = Vec::new();
-    session.note_picture(true, &mut events);
+    session.note_picture(Picture::settled(true), &mut events);
     assert_eq!(events, [VideoEventKind::SeekCompleted]);
 }
 
@@ -301,18 +302,18 @@ fn nothing_to_show_is_a_stall_only_after_something_was_shown() {
     session.play();
 
     let mut events = Vec::new();
-    session.note_picture(false, &mut events);
+    session.note_picture(Picture::settled(false), &mut events);
     assert!(events.is_empty(), "nothing has been shown yet");
 
-    session.note_picture(true, &mut Vec::new());
+    session.note_picture(Picture::settled(true), &mut Vec::new());
     session.apply_seek(0.1, 0.3);
     let mut events = Vec::new();
-    session.note_picture(false, &mut events);
+    session.note_picture(Picture::seeking(false), &mut events);
     assert!(events.is_empty(), "the gap is the reposition");
 
-    session.note_picture(true, &mut Vec::new());
+    session.note_picture(Picture::settled(true), &mut Vec::new());
     let mut events = Vec::new();
-    session.note_picture(false, &mut events);
+    session.note_picture(Picture::settled(false), &mut events);
     assert_eq!(events, [VideoEventKind::Stalled]);
 }
 
@@ -321,11 +322,11 @@ fn nothing_to_show_is_a_stall_only_after_something_was_shown() {
 fn a_stopped_surface_with_no_picture_is_not_stalling() {
     let mut session = session();
     session.play();
-    session.note_picture(true, &mut Vec::new());
+    session.note_picture(Picture::settled(true), &mut Vec::new());
     session.stop();
 
     let mut events = Vec::new();
-    session.note_picture(false, &mut events);
+    session.note_picture(Picture::settled(false), &mut events);
     assert!(events.is_empty());
 }
 
@@ -369,4 +370,61 @@ fn a_pause_holds_the_position_it_paused_at() {
     session.play();
     session.step_clock(None, 0.1, 1.0);
     assert!((session.position() - (held + 0.1)).abs() < 1e-9);
+}
+
+/// A seek completes when its own frame is presentable. The frame held over
+/// from before it is a picture to draw and not an answer, so reporting on it
+/// would announce completion a position early.
+#[test]
+fn a_seek_completes_only_when_its_own_frame_arrives() {
+    let mut session = session();
+    session.note_picture(Picture::settled(true), &mut Vec::new());
+
+    session.apply_seek(0.2, 0.3);
+    session.announce_seek = true;
+    let mut events = Vec::new();
+    session.note_picture(Picture::seeking(true), &mut events);
+    assert!(events.is_empty(), "the picture is the one from before");
+
+    // The picture from before the seek did not cover the target, so the frame
+    // that lands is a picture appearing as well as a seek arriving.
+    let mut events = Vec::new();
+    session.note_picture(Picture::settled(true), &mut events);
+    assert_eq!(
+        events,
+        [VideoEventKind::Ready, VideoEventKind::SeekCompleted]
+    );
+}
+
+/// A stall is the decoder falling behind the clock, which is a picture that no
+/// longer covers it rather than no picture at all -- the stream holds its last
+/// frame either way. Recovering reports itself, or a game that reacted to the
+/// stall would have nothing to react to when it ended.
+#[test]
+fn falling_behind_the_clock_stalls_and_catching_up_recovers() {
+    let mut session = session();
+    session.play();
+    session.note_picture(Picture::settled(true), &mut Vec::new());
+
+    let mut events = Vec::new();
+    session.note_picture(Picture::behind(), &mut events);
+    assert_eq!(events, [VideoEventKind::Stalled]);
+
+    let mut events = Vec::new();
+    session.note_picture(Picture::settled(true), &mut events);
+    assert_eq!(events, [VideoEventKind::Ready]);
+}
+
+/// A clip wrapping round to its start asks the decoder for a new position, so
+/// the picture stops covering the clock for as long as that takes. Calling that
+/// a stall would report every loop of every looping clip as a fault.
+#[test]
+fn a_clip_wrapping_round_is_not_a_stall() {
+    let mut session = session();
+    session.play();
+    session.note_picture(Picture::settled(true), &mut Vec::new());
+
+    let mut events = Vec::new();
+    session.note_picture(Picture::seeking(true), &mut events);
+    assert!(events.is_empty(), "the gap is the wrap");
 }

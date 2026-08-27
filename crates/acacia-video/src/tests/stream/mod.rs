@@ -49,6 +49,7 @@ fn stream_with_worker(
         generation: 0,
         requested_clock: None,
         pending_request: None,
+        settled: true,
         // A hand-built stream bypasses the registry, so it names the backend
         // the fixture would have reached.
         selection: Selection {
@@ -113,7 +114,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
         .send(DecodeResponse {
             sequence: sequence.saturating_sub(1),
             generation: stream.generation.saturating_sub(1),
-            update: Ok(DecodeUpdate::Replace(Some(frame(0.0)))),
+            update: Ok(DecodeUpdate::Replace(frame(0.0))),
         })
         .expect("stale response");
     stream.drain_responses().expect("drain stale response");
@@ -123,7 +124,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
         .send(DecodeResponse {
             sequence,
             generation: stream.generation,
-            update: Ok(DecodeUpdate::Replace(Some(frame(0.2)))),
+            update: Ok(DecodeUpdate::Replace(frame(0.2))),
         })
         .expect("current response");
     stream.drain_responses().expect("drain current response");
@@ -204,4 +205,96 @@ fn streams_to_clock_and_reseeks_backward() {
         .expect("reseek")
         .expect("first frame again");
     assert!((restart.pts - first_pts).abs() < 1e-6);
+}
+
+/// A seek keeps whatever is on screen until its own frame lands. Decoding
+/// forward from a keyframe takes as long as it takes, and a surface being
+/// scrubbed showing the old position beats one showing nothing.
+#[test]
+fn a_seek_holds_the_previous_picture_until_its_own_frame_lands() {
+    let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+    let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+    let worker = std::thread::spawn(move || for _ in request_rx {});
+    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+
+    let sequence = stream.poll_frame(0.0).expect("first request");
+    response_tx
+        .send(DecodeResponse {
+            sequence,
+            generation: stream.generation,
+            update: Ok(DecodeUpdate::Replace(frame(0.0))),
+        })
+        .expect("first frame");
+    stream.drain_responses().expect("drain");
+    assert!(
+        stream.settled(),
+        "nothing was asked for that has not arrived"
+    );
+
+    let sequence = stream.seek_frame(0.2).expect("seek request");
+    assert_eq!(
+        stream.current().expect("the picture survives the seek").pts,
+        0.0
+    );
+    assert!(!stream.settled(), "the frame is from before the seek");
+
+    response_tx
+        .send(DecodeResponse {
+            sequence,
+            generation: stream.generation,
+            update: Ok(DecodeUpdate::Replace(frame(0.2))),
+        })
+        .expect("frame at the target");
+    stream.drain_responses().expect("drain");
+    assert_eq!(stream.current().expect("frame at the target").pts, 0.2);
+    assert!(stream.settled());
+    drop(response_tx);
+}
+
+/// Seeking to exactly the clip's length holds the last frame rather than
+/// running off the end into no picture. The clock clamps into the clip, so this
+/// is a position a transport can actually reach -- and this fixture's
+/// soundtrack outlasts its picture, so the target is past every frame there is.
+#[test]
+fn a_seek_to_exactly_the_duration_holds_the_last_frame() {
+    let clip = clip();
+    let duration = clip.duration;
+    let mut stream = StreamState::for_clip(clip).expect("stream opens");
+    let first = stream
+        .frame_at_blocking(0.0)
+        .expect("decode")
+        .expect("first frame")
+        .pts;
+
+    let last = stream
+        .frame_at_blocking(duration)
+        .expect("decode")
+        .expect("the last frame stands at the end of the clip");
+    assert!(
+        last.pts > first,
+        "the clip played forward: {} is not past {first}",
+        last.pts
+    );
+    assert!(
+        last.pts + last.duration >= duration - 1.5e-2,
+        "frame at {} lasting {} is not the last of a {duration}s clip",
+        last.pts,
+        last.duration
+    );
+}
+
+/// A position past the last frame has no picture of its own, so what stands
+/// there is whatever was on screen. A stream seeked to the end before anything
+/// decoded therefore shows nothing, which is the same rule rather than an
+/// exception to it.
+#[test]
+fn seeking_past_the_picture_before_anything_decoded_shows_nothing() {
+    let clip = clip();
+    let duration = clip.duration;
+    let mut stream = StreamState::for_clip(clip).expect("stream opens");
+
+    assert!(stream
+        .frame_at_blocking(duration)
+        .expect("decode")
+        .is_none());
 }

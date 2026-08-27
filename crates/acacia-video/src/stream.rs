@@ -1,8 +1,33 @@
-//! Per-surface decode state.
+//! Per-surface decode state, and the seek contract the presenter observes.
 //!
 //! Each presented surface owns one decoder worker and one current frame.
 //! `PreRender` only uploads a ready frame. Which backend decodes is not this
 //! module's business: it drives whatever [`VideoDecoder`] the clip opened.
+//!
+//! # Seeking
+//!
+//! - **A seek names a time, and lands on the frame covering it.** There is no
+//!   exact-time mode: a frame occupies an interval, so the frame whose interval
+//!   contains the target is the frame at that target. Asking for 0.11 s of a
+//!   30 fps clip shows the frame that started at 0.1 s, which is what is on
+//!   screen at 0.11 s during ordinary playback.
+//! - **The picture survives the seek.** The frame from before a seek is held
+//!   until the seek's own frame lands, so a surface being scrubbed shows the
+//!   old position rather than going blank -- decode-forward from a keyframe
+//!   takes as long as it takes, and blanking for the whole of it is worse than
+//!   a stale frame for the same span. [`StreamState::settled`] is what tells
+//!   the two apart, and it is what a seek's completion is reported from.
+//! - **A seek completes when its own frame is presentable**, not when the
+//!   request was accepted and not when the clock moved. Until then the surface
+//!   is repositioning rather than stalled.
+//! - **Successive seeks collapse.** Each one bumps a generation that voids
+//!   every response still in flight, so a scrub bar moved every frame costs one
+//!   decode per frame that the worker actually starts, never a queue of them.
+//! - **Seeking to exactly the duration holds the last frame.** The clock clamps
+//!   into the clip, and a clip is as long as its longest track -- so a seek to
+//!   the end of one whose soundtrack outlasts its picture lands past the last
+//!   frame. Running out is reported by leaving the picture alone, so what is on
+//!   screen is the last frame rather than nothing.
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
@@ -26,6 +51,12 @@ pub struct StreamState {
     generation: u64,
     requested_clock: Option<f64>,
     pending_request: Option<FrameRequest>,
+    /// Whether [`Self::current`] answers the position last asked for.
+    ///
+    /// False from the moment a seek is requested until that seek's own frame
+    /// arrives. The frame is still shown in the meantime; this is the flag that
+    /// stops it being mistaken for the answer.
+    settled: bool,
     selection: Selection,
 }
 
@@ -42,7 +73,7 @@ struct FrameTiming {
 
 enum DecodeUpdate {
     Unchanged,
-    Replace(Option<VideoFrame>),
+    Replace(VideoFrame),
 }
 
 #[derive(Clone, Copy)]
@@ -85,6 +116,7 @@ impl StreamState {
             generation: 0,
             requested_clock: None,
             pending_request: None,
+            settled: true,
             selection,
         })
     }
@@ -133,8 +165,12 @@ impl StreamState {
             return Err(VideoError::Decode("playback clock must be finite".into()));
         }
         if seek {
+            // The generation is what voids the responses already in flight. The
+            // frame stays: it is the wrong position now, but it is a picture,
+            // and the alternative on a long-GOP clip is a black surface for
+            // every frame the decode-forward takes.
             self.generation = self.generation.wrapping_add(1);
-            self.current = None;
+            self.settled = false;
         }
         self.drain_responses()?;
         self.next_sequence = self.next_sequence.wrapping_add(1).max(1);
@@ -158,6 +194,16 @@ impl StreamState {
 
     pub fn current(&self) -> Option<&VideoFrame> {
         self.current.as_ref()
+    }
+
+    /// Whether [`Self::current`] is the frame for the position last asked for.
+    ///
+    /// A caller that only draws does not need this. A caller that reports a
+    /// seek as finished does: during a seek `current` is the frame from before
+    /// it, and calling that the answer would report completion one position
+    /// early.
+    pub fn settled(&self) -> bool {
+        self.settled
     }
 
     pub fn revision(&self) -> u64 {
@@ -209,9 +255,10 @@ impl StreamState {
             return Ok(sequence);
         }
         match response.update {
-            Ok(DecodeUpdate::Unchanged) => {}
+            Ok(DecodeUpdate::Unchanged) => self.settled = true,
             Ok(DecodeUpdate::Replace(frame)) => {
                 set_current(&mut self.current, &mut self.revision, frame);
+                self.settled = true;
             }
             Err(error) => return Err(error),
         }
@@ -281,41 +328,48 @@ impl DecoderPosition {
             if !seek && clock > 0.0 {
                 self.decoder.seek(clock)?;
             }
-            let frame = self.decoder.next_frame()?;
-            replacement = Some(self.replace(frame));
+            replacement = self.take_next()?;
         } else if self.current.is_some_and(|frame| clock < frame.pts) {
             self.decoder.seek(clock)?;
-            let frame = self.decoder.next_frame()?;
-            replacement = Some(self.replace(frame));
+            replacement = self.take_next()?;
         }
 
         while self
             .current
             .is_some_and(|frame| frame.pts + frame.duration <= clock)
         {
-            let Some(frame) = self.decoder.next_frame()? else {
+            let Some(frame) = self.take_next()? else {
                 break;
             };
-            replacement = Some(self.replace(Some(frame)));
+            replacement = Some(frame);
         }
 
         Ok(replacement.map_or(DecodeUpdate::Unchanged, DecodeUpdate::Replace))
     }
 
-    fn replace(&mut self, frame: Option<VideoFrame>) -> Option<VideoFrame> {
-        self.current = frame.as_ref().map(|frame| FrameTiming {
-            pts: frame.pts,
-            duration: frame.duration,
-        });
-        frame
+    /// Pull the next frame and record where it leaves the decoder.
+    ///
+    /// A decoder that has run out reports it by leaving the position alone,
+    /// which is why this returns rather than replaces: the picture the caller
+    /// holds is the last one there is, and taking it away would blank a surface
+    /// seeked into the tail of a clip whose soundtrack outlasts its picture.
+    fn take_next(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        let frame = self.decoder.next_frame()?;
+        if let Some(frame) = frame.as_ref() {
+            self.current = Some(FrameTiming {
+                pts: frame.pts,
+                duration: frame.duration,
+            });
+        }
+        Ok(frame)
     }
 }
 
-fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: Option<VideoFrame>) {
-    if frame.is_some() {
-        *revision = revision.wrapping_add(1).max(1);
-    }
-    *current = frame;
+/// Install a decoded frame. The picture is only ever replaced, never removed:
+/// the decode side reports having nothing further as `Unchanged`.
+fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: VideoFrame) {
+    *revision = revision.wrapping_add(1).max(1);
+    *current = Some(frame);
 }
 
 #[cfg(test)]

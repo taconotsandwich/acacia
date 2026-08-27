@@ -90,6 +90,14 @@ pub struct FfmpegDecoder {
     pending: Option<VideoFrame>,
     /// Set once the demuxer is exhausted and the decoder has been flushed.
     eof: bool,
+    /// The time a seek asked for, until the frame covering it has been reached.
+    ///
+    /// A container can only be positioned on a keyframe, so a seek lands before
+    /// its target as often as on it. The frames in between are decoded and
+    /// dropped rather than handed out, which is what makes the trait's "the
+    /// next frame covers `time`" true here as well as in the engine's own
+    /// backend.
+    seek_target: Option<f64>,
     /// The engine's timing contract: track-relative presentation times, the
     /// nominal rate where the container states none, and a sequence that only
     /// ever moves forward.
@@ -269,6 +277,7 @@ impl FfmpegDecoder {
             staging: VecDeque::new(),
             pending: None,
             eof: false,
+            seek_target: None,
             timeline,
             audio: decoded_audio,
             audio_metadata,
@@ -448,6 +457,13 @@ impl VideoDecoder for FfmpegDecoder {
     fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         loop {
             if let Some(frame) = self.staging.pop_front() {
+                if self
+                    .seek_target
+                    .is_some_and(|target| frame.pts + frame.duration <= target)
+                {
+                    continue;
+                }
+                self.seek_target = None;
                 return Ok(Some(frame));
             }
             if self.eof {
@@ -476,7 +492,13 @@ impl VideoDecoder for FfmpegDecoder {
         }
     }
 
-    /// Reposition to the nearest keyframe at or before `time` seconds.
+    /// Reposition so the next frame is the one covering `time` seconds.
+    ///
+    /// The container can only be positioned on a keyframe, so this is half of
+    /// the seek: it lands at or before the target and [`Self::next_frame`]
+    /// discards forward from there. Doing the decode-forward here instead
+    /// would block the caller for the length of a GOP inside a call that
+    /// reports no frame.
     fn seek(&mut self, time: f64) -> Result<(), VideoError> {
         if !time.is_finite() {
             return Err(VideoError::Decode("seek time must be finite".into()));
@@ -496,6 +518,7 @@ impl VideoDecoder for FfmpegDecoder {
         self.staging.clear();
         self.pending = None;
         self.eof = false;
+        self.seek_target = Some(clamped);
         self.timeline.reset_to(clamped);
         Ok(())
     }

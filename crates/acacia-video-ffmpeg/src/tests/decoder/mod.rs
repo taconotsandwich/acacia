@@ -240,3 +240,50 @@ fn the_engine_backend_times_this_clip_the_same_way() {
         );
     }
 }
+
+/// Both backends answer a seek the same way: the frame that lands covers the
+/// requested time. A conformance run finding one landing before the other
+/// would be a real difference in what a player shows after a scrub, so the two
+/// are compared on the same file rather than each against its own expectation.
+#[test]
+fn the_engine_backend_seeks_this_clip_the_same_way() {
+    const SLACK: f64 = 1.5e-3;
+
+    let source = acacia_video::MemorySource::new(WEBM);
+    let registry = acacia_video::default_registry().expect("the engine has a registry");
+    let request = acacia_video::DecodeRequest::new(
+        acacia_video::VideoCodec::Av1,
+        acacia_video::VideoContainer::WebM,
+        64,
+        64,
+    );
+    let (mut engine, _) = registry
+        .open(&request, source, acacia_video::DecodeOptions::default())
+        .expect("the engine backend opens the fixture");
+    let mut ours = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
+
+    for target in [0.0, 0.05, 0.1, 0.15] {
+        ours.seek(target).expect("FFmpeg seeks");
+        engine.seek(target).expect("the engine backend seeks");
+        let mine = ours
+            .next_frame()
+            .expect("FFmpeg decodes")
+            .expect("a frame after the seek");
+        let theirs = engine
+            .next_frame()
+            .expect("the engine backend decodes")
+            .expect("a frame after the seek");
+        assert!(
+            mine.pts + mine.duration > target - SLACK,
+            "FFmpeg landed at {} lasting {}, before {target}",
+            mine.pts,
+            mine.duration
+        );
+        assert!(
+            (mine.pts - theirs.pts).abs() < SLACK,
+            "FFmpeg landed at {} where the engine landed at {}",
+            mine.pts,
+            theirs.pts
+        );
+    }
+}
