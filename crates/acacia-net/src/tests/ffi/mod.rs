@@ -125,6 +125,95 @@ fn detail(record: &FfiNetEvent) -> &str {
 }
 
 #[test]
+fn session_stats_exports_every_counter_and_rejects_null_output() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+
+    let expected_stats = NetStats {
+        connect_commands: 1,
+        cancel_connect_commands: 2,
+        disconnect_commands: 3,
+        send_commands: 4,
+        broadcast_commands: 5,
+        command_backpressure: 6,
+        command_byte_backpressure: 7,
+        command_disconnected: 8,
+        transport_errors: 9,
+        connections_opened: 10,
+        connections_closed: 11,
+        frames_sent: 12,
+        bytes_sent: 13,
+        transport_payloads_received: 14,
+        bytes_received: 15,
+        frames_received: 16,
+        frame_decode_errors: 17,
+        partial_frames: 18,
+        unknown_message_ids: 19,
+        raw_messages_routed: 20,
+        raw_inbox_messages_dropped: 21,
+        raw_inbox_bytes_dropped: 22,
+        typed_messages_routed: 23,
+        typed_inbox_messages_dropped: 24,
+        typed_inbox_bytes_dropped: 25,
+        typed_decode_errors: 26,
+        tap_messages_dropped: 27,
+        tap_bytes_dropped: 28,
+    };
+    let expected_ffi = FfiNetStats {
+        connect_commands: 1,
+        cancel_connect_commands: 2,
+        disconnect_commands: 3,
+        send_commands: 4,
+        broadcast_commands: 5,
+        command_backpressure: 6,
+        command_byte_backpressure: 7,
+        command_disconnected: 8,
+        transport_errors: 9,
+        connections_opened: 10,
+        connections_closed: 11,
+        frames_sent: 12,
+        bytes_sent: 13,
+        transport_payloads_received: 14,
+        bytes_received: 15,
+        frames_received: 16,
+        frame_decode_errors: 17,
+        partial_frames: 18,
+        unknown_message_ids: 19,
+        raw_messages_routed: 20,
+        raw_inbox_messages_dropped: 21,
+        raw_inbox_bytes_dropped: 22,
+        typed_messages_routed: 23,
+        typed_inbox_messages_dropped: 24,
+        typed_inbox_bytes_dropped: 25,
+        typed_decode_errors: 26,
+        tap_messages_dropped: 27,
+        tap_bytes_dropped: 28,
+    };
+
+    let mut app = Box::new(App::new());
+    app.add_plugin(crate::NetPlugin::new().same_thread());
+    app.world
+        .resource::<crate::core::net::NetworkSession>()
+        .runtime
+        .record_stats(|stats| *stats = expected_stats);
+    assert!(set_world_ptr(&mut app.world));
+
+    let mut actual = FfiNetStats::default();
+    // SAFETY: `actual` is aligned, writable, and exclusively borrowed for the call.
+    let status = unsafe { acacia_net_session_stats(&mut actual) };
+    assert!(clear_world_ptr());
+    // SAFETY: The null pointer is intentionally rejected before any access.
+    let null_status = unsafe { acacia_net_session_stats(std::ptr::null_mut()) };
+    app.shutdown().expect("network test app shutdown");
+    reset_standalone_test_state();
+    acacia_scripting_core::error_buffer::acacia_clear_error();
+
+    assert_eq!(status, status_ok());
+    assert_eq!(actual, expected_ffi);
+    assert_eq!(null_status, StatusCode::InvalidArgument as u32);
+}
+
+#[test]
 fn disconnect_detail_is_inline_and_truncated_on_utf8_boundary() {
     let original = "network-lost-é".repeat(64);
     let event = NetEvent::Disconnected {

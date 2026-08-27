@@ -75,6 +75,43 @@ internal unsafe struct FfiSessionStatus
 }
 
 /// <summary>
+/// Atomic native runtime-counter snapshot. Mirrors Rust <c>FfiNetStats</c>
+/// (224 bytes, 8-byte aligned).
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNetStats
+{
+    public ulong ConnectCommands;
+    public ulong CancelConnectCommands;
+    public ulong DisconnectCommands;
+    public ulong SendCommands;
+    public ulong BroadcastCommands;
+    public ulong CommandBackpressure;
+    public ulong CommandByteBackpressure;
+    public ulong CommandDisconnected;
+    public ulong TransportErrors;
+    public ulong ConnectionsOpened;
+    public ulong ConnectionsClosed;
+    public ulong FramesSent;
+    public ulong BytesSent;
+    public ulong TransportPayloadsReceived;
+    public ulong BytesReceived;
+    public ulong FramesReceived;
+    public ulong FrameDecodeErrors;
+    public ulong PartialFrames;
+    public ulong UnknownMessageIds;
+    public ulong RawMessagesRouted;
+    public ulong RawInboxMessagesDropped;
+    public ulong RawInboxBytesDropped;
+    public ulong TypedMessagesRouted;
+    public ulong TypedInboxMessagesDropped;
+    public ulong TypedInboxBytesDropped;
+    public ulong TypedDecodeErrors;
+    public ulong TapMessagesDropped;
+    public ulong TapBytesDropped;
+}
+
+/// <summary>
 /// Atomic authenticated ACJT principal snapshot (2088 bytes, 8-byte aligned).
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -202,6 +239,10 @@ internal static partial class NativeMethods
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_session_status(IntPtr out_status);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_session_stats(IntPtr out_stats);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

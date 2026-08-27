@@ -27,6 +27,7 @@ internal static class NativeLibraryResolver
         "acacia_net_ecs_ir_outbound_complete",
         "acacia_net_stop",
         "acacia_net_session_status",
+        "acacia_net_session_stats",
         "acacia_net_managed_validator_revoke_v1",
         "acacia_net_authenticated_identity_v1",
         "acacia_net_quic_listen_authenticated_v1",

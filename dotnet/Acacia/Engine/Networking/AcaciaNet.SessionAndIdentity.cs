@@ -101,6 +101,12 @@ public static class Network
             ? session.ManagedEventsDropped
             : 0;
 
+    /// <summary>Latest engine-pump snapshot of the native runtime counters.</summary>
+    public static NetStats Stats =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.Stats
+            : default;
+
     /// <summary>Raised once per accepted remote peer.</summary>
     public static event Action<ClientId> ClientConnected
     {

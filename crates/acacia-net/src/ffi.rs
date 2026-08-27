@@ -42,7 +42,9 @@ use crate::core::error::DisconnectReason;
 use crate::core::message::MessageTypeId;
 #[cfg(test)]
 use crate::core::net::NetEvent;
-use crate::core::net::{ConnectionId, SessionRole, SessionState, FFI_EVENT_QUEUE_CAPACITY};
+use crate::core::net::{
+    ConnectionId, NetStats, SessionRole, SessionState, FFI_EVENT_QUEUE_CAPACITY,
+};
 #[cfg(all(test, feature = "quic"))]
 use crate::QuicLocalDevelopmentIdentity;
 
@@ -81,7 +83,8 @@ pub use quic::{
 };
 pub use session::{
     acacia_net_authenticated_identity_v1, acacia_net_connections, acacia_net_disconnect,
-    acacia_net_local_client_id, acacia_net_session_status, acacia_net_stop,
+    acacia_net_local_client_id, acacia_net_session_stats, acacia_net_session_status,
+    acacia_net_stop,
 };
 #[cfg(feature = "quic")]
 pub use standalone::acacia_net_standalone_create_quic_server_authenticated_v1;
@@ -357,6 +360,108 @@ pub struct FfiSessionStatus {
 }
 
 const _: () = assert_size_align::<FfiSessionStatus>(32, 8);
+
+/// FFI-safe snapshot of the runtime network counters. Counters are monotonic
+/// until the world-owned network session is rebuilt.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FfiNetStats {
+    pub connect_commands: u64,
+    pub cancel_connect_commands: u64,
+    pub disconnect_commands: u64,
+    pub send_commands: u64,
+    pub broadcast_commands: u64,
+    pub command_backpressure: u64,
+    pub command_byte_backpressure: u64,
+    pub command_disconnected: u64,
+    pub transport_errors: u64,
+    pub connections_opened: u64,
+    pub connections_closed: u64,
+    pub frames_sent: u64,
+    pub bytes_sent: u64,
+    pub transport_payloads_received: u64,
+    pub bytes_received: u64,
+    pub frames_received: u64,
+    pub frame_decode_errors: u64,
+    pub partial_frames: u64,
+    pub unknown_message_ids: u64,
+    pub raw_messages_routed: u64,
+    pub raw_inbox_messages_dropped: u64,
+    pub raw_inbox_bytes_dropped: u64,
+    pub typed_messages_routed: u64,
+    pub typed_inbox_messages_dropped: u64,
+    pub typed_inbox_bytes_dropped: u64,
+    pub typed_decode_errors: u64,
+    pub tap_messages_dropped: u64,
+    pub tap_bytes_dropped: u64,
+}
+
+impl From<NetStats> for FfiNetStats {
+    fn from(stats: NetStats) -> Self {
+        let NetStats {
+            connect_commands,
+            cancel_connect_commands,
+            disconnect_commands,
+            send_commands,
+            broadcast_commands,
+            command_backpressure,
+            command_byte_backpressure,
+            command_disconnected,
+            transport_errors,
+            connections_opened,
+            connections_closed,
+            frames_sent,
+            bytes_sent,
+            transport_payloads_received,
+            bytes_received,
+            frames_received,
+            frame_decode_errors,
+            partial_frames,
+            unknown_message_ids,
+            raw_messages_routed,
+            raw_inbox_messages_dropped,
+            raw_inbox_bytes_dropped,
+            typed_messages_routed,
+            typed_inbox_messages_dropped,
+            typed_inbox_bytes_dropped,
+            typed_decode_errors,
+            tap_messages_dropped,
+            tap_bytes_dropped,
+        } = stats;
+        Self {
+            connect_commands,
+            cancel_connect_commands,
+            disconnect_commands,
+            send_commands,
+            broadcast_commands,
+            command_backpressure,
+            command_byte_backpressure,
+            command_disconnected,
+            transport_errors,
+            connections_opened,
+            connections_closed,
+            frames_sent,
+            bytes_sent,
+            transport_payloads_received,
+            bytes_received,
+            frames_received,
+            frame_decode_errors,
+            partial_frames,
+            unknown_message_ids,
+            raw_messages_routed,
+            raw_inbox_messages_dropped,
+            raw_inbox_bytes_dropped,
+            typed_messages_routed,
+            typed_inbox_messages_dropped,
+            typed_inbox_bytes_dropped,
+            typed_decode_errors,
+            tap_messages_dropped,
+            tap_bytes_dropped,
+        }
+    }
+}
+
+const _: () = assert_size_align::<FfiNetStats>(224, 8);
 
 /// Bounded authenticated ACJT principal snapshot. The subject uses RFC 4122
 /// network byte order, matching the ticket wire format and .NET's

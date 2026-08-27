@@ -39,6 +39,7 @@
 
         for symbol in [
             "acacia_net_session_status",
+            "acacia_net_session_stats",
             "acacia_net_ecs_ir_message_type_id",
             "acacia_net_ecs_ir_set_session",
             "acacia_net_ecs_ir_peer_connected",
@@ -64,6 +65,10 @@
             (
                 "acacia_net_session_status",
                 "{ kind: \"ptr\", inner: \"FfiSessionStatus\", size: 32, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
+            ),
+            (
+                "acacia_net_session_stats",
+                "{ kind: \"ptr\", inner: \"FfiNetStats\", size: 224, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
             ),
             (
                 "acacia_net_ecs_ir_disconnect_lease",

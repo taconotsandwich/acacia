@@ -63,6 +63,14 @@ public sealed record StateResponse(
     int ActiveConnections,
     ulong EngineEventsDropped,
     ulong ManagedEventsDropped,
+    ulong FrameDecodeErrors,
+    ulong TypedDecodeErrors,
+    ulong UnknownMessageIds,
+    ulong TypedInboxMessagesDropped,
+    ulong RawInboxMessagesDropped,
+    ulong CommandBackpressure,
+    ulong ConnectionsOpened,
+    ulong ConnectionsClosed,
     bool Ready);
 
 public sealed record ClientResult(

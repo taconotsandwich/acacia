@@ -511,6 +511,37 @@ typedef struct acacia_ffi_session_status {
     uint64_t ffi_events_dropped;
 } acacia_ffi_session_status;
 
+typedef struct acacia_ffi_net_stats {
+    uint64_t connect_commands;
+    uint64_t cancel_connect_commands;
+    uint64_t disconnect_commands;
+    uint64_t send_commands;
+    uint64_t broadcast_commands;
+    uint64_t command_backpressure;
+    uint64_t command_byte_backpressure;
+    uint64_t command_disconnected;
+    uint64_t transport_errors;
+    uint64_t connections_opened;
+    uint64_t connections_closed;
+    uint64_t frames_sent;
+    uint64_t bytes_sent;
+    uint64_t transport_payloads_received;
+    uint64_t bytes_received;
+    uint64_t frames_received;
+    uint64_t frame_decode_errors;
+    uint64_t partial_frames;
+    uint64_t unknown_message_ids;
+    uint64_t raw_messages_routed;
+    uint64_t raw_inbox_messages_dropped;
+    uint64_t raw_inbox_bytes_dropped;
+    uint64_t typed_messages_routed;
+    uint64_t typed_inbox_messages_dropped;
+    uint64_t typed_inbox_bytes_dropped;
+    uint64_t typed_decode_errors;
+    uint64_t tap_messages_dropped;
+    uint64_t tap_bytes_dropped;
+} acacia_ffi_net_stats;
+
 typedef struct acacia_ffi_replication_bridge_lease {
     uint64_t lease_id;
     uint64_t peer;
@@ -1384,6 +1415,7 @@ acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
 int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
 uint32_t acacia_net_session_status(acacia_ffi_session_status* out_status);
+uint32_t acacia_net_session_stats(acacia_ffi_net_stats* out_stats);
 uint64_t acacia_net_ecs_ir_message_type_id(void);
 uint32_t acacia_net_ecs_ir_set_session(uint8_t role, uint64_t generation);
 uint32_t acacia_net_ecs_ir_peer_connected(uint64_t peer);

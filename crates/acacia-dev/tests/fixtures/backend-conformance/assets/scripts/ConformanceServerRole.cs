@@ -318,6 +318,7 @@ internal static class ConformanceServerRole
             subjects = s_authenticatedSubjects.Count;
             readyClients = s_readyClients.Count;
         }
+        var stats = Network.Stats;
         return new StateResponse(
             s_instanceToken,
             ServerHttp.Status.Generation,
@@ -328,6 +329,14 @@ internal static class ConformanceServerRole
             Network.Connections.Count,
             Network.EngineEventsDropped,
             Network.ManagedEventsDropped,
+            stats.FrameDecodeErrors,
+            stats.TypedDecodeErrors,
+            stats.UnknownMessageIds,
+            stats.TypedInboxMessagesDropped,
+            stats.RawInboxMessagesDropped,
+            stats.CommandBackpressure,
+            stats.ConnectionsOpened,
+            stats.ConnectionsClosed,
             ServerHttp.IsReady);
     }
 

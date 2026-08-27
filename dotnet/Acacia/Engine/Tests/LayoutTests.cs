@@ -59,6 +59,40 @@ public class LayoutTests
     }
 
     [Fact]
+    public void NetworkStats_Layout_Matches_Rust()
+    {
+        Assert.Equal(224, Marshal.SizeOf<FfiNetStats>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.ConnectCommands)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.CancelConnectCommands)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.DisconnectCommands)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.SendCommands)).ToInt32());
+        Assert.Equal(32, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.BroadcastCommands)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.CommandBackpressure)).ToInt32());
+        Assert.Equal(48, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.CommandByteBackpressure)).ToInt32());
+        Assert.Equal(56, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.CommandDisconnected)).ToInt32());
+        Assert.Equal(64, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TransportErrors)).ToInt32());
+        Assert.Equal(72, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.ConnectionsOpened)).ToInt32());
+        Assert.Equal(80, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.ConnectionsClosed)).ToInt32());
+        Assert.Equal(88, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.FramesSent)).ToInt32());
+        Assert.Equal(96, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.BytesSent)).ToInt32());
+        Assert.Equal(104, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TransportPayloadsReceived)).ToInt32());
+        Assert.Equal(112, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.BytesReceived)).ToInt32());
+        Assert.Equal(120, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.FramesReceived)).ToInt32());
+        Assert.Equal(128, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.FrameDecodeErrors)).ToInt32());
+        Assert.Equal(136, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.PartialFrames)).ToInt32());
+        Assert.Equal(144, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.UnknownMessageIds)).ToInt32());
+        Assert.Equal(152, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.RawMessagesRouted)).ToInt32());
+        Assert.Equal(160, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.RawInboxMessagesDropped)).ToInt32());
+        Assert.Equal(168, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.RawInboxBytesDropped)).ToInt32());
+        Assert.Equal(176, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TypedMessagesRouted)).ToInt32());
+        Assert.Equal(184, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TypedInboxMessagesDropped)).ToInt32());
+        Assert.Equal(192, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TypedInboxBytesDropped)).ToInt32());
+        Assert.Equal(200, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TypedDecodeErrors)).ToInt32());
+        Assert.Equal(208, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TapMessagesDropped)).ToInt32());
+        Assert.Equal(216, Marshal.OffsetOf<FfiNetStats>(nameof(FfiNetStats.TapBytesDropped)).ToInt32());
+    }
+
+    [Fact]
     public void Transform_Position_Offset_Is_0()
     {
         Assert.Equal(0, Marshal.OffsetOf<FfiTransform3D>("Position").ToInt32());
