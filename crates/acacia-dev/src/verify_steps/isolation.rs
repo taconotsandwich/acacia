@@ -12,6 +12,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     steps.extend(isolation_wasm32::web_build_steps());
     steps.extend(isolation_nostd_host::host_probe_steps());
     steps.push(isolation_crate_features::runtime_render3d_link_step());
+    steps.push(server_product_feature_compile_step());
     steps
         .into_iter()
         .map(|step| {
