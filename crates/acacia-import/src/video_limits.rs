@@ -120,33 +120,35 @@ pub struct VideoLimits {
 
 impl Default for VideoLimits {
     fn default() -> Self {
+        use acacia_video::decode::limits;
+
         Self {
             // 8K, which is past every display a game ships against and well
             // past anything worth decoding on a CPU.
-            max_width: 7680,
-            max_height: 4320,
+            max_width: limits::MAX_WIDTH,
+            max_height: limits::MAX_HEIGHT,
             // 8K's own area. Redundant against the two above at these
             // defaults, and deliberately kept: the area is what a decoder
             // allocates for, and raising either dimension -- which the importer
             // settings will allow -- stops the pair from bounding it. A 30000
             // by 1100 picture is 8K's area in a shape neither dimension limit
             // would object to.
-            max_pixels: 7680 * 4320,
-            max_frame_rate: 240.0,
+            max_pixels: u64::from(limits::MAX_PIXELS_PER_FRAME),
+            max_frame_rate: limits::MAX_FRAME_RATE,
             // Four hours. A cutscene is minutes; this is the length at which a
             // clip is a film rather than an asset.
-            max_duration: 4.0 * 60.0 * 60.0,
+            max_duration: limits::MAX_DURATION_SECONDS,
             // Video, audio, and room for the subtitle, chapter, and attachment
             // streams a real container carries alongside them.
-            max_streams: 16,
+            max_streams: limits::MAX_STREAMS,
             // 7.1, the widest layout the mixer has a bus arrangement for.
-            max_audio_channels: 8,
-            max_sample_rate: 192_000,
-            max_metadata_bytes: 1024 * 1024,
+            max_audio_channels: limits::MAX_AUDIO_CHANNELS,
+            max_sample_rate: limits::MAX_AUDIO_SAMPLE_RATE,
+            max_metadata_bytes: limits::MAX_SOURCE_METADATA_BYTES,
             // About 4K60 for half an hour, or 1080p30 for four. The product is
             // its own limit because each of the three below it can be
             // unremarkable while the three together are not.
-            max_decode_work: 1e12,
+            max_decode_work: limits::MAX_DECODE_WORK,
         }
     }
 }

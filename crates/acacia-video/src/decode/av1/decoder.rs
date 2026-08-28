@@ -13,6 +13,7 @@
 use std::sync::Arc;
 
 use crate::decode::budget::DecodeThreads;
+use crate::decode::limits;
 use crate::decode::{
     decode_opus_track, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer,
     DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, SeekLanding,
@@ -99,9 +100,11 @@ impl Av1Decoder {
         });
         let timeline = FrameTimeline::new(frame_rate, origin);
         let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
+        limits::validate_timing(track.width, track.height, frame_rate, duration)?;
 
         let mut settings = Settings::new();
         settings.set_apply_grain(APPLY_FILM_GRAIN);
+        settings.set_frame_size_limit(limits::MAX_PIXELS_PER_FRAME);
         // Left alone this is zero, which rav1d reads as one thread per logical
         // processor -- and it does that per decoder, so a document with four
         // video elements would run four times the machine's worth of decode

@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use super::decoder::Av1Decoder;
+use crate::decode::limits;
 use crate::decode::registry::{
     BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
 };
@@ -29,6 +30,14 @@ impl DecodeBackend for Av1Backend {
         }
         if !demuxable(&request.container) {
             return Err(Unsupported::Container(request.container.clone()));
+        }
+        if limits::resolution_exceeds(request.width, request.height) {
+            return Err(Unsupported::Resolution {
+                width: request.width,
+                height: request.height,
+                max_width: limits::MAX_WIDTH,
+                max_height: limits::MAX_HEIGHT,
+            });
         }
         // Only the canonical profile's soundtrack. A clip carrying anything
         // else has to reach a backend that can produce sound from it, so this

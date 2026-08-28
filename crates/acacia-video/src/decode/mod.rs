@@ -9,6 +9,7 @@
 
 pub mod budget;
 pub mod container;
+pub mod limits;
 pub mod opus;
 pub mod registry;
 

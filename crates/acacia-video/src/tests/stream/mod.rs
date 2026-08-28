@@ -6,6 +6,8 @@ use super::*;
 use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::{BackendId, Selection};
 
+mod robustness;
+
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 
 fn clip() -> Arc<VideoClip> {

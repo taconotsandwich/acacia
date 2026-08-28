@@ -154,6 +154,22 @@ impl VideoClip {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn from_test_source(source: Arc<dyn VideoSource>, metadata: VideoMetadata) -> Self {
+        Self {
+            source,
+            frame_count: metadata.frame_count,
+            width: metadata.width,
+            height: metadata.height,
+            frame_rate: metadata.frame_rate,
+            duration: metadata.duration,
+            codec: metadata.codec,
+            container: metadata.container,
+            audio: None,
+            audio_metadata: metadata.audio,
+        }
+    }
+
     /// The compressed bytes behind this clip.
     ///
     /// Backend-neutral on purpose: this is what a decoder is opened over, and

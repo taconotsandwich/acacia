@@ -1,16 +1,10 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
 
-use super::super::decoder::Av1Decoder;
 use super::sha256;
 use super::{drain, open};
-use crate::decode::budget::DecodeThreads;
-use crate::decode::{FramePayload, Rotation, VideoDecoder, VideoError};
-use crate::source::VideoSource;
+use crate::decode::{FramePayload, Rotation, VideoDecoder};
 
 const VARIABLE_FRAME_RATE: &[u8] =
     include_bytes!("../../../decode/fixtures/variable_frame_rate.webm");
@@ -19,13 +13,7 @@ const REORDERED_PRESENTATION: &[u8] =
 const LONG_GOP: &[u8] = include_bytes!("../../../decode/fixtures/long_gop.webm");
 const ROTATED: &[u8] = include_bytes!("../../../decode/fixtures/rotated.webm");
 const NON_SQUARE_PIXELS: &[u8] = include_bytes!("../../../decode/fixtures/non_square_pixels.webm");
-const TRUNCATED: &[u8] = include_bytes!("../../../decode/fixtures/truncated.webm");
-const DAMAGED: &[u8] = include_bytes!("../../../decode/fixtures/damaged.webm");
 const MANIFEST: &str = include_str!("../../../decode/fixtures/manifest.json");
-
-const MAX_MALFORMED_READS: usize = 128;
-const MAX_MALFORMED_BYTES: usize = 1024 * 1024;
-const READ_BUDGET_EXHAUSTED: &str = "malformed fixture read budget exhausted";
 
 fn fixture_directory() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/decode/fixtures")
@@ -237,111 +225,4 @@ fn rotation_and_pixel_aspect_ratio_reach_decoded_frames() {
         "pixel aspect ratio was {}",
         non_square.geometry.pixel_aspect_ratio
     );
-}
-
-#[test]
-fn truncated_media_returns_a_named_error_within_a_bounded_read() {
-    assert_named_decode_error(decode_malformed(TRUNCATED, "truncated"), "truncated");
-}
-
-#[test]
-fn damaged_media_returns_a_named_error_within_a_bounded_read() {
-    assert_named_decode_error(decode_malformed(DAMAGED, "damaged"), "damaged");
-}
-
-fn decode_malformed(bytes: &'static [u8], name: &str) -> VideoError {
-    let source = Arc::new(ReadBudgetSource {
-        bytes,
-        reads: AtomicUsize::new(0),
-        bytes_read: AtomicUsize::new(0),
-    });
-    let decoder_source: Arc<dyn VideoSource> = source.clone();
-    let opened = Av1Decoder::open(decoder_source, false, DecodeThreads::default());
-    let error = match opened {
-        Err(error) => error,
-        Ok(mut decoder) => {
-            let mut frames = 0;
-            loop {
-                match decoder.next_frame() {
-                    Err(error) => break error,
-                    Ok(Some(_)) if frames < 64 => frames += 1,
-                    Ok(Some(_)) => panic!("{name} media produced an unbounded frame sequence"),
-                    Ok(None) => panic!("{name} media reached the end without an error"),
-                }
-            }
-        }
-    };
-    assert!(
-        source.reads.load(Ordering::Relaxed) <= MAX_MALFORMED_READS,
-        "{name} media exceeded its {MAX_MALFORMED_READS}-read budget"
-    );
-    assert!(
-        source.bytes_read.load(Ordering::Relaxed) <= MAX_MALFORMED_BYTES,
-        "{name} media exceeded its {MAX_MALFORMED_BYTES}-byte budget"
-    );
-    error
-}
-
-fn assert_named_decode_error(error: VideoError, name: &str) {
-    let VideoError::Decode(message) = error else {
-        panic!("{name} media returned {error} instead of a decode error");
-    };
-    assert!(
-        !message.contains(READ_BUDGET_EXHAUSTED),
-        "{name} media exhausted the read budget: {message}"
-    );
-    let stage = message
-        .split_once(':')
-        .map(|(stage, _)| stage)
-        .expect("a decode error names the operation that failed");
-    assert!(
-        matches!(
-            stage,
-            "read packet" | "send packet" | "resend packet" | "decode frame"
-        ),
-        "{name} media failed at unnamed stage `{stage}`: {message}"
-    );
-}
-
-struct ReadBudgetSource {
-    bytes: &'static [u8],
-    reads: AtomicUsize,
-    bytes_read: AtomicUsize,
-}
-
-impl fmt::Debug for ReadBudgetSource {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("ReadBudgetSource")
-            .field("bytes", &self.bytes.len())
-            .field("reads", &self.reads.load(Ordering::Relaxed))
-            .field("bytes_read", &self.bytes_read.load(Ordering::Relaxed))
-            .finish()
-    }
-}
-
-impl VideoSource for ReadBudgetSource {
-    fn size(&self) -> u64 {
-        self.bytes.len() as u64
-    }
-
-    fn read_at(&self, offset: u64, buffer: &mut [u8]) -> Result<usize, VideoError> {
-        let reads = self.reads.fetch_add(1, Ordering::Relaxed) + 1;
-        if reads > MAX_MALFORMED_READS {
-            return Err(VideoError::Source(READ_BUDGET_EXHAUSTED.to_owned()));
-        }
-        let Ok(offset) = usize::try_from(offset) else {
-            return Ok(0);
-        };
-        let Some(available) = self.bytes.get(offset..) else {
-            return Ok(0);
-        };
-        let count = available.len().min(buffer.len());
-        let bytes_read = self.bytes_read.fetch_add(count, Ordering::Relaxed) + count;
-        if bytes_read > MAX_MALFORMED_BYTES {
-            return Err(VideoError::Source(READ_BUDGET_EXHAUSTED.to_owned()));
-        }
-        buffer[..count].copy_from_slice(&available[..count]);
-        Ok(count)
-    }
 }

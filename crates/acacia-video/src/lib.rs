@@ -50,6 +50,10 @@ pub use authoring::{
     video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
     VIDEO_RUNTIME_EXTENSION,
 };
+#[cfg(test)]
+#[path = "tests/test_allocation/mod.rs"]
+mod test_allocation;
+
 pub use audio_settings::VideoAudioSettings;
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,

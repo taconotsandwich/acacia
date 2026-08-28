@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 mod geometry;
+mod header;
 mod isomp4;
 mod obu;
 mod reader;
@@ -26,6 +27,7 @@ use symphonia::core::codecs::CodecParameters;
 use symphonia::core::formats::{FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::units::{Time, TimeBase};
 
+use crate::decode::limits;
 use crate::decode::{DisplayGeometry, InterruptFlag, VideoAudioMetadata, VideoError};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -142,6 +144,8 @@ impl Demuxer {
             return Err(VideoError::Empty);
         }
 
+        header::validate(source.as_ref(), interrupt.as_ref())?;
+
         let extension = source
             .path()
             .and_then(|path| path.extension())
@@ -155,6 +159,7 @@ impl Demuxer {
         )?;
 
         let container = container_of(reader.format_info().short_name);
+        validate_reader_limits(reader.as_ref())?;
         let geometry = if matches!(&container, VideoContainer::WebM) {
             geometry::read(source.as_ref(), interrupt.as_ref())
         } else {
@@ -497,10 +502,31 @@ fn audio_track(reader: &dyn FormatReader) -> Option<AudioTrack> {
             channels: params
                 .channels
                 .as_ref()
-                .map(|channels| channels.count() as u16)
+                .and_then(|channels| u16::try_from(channels.count()).ok())
                 .unwrap_or(0),
         },
     })
+}
+
+fn validate_reader_limits(reader: &dyn FormatReader) -> Result<(), VideoError> {
+    limits::validate_stream_count(reader.tracks().len())?;
+    for track in reader.tracks() {
+        match track.codec_params.as_ref() {
+            Some(CodecParameters::Video(params)) => limits::validate_dimensions(
+                u32::from(params.width.unwrap_or(0)),
+                u32::from(params.height.unwrap_or(0)),
+            )?,
+            Some(CodecParameters::Audio(params)) => limits::validate_audio(
+                params
+                    .channels
+                    .as_ref()
+                    .map_or(0, symphonia::core::audio::Channels::count),
+                params.sample_rate.unwrap_or(0),
+            )?,
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Map Symphonia's codec id onto the engine's vocabulary.
