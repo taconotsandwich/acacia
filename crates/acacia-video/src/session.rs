@@ -188,6 +188,9 @@ pub struct PlaybackSession {
     seek_request: Option<f64>,
     /// The next decode request must seek rather than poll forward.
     stream_seek: bool,
+    /// Whether anyone is showing this session's picture. See
+    /// [`Self::set_picture_wanted`].
+    picture_wanted: bool,
     /// The transport state the last event described. Transport events are the
     /// difference between this and [`Self::state`], so every path that moves
     /// the transport -- a command, the markup, the clock reaching the end --
@@ -225,6 +228,7 @@ impl PlaybackSession {
             stream: None,
             seek_request: None,
             stream_seek: false,
+            picture_wanted: true,
             reported_state: PlaybackState::Stopped,
             frame_presented: false,
             ever_presented: false,
@@ -325,6 +329,31 @@ impl PlaybackSession {
             frame: stream.current()?,
             revision: stream.revision(),
         })
+    }
+
+    /// Tell the session whether anyone is showing its picture.
+    ///
+    /// This is not a transport command and deliberately moves nothing: a
+    /// session nobody is showing keeps its clock, keeps its soundtrack, and
+    /// stops asking the decoder for frames. The full policy, and the list of
+    /// what the presenter counts as hidden, is in
+    /// [`crate::ui::visibility`](../ui/visibility/index.html).
+    ///
+    /// Wanting the picture again seeks rather than polls. A poll decodes
+    /// forward through every frame between the picture held and the clock,
+    /// which is one frame in ordinary playback and a frame per hidden frame
+    /// after a spell offscreen; a seek lands on the enclosing keyframe and
+    /// costs a GOP however long the session was away.
+    pub fn set_picture_wanted(&mut self, wanted: bool) {
+        if wanted && !self.picture_wanted {
+            self.stream_seek = true;
+        }
+        self.picture_wanted = wanted;
+    }
+
+    /// Whether anyone is showing this session's picture.
+    pub fn picture_wanted(&self) -> bool {
+        self.picture_wanted
     }
 
     pub fn set_looping(&mut self, looping: bool) {

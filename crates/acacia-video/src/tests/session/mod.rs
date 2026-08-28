@@ -136,6 +136,41 @@ fn applying_a_seek_asks_the_decoder_to_seek_rather_than_poll() {
     assert!(session.stream_seek);
 }
 
+/// Hiding a surface is not a transport command. The clock, the transport, and
+/// the soundtrack are all left where they were; only the pictures stop.
+#[test]
+fn a_session_nobody_is_showing_still_runs_its_clock() {
+    let mut session = session();
+    session.play();
+    session.set_picture_wanted(false);
+    assert!(session.step_clock(None, 0.1, 0.3).is_empty());
+    assert!((session.position() - 0.1).abs() < 1e-9);
+    assert_eq!(session.state(), PlaybackState::Playing);
+}
+
+/// Wanting the picture again seeks rather than polls: a poll decodes forward
+/// through every frame between the picture held and the clock.
+#[test]
+fn wanting_the_picture_again_asks_the_decoder_to_seek() {
+    let mut session = session();
+    assert!(session.picture_wanted(), "a new session is being shown");
+    session.set_picture_wanted(false);
+    assert!(!session.stream_seek, "being hidden moves nothing");
+    session.set_picture_wanted(true);
+    assert!(session.stream_seek);
+}
+
+/// Told the same thing twice is not an edge. The presenter recomputes
+/// visibility from scratch every frame and says so every frame, so a surface
+/// that stays on screen must not seek on each of them.
+#[test]
+fn a_surface_that_stays_visible_does_not_seek() {
+    let mut session = session();
+    session.set_picture_wanted(true);
+    session.set_picture_wanted(true);
+    assert!(!session.stream_seek);
+}
+
 #[test]
 fn pausing_a_stopped_session_leaves_it_stopped() {
     let mut session = session();

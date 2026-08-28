@@ -431,6 +431,8 @@ include!("lifecycle.rs");
 
 include!("presentation.rs");
 
+include!("visibility.rs");
+
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
 

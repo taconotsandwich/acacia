@@ -8,10 +8,18 @@ publish = false
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "audio"]
-ui = ["authoring", "dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout"]
 # The package's data-only authoring surface: the element and attributes the UI
 # compiler merges into the authoring manifest. No decoding, no UI pipeline.
 authoring = ["dep:acacia-api-desc", "dep:acacia-ui-api"]
+ui = [
+    "authoring",
+    "dep:acacia-ui",
+    "dep:acacia-ui-paint",
+    "dep:acacia-ui-layout",
+    "dep:acacia-ui-style",
+    "dep:acacia-window",
+    "dep:acacia-gpu",
+]
 # Route a video's decoded PCM to the acacia-audio mixer and sync video frame
 # selection to the audio sample clock.
 audio = ["dep:acacia-audio"]
@@ -30,6 +38,13 @@ acacia-ui        = { path = "../acacia-ui", optional = true }
 acacia-ui-api    = { path = "../acacia-ui-api", optional = true }
 acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
+# The visibility policy reads `display`, `visibility`, `overflow`, and `opacity`
+# off the computed style, and the window state the canvas targets. Both crates
+# are already under `acacia-ui`; naming them here is what lets the policy read
+# the same values the painter reads rather than a copy.
+acacia-ui-style  = { path = "../acacia-ui-style", optional = true }
+acacia-window    = { path = "../acacia-window", optional = true }
+acacia-gpu       = { path = "../acacia-gpu", default-features = false, optional = true }
 
 # Audio routing + A/V sync (optional, on by default).
 acacia-audio     = { path = "../acacia-audio", optional = true }

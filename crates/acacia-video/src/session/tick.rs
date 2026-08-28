@@ -181,7 +181,15 @@ impl PlaybackSession {
                     readiness: update.readiness,
                 }
             }
-            Ok(picture) => {
+            // Nothing was asked for, so there is nothing to report and nothing
+            // to remember: `frame_presented` is left where it was, which is
+            // what keeps a surface coming back from hidden out of raising a
+            // second `Ready` for a picture it never stopped holding.
+            Ok(None) => SessionUpdate {
+                events,
+                readiness: Readiness::Ready,
+            },
+            Ok(Some(picture)) => {
                 self.note_picture(picture, &mut events);
                 SessionUpdate {
                     events,
@@ -230,7 +238,19 @@ impl PlaybackSession {
 
     /// Keep the decoder on the frame the clock covers, opening one if this
     /// session has none yet.
-    fn drive_stream(&mut self, clip: &Arc<VideoClip>) -> Result<Picture, VideoError> {
+    ///
+    /// Reports `None` when nobody is showing the picture. Asking for nothing is
+    /// the whole of the visibility policy's saving, and a session hidden before
+    /// it ever played never reaches the open below at all -- so it also leaves
+    /// its slot in the decode budget to the surfaces that are on screen.
+    fn drive_stream(&mut self, clip: &Arc<VideoClip>) -> Result<Option<Picture>, VideoError> {
+        if !self.picture_wanted {
+            // The seek is left standing rather than consumed. Whatever asked
+            // for it -- a `seek()` while hidden, or becoming hidden at all --
+            // still needs it honoured by the first request after the picture is
+            // wanted again.
+            return Ok(None);
+        }
         let seek = std::mem::take(&mut self.stream_seek);
         let clock = self.clock.position();
         if self.stream.is_none() {
@@ -240,7 +260,7 @@ impl PlaybackSession {
             let mut stream = StreamState::for_clip(clip.clone(), &self.budget)?;
             let opened = stream
                 .poll_frame(clock)
-                .map(|_| Picture::of(&stream, clock));
+                .map(|_| Some(Picture::of(&stream, clock)));
             if opened.is_ok() {
                 self.stream = Some(stream);
             }
@@ -252,7 +272,7 @@ impl PlaybackSession {
         } else {
             stream.poll_frame(clock)
         };
-        request.map(|_| Picture::of(stream, clock))
+        request.map(|_| Some(Picture::of(stream, clock)))
     }
 
     /// Stop on an error: the transport halts and the decoder is released, so a

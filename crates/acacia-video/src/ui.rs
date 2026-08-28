@@ -35,16 +35,18 @@ use markup::{
     surface_id, take_node_attr,
 };
 use resolve::{load_clip, FailedSource};
+use visibility::element_is_visible;
 
 mod bind;
 mod markup;
 mod resolve;
+mod visibility;
 
 /// Tag (lowercased by html5ever) of the video element.
 const VIDEO_TAG: &str = "video";
 
 /// Put this surface's element on what it should be showing, and record whether
-/// that is the picture.
+/// that picture needs to be on the GPU.
 ///
 /// One call per surface per frame, made once the readiness is known. The
 /// alternative -- each arm reaching for the background it happens to want -- is
@@ -57,16 +59,30 @@ const VIDEO_TAG: &str = "video";
 /// only a surface in `Picture` is uploaded to, so switching it to `Failed`
 /// would stop the retry that is the only way out of a transient refusal, and
 /// the surface would stay blank for good.
+///
+/// `visible` gates only the upload, never the background. What an element shows
+/// and whether anyone can see it are two questions, and folding them together
+/// would rewrite a hidden surface's background to its poster -- dirtying the
+/// node on every hide and every unhide, to change what nobody is looking at.
+/// A hidden surface releases its plane textures instead, which
+/// [`video_ui_bind_system`] does for any surface it is not told about; the seek
+/// that a resume takes produces a new revision anyway, so the upload it costs
+/// was going to happen.
+///
+/// The surface key is derived rather than passed. It is a function of the
+/// identity already here, and a caller free to hand over a different one is
+/// two owners of one fact waiting to disagree.
 fn show(
     dom: &mut acacia_ui::DomTree,
     index: usize,
     id: &VideoSurfaceId,
-    key: u32,
     showing: Showing,
+    visible: bool,
     state: &VideoState,
     scratch: &mut VideoUiScratch,
 ) {
-    if showing == Showing::Picture {
+    let key = scratch.key_for(id);
+    if showing == Showing::Picture && visible {
         scratch.showing_picture.insert(key);
     }
     let value = background_value(showing, key, state.poster(id), state.error_poster(id));
@@ -154,6 +170,13 @@ pub fn ui_video_system(world: &mut World) {
     let audio_clock_ptr: Option<*const acacia_audio::AudioClock> = world
         .get_resource::<acacia_audio::AudioClock>()
         .map(|c| &*c as *const _);
+    // The visibility policy asks whether the canvas's window is minimized. A
+    // world with no window states -- every headless test, and the offscreen
+    // editor frames -- reports every surface visible, which is the direction an
+    // unknown has to resolve in: see `visibility`.
+    let windows_ptr: Option<*const acacia_window::Windows> = world
+        .get_resource::<acacia_window::Windows>()
+        .map(|windows| &*windows as *const _);
     let mut scratch = world
         .remove_resource::<VideoUiScratch>()
         .unwrap_or_default();
@@ -165,12 +188,13 @@ pub fn ui_video_system(world: &mut World) {
         return;
     };
 
-    // SAFETY: AssetServer, VideoState, UiDocumentStore, AudioState and
-    // AudioClock are distinct resources occupying separate slots; we never
+    // SAFETY: AssetServer, VideoState, UiDocumentStore, Windows, AudioState
+    // and AudioClock are distinct resources occupying separate slots; we never
     // borrow the same one twice, and only VideoState is mutated through its
     // pointer.
     let server = unsafe { &*server_ptr };
     let state = unsafe { &mut *state_ptr };
+    let windows = windows_ptr.map(|windows| unsafe { &*windows });
     #[cfg(feature = "audio")]
     let audio_state = audio_state_ptr.map(|p| unsafe { &*p });
     #[cfg(feature = "audio")]
@@ -187,6 +211,10 @@ pub fn ui_video_system(world: &mut World) {
             scratch.seen_surfaces.insert(id.clone());
             scratch.dom_indices.insert(id.clone(), i as u32);
             let surface_key = scratch.key_for(&id);
+            // Read before anything in this loop writes to the node, because it
+            // is a question about the document the painter is about to draw
+            // rather than about the attributes written back to it below.
+            let visible = element_is_visible(canvas, i as u32, windows);
             let markup = authored_surface(&canvas.dom.nodes[i].attributes);
             let previous = scratch.last_authored.insert(id.clone(), markup.clone());
 
@@ -267,8 +295,8 @@ pub fn ui_video_system(world: &mut World) {
                     &mut canvas.dom,
                     i,
                     &id,
-                    surface_key,
                     Showing::Nothing,
+                    visible,
                     state,
                     &mut scratch,
                 );
@@ -337,8 +365,8 @@ pub fn ui_video_system(world: &mut World) {
                             &mut canvas.dom,
                             i,
                             &id,
-                            surface_key,
                             Showing::Failed,
+                            visible,
                             state,
                             &mut scratch,
                         );
@@ -395,6 +423,13 @@ pub fn ui_video_system(world: &mut World) {
                 }
             }
 
+            // Told every tick rather than on the edge, because the presenter
+            // is what knows and the session is what remembers: `visible` is
+            // recomputed from scratch each frame and the edge that matters --
+            // wanting the picture again, which has to seek rather than poll --
+            // is the session's to notice.
+            session.set_picture_wanted(visible);
+
             #[cfg(feature = "audio")]
             let update = session.tick(
                 dt,
@@ -433,8 +468,8 @@ pub fn ui_video_system(world: &mut World) {
                         &mut canvas.dom,
                         i,
                         &id,
-                        surface_key,
                         Showing::Nothing,
+                        visible,
                         state,
                         &mut scratch,
                     );
@@ -460,8 +495,8 @@ pub fn ui_video_system(world: &mut World) {
                         &mut canvas.dom,
                         i,
                         &id,
-                        surface_key,
                         showing,
+                        visible,
                         state,
                         &mut scratch,
                     );
@@ -488,8 +523,8 @@ pub fn ui_video_system(world: &mut World) {
                         &mut canvas.dom,
                         i,
                         &id,
-                        surface_key,
                         Showing::Failed,
+                        visible,
                         state,
                         &mut scratch,
                     );
