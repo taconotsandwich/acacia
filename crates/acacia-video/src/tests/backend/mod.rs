@@ -5,24 +5,14 @@
 //! it is what the rav1d and hardware backends have to look like from outside.
 
 use super::*;
-use crate::decode::{FramePayload, Yuv420Planes};
+use crate::decode::{FramePayload, InterruptFlag, Yuv420Planes};
 use crate::format::{VideoCodec, VideoContainer};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A decoder over a synthetic clip: `count` frames, each a flat grey plane.
 struct CountingDecoder {
     count: usize,
     next: usize,
-    interrupted: Arc<Interrupted>,
-}
-
-#[derive(Default)]
-struct Interrupted(AtomicBool);
-
-impl DecodeInterrupt for Interrupted {
-    fn interrupt(&self) {
-        self.0.store(true, Ordering::SeqCst);
-    }
+    interrupted: Arc<InterruptFlag>,
 }
 
 impl CountingDecoder {
@@ -30,7 +20,7 @@ impl CountingDecoder {
         Self {
             count,
             next: 0,
-            interrupted: Arc::new(Interrupted::default()),
+            interrupted: Arc::new(InterruptFlag::default()),
         }
     }
 }
@@ -39,7 +29,7 @@ const FRAME_RATE: f32 = 10.0;
 
 impl VideoDecoder for CountingDecoder {
     fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
-        if self.interrupted.0.load(Ordering::SeqCst) {
+        if self.interrupted.is_set() {
             return Err(VideoError::Decode("interrupted".into()));
         }
         if self.next >= self.count {

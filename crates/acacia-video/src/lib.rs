@@ -60,9 +60,9 @@ pub use decode::registry::{
 };
 pub use decode::{
     default_registry, ColorMatrix, ColorPrimaries, ColorRange, CropRect, DecodeInterrupt,
-    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, Placed, PlaneError, Rotation,
-    TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame,
-    Yuv420Planes,
+    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, Placed, PlaneError,
+    Rotation, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError,
+    VideoFrame, Yuv420Planes,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};

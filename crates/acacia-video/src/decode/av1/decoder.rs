@@ -16,9 +16,9 @@ use super::audio;
 use super::demux::Demuxer;
 use crate::decode::budget::DecodeThreads;
 use crate::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, FramePayload,
-    FrameTimeline, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError,
-    VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor,
+    FramePayload, FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata,
+    VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -56,6 +56,8 @@ pub(crate) struct Av1Decoder {
     /// one. Shared rather than streamed, which is what the trait can express.
     audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
+    /// Shared with the demuxer's reader and with whoever holds the handle.
+    interrupt: Arc<InterruptFlag>,
 }
 
 impl Av1Decoder {
@@ -64,7 +66,8 @@ impl Av1Decoder {
         decode_audio: bool,
         threads: DecodeThreads,
     ) -> Result<Self, VideoError> {
-        let mut demuxer = Demuxer::open(Arc::clone(&source))?;
+        let interrupt = Arc::new(InterruptFlag::default());
+        let mut demuxer = Demuxer::open(Arc::clone(&source), Arc::clone(&interrupt))?;
         let track = demuxer.video().clone();
 
         // rav1d decodes AV1 and nothing else, so a container that names some
@@ -115,7 +118,7 @@ impl Av1Decoder {
         // parse rather than a second copy of the container.
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
         let audio = if decode_audio {
-            audio::decode_track(Demuxer::open(source)?, duration)?
+            audio::decode_track(Demuxer::open(source, Arc::clone(&interrupt))?, duration)?
         } else {
             None
         };
@@ -133,7 +136,21 @@ impl Av1Decoder {
             discard_before: None,
             audio,
             audio_metadata,
+            interrupt,
         })
+    }
+
+    /// A failure raised after the interrupt was pulled is the interrupt.
+    ///
+    /// The demuxer's reader is where a decoder waiting on something outside
+    /// itself actually waits, and refusing there reads as an ordinary I/O
+    /// failure by the time it arrives here -- so the flag rather than the
+    /// message is what tells an abandoned call from a broken one.
+    fn attribute<T>(&self, result: Result<T, VideoError>) -> Result<T, VideoError> {
+        match result {
+            Err(_) if self.interrupt.is_set() => Err(VideoError::Interrupted),
+            other => other,
+        }
     }
 
     /// Hand rav1d more input, reporting whether any remains after this.
@@ -261,11 +278,16 @@ impl Av1Decoder {
             duration: placed.duration,
         }))
     }
-}
 
-impl VideoDecoder for Av1Decoder {
-    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+    fn pull_next(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         loop {
+            // Cooperative interruption, checked once per packet. Every other
+            // step here is bounded decode work, and the one step that is not --
+            // reading the source -- refuses on the same flag, so a decoder in
+            // either place answers within a packet.
+            if self.interrupt.is_set() {
+                return Err(VideoError::Interrupted);
+            }
             if let Some(frame) = self.take_picture()? {
                 // A seek decodes forward from a keyframe, so the frames between
                 // it and the requested time are decoded and thrown away.
@@ -290,7 +312,7 @@ impl VideoDecoder for Av1Decoder {
         }
     }
 
-    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+    fn reposition(&mut self, time: f64) -> Result<(), VideoError> {
         let time = time.max(0.0);
         // The container is asked in its own origin; everything else in this
         // decoder is stated in track time.
@@ -302,6 +324,18 @@ impl VideoDecoder for Av1Decoder {
         self.timeline.reset_to(time);
         self.discard_before = Some(time);
         Ok(())
+    }
+}
+
+impl VideoDecoder for Av1Decoder {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        let frame = self.pull_next();
+        self.attribute(frame)
+    }
+
+    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+        let moved = self.reposition(time);
+        self.attribute(moved)
     }
 
     fn dimensions(&self) -> (u32, u32) {
@@ -338,6 +372,15 @@ impl VideoDecoder for Av1Decoder {
 
     fn container(&self) -> VideoContainer {
         self.demuxer.container().clone()
+    }
+
+    /// This backend is interruptible, and it is the one the player runs.
+    ///
+    /// What the handle buys is a bounded teardown: a worker part-way through a
+    /// decode-forward over a long GOP would otherwise be joined for the whole
+    /// of it, on the frame that dropped the surface.
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
+        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt>)
     }
 }
 

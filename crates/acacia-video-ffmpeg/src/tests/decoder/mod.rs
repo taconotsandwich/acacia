@@ -113,6 +113,15 @@ fn rejects_garbage() {
     assert!(FfmpegDecoder::from_bytes(b"not a video at all").is_err());
 }
 
+/// FFmpeg explicitly reports that teardown cannot interrupt it, so a caller
+/// knows to enforce its own wait bound rather than trusting a request nobody
+/// can hear.
+#[test]
+fn ffmpeg_reports_no_interrupt_handle() {
+    let decoder = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
+    assert!(decoder.interrupt_handle().is_none());
+}
+
 /// FFmpeg sees more than the runtime decoder does, and this is where that is
 /// thrown away on purpose.
 ///

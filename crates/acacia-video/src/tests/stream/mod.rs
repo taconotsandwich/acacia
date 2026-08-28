@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
-use crate::decode::budget::DecodeBudget;
+use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::{BackendId, Selection};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
@@ -41,15 +41,23 @@ fn budget() -> Arc<DecodeBudget> {
     Arc::new(DecodeBudget::for_host())
 }
 
+/// A stream over a hand-built worker, plus the budget room it stands for.
+///
+/// A real stream hands its lease to the worker, so the room lasts as long as
+/// the threads it paid for. These workers are built by the test rather than by
+/// `for_clip`, so the lease is returned instead and the test holds it: taking a
+/// real reservation is what keeps the test honest about what a stream costs.
 fn stream_with_worker(
     requests: mpsc::SyncSender<FrameRequest>,
     responses: mpsc::Receiver<DecodeResponse>,
     worker: JoinHandle<()>,
-) -> StreamState {
-    StreamState {
+) -> (StreamState, DecodeLease) {
+    let lease = budget().reserve().expect("budget room for a test stream");
+    let stream = StreamState {
         requests: Some(requests),
         responses: Some(Mutex::new(responses)),
         worker: Some(worker),
+        interrupt: None,
         clip: clip(),
         current: None,
         revision: 0,
@@ -57,10 +65,6 @@ fn stream_with_worker(
         generation: 0,
         requested_clock: None,
         pending_request: None,
-        // A hand-built stream has no worker of the kind the budget counts, but
-        // the field is not optional: taking a real reservation is what keeps
-        // the test honest about what a stream costs.
-        _lease: budget().reserve().expect("budget room for a test stream"),
         settled: true,
         // A hand-built stream bypasses the registry, so it names the backend
         // the fixture would have reached.
@@ -68,7 +72,8 @@ fn stream_with_worker(
             chosen: BackendId::Av1Software,
             declined: Vec::new(),
         },
-    }
+    };
+    (stream, lease)
 }
 
 /// Take one response without applying it. The bound this pins is on frames in
@@ -112,7 +117,7 @@ fn a_decoder_cannot_run_further_ahead_than_the_response_queue_holds() {
         }
         drop(request_rx);
     });
-    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+    let (mut stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while produced.load(Ordering::SeqCst) < DECODED_QUEUE_CAPACITY {
@@ -168,7 +173,7 @@ fn saturated_request_queue_keeps_latest_clock() {
         worker_gate.wait();
         for _ in request_rx {}
     });
-    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+    let (mut stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
 
     stream.poll_frame(0.0).expect("first request");
     stream.poll_frame(0.1).expect("queued request");
@@ -187,7 +192,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
     let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
     let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
     let worker = std::thread::spawn(move || for _ in request_rx {});
-    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+    let (mut stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
 
     let sequence = stream.seek_frame(0.2).expect("seek request");
     response_tx
@@ -231,16 +236,16 @@ fn drop_unblocks_and_joins_saturated_worker() {
                 .expect("fill response queue");
         }
         saturated_tx.send(()).expect("report saturation");
-        assert!(response_tx
+        response_tx
             .send(DecodeResponse {
                 sequence: DECODED_QUEUE_CAPACITY as u64,
                 generation: 0,
                 update: Ok(DecodeUpdate::Unchanged),
             })
-            .is_err());
+            .expect("teardown drains the response queue");
         worker_finished.store(true, Ordering::Release);
     });
-    let stream = stream_with_worker(request_tx, response_rx, worker);
+    let (stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
     saturated_rx
         .recv_timeout(Duration::from_secs(5))
         .expect("worker saturates queue");
@@ -295,7 +300,7 @@ fn a_seek_holds_the_previous_picture_until_its_own_frame_lands() {
     let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
     let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
     let worker = std::thread::spawn(move || for _ in request_rx {});
-    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+    let (mut stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
 
     let sequence = stream.poll_frame(0.0).expect("first request");
     response_tx
@@ -397,7 +402,9 @@ fn a_world_that_is_already_decoding_its_share_refuses_another_surface() {
         "another surface stopping is what frees the room"
     );
 
-    // The room is a lease on the stream, so dropping the stream returns it.
+    // Dropping a responsive stream joins its worker, which returns the room.
     streams.pop();
     StreamState::for_clip(clip(), &budget).expect("the room came back with the stream");
 }
+
+include!("shutdown.rs");

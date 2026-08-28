@@ -5,6 +5,7 @@
 //! permissively licensed AV1 decoder. This trait is what they have in common,
 //! and what keeps the choice out of the public asset and playback types.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use super::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
@@ -21,6 +22,34 @@ use crate::format::{VideoCodec, VideoContainer};
 pub trait DecodeInterrupt: Send + Sync {
     /// Ask the decoder to abandon what it is doing and fail its current call.
     fn interrupt(&self);
+}
+
+/// The ordinary implementation of [`DecodeInterrupt`]: a flag the decoder reads
+/// between units of work.
+///
+/// **Interruption is cooperative, so what bounds it is how often a backend
+/// looks rather than anything here.** A decoder that checks once per packet
+/// answers within a packet; one that checks nowhere never answers at all, which
+/// is what [`VideoDecoder::interrupt_handle`] returning `None` says in advance
+/// rather than leaving a caller to discover.
+///
+/// [`Ordering::Relaxed`] on both sides, because the flag publishes no data
+/// beyond itself: a reader that misses the store on one check sees it on the
+/// next, and nothing is being ordered against it.
+#[derive(Debug, Default)]
+pub struct InterruptFlag(AtomicBool);
+
+impl InterruptFlag {
+    /// Whether someone has asked this decoder to stop.
+    pub fn is_set(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+impl DecodeInterrupt for InterruptFlag {
+    fn interrupt(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 /// One decoder reading one source.

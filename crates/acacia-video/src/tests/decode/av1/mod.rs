@@ -261,6 +261,28 @@ fn the_backend_opens_a_decoder_through_the_trait() {
     assert_eq!(frames, FRAMES);
 }
 
+/// The runtime backend exposes a cooperative interrupt, and once it is pulled
+/// the next decode is attributed to shutdown rather than to damaged media or
+/// an ordinary end of stream.
+#[test]
+fn pulling_the_interrupt_handle_stops_the_next_decode_as_interrupted() {
+    let mut decoder = open(WEBM);
+    assert!(
+        decoder
+            .next_frame()
+            .expect("the fixture decodes before interruption")
+            .is_some(),
+        "the decoder was not already at end of stream"
+    );
+    let interrupt = decoder
+        .interrupt_handle()
+        .expect("the AV1 backend is interruptible");
+
+    interrupt.interrupt();
+
+    assert!(matches!(decoder.next_frame(), Err(VideoError::Interrupted)));
+}
+
 /// The colour metadata the bitstream signals, mapped rather than assumed.
 ///
 /// Two of these say the engine deliberately does less than it could.
@@ -349,8 +371,8 @@ fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
 /// ordinary constant-rate check, so it is checked packet by packet.
 #[test]
 fn each_frames_duration_is_the_one_its_packet_stated() {
-    let mut demuxer =
-        super::demux::Demuxer::open(MemorySource::new(WEBM)).expect("fixture demuxes");
+    let mut demuxer = super::demux::Demuxer::open(MemorySource::new(WEBM), Arc::default())
+        .expect("fixture demuxes");
     let mut stated = Vec::new();
     while let Some(packet) = demuxer.next_video_packet().expect("packet reads") {
         stated.push(packet.duration.expect("the fixture states durations"));

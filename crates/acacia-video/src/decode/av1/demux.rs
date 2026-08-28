@@ -26,7 +26,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Time, TimeBase};
 
 use super::obu;
-use crate::decode::{VideoAudioMetadata, VideoError};
+use crate::decode::{InterruptFlag, VideoAudioMetadata, VideoError};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 
@@ -39,21 +39,34 @@ struct SourceReader {
     source: Arc<dyn VideoSource>,
     position: u64,
     size: u64,
+    interrupt: Arc<InterruptFlag>,
 }
 
 impl SourceReader {
-    fn new(source: Arc<dyn VideoSource>) -> Self {
+    fn new(source: Arc<dyn VideoSource>, interrupt: Arc<InterruptFlag>) -> Self {
         let size = source.size();
         Self {
             source,
             position: 0,
             size,
+            interrupt,
         }
     }
 }
 
 impl Read for SourceReader {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        // The one place a decoder can wait for something outside itself.
+        // `VideoSource` is a public trait, so a caller's own reader may block
+        // for as long as it likes, and refusing here is what bounds every loop
+        // Symphonia runs -- probe, seek, and packet read alike -- without
+        // threading a check through each of them.
+        //
+        // Deliberately not `ErrorKind::Interrupted`: that kind means *retry*
+        // by long convention, which is the opposite of what this says.
+        if self.interrupt.is_set() {
+            return Err(std::io::Error::other("video decode was interrupted"));
+        }
         let read = self
             .source
             .read_at(self.position, buf)
@@ -142,6 +155,9 @@ pub(crate) struct Demuxer {
     source: Arc<dyn VideoSource>,
     /// The format hint, kept for the same reason.
     extension: Option<String>,
+    /// Shared with every reader this demuxer builds, so an interrupt outlives
+    /// a restart.
+    interrupt: Arc<InterruptFlag>,
     container: VideoContainer,
     video: VideoTrack,
     audio: Option<AudioTrack>,
@@ -165,7 +181,10 @@ impl Demuxer {
     /// The filename extension is a hint only. A source read out of a packed
     /// archive has no name, so format detection has to work from the bytes,
     /// and passing a hint just saves Symphonia trying the other readers first.
-    pub(crate) fn open(source: Arc<dyn VideoSource>) -> Result<Self, VideoError> {
+    pub(crate) fn open(
+        source: Arc<dyn VideoSource>,
+        interrupt: Arc<InterruptFlag>,
+    ) -> Result<Self, VideoError> {
         if source.size() == 0 {
             return Err(VideoError::Empty);
         }
@@ -176,7 +195,11 @@ impl Demuxer {
             .and_then(|extension| extension.to_str())
             .map(str::to_owned);
 
-        let reader = probe(Arc::clone(&source), extension.as_deref())?;
+        let reader = probe(
+            Arc::clone(&source),
+            extension.as_deref(),
+            Arc::clone(&interrupt),
+        )?;
 
         let container = container_of(reader.format_info().short_name);
         let video = video_track(reader.as_ref())?;
@@ -188,6 +211,7 @@ impl Demuxer {
             reader,
             source,
             extension,
+            interrupt,
             container,
             video,
             audio,
@@ -355,7 +379,11 @@ impl Demuxer {
     /// Build the reader again from byte zero. The index survives: it describes
     /// the file rather than the reader.
     fn restart(&mut self) -> Result<(), VideoError> {
-        self.reader = probe(Arc::clone(&self.source), self.extension.as_deref())?;
+        self.reader = probe(
+            Arc::clone(&self.source),
+            self.extension.as_deref(),
+            Arc::clone(&self.interrupt),
+        )?;
         self.peeked = None;
         Ok(())
     }
@@ -421,13 +449,14 @@ impl Demuxer {
 fn probe(
     source: Arc<dyn VideoSource>,
     extension: Option<&str>,
+    interrupt: Arc<InterruptFlag>,
 ) -> Result<Box<dyn FormatReader>, VideoError> {
     let mut hint = Hint::new();
     if let Some(extension) = extension {
         hint.with_extension(extension);
     }
     let stream = MediaSourceStream::new(
-        Box::new(SourceReader::new(source)),
+        Box::new(SourceReader::new(source, interrupt)),
         MediaSourceStreamOptions::default(),
     );
     symphonia::default::get_probe()

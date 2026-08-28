@@ -48,23 +48,72 @@
 //! surface with no decoder holds no frames -- 40 frames, which is 119 MiB at
 //! 1080p and 475 MiB at 4K. The budget is what makes it a number at all;
 //! without a cap on decoders there is no cap on frames either.
+//!
+//! # Shutdown
+//!
+//! Dropping a stream is **bounded**, and it has to be: a stream is dropped from
+//! the video system, on the frame that took its surface away, so an unbounded
+//! join is an unbounded hitch. The order is interrupt, disconnect, wait, walk
+//! away.
+//!
+//! - **Interrupt first, disconnect second.** A worker inside a decode is not
+//!   reading its request channel, so disconnecting alone reaches only a worker
+//!   already between frames -- which is the case that was never the problem.
+//!   What has to be reached is a worker part way through a decode-forward over
+//!   a long GOP, and only [`DecodeInterrupt`] reaches that.
+//! - **The wait is `SHUTDOWN_BUDGET`, and it is a bound rather than an
+//!   expectation.** An interruptible backend has to finish the packet it is on,
+//!   not the seek it was in the middle of. Most answer well under the bound;
+//!   a packet in the measured tail does not, and is safely detached.
+//! - **A worker that does not answer is detached, not waited for.** It owns
+//!   everything it still needs, including its budget lease, so it finishes its
+//!   call, finds its request channel gone, and returns. Nothing is leaked that
+//!   the worker's own exit does not release.
+//! - **The lease rides with the worker for exactly that reason.** Held by the
+//!   stream it would return the room the moment the stream dropped, while a
+//!   detached worker still ran the threads that room paid for -- so the engine
+//!   would open a replacement decoder against space that is still occupied.
+//! - **A backend with no interrupt handle is treated as one that cannot hear,
+//!   not as one that will.** It gets the same budget and the same walk-away.
+//!   FFmpeg is that backend today, deliberately and permanently: see
+//!   `interrupt_handle` on its decoder.
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use crate::clip::VideoClip;
 use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::Selection;
-use crate::decode::{VideoDecoder, VideoError, VideoFrame};
+use crate::decode::{DecodeInterrupt, VideoDecoder, VideoError, VideoFrame};
 
 const REQUEST_QUEUE_CAPACITY: usize = 1;
 const DECODED_QUEUE_CAPACITY: usize = 2;
+
+/// How long teardown waits for an interrupted worker before walking away.
+///
+/// This is a hitch budget, not a promise to join every interruptible worker.
+/// On a 24-way RunPod, a 1080p AV1 decoder using its production share of three
+/// threads joined in 37 of 40 mid-decode-forward drops: the uncapped response
+/// had a 3.16 ms median and 104.63 ms maximum. That tail is the packet already
+/// being decoded. Widening the budget to catch it would double the worst hitch,
+/// and every deaf backend would pay the wider wait in full. At 50 ms an
+/// interruptible worker pays the lesser of its response time and this budget;
+/// a deaf worker pays the budget and detaches. Detachment is safe because the
+/// worker owns its decoder, source, and decode-budget lease until it exits.
+const SHUTDOWN_BUDGET: Duration = Duration::from_millis(50);
 
 /// Live decode position for one presented surface.
 pub struct StreamState {
     requests: Option<mpsc::SyncSender<FrameRequest>>,
     responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
     worker: Option<JoinHandle<()>>,
+    /// Pulled by teardown, if this stream's backend has one.
+    ///
+    /// `None` is a backend that cannot be interrupted, and it is read as one:
+    /// teardown waits the same budget and then walks away, rather than
+    /// assuming a request nobody could hear was heard.
+    interrupt: Option<Arc<dyn DecodeInterrupt>>,
     clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
     revision: u64,
@@ -72,13 +121,6 @@ pub struct StreamState {
     generation: u64,
     requested_clock: Option<f64>,
     pending_request: Option<FrameRequest>,
-    /// This stream's room in its world's decode budget.
-    ///
-    /// Held rather than read because dropping it is what returns the room, so
-    /// the reservation lasts exactly as long as the worker it paid for. Never
-    /// consulted after `for_clip`: what the decoder was opened with cannot
-    /// change under it.
-    _lease: DecodeLease,
     /// Whether [`Self::current`] answers the position last asked for.
     ///
     /// False from the moment a seek is requested until that seek's own frame
@@ -125,6 +167,21 @@ impl StreamState {
         // spike the budget exists to prevent.
         let lease = budget.reserve()?;
         let (decoder, selection) = clip.open_decoder(lease.threads())?;
+        Self::over_decoder(clip, lease, decoder, selection)
+    }
+
+    /// The half of [`Self::for_clip`] after a decoder exists.
+    ///
+    /// Separate so tests can drive the real worker and the real teardown over a
+    /// decoder that does what a test needs -- blocking where a real one would
+    /// merely be slow -- rather than over a second copy of this wiring.
+    fn over_decoder(
+        clip: Arc<VideoClip>,
+        lease: DecodeLease,
+        decoder: Box<dyn VideoDecoder>,
+        selection: Selection,
+    ) -> Result<Self, VideoError> {
+        let interrupt = decoder.interrupt_handle();
         let decoder = DecoderPosition {
             decoder,
             current: None,
@@ -138,12 +195,13 @@ impl StreamState {
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
         let worker = std::thread::Builder::new()
             .name("acacia-video-decode".to_string())
-            .spawn(move || decode_worker(decoder, request_rx, response_tx))
+            .spawn(move || decode_worker(decoder, request_rx, response_tx, lease))
             .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
         Ok(Self {
             requests: Some(request_tx),
             responses: Some(Mutex::new(response_rx)),
             worker: Some(worker),
+            interrupt,
             clip,
             current: None,
             revision: 0,
@@ -151,7 +209,6 @@ impl StreamState {
             generation: 0,
             requested_clock: None,
             pending_request: None,
-            _lease: lease,
             settled: true,
             selection,
         })
@@ -324,12 +381,48 @@ impl StreamState {
 
 impl Drop for StreamState {
     fn drop(&mut self) {
-        // Disconnect both channels before joining: the worker may be waiting
-        // for a request or blocked publishing into the bounded response queue.
+        // Asked to stop before being told there is nothing more to do: a worker
+        // inside a decode is not reading its request channel, so disconnecting
+        // alone reaches only a worker that is already between frames.
+        if let Some(interrupt) = &self.interrupt {
+            interrupt.interrupt();
+        }
         drop(self.requests.take());
-        drop(self.responses.take());
-        if let Some(worker) = self.worker.take() {
+        let (Some(worker), Some(responses)) = (self.worker.take(), self.responses.take()) else {
+            return;
+        };
+        if worker_finished(&responses, SHUTDOWN_BUDGET) {
             let _ = worker.join();
+        }
+        // Otherwise the handle is dropped rather than joined, which detaches
+        // the thread. It owns everything it still needs -- the decoder, the
+        // source, and the budget lease -- so it finishes its call, finds its
+        // request channel gone, and returns.
+    }
+}
+
+/// Wait for the worker to drop its end of the response channel, draining what
+/// it publishes on the way.
+///
+/// Draining is not tidiness: the response queue is bounded, so a worker part
+/// way through a send is held by the queue rather than by its decoder, and
+/// taking what is in it is what lets that send complete. Emptying the channel
+/// and detecting the worker's exit are the same operation, which is why there
+/// is no second channel to say so.
+fn worker_finished(responses: &Mutex<mpsc::Receiver<DecodeResponse>>, budget: Duration) -> bool {
+    let deadline = Instant::now() + budget;
+    // A poisoned lock means a panic while a response was being read, which is
+    // not something to wait on.
+    let Ok(responses) = responses.lock() else {
+        return false;
+    };
+    loop {
+        match responses.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            // At most `DECODED_QUEUE_CAPACITY` of these can arrive: the request
+            // channel is already gone, so nothing new is being asked for.
+            Ok(_) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return true,
+            Err(mpsc::RecvTimeoutError::Timeout) => return false,
         }
     }
 }
@@ -338,6 +431,12 @@ fn decode_worker(
     mut decoder: DecoderPosition,
     requests: mpsc::Receiver<FrameRequest>,
     responses: mpsc::SyncSender<DecodeResponse>,
+    // The stream's room in its world's decode budget. Held here rather than by
+    // the stream because dropping it is what returns the room, and what the
+    // room paid for is this thread's decoder and the threads it runs -- which
+    // outlive the stream whenever teardown detaches. Never read: what the
+    // decoder was opened with cannot change under it.
+    _lease: DecodeLease,
 ) {
     for request in requests {
         if responses

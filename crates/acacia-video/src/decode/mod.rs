@@ -23,7 +23,7 @@ use thiserror::Error;
 
 use crate::format::VideoAudioCodec;
 
-pub use backend::{DecodeInterrupt, VideoDecoder};
+pub use backend::{DecodeInterrupt, InterruptFlag, VideoDecoder};
 pub use convert::PlaneError;
 pub use geometry::{compose, CropRect, DisplayGeometry, Rotation, IDENTITY_TRANSFORM};
 pub use timing::{FrameTimeline, Placed};
@@ -397,6 +397,16 @@ pub enum VideoError {
     /// decode it, there is just no room left to open another one.
     #[error("video decode budget is full: {0}")]
     Capacity(String),
+    /// The decoder was asked to stop and did. Raised only by a backend that
+    /// answers [`VideoDecoder::interrupt_handle`], and only after someone has
+    /// pulled that handle.
+    ///
+    /// It never reaches a game, which is why it maps onto the decode category
+    /// rather than earning one of its own: the only caller that interrupts is
+    /// teardown, and teardown has already dropped the channel the report would
+    /// arrive on.
+    #[error("video decode was interrupted")]
+    Interrupted,
 }
 
 impl VideoError {
@@ -412,6 +422,7 @@ impl VideoError {
             Self::Empty => Category::Empty,
             Self::Source(_) => Category::Source,
             Self::Capacity(_) => Category::Capacity,
+            Self::Interrupted => Category::Decode,
         }
     }
 }
