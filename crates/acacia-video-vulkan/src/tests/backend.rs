@@ -372,6 +372,7 @@ fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability()
             panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}")
         }
         (false, Err(Unsupported::NoDeviceSupport(reason))) => {
+            eprintln!("probe: declined because {reason}");
             assert_device_reason_names_the_failed_check(&reason);
         }
         (false, Err(other)) => panic!("the AV1 fixture reached a non-device decline: {other}"),
@@ -394,6 +395,7 @@ fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_
                 panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}")
             }
             (false, Err(Unsupported::NoDeviceSupport(reason))) => {
+                eprintln!("decode: declined because {reason}");
                 assert_device_reason_names_the_failed_check(&reason);
                 assert_absent_device_declines_without_opening_source(
                     Arc::clone(&backend),
