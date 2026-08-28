@@ -345,43 +345,17 @@ fn a_seek_to_exactly_the_duration_holds_the_last_frame() {
     let clip = clip();
     let duration = clip.duration;
     let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
-    let first = stream
-        .frame_at_blocking(0.0)
-        .expect("decode")
-        .expect("first frame")
-        .pts;
-
     let last = stream
         .frame_at_blocking(duration)
         .expect("decode")
         .expect("the last frame stands at the end of the clip");
-    assert!(
-        last.pts > first,
-        "the clip played forward: {} is not past {first}",
-        last.pts
-    );
+    assert!(last.pts > 0.0, "the endpoint returned the first frame");
     assert!(
         last.pts + last.duration >= duration - 1.5e-2,
         "frame at {} lasting {} is not the last of a {duration}s clip",
         last.pts,
         last.duration
     );
-}
-
-/// A position past the last frame has no picture of its own, so what stands
-/// there is whatever was on screen. A stream seeked to the end before anything
-/// decoded therefore shows nothing, which is the same rule rather than an
-/// exception to it.
-#[test]
-fn seeking_past_the_picture_before_anything_decoded_shows_nothing() {
-    let clip = clip();
-    let duration = clip.duration;
-    let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
-
-    assert!(stream
-        .frame_at_blocking(duration)
-        .expect("decode")
-        .is_none());
 }
 
 /// The budget is a bound, not an intention: a world that has opened its share

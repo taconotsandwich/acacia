@@ -147,36 +147,6 @@ fn frames_are_timed_from_the_container() {
     );
 }
 
-/// Seeking decodes forward from the enclosing keyframe and throws away what it
-/// passes, so the first frame after a seek covers the requested time rather
-/// than preceding it.
-#[test]
-fn a_seek_lands_on_the_frame_covering_the_requested_time() {
-    let mut decoder = open(WEBM);
-    let target = 0.1;
-    decoder.seek(target).expect("seek succeeds");
-    let frame = decoder
-        .next_frame()
-        .expect("frame decodes")
-        .expect("a frame after the seek");
-    assert!(
-        frame.pts + frame.duration > target,
-        "frame at {} lasting {} ends before {target}",
-        frame.pts,
-        frame.duration
-    );
-}
-
-/// Seeking to zero after playing out returns the whole clip again, which is
-/// what looping needs.
-#[test]
-fn seeking_to_the_start_replays_the_clip() {
-    let mut decoder = open(WEBM);
-    assert_eq!(drain(&mut decoder).len(), FRAMES);
-    decoder.seek(0.0).expect("seek succeeds");
-    assert_eq!(drain(&mut decoder).len(), FRAMES);
-}
-
 /// The audio track is described from the container without any of it being
 /// decoded, so the importer can report a clip's soundtrack without paying for
 /// its samples.
@@ -280,28 +250,6 @@ fn the_backend_opens_a_decoder_through_the_trait() {
         frames += 1;
     }
     assert_eq!(frames, FRAMES);
-}
-
-/// The runtime backend exposes a cooperative interrupt, and once it is pulled
-/// the next decode is attributed to shutdown rather than to damaged media or
-/// an ordinary end of stream.
-#[test]
-fn pulling_the_interrupt_handle_stops_the_next_decode_as_interrupted() {
-    let mut decoder = open(WEBM);
-    assert!(
-        decoder
-            .next_frame()
-            .expect("the fixture decodes before interruption")
-            .is_some(),
-        "the decoder was not already at end of stream"
-    );
-    let interrupt = decoder
-        .interrupt_handle()
-        .expect("the AV1 backend is interruptible");
-
-    interrupt.interrupt();
-
-    assert!(matches!(decoder.next_frame(), Err(VideoError::Interrupted)));
 }
 
 /// The colour metadata the bitstream signals, mapped rather than assumed.

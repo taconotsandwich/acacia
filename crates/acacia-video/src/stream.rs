@@ -26,8 +26,21 @@
 //! - **Seeking to exactly the duration holds the last frame.** The clock clamps
 //!   into the clip, and a clip is as long as its longest track -- so a seek to
 //!   the end of one whose soundtrack outlasts its picture lands past the last
-//!   frame. Running out is reported by leaving the picture alone, so what is on
-//!   screen is the last frame rather than nothing.
+//!   frame. The decoder retains the last picture it finds while decoding to
+//!   that endpoint, so it holds the actual final frame rather than whichever
+//!   picture happened to precede the seek.
+//! - **Seeking past the duration clamps to it.** Negative times clamp to zero,
+//!   times above the clip clamp to its duration, and non-finite times are
+//!   refused. The duration rule above therefore also defines every finite seek
+//!   beyond the end instead of giving back an end-of-stream result.
+//! - **Post-seek output starts at the landing frame and stays in presentation
+//!   order.** A backend drains its codec picture buffer, in-flight work, and
+//!   reorder window before decoding the new position. No frame from before the
+//!   landing may cross that boundary, and subsequent timestamps never move
+//!   backwards.
+//! - **An interrupted seek is reusable.** Decode-forward stops with
+//!   [`VideoError::Interrupted`], acknowledges that interrupt, and leaves the
+//!   decoder available for a new seek rather than poisoning every later call.
 //!
 //! # Frame storage
 //!
@@ -36,18 +49,21 @@
 //! 6 KiB, so a byte ceiling generous enough for one document's picture refuses
 //! another's outright.
 //!
-//! One surface holds at most five decoded frames, in three places -- the two
-//! the bounded response channel accepts, the one [`StreamState::current`]
-//! shows, and the two the worker owns while advancing to a target, being the
-//! frame it is replacing and the one it just pulled. It cannot get further
-//! ahead than that, because [`mpsc::sync_channel`] blocks the worker's send
-//! rather than queueing behind it: a presenter that stops draining stops the
-//! decoder instead of growing its backlog.
+//! Outside its backend, one surface holds at most five decoded frames -- the
+//! two the bounded response channel accepts, the one [`StreamState::current`]
+//! shows, and the two the worker owns while advancing to a target. It cannot
+//! get further ahead than that, because [`mpsc::sync_channel`] blocks the
+//! worker's send rather than queueing behind it.
 //!
-//! Engine-wide that is [`DecodeBudget::MAX_DECODERS`] times five, since a
-//! surface with no decoder holds no frames -- 40 frames, which is 119 MiB at
-//! 1080p and 475 MiB at 4K. The budget is what makes it a number at all;
-//! without a cap on decoders there is no cap on frames either.
+//! A backend's reorder window is additional and bounded by that backend.
+//! VideoToolbox keeps sixteen copied pictures and may momentarily own the
+//! seventeenth while selecting the earliest timestamp, so its conservative
+//! per-surface bound is twenty-two owned frames. Engine-wide that is
+//! [`DecodeBudget::MAX_DECODERS`] times twenty-two -- 176 frames, about 522 MiB
+//! at 1080p or 2.04 GiB at 4K. Native codec working memory, including the
+//! hardware DPB drained during a seek, is device-owned rather than one of these
+//! published frames. The decode budget is what makes either count finite;
+//! without a cap on decoders there is no engine-wide cap.
 //!
 //! # Shutdown
 //!

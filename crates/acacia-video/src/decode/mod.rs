@@ -17,6 +17,7 @@ pub mod av1;
 mod backend;
 mod convert;
 mod geometry;
+mod seek;
 mod timing;
 
 use std::sync::{Arc, OnceLock};
@@ -30,6 +31,7 @@ pub use container::{AudioTrack, Demuxer, Packet, VideoTrack};
 pub use convert::PlaneError;
 pub use geometry::{compose, CropRect, DisplayGeometry, Rotation, IDENTITY_TRANSFORM};
 pub use opus::decode_opus_track;
+pub use seek::SeekLanding;
 pub use timing::{FrameTimeline, Placed};
 
 /// Three separately allocated `R8Unorm` planes with 2x2 chroma subsampling.
@@ -406,9 +408,10 @@ pub enum VideoError {
     /// pulled that handle.
     ///
     /// It never reaches a game, which is why it maps onto the decode category
-    /// rather than earning one of its own: the only caller that interrupts is
-    /// teardown, and teardown has already dropped the channel the report would
-    /// arrive on.
+    /// rather than earning one of its own: production interrupts come from
+    /// teardown, which has already dropped the channel the report would arrive
+    /// on. Backend conformance may observe it directly and then reuse the
+    /// decoder; acknowledgement makes that next operation independent.
     #[error("video decode was interrupted")]
     Interrupted,
 }

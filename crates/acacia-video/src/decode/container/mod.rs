@@ -117,6 +117,12 @@ pub struct Demuxer {
     random_access: Vec<f64>,
     /// How far into the stream `random_access` is known to be complete.
     scanned_to: Option<f64>,
+    /// Whether this reader has answered end of stream.
+    ///
+    /// Some Symphonia readers accept a seek from EOF but leave their parser in
+    /// an unusable state. Reopening before the seek is the portable operation;
+    /// the random-access index survives because it describes the source.
+    exhausted: bool,
 }
 
 impl Demuxer {
@@ -168,6 +174,7 @@ impl Demuxer {
             duration,
             random_access: Vec::new(),
             scanned_to: None,
+            exhausted: false,
         })
     }
 
@@ -218,6 +225,7 @@ impl Demuxer {
                 .next_packet()
                 .map_err(|error| VideoError::Decode(format!("read packet: {error}")))?;
             let Some(packet) = packet else {
+                self.exhausted = true;
                 return Ok(None);
             };
             if packet.track_id != id {
@@ -265,6 +273,9 @@ impl Demuxer {
         self.peeked = None;
         self.index_past(time)?;
         let target = self.random_access_at_or_before(time);
+        if self.exhausted {
+            self.restart()?;
+        }
         self.position_at(target)?;
 
         // Whatever the container's own seek did, what the decoder is handed
@@ -288,7 +299,7 @@ impl Demuxer {
 
     /// Extend the index until it covers `time`, discarding what it reads.
     fn index_past(&mut self, time: f64) -> Result<(), VideoError> {
-        while self.scanned_to.is_none_or(|scanned| scanned < time) {
+        while !self.exhausted && self.scanned_to.is_none_or(|scanned| scanned < time) {
             if self.read_video_packet()?.is_none() {
                 return Ok(());
             }
@@ -337,6 +348,7 @@ impl Demuxer {
             Arc::clone(&self.interrupt),
         )?;
         self.peeked = None;
+        self.exhausted = false;
         Ok(())
     }
 
@@ -354,6 +366,7 @@ impl Demuxer {
                 .next_packet()
                 .map_err(|error| VideoError::Decode(format!("read packet: {error}")))?;
             let Some(packet) = packet else {
+                self.exhausted = true;
                 return Ok(None);
             };
             if packet.track_id != self.video.id {

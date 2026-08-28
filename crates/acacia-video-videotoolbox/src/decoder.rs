@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use acacia_video::{
     decode_opus_track, ColorRange, DecodeInterrupt, Demuxer, FramePayload, FrameTimeline,
-    InterruptFlag, VideoAudioMetadata, VideoAudioTrack, VideoCodec, VideoContainer, VideoDecoder,
-    VideoError, VideoFrame, VideoSource, Yuv420Planes,
+    InterruptFlag, SeekLanding, VideoAudioMetadata, VideoAudioTrack, VideoCodec, VideoContainer,
+    VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
 };
 
 use crate::ffi::{RawFrame, Session};
@@ -38,7 +38,7 @@ pub(crate) struct VideoToolboxDecoder {
     frame_rate: f32,
     duration: f64,
     timeline: FrameTimeline,
-    discard_before: Option<f64>,
+    seek_landing: Option<SeekLanding>,
     audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
     interrupt: Arc<InterruptFlag>,
@@ -104,18 +104,11 @@ impl VideoToolboxDecoder {
             frame_rate,
             duration,
             timeline,
-            discard_before: None,
+            seek_landing: None,
             audio,
             audio_metadata,
             interrupt,
         })
-    }
-
-    fn attribute<T>(&self, result: Result<T, VideoError>) -> Result<T, VideoError> {
-        match result {
-            Err(_) if self.interrupt.is_set() => Err(VideoError::Interrupted),
-            other => other,
-        }
     }
 
     fn pull_next(&mut self) -> Result<Option<VideoFrame>, VideoError> {
@@ -125,16 +118,17 @@ impl VideoToolboxDecoder {
             }
             if let Some(raw) = self.pull_raw_frame()? {
                 let frame = self.place(raw);
-                if let Some(target) = self.discard_before {
-                    if frame.pts + frame.duration <= target {
-                        continue;
+                if let Some(landing) = &mut self.seek_landing {
+                    if let Some(frame) = landing.accept(frame) {
+                        self.seek_landing = None;
+                        return Ok(Some(frame));
                     }
-                    self.discard_before = None;
+                    continue;
                 }
                 return Ok(Some(frame));
             }
             if self.feeding == Feeding::Finished {
-                return Ok(None);
+                return Ok(self.seek_landing.take().and_then(SeekLanding::finish));
             }
         }
     }
@@ -206,13 +200,14 @@ impl VideoToolboxDecoder {
     }
 
     fn reposition(&mut self, time: f64) -> Result<(), VideoError> {
-        let time = time.max(0.0);
+        let landing = SeekLanding::new(time, self.duration)?;
+        let time = landing.target();
         self.demuxer.seek(self.timeline.container_time(time))?;
         self.session.flush()?;
         self.reorder.clear();
         self.feeding = Feeding::Packets;
         self.timeline.reset_to(time);
-        self.discard_before = Some(time);
+        self.seek_landing = Some(landing);
         Ok(())
     }
 }
@@ -220,12 +215,12 @@ impl VideoToolboxDecoder {
 impl VideoDecoder for VideoToolboxDecoder {
     fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         let frame = self.pull_next();
-        self.attribute(frame)
+        self.interrupt.attribute(frame)
     }
 
     fn seek(&mut self, time: f64) -> Result<(), VideoError> {
         let moved = self.reposition(time);
-        self.attribute(moved)
+        self.interrupt.attribute(moved)
     }
 
     fn dimensions(&self) -> (u32, u32) {

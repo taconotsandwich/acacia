@@ -4,6 +4,9 @@ use acacia_video::{
 
 use super::{backend, VideoToolboxBackend};
 
+#[path = "tests/seek_contract.rs"]
+mod seek_contract;
+
 #[test]
 fn constructor_matches_supported_target() {
     assert_eq!(
@@ -101,26 +104,6 @@ mod apple {
             .next_frame()
             .expect("stable end of stream")
             .is_none());
-    }
-
-    #[test]
-    fn seek_returns_the_frame_covering_the_requested_time() {
-        let Some(backend) = supported_backend() else {
-            return;
-        };
-        let mut decoder = backend
-            .open(fixture_source(), DecodeOptions::default())
-            .expect("a positive hardware probe must open a decoder");
-        let target = 0.11;
-        decoder
-            .seek(target)
-            .expect("seek through random-access scan");
-        let frame = decoder
-            .next_frame()
-            .expect("decode after seek")
-            .expect("the fixture covers the requested time");
-        assert!(frame.pts <= target);
-        assert!(frame.pts + frame.duration > target);
     }
 
     #[test]

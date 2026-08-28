@@ -17,8 +17,10 @@ use crate::format::{VideoCodec, VideoContainer};
 /// this is a separate handle rather than a method on the decoder: teardown
 /// holds the handle while the worker holds the decoder.
 ///
-/// Implementations are advisory and idempotent. Interrupting a decoder that is
-/// idle, or already finished, does nothing.
+/// Implementations are advisory and idempotent. A request that arrives between
+/// operations applies to the next operation. Once that operation returns
+/// [`VideoError::Interrupted`], the request is acknowledged and the decoder may
+/// be repositioned and used again.
 pub trait DecodeInterrupt: Send + Sync {
     /// Ask the decoder to abandon what it is doing and fail its current call.
     fn interrupt(&self);
@@ -43,6 +45,18 @@ impl InterruptFlag {
     /// Whether someone has asked this decoder to stop.
     pub fn is_set(&self) -> bool {
         self.0.load(Ordering::Relaxed)
+    }
+
+    /// Attribute an operation failure to an outstanding interrupt request.
+    ///
+    /// Acknowledgement clears the flag atomically. This makes interruption a
+    /// boundary around one operation rather than permanent decoder state: the
+    /// caller may seek and resume after observing [`VideoError::Interrupted`].
+    pub fn attribute<T>(&self, result: Result<T, VideoError>) -> Result<T, VideoError> {
+        match result {
+            Err(_) if self.0.swap(false, Ordering::Relaxed) => Err(VideoError::Interrupted),
+            other => other,
+        }
     }
 }
 
@@ -87,12 +101,8 @@ pub trait VideoDecoder: Send {
     /// than being free. A track whose container numbers it from somewhere
     /// other than zero has the offset added back here and nowhere else.
     ///
-    /// Covering is what makes a seek exact: a frame occupies an interval, so
-    /// the frame at a time is the one whose interval contains it, and there is
-    /// no separate exact-time mode to ask for. A time past the last frame has
-    /// no frame covering it -- a clip is as long as its longest track, so this
-    /// is reachable on any clip whose soundtrack outlasts its picture -- and
-    /// leaves the decoder at end of stream rather than erroring.
+    /// The complete presentation contract, including the duration endpoint
+    /// and out-of-range behavior, is stated in [`crate::stream`].
     fn seek(&mut self, time: f64) -> Result<(), VideoError>;
 
     /// Coded frame size in pixels.

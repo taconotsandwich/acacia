@@ -112,9 +112,11 @@ impl Session {
     }
 
     pub(crate) fn flush(&mut self) -> Result<(), VideoError> {
-        // SAFETY: The live session is exclusively owned here. Waiting closes
-        // the callback lifetime of every pre-seek sample before its results are
-        // discarded below, so none can arrive after the queue is cleared.
+        // SAFETY: The live session is exclusively owned here. VideoToolbox's
+        // wait operation first finishes the delayed-picture buffer, then waits
+        // for every asynchronous callback. Clearing only after it returns
+        // discards both delayed and in-flight pre-seek output, so none can
+        // arrive after the queue is cleared.
         let status =
             unsafe { b::vt_decompression_session_wait_for_asynchronous_frames(self.raw.as_ptr()) };
         self.locked_outputs().clear();

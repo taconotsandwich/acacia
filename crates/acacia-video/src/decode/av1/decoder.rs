@@ -15,8 +15,9 @@ use std::sync::Arc;
 use crate::decode::budget::DecodeThreads;
 use crate::decode::{
     decode_opus_track, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer,
-    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, TransferFunction,
-    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, SeekLanding,
+    TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame,
+    Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -47,9 +48,8 @@ pub(crate) struct Av1Decoder {
     duration: f64,
     /// The engine's timing contract, applied to whatever the container states.
     timeline: FrameTimeline,
-    /// Discard decoded frames before this time, in seconds. Set by a seek,
-    /// cleared as soon as a frame lands at or after it.
-    discard_before: Option<f64>,
+    /// Shared landing semantics over rav1d's decode-forward output.
+    seek_landing: Option<SeekLanding>,
     /// The whole decoded soundtrack, when this decoder was opened to produce
     /// one. Shared rather than streamed, which is what the trait can express.
     audio: Option<VideoAudioTrack>,
@@ -131,24 +131,11 @@ impl Av1Decoder {
             frame_rate,
             duration,
             timeline,
-            discard_before: None,
+            seek_landing: None,
             audio,
             audio_metadata,
             interrupt,
         })
-    }
-
-    /// A failure raised after the interrupt was pulled is the interrupt.
-    ///
-    /// The demuxer's reader is where a decoder waiting on something outside
-    /// itself actually waits, and refusing there reads as an ordinary I/O
-    /// failure by the time it arrives here -- so the flag rather than the
-    /// message is what tells an abandoned call from a broken one.
-    fn attribute<T>(&self, result: Result<T, VideoError>) -> Result<T, VideoError> {
-        match result {
-            Err(_) if self.interrupt.is_set() => Err(VideoError::Interrupted),
-            other => other,
-        }
     }
 
     /// Hand rav1d more input, reporting whether any remains after this.
@@ -287,13 +274,12 @@ impl Av1Decoder {
                 return Err(VideoError::Interrupted);
             }
             if let Some(frame) = self.take_picture()? {
-                // A seek decodes forward from a keyframe, so the frames between
-                // it and the requested time are decoded and thrown away.
-                if let Some(target) = self.discard_before {
-                    if frame.pts + frame.duration <= target {
-                        continue;
+                if let Some(landing) = &mut self.seek_landing {
+                    if let Some(frame) = landing.accept(frame) {
+                        self.seek_landing = None;
+                        return Ok(Some(frame));
                     }
-                    self.discard_before = None;
+                    continue;
                 }
                 return Ok(Some(frame));
             }
@@ -301,17 +287,17 @@ impl Av1Decoder {
                 Feeding::Packets => self.feed()?,
                 // No picture came out while draining: everything the decoder
                 // held has been handed over.
-                Feeding::Draining => {
+                Feeding::Draining | Feeding::Finished => {
                     self.feeding = Feeding::Finished;
-                    return Ok(None);
+                    return Ok(self.seek_landing.take().and_then(SeekLanding::finish));
                 }
-                Feeding::Finished => return Ok(None),
             }
         }
     }
 
     fn reposition(&mut self, time: f64) -> Result<(), VideoError> {
-        let time = time.max(0.0);
+        let landing = SeekLanding::new(time, self.duration)?;
+        let time = landing.target();
         // The container is asked in its own origin; everything else in this
         // decoder is stated in track time.
         self.demuxer.seek(self.timeline.container_time(time))?;
@@ -320,7 +306,7 @@ impl Av1Decoder {
         self.has_pending = false;
         self.feeding = Feeding::Packets;
         self.timeline.reset_to(time);
-        self.discard_before = Some(time);
+        self.seek_landing = Some(landing);
         Ok(())
     }
 }
@@ -328,12 +314,12 @@ impl Av1Decoder {
 impl VideoDecoder for Av1Decoder {
     fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         let frame = self.pull_next();
-        self.attribute(frame)
+        self.interrupt.attribute(frame)
     }
 
     fn seek(&mut self, time: f64) -> Result<(), VideoError> {
         let moved = self.reposition(time);
-        self.attribute(moved)
+        self.interrupt.attribute(moved)
     }
 
     fn dimensions(&self) -> (u32, u32) {
