@@ -142,6 +142,7 @@ impl FfmpegDecoder {
         // whether it was inspected or opened.
         let (facts, vparams) = read_video_stream(&ictx)?;
         let video_index = facts.index;
+        let video_codec = vparams.id();
         let codec = facts.codec;
         let tb_num = facts.tb_num;
         let tb_den = facts.tb_den;
@@ -205,11 +206,13 @@ impl FfmpegDecoder {
                 VideoError::Decode(format!("codec context: {e}")),
             )
         })?;
-        let video_decoder = video_context.decoder().video().map_err(|e| {
-            crate::stream_error(
+        let video_decoder = video_context.decoder().video().map_err(|error| {
+            crate::input_decoder_open_error(
                 "video",
                 video_index,
-                VideoError::Decode(format!("open decoder: {e}")),
+                video_codec,
+                "open decoder",
+                error,
             )
         })?;
         let width = video_decoder.width();

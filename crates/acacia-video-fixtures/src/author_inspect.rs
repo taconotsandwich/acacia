@@ -12,12 +12,17 @@ pub(super) struct AuthorInspection {
     pub(super) video_codec: Option<ff::codec::Id>,
     /// Audio codec identifier, absent for silent sources.
     pub(super) audio_codec: Option<ff::codec::Id>,
-    /// Pixel format of decoded video, absent when there is no video.
-    pub(super) pixel_format: Option<ff::format::Pixel>,
-    /// AV1 sequence profile number, absent for other codecs or missing video.
-    pub(super) av1_profile: Option<u8>,
-    /// Number of frames returned by the decoder.
-    pub(super) video_frames: usize,
+    pub(super) video: AuthorVideoInspection,
+}
+
+pub(super) enum AuthorVideoInspection {
+    Absent,
+    Decoded {
+        pixel_format: Option<ff::format::Pixel>,
+        av1_profile: Option<u8>,
+        frames: usize,
+    },
+    MissingDecoder(ff::codec::Id),
 }
 
 /// Inspect and decode a complete small author fixture.
@@ -41,15 +46,24 @@ pub(super) fn inspect(path: &Path) -> Result<AuthorInspection, String> {
             container,
             video_codec: None,
             audio_codec,
-            pixel_format: None,
-            av1_profile: None,
-            video_frames: 0,
+            video: AuthorVideoInspection::Absent,
         });
     };
 
-    let mut decoder = ff::codec::context::Context::from_parameters(parameters)
+    let mut decoder = match ff::codec::context::Context::from_parameters(parameters)
         .and_then(|context| context.decoder().video())
-        .map_err(|error| format!("open {} video decoder: {error}", path.display()))?;
+    {
+        Ok(decoder) => decoder,
+        Err(ff::Error::DecoderNotFound) => {
+            return Ok(AuthorInspection {
+                container,
+                video_codec: Some(video_codec),
+                audio_codec,
+                video: AuthorVideoInspection::MissingDecoder(video_codec),
+            })
+        }
+        Err(error) => return Err(format!("open {} video decoder: {error}", path.display())),
+    };
     let mut pixel_format = (decoder.format() != ff::format::Pixel::None).then(|| decoder.format());
     let mut av1_profile = None;
     let mut video_frames = 0;
@@ -74,9 +88,11 @@ pub(super) fn inspect(path: &Path) -> Result<AuthorInspection, String> {
         container,
         video_codec: Some(video_codec),
         audio_codec,
-        pixel_format,
-        av1_profile,
-        video_frames,
+        video: AuthorVideoInspection::Decoded {
+            pixel_format,
+            av1_profile,
+            frames: video_frames,
+        },
     })
 }
 

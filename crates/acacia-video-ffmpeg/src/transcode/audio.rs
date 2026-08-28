@@ -71,9 +71,13 @@ impl AudioLeg {
             return Ok(None);
         };
         let input_index = stream.index();
-        let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
+        let parameters = stream.parameters();
+        let codec = parameters.id();
+        let decoder = ff::codec::context::Context::from_parameters(parameters)
             .and_then(|context| context.decoder().audio())
-            .map_err(|e| decode_error(input_index, "open decoder", e))?;
+            .map_err(|error| {
+                crate::input_decoder_open_error("audio", input_index, codec, "open decoder", error)
+            })?;
         if decoder.rate() == 0 || decoder.channels() == 0 {
             return Err(unsupported_error(
                 input_index,

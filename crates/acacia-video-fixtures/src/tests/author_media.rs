@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use ffmpeg_next as ff;
 
 use super::TempDirectory;
-use crate::author_inspect::{self, AuthorInspection};
+use crate::author_inspect::{self, AuthorInspection, AuthorVideoInspection};
 use crate::generate::GeneratedFixtures;
 use crate::manifest::{self, ProfileSet};
 use crate::spec::{self, AuthorMediaKind, AuthorMediaSpec};
@@ -33,13 +33,19 @@ fn regenerated_author_media_have_the_properties_their_manifest_claims() {
         .expect("read regenerated author-media manifest");
     let entries = author_manifest_entries(&manifest);
     assert_eq!(entries.len(), generated.fixtures.len());
+    let mut fully_checked = Vec::new();
+    let mut missing_decoders = Vec::new();
     for fixture in &generated.fixtures {
         let inspection = author_inspect::inspect(&fixture.path)
             .unwrap_or_else(|error| panic!("inspect {}: {error}", fixture.spec.file));
         let entry = manifest_entry(&entries, fixture.spec.file);
-        assert_author_properties(fixture.spec.kind, &inspection, fixture.spec.file);
+        match assert_author_properties(fixture.spec.kind, &inspection, fixture.spec.file) {
+            Some(codec) => missing_decoders.push(format!("{} ({codec})", fixture.spec.file)),
+            None => fully_checked.push(fixture.spec.file.to_owned()),
+        }
         assert_manifest_claims(entry, &fixture.spec, &inspection, &fixture.arguments);
     }
+    report_inspection_outcomes("regenerated", &fully_checked, &missing_decoders);
 }
 
 #[test]
@@ -51,6 +57,8 @@ fn checked_in_author_media_match_the_manifest_and_their_declared_properties() {
         .expect("read checked-in fixture manifest");
     let entries = author_manifest_entries(&manifest);
     let mut manifested = BTreeSet::new();
+    let mut fully_checked = Vec::new();
+    let mut missing_decoders = Vec::new();
 
     for spec in spec::author_media_specs() {
         let Some(entry) = entries.iter().find(|entry| entry.file == spec.file) else {
@@ -71,12 +79,32 @@ fn checked_in_author_media_match_the_manifest_and_their_declared_properties() {
         let inspection = author_inspect::inspect(&path)
             .unwrap_or_else(|error| panic!("inspect {}: {error}", spec.file));
         let arguments = crate::author::recorded_arguments(spec.kind);
-        assert_author_properties(spec.kind, &inspection, spec.file);
+        match assert_author_properties(spec.kind, &inspection, spec.file) {
+            Some(codec) => missing_decoders.push(format!("{} ({codec})", spec.file)),
+            None => fully_checked.push(spec.file.to_owned()),
+        }
         assert_manifest_claims(entry, &spec, &inspection, &arguments);
     }
 
     assert_eq!(entries.len(), manifested.len());
     assert_no_unmanifested_author_files(&directory, &manifested);
+    report_inspection_outcomes("checked-in", &fully_checked, &missing_decoders);
+}
+
+fn report_inspection_outcomes(label: &str, fully_checked: &[String], missing_decoders: &[String]) {
+    let fully_checked = if fully_checked.is_empty() {
+        "none".to_owned()
+    } else {
+        fully_checked.join(", ")
+    };
+    let missing_decoders = if missing_decoders.is_empty() {
+        "none".to_owned()
+    } else {
+        missing_decoders.join(", ")
+    };
+    eprintln!(
+        "{label} author-fixture outcomes -- fully checked: {fully_checked}; header evidence retained because this FFmpeg build has no decoder: {missing_decoders}"
+    );
 }
 
 fn fail_for_absent_evidence(generated: &crate::author::GeneratedAuthorMedia) {
@@ -176,7 +204,11 @@ fn assert_manifest_claims(
     assert_eq!(entry.ffmpeg_arguments, arguments);
 }
 
-fn assert_author_properties(kind: AuthorMediaKind, inspection: &AuthorInspection, file: &str) {
+fn assert_author_properties(
+    kind: AuthorMediaKind,
+    inspection: &AuthorInspection,
+    file: &str,
+) -> Option<String> {
     assert_eq!(inspection.container, kind.container(), "{file} container");
     assert_eq!(
         inspection.video_codec,
@@ -188,28 +220,49 @@ fn assert_author_properties(kind: AuthorMediaKind, inspection: &AuthorInspection
         expected_audio_codec(kind),
         "{file} audio codec"
     );
+
+    let (pixel_format, av1_profile, video_frames) = match &inspection.video {
+        AuthorVideoInspection::Absent => {
+            assert_eq!(
+                kind,
+                AuthorMediaKind::AudioOnlyWebM,
+                "{file} unexpectedly has no video stream"
+            );
+            return None;
+        }
+        AuthorVideoInspection::MissingDecoder(codec) => {
+            assert_eq!(
+                Some(codec),
+                expected_video_codec(kind).as_ref(),
+                "{file} missing decoder does not match its video codec"
+            );
+            return Some(codec.name().to_owned());
+        }
+        AuthorVideoInspection::Decoded {
+            pixel_format,
+            av1_profile,
+            frames,
+        } => (*pixel_format, *av1_profile, *frames),
+    };
+
     match kind {
         AuthorMediaKind::AnimatedGif => {
-            assert!(inspection.video_frames > 1, "{file} is not animated");
+            assert!(video_frames > 1, "{file} is not animated");
         }
-        AuthorMediaKind::AudioOnlyWebM => {
-            assert_eq!(inspection.video_frames, 0, "{file} contains video");
-        }
-        _ => assert!(inspection.video_frames > 0, "{file} contains no pictures"),
+        AuthorMediaKind::AudioOnlyWebM => panic!("{file} unexpectedly contains video"),
+        _ => assert!(video_frames > 0, "{file} contains no pictures"),
     }
     if kind == AuthorMediaKind::TenBitAv1WebM {
-        assert_eq!(inspection.av1_profile, Some(0), "{file} is not AV1 Main");
+        assert_eq!(av1_profile, Some(0), "{file} is not AV1 Main");
         assert_eq!(
-            inspection.pixel_format,
+            pixel_format,
             Some(ff::format::Pixel::YUV420P10LE),
             "{file} is not the refused 10-bit 4:2:0 profile"
         );
     } else {
-        assert_eq!(
-            inspection.av1_profile, None,
-            "{file} unexpectedly contains AV1"
-        );
+        assert_eq!(av1_profile, None, "{file} unexpectedly contains AV1");
     }
+    None
 }
 
 fn expected_video_codec(kind: AuthorMediaKind) -> Option<ff::codec::Id> {

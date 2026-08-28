@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
+use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer, VideoError};
 
 /// The canonical profile, which the engine's own backend also decodes -- so
 /// these tests say that FFmpeg agrees rather than that it is needed.
@@ -105,6 +105,34 @@ fn an_empty_source_is_refused_by_name_however_it_arrives() {
 #[test]
 fn something_that_is_not_a_container_at_all_is_refused() {
     assert!(probe(b"definitely not a video").is_err());
+}
+
+#[test]
+fn an_absent_input_decoder_is_not_reported_as_broken_media() {
+    let unavailable = input_decoder_open_error(
+        "video",
+        3,
+        ffmpeg_next::codec::Id::HEVC,
+        "open decoder",
+        ffmpeg_next::Error::DecoderNotFound,
+    );
+    assert!(
+        matches!(
+            &unavailable,
+            VideoError::Unsupported(message)
+                if message == "video stream 3: no decoder for hevc is available in this FFmpeg build"
+        ),
+        "{unavailable}"
+    );
+
+    let broken = input_decoder_open_error(
+        "video",
+        3,
+        ffmpeg_next::codec::Id::HEVC,
+        "open decoder",
+        ffmpeg_next::Error::InvalidData,
+    );
+    assert!(matches!(broken, VideoError::Decode(_)), "{broken}");
 }
 
 fn first_cluster_offset(bytes: &[u8]) -> usize {

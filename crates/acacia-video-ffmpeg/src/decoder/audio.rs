@@ -111,6 +111,7 @@ fn build_audio_state(
         stream.start_time()
     };
     let params = stream.parameters();
+    let codec = params.id();
     let decoder = ff::codec::context::Context::from_parameters(params)
         .map_err(|e| {
             crate::stream_error(
@@ -121,12 +122,8 @@ fn build_audio_state(
         })?
         .decoder()
         .audio()
-        .map_err(|e| {
-            crate::stream_error(
-                "audio",
-                index,
-                VideoError::Decode(format!("open decoder: {e}")),
-            )
+        .map_err(|error| {
+            crate::input_decoder_open_error("audio", index, codec, "open decoder", error)
         })?;
 
     let sample_rate = decoder.rate();
@@ -368,7 +365,8 @@ pub(super) fn probe_audio_metadata(
         return Ok(None);
     };
     let parameters = stream.parameters();
-    let codec = VideoAudioCodec::from_backend_name(parameters.id().name());
+    let codec_id = parameters.id();
+    let codec = VideoAudioCodec::from_backend_name(codec_id.name());
     let decoder = ff::codec::context::Context::from_parameters(parameters)
         .map_err(|e| {
             crate::stream_error(
@@ -379,11 +377,13 @@ pub(super) fn probe_audio_metadata(
         })?
         .decoder()
         .audio()
-        .map_err(|e| {
-            crate::stream_error(
+        .map_err(|error| {
+            crate::input_decoder_open_error(
                 "audio",
                 stream.index(),
-                VideoError::Decode(format!("open metadata decoder: {e}")),
+                codec_id,
+                "open metadata decoder",
+                error,
             )
         })?;
     let sample_rate = decoder.rate();

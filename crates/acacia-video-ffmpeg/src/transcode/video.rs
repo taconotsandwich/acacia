@@ -80,9 +80,13 @@ impl VideoPlan {
         let input_index = stream.index();
         let frame_rate = usable_rate(stream.avg_frame_rate());
 
-        let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
+        let parameters = stream.parameters();
+        let codec = parameters.id();
+        let decoder = ff::codec::context::Context::from_parameters(parameters)
             .and_then(|context| context.decoder().video())
-            .map_err(|e| decode_error(input_index, "open decoder", e))?;
+            .map_err(|error| {
+                crate::input_decoder_open_error("video", input_index, codec, "open decoder", error)
+            })?;
         let (width, height) = fit(decoder.width(), decoder.height(), options);
         // FFmpeg only exposes the coded size through an opened decoder. It
         // must die here so none survives into the audio pass; `decoder.rs`
@@ -141,9 +145,19 @@ impl VideoPlan {
         let stream = input
             .stream(self.input_index)
             .ok_or_else(|| decode_error(self.input_index, "reopen input", "stream vanished"))?;
-        let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
+        let parameters = stream.parameters();
+        let codec = parameters.id();
+        let decoder = ff::codec::context::Context::from_parameters(parameters)
             .and_then(|context| context.decoder().video())
-            .map_err(|e| decode_error(self.input_index, "open decoder", e))?;
+            .map_err(|error| {
+                crate::input_decoder_open_error(
+                    "video",
+                    self.input_index,
+                    codec,
+                    "open decoder",
+                    error,
+                )
+            })?;
 
         Ok(VideoLeg {
             plan: self,

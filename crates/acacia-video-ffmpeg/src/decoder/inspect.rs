@@ -242,9 +242,14 @@ pub(crate) fn inspect_profile(source: Arc<FfmpegSource>) -> Result<SourceVideoPr
         .streams()
         .best(ff::media::Type::Video)
         .ok_or_else(|| VideoError::Unsupported("no video stream".into()))?;
-    let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
+    let index = stream.index();
+    let parameters = stream.parameters();
+    let codec = parameters.id();
+    let decoder = ff::codec::context::Context::from_parameters(parameters)
         .and_then(|context| context.decoder().video())
-        .map_err(|error| VideoError::Decode(format!("open video profile decoder: {error}")))?;
+        .map_err(|error| {
+            crate::input_decoder_open_error("video", index, codec, "open profile decoder", error)
+        })?;
     let pixel_format = decoder
         .format()
         .descriptor()

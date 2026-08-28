@@ -19,6 +19,7 @@ use acacia_video::{
     DecodeInterrupt, FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata,
     VideoSource,
 };
+use ffmpeg_next as ff;
 
 mod decoder;
 
@@ -54,6 +55,22 @@ pub(crate) fn stream_error(kind: &str, index: usize, error: VideoError) -> Video
             VideoError::Unsupported(format!("{kind} stream {index}: {message}"))
         }
         error => error,
+    }
+}
+
+pub(crate) fn input_decoder_open_error(
+    kind: &str,
+    index: usize,
+    codec: ff::codec::Id,
+    operation: &str,
+    error: ff::Error,
+) -> VideoError {
+    match error {
+        ff::Error::DecoderNotFound => VideoError::Unsupported(format!(
+            "{kind} stream {index}: no decoder for {} is available in this FFmpeg build",
+            codec.name()
+        )),
+        error => VideoError::Decode(format!("{kind} stream {index}: {operation}: {error}")),
     }
 }
 

@@ -37,7 +37,10 @@ fn animated_gif_is_owned_by_the_video_importer_in_the_production_catalog() {
 }
 
 #[test]
-fn each_transcodable_author_source_lands_as_av1_with_no_audio_codec_other_than_opus() {
+fn each_author_source_lands_as_canonical_video_or_names_its_unavailable_decoder() {
+    let mut transcoded = Vec::new();
+    let mut declined = Vec::new();
+
     for (file, soundtrack) in [
         ("author/h264_aac.mp4", true),
         ("author/vp9_opus.webm", true),
@@ -47,8 +50,17 @@ fn each_transcodable_author_source_lands_as_av1_with_no_audio_codec_other_than_o
         ("author/webm_content.mp4", true),
     ] {
         let fixture = author_fixture(file);
-        let imported = import_without_engine_backend(&fixture)
-            .unwrap_or_else(|error| panic!("import {file}: {error}"));
+        let source = acacia_video_ffmpeg::inspect_path(&fixture)
+            .unwrap_or_else(|error| panic!("inspect source {file}: {error}"));
+        let imported = match import_without_engine_backend(&fixture) {
+            Ok(imported) => imported,
+            Err(error) => {
+                let codec = missing_decoder_codec(&error, &source)
+                    .unwrap_or_else(|| panic!("import {file}: {error}"));
+                declined.push(format!("{file} ({codec})"));
+                continue;
+            }
+        };
         let inspection = acacia_video_ffmpeg::inspect_path(&imported.artifact)
             .unwrap_or_else(|error| panic!("inspect artifact from {file}: {error}"));
         let profile = acacia_video_ffmpeg::inspect_video_profile_path(&imported.artifact)
@@ -65,7 +77,42 @@ fn each_transcodable_author_source_lands_as_av1_with_no_audio_codec_other_than_o
             (false, Some(audio)) => panic!("{file} acquired {} audio", audio.codec),
         }
         imported.assert_no_engine_backend_was_reached(file);
+        transcoded.push(file);
     }
+
+    let transcoded = if transcoded.is_empty() {
+        "none".to_owned()
+    } else {
+        transcoded.join(", ")
+    };
+    let declined = if declined.is_empty() {
+        "none".to_owned()
+    } else {
+        declined.join(", ")
+    };
+    eprintln!(
+        "author-media importer outcomes -- transcoded: {transcoded}; declined because this FFmpeg build has no decoder: {declined}"
+    );
+}
+
+fn missing_decoder_codec(
+    error: &AssetRegistryError,
+    inspection: &acacia_video_ffmpeg::SourceInspection,
+) -> Option<String> {
+    let AssetRegistryError::Import(message) = error else {
+        return None;
+    };
+    if !message.contains("unsupported video format:") {
+        return None;
+    }
+
+    std::iter::once(inspection.codec.to_string())
+        .chain(inspection.audio.iter().map(|audio| audio.codec.to_string()))
+        .find(|codec| {
+            message.contains(&format!(
+                "no decoder for {codec} is available in this FFmpeg build"
+            ))
+        })
 }
 
 #[test]
@@ -253,20 +300,42 @@ fn import_without_engine_backend(
         cache.to_string_lossy().into_owned(),
         unauthored(),
     );
-    let (artifact, _) = artifact_paths(&request);
+    let (artifact, temporary) = artifact_paths(&request);
     let backend = Arc::new(EngineBackendTripwire::default());
     let registry = tripwire_registry(&backend);
     let registry_requests = AtomicUsize::new(0);
 
-    VideoImporter.execute_with_registry(&request, &mut (), || {
+    let result = VideoImporter.execute_with_registry(&request, &mut (), || {
         registry_requests.fetch_add(1, Ordering::Relaxed);
         Ok(&registry)
-    })?;
+    });
+    let registry_requests = registry_requests.load(Ordering::Relaxed);
+    if let Err(error) = result {
+        assert!(
+            !artifact.exists(),
+            "a declined import published an artifact"
+        );
+        assert!(
+            !temporary.exists(),
+            "a declined import left partial artifact bytes"
+        );
+        assert_eq!(
+            registry_requests, 0,
+            "a declined author source reached the engine backend registry"
+        );
+        assert_eq!(
+            backend.opens.load(Ordering::Relaxed),
+            0,
+            "a declined author source opened an engine decode backend"
+        );
+        fs::remove_dir_all(cache).ok();
+        return Err(error);
+    }
 
     Ok(ImportedAuthorSource {
         artifact,
         cache,
-        registry_requests: registry_requests.load(Ordering::Relaxed),
+        registry_requests,
         backend,
     })
 }
