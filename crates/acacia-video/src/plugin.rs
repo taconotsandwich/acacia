@@ -5,6 +5,7 @@ use acacia_app::{App, Plugin};
 use acacia_loader::AssetServer;
 
 use crate::clip::VideoClipLoader;
+use crate::filesystem::VideoFilesystemSettings;
 use crate::instance::VideoState;
 #[cfg(feature = "ui")]
 use crate::ui::VideoUiExtension;
@@ -24,6 +25,18 @@ impl Plugin for VideoPlugin {
     fn build(&self, app: &mut App) {
         if app.world.get_resource::<VideoState>().is_none() {
             app.add_resource(VideoState::new());
+        }
+
+        // After the state, because applying the setting writes its roots into
+        // it -- registering a provider applies its own default, and a default
+        // that reached no state would leave the two disagreeing on the first
+        // read rather than on the first authored file.
+        if app
+            .world
+            .get_resource::<VideoFilesystemSettings>()
+            .is_none()
+        {
+            app.register_settings::<VideoFilesystemSettings>();
         }
 
         if app.world.get_resource::<VideoLoaderRegistered>().is_none()

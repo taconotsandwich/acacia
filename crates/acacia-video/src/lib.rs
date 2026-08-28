@@ -33,6 +33,7 @@ pub mod control;
 pub mod decode;
 pub mod error;
 pub mod events;
+pub mod filesystem;
 pub mod format;
 pub mod instance;
 pub mod plugin;
@@ -66,6 +67,7 @@ pub use decode::{
 };
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
+pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 pub use plugin::VideoPlugin;

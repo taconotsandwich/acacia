@@ -9,6 +9,7 @@ use acacia_ecs::Resource;
 use crate::audio_settings::VideoAudioSettings;
 use crate::decode::budget::DecodeBudget;
 use crate::error::{PlaybackError, VideoErrorCategory};
+use crate::filesystem::FilesystemSources;
 use crate::presentation::VideoPresentation;
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
@@ -160,6 +161,15 @@ pub struct VideoState {
     /// bounded by what the document holds rather than by everything it ever
     /// held.
     surfaces: HashMap<VideoSurfaceId, SurfaceRecord>,
+    /// Which filesystem paths a `<video>` in this world may be read from,
+    /// after the catalog has been asked and missed.
+    ///
+    /// Per world rather than per process, for the reason the decode budget is:
+    /// an editor previewing a game runs two of them, and the project the
+    /// editor opened is not a root the game it is previewing gets to read.
+    /// Empty by default, which is what makes a shipped player read nothing --
+    /// see [`crate::filesystem`].
+    filesystem: FilesystemSources,
 }
 
 /// What outlives a surface's session.
@@ -208,7 +218,25 @@ impl VideoState {
             budget: Arc::new(DecodeBudget::for_host()),
             events: crate::events::VideoEventQueue::new(),
             surfaces: HashMap::new(),
+            filesystem: FilesystemSources::deny_all(),
         }
+    }
+
+    /// Which filesystem paths this world's `<video>` elements may read from
+    /// after a catalog miss. Nothing, until a host says otherwise.
+    pub fn filesystem_sources(&self) -> &FilesystemSources {
+        &self.filesystem
+    }
+
+    /// Approve everything under `root`. The editor calls this with the project
+    /// directory; a shipped player calls it with nothing.
+    pub fn allow_filesystem_root(&mut self, root: impl AsRef<std::path::Path>) {
+        self.filesystem.add_root(root);
+    }
+
+    /// Replace the policy outright, for a host that assembles one.
+    pub fn set_filesystem_sources(&mut self, sources: FilesystemSources) {
+        self.filesystem = sources;
     }
 
     /// The decode budget every session in this world opens against.

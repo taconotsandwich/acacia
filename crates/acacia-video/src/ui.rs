@@ -333,11 +333,14 @@ pub fn ui_video_system(world: &mut World) {
                     state.raise(&id, VideoEventKind::SourceReplaced);
                 }
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
-                match load_clip(server, &authored.src) {
-                    Ok((handle, transient_asset)) => {
-                        let mut session =
-                            PlaybackSession::new(handle, authored.src.clone(), state.budget());
-                        if transient_asset {
+                match load_clip(server, state.filesystem_sources(), &authored.src) {
+                    Ok(loaded) => {
+                        let mut session = PlaybackSession::new(
+                            loaded.handle,
+                            authored.src.clone(),
+                            state.budget(),
+                        );
+                        if loaded.transient {
                             scratch.transient.insert(id.clone());
                         }
                         if authored.autoplay {
@@ -349,7 +352,7 @@ pub fn ui_video_system(world: &mut World) {
                         // replaced.
                         state.raise(&id, VideoEventKind::SourceLoading);
                     }
-                    Err(message) => {
+                    Err((message, path)) => {
                         // Recorded on the surface as well as raised as an event:
                         // no session exists to hold it, and a game that polls
                         // rather than listens still has to be able to ask why
@@ -359,7 +362,7 @@ pub fn ui_video_system(world: &mut World) {
                         state.raise(&id, VideoEventKind::Error(error));
                         scratch.failures.insert(
                             id.clone(),
-                            FailedSource::capture(&authored.src, failure_attempt),
+                            FailedSource::capture(&authored.src, path, failure_attempt),
                         );
                         show(
                             &mut canvas.dom,
@@ -522,9 +525,14 @@ pub fn ui_video_system(world: &mut World) {
                     set_node_attr(node, "data-state", state_name.to_string());
                 }
                 Readiness::Failed => {
+                    // The same path `load_clip` would have read, so the retry
+                    // notices the author fixing the file. A catalog key and a
+                    // path outside every approved root both answer `None`, and
+                    // neither is stat-ed.
+                    let path = state.filesystem_sources().resolve(&authored.src);
                     scratch.failures.insert(
                         id.clone(),
-                        FailedSource::capture(&authored.src, failure_attempt),
+                        FailedSource::capture(&authored.src, path, failure_attempt),
                     );
                     set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
                     // The session is about to go; its reason has to stay behind,

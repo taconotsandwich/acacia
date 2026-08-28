@@ -150,6 +150,14 @@ impl PlayModeBackend for RuntimePlayBackend {
             // PlayMode), plus `PhysicsConfig3D`; the physics plugins consume the
             // matrices on the next fixed tick.
             acacia_app::load_all_authored_settings(&mut app.world, project_root);
+            // Play is the development host, so a `<video src="...">` naming a
+            // file the project has not imported yet resolves -- inside the
+            // project directory and nowhere else. A shipped player approves no
+            // root and reads none of them; see `acacia_video::filesystem`.
+            #[cfg(feature = "editor-package-acacia-video")]
+            if let Some(video) = app.world.get_resource_mut::<acacia_video::VideoState>() {
+                video.allow_filesystem_root(project_root);
+            }
             #[cfg(feature = "editor-package-acacia-audio")]
             {
                 if app

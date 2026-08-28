@@ -30,6 +30,10 @@ server = []
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs" }
 acacia-app    = { path = "../acacia-app" }
+# The project setting that approves filesystem roots is read out of a
+# baked value table, which is the shape every other project setting in
+# the workspace already arrives in.
+acacia-binary = { path = "../acacia-binary" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 
 # UI surface (optional, on by default).

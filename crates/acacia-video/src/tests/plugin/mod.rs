@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::SettingsProvider;
 use acacia_loader::AssetLoaderPlugin;
 
 #[test]
@@ -9,6 +10,23 @@ fn plugin_installs_state_and_loader() {
 
     assert!(app.world.get_resource::<VideoState>().is_some());
     assert!(app.world.get_resource::<VideoLoaderRegistered>().is_some());
+}
+
+/// The provider has to be registered for an authored
+/// `settings/project/video_filesystem.toml` to load at all: the settings
+/// pipeline refuses a key no provider owns, so an unregistered one would turn
+/// the opt-in into a boot failure.
+#[test]
+fn plugin_registers_the_filesystem_setting() {
+    let mut app = App::new();
+    app.add_plugin(VideoPlugin);
+
+    assert!(app
+        .world
+        .get_resource::<acacia_app::SettingsRegistry>()
+        .expect("a settings registry")
+        .get(VideoFilesystemSettings::KEY)
+        .is_some());
 }
 
 #[test]

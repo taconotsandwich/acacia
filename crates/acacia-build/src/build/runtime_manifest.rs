@@ -293,6 +293,15 @@ const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-audio"],
         server_packages: &[],
     },
+    // VideoPlugin registers VideoFilesystemSettings and is `not(server)` gated
+    // (crates/acacia-runtime/src/plugins/base/media.rs). acacia-build does not
+    // link acacia-video, so the key is a literal; the source of truth for its
+    // value is `acacia_video::VideoFilesystemSettings::KEY`.
+    ProviderOwnedSettings {
+        key: "video_filesystem",
+        client_packages: &["acacia-video"],
+        server_packages: &[],
+    },
     // RenderCorePlugin registers RenderPipelineSettings and is `not(server)`
     // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
     // rendering package transitively enables acacia-rendering.

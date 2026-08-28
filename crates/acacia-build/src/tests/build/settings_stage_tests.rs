@@ -152,6 +152,11 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
         "settings/project/custom_plugin.acaciadata",
         "value = 1\n",
     );
+    write_settings_file(
+        project_dir,
+        "settings/project/video_filesystem.acaciadata",
+        "roots = \"media\"\n",
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_copy_project_settings(&ctx).unwrap();
@@ -164,7 +169,11 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
             "'{staged}' must be staged"
         );
     }
-    for skipped in ["input.acaciadata", "physics.acaciadata"] {
+    for skipped in [
+        "input.acaciadata",
+        "physics.acaciadata",
+        "video_filesystem.acaciadata",
+    ] {
         assert!(
             !staged_project.join(skipped).exists(),
             "disabled-provider '{skipped}' must not be staged"
@@ -185,12 +194,46 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     for excluded in [
         "settings/project/input.acaciadata",
         "settings/project/physics.acaciadata",
+        "settings/project/video_filesystem.acaciadata",
     ] {
         assert!(
             !manifest.project_settings.contains(&excluded.to_string()),
             "manifest must not list '{excluded}'"
         );
     }
+}
+
+/// The filesystem-source policy is the one setting whose absence is not a
+/// missing preference but an open sandbox, so it has to reach a player that
+/// enabled video. A build that staged it for a player without `acacia-video`
+/// would hard-fail at boot on a key no provider owns, which is the whole reason
+/// the ownership table exists.
+#[test]
+fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"player\"\n[engine.packages]\nenabled = [\"acacia-video\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/video_filesystem.acaciadata",
+        "roots = \"media\"\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    assert!(ctx
+        .build_dir
+        .join("data/settings/project/video_filesystem.acaciadata")
+        .is_file());
+    assert!(decode_runtime_manifest(&ctx)
+        .project_settings
+        .contains(&"settings/project/video_filesystem.acaciadata".to_string()));
 }
 
 /// A dedicated-server build registers no client-only provider (input), but keeps

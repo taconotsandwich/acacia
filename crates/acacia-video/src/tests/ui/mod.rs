@@ -21,7 +21,13 @@ fn write_temp_video(tag: &str) -> std::path::PathBuf {
 
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.insert_resource(VideoState::new());
+    let mut state = VideoState::new();
+    // These worlds stand in for a development host, and the fixtures they read
+    // are written to the system temporary directory. Naming it here is the
+    // policy working rather than being worked around: nothing outside it is
+    // readable, and a test that wants a refusal simply names a path elsewhere.
+    state.allow_filesystem_root(std::env::temp_dir());
+    world.insert_resource(state);
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
     world.insert_resource(server);
@@ -434,6 +440,8 @@ include!("presentation.rs");
 include!("visibility.rs");
 
 include!("reload.rs");
+
+include!("sandbox.rs");
 
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");

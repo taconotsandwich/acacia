@@ -20,6 +20,11 @@ fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity) {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     app.add_plugin(crate::VideoPlugin);
+    // A development host, reading its fixtures out of the temporary directory
+    // -- see `world_with_video`.
+    app.world
+        .resource_mut::<VideoState>()
+        .allow_filesystem_root(std::env::temp_dir());
     app.world.insert_resource(UiDocumentStore::new());
 
     let document = parse_ui_document(markup);

@@ -48,7 +48,25 @@ cross-compiled, Web, Android, and iOS player builds that enable `acacia-video`.
 
 ## Runtime notes
 
-`<Video src="...">` values resolve through the asset catalog first; uncataloged
-filesystem paths are supported for external and development media. Import
-validation decodes the complete source before preserving its compressed bytes.
-Runtime PCM is capped at 512 MiB per clip until streamed audio lands.
+`<Video src="...">` values resolve through the asset catalog first. A value the
+catalog does not know is read off the filesystem only when an approved root
+contains it, and **nothing is approved by default** -- a shipped player reads no
+file until its project says which directories it may read. The editor and play
+mode approve the open project's directory, which is what keeps the affordance
+where it was meant to be: pointing a `<Video>` at media the project has not
+imported yet.
+
+A game opts in by authoring `settings/project/video_filesystem.toml`:
+
+```toml
+roots = ["media", "/opt/shared-footage"]
+```
+
+A relative root resolves against the process working directory, the same rule a
+relative `src` follows. There is deliberately no environment variable and no
+scripting call that widens this: both would let something outside the package
+decide what the process may read. `acacia_video::filesystem` states the whole
+policy.
+
+Import validation decodes the complete source before preserving its compressed
+bytes. Runtime PCM is capped at 512 MiB per clip until streamed audio lands.
