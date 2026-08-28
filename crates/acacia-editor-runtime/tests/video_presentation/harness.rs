@@ -8,6 +8,10 @@ use acacia_gpu::api::{
     RenderPassDescriptor, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages, TextureViewDescriptor,
 };
+use acacia_gpu::test_helpers::{
+    classify_probe, gpu_requirement, GpuFacts, GpuProbeDisposition, GpuProbeFailure,
+    REQUIRE_GPU_ENV,
+};
 use acacia_gpu::{read_texture_rgba8, GpuDevice};
 use acacia_shader::ShaderLibrary;
 use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload, UiTextInstance};
@@ -23,11 +27,9 @@ pub(crate) const SURFACE: u32 = 0;
 
 pub(crate) const SURFACE_KEY: &str = "video:0";
 
-/// Within one 8-bit step on every channel.
-///
-/// The shader converts in floats and the CPU path in fixed point, so the last
-/// bit was never shared arithmetic; anything larger is a real disagreement
-/// about the colour rather than rounding.
+/// The Apple M4 wgpu/Metal fixture run measured a maximum one-level channel
+/// difference across both RGBA8 target formats. Anything larger is a real
+/// disagreement about the colour rather than target quantization.
 pub(crate) const TOLERANCE: u8 = 1;
 
 /// The GPU the baked library was compiled for.
@@ -36,15 +38,40 @@ pub(crate) const TOLERANCE: u8 = 1;
 /// `acacia_gpu::test_helpers`: the native default on macOS is Metal, and the
 /// library baked into this crate holds wgpu artifacts.
 pub(crate) fn wgpu_gpu() -> Option<GpuDevice> {
-    let config = acacia_gpu::adapter::graphics_config_from_adapter_env().ok()?;
-    let device = GpuDevice::new_with_backend_factory(
+    let config = acacia_gpu::adapter::graphics_config_from_adapter_env()
+        .unwrap_or_else(|error| panic!("invalid GPU adapter policy: {error}"));
+    let result = GpuDevice::new_with_backend_factory(
         None,
         &config,
         "wgpu",
         Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
     )
-    .ok()?;
-    acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software).ok()
+    .and_then(|device| acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software))
+    .map_err(|error| GpuProbeFailure::from_gpu_error(&error));
+
+    match classify_probe(gpu_requirement(), &result) {
+        GpuProbeDisposition::Run => {
+            let device = result.expect("a runnable GPU probe has a device");
+            eprintln!("{}", GpuFacts::from_device(&device).evidence_line());
+            Some(device)
+        }
+        GpuProbeDisposition::Skip => {
+            let Err(failure) = result else {
+                unreachable!("a skipped GPU probe has a reason");
+            };
+            eprintln!("skip: {}", failure.evidence_line());
+            None
+        }
+        GpuProbeDisposition::Fail => {
+            let Err(failure) = result else {
+                unreachable!("a failed GPU probe has a reason");
+            };
+            panic!(
+                "{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}",
+                failure.evidence_line()
+            );
+        }
+    }
 }
 
 pub(crate) fn shader_library() -> ShaderLibrary {

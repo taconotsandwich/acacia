@@ -430,6 +430,18 @@ fn gpu_subtiers_match_combined_gpu_tier() {
     assert!(data_path.args.contains(&"--exact"));
     assert!(!data_path.args.contains(&"--test-threads=1"));
     assert!(data_path.no_cache);
+    let video_presentation = gpu_readback_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "gpu.video-presentation")
+        .expect("GPU readback tier must exercise decoded video presentation");
+    assert!(video_presentation.args.contains(&"--nocapture"));
+    assert_eq!(
+        video_presentation.workspace_env,
+        vec![(
+            "ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR",
+            "target/acacia-dev/video-presentation-readback",
+        )]
+    );
     assert_eq!(VerifyTier::GpuRuntime.steps(), gpu_runtime_steps());
     assert_eq!(VerifyTier::GpuReadback.steps(), gpu_readback_steps());
     assert_eq!(VerifyTier::GpuShell.steps(), gpu_shell_steps());

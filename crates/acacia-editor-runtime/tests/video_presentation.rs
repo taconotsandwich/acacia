@@ -8,9 +8,9 @@
 //! compile when it is wrong, and none of it is visible from either side alone.
 //!
 //! So this renders surfaces through the real UI pipeline against the baked
-//! shader library and reads the pixels back, with the decoder's own
-//! `to_rgba8` as the oracle -- the editor still converts that way for poster
-//! frames, and the two have to be the same picture.
+//! shader library and reads the pixels back. Flat probes use the decoder's own
+//! `to_rgba8`; decoded fixtures use a CPU reference with the production
+//! sampler and the matrices the shader claims to apply.
 //!
 //! `#[ignore]`d like this crate's other GPU tests, so an ordinary package run
 //! needs no adapter and the `GpuReadback` tier runs them with `--ignored`.
@@ -21,18 +21,188 @@
 ))]
 
 use acacia_gpu::api::TextureFormat;
+use acacia_video::decode::compose;
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation,
-    TransferFunction,
+    TransferFunction, VideoError, VideoPresentation,
 };
 
 #[path = "video_presentation/frames.rs"]
 mod frames;
 #[path = "video_presentation/harness.rs"]
 mod harness;
+#[path = "video_presentation/reference.rs"]
+mod reference;
 
-use frames::{chroma_is_locally_flat, flat_frame, poster, ramp_frame, with_flat_chroma};
-use harness::{channels_match, planes_of, shader_library, wgpu_gpu, Presenter};
+use frames::{
+    decode_first_frame, flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
+    BT601_PRIMARIES, BT709_PRIMARIES, FULL_RANGE, LIMITED_RANGE, NON_SQUARE_PIXELS, TEN_BIT,
+};
+use harness::{channels_match, shader_library, wgpu_gpu, Presenter};
+use reference::{assert_pixels_match, cpu_reference};
+
+#[derive(Clone, Copy)]
+struct FixtureCase {
+    name: &'static str,
+    bytes: &'static [u8],
+    color: FrameColor,
+    tolerance: u8,
+}
+
+const COLOR_FIXTURES: [FixtureCase; 4] = [
+    FixtureCase {
+        name: "limited-range-bt709",
+        bytes: LIMITED_RANGE,
+        color: FrameColor {
+            matrix: ColorMatrix::Bt709,
+            range: ColorRange::Limited,
+            primaries: ColorPrimaries::Bt709,
+            transfer: TransferFunction::Srgb,
+        },
+        // Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
+        tolerance: 1,
+    },
+    FixtureCase {
+        name: "full-range-bt709",
+        bytes: FULL_RANGE,
+        color: FrameColor {
+            matrix: ColorMatrix::Bt709,
+            range: ColorRange::Full,
+            primaries: ColorPrimaries::Bt709,
+            transfer: TransferFunction::Srgb,
+        },
+        // Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
+        tolerance: 1,
+    },
+    FixtureCase {
+        name: "limited-range-bt601",
+        bytes: BT601_PRIMARIES,
+        color: FrameColor {
+            matrix: ColorMatrix::Bt601,
+            range: ColorRange::Limited,
+            primaries: ColorPrimaries::Bt601,
+            transfer: TransferFunction::Srgb,
+        },
+        // Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
+        tolerance: 1,
+    },
+    FixtureCase {
+        name: "limited-range-bt709-signalled",
+        bytes: BT709_PRIMARIES,
+        color: FrameColor {
+            matrix: ColorMatrix::Bt709,
+            range: ColorRange::Limited,
+            primaries: ColorPrimaries::Bt709,
+            transfer: TransferFunction::Srgb,
+        },
+        // Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
+        tolerance: 1,
+    },
+];
+
+// Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
+const NON_SQUARE_TOLERANCE: u8 = 1;
+// Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
+const ODD_WIDTH_TOLERANCE: u8 = 1;
+
+/// Decode the fixture matrix, send the real planes through the production UI
+/// uploader and video shader, render the surface, and compare its readback to
+/// a CPU implementation of the shader's stated colour policy.
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn decoded_fixture_matrix_survives_ui_presentation() {
+    assert_ten_bit_fixture_is_refused();
+    let Some(gpu) = wgpu_gpu() else {
+        return;
+    };
+    let shaders = shader_library();
+    let formats = [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb];
+    let mut measured = [0u8; COLOR_FIXTURES.len() + 2];
+
+    for format in formats {
+        let mut presenter = Presenter::new(&gpu, &shaders, format);
+        for (index, case) in COLOR_FIXTURES.iter().enumerate() {
+            let frame = decode_first_frame(case.bytes);
+            assert_eq!(frame.color, case.color, "{} metadata", case.name);
+            let expected = cpu_reference(
+                &frame,
+                (frame.width, frame.height),
+                [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            );
+            let actual = presenter.present(&gpu, &frame);
+            measured[index] = measured[index].max(assert_pixels_match(
+                case.name,
+                format,
+                &actual,
+                &expected,
+                (frame.width, frame.height),
+                case.tolerance,
+            ));
+        }
+
+        let frame = decode_first_frame(NON_SQUARE_PIXELS);
+        assert_eq!(frame.geometry.pixel_aspect_ratio, 2.0);
+        let coded = [frame.width as f32, frame.height as f32];
+        let display = frame.geometry.display_size(coded);
+        let fit = VideoPresentation::default().fit_transform(display, [128.0, 128.0]);
+        let transform = compose(frame.geometry.sample_transform(coded), fit);
+        let dimensions = (128, 128);
+        let expected = cpu_reference(&frame, dimensions, [1.0, 0.0, 0.0, 2.0, 0.0, -0.5]);
+        let actual = presenter.present_with(&gpu, &frame, dimensions, transform);
+        measured[COLOR_FIXTURES.len()] = measured[COLOR_FIXTURES.len()].max(assert_pixels_match(
+            "non-square-pixels-2-to-1",
+            format,
+            &actual,
+            &expected,
+            dimensions,
+            NON_SQUARE_TOLERANCE,
+        ));
+
+        let frame = with_odd_width(decode_first_frame(LIMITED_RANGE));
+        let dimensions = (frame.width, frame.height);
+        let expected = cpu_reference(&frame, dimensions, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+        let actual = presenter.present(&gpu, &frame);
+        measured[COLOR_FIXTURES.len() + 1] =
+            measured[COLOR_FIXTURES.len() + 1].max(assert_pixels_match(
+                "odd-width-63",
+                format,
+                &actual,
+                &expected,
+                dimensions,
+                ODD_WIDTH_TOLERANCE,
+            ));
+    }
+
+    for (case, maximum) in COLOR_FIXTURES.iter().zip(measured) {
+        eprintln!(
+            "video presentation tolerance: case={} measured_max={maximum}",
+            case.name
+        );
+    }
+    eprintln!(
+        "video presentation tolerance: case=non-square-pixels-2-to-1 measured_max={}",
+        measured[COLOR_FIXTURES.len()]
+    );
+    eprintln!(
+        "video presentation tolerance: case=odd-width-63 measured_max={}",
+        measured[COLOR_FIXTURES.len() + 1]
+    );
+}
+
+fn assert_ten_bit_fixture_is_refused() {
+    let mut decoder = open_fixture_decoder(TEN_BIT);
+    let error = match decoder.next_frame() {
+        Err(error) => error,
+        Ok(frame) => panic!("ten-bit fixture rendered instead of being refused: {frame:?}"),
+    };
+    match error {
+        VideoError::Unsupported(reason) => {
+            assert_eq!(reason, "AV1 bit depth 10 is not 8");
+            eprintln!("video presentation case=ten-bit outcome=refused reason={reason:?}");
+        }
+        error => panic!("ten-bit fixture failed without the named refusal: {error}"),
+    }
+}
 
 /// A flat frame has no chroma edges, so the shader's linear chroma sampling
 /// and `to_rgba8`'s nearest-neighbour lookup have to agree exactly. That makes
@@ -47,7 +217,6 @@ use harness::{channels_match, planes_of, shader_library, wgpu_gpu, Presenter};
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
     let Some(gpu) = wgpu_gpu() else {
-        eprintln!("no GPU adapter: skipping video presentation readback");
         return;
     };
     let shaders = shader_library();
@@ -110,7 +279,6 @@ fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
     let Some(gpu) = wgpu_gpu() else {
-        eprintln!("no GPU adapter: skipping video presentation readback");
         return;
     };
     let shaders = shader_library();
@@ -164,78 +332,6 @@ fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
     }
 }
 
-/// The real decoded frame, which the flat probes cannot stand in for: it has
-/// the decoder's own strides, the colour metadata the bitstream signalled, and
-/// chroma that actually varies.
-///
-/// Two passes, because chroma is the one thing the two paths resample
-/// differently -- the shader samples the half-resolution planes with linear
-/// filtering and `to_rgba8` takes the nearest texel, so they part company at
-/// every chroma edge by design. That is smoother, standard, and pinned by the
-/// Lane 7 colour contract rather than here.
-///
-/// So: every pixel of the decoded luma plane is compared with the visible
-/// chroma flattened, and the frame as decoded is compared wherever its chroma
-/// happens to be locally uniform. The first covers the picture; the second is
-/// the only one that reads the decoder's real chroma planes at its real chroma
-/// stride.
-#[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
-fn the_decoded_fixture_presents_the_pixels_the_decoder_would_compute() {
-    let Some(gpu) = wgpu_gpu() else {
-        eprintln!("no GPU adapter: skipping video presentation readback");
-        return;
-    };
-    let shaders = shader_library();
-    let frame = poster();
-    let mut presenter = Presenter::new(&gpu, &shaders, TextureFormat::Rgba8Unorm);
-
-    let flattened = with_flat_chroma(&frame, 100, 160);
-    let expected = flattened
-        .to_rgba8()
-        .expect("the CPU conversion is the oracle");
-    let actual = presenter.present(&gpu, &flattened);
-    assert_eq!(actual.len(), expected.len());
-    for (index, (got, want)) in actual
-        .chunks_exact(4)
-        .zip(expected.chunks_exact(4))
-        .enumerate()
-    {
-        assert!(
-            channels_match(got, want),
-            "flattened chroma, pixel {index}: presented {got:?}, decoder says {want:?}",
-        );
-    }
-
-    let expected = frame.to_rgba8().expect("the CPU conversion is the oracle");
-    let actual = presenter.present(&gpu, &frame);
-    let planes = planes_of(&frame);
-    let mut compared = 0usize;
-    for y in 0..frame.height {
-        for x in 0..frame.width {
-            if !chroma_is_locally_flat(planes, &frame, x, y) {
-                continue;
-            }
-            compared += 1;
-            let at = ((y * frame.width + x) * 4) as usize;
-            let (got, want) = (&actual[at..at + 4], &expected[at..at + 4]);
-            assert!(
-                channels_match(got, want),
-                "pixel ({x},{y}): presented {got:?}, decoder says {want:?}",
-            );
-        }
-    }
-    // A filter that excluded everything would leave the loop above asserting
-    // nothing. This fixture's chroma varies over most of the picture and
-    // currently leaves 152 pixels of 4096 exactly comparable; the floor is set
-    // below that rather than at it, so re-encoding the fixture does not have to
-    // reproduce the count to keep the test honest.
-    assert!(
-        compared >= 100,
-        "only {compared} pixels had locally flat chroma; the fixture or the filter changed",
-    );
-}
-
 /// A rotated source is presented rotated, and by the sampler rather than by a
 /// second quad.
 ///
@@ -251,7 +347,6 @@ fn the_decoded_fixture_presents_the_pixels_the_decoder_would_compute() {
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_rotated_source_presents_turned_by_the_sampler() {
     let Some(gpu) = wgpu_gpu() else {
-        eprintln!("no GPU adapter: skipping video presentation readback");
         return;
     };
     let shaders = shader_library();
@@ -323,7 +418,6 @@ fn a_rotated_source_presents_turned_by_the_sampler() {
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_stream_that_changes_resolution_presents_every_size() {
     let Some(gpu) = wgpu_gpu() else {
-        eprintln!("no GPU adapter: skipping video presentation readback");
         return;
     };
     let shaders = shader_library();

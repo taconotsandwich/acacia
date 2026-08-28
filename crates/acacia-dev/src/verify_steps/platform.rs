@@ -138,6 +138,7 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 "video_presentation",
                 "--",
                 "--ignored",
+                "--nocapture",
             ],
             RequiredCapabilityKind::GpuAdapter,
             LibtestSelection::new(None, false, true),
@@ -146,6 +147,10 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("video_presentation"))],
         )
         .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env(
+            "ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR",
+            "target/acacia-dev/video-presentation-readback",
+        )
         .with_timeout(Duration::from_secs(600))
         .no_cache(),
     ]

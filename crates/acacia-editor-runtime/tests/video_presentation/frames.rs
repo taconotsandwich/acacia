@@ -1,9 +1,26 @@
-//! The frames the tests present, and the two oracles that say which of their
-//! pixels the shader and `to_rgba8` are allowed to disagree about.
+//! Fixture decoding and the derived frames the presentation tests exercise.
 
-use acacia_video::{FramePayload, VideoClip, VideoFrame, Yuv420Planes};
+use std::sync::Arc;
 
-use super::harness::{planes_of, FIXTURE};
+use acacia_video::{
+    default_registry, DecodeOptions, DecodeRequest, FramePayload, VideoClip, VideoDecoder,
+    VideoFrame, Yuv420Planes,
+};
+
+use super::harness::FIXTURE;
+
+pub(crate) const LIMITED_RANGE: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/limited_range.webm");
+pub(crate) const FULL_RANGE: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/full_range.webm");
+pub(crate) const BT601_PRIMARIES: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/bt601_primaries.webm");
+pub(crate) const BT709_PRIMARIES: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/bt709_primaries.webm");
+pub(crate) const NON_SQUARE_PIXELS: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/non_square_pixels.webm");
+pub(crate) const TEN_BIT: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/ten_bit.webm");
 
 /// A frame of one colour, with deliberately padded rows.
 ///
@@ -46,6 +63,49 @@ pub(crate) fn poster() -> VideoFrame {
         .expect("decode the fixture's first frame")
 }
 
+/// Decode one fixture through the registry and decoder path playback opens.
+pub(crate) fn decode_first_frame(bytes: &[u8]) -> VideoFrame {
+    let mut decoder = open_fixture_decoder(bytes);
+    decoder
+        .next_frame()
+        .expect("decode the fixture's first frame")
+        .expect("the fixture has a frame")
+}
+
+pub(crate) fn open_fixture_decoder(bytes: &[u8]) -> Box<dyn VideoDecoder> {
+    let clip = VideoClip::from_bytes(bytes).expect("load the fixture");
+    let metadata = clip.metadata();
+    let request = DecodeRequest::new(
+        metadata.codec,
+        metadata.container,
+        metadata.width,
+        metadata.height,
+    );
+    let (decoder, _) = default_registry()
+        .expect("build the engine decoder registry")
+        .open(
+            &request,
+            Arc::clone(clip.source()),
+            DecodeOptions::default(),
+        )
+        .expect("open the fixture decoder through the engine registry");
+    decoder
+}
+
+/// Preserve decoded storage and strides while exposing an odd visible width.
+///
+/// Every checked-in coded fixture is even-width. Trimming the decoded 64-wide
+/// view to 63 without repacking keeps the decoder's row padding and 32-wide
+/// chroma plane, which is the production uploader's odd-width contract.
+pub(crate) fn with_odd_width(mut frame: VideoFrame) -> VideoFrame {
+    assert_eq!(
+        frame.width, 64,
+        "the stride probe starts from a 64-wide fixture"
+    );
+    frame.width = 63;
+    frame
+}
+
 /// A picture whose every pixel names its own position, so a transform that
 /// moves the picture is visible and one that leaves it alone is too.
 ///
@@ -77,52 +137,4 @@ pub(crate) fn ramp_frame(base: &VideoFrame, width: u32, height: u32) -> VideoFra
     frame.width = width;
     frame.height = height;
     frame
-}
-
-/// The same frame with its visible chroma replaced by two constants.
-///
-/// Only the visible region: the decoder's row padding stays where it lies, so
-/// the luma stride still has to be honoured to find the next row and the
-/// chroma planes are still the size and shape the decoder produced. Distinct
-/// values for Cb and Cr so a swapped pair cannot survive.
-pub(crate) fn with_flat_chroma(frame: &VideoFrame, cb: u8, cr: u8) -> VideoFrame {
-    let source = planes_of(frame);
-    let mut planes = source.clone();
-    let chroma_width = frame.width.div_ceil(2) as usize;
-    let chroma_height = frame.height.div_ceil(2) as usize;
-    for row in 0..chroma_height {
-        let at = row * planes.uv_stride;
-        planes.u[at..at + chroma_width].fill(cb);
-        planes.v[at..at + chroma_width].fill(cr);
-    }
-    let mut flattened = frame.clone();
-    flattened.payload = FramePayload::Yuv420Planar(planes);
-    flattened
-}
-
-/// Whether every chroma texel a bilinear sample at this pixel could reach
-/// carries the value `to_rgba8` would have picked.
-///
-/// A luma-resolution pixel samples the chroma planes a quarter texel off
-/// centre, so the sampler blends two neighbours; where the neighbourhood is
-/// uniform that blend is the neighbour's own value and the two paths coincide.
-pub(crate) fn chroma_is_locally_flat(
-    planes: &Yuv420Planes,
-    frame: &VideoFrame,
-    x: u32,
-    y: u32,
-) -> bool {
-    let width = i64::from(frame.width.div_ceil(2));
-    let height = i64::from(frame.height.div_ceil(2));
-    let (cx, cy) = (i64::from(x / 2), i64::from(y / 2));
-    let at = |plane: &[u8], sx: i64, sy: i64| {
-        let sx = sx.clamp(0, width - 1) as usize;
-        let sy = sy.clamp(0, height - 1) as usize;
-        plane[sy * planes.uv_stride + sx]
-    };
-    let (u, v) = (at(&planes.u, cx, cy), at(&planes.v, cx, cy));
-    (-1..=1).all(|dy| {
-        (-1..=1)
-            .all(|dx| at(&planes.u, cx + dx, cy + dy) == u && at(&planes.v, cx + dx, cy + dy) == v)
-    })
 }
