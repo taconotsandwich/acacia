@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "profile_set": "canonical runtime matrix",
   "generator": "acacia-video-fixtures 0.1.0",
   "fixtures": [
@@ -693,47 +693,6 @@
       }
     },
     {
-      "file": "ten_bit.webm",
-      "sha256": "a0638f10c4a960f5a0b4917f45d1d2eebfe54fbeec702ff8c240fc5d91763275",
-      "purpose": "Carries 10-bit AV1 so the runtime's named unsupported path is real media.",
-      "libraries": {
-        "libavcodec": "63.1.101",
-        "libavformat": "63.1.101"
-      },
-      "parameters": {
-        "container": "WebM",
-        "container_live_mode": false,
-        "video_codec": "AV1",
-        "video_encoder": "libsvtav1",
-        "video_encoder_controls": {
-          "preset": 9,
-          "crf": 35,
-          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
-        },
-        "coded_dimensions": [64, 64],
-        "frame_count": 1,
-        "presentation_timestamps_ms": [0],
-        "frame_durations_ms": [40],
-        "gop_frames": 30,
-        "reordering": "low delay; no deliberate reordering",
-        "rotation_degrees_clockwise": null,
-        "pixel_aspect_ratio": "1:1",
-        "color_range": "limited",
-        "color_primaries": "BT.709",
-        "bit_depth": 10,
-        "dynamic_resize": null,
-        "audio_codec": null,
-        "audio_encoder": null,
-        "audio_start_ms": null,
-        "audio_duration_ms": null,
-        "audio_channels": null,
-        "audio_encoder_controls": null,
-        "mutation": null,
-        "mutation_byte_offset": null,
-        "metadata_payload_bytes": 0
-      }
-    },
-    {
       "file": "truncated.webm",
       "sha256": "273fb28e7041d50aeecbbf036c5ba5c85ad811318f921a4fb36c1e25e219f9a2",
       "purpose": "Ends inside a video packet after a valid WebM header and earlier packets.",
@@ -854,6 +813,155 @@
         "mutation": null,
         "mutation_byte_offset": null,
         "metadata_payload_bytes": 131072
+      }
+    }
+  ],
+  "author_media": [
+    {
+      "file": "author/h264_aac.mp4",
+      "sha256": "f4734c640dd7f2ca2b04fff34a327a1fbbc1532515b4972d1cf7a3b549241b2e",
+      "purpose": "Represents the H.264 and AAC MP4 most commonly dragged into an editor.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "MP4",
+        "video_codec": "H.264",
+        "audio_codec": "AAC",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libx264", "aac"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "aac", "-b:a", "64k", "-shortest", "-movflags", "+faststart", "-f", "mp4", "<output>"]
+      }
+    },
+    {
+      "file": "author/vp9_opus.webm",
+      "sha256": "a4dc2d8d5e1436615b2cf849a6616c9e00126b272dce85512bf16786a4ec9be4",
+      "purpose": "Proves WebM is inspected for VP9 rather than assumed to contain AV1.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": "VP9",
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libvpx-vp9", "libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-crf", "40", "-b:v", "0", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "libopus", "-b:a", "64k", "-shortest", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/hevc.mp4",
+      "sha256": "c30144ab219850b36ebb6602e2c1e17fe208eedacc0be73ed677d0f2bc0acb59",
+      "purpose": "Exercises HEVC author media while recording when libx265 is unavailable.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "MP4",
+        "video_codec": "HEVC",
+        "audio_codec": null,
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libx265"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-map", "0:v:0", "-c:v", "libx265", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-x265-params", "pools=1:frame-threads=1:log-level=error", "-tag:v", "hvc1", "-an", "-movflags", "+faststart", "-f", "mp4", "<output>"]
+      }
+    },
+    {
+      "file": "author/animated.gif",
+      "sha256": "d74a9704a3a86a06c8bedcfb82c3f327dcc83f94fa4fd2946560712994dc0830",
+      "purpose": "Carries multiple GIF frames so animation is not mistaken for one still image.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "gif",
+        "container": "GIF",
+        "video_codec": "GIF",
+        "audio_codec": null,
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["gif"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.6", "-map", "0:v:0", "-c:v", "gif", "-an", "-f", "gif", "<output>"]
+      }
+    },
+    {
+      "file": "author/audio_only.webm",
+      "sha256": "d1193898d46870bc587c8b3fa42671e834ef4662f333641b433288a4e385fc60",
+      "purpose": "Carries Opus in a WebM container but deliberately has no video track.",
+      "disposition": "reject",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": null,
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:a:0", "-c:a", "libopus", "-b:a", "64k", "-vn", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/ten_bit_av1.webm",
+      "sha256": "995527b70cfd0769c5f0b46fd10ddea54526ab99370cc2fd9f350296b4e13d6e",
+      "purpose": "Carries AV1 Main-profile 10-bit 4:2:0 author video for import-time conversion.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": "AV1",
+        "audio_codec": null,
+        "av1_profile": "Main; 10-bit; 4:2:0",
+        "engine_refusal": "AV1 Main profile at 10-bit 4:2:0 is refused because every engine backend publishes only 8-bit 4:2:0 planes; preserving it would defer a guaranteed failure to runtime",
+        "encoders": ["libsvtav1"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-map", "0:v:0", "-c:v", "libsvtav1", "-preset", "9", "-crf", "35", "-pix_fmt", "yuv420p10le", "-svtav1-params", "keyint=5:pred-struct=1:lp=1", "-an", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/webm_content.mp4",
+      "sha256": "8b051811828b363daef5ffe95dff8d03868145529ea793ab705312cdda076dc8",
+      "purpose": "Stores VP9 and Opus WebM bytes under an MP4 suffix so content must outrank the name.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "WebM",
+        "video_codec": "VP9",
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libvpx-vp9", "libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-crf", "40", "-b:v", "0", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "libopus", "-b:a", "64k", "-shortest", "-f", "webm", "<output>"]
       }
     }
   ],

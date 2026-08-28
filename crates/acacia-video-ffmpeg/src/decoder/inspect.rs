@@ -153,6 +153,28 @@ pub struct SourceInspection {
     pub metadata_bytes: u64,
 }
 
+/// Pixel layout stated by an opened importer decoder after source limits pass.
+///
+/// Codec, container, and soundtrack remain in [`SourceInspection`]. This
+/// separate pass exists because opening a codec before checking a source's
+/// declared dimensions would let an untrusted header size decoder state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceVideoProfile {
+    pixel_format: String,
+}
+
+impl SourceVideoProfile {
+    /// FFmpeg's stable name for the decoded component layout and precision.
+    pub fn pixel_format(&self) -> &str {
+        &self.pixel_format
+    }
+
+    /// Whether the source already uses the transcoder's 8-bit 4:2:0 layout.
+    pub fn is_canonical(&self) -> bool {
+        self.pixel_format == "yuv420p"
+    }
+}
+
 impl SourceInspection {
     /// Total pixels in one frame, as stated.
     pub fn pixels(&self) -> u64 {
@@ -180,7 +202,21 @@ pub(crate) fn inspect(source: Arc<FfmpegSource>) -> Result<SourceInspection, Vid
     let metadata_bytes = metadata_bytes(&ictx);
     let audio = stated_audio(&ictx);
 
-    let (facts, params) = read_video_stream(&ictx)?;
+    let (facts, params) = read_video_stream(&ictx).map_err(|error| match error {
+        VideoError::Unsupported(message) if message == "no video stream" => {
+            let detail = audio.as_ref().map_or_else(
+                || format!("{container} container has no video stream"),
+                |audio| {
+                    format!(
+                        "{container} container carries {} audio but no video stream",
+                        audio.codec
+                    )
+                },
+            );
+            VideoError::Unsupported(detail)
+        }
+        error => error,
+    })?;
     let (width, height) = stated_dimensions(&params);
 
     Ok(SourceInspection {
@@ -195,6 +231,26 @@ pub(crate) fn inspect(source: Arc<FfmpegSource>) -> Result<SourceInspection, Vid
         streams,
         metadata_bytes,
     })
+}
+
+/// Open only the selected video codec and report its source pixel layout.
+pub(crate) fn inspect_profile(source: Arc<FfmpegSource>) -> Result<SourceVideoProfile, VideoError> {
+    init_ffmpeg()?;
+    let input = ff::format::input(source.file_path())
+        .map_err(|error| VideoError::Decode(format!("open input (profile): {error}")))?;
+    let stream = input
+        .streams()
+        .best(ff::media::Type::Video)
+        .ok_or_else(|| VideoError::Unsupported("no video stream".into()))?;
+    let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
+        .and_then(|context| context.decoder().video())
+        .map_err(|error| VideoError::Decode(format!("open video profile decoder: {error}")))?;
+    let pixel_format = decoder
+        .format()
+        .descriptor()
+        .map(|descriptor| descriptor.name().to_owned())
+        .ok_or_else(|| VideoError::Unsupported("video pixel format is not stated".into()))?;
+    Ok(SourceVideoProfile { pixel_format })
 }
 
 /// The picture size a stream's header states.

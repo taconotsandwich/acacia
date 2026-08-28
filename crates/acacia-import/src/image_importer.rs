@@ -33,7 +33,7 @@ impl Importer for ImageImporter {
             IMAGE_IMPORTER_ALGORITHM,
             "acacia-rendering",
             [
-                "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "gif", "tif", "tiff",
+                "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "tif", "tiff",
             ],
             ImportStage::Source,
         )

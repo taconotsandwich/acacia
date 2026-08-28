@@ -1,6 +1,8 @@
 use std::ops::Range;
 
 #[cfg(test)]
+const OBU_SEQUENCE_HEADER: u8 = 1;
+#[cfg(test)]
 const OBU_FRAME_HEADER: u8 = 3;
 const OBU_TILE_GROUP: u8 = 4;
 const OBU_FRAME: u8 = 6;
@@ -71,6 +73,21 @@ pub(super) fn parse(packet: &[u8]) -> Result<Vec<Obu>, String> {
         cursor = payload_end;
     }
     Ok(parsed)
+}
+
+/// Read the three-bit AV1 sequence profile when a packet carries its header.
+#[cfg(test)]
+pub(super) fn sequence_profile(packet: &[u8]) -> Result<Option<u8>, String> {
+    let sequence = parse(packet)?
+        .into_iter()
+        .find(|obu| obu.kind == OBU_SEQUENCE_HEADER);
+    let Some(sequence) = sequence else {
+        return Ok(None);
+    };
+    let first = packet
+        .get(sequence.payload.start)
+        .ok_or_else(|| "AV1 sequence header has no profile bits".to_owned())?;
+    Ok(Some(first >> 5))
 }
 
 fn read_leb128(bytes: &[u8], offset: usize) -> Result<(u64, usize), String> {

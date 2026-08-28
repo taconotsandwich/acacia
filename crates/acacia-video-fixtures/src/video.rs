@@ -161,7 +161,6 @@ impl VideoEncoder {
 fn pixel_format(bit_depth: BitDepth) -> ff::format::Pixel {
     match bit_depth {
         BitDepth::Eight => ff::format::Pixel::YUV420P,
-        BitDepth::Ten => ff::format::Pixel::YUV420P10LE,
     }
 }
 
@@ -258,7 +257,6 @@ fn fill_frame(frame: &mut ff::frame::Video, frame_index: usize, bit_depth: BitDe
             BitDepth::Eight => {
                 fill_eight_bit_plane(data, stride, width, height, plane, frame_index)
             }
-            BitDepth::Ten => fill_ten_bit_plane(data, stride, width, height, plane, frame_index),
         }
     }
 }
@@ -279,27 +277,6 @@ fn fill_eight_bit_plane(
                 96 + ((column * 3 + row * 5 + frame_index * 17 + plane * 23) % 64) as u8
             };
             data[row * stride + column] = value;
-        }
-    }
-}
-
-fn fill_ten_bit_plane(
-    data: &mut [u8],
-    stride: usize,
-    width: usize,
-    height: usize,
-    plane: usize,
-    frame_index: usize,
-) {
-    for row in 0..height {
-        for column in 0..width {
-            let value: u16 = if plane == 0 {
-                128 + ((column + row + frame_index * 37) % 768) as u16
-            } else {
-                384 + ((column * 3 + row * 5 + frame_index * 19 + plane * 31) % 256) as u16
-            };
-            let offset = row * stride + column * 2;
-            data[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
         }
     }
 }

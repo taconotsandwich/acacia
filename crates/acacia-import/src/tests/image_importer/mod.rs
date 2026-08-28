@@ -75,7 +75,7 @@ fn make_png(width: u32, height: u32) -> Vec<u8> {
 }
 
 #[test]
-fn extensions_include_all_image_formats() {
+fn extensions_include_the_owned_image_formats() {
     let importer = ImageImporter;
     let exts = importer.metadata().extensions;
     assert!(exts.iter().any(|extension| extension == "png"));
@@ -85,8 +85,16 @@ fn extensions_include_all_image_formats() {
     assert!(exts.iter().any(|extension| extension == "bmp"));
     assert!(exts.iter().any(|extension| extension == "hdr"));
     assert!(exts.iter().any(|extension| extension == "webp"));
-    assert!(exts.iter().any(|extension| extension == "gif"));
     assert!(exts.iter().any(|extension| extension == "tiff"));
+}
+
+#[test]
+fn animated_gif_sources_are_not_owned_by_the_image_importer() {
+    assert!(!ImageImporter
+        .metadata()
+        .extensions
+        .iter()
+        .any(|extension| extension == "gif"));
 }
 
 #[test]

@@ -4,10 +4,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ffmpeg_next as ff;
 
+use crate::author::GeneratedAuthorMedia;
 use crate::generate::{GeneratedFixture, GeneratedFixtures};
 use crate::inspect::{self, MediaInspection};
 use crate::manifest::{self, ProfileSet};
 use crate::spec::{self, BitDepth, ColorPrimaries, ColorRange, Mutation};
+
+mod author_media;
 
 #[test]
 fn regenerated_checked_in_fixtures_have_the_properties_their_manifest_claims() {
@@ -18,8 +21,13 @@ fn regenerated_checked_in_fixtures_have_the_properties_their_manifest_claims() {
     let requested = spec::checked_in_specs();
     let generated = crate::generate::generate_all(directory.path(), requested.clone())
         .expect("regenerate checked-in fixtures");
-    manifest::write_manifest(directory.path(), &generated, ProfileSet::CheckedIn)
-        .expect("write regenerated manifest");
+    manifest::write_manifest(
+        directory.path(),
+        &generated,
+        &GeneratedAuthorMedia::default(),
+        ProfileSet::CheckedIn,
+    )
+    .expect("write regenerated manifest");
 
     assert_requested_fixtures_are_accounted_for(&requested, &generated);
     for fixture in &generated.fixtures {
@@ -293,7 +301,6 @@ fn assert_special_video_properties(fixture: &GeneratedFixture, inspection: &Medi
         first.format,
         match fixture.spec.video.bit_depth {
             BitDepth::Eight => ff::format::Pixel::YUV420P,
-            BitDepth::Ten => ff::format::Pixel::YUV420P10LE,
         },
         "{file} bit depth"
     );

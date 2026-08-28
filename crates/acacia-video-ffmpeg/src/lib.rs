@@ -22,7 +22,7 @@ use acacia_video::{
 
 mod decoder;
 
-pub use decoder::{FfmpegDecoder, SourceInspection};
+pub use decoder::{FfmpegDecoder, SourceInspection, SourceVideoProfile};
 
 use decoder::FfmpegSource;
 
@@ -89,6 +89,15 @@ pub fn inspect_path(path: &Path) -> Result<SourceInspection, VideoError> {
     inspect_source(FileSource::open(path)?)
 }
 
+/// Open the selected importer decoder and report its source pixel layout.
+///
+/// Call this only after [`inspect_path`] and the caller's source limits. It
+/// opens codec state, unlike header inspection, so an unbounded declared size
+/// must never reach it.
+pub fn inspect_video_profile_path(path: &Path) -> Result<SourceVideoProfile, VideoError> {
+    inspect_video_profile_source(FileSource::open(path)?)
+}
+
 /// Decode every video packet and the complete audio stream, discarding frames
 /// after validation. The importer runs this before preserving a source.
 pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
@@ -132,6 +141,15 @@ fn inspect_source(source: Arc<dyn VideoSource>) -> Result<SourceInspection, Vide
         return Err(VideoError::Empty);
     }
     decoder::inspect(FfmpegSource::new(source)?)
+}
+
+fn inspect_video_profile_source(
+    source: Arc<dyn VideoSource>,
+) -> Result<SourceVideoProfile, VideoError> {
+    if source.size() == 0 {
+        return Err(VideoError::Empty);
+    }
+    decoder::inspect_profile(FfmpegSource::new(source)?)
 }
 
 fn validate_source(

@@ -70,8 +70,8 @@ fn every_loader_extension_names_a_container_a_backend_demuxes() {
     }
 
     // The exclusions are asserted too, or the list could quietly regrow. GIF is
-    // the importer's example -- the image importer owns `.gif` sources -- and
-    // AVI stands for the ten other formats the list used to claim.
+    // the importer's example -- author GIF is transcoded before runtime -- and
+    // AVI stands for the other formats the list used to claim.
     for extension in ["gif", "avi"] {
         assert!(
             Av1Backend.probe(&request(extension)).is_err(),

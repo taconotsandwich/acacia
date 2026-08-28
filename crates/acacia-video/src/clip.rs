@@ -23,7 +23,7 @@ use crate::source::{MemorySource, VideoSource};
 
 /// Source extensions claimed by the video importer.
 pub const IMPORTABLE_VIDEO_EXTENSIONS: &[&str] = &[
-    "avi", "flv", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "webm", "wmv",
+    "avi", "flv", "gif", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "webm", "wmv",
 ];
 
 /// Runtime loader extensions: the containers an engine backend can actually
@@ -38,9 +38,8 @@ pub const IMPORTABLE_VIDEO_EXTENSIONS: &[&str] = &[
 /// It once carried the importer's whole list, `.gif` included. That claimed
 /// twelve formats the engine has never decoded -- a `.avi` routed here reached
 /// a decoder that refused it, so the extension bought an obscure error in place
-/// of the asset server's own "no loader for this". Answering `.gif` was the
-/// clearest case: the image importer owns `.gif` project sources, and no video
-/// backend decodes one.
+/// of the asset server's own "no loader for this". Animated GIF is now an
+/// importer-owned video source, but no backend decodes the author bytes.
 ///
 /// The editor still shows a poster frame for every format FFmpeg reads. That is
 /// `acacia-video-ffmpeg`'s reach rather than the engine's, and asking this list

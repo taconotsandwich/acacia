@@ -4,6 +4,7 @@ use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 
 use crate::video_import_settings::{VideoImportMode, VideoImportSettings};
 
+mod author_media;
 mod cancellation;
 mod progress;
 
@@ -120,7 +121,7 @@ fn inspect_output(result: &ImportResult) -> SourceInspection {
 
 #[test]
 fn metadata_claims_compressed_video_containers() {
-    assert_eq!(VideoImporter.metadata().algorithm_version, "v4-profile-1");
+    assert_eq!(VideoImporter.metadata().algorithm_version, "v5-profile-1");
     assert_eq!(
         VideoImporter.metadata().extensions,
         acacia_video::IMPORTABLE_VIDEO_EXTENSIONS

@@ -1,4 +1,7 @@
 mod audio;
+mod author;
+#[cfg(test)]
+mod author_inspect;
 mod av1;
 mod ebml;
 mod generate;
@@ -51,17 +54,25 @@ fn run() -> Result<(), String> {
         ProfileSet::Large => spec::large_specs(),
     };
     let generated = generate::generate_all(&output, specs)?;
-    manifest::write_manifest(&output, &generated, profile_set)?;
+    let author_media = match profile_set {
+        ProfileSet::Canonical => author::generate_all(&output, spec::author_media_specs())?,
+        ProfileSet::Large => author::GeneratedAuthorMedia::default(),
+    };
+    manifest::write_manifest(&output, &generated, &author_media, profile_set)?;
     for absent in &generated.absent {
         eprintln!("omitted {}: {}", absent.spec.file, absent.reason);
     }
+    for absent in &author_media.absent {
+        eprintln!("omitted {}: {}", absent.spec.file, absent.reason);
+    }
     eprintln!(
-        "generated {} {} fixture(s) and {}",
+        "generated {} {} fixture(s), {} author source(s), and {}",
         generated.fixtures.len(),
         match profile_set {
             ProfileSet::CheckedIn => "checked-in",
             ProfileSet::Large => "on-demand large",
         },
+        author_media.fixtures.len(),
         output.join(manifest::MANIFEST_FILE).display()
     );
     Ok(())
@@ -100,7 +111,7 @@ fn parse_arguments(
 
 fn print_help() {
     println!(
-        "Generate Acacia's AV1/Opus runtime fixtures.\n\n\
+        "Generate Acacia's runtime and author-media video fixtures.\n\n\
          Usage:\n  acacia-video-fixtures [--output DIR]\n  \
          acacia-video-fixtures --large --output DIR\n\n\
          The default writes the checked-in runtime and Vulkan hardware-conformance matrix. \
