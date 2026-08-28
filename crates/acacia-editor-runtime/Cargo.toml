@@ -281,4 +281,5 @@ acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-fbx = { path = "../acacia-fbx", features = ["mesh", "animation"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 tempfile = { workspace = true }

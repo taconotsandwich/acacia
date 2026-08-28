@@ -194,14 +194,13 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "downlevel_storage_buffers",
                 "four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five",
                 "--",
-                "--ignored",
                 "--exact",
                 "--nocapture",
             ],
             LibtestSelection::new(
                 Some("four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five"),
                 true,
-                true,
+                false,
             ),
             LibtestSuite::new(
                 "acacia-gpu-test-support",

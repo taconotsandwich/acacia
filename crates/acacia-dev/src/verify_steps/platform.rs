@@ -62,10 +62,9 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
             "--test",
             "render_frame",
             "--",
-            "--ignored",
         ],
         RequiredCapabilityKind::GpuAdapter,
-        LibtestSelection::new(None, false, true),
+        LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-editor-runtime",
             CargoTestTarget::IntegrationTest("render_frame"))],
@@ -106,7 +105,6 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 "--lib",
                 "headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control",
                 "--",
-                "--ignored",
                 "--exact",
                 "--nocapture",
             ],
@@ -116,7 +114,7 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                     "headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control",
                 ),
                 true,
-                true,
+                false,
             ),
             vec![LibtestSuite::new(
                 "acacia-rhi-wgpu",

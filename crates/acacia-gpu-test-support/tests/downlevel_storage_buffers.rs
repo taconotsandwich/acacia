@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+use acacia_gpu_test_support::{gpu_requirement, GpuRequirement};
 use acacia_shader::{compose_variant, ShaderVariantSet};
 
 const STORAGE_BUFFER_LIMIT: u32 = 4;
@@ -34,14 +35,18 @@ struct PipelineContract {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter; run through required-GPU verification"]
 fn four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five() {
-    assert_eq!(
-        acacia_gpu_test_support::gpu_requirement(),
-        acacia_gpu_test_support::GpuRequirement::Required,
-        "this ignored contract must run only with ACACIA_REQUIRE_GPU=1"
-    );
-    let device = downlevel_device();
+    let requirement = gpu_requirement();
+    let device = match downlevel_device() {
+        Ok(device) => device,
+        Err(error) => match requirement {
+            GpuRequirement::Optional => {
+                eprintln!("skip: {error}");
+                return;
+            }
+            GpuRequirement::Required => panic!("{error}"),
+        },
+    };
     assert_eq!(
         device.limits().max_storage_buffers_per_shader_stage,
         STORAGE_BUFFER_LIMIT,
@@ -146,7 +151,7 @@ fn defines(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_string()).collect()
 }
 
-fn downlevel_device() -> wgpu::Device {
+fn downlevel_device() -> Result<wgpu::Device, String> {
     let require_software = acacia_gpu_test_support::gpu_test_adapter_policy()
         == acacia_gpu::SoftwareAdapterPolicy::Require;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -172,35 +177,36 @@ fn downlevel_device() -> wgpu::Device {
             (adapter.get_info().device_type == wgpu::DeviceType::Cpu) == require_software
                 && adapter.limits().max_storage_buffers_per_shader_stage >= STORAGE_BUFFER_LIMIT
         })
-        .unwrap_or_else(|| {
+        .ok_or_else(|| {
             let expected = if require_software {
                 "software"
             } else {
                 "hardware"
             };
-            panic!(
+            format!(
                 "required {expected} wgpu adapter with four storage buffers unavailable; \
                  observed: [{}]",
                 observed.join(", ")
             )
-        });
+        })?;
     let info = adapter.get_info();
-    eprintln!(
-        "ACACIA_GPU_PROBE_V1 outcome=available backend=wgpu adapter={:?} \
-         device_type={:?} requested_storage_buffers_per_shader_stage={STORAGE_BUFFER_LIMIT}",
-        info.name, info.device_type
-    );
 
     let mut required_limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
     required_limits.max_storage_buffers_per_shader_stage = STORAGE_BUFFER_LIMIT;
-    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+    let device = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("acacia four-storage-buffer validation"),
         required_features: wgpu::Features::empty(),
         required_limits,
         ..Default::default()
     }))
-    .unwrap_or_else(|error| panic!("request four-storage-buffer device: {error}"))
-    .0
+    .map_err(|error| format!("request four-storage-buffer device: {error}"))?
+    .0;
+    eprintln!(
+        "ACACIA_GPU_PROBE_V1 outcome=available backend=wgpu adapter={:?} \
+         device_type={:?} requested_storage_buffers_per_shader_stage={STORAGE_BUFFER_LIMIT}",
+        info.name, info.device_type
+    );
+    Ok(device)
 }
 
 fn assert_pipeline_valid(device: &wgpu::Device, label: &str, wgsl: &str, entry_point: &str) {

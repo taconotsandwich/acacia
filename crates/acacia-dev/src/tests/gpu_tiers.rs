@@ -406,11 +406,22 @@ fn gpu_subtiers_match_combined_gpu_tier() {
     .concat();
     let combined = gpu_steps();
     assert_eq!(combined, expected);
+    for id in [
+        "gpu.runtime-offscreen-render",
+        "gpu.ordered-compute-readback",
+        "gpu.downlevel-storage-buffer-contract",
+    ] {
+        let step = combined
+            .iter()
+            .find(|step| step.id.as_str() == id)
+            .unwrap_or_else(|| panic!("missing GPU step {id}"));
+        assert!(!step.args.contains(&"--ignored"), "{id}");
+        assert!(!required_gpu_target(step).selection.ignored_only, "{id}");
+    }
     let data_path = gpu_readback_steps()
         .into_iter()
         .find(|step| step.name == "GPU ordered compute-copy-readback contract")
         .expect("GPU readback tier must exercise the ordered data path");
-    assert!(data_path.args.contains(&"--ignored"));
     assert!(data_path.args.contains(&"--exact"));
     assert!(!data_path.args.contains(&"--test-threads=1"));
     assert!(data_path.no_cache);

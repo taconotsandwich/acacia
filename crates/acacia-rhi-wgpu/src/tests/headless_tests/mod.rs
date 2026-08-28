@@ -75,9 +75,15 @@ struct OracleFailure {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter; run through required-GPU verification"]
 fn ordered_compute_copy_readback_matches_independent_oracle_and_negative_control() {
-    let device = required_test_device();
+    let device = if gpu_is_required() {
+        required_test_device()
+    } else {
+        let Some(device) = optional_test_device() else {
+            return;
+        };
+        device
+    };
 
     let complete = execute_data_path(&device, 2);
     assert_eq!(check_output(&complete), Ok(()));
@@ -119,19 +125,32 @@ fn compute_copy_oracle_rejects_layout_and_dispatch_mutations() {
 }
 
 fn required_test_device() -> Arc<dyn RhiDevice> {
+    open_test_device().unwrap_or_else(|error| panic!("required GPU unavailable: {error}"))
+}
+
+fn optional_test_device() -> Option<Arc<dyn RhiDevice>> {
+    match open_test_device() {
+        Ok(device) => Some(device),
+        Err(error) => {
+            eprintln!("skip: GPU unavailable: {error}");
+            None
+        }
+    }
+}
+
+fn open_test_device() -> Result<Arc<dyn RhiDevice>, String> {
     let requirements = data_path_requirements();
     let require_software = required_software_adapter();
     let factory = WgpuBackendFactory::new();
-    let adapters = block_on(factory.enumerate_adapters(None)).unwrap_or_else(|error| {
-        panic!("required GPU unavailable: adapter enumeration failed: {error}")
-    });
+    let adapters = block_on(factory.enumerate_adapters(None))
+        .map_err(|error| format!("adapter enumeration failed: {error}"))?;
     let adapter_index = adapters
         .iter()
         .position(|adapter| {
             (adapter.device_class == DeviceClass::Software) == require_software
                 && requirements.is_satisfied_by(&adapter.capabilities)
         })
-        .unwrap_or_else(|| {
+        .ok_or_else(|| {
             let expected = if require_software {
                 "software"
             } else {
@@ -142,15 +161,15 @@ fn required_test_device() -> Arc<dyn RhiDevice> {
                 .map(|adapter| format!("{} ({:?})", adapter.name, adapter.device_class))
                 .collect::<Vec<_>>()
                 .join(", ");
-            panic!(
-                "required GPU unavailable: no {expected} adapter satisfies the compute data-path \
+            format!(
+                "no {expected} adapter satisfies the compute data-path \
                  requirements; observed adapters: [{}]",
                 observed
             )
-        });
+        })?;
     let adapter_index =
         u32::try_from(adapter_index).expect("wgpu adapter index exceeds the RHI index range");
-    block_on(factory.open_device(AdapterRequest {
+    let device = block_on(factory.open_device(AdapterRequest {
         adapter_index,
         compatible_surface: None,
         device: DeviceDescriptor {
@@ -159,8 +178,18 @@ fn required_test_device() -> Arc<dyn RhiDevice> {
             optional_features: GraphicsFeatures::empty(),
         },
     }))
-    .unwrap_or_else(|error| panic!("required GPU unavailable: opening adapter failed: {error}"))
-    .device
+    .map_err(|error| format!("opening adapter failed: {error}"))?
+    .device;
+    Ok(device)
+}
+
+fn gpu_is_required() -> bool {
+    match std::env::var_os("ACACIA_REQUIRE_GPU") {
+        None => false,
+        Some(value) if value == "0" => false,
+        Some(value) if value == "1" => true,
+        Some(value) => panic!("ACACIA_REQUIRE_GPU must be unset, '0', or '1', but was {value:?}"),
+    }
 }
 
 fn required_software_adapter() -> bool {

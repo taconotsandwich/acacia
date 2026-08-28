@@ -792,6 +792,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-fbx",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-graph-view",
  "acacia-input",
  "acacia-light3d",

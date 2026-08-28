@@ -1,16 +1,17 @@
 //! Headless offscreen rendering: render a world to an image and read back a
 //! cheap content summary. Proves the editor can hand an agent a rendered frame
-//! without a window. Requires a GPU adapter, so it is `#[ignore]`d (CI without a
-//! device skips gracefully):
+//! without a window. Tests skip when no GPU adapter opens unless
+//! `ACACIA_REQUIRE_GPU=1` makes the adapter mandatory:
 //!
 //! ```text
-//! cargo test -p acacia-editor-runtime --test render_frame -- --ignored
+//! cargo test -p acacia-editor-runtime --test render_frame
 //! ```
 
 use std::path::Path;
 
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_gpu_test_support::{gpu_requirement, GpuRequirement};
 use acacia_node::NodeFile;
 
 // Rendering worlds whose geometry only the project's import store can serve.
@@ -157,14 +158,18 @@ FaceCamera = false
 fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
     let msg = err.to_string();
     if msg.contains("no GPU adapter") {
-        eprintln!("skip: {msg}");
-        return true;
+        return match gpu_requirement() {
+            GpuRequirement::Optional => {
+                eprintln!("skip: {msg}");
+                true
+            }
+            GpuRequirement::Required => panic!("{err}"),
+        };
     }
     false
 }
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_camera_clear_to_image() {
     let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
     let mut backend = RuntimePlayBackend::new();
@@ -191,7 +196,6 @@ fn render_camera_clear_to_image() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_ui_canvas_overlay_to_image() {
     let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
     let project = tempfile::tempdir().expect("create temp project");
@@ -310,7 +314,6 @@ importer_id = "ui-document"
 }
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_cube_geometry_to_image() {
     let world: NodeFile = toml::from_str(CUBE_SCENE).expect("parse world");
     let mut backend = RuntimePlayBackend::new();
@@ -339,7 +342,6 @@ fn render_cube_geometry_to_image() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_animated_scene_installs_project_engine_packages() {
     let world: NodeFile = toml::from_str(ANIMATED_SCENE).expect("parse animated world");
     let project = tempfile::tempdir().expect("create temp project");

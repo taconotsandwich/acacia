@@ -441,7 +441,6 @@ fn imported_wall_coverage(
 const FULL_COVERAGE: f32 = 0.99;
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_imported_fbx_geometry_to_image() {
     let Some(coverage) = imported_wall_coverage(IMPORTED_SCENE, WALL_FBX, None, "imported") else {
         return;
@@ -455,7 +454,6 @@ fn render_imported_fbx_geometry_to_image() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_imported_skinned_fbx_geometry_to_image() {
     let Some(coverage) = imported_wall_coverage(
         SKINNED_SCENE,
@@ -507,7 +505,6 @@ fn skinned_wall_fbx_without_uvs() -> String {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_imported_skinned_fbx_without_uvs_to_image() {
     let Some(coverage) = imported_wall_coverage(
         SKINNED_SCENE,
