@@ -16,8 +16,8 @@ use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTy
 
 use super::*;
 use crate::abi::{
-    AccessList, AccessName, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim, ScriptManifest,
-    ScriptRecord, CLAIM_AXIS_RESOURCE_READ, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
+    AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim,
+    ScriptManifest, ScriptRecord, CLAIM_AXIS_RESOURCE_READ, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
 };
 use crate::access::AccessAxis;
 use crate::callbacks::Update;
@@ -58,11 +58,9 @@ unsafe extern "C" fn mover_deserialize(
     DeserializeStatus::OK
 }
 
-// A callback thunk: `C-unwind` to match `CallbackThunk` (so a script panic can
-// unwind to the host's `catch_unwind` rather than abort). The always-present
-// construct/drop/deserialize thunks above stay `extern "C"`.
-unsafe extern "C-unwind" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) {
+unsafe extern "C" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) -> CallbackStatus {
     (*inst.cast::<Mover>()).update(&mut *ctx);
+    CallbackStatus::OK
 }
 
 /// A default record with *no* callbacks; callers set mask/slots as needed.

@@ -1,4 +1,4 @@
-//! The single panic-isolating callback-dispatch primitive.
+//! The single fault-reporting callback-dispatch primitive.
 //!
 //! Every native script callback the host fires - attach-time (`Awake` /
 //! `OnEnable`), the per-stage runners (`Start` / `Update` / `FixedUpdate` /
@@ -11,15 +11,8 @@
 //! A script `panic!` is treated like an ordinary C# callback exception: it is
 //! caught, logged, and dispatch **continues** - the panicking script is not
 //! disabled and the other scripts in the same pass still run. The callback
-//! thunk's `extern "C-unwind"` ABI (see [`crate::abi`]) is what lets the panic
-//! reach the [`catch_unwind`] here instead of aborting at the ABI boundary.
-//! With `std` off there is no catch, so a script panic is fatal.
-
-#[cfg(feature = "std")]
-use alloc::string::String;
-use core::any::Any;
-
-use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
+//! thunk catches inside the plugin image and returns a fault status before the
+//! panic can cross the dylib boundary (see [`crate::abi`]).
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::DeferredCommandScope;
@@ -73,8 +66,8 @@ impl FrameTiming {
 }
 
 /// Invoke one callback `thunk` on `entity`'s live instance in column `cid`,
-/// through a fresh [`ScriptCtx`], catching a script `panic!` so one bad script
-/// cannot poison the rest of the pass.
+/// through a fresh [`ScriptCtx`], reporting the plugin entry point's fault status
+/// so one bad script cannot poison the rest of the pass.
 ///
 /// Returns `true` if the callback ran to completion, `false` if the instance was
 /// absent or the callback panicked (in which case it was logged and skipped).
@@ -105,25 +98,16 @@ pub(crate) fn invoke_callback(
     )
     .for_instance(cid);
 
-    // SAFETY (AssertUnwindSafe): on a caught panic we discard `ctx` and never
-    // touch `instance` or the (possibly logically-inconsistent) script state
-    // again in this call. The shared deferred-command buffer is a plain `Vec` a
-    // panic cannot corrupt, and every structural effect is deferred, so no
-    // half-applied world mutation is ever exposed - continuing is sound.
-    let outcome = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: `instance` is a live instance of the script type; `ctx` is a
-        // live `ScriptCtx` over the same world (its exclusive-access invariant
-        // holds - no other borrow is live, and any structural command the
-        // callback issues is deferred, so `instance` cannot move under it).
-        unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) }
-    }));
-
-    match outcome {
-        Ok(()) => true,
-        Err(payload) => {
-            log_script_panic(script_name, callback, entity, &*payload);
-            false
-        }
+    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
+    // `ScriptCtx` over the same world (its exclusive-access invariant holds - no
+    // other borrow is live, and structural commands are deferred). The thunk
+    // catches user panics before returning across the plugin boundary.
+    let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
+    if status.is_ok() {
+        true
+    } else {
+        log_script_fault(script_name, callback, entity);
+        false
     }
 }
 
@@ -134,9 +118,9 @@ pub(crate) fn invoke_callback(
 /// This is the declared-runner counterpart to [`invoke_callback`]: it forms no
 /// `&mut World`, only the gated `WorldAccess` projection, so it is sound to
 /// run concurrently with any system whose access does not conflict with
-/// `access`. An out-of-view reach through the context panics and is caught here,
-/// exactly like any other script panic. Returns `true` if the callback ran to
-/// completion, `false` if the instance was absent or the callback panicked.
+/// `access`. An out-of-view reach through the context faults the plugin entry
+/// point exactly like any other script panic. Returns `true` if the callback ran
+/// to completion, `false` if the instance was absent or the callback faulted.
 ///
 /// # Safety
 ///
@@ -180,62 +164,28 @@ pub(crate) unsafe fn invoke_callback_declared(
     }
     .for_instance(cid);
 
-    // SAFETY (AssertUnwindSafe): identical policy to `invoke_callback` - on a
-    // caught panic we discard `ctx` and never touch `instance` or the script
-    // state again; every structural effect is deferred, so nothing half-applied
-    // is exposed. A crude out-of-view panic from the declared context is caught
-    // here too, so it degrades to "this callback skipped", never UB.
-    let outcome = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: `instance` is a live instance of the script type; `ctx` is a
-        // live declared `ScriptCtx` over the same world; any structural command
-        // is deferred, so `instance` cannot move under it.
-        unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) }
-    }));
-
-    match outcome {
-        Ok(()) => true,
-        Err(payload) => {
-            log_script_panic(script_name, callback, entity, &*payload);
-            false
-        }
+    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
+    // declared `ScriptCtx` over the same world; structural commands are
+    // deferred, and the thunk catches user panics inside the plugin image.
+    let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
+    if status.is_ok() {
+        true
+    } else {
+        log_script_fault(script_name, callback, entity);
+        false
     }
 }
 
-/// Log a caught script panic under the one Tier-1 policy message.
+/// Log a script entry-point fault under the one Tier-1 policy message.
 #[cfg(feature = "std")]
-fn log_script_panic(
-    script_name: &str,
-    callback: Callback,
-    entity: Entity,
-    payload: &(dyn Any + Send),
-) {
+fn log_script_fault(script_name: &str, callback: Callback, entity: Entity) {
     eprintln!(
-        "acacia-script-rs: script `{script_name}` panicked in {} on {entity:?}: {}; \
+        "acacia-script-rs: script `{script_name}` faulted in callback entry point `{}` on \
+         {entity:?}; \
          skipping this callback (other scripts continue)",
         callback.trait_name(),
-        panic_message(payload),
     );
 }
 
 #[cfg(not(feature = "std"))]
-/// Without std this is never reached because callback panics are not caught.
-fn log_script_panic(
-    _script_name: &str,
-    _callback: Callback,
-    _entity: Entity,
-    _payload: &(dyn Any + Send),
-) {
-}
-
-/// Best-effort human-readable text from a caught panic payload (the common
-/// `&str` / `String` cases; anything else is described generically).
-#[cfg(feature = "std")]
-fn panic_message(payload: &(dyn Any + Send)) -> &str {
-    if let Some(s) = payload.downcast_ref::<&'static str>() {
-        s
-    } else if let Some(s) = payload.downcast_ref::<String>() {
-        s.as_str()
-    } else {
-        "<non-string panic payload>"
-    }
-}
+fn log_script_fault(_script_name: &str, _callback: Callback, _entity: Entity) {}

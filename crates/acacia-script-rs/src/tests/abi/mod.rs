@@ -9,7 +9,7 @@ use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0xD37B_85A4);
+    assert_eq!(SCRIPT_ABI_REVISION, 0x7C21_4E9B);
 }
 
 #[test]
@@ -114,7 +114,9 @@ fn some_callback_slot_is_the_fn_address() {
     // not abort the process); the `-unwind` variant is the same pointer size
     // as plain `C`, so the null-niche layout the boundary relies on is
     // unchanged - this test and the `size_of` pins above still hold.
-    unsafe extern "C-unwind" fn noop(_: *mut c_void, _: *mut ScriptCtx) {}
+    unsafe extern "C" fn noop(_: *mut c_void, _: *mut ScriptCtx) -> CallbackStatus {
+        CallbackStatus::OK
+    }
     let f: CallbackThunk = noop;
     let some: OptCallbackThunk = Some(f);
     // SAFETY: pointer-sized transmute, as above.

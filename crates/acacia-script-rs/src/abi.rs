@@ -11,8 +11,8 @@
 //!
 //! - Everything that crosses the dylib boundary is `#[repr(C)]`. No trait
 //!   objects and no `dyn` ever cross - per-callback dispatch goes through
-//!   `extern "C-unwind"` function-pointer *thunks* the derive macro generates
-//!   (the unwinding ABI is load-bearing; see *Callback panics* below).
+//!   `extern "C"` function-pointer *thunks* the derive macro generates. Each
+//!   thunk catches user panics inside the plugin image; see *Callback panics*.
 //! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
 //!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
 //!   calling the script's trait method. Both the plugin and the host link the
@@ -37,13 +37,12 @@
 //! `acacia-scripting-ffi`'s dispatch guards). Nothing about a Rust script's
 //! `panic!` is more fatal than a C# `throw`, so the two get the same treatment.
 //!
-//! That decision forces the callback thunk ABI: [`CallbackThunk`] is
-//! `extern "C-unwind"`, **not** `extern "C"`. A plain `extern "C"` frame that a
-//! Rust panic unwinds through is instant, non-catchable process abort; the
-//! `-unwind` variant instead lets the panic propagate across the thunk back into
-//! the host, where the dispatcher wraps every invocation in
-//! [`std::panic::catch_unwind`] and turns a caught panic into a logged,
-//! skipped callback (see `crate::invoke`). The always-present lifecycle thunks
+//! That decision forces the callback thunk ABI: [`CallbackThunk`] is a
+//! non-unwinding `extern "C"` function returning [`CallbackStatus`]. Catching in
+//! the host is too late because a dylib links another Rust runtime; the plugin's
+//! thunk catches before the panic leaves its image and reports a fault status.
+//! The host turns that status into a logged, skipped callback (see
+//! `crate::invoke`). The always-present lifecycle thunks
 //! (construct / drop / clone / deserialize) stay `extern "C"`: those run the
 //! script's *data* machinery (`Default`/`Clone`/`drop`/field decode), never user
 //! callback bodies, and a panic in them is a genuine bug for which abort is the
@@ -77,7 +76,7 @@ pub use data_record::DataRecord;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xD37B_85A4;
+pub const SCRIPT_ABI_REVISION: u32 = 0x7C21_4E9B;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -87,24 +86,39 @@ pub const SCRIPTS_MANIFEST_SYMBOL: &[u8] = b"_acacia_scripts\0";
 pub const SCRIPTS_MANIFEST_SYMBOL_STR: &str = "_acacia_scripts";
 
 /// Signature of the exported [`SCRIPTS_MANIFEST_SYMBOL`] getter. Returns a
-/// pointer to a `'static` manifest baked into the plugin. `C-unwind` matches the
-/// existing `_acacia_manifest` convention so the host loader may `catch_unwind`
-/// around the call.
-pub type ScriptsManifestFn = unsafe extern "C-unwind" fn() -> *const ScriptManifest;
+/// pointer to a `'static` manifest baked into the plugin. The generated entry
+/// point catches inside the plugin and returns null after a fault.
+pub type ScriptsManifestFn = unsafe extern "C" fn() -> *const ScriptManifest;
 
 /// A per-callback dispatch thunk: `(instance, ctx)`.
 ///
 /// The derive macro emits, for a script `S` implementing callback `cb`:
-/// `unsafe extern "C-unwind" fn(inst, ctx) { (&mut *inst.cast::<S>()).cb(&mut *ctx) }`.
+/// `unsafe extern "C" fn(inst, ctx) -> CallbackStatus { ... }`.
 /// `instance` is a `*mut S` erased to `*mut c_void`; `ctx` is the host's live
 /// [`ScriptCtx`] passed opaquely by pointer.
 ///
-/// The ABI is `C-unwind` (not `C`) *on purpose*: a `panic!` inside the script's
-/// callback must be able to unwind across this thunk so the host can
-/// [`catch_unwind`](std::panic::catch_unwind) it and continue - the same
-/// log-and-continue policy C# gives a thrown exception. See the module docs
-/// (*Callback panics*).
-pub type CallbackThunk = unsafe extern "C-unwind" fn(instance: *mut c_void, ctx: *mut ScriptCtx);
+/// The thunk catches inside the plugin image and returns [`CallbackStatus::FAULT`]
+/// instead of allowing a panic to cross the dylib boundary.
+pub type CallbackThunk =
+    unsafe extern "C" fn(instance: *mut c_void, ctx: *mut ScriptCtx) -> CallbackStatus;
+
+/// Result of one plugin callback entry point.
+#[repr(transparent)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CallbackStatus(pub u32);
+
+impl CallbackStatus {
+    /// The callback returned normally.
+    pub const OK: Self = Self(0);
+
+    /// The plugin-side entry guard caught a panic.
+    pub const FAULT: Self = Self(1);
+
+    /// Whether the callback returned normally.
+    pub fn is_ok(self) -> bool {
+        self == Self::OK
+    }
+}
 
 /// A callback slot: `Some` when the script implements the callback, `None`
 /// (a null pointer, via the fn-pointer null niche) when it does not.
@@ -565,6 +579,7 @@ const _: () = {
     assert!(size_of::<DropThunk>() == PTR);
     assert!(size_of::<CloneThunk>() == PTR);
     assert!(size_of::<DeserializeThunk>() == PTR);
+    assert!(size_of::<CallbackStatus>() == size_of::<u32>());
     assert!(size_of::<DeserializeStatus>() == size_of::<u32>());
 
     // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is seven

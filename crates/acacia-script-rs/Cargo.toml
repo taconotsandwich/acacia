@@ -15,11 +15,12 @@ publish = false
 # is load-bearing for the release embedded-host graph: its single plugin links
 # into the host executable, and if both sides
 # compiled the `#[used]` slice the merged image would carry two definitions -
-# which linkme's duplicate-slice guard turns into a panic (and, across the
-# `extern "C-unwind"` manifest getter, a process abort) on first manifest read.
+# which linkme's duplicate-slice guard turns into a guarded manifest fault on
+# first read.
 default = ["std", "plugin"]
 std = [
     "acacia-core/std",
+    "acacia-dylib?/std",
     "acacia-ecs/std",
     "acacia-scripting-core/std",
     "acacia-loader?/std",
@@ -29,7 +30,7 @@ std = [
     "uuid/serde",
     "uuid/js",
 ]
-plugin = ["dep:acacia-script-rs-derive", "dep:linkme"]
+plugin = ["dep:acacia-dylib", "dep:acacia-script-rs-derive", "dep:linkme"]
 # The asset seam's local arm. With this on, `AssetSeam::local` points the eleven
 # entries at this image's own copy of `acacia_scripting_core::assets`, which is
 # what the image that owns the process-global asset handle table wants. A plugin
@@ -51,6 +52,7 @@ dimension-3d = [
 
 [dependencies]
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # Only the asset seam's local arm reaches the loader, for the `HandleState` the
 # seam mirrors; it arrives with the `assets` feature and never otherwise.

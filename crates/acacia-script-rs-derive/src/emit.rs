@@ -181,9 +181,13 @@ pub fn export_scripts() -> TokenStream {
         /// Rust-script plugin manifest entry point. Walks the
         /// registration slice and returns a pointer to a `'static` manifest.
         #[no_mangle]
-        pub extern "C-unwind" fn _acacia_scripts(
+        pub extern "C" fn _acacia_scripts(
         ) -> *const ::acacia_script_rs::__private::ScriptManifest {
-            ::acacia_script_rs::__private::scripts_manifest()
+            ::acacia_script_rs::__private::guard_entry_point(
+                "_acacia_scripts",
+                ::acacia_script_rs::__private::scripts_manifest,
+            )
+            .unwrap_or(::core::ptr::null())
         }
     }
 }

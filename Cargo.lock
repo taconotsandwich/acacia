@@ -1993,6 +1993,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
  "acacia-script-rs-derive",

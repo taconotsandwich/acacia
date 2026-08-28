@@ -216,7 +216,8 @@ mod wiring {
             let manifest_ptr = unsafe { getter() };
             if manifest_ptr.is_null() {
                 return Err(format!(
-                    "native plugin '{name}' returned a null Rust-script manifest"
+                    "native plugin '{name}' script entry point `_acacia_scripts` faulted or \
+                     returned a null manifest"
                 ));
             }
             // SAFETY: a non-null pointer to a valid, `'static` ScriptManifest

@@ -18,11 +18,14 @@ use crate::collections::HashMap;
 //
 // Rust does NOT monomorphise statics inside generic functions or generic impl
 // blocks -- the static is shared across all type parameters. To get a unique
-// dense integer per concrete type T we therefore maintain a global map keyed
-// by core::any::TypeId and hand out IDs from an AtomicUsize counter.
+// integer per concrete type T we therefore maintain a global map keyed by
+// core::any::TypeId. Typed and dynamic IDs occupy disjoint numeric namespaces:
+// a plugin dylib owns another copy of these statics, so sharing one untagged
+// sequence lets a plugin-local typed ID select a host dynamic blob column.
 // ---------------------------------------------------------------------------
 
-static NEXT_COMPONENT_ID: AtomicUsize = AtomicUsize::new(0);
+static NEXT_TYPED_COMPONENT_ID: AtomicUsize = AtomicUsize::new(0);
+static NEXT_DYNAMIC_COMPONENT_ID: AtomicUsize = AtomicUsize::new(1);
 
 #[cfg(feature = "std")]
 static TYPE_ID_MAP: OnceLock<Mutex<HashMap<TypeId, ComponentTypeId>>> = OnceLock::new();
@@ -63,8 +66,9 @@ fn component_type_id<T: 'static>() -> ComponentTypeId {
         let mut map = type_id_map()
             .lock()
             .expect("component type id map poisoned");
-        *map.entry(key)
-            .or_insert_with(|| ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed)))
+        *map.entry(key).or_insert_with(|| {
+            ComponentTypeId(NEXT_TYPED_COMPONENT_ID.fetch_add(2, Ordering::Relaxed))
+        })
     };
 
     THREAD_TYPE_ID_CACHE.with(|cache| {
@@ -81,33 +85,24 @@ fn component_type_id<T: 'static>() -> ComponentTypeId {
 fn component_type_id<T: 'static>() -> ComponentTypeId {
     let key = TypeId::of::<T>();
     let mut map = type_id_map().lock();
-    *map.entry(key)
-        .or_insert_with(|| ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed)))
+    *map.entry(key).or_insert_with(|| {
+        ComponentTypeId(NEXT_TYPED_COMPONENT_ID.fetch_add(2, Ordering::Relaxed))
+    })
 }
 
-#[cfg(feature = "std")]
 fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
-    let map = type_id_map()
-        .lock()
-        .expect("component type id map poisoned");
-    id.0 < NEXT_COMPONENT_ID.load(Ordering::Relaxed) && !map.values().any(|value| *value == id)
-}
-
-#[cfg(not(feature = "std"))]
-fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
-    let map = type_id_map().lock();
-    id.0 < NEXT_COMPONENT_ID.load(Ordering::Relaxed) && !map.values().any(|value| *value == id)
+    id.0 % 2 == 1 && id.0 < NEXT_DYNAMIC_COMPONENT_ID.load(Ordering::Relaxed)
 }
 
 // ---------------------------------------------------------------------------
 // ComponentTypeId
 // ---------------------------------------------------------------------------
 
-/// A dense, process-local identifier assigned to each distinct component type.
+/// A process-local identifier assigned to each distinct component type.
 ///
-/// IDs are handed out by a global atomic counter, so they are unique within a
-/// single process but are NOT stable across restarts or shared between
-/// processes.
+/// Typed IDs are even and dynamically registered IDs are odd. Each namespace is
+/// handed out by its own atomic counter, so IDs are unique within one image but
+/// are NOT stable across restarts or shared between processes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub struct ComponentTypeId(pub usize);
 
@@ -115,7 +110,7 @@ impl ComponentTypeId {
     /// Return the unique `ComponentTypeId` for the concrete type `T`.
     ///
     /// The first call for a given `T` allocates a new ID from the global
-    /// counter and caches it. Subsequent calls return from a thread-local
+    /// typed-ID counter and caches it. Subsequent calls return from a thread-local
     /// cache; first use on a new thread falls back to the global registry.
     /// On a `no_std` build there is no per-thread cache.
     pub fn of<T: 'static>() -> ComponentTypeId {
@@ -126,7 +121,7 @@ impl ComponentTypeId {
     /// type. Used for dynamically-registered components (e.g. script slots)
     /// that exist only as type-erased blobs in archetype storage.
     pub fn next_dynamic() -> ComponentTypeId {
-        ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed))
+        ComponentTypeId(NEXT_DYNAMIC_COMPONENT_ID.fetch_add(2, Ordering::Relaxed))
     }
 
     /// Whether this id was issued by [`Self::next_dynamic`].

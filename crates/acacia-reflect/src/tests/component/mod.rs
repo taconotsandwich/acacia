@@ -133,6 +133,10 @@ fn next_dynamic_does_not_collide_with_of() {
     let dyn_id = ComponentTypeId::next_dynamic();
     let static_id = ComponentTypeId::of::<Position>();
     assert_ne!(dyn_id, static_id);
+    assert_eq!(dyn_id.0 % 2, 1);
+    assert_eq!(static_id.0 % 2, 0);
+    assert!(dyn_id.is_dynamic());
+    assert!(!static_id.is_dynamic());
 }
 
 #[test]

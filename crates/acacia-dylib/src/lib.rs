@@ -15,6 +15,7 @@ use alloc::{format, string::String};
 pub mod abi;
 #[cfg(feature = "loader")]
 pub mod dynamic;
+mod entry_point;
 #[cfg(feature = "loader")]
 pub mod error;
 #[cfg(feature = "host-symbol")]
@@ -34,6 +35,7 @@ pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_V1};
 pub use dynamic::DynamicLibrary;
 #[cfg(feature = "loader")]
 pub use error::{format_error_chain, DylibError};
+pub use entry_point::{guard_entry_point, EntryPointFault};
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
 pub use last_error::{get_last_error, set_last_error};

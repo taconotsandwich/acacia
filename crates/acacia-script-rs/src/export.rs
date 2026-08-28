@@ -58,7 +58,7 @@ use crate::mask::Callback;
 // passes `crate = ::acacia_script_rs::__private::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::abi::{
-    AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DataRecord,
+    AccessList, AccessName, CallbackStatus, CallbackThunk, CloneThunk, ConstructThunk, DataRecord,
     DeserializeStatus, DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim,
     OptCallbackThunk, ScriptManifest, ScriptRecord, CLAIM_AXIS_EVENT_READ,
     CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
@@ -68,6 +68,7 @@ pub use ::linkme;
 // The authored-value model and its binary encoding, re-exported so the derive's
 // generated defaults builder names them through `__private` (the same reason the
 // field traits below are re-exported).
+pub use acacia_dylib::guard_entry_point;
 pub use acacia_scripting_core::field_tlv::{encode_fields, AuthoredValue};
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
@@ -413,13 +414,25 @@ macro_rules! define_callback_probe {
     ($trait:ident, $method:ident, $thunk:ident, $slot_trait:ident, $fallback_trait:ident, $slot_method:ident) => {
         /// Dispatch thunk: cast `inst` to the concrete type and call its method.
         ///
-        /// `extern "C-unwind"` (matching [`CallbackThunk`]) so a `panic!` in the
-        /// user callback unwinds across the ABI to the host's `catch_unwind`
-        /// instead of aborting the process. See `abi` (*Callback panics*).
-        pub unsafe extern "C-unwind" fn $thunk<T: $trait>(inst: *mut c_void, ctx: *mut ScriptCtx) {
-            // SAFETY: `inst` is a `*mut T` and `ctx` a live `ScriptCtx`, per the
-            // ABI. The callback trait bound guarantees the method exists.
-            unsafe { (&mut *(inst as *mut T)).$method(&mut *ctx) }
+        /// The guard catches in the plugin image, before a user panic can cross
+        /// the dylib boundary into the host's separately linked Rust runtime.
+        pub unsafe extern "C" fn $thunk<T: $trait>(
+            inst: *mut c_void,
+            ctx: *mut ScriptCtx,
+        ) -> CallbackStatus {
+            let outcome = guard_entry_point(
+                concat!("script callback ", stringify!($trait)),
+                || {
+                    // SAFETY: `inst` is a `*mut T` and `ctx` a live `ScriptCtx`,
+                    // per the ABI. The trait bound guarantees the method exists.
+                    unsafe { (&mut *(inst as *mut T)).$method(&mut *ctx) }
+                },
+            );
+            if outcome.is_ok() {
+                CallbackStatus::OK
+            } else {
+                CallbackStatus::FAULT
+            }
         }
 
         /// The "implemented" arm: gated on `T: $trait`, one autoref from

@@ -45,7 +45,7 @@ static DATA_ONLY_MANIFEST: ScriptManifest = ScriptManifest {
     data_records: DATA_ONLY_RECORDS.as_ptr(),
 };
 
-unsafe extern "C-unwind" fn data_only_manifest() -> *const ScriptManifest {
+unsafe extern "C" fn data_only_manifest() -> *const ScriptManifest {
     &DATA_ONLY_MANIFEST
 }
 

@@ -39,6 +39,8 @@ mod data;
 #[cfg(all(feature = "native-plugin-dylib", feature = "acacia-physics3d"))]
 mod events;
 #[cfg(feature = "native-plugin-dylib")]
+mod faults;
+#[cfg(feature = "native-plugin-dylib")]
 mod registry;
 
 #[cfg(feature = "native-plugin-dylib")]
