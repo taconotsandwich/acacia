@@ -17,6 +17,14 @@ mod resources;
 mod shader_artifact;
 mod shader_reflection;
 mod surface;
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "ios"
+))]
+mod vulkan_interop;
 
 #[cfg(test)]
 #[path = "tests/headless_tests/mod.rs"]
@@ -26,3 +34,11 @@ mod headless_tests;
 pub use abi::encode_wgpu_backend_abi;
 pub use abi::{decode_wgpu_backend_abi, WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
 pub use factory::WgpuBackendFactory;
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "ios"
+))]
+pub use vulkan_interop::VulkanInterop;

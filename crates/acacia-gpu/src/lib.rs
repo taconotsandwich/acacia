@@ -34,6 +34,14 @@ pub use acacia_rhi::{
     QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
 };
 
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "android",
+    target_os = "ios",
+    all(target_os = "macos", feature = "wgpu")
+))]
+pub use acacia_rhi_wgpu::VulkanInterop;
 pub use api::{
     AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState,
     BufferUsages, Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,

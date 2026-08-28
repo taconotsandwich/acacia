@@ -1,4 +1,4 @@
-use std::{future::Future, ops::Range, pin::Pin, sync::Arc};
+use std::{any::Any, future::Future, ops::Range, pin::Pin, sync::Arc};
 
 use crate::{
     AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
@@ -82,6 +82,13 @@ pub trait RhiBackendFactory: Send + Sync {
 }
 
 pub trait RhiDevice: Send + Sync {
+    /// Returns this backend device for narrowly scoped native interop.
+    ///
+    /// Native integrations downcast only to the backend they explicitly
+    /// support. Keeping the hook here avoids publishing backend-owned handles
+    /// through the renderer-independent RHI contract.
+    fn as_any(&self) -> &(dyn Any + Send + Sync);
+
     fn adapter_info(&self) -> &AdapterInfo;
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle>;

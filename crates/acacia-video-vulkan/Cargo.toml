@@ -1,0 +1,11 @@
+[package]
+name = "acacia-video-vulkan"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu"] }
+acacia-video = { path = "../acacia-video", default-features = false }
+ash = "=0.38.0"
+thiserror.workspace = true

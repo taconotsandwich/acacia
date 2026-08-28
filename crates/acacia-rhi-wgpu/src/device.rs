@@ -19,6 +19,12 @@ use parking_lot::Mutex;
 
 use crate::shader_artifact::ShaderMetadata;
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct VideoQueueSelection {
+    pub(crate) family_index: u32,
+    pub(crate) queue_index: u32,
+}
+
 #[derive(Clone)]
 pub(crate) struct NativeBuffer {
     pub(crate) value: wgpu::Buffer,
@@ -141,6 +147,7 @@ pub(crate) struct WgpuDevice {
     pub(crate) adapter: wgpu::Adapter,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
+    pub(crate) video_queue: Option<VideoQueueSelection>,
     pub(crate) info: AdapterInfo,
     pub(crate) lost: Arc<Mutex<Option<String>>>,
     pub(crate) buffers: Mutex<Table<NativeBuffer>>,
@@ -167,6 +174,7 @@ impl WgpuDevice {
         adapter: wgpu::Adapter,
         device: wgpu::Device,
         queue: wgpu::Queue,
+        video_queue: Option<VideoQueueSelection>,
         info: AdapterInfo,
     ) -> Self {
         let lost = Arc::new(Mutex::new(None));
@@ -180,6 +188,7 @@ impl WgpuDevice {
             adapter,
             device,
             queue,
+            video_queue,
             info,
             lost,
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
@@ -220,6 +229,10 @@ impl WgpuDevice {
 }
 
 impl RhiDevice for WgpuDevice {
+    fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
+        self
+    }
+
     fn adapter_info(&self) -> &AdapterInfo {
         &self.info
     }

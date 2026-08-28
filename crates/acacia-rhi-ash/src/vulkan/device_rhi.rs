@@ -13,6 +13,10 @@ use super::device::VulkanDevice;
 
 // Trait dispatch stays thin; implementation details live in responsibility-specific modules.
 impl RhiDevice for VulkanDevice {
+    fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
+        self
+    }
+
     fn adapter_info(&self) -> &AdapterInfo {
         self.adapter()
     }
