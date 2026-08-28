@@ -6,7 +6,7 @@ use super::error::{vk_error, SessionError};
 
 pub(super) struct ImageResource {
     pub(super) image: vk::Image,
-    pub(super) view: vk::ImageView,
+    views: Vec<vk::ImageView>,
     memory: vk::DeviceMemory,
 }
 
@@ -16,7 +16,7 @@ impl ImageResource {
         device: &ash::Device,
         physical_device: vk::PhysicalDevice,
         create_info: &vk::ImageCreateInfo<'_>,
-        view_info: impl FnOnce(vk::Image) -> vk::ImageViewCreateInfo<'static>,
+        view_infos: impl FnOnce(vk::Image) -> Vec<vk::ImageViewCreateInfo<'static>>,
     ) -> Result<Self, SessionError> {
         // SAFETY: `create_info` and its pNext chain are alive for the call; the
         // returned image is owned by the resource being constructed.
@@ -61,34 +61,43 @@ impl ImageResource {
             }
             return Err(vk_error("vkBindImageMemory", result));
         }
-        let view_create_info = view_info(image);
-        // SAFETY: the image is live and the view range and format were derived
-        // from the format properties returned for that image.
-        let view = match unsafe { device.create_image_view(&view_create_info, None) } {
-            Ok(view) => view,
-            Err(result) => {
-                // SAFETY: the image and allocation are private and idle.
-                unsafe {
-                    device.destroy_image(image, None);
-                    device.free_memory(memory, None);
+        let mut views = Vec::new();
+        for view_create_info in view_infos(image) {
+            // SAFETY: the image is live and each view range and format was
+            // derived from the format properties returned for that image.
+            match unsafe { device.create_image_view(&view_create_info, None) } {
+                Ok(view) => views.push(view),
+                Err(result) => {
+                    // SAFETY: all views, the image, and its allocation are
+                    // private to this failed construction and are idle.
+                    unsafe {
+                        for view in views {
+                            device.destroy_image_view(view, None);
+                        }
+                        device.destroy_image(image, None);
+                        device.free_memory(memory, None);
+                    }
+                    return Err(vk_error("vkCreateImageView", result));
                 }
-                return Err(vk_error("vkCreateImageView", result));
             }
-        };
+        }
         Ok(Self {
             image,
-            view,
+            views,
             memory,
         })
+    }
+
+    pub(super) fn view(&self, index: usize) -> Option<vk::ImageView> {
+        self.views.get(index).copied()
     }
 
     pub(super) fn destroy(&mut self, device: &ash::Device) {
         // SAFETY: the session waits for its fence before normal destruction;
         // each non-null handle was created by this device and is destroyed once.
         unsafe {
-            if self.view != vk::ImageView::null() {
-                device.destroy_image_view(self.view, None);
-                self.view = vk::ImageView::null();
+            for view in self.views.drain(..) {
+                device.destroy_image_view(view, None);
             }
             if self.image != vk::Image::null() {
                 device.destroy_image(self.image, None);

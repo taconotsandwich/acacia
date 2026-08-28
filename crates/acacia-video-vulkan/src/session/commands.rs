@@ -5,10 +5,36 @@ use super::error::{vk_error, SessionError};
 use super::readback::PlaneCopyLayout;
 
 #[derive(Clone, Copy)]
-pub(super) struct ReferenceRecord {
-    pub(super) slot_index: usize,
+pub(super) struct PictureResourceRecord {
     pub(super) image: vk::Image,
     pub(super) view: vk::ImageView,
+    /// Layer index relative to the bound image view's subresource range.
+    pub(super) picture_base_array_layer: u32,
+    /// Absolute image layer used by barriers and transfer commands.
+    pub(super) image_array_layer: u32,
+}
+
+impl PictureResourceRecord {
+    fn image_subresource(self) -> ImageSubresourceRecord {
+        ImageSubresourceRecord {
+            image: self.image,
+            base_array_layer: self.image_array_layer,
+            layer_count: 1,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ImageSubresourceRecord {
+    pub(super) image: vk::Image,
+    pub(super) base_array_layer: u32,
+    pub(super) layer_count: u32,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ReferenceRecord {
+    pub(super) slot_index: usize,
+    pub(super) resource: PictureResourceRecord,
     pub(super) info: StdVideoDecodeAV1ReferenceInfo,
     pub(super) extent: vk::Extent2D,
 }
@@ -23,13 +49,12 @@ pub(super) struct DecodeRecord<'a> {
     pub(super) reference_name_slots: [i32; vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR],
     pub(super) references: &'a [ReferenceRecord],
     pub(super) setup: ReferenceRecord,
-    pub(super) output_view: vk::ImageView,
-    pub(super) output_image: vk::Image,
+    pub(super) output: PictureResourceRecord,
     pub(super) output_layout: vk::ImageLayout,
     pub(super) coded_extent: vk::Extent2D,
     pub(super) readback_buffer: vk::Buffer,
     pub(super) readback_layout: &'a PlaneCopyLayout,
-    pub(super) initialize_dpb_images: &'a [vk::Image],
+    pub(super) initialize_dpb_images: &'a [ImageSubresourceRecord],
     pub(super) initialize_output_image: Option<vk::Image>,
     pub(super) reset_session: bool,
 }
@@ -52,7 +77,7 @@ impl CommandRecorder<'_> {
         let reference_resources = record
             .references
             .iter()
-            .map(|reference| picture_resource(reference.view, reference.extent))
+            .map(|reference| picture_resource(reference.resource, reference.extent))
             .collect::<Vec<_>>();
         let reference_dpb_infos = record
             .references
@@ -76,7 +101,7 @@ impl CommandRecorder<'_> {
             })
             .collect::<Vec<_>>();
 
-        let setup_resource = picture_resource(record.setup.view, record.setup.extent);
+        let setup_resource = picture_resource(record.setup.resource, record.setup.extent);
         let setup_dpb_info =
             vk::VideoDecodeAV1DpbSlotInfoKHR::default().std_reference_info(&record.setup.info);
         let mut setup_slot = vk::VideoReferenceSlotInfoKHR::default()
@@ -85,8 +110,8 @@ impl CommandRecorder<'_> {
         setup_slot.p_next = (&setup_dpb_info as *const vk::VideoDecodeAV1DpbSlotInfoKHR<'_>).cast();
 
         // The setup picture is a DPB resource binding too. A negative slot
-        // index binds this previously unassociated image into the coding scope;
-        // `setup_slot` below gives it the real slot during reconstruction.
+        // index binds its previously unassociated image subresource into the
+        // coding scope; `setup_slot` gives it the real slot during decode.
         let setup_binding = vk::VideoReferenceSlotInfoKHR::default()
             .slot_index(-1)
             .picture_resource(&setup_resource);
@@ -118,7 +143,7 @@ impl CommandRecorder<'_> {
             .frame_header_offset(record.frame_header_offset)
             .tile_offsets(record.tile_offsets)
             .tile_sizes(record.tile_sizes);
-        let dst_resource = picture_resource(record.output_view, record.coded_extent);
+        let dst_resource = picture_resource(record.output, record.coded_extent);
         let mut decode_info = vk::VideoDecodeInfoKHR::default()
             .src_buffer(record.bitstream_buffer)
             .src_buffer_offset(0)
@@ -135,11 +160,13 @@ impl CommandRecorder<'_> {
         let end_info = vk::VideoEndCodingInfoKHR::default();
         // SAFETY: this exactly closes the video coding scope begun above.
         unsafe { (self.video_queue.fp().cmd_end_video_coding_khr)(self.command_buffer, &end_info) };
-        if record.setup.image != record.output_image {
-            self.make_setup_reference_visible(record.setup.image);
+        if record.setup.resource.image != record.output.image
+            || record.setup.resource.image_array_layer != record.output.image_array_layer
+        {
+            self.make_setup_reference_visible(record.setup.resource);
         }
         self.copy_picture_to_readback(
-            record.output_image,
+            record.output,
             record.output_layout,
             record.readback_buffer,
             record.readback_layout,
@@ -147,9 +174,9 @@ impl CommandRecorder<'_> {
         self.end()
     }
 
-    fn make_setup_reference_visible(&self, image: vk::Image) {
+    fn make_setup_reference_visible(&self, resource: PictureResourceRecord) {
         let barrier = image_barrier(
-            image,
+            resource.image_subresource(),
             vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
             vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
             vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
@@ -169,13 +196,13 @@ impl CommandRecorder<'_> {
 
     pub(super) fn record_existing(
         &self,
-        image: vk::Image,
+        resource: PictureResourceRecord,
         readback_buffer: vk::Buffer,
         layout: &PlaneCopyLayout,
     ) -> Result<(), SessionError> {
         self.begin()?;
         self.copy_picture_to_readback(
-            image,
+            resource,
             vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
             readback_buffer,
             layout,
@@ -202,12 +229,16 @@ impl CommandRecorder<'_> {
             .map_err(|result| vk_error("vkEndCommandBuffer", result))
     }
 
-    fn initialize_images(&self, dpb_images: &[vk::Image], output_image: Option<vk::Image>) {
+    fn initialize_images(
+        &self,
+        dpb_images: &[ImageSubresourceRecord],
+        output_image: Option<vk::Image>,
+    ) {
         let mut barriers = dpb_images
             .iter()
-            .map(|image| {
+            .map(|resource| {
                 image_barrier(
-                    *image,
+                    *resource,
                     vk::ImageLayout::UNDEFINED,
                     vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
                     vk::PipelineStageFlags2::TOP_OF_PIPE,
@@ -220,7 +251,11 @@ impl CommandRecorder<'_> {
             .collect::<Vec<_>>();
         if let Some(image) = output_image {
             barriers.push(image_barrier(
-                image,
+                ImageSubresourceRecord {
+                    image,
+                    base_array_layer: 0,
+                    layer_count: 1,
+                },
                 vk::ImageLayout::UNDEFINED,
                 vk::ImageLayout::VIDEO_DECODE_DST_KHR,
                 vk::PipelineStageFlags2::TOP_OF_PIPE,
@@ -234,7 +269,7 @@ impl CommandRecorder<'_> {
         }
         let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
         // SAFETY: each image is private to this session, starts in UNDEFINED,
-        // and the synchronization2 barriers cover its sole color subresource.
+        // and the synchronization2 barriers cover every declared DPB layer.
         unsafe {
             self.device
                 .cmd_pipeline_barrier2(self.command_buffer, &dependency)
@@ -264,13 +299,13 @@ impl CommandRecorder<'_> {
 
     fn copy_picture_to_readback(
         &self,
-        image: vk::Image,
+        resource: PictureResourceRecord,
         video_layout: vk::ImageLayout,
         buffer: vk::Buffer,
         layout: &PlaneCopyLayout,
     ) {
         let to_transfer = image_barrier(
-            image,
+            resource.image_subresource(),
             video_layout,
             vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
             vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
@@ -281,6 +316,7 @@ impl CommandRecorder<'_> {
         let to_transfer_barriers = [to_transfer];
         let to_transfer_dependency =
             vk::DependencyInfo::default().image_memory_barriers(&to_transfer_barriers);
+        let regions = layout.regions_for_layer(resource.image_array_layer);
         // SAFETY: video coding has ended and the barrier covers the same image
         // subresource that decode produced.
         unsafe {
@@ -288,14 +324,14 @@ impl CommandRecorder<'_> {
                 .cmd_pipeline_barrier2(self.command_buffer, &to_transfer_dependency);
             self.device.cmd_copy_image_to_buffer(
                 self.command_buffer,
-                image,
+                resource.image,
                 vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
                 buffer,
-                &layout.regions,
+                &regions,
             );
         }
         let from_transfer = image_barrier(
-            image,
+            resource.image_subresource(),
             vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
             video_layout,
             vk::PipelineStageFlags2::TRANSFER,
@@ -328,18 +364,18 @@ impl CommandRecorder<'_> {
 }
 
 fn picture_resource(
-    view: vk::ImageView,
+    resource: PictureResourceRecord,
     extent: vk::Extent2D,
 ) -> vk::VideoPictureResourceInfoKHR<'static> {
     vk::VideoPictureResourceInfoKHR::default()
         .coded_offset(vk::Offset2D::default())
         .coded_extent(extent)
-        .base_array_layer(0)
-        .image_view_binding(view)
+        .base_array_layer(resource.picture_base_array_layer)
+        .image_view_binding(resource.view)
 }
 
 fn image_barrier(
-    image: vk::Image,
+    resource: ImageSubresourceRecord,
     old_layout: vk::ImageLayout,
     new_layout: vk::ImageLayout,
     src_stage: vk::PipelineStageFlags2,
@@ -356,13 +392,13 @@ fn image_barrier(
         .new_layout(new_layout)
         .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
         .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-        .image(image)
+        .image(resource.image)
         .subresource_range(
             vk::ImageSubresourceRange::default()
                 .aspect_mask(vk::ImageAspectFlags::COLOR)
                 .base_mip_level(0)
                 .level_count(1)
-                .base_array_layer(0)
-                .layer_count(1),
+                .base_array_layer(resource.base_array_layer)
+                .layer_count(resource.layer_count),
         )
 }

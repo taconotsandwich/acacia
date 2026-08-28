@@ -12,6 +12,7 @@ use acacia_video::{Demuxer, MemorySource, VideoCodec};
 use ash::vk;
 use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
 
+use crate::probe::DpbLayout;
 use crate::VulkanBackend;
 
 const WEBM: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
@@ -26,18 +27,24 @@ fn device() -> &'static GpuDevice {
 /// Say out loud which adapter the renderer picked and whether it can decode
 /// AV1, so a run that took the no-hardware path is legible as unrun evidence
 /// rather than reading as a passing hardware test.
-fn report_host(test: &str, supported: bool) {
+fn report_host(test: &str, expected_layout: Option<DpbLayout>, selected_layout: Option<DpbLayout>) {
     let adapter = device().adapter_info();
     eprintln!(
-        "{test}: adapter '{}' class {:?}, AV1 decode capability {}",
+        "{test}: adapter '{}' class {:?}, AV1 decode capability {}; expected DPB layout {}, selected DPB layout {}",
         adapter.name,
         adapter.device_class,
-        if supported {
+        if expected_layout.is_some() {
             "present, exercising the hardware path"
         } else {
             "absent, exercising the decline path"
-        }
+        },
+        layout_answer(expected_layout),
+        layout_answer(selected_layout),
     );
+}
+
+fn layout_answer(layout: Option<DpbLayout>) -> String {
+    layout.map_or_else(|| "none".to_owned(), |layout| layout.to_string())
 }
 
 fn request(bytes: &'static [u8], decode_audio: bool) -> DecodeRequest {
@@ -58,6 +65,10 @@ fn request(bytes: &'static [u8], decode_audio: bool) -> DecodeRequest {
 }
 
 fn assert_device_reason_names_the_failed_check(reason: &str) {
+    assert!(
+        !reason.contains("SEPARATE_REFERENCE_IMAGES"),
+        "optional separate-reference-images capability was treated as a disqualifier: {reason}"
+    );
     let named_checks = [
         "Vulkan instance",
         "could not enumerate extensions",
@@ -71,7 +82,6 @@ fn assert_device_reason_names_the_failed_check(reason: &str) {
         "logical device",
         "video queue",
         "maxDpbSlots",
-        "VK_VIDEO_CAPABILITY_SEPARATE_REFERENCE_IMAGES_BIT_KHR",
         "format",
         "procedure address",
     ];
@@ -93,23 +103,21 @@ fn assert_device_reason_names_the_failed_check(reason: &str) {
     );
 }
 
-fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
-    let Some(interop) = device.vulkan_interop() else {
-        return false;
-    };
+fn physical_device_dpb_layout(device: &GpuDevice) -> Option<DpbLayout> {
+    let interop = device.vulkan_interop()?;
     let instance = interop.instance();
     let physical_device = interop.physical_device();
     // SAFETY: the physical-device handle belongs to the renderer's live instance.
     let properties = unsafe { instance.get_physical_device_properties(physical_device) };
     if properties.api_version < vk::API_VERSION_1_3 {
-        return false;
+        return None;
     }
     // SAFETY: the physical-device handle belongs to the renderer's live
     // instance, and ash owns the temporary result allocation.
     let Ok(extensions) =
         (unsafe { instance.enumerate_device_extension_properties(physical_device) })
     else {
-        return false;
+        return None;
     };
     let required = [
         ash::khr::video_queue::NAME,
@@ -123,7 +131,7 @@ fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
                 .is_ok_and(|name| name == *required)
         })
     }) {
-        return false;
+        return None;
     }
     let required_instance_procedures = [
         c"vkGetPhysicalDeviceQueueFamilyProperties2",
@@ -135,7 +143,7 @@ fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
         .iter()
         .any(|name| !instance_proc_is_present(&interop, name))
     {
-        return false;
+        return None;
     }
 
     let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default();
@@ -147,7 +155,7 @@ fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
     // device belongs to this instance, and the writable pNext chain is stable.
     unsafe { instance.get_physical_device_features2(physical_device, &mut features) };
     if synchronization2.synchronization2 == 0 {
-        return false;
+        return None;
     }
 
     let mut count = 0_u32;
@@ -194,7 +202,7 @@ fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
                     .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
         });
     if !queue_support {
-        return false;
+        return None;
     }
 
     let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
@@ -226,14 +234,12 @@ fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
         )
     };
     if result != vk::Result::SUCCESS
-        || !capabilities
-            .flags
-            .contains(vk::VideoCapabilityFlagsKHR::SEPARATE_REFERENCE_IMAGES)
         || capabilities.max_dpb_slots < 9
         || capabilities.max_active_reference_pictures < 7
     {
-        return false;
+        return None;
     }
+    let dpb_layout = DpbLayout::from_capabilities(capabilities.flags);
 
     let distinct = decode
         .flags
@@ -255,7 +261,7 @@ fn physical_device_supports_vulkan_backend(device: &GpuDevice) -> bool {
                 | vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR
                 | vk::ImageUsageFlags::TRANSFER_SRC,
         );
-    distinct || coincide
+    (distinct || coincide).then_some(dpb_layout)
 }
 
 fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFlags) -> bool {
@@ -364,37 +370,43 @@ fn instance_proc_is_present(interop: &VulkanInterop, name: &CStr) -> bool {
 #[test]
 fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability() {
     let backend = VulkanBackend::new(device());
-    let physically_supported = physical_device_supports_vulkan_backend(device());
-    report_host("probe", physically_supported);
-    match (physically_supported, backend.probe(&request(WEBM, true))) {
-        (true, Ok(())) => assert_eq!(backend.id(), BackendId::Vulkan),
-        (true, Err(reason)) => {
+    let expected_layout = physical_device_dpb_layout(device());
+    let selected_layout = backend.selected_dpb_layout();
+    report_host("probe", expected_layout, selected_layout);
+    match (expected_layout, backend.probe(&request(WEBM, true))) {
+        (Some(expected_layout), Ok(())) => {
+            assert_eq!(backend.id(), BackendId::Vulkan);
+            assert_eq!(selected_layout, Some(expected_layout));
+        }
+        (Some(_), Err(reason)) => {
             panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}")
         }
-        (false, Err(Unsupported::NoDeviceSupport(reason))) => {
+        (None, Err(Unsupported::NoDeviceSupport(reason))) => {
             eprintln!("probe: declined because {reason}");
             assert_device_reason_names_the_failed_check(&reason);
         }
-        (false, Err(other)) => panic!("the AV1 fixture reached a non-device decline: {other}"),
-        (false, Ok(())) => panic!("probe accepted without physical AV1 Main capability"),
+        (None, Err(other)) => panic!("the AV1 fixture reached a non-device decline: {other}"),
+        (None, Ok(())) => panic!("probe accepted without physical AV1 Main capability"),
     }
 }
 
 #[test]
 fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_it() {
     let backend = Arc::new(VulkanBackend::new(device()));
-    let physically_supported = physical_device_supports_vulkan_backend(device());
-    report_host("decode", physically_supported);
-    for (bytes, decode_audio) in [(WEBM, true), (MP4, false)] {
+    let expected_layout = physical_device_dpb_layout(device());
+    let selected_layout = backend.selected_dpb_layout();
+    report_host("decode", expected_layout, selected_layout);
+    for (fixture, bytes, decode_audio) in [("WEBM", WEBM, true), ("MP4", MP4, false)] {
         let request = request(bytes, decode_audio);
-        match (physically_supported, backend.probe(&request)) {
-            (true, Ok(())) => {
-                assert_fixture_matches_software(Arc::clone(&backend), bytes, request);
+        match (expected_layout, backend.probe(&request)) {
+            (Some(expected_layout), Ok(())) => {
+                assert_eq!(selected_layout, Some(expected_layout));
+                assert_fixture_matches_software(Arc::clone(&backend), fixture, bytes, request);
             }
-            (true, Err(reason)) => {
+            (Some(_), Err(reason)) => {
                 panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}")
             }
-            (false, Err(Unsupported::NoDeviceSupport(reason))) => {
+            (None, Err(Unsupported::NoDeviceSupport(reason))) => {
                 eprintln!("decode: declined because {reason}");
                 assert_device_reason_names_the_failed_check(&reason);
                 assert_absent_device_declines_without_opening_source(
@@ -404,10 +416,10 @@ fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_
                     &reason,
                 );
             }
-            (false, Err(other)) => {
+            (None, Err(other)) => {
                 panic!("the AV1 fixture reached a non-device decline: {other}")
             }
-            (false, Ok(())) => panic!("probe accepted without physical AV1 Main capability"),
+            (None, Ok(())) => panic!("probe accepted without physical AV1 Main capability"),
         }
     }
 }
@@ -452,9 +464,13 @@ fn assert_absent_device_declines_without_opening_source(
 
 fn assert_fixture_matches_software(
     backend: Arc<VulkanBackend>,
+    fixture: &str,
     bytes: &'static [u8],
     request: DecodeRequest,
 ) {
+    let dpb_layout = backend
+        .selected_dpb_layout()
+        .expect("supported Vulkan hardware selected a DPB layout");
     let mut options = DecodeOptions::default();
     options.decode_audio = request.decode_audio;
     let registry = forced_registry(backend);
@@ -490,14 +506,6 @@ fn assert_fixture_matches_software(
     for (hardware, software) in hardware_frames.iter().zip(&software_frames) {
         assert_frames_equal(hardware, software);
     }
-    // The comparison above is exact, so a passing run is a measurement: this
-    // hardware produced no differing sample against the rav1d reference. A
-    // backend that legitimately differs -- film grain synthesis or loop filter
-    // rounding -- would fail here and have to record its tolerance instead.
-    eprintln!(
-        "decode: {} frames matched the rav1d reference exactly, per-plane tolerance 0",
-        hardware_frames.len()
-    );
     assert!(hardware
         .next_frame()
         .expect("repeated EOF succeeds")
@@ -515,8 +523,24 @@ fn assert_fixture_matches_software(
         .next_frame()
         .expect("decode after seek succeeds")
         .expect("the fixture has a frame covering the seek time");
+    software
+        .seek(seek_time)
+        .expect("rav1d reference seeks to the same time");
+    let reference = software
+        .next_frame()
+        .expect("rav1d decode after seek succeeds")
+        .expect("the rav1d fixture has a frame covering the seek time");
+    assert_frames_equal(&covering, &reference);
     assert!(covering.pts <= seek_time);
     assert!(covering.pts + covering.duration > seek_time);
+    // Both comparisons are exact, so a passing run is a measurement: this
+    // hardware produced no differing sample against the rav1d reference. A
+    // backend that legitimately differs -- film grain synthesis or loop filter
+    // rounding -- would fail here and have to record its tolerance instead.
+    eprintln!(
+        "decode {fixture}: DPB layout {dpb_layout}; {} frames and the post-seek frame matched the rav1d reference exactly, per-plane tolerance 0",
+        hardware_frames.len()
+    );
 }
 
 fn forced_registry(backend: Arc<VulkanBackend>) -> BackendRegistry {

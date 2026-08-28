@@ -18,7 +18,7 @@ pub(crate) struct DecodedPlanes {
 }
 
 pub(super) struct PlaneCopyLayout {
-    pub(super) regions: Vec<vk::BufferImageCopy>,
+    regions: Vec<vk::BufferImageCopy>,
     pub(super) byte_len: usize,
     y_offset: usize,
     y_stride: usize,
@@ -131,6 +131,17 @@ impl PlaneCopyLayout {
             v_offset,
             format,
         })
+    }
+
+    pub(super) fn regions_for_layer(&self, base_array_layer: u32) -> Vec<vk::BufferImageCopy> {
+        self.regions
+            .iter()
+            .copied()
+            .map(|mut region| {
+                region.image_subresource.base_array_layer = base_array_layer;
+                region
+            })
+            .collect()
     }
 
     pub(super) fn unpack(&self, bytes: &[u8]) -> Result<DecodedPlanes, SessionError> {

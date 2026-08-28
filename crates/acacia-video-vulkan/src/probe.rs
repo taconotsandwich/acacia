@@ -1,4 +1,5 @@
 mod formats;
+mod layout;
 
 use std::ffi::{CStr, CString};
 
@@ -8,6 +9,7 @@ use ash::vk;
 use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
 
 pub(crate) use self::formats::{format_report, preferred_420_format};
+pub(crate) use self::layout::DpbLayout;
 
 const REQUIRED_DEVICE_EXTENSIONS: [&CStr; 3] = [
     ash::khr::video_queue::NAME,
@@ -66,6 +68,7 @@ pub(crate) struct ProbeSupport {
     pub(super) queue_family_index: u32,
     pub(super) capabilities: VideoCapabilities,
     pub(super) output_mode: OutputMode,
+    pub(super) dpb_layout: DpbLayout,
     pub(super) picture_format: ImageFormat,
     pub(super) reference_format: ImageFormat,
 }
@@ -144,7 +147,8 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
             ))
         })?;
     require_instance_proc(interop, c"vkGetPhysicalDeviceVideoCapabilitiesKHR")?;
-    let (capabilities, decode_flags) = query_capabilities(interop, physical_device, &device_name)?;
+    let (capabilities, decode_flags, dpb_layout) =
+        query_capabilities(interop, physical_device, &device_name)?;
     require_synchronization2(interop, physical_device, &device_name)?;
 
     let logical_missing = REQUIRED_DEVICE_EXTENSIONS
@@ -197,6 +201,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
         queue_family_index: recorded_family,
         capabilities,
         output_mode,
+        dpb_layout,
         picture_format,
         reference_format,
     })
@@ -389,7 +394,14 @@ fn query_capabilities(
     interop: &VulkanInterop,
     physical_device: vk::PhysicalDevice,
     device_name: &str,
-) -> Result<(VideoCapabilities, vk::VideoDecodeCapabilityFlagsKHR), Unsupported> {
+) -> Result<
+    (
+        VideoCapabilities,
+        vk::VideoDecodeCapabilityFlagsKHR,
+        DpbLayout,
+    ),
+    Unsupported,
+> {
     let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
         .std_profile(StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN)
         .film_grain_support(false);
@@ -423,15 +435,7 @@ fn query_capabilities(
             "physical device {device_name:?} rejected AV1 Main 8-bit 4:2:0 in vkGetPhysicalDeviceVideoCapabilitiesKHR: {result:?}"
         )));
     }
-    if !capabilities
-        .flags
-        .contains(vk::VideoCapabilityFlagsKHR::SEPARATE_REFERENCE_IMAGES)
-    {
-        return Err(unsupported(format!(
-            "physical device {device_name:?} accepted AV1 Main 8-bit 4:2:0 but did not report VK_VIDEO_CAPABILITY_SEPARATE_REFERENCE_IMAGES_BIT_KHR; reported capability flags: {:?}",
-            capabilities.flags
-        )));
-    }
+    let dpb_layout = DpbLayout::from_capabilities(capabilities.flags);
     let copied = VideoCapabilities {
         min_bitstream_size_alignment: capabilities.min_bitstream_buffer_size_alignment.max(1),
         min_coded_extent: capabilities.min_coded_extent,
@@ -440,7 +444,7 @@ fn query_capabilities(
         max_active_reference_pictures: capabilities.max_active_reference_pictures,
         std_header_version: capabilities.std_header_version,
     };
-    Ok((copied, decode_capabilities.flags))
+    Ok((copied, decode_capabilities.flags, dpb_layout))
 }
 
 fn require_instance_proc(interop: &VulkanInterop, name: &CStr) -> Result<(), Unsupported> {

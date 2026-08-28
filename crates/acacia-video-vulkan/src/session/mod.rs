@@ -17,7 +17,7 @@ use ash::vk::native::{
     StdVideoAV1SequenceHeader, StdVideoDecodeAV1PictureInfo, StdVideoDecodeAV1ReferenceInfo,
 };
 
-use self::commands::{CommandRecorder, DecodeRecord, ReferenceRecord};
+use self::commands::{CommandRecorder, DecodeRecord, PictureResourceRecord, ReferenceRecord};
 pub(crate) use self::error::SessionError;
 pub(crate) use self::readback::DecodedPlanes;
 use self::readback::PlaneCopyLayout;
@@ -70,6 +70,7 @@ pub(crate) struct Session {
     video_session: vk::VideoSessionKHR,
     session_memory: Vec<vk::DeviceMemory>,
     parameters: vk::VideoSessionParametersKHR,
+    // Nine resources for separate images, or one nine-layer resource.
     dpb: Vec<ImageResource>,
     output: Option<ImageResource>,
     bitstream: Option<BufferResource>,
@@ -179,32 +180,36 @@ impl Session {
         let setup_slot = self.free_dpb_slot()?;
         let setup = ReferenceRecord {
             slot_index: setup_slot,
-            image: self.dpb[setup_slot].image,
-            view: self.dpb[setup_slot].view,
+            resource: self.dpb_picture_resource(setup_slot)?,
             info: submission.reference_info,
             extent: submission.coded_extent,
         };
-        let (output_view, output_image, output_layout) = match self.support.output_mode {
+        let (output, output_layout) = match self.support.output_mode {
             OutputMode::Distinct => {
                 let output = self.output.as_ref().ok_or_else(|| {
                     SessionError::Unsupported("distinct output image is missing".to_owned())
                 })?;
+                let view = output.view(0).ok_or_else(|| {
+                    SessionError::Unsupported(
+                        "distinct output image has no layer-zero view".to_owned(),
+                    )
+                })?;
                 (
-                    output.view,
-                    output.image,
+                    PictureResourceRecord {
+                        image: output.image,
+                        view,
+                        picture_base_array_layer: 0,
+                        image_array_layer: 0,
+                    },
                     vk::ImageLayout::VIDEO_DECODE_DST_KHR,
                 )
             }
-            OutputMode::Coincide => (
-                self.dpb[setup_slot].view,
-                self.dpb[setup_slot].image,
-                vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
-            ),
+            OutputMode::Coincide => (setup.resource, vk::ImageLayout::VIDEO_DECODE_DPB_KHR),
         };
         let initialize_dpb = if self.layouts_initialized {
             Vec::new()
         } else {
-            self.dpb.iter().map(|resource| resource.image).collect()
+            self.dpb_initialization_resources()?
         };
         let initialize_output = if self.layouts_initialized {
             None
@@ -233,8 +238,7 @@ impl Session {
             reference_name_slots,
             references: &references,
             setup,
-            output_view,
-            output_image,
+            output,
             output_layout,
             coded_extent: submission.coded_extent,
             readback_buffer,
@@ -294,8 +298,11 @@ impl Session {
             .ok_or_else(|| SessionError::Unsupported("readback buffer is missing".to_owned()))?
             .buffer;
         self.prepare_command_buffer()?;
-        self.recorder()
-            .record_existing(self.dpb[slot].image, readback_buffer, &layout)?;
+        self.recorder().record_existing(
+            self.dpb_picture_resource(slot)?,
+            readback_buffer,
+            &layout,
+        )?;
         self.submit_and_wait(interrupt)?;
         let planes = self.read_planes(&layout)?;
         // AV1 section 5.9.2 refreshes every logical reference when the shown

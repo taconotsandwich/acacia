@@ -8,7 +8,7 @@ use super::error;
 use super::profile::{av1_profile, video_profile};
 use super::resources::{allocate_memory, ImageResource};
 use super::{Session, SessionError, DPB_SLOT_COUNT};
-use crate::probe::{ImageFormat, OutputMode};
+use crate::probe::{DpbLayout, ImageFormat, OutputMode};
 
 impl Session {
     /// Creates the VkVideoSessionKHR parent object.
@@ -156,7 +156,7 @@ impl Session {
         Ok(())
     }
 
-    /// Allocates nine readable DPB images and any distinct display image.
+    /// Allocates the selected nine-slot DPB layout and any distinct output.
     pub(super) fn create_images(&mut self) -> Result<(), SessionError> {
         let dpb_usage = match self.support.output_mode {
             OutputMode::Distinct => {
@@ -168,13 +168,27 @@ impl Session {
                     | vk::ImageUsageFlags::TRANSFER_SRC
             }
         };
-        for _ in 0..DPB_SLOT_COUNT {
-            self.dpb.push(create_video_image(
-                &self.interop,
-                self.support.reference_format,
-                self.image_extent,
-                dpb_usage,
-            )?);
+        match self.support.dpb_layout {
+            DpbLayout::SeparateImages => {
+                for _ in 0..DPB_SLOT_COUNT {
+                    self.dpb.push(create_video_image(
+                        &self.interop,
+                        self.support.reference_format,
+                        self.image_extent,
+                        dpb_usage,
+                        1,
+                    )?);
+                }
+            }
+            DpbLayout::LayeredImage => {
+                self.dpb.push(create_video_image(
+                    &self.interop,
+                    self.support.reference_format,
+                    self.image_extent,
+                    dpb_usage,
+                    DPB_SLOT_COUNT as u32,
+                )?);
+            }
         }
         if self.support.output_mode == OutputMode::Distinct {
             self.output = Some(create_video_image(
@@ -182,6 +196,7 @@ impl Session {
                 self.support.picture_format,
                 self.image_extent,
                 vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
+                1,
             )?);
         }
         Ok(())
@@ -226,6 +241,7 @@ fn create_video_image(
     format: ImageFormat,
     extent: vk::Extent2D,
     usage: vk::ImageUsageFlags,
+    array_layers: u32,
 ) -> Result<ImageResource, SessionError> {
     if !format.usage.contains(usage) {
         return Err(SessionError::Unsupported(format!(
@@ -247,7 +263,7 @@ fn create_video_image(
             depth: 1,
         })
         .mip_levels(1)
-        .array_layers(1)
+        .array_layers(array_layers)
         .samples(vk::SampleCountFlags::TYPE_1)
         .tiling(format.tiling)
         .usage(usage)
@@ -260,19 +276,23 @@ fn create_video_image(
         interop.physical_device(),
         &create_info,
         |image| {
-            vk::ImageViewCreateInfo::default()
-                .image(image)
-                .view_type(vk::ImageViewType::TYPE_2D)
-                .format(format.format)
-                .components(format.component_mapping)
-                .subresource_range(
-                    vk::ImageSubresourceRange::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .base_mip_level(0)
-                        .level_count(1)
-                        .base_array_layer(0)
-                        .layer_count(1),
-                )
+            (0..array_layers)
+                .map(|base_array_layer| {
+                    vk::ImageViewCreateInfo::default()
+                        .image(image)
+                        .view_type(vk::ImageViewType::TYPE_2D)
+                        .format(format.format)
+                        .components(format.component_mapping)
+                        .subresource_range(
+                            vk::ImageSubresourceRange::default()
+                                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                                .base_mip_level(0)
+                                .level_count(1)
+                                .base_array_layer(base_array_layer)
+                                .layer_count(1),
+                        )
+                })
+                .collect()
         },
     )
 }

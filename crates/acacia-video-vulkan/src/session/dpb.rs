@@ -6,14 +6,77 @@ use ash::vk::native::{
     StdVideoAV1FrameType_STD_VIDEO_AV1_FRAME_TYPE_KEY,
 };
 
-use super::commands::ReferenceRecord;
+use super::commands::{ImageSubresourceRecord, PictureResourceRecord, ReferenceRecord};
 use super::{
     validate_picture_extent, DecodeSubmission, Session, SessionError, DPB_SLOT_COUNT,
     REFERENCE_NAME_COUNT,
 };
 use crate::av1::ReferenceSlotError;
+use crate::probe::DpbLayout;
 
 impl Session {
+    /// Resolves a logical DPB slot to its owning image and per-slot view.
+    pub(super) fn dpb_picture_resource(
+        &self,
+        slot: usize,
+    ) -> Result<PictureResourceRecord, SessionError> {
+        if slot >= DPB_SLOT_COUNT {
+            return Err(SessionError::InvalidSubmission(format!(
+                "DPB slot {slot} is outside 0..{DPB_SLOT_COUNT}"
+            )));
+        }
+        let (image_index, view_index, image_array_layer) = match self.support.dpb_layout {
+            DpbLayout::SeparateImages => (slot, 0, 0),
+            DpbLayout::LayeredImage => (0, slot, slot as u32),
+        };
+        let resource = self.dpb.get(image_index).ok_or_else(|| {
+            SessionError::Unsupported(format!(
+                "DPB layout {} has no owning image for slot {slot}",
+                self.support.dpb_layout
+            ))
+        })?;
+        let view = resource.view(view_index).ok_or_else(|| {
+            SessionError::Unsupported(format!(
+                "DPB layout {} has no image view for slot {slot}",
+                self.support.dpb_layout
+            ))
+        })?;
+        Ok(PictureResourceRecord {
+            image: resource.image,
+            view,
+            // A picture layer is relative to the view. Layered DPB views each
+            // expose exactly one physical layer, so that relative index is 0.
+            picture_base_array_layer: 0,
+            image_array_layer,
+        })
+    }
+
+    /// Returns the image ranges transitioned before the first decode.
+    pub(super) fn dpb_initialization_resources(
+        &self,
+    ) -> Result<Vec<ImageSubresourceRecord>, SessionError> {
+        match self.support.dpb_layout {
+            DpbLayout::SeparateImages => (0..DPB_SLOT_COUNT)
+                .map(|slot| {
+                    let resource = self.dpb_picture_resource(slot)?;
+                    Ok(ImageSubresourceRecord {
+                        image: resource.image,
+                        base_array_layer: 0,
+                        layer_count: 1,
+                    })
+                })
+                .collect(),
+            DpbLayout::LayeredImage => {
+                let resource = self.dpb_picture_resource(0)?;
+                Ok(vec![ImageSubresourceRecord {
+                    image: resource.image,
+                    base_array_layer: 0,
+                    layer_count: DPB_SLOT_COUNT as u32,
+                }])
+            }
+        }
+    }
+
     /// Validates packet ranges before any Vulkan object is mutated.
     pub(super) fn validate_submission(
         &self,
@@ -104,8 +167,7 @@ impl Session {
                 })?;
                 Ok(ReferenceRecord {
                     slot_index: slot,
-                    image: self.dpb[slot].image,
-                    view: self.dpb[slot].view,
+                    resource: self.dpb_picture_resource(slot)?,
                     info: state.info,
                     extent: state.extent,
                 })

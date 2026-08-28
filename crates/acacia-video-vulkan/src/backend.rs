@@ -10,6 +10,8 @@ use acacia_video::decode::{VideoDecoder, VideoError};
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 
 use crate::decoder::VulkanDecoder;
+#[cfg(test)]
+use crate::probe::DpbLayout;
 use crate::probe::{probe_vulkan, ProbeSupport};
 
 /// AV1 hardware decoding on the Vulkan device already used by the renderer.
@@ -36,6 +38,11 @@ impl VulkanBackend {
 
     fn device_support(&self) -> Result<&ProbeSupport, Unsupported> {
         self.support.as_ref().map_err(Clone::clone)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn selected_dpb_layout(&self) -> Option<DpbLayout> {
+        self.support.as_ref().ok().map(|support| support.dpb_layout)
     }
 }
 
