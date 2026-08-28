@@ -95,6 +95,20 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
                 ..acacia_gpu::GraphicsConfig::default()
             });
         }
+        // Without this every play-mode test opens its own backend device, and
+        // this suite runs with libtest at its default width, so on a many-core
+        // host dozens of device create and destroy pairs overlap and fault the
+        // Vulkan loader while it walks its device list. The shared master opens
+        // once per process and already carries the exit teardown that drops it
+        // ahead of the driver's own atexit handlers. A manifest demanding the
+        // software rasterizer keeps the selection installed above instead,
+        // because the master is opened from `ACACIA_GPU_TEST_ADAPTER`.
+        #[cfg(test)]
+        if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
+            if let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() {
+                GpuPlugin::insert_device(_app, gpu);
+            }
+        }
         GpuPlugin::try_build(_app).map_err(|err| {
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
         })?;
