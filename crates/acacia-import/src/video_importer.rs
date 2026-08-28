@@ -5,25 +5,30 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_video::{DecodeRequest, Unsupported};
-use acacia_video_ffmpeg::SourceInspection;
+use acacia_video_ffmpeg::{SourceInspection, TranscodeOptions};
 
 use crate::video_import_settings::{
-    decode_video_settings, video_import_settings_schema, VideoValidation,
+    decode_video_settings, video_import_settings_schema, VideoImportMode, VideoValidation,
 };
 
-/// Validates video through the editor's FFmpeg decoder and preserves its
-/// compressed container bytes.
+const _: () = assert!(
+    acacia_video_ffmpeg::PROFILE_VERSION == 1,
+    "raise the importer's algorithm version when the transcode profile changes",
+);
+
+/// Validates author video and publishes bytes in the profile a project asks
+/// for, transcoding into the engine's own profile by default.
 pub struct VideoImporter;
 
 impl Importer for VideoImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "video",
-            // v3: the importer refuses a source before decoding it, on its
-            // stated limits and on whether any player could decode its
-            // profile. A cached output from v2 was published under neither
-            // question, so it is re-evaluated rather than trusted.
-            "v3",
+            // v4-profile-1: auto now transcodes author media that the engine
+            // cannot play or that exceeds an output ceiling. A cached v3
+            // output answered neither that mode question nor this transcode
+            // profile, so it is re-evaluated rather than trusted.
+            "v4-profile-1",
             "acacia-video",
             acacia_video::IMPORTABLE_VIDEO_EXTENSIONS,
             ImportStage::Source,
@@ -53,10 +58,9 @@ impl Importer for VideoImporter {
         let settings = decode_video_settings(ctx.settings())?;
 
         // Three questions in the order that costs least. What does the header
-        // claim? Is the claim within the limits? Would any player decode it?
-        // Only then is the whole source decoded, which is the expensive answer,
-        // the only one that has to hold a picture in memory, and the only one a
-        // project can turn off.
+        // claim? Is the claim within the source limits? Does the requested
+        // mode preserve that claim or send it through the transcoder? Only the
+        // preserve path has another question before an output can be written.
         let inspection = acacia_video_ffmpeg::inspect_path(source_path).map_err(|error| {
             AssetRegistryError::Import(format!("video could not be read: {error}"))
         })?;
@@ -64,14 +68,19 @@ impl Importer for VideoImporter {
             .limits()
             .check(&inspection)
             .map_err(|error| AssetRegistryError::Import(format!("video refused: {error}")))?;
-        if settings.reject_unsupported_profile {
-            refuse_unplayable_profile(&inspection)?;
-        }
+        let transcode_options = settings.transcode_options();
+        let transcode = should_transcode(settings.mode, &inspection, &transcode_options);
 
-        if settings.validation == VideoValidation::Full {
-            acacia_video_ffmpeg::validate_path(source_path).map_err(|error| {
-                AssetRegistryError::Import(format!("video decode failed: {error}"))
-            })?;
+        if !transcode {
+            if settings.reject_unsupported_profile {
+                refuse_unplayable_profile(&inspection)?;
+            }
+
+            if settings.validation == VideoValidation::Full {
+                acacia_video_ffmpeg::validate_path(source_path).map_err(|error| {
+                    AssetRegistryError::Import(format!("video decode failed: {error}"))
+                })?;
+            }
         }
 
         let output_path_str = ctx.output_path(ctx.asset_id());
@@ -79,7 +88,17 @@ impl Importer for VideoImporter {
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::copy(source_path, &output_path)?;
+        if transcode {
+            // A transcode decodes every packet of both selected tracks. A
+            // separate full validation would perform the same whole-source
+            // work immediately before the transcoder does it again.
+            acacia_video_ffmpeg::transcode_path(source_path, &output_path, &transcode_options)
+                .map_err(|error| {
+                    AssetRegistryError::Import(format!("video transcode failed: {error}"))
+                })?;
+        } else {
+            fs::copy(source_path, &output_path)?;
+        }
 
         Ok(ImportResult::single(
             ctx.asset_id(),
@@ -90,6 +109,29 @@ impl Importer for VideoImporter {
                 .map(acacia_asset::ImportAssetDependency::asset_id)
                 .collect(),
         ))
+    }
+}
+
+/// Whether this source needs the canonical-profile writer rather than a copy.
+fn should_transcode(
+    mode: VideoImportMode,
+    inspection: &SourceInspection,
+    options: &TranscodeOptions,
+) -> bool {
+    match mode {
+        VideoImportMode::Preserve => false,
+        VideoImportMode::Transcode => true,
+        VideoImportMode::Auto => {
+            let audio_is_playable = inspection
+                .audio
+                .as_ref()
+                .map(|audio| audio.codec.is_playable())
+                .unwrap_or(true);
+            !inspection.codec.is_playable()
+                || !audio_is_playable
+                || inspection.width > options.max_width
+                || inspection.height > options.max_height
+        }
     }
 }
 

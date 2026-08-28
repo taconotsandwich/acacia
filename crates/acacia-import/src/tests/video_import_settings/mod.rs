@@ -8,15 +8,23 @@ use crate::video_limits::{VideoLimit, VideoLimits};
 /// The schema's defaults with one key replaced, which is how a project authors
 /// a single setting.
 fn settings_with(key: &str, value: ImporterSettingValue) -> ImporterSettings {
+    settings_with_many(&[(key, value)])
+}
+
+fn settings_with_many(values_to_replace: &[(&str, ImporterSettingValue)]) -> ImporterSettings {
     let mut values: Vec<(String, ImporterSettingValue)> = video_import_settings_schema()
         .defaults()
         .values()
         .iter()
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
-    match values.iter_mut().find(|(name, _)| name == key) {
-        Some(entry) => entry.1 = value,
-        None => values.push((key.to_string(), value)),
+    for replacement in values_to_replace {
+        let key = replacement.0;
+        let value = &replacement.1;
+        match values.iter_mut().find(|(name, _)| name == key) {
+            Some(entry) => entry.1 = value.clone(),
+            None => values.push((key.to_string(), value.clone())),
+        }
     }
     ImporterSettings::new(values).expect("settings build")
 }
@@ -29,6 +37,45 @@ fn the_schema_defaults_are_the_typed_defaults() {
     let decoded = decode_video_settings(&video_import_settings_schema().defaults())
         .expect("the schema's own defaults validate");
     assert_eq!(decoded, VideoImportSettings::default());
+}
+
+#[test]
+fn reencoding_settings_round_trip_through_the_schema() {
+    let settings = settings_with_many(&[
+        (
+            "mode",
+            ImporterSettingValue::String("transcode".to_string()),
+        ),
+        ("keep_audio", ImporterSettingValue::Boolean(false)),
+        ("max_output_width", ImporterSettingValue::Integer(1280)),
+        ("max_output_height", ImporterSettingValue::Integer(720)),
+    ]);
+    let decoded = decode_video_settings(&settings).expect("authored settings validate and decode");
+
+    assert_eq!(
+        decoded,
+        VideoImportSettings {
+            mode: VideoImportMode::Transcode,
+            keep_audio: false,
+            max_output_width: 1280,
+            max_output_height: 720,
+            ..VideoImportSettings::default()
+        }
+    );
+}
+
+#[test]
+fn output_ceilings_refuse_a_dimension_the_profile_cannot_write() {
+    for key in ["max_output_width", "max_output_height"] {
+        let settings = settings_with(key, ImporterSettingValue::Integer(1));
+        let error = decode_video_settings(&settings)
+            .expect_err("4:2:0 output dimensions cannot be one pixel")
+            .to_string();
+        assert!(
+            error.contains(key),
+            "the message names the ceiling: {error}"
+        );
+    }
 }
 
 /// And those defaults are the built-in ceilings, so giving the importer
@@ -109,7 +156,7 @@ fn a_value_outside_the_schema_is_refused_by_name() {
 
 #[test]
 fn an_unknown_setting_is_refused_rather_than_ignored() {
-    let settings = settings_with("transcode", ImporterSettingValue::Boolean(true));
+    let settings = settings_with("poster_frame_time", ImporterSettingValue::Float(1.0));
     assert!(
         decode_video_settings(&settings).is_err(),
         "a setting the importer does not have is a project asking for something it will not get"

@@ -1,8 +1,8 @@
 use super::*;
 use acacia_core::AssetId;
-use acacia_video::{VideoCodec, VideoContainer};
+use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 
-use crate::video_import_settings::VideoImportSettings;
+use crate::video_import_settings::{VideoImportMode, VideoImportSettings};
 
 const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
@@ -21,10 +21,21 @@ fn unauthored() -> acacia_asset::ImporterSettings {
 }
 
 /// The defaults with the typed shape edited, back through the schema. Written
-/// this way round so a test states the setting it is about rather than the
-/// four it is not.
+/// this way round so a test states the setting it is about rather than all the
+/// others it is not.
 fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
     acacia_asset::ImporterSettings::new([
+        (
+            "mode",
+            acacia_asset::ImporterSettingValue::String(
+                match settings.mode {
+                    VideoImportMode::Auto => "auto",
+                    VideoImportMode::Preserve => "preserve",
+                    VideoImportMode::Transcode => "transcode",
+                }
+                .to_string(),
+            ),
+        ),
         (
             "validation",
             acacia_asset::ImporterSettingValue::String(
@@ -40,6 +51,10 @@ fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
             acacia_asset::ImporterSettingValue::Boolean(settings.reject_unsupported_profile),
         ),
         (
+            "keep_audio",
+            acacia_asset::ImporterSettingValue::Boolean(settings.keep_audio),
+        ),
+        (
             "max_width",
             acacia_asset::ImporterSettingValue::Integer(settings.max_width),
         ),
@@ -51,6 +66,14 @@ fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
             "max_duration_seconds",
             acacia_asset::ImporterSettingValue::Float(settings.max_duration_seconds),
         ),
+        (
+            "max_output_width",
+            acacia_asset::ImporterSettingValue::Integer(settings.max_output_width),
+        ),
+        (
+            "max_output_height",
+            acacia_asset::ImporterSettingValue::Integer(settings.max_output_height),
+        ),
     ])
     .expect("authored settings build")
 }
@@ -61,9 +84,14 @@ fn make_temp_dir(tag: &str) -> std::path::PathBuf {
     dir
 }
 
+fn inspect_output(result: &ImportResult) -> SourceInspection {
+    acacia_video_ffmpeg::inspect_path(Path::new(&result.outputs[0].output_path))
+        .expect("published video reads")
+}
+
 #[test]
 fn metadata_claims_compressed_video_containers() {
-    assert_eq!(VideoImporter.metadata().algorithm_version, "v3");
+    assert_eq!(VideoImporter.metadata().algorithm_version, "v4-profile-1");
     assert_eq!(
         VideoImporter.metadata().extensions,
         acacia_video::IMPORTABLE_VIDEO_EXTENSIONS
@@ -71,7 +99,7 @@ fn metadata_claims_compressed_video_containers() {
 }
 
 #[test]
-fn import_preserves_compressed_container() {
+fn default_mode_preserves_a_canonical_container_byte_for_byte() {
     let source_dir = make_temp_dir("source");
     let cache_dir = make_temp_dir("cache");
     let source_file = source_dir.join("clip.webm");
@@ -91,6 +119,171 @@ fn import_preserves_compressed_container() {
     let clip = acacia_video::VideoClip::from_bytes(&cached).expect("cached video loads");
     assert_eq!(clip.codec, VideoCodec::Av1);
     assert_eq!(clip.container, VideoContainer::WebM);
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// Auto is the default because an author's importable media is not
+/// necessarily playable media. The published file itself, rather than the
+/// transcoder's report, proves that AAC was replaced with the engine's audio
+/// profile alongside its AV1 pictures.
+#[test]
+fn default_mode_transcodes_unplayable_media_into_the_engine_profile() {
+    let source_dir = make_temp_dir("default-transcode-source");
+    let cache_dir = make_temp_dir("default-transcode-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        unauthored(),
+    );
+    let result = VideoImporter
+        .execute(&ctx)
+        .expect("auto transcodes the source instead of refusing it");
+    let inspection = inspect_output(&result);
+
+    assert_eq!(inspection.codec, VideoCodec::Av1);
+    assert_eq!(inspection.container, VideoContainer::WebM);
+    assert!(inspection.codec.is_playable());
+    let audio = inspection.audio.expect("the soundtrack is retained");
+    assert_eq!(audio.codec, VideoAudioCodec::Opus);
+    assert!(audio.codec.is_playable());
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn transcode_mode_reencodes_a_canonical_source_anyway() {
+    let source_dir = make_temp_dir("forced-transcode-source");
+    let cache_dir = make_temp_dir("forced-transcode-cache");
+    let source_file = source_dir.join("clip.webm");
+    fs::write(&source_file, WEBM).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Transcode,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx)
+        .expect("forced transcode succeeds");
+    let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
+    assert_ne!(cached, WEBM, "forced transcode did not copy source bytes");
+
+    let inspection = inspect_output(&result);
+    assert_eq!(inspection.codec, VideoCodec::Av1);
+    assert_eq!(inspection.container, VideoContainer::WebM);
+    assert_eq!(
+        inspection.audio.expect("the soundtrack remains").codec,
+        VideoAudioCodec::Opus
+    );
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn transcode_mode_does_not_apply_the_source_profile_refusal() {
+    let source_dir = make_temp_dir("forced-aac-source");
+    let cache_dir = make_temp_dir("forced-aac-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Transcode,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx)
+        .expect("the transcoder fixes a profile the engine cannot play");
+    assert_eq!(
+        inspect_output(&result)
+            .audio
+            .expect("the soundtrack remains")
+            .codec,
+        VideoAudioCodec::Opus
+    );
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn a_transcode_may_strip_the_soundtrack() {
+    let source_dir = make_temp_dir("silent-source");
+    let cache_dir = make_temp_dir("silent-cache");
+    let source_file = source_dir.join("clip.webm");
+    fs::write(&source_file, WEBM).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Transcode,
+        keep_audio: false,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx)
+        .expect("silent transcode succeeds");
+    let inspection = inspect_output(&result);
+    assert!(inspection.audio.is_none(), "no audio stream was published");
+    assert_eq!(inspection.streams, 1);
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn auto_transcodes_a_canonical_source_above_an_output_ceiling() {
+    let source_dir = make_temp_dir("downscale-source");
+    let cache_dir = make_temp_dir("downscale-cache");
+    let source_file = source_dir.join("clip.webm");
+    fs::write(&source_file, WEBM).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        max_output_width: 32,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx)
+        .expect("auto downscales a canonical source above the ceiling");
+    let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
+    assert_ne!(cached, WEBM, "a downscale cannot preserve source bytes");
+
+    let inspection = inspect_output(&result);
+    assert_eq!((inspection.width, inspection.height), (32, 32));
+    assert!(inspection.codec.is_playable());
+    assert!(inspection
+        .audio
+        .expect("the soundtrack remains")
+        .codec
+        .is_playable());
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -127,11 +320,17 @@ fn import_refuses_a_soundtrack_no_engine_backend_can_play() {
     let source_file = source_dir.join("clip.mp4");
     fs::write(&source_file, MP4_AAC).expect("write source");
 
+    // The mode is named because auto now fixes this source instead of
+    // publishing it. Preserve is the path whose refusal this test specifies.
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Preserve,
+        ..VideoImportSettings::default()
+    });
     let ctx = crate::test_support::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        unauthored(),
+        settings,
     );
     let error = VideoImporter
         .execute(&ctx)
@@ -190,6 +389,9 @@ fn a_project_may_take_the_profile_question_on_itself() {
     fs::write(&source_file, MP4_AAC).expect("write source");
 
     let settings = authored(&VideoImportSettings {
+        // This test predates automatic transcoding and names preserve now so
+        // turning off the refusal remains the only behavior under test.
+        mode: VideoImportMode::Preserve,
         reject_unsupported_profile: false,
         ..VideoImportSettings::default()
     });
@@ -203,6 +405,8 @@ fn a_project_may_take_the_profile_question_on_itself() {
         .execute(&ctx)
         .expect("the refusal is the only thing that stood in the way");
     assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
+    let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
+    assert_eq!(cached, MP4_AAC, "preserve copies the source byte for byte");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -237,6 +441,9 @@ fn header_validation_accepts_a_container_the_full_pass_refuses() {
         (VideoValidation::Full, false),
     ] {
         let settings = authored(&VideoImportSettings {
+            // Only preserved sources run this separate validation pass; a
+            // transcode necessarily decodes the complete selected tracks.
+            mode: VideoImportMode::Preserve,
             validation,
             ..VideoImportSettings::default()
         });
