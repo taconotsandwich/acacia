@@ -63,12 +63,20 @@ pub(super) fn error(step: &Step) -> Option<String> {
             ));
         }
     }
-    if step.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter) {
+    if step
+        .evidence_policy
+        .required_capability()
+        .is_some_and(RequiredCapabilityKind::uses_gpu_device)
+    {
+        let capability = step
+            .evidence_policy
+            .required_capability()
+            .expect("GPU-backed capability was matched");
         if !step.env.contains(&("ACACIA_REQUIRE_GPU", "1")) {
-            return Some(
-                "gpu-adapter evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails"
-                    .to_string(),
-            );
+            return Some(format!(
+                "{} evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails",
+                capability.as_str()
+            ));
         }
         let adapters = step
             .env
@@ -78,7 +86,9 @@ pub(super) fn error(step: &Step) -> Option<String> {
             .collect::<Vec<_>>();
         if !matches!(adapters.as_slice(), ["hardware"] | ["software"]) {
             return Some(format!(
-                "gpu-adapter evidence requires one ACACIA_GPU_TEST_ADAPTER=hardware or software; found {adapters:?}"
+                "{} evidence requires one ACACIA_GPU_TEST_ADAPTER=hardware or software; found \
+                 {adapters:?}",
+                capability.as_str()
             ));
         }
     }

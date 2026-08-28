@@ -50,7 +50,7 @@ fn required_libtest_step(
     let step = Step::command(id, name, "cargo", args).with_evidence(
         EvidencePolicy::required_libtest(capability, selection, required_suites),
     );
-    if capability == RequiredCapabilityKind::GpuAdapter {
+    if capability.uses_gpu_device() {
         step.with_env("ACACIA_REQUIRE_GPU", "1")
             .with_env("ACACIA_GPU_TEST_ADAPTER", "hardware")
     } else {

@@ -361,7 +361,7 @@ impl EvidencePolicy {
             | Self::DotnetTestTarget(_)
             | Self::AcceptanceArtifact(_)
             | Self::AcceptanceCatalog(_) => true,
-            Self::RequiredCapability(required) => required.oracle.requires_fresh_execution(),
+            Self::RequiredCapability(_) => true,
             Self::MaintenanceCommand | Self::CompileOnly | Self::ArtifactInspection(_) => false,
         }
     }

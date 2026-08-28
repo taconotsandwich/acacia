@@ -3,11 +3,11 @@ use std::{any::Any, future::Future, ops::Range, pin::Pin, sync::Arc};
 use crate::{
     AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, ComputePipelineDescriptor,
-    ComputePipelineHandle, GraphicsRequirements, ObjectHandle, OrderedSubmission,
+    ComputePipelineHandle, Fact, GraphicsRequirements, ObjectHandle, OrderedSubmission,
     QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiResult,
     SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle, SharedSurfaceTarget,
     SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle,
-    TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle,
+    TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
 pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
@@ -90,6 +90,8 @@ pub trait RhiDevice: Send + Sync {
     fn as_any(&self) -> &(dyn Any + Send + Sync);
 
     fn adapter_info(&self) -> &AdapterInfo;
+
+    fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>>;
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle>;
     fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle>;

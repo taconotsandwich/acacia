@@ -1,12 +1,12 @@
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, OrderedSubmission, PollMode,
+    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, OrderedSubmission, PollMode,
     QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
     RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
     SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
     SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor, TextureHandle,
-    TextureViewDescriptor, TextureViewHandle,
+    TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
 use super::device::VulkanDevice;
@@ -19,6 +19,10 @@ impl RhiDevice for VulkanDevice {
 
     fn adapter_info(&self) -> &AdapterInfo {
         self.adapter()
+    }
+
+    fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
+        self.video_decode_profile_support_impl(profile)
     }
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {

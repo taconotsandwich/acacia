@@ -11,7 +11,7 @@ use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
     AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
     MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
-    TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
+    TextureFormat, TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
 };
 
 use crate::api::{
@@ -88,6 +88,14 @@ impl GpuDevice {
     #[must_use]
     pub fn features(&self) -> GraphicsFeatures {
         self.adapter.capabilities.features
+    }
+
+    pub fn video_decode_profile_support(
+        &self,
+        profile: VideoDecodeProfile,
+    ) -> Result<Option<bool>, GpuError> {
+        self.checked(self.raw.video_decode_profile_support(profile))
+            .map(|support| support.value().copied())
     }
 
     #[must_use]

@@ -3,12 +3,12 @@ use std::{collections::VecDeque, sync::Arc};
 use acacia_rhi::{
     table::Table, AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
-    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
-    RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
-    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle,
-    TextureViewDescriptor, TextureViewHandle,
+    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
+    OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
+    RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
+    ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities,
+    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor,
+    TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
@@ -112,6 +112,10 @@ impl RhiDevice for MetalDevice {
 
     fn adapter_info(&self) -> &AdapterInfo {
         &self.info
+    }
+
+    fn video_decode_profile_support(&self, _profile: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
+        Ok(Fact::unavailable())
     }
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {

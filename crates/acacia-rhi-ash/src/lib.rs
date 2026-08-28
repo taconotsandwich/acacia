@@ -7,4 +7,4 @@ pub use abi::{
     decode_ash_backend_abi, AshAbiError, AshBackendAbi, VulkanBindingMap,
     VulkanBufferBindingRequirement, VulkanEntryPointExtension, VulkanSizedBinding, VulkanTarget,
 };
-pub use vulkan::AshBackendFactory;
+pub use vulkan::{video_decode_profile_support, AshBackendFactory};

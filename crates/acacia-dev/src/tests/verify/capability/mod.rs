@@ -1,5 +1,13 @@
 use super::*;
-use crate::verify::evidence::{EvidencePolicy, RequiredCapability};
+use crate::verify::{
+    cache::{StepCache, StepCacheEntry},
+    evidence::{EvidencePolicy, RequiredCapability},
+    options::{VerifyMode, VerifyTier},
+    report::{format_step_report, format_summary, StepReport, VerifySummary},
+    runner::run_or_reuse_step,
+    step::StepRunConfig,
+};
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 fn target_device_step() -> Step {
     Step::command(
@@ -11,10 +19,32 @@ fn target_device_step() -> Step {
     .with_env("ACACIA_REQUIRE_TARGET_DEVICE", "1")
 }
 
+fn capability_step(capability: RequiredCapabilityKind) -> Step {
+    Step::command(
+        "fixture.capability",
+        "capability fixture",
+        "rustc",
+        vec!["--version"],
+    )
+    .with_evidence(EvidencePolicy::RequiredCapability(RequiredCapability {
+        capability,
+        oracle: Box::new(EvidencePolicy::MaintenanceCommand),
+    }))
+}
+
 #[test]
 fn capability_names_are_closed_and_canonical() {
     let names = [
         (RequiredCapabilityKind::GpuAdapter, "gpu-adapter"),
+        (
+            RequiredCapabilityKind::Av1VideoDecodeQueue,
+            "av1-video-decode-queue",
+        ),
+        (
+            RequiredCapabilityKind::AppleHardwareAv1Decoder,
+            "apple-hardware-av1-decoder",
+        ),
+        (RequiredCapabilityKind::BrowserRunner, "browser-runner"),
         (
             RequiredCapabilityKind::AudioOutputDevice,
             "audio-output-device",
@@ -36,6 +66,38 @@ fn capability_names_are_closed_and_canonical() {
     for (capability, name) in names {
         assert_eq!(capability.as_str(), name);
     }
+}
+
+#[test]
+fn required_capability_steps_never_reuse_cached_evidence() {
+    let root = tempfile::tempdir().unwrap();
+    let step = capability_step(RequiredCapabilityKind::BrowserRunner);
+    let mut cache = StepCache::load(root.path());
+    cache.record_with_artifacts(
+        step.id.as_str(),
+        &step.evidence_policy.descriptor(),
+        "fp",
+        BTreeMap::new(),
+    );
+
+    assert!(!step.cache_eligible());
+    let report = run_or_reuse_step(
+        &step,
+        root.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(root.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+
+    assert_ne!(report.outcome, StepOutcome::Cached);
 }
 
 #[test]
@@ -86,8 +148,16 @@ fn non_gpu_capabilities_do_not_invoke_the_gpu_probe() {
         RequiredCapabilityKind::LinuxX86_64Host,
         RequiredCapabilityKind::LinuxNetworkIsolation,
     ] {
+        let mut environment = |name| panic!("unexpected environment lookup: {name}");
         assert_eq!(
-            preflight_with(capability, || panic!("unexpected GPU probe"), || Ok(()),),
+            preflight_with(
+                capability,
+                || panic!("unexpected GPU probe"),
+                || Ok(()),
+                || panic!("unexpected AV1 video decode probe"),
+                || panic!("unexpected Apple AV1 probe"),
+                &mut environment,
+            ),
             CapabilityPreflight::Ready
         );
     }
@@ -95,14 +165,169 @@ fn non_gpu_capabilities_do_not_invoke_the_gpu_probe() {
 
 #[test]
 fn network_isolation_probe_failure_is_unavailable() {
+    let mut environment = |name| panic!("unexpected environment lookup: {name}");
     let CapabilityPreflight::Unavailable(reason) = preflight_with(
         RequiredCapabilityKind::LinuxNetworkIsolation,
         || panic!("unexpected GPU probe"),
         || Err("injected netem denial".to_string()),
+        || panic!("unexpected AV1 video decode probe"),
+        || panic!("unexpected Apple AV1 probe"),
+        &mut environment,
     ) else {
         panic!("network isolation probe failure must be unavailable");
     };
     assert!(reason.contains("injected netem denial"));
+}
+
+#[test]
+fn av1_video_decode_queue_capability_is_ready_when_the_selected_adapter_reports_it() {
+    let root = tempfile::tempdir().unwrap();
+    let result = capability_step(RequiredCapabilityKind::Av1VideoDecodeQueue)
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU adapter probe"),
+            || panic!("unexpected network probe"),
+            || Ok(Some(true)),
+            || panic!("unexpected Apple AV1 probe"),
+            |_| panic!("unexpected environment lookup"),
+        );
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn av1_video_decode_queue_capability_is_unavailable_when_absent_or_unsurfaced() {
+    for support in [Some(false), None] {
+        let root = tempfile::tempdir().unwrap();
+        let Err(StepOutcome::Unavailable(reason)) =
+            capability_step(RequiredCapabilityKind::Av1VideoDecodeQueue)
+                .validate_required_artifacts_and_capability_with(
+                    root.path(),
+                    || panic!("unexpected GPU adapter probe"),
+                    || panic!("unexpected network probe"),
+                    || Ok(support),
+                    || panic!("unexpected Apple AV1 probe"),
+                    |_| panic!("unexpected environment lookup"),
+                )
+        else {
+            panic!("an absent AV1 video decode queue must be unavailable");
+        };
+
+        assert!(reason.contains("av1-video-decode-queue"));
+        assert!(reason.contains(if support.is_some() {
+            "exposes no AV1"
+        } else {
+            "does not surface video decode profiles"
+        }));
+    }
+}
+
+#[test]
+fn apple_hardware_av1_decoder_capability_is_ready_when_videotoolbox_reports_it() {
+    let root = tempfile::tempdir().unwrap();
+    let result = capability_step(RequiredCapabilityKind::AppleHardwareAv1Decoder)
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU adapter probe"),
+            || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || Some(true),
+            |_| panic!("unexpected environment lookup"),
+        );
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple_host() {
+    for support in [Some(false), None] {
+        let root = tempfile::tempdir().unwrap();
+        let Err(StepOutcome::Unavailable(reason)) =
+            capability_step(RequiredCapabilityKind::AppleHardwareAv1Decoder)
+                .validate_required_artifacts_and_capability_with(
+                    root.path(),
+                    || panic!("unexpected GPU adapter probe"),
+                    || panic!("unexpected network probe"),
+                    || panic!("unexpected AV1 video decode probe"),
+                    || support,
+                    |_| panic!("unexpected environment lookup"),
+                )
+        else {
+            panic!("an absent Apple hardware AV1 decoder must be unavailable");
+        };
+
+        assert!(reason.contains("apple-hardware-av1-decoder"));
+        assert!(reason.contains(if support.is_some() {
+            "VideoToolbox reports no hardware AV1 decoder"
+        } else {
+            "not an Apple host"
+        }));
+    }
+}
+
+#[test]
+fn configured_browser_runner_capability_is_ready() {
+    let root = tempfile::tempdir().unwrap();
+    let result = capability_step(RequiredCapabilityKind::BrowserRunner)
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU adapter probe"),
+            || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
+            |name| {
+                assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
+                Some(OsString::from("/configured/browser-runner"))
+            },
+        );
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn unconfigured_browser_runner_capability_is_unavailable() {
+    let root = tempfile::tempdir().unwrap();
+    let Err(StepOutcome::Unavailable(reason)) =
+        capability_step(RequiredCapabilityKind::BrowserRunner)
+            .validate_required_artifacts_and_capability_with(
+                root.path(),
+                || panic!("unexpected GPU adapter probe"),
+                || panic!("unexpected network probe"),
+                || panic!("unexpected AV1 video decode probe"),
+                || panic!("unexpected Apple AV1 probe"),
+                |name| {
+                    assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
+                    None
+                },
+            )
+    else {
+        panic!("an unconfigured browser runner must be unavailable");
+    };
+
+    assert!(reason.contains(BROWSER_RUNNER_PATH_ENV));
+}
+
+#[test]
+fn empty_browser_runner_configuration_fails_preflight() {
+    let root = tempfile::tempdir().unwrap();
+    let Err(StepOutcome::Failed(reason)) = capability_step(RequiredCapabilityKind::BrowserRunner)
+        .validate_required_artifacts_and_capability_with(
+            root.path(),
+            || panic!("unexpected GPU adapter probe"),
+            || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
+            |name| {
+                assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
+                Some(OsString::new())
+            },
+        )
+    else {
+        panic!("an empty browser runner path must fail preflight");
+    };
+
+    assert!(reason.contains(BROWSER_RUNNER_PATH_ENV));
+    assert!(reason.contains("empty"));
 }
 
 #[test]
@@ -112,6 +337,8 @@ fn configured_target_device_capability_is_ready() {
         root.path(),
         || panic!("unexpected GPU probe"),
         || panic!("unexpected network probe"),
+        || panic!("unexpected AV1 video decode probe"),
+        || panic!("unexpected Apple AV1 probe"),
         |name| match name {
             TARGET_DEVICE_RUNNER_PATH_ENV | TARGET_DEVICE_ID_ENV => Some(OsString::new()),
             _ => panic!("unexpected environment lookup: {name}"),
@@ -129,6 +356,8 @@ fn unconfigured_target_device_capability_is_unavailable() {
             root.path(),
             || panic!("unexpected GPU probe"),
             || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
             |_| None,
         )
     else {
@@ -147,6 +376,8 @@ fn target_device_runner_without_device_id_fails() {
             root.path(),
             || panic!("unexpected GPU probe"),
             || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
             |name| (name == TARGET_DEVICE_RUNNER_PATH_ENV).then(OsString::new),
         )
     else {
@@ -164,6 +395,8 @@ fn target_device_id_without_runner_fails() {
             root.path(),
             || panic!("unexpected GPU probe"),
             || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
             |name| (name == TARGET_DEVICE_ID_ENV).then(OsString::new),
         )
     else {
@@ -183,9 +416,61 @@ fn steps_without_target_device_marker_do_not_read_target_device_environment() {
             root.path(),
             || panic!("unexpected GPU probe"),
             || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
             |_| panic!("unexpected target-device environment lookup"),
         )
         .is_ok());
+}
+
+#[test]
+fn report_marks_an_unavailable_capability_step_as_not_run_with_its_reason() {
+    let report = |id: &str, name: &str, outcome: StepOutcome| StepReport {
+        id: id.to_string(),
+        name: name.to_string(),
+        command: vec!["true".to_string()],
+        evidence_policy: "required-capability".to_string(),
+        optional_capability: false,
+        evidence: None,
+        duration: Duration::from_millis(2),
+        outcome,
+        stdout_log: None,
+        stderr_log: None,
+    };
+    let passed = report("fixture.passed", "passing fixture", StepOutcome::Passed);
+    let reason = "required browser-runner capability is unavailable";
+    let unavailable = report(
+        "fixture.unavailable",
+        "unavailable fixture",
+        StepOutcome::Unavailable(reason.to_string()),
+    );
+
+    let passed_line = format_step_report(&passed, 1, 2);
+    let unavailable_line = format_step_report(&unavailable, 2, 2);
+    assert!(passed_line.starts_with("[1/2] passed"));
+    assert!(!passed_line.contains("not run"));
+    assert!(unavailable_line.starts_with("[2/2] unavailable (not run)"));
+    assert!(unavailable_line.contains(reason));
+    assert!(!unavailable_line.contains("] passed"));
+
+    let summary = VerifySummary {
+        tier: VerifyTier::AllAvailable,
+        mode: VerifyMode::Check,
+        duration: Duration::from_millis(4),
+        log_dir: PathBuf::from("target/logs"),
+        reports: vec![passed, unavailable],
+    };
+    let human_summary = format_summary(&summary);
+    assert!(human_summary.starts_with("check all completed with 1 unavailable step not run"));
+    assert!(human_summary.contains(&format!("fixture.unavailable: {reason}")));
+
+    let json = summary.to_json();
+    assert_eq!(json["executedPassedSteps"], 1);
+    assert_eq!(json["unavailableSteps"], 1);
+    assert_eq!(json["steps"][0]["status"], "passed");
+    assert_eq!(json["steps"][1]["status"], "unavailable");
+    assert_eq!(json["steps"][1]["detail"], reason);
+    assert!(json["steps"][1]["evidence"].is_null());
 }
 
 #[test]
@@ -201,6 +486,8 @@ fn required_artifact_failure_precedes_gpu_unavailability() {
         root.path(),
         || panic!("GPU probe must not run before required artifact validation"),
         || panic!("network probe must not run before required artifact validation"),
+        || panic!("AV1 video decode probe must not run before required artifact validation"),
+        || panic!("Apple AV1 probe must not run before required artifact validation"),
         |_| panic!("environment lookup must not run before required artifact validation"),
     ) else {
         panic!("missing required artifact must fail");

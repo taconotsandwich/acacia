@@ -8,12 +8,13 @@ use acacia_rhi::{
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
-    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
-    RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
-    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor,
-    TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
+    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
+    OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
+    RenderPipelineHandle, RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor,
+    SamplerHandle, ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle,
+    SurfaceHandle, TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor,
+    TextureViewDimension, TextureViewHandle, VideoDecodeProfile,
 };
 use parking_lot::Mutex;
 
@@ -236,6 +237,11 @@ impl RhiDevice for WgpuDevice {
     fn adapter_info(&self) -> &AdapterInfo {
         &self.info
     }
+
+    fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
+        query_video_decode_profile_support(&self.adapter, profile)
+    }
+
     fn create_buffer(&self, d: &BufferDescriptor) -> RhiResult<BufferHandle> {
         self.serialized(|| self.create_buffer_impl(d))
     }
@@ -309,4 +315,43 @@ impl RhiDevice for WgpuDevice {
     fn discard_surface_frame(&self, f: SurfaceFrame) -> RhiResult<()> {
         self.serialized(|| self.finish_surface_frame(f, false))
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
+fn query_video_decode_profile_support(
+    adapter: &wgpu::Adapter,
+    profile: VideoDecodeProfile,
+) -> RhiResult<Fact<bool>> {
+    // SAFETY: the returned guard is borrowed only for a synchronous,
+    // side-effect-free physical-device capability query. No HAL object or raw
+    // Vulkan handle is retained or destroyed.
+    let Some(adapter) = (unsafe { adapter.as_hal::<wgpu::hal::api::Vulkan>() }) else {
+        return Ok(Fact::unavailable());
+    };
+    let instance = adapter.shared_instance();
+    let api_version = instance.instance_api_version().min(
+        adapter
+            .physical_device_capabilities()
+            .properties()
+            .api_version,
+    );
+    // SAFETY: all handles and the available API version come from this live
+    // HAL adapter and are borrowed only for the synchronous query.
+    unsafe {
+        acacia_rhi_ash::video_decode_profile_support(
+            instance.entry(),
+            instance.raw_instance(),
+            adapter.raw_physical_device(),
+            api_version,
+            profile,
+        )
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "windows")))]
+fn query_video_decode_profile_support(
+    _adapter: &wgpu::Adapter,
+    _profile: VideoDecodeProfile,
+) -> RhiResult<Fact<bool>> {
+    Ok(Fact::unavailable())
 }

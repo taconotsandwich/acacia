@@ -98,7 +98,7 @@ pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize
         StepOutcome::Unavailable(message) => {
             let _ = writeln!(
                 output,
-                "[{index}/{total}] unavailable {} ({:.1?}): {message}",
+                "[{index}/{total}] unavailable (not run) {} ({:.1?}): {message}",
                 report.name, report.duration
             );
         }
@@ -143,14 +143,27 @@ pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize
 
 pub(crate) fn format_summary(summary: &VerifySummary) -> String {
     let mut output = String::new();
+    let unavailable = summary.unavailable_count();
     if summary.passed() {
-        let _ = writeln!(
-            output,
-            "{} {} passed in {:.1?}",
-            summary.mode.name(),
-            summary.tier.name(),
-            summary.duration
-        );
+        if unavailable == 0 {
+            let _ = writeln!(
+                output,
+                "{} {} passed in {:.1?}",
+                summary.mode.name(),
+                summary.tier.name(),
+                summary.duration
+            );
+        } else {
+            let unavailable_noun = if unavailable == 1 { "step" } else { "steps" };
+            let _ = writeln!(
+                output,
+                "{} {} completed with {unavailable} unavailable {unavailable_noun} not run in \
+                 {:.1?}",
+                summary.mode.name(),
+                summary.tier.name(),
+                summary.duration
+            );
+        }
     }
     let noun = if summary.reports.len() == 1 {
         "step"
@@ -158,7 +171,6 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
         "steps"
     };
     let cached = summary.cached_count();
-    let unavailable = summary.unavailable_count();
     let mut split = format!(
         "{} of {} {noun} executed and passed, {cached} cached",
         summary.executed_pass_count(),
@@ -171,7 +183,10 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
     if unavailable > 0 {
         let _ = writeln!(output, "unavailable steps not run:");
         for report in summary.unavailable_reports() {
-            let _ = writeln!(output, "  {}", report.id);
+            let StepOutcome::Unavailable(reason) = &report.outcome else {
+                unreachable!("unavailable report iterator returned another outcome");
+            };
+            let _ = writeln!(output, "  {}: {reason}", report.id);
         }
     }
     if cached > 0 {
