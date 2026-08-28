@@ -51,10 +51,6 @@ fn has_texture(flag: u32) -> bool {
     return (material.texture_flags & flag) != 0u;
 }
 
-fn srgb_to_linear(color: vec3<f32>) -> vec3<f32> {
-    return pow(max(color, vec3<f32>(0.0)), vec3<f32>(2.2));
-}
-
 fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     let world_normal = normalize(in.world_normal);
     if (!has_texture(TEX_NORMAL)) {
@@ -99,7 +95,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var base = material.base_color;
     if (has_texture(TEX_BASE)) {
         let sampled = textureSample(base_texture, base_sampler, uv);
-        base = base * vec4<f32>(srgb_to_linear(sampled.rgb), sampled.a);
+        base = base * vec4<f32>(sampled.rgb, sampled.a);
     }
     base = base * in.color;
 
@@ -121,7 +117,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var shade_color = material.shade_color;
     if (has_texture(TEX_SHADE)) {
         let sampled = textureSample(shade_texture, shade_sampler, uv);
-        shade_color = shade_color * vec4<f32>(srgb_to_linear(sampled.rgb), sampled.a);
+        shade_color = shade_color * vec4<f32>(sampled.rgb, sampled.a);
     }
     var shade_mask = 1.0;
     if (has_texture(TEX_SHADE_MASK)) {
@@ -135,7 +131,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (has_texture(TEX_MATCAP_MASK)) {
             matcap_mask = textureSample(matcap_mask_texture, matcap_mask_sampler, uv).r;
         }
-        let matcap = srgb_to_linear(textureSample(matcap_texture, matcap_sampler, matcap_uv(normal)).rgb);
+        let matcap = textureSample(matcap_texture, matcap_sampler, matcap_uv(normal)).rgb;
         color = mix(color, color * matcap, clamp(material.matcap_strength * matcap_mask, 0.0, 1.0));
     }
 
