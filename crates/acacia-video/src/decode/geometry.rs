@@ -15,10 +15,10 @@
 
 /// A quarter-turn, clockwise as the picture is displayed.
 ///
-/// Only quarter turns, because that is what container metadata expresses and
-/// what a sampler can do without resampling twice. A display matrix naming any
-/// other angle is refused by the decoder that read it rather than rounded to
-/// the nearest turn.
+/// Only quarter turns are represented, because those are what a sampler can
+/// apply without general resampling. A reader that encounters another angle
+/// leaves the rotation at identity rather than rounding it to a different
+/// picture orientation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Rotation {
     #[default]
@@ -109,8 +109,7 @@ impl Default for CropRect {
 
 /// How coded pixels become a displayed picture.
 ///
-/// Identity by default, which is what a source that signals nothing means and
-/// what the canonical profile produces.
+/// Identity by default, which is what a source that signals nothing means.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DisplayGeometry {
     /// Applied after the mirror, so the pair reads in the order a display
@@ -121,7 +120,7 @@ pub struct DisplayGeometry {
     /// The visible rectangle inside the coded picture.
     pub crop: CropRect,
     /// Displayed width of one coded pixel divided by its height. One is
-    /// square, which is every canonical-profile clip.
+    /// square, which is the default when a container states no display size.
     ///
     /// Applied to the cropped picture and before the rotation, because it
     /// describes the pixels rather than the frame they are arranged in.

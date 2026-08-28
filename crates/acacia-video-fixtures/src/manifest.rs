@@ -8,26 +8,16 @@ use crate::generate::{AbsentFixture, GeneratedFixture, GeneratedFixtures};
 use crate::sha256;
 use crate::spec::{large_specs, FixtureSpec};
 
-/// Name shared by canonical and on-demand manifest files.
+/// Name shared by checked-in and on-demand manifest files.
 pub(super) const MANIFEST_FILE: &str = "manifest.json";
-const HARDWARE_MANIFEST_FILE: &str = "hardware_manifest.json";
 
 /// Which intentionally separate fixture collection a manifest describes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ProfileSet {
-    /// Small media committed for ordinary runtime tests.
-    Canonical,
+    /// Media committed for runtime and hardware-conformance tests.
+    CheckedIn,
     /// Large allocation profiles generated only into an explicit target.
     Large,
-    /// Short media sized to clear ordinary discrete-hardware decode minima.
-    Hardware,
-}
-
-pub(super) const fn manifest_file(profile_set: ProfileSet) -> &'static str {
-    match profile_set {
-        ProfileSet::Canonical | ProfileSet::Large => MANIFEST_FILE,
-        ProfileSet::Hardware => HARDWARE_MANIFEST_FILE,
-    }
 }
 
 /// Write hashes and generation parameters beside the files they describe.
@@ -45,9 +35,8 @@ pub(super) fn write_manifest(
         json,
         "  \"profile_set\": {},",
         quoted(match profile_set {
-            ProfileSet::Canonical => "canonical runtime matrix",
+            ProfileSet::CheckedIn => "checked-in runtime and hardware matrix",
             ProfileSet::Large => "on-demand large resolutions",
-            ProfileSet::Hardware => "Vulkan hardware conformance",
         })
     )
     .expect("write to String");
@@ -75,7 +64,7 @@ pub(super) fn write_manifest(
     write_on_demand(&mut json, profile_set)?;
     write_absent(&mut json, &generated.absent);
     writeln!(json, "}}").expect("write to String");
-    fs::write(output.join(manifest_file(profile_set)), json)
+    fs::write(output.join(MANIFEST_FILE), json)
         .map_err(|error| format!("write fixture manifest: {error}"))
 }
 
@@ -342,7 +331,7 @@ fn write_absent(json: &mut String, absent: &[AbsentFixture]) {
 
 fn write_on_demand(json: &mut String, profile_set: ProfileSet) -> Result<(), String> {
     writeln!(json, "  \"on_demand\": [").expect("write to String");
-    if profile_set == ProfileSet::Canonical {
+    if profile_set == ProfileSet::CheckedIn {
         let specs = large_specs();
         for (index, spec) in specs.iter().enumerate() {
             writeln!(json, "    {{").expect("write to String");

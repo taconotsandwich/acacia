@@ -1,11 +1,10 @@
 //! What a container says about the shape of a picture, read out of FFmpeg.
 //!
-//! This backend is the asymmetric half of the engine's geometry story and the
-//! only one that can be. FFmpeg exposes the display matrix, the pixel aspect
-//! ratio, and the field order; the runtime's AV1 backend can reach none of the
-//! three, because Symphonia surfaces no geometry and `re_rav1d` keeps AV1's
-//! own render size private. Carrying the same [`DisplayGeometry`] from both is
-//! what stops that difference becoming two different vocabularies.
+//! FFmpeg exposes the display matrix, pixel aspect ratio, and field order. The
+//! runtime AV1 backend now reads container rotation and display dimensions
+//! through its bounded Matroska header reader, while field order and AV1's own
+//! per-frame render size remain available only here. Carrying the same
+//! [`DisplayGeometry`] from both keeps that difference out of callers.
 
 use acacia_video::{CropRect, DisplayGeometry, Rotation, VideoError};
 use ffmpeg_next as ff;

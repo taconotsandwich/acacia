@@ -10,12 +10,18 @@ use crate::decode::{Demuxer, FramePayload, VideoDecoder, VideoError, VideoFrame}
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
 
-const WEBM: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_opus.webm");
-const MP4: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_aac.mp4");
+mod fixtures;
+mod sha256;
 
-/// The fixtures hold six frames at 64x64.
-const FRAMES: usize = 6;
+const WEBM: &[u8] = include_bytes!("../../../decode/fixtures/stereo_audio.webm");
+const MP4: &[u8] = include_bytes!("../../../decode/fixtures/contracts/tiny_av1_aac.mp4");
+
+const MP4_FRAMES: usize = 6;
 const SIZE: u32 = 64;
+
+fn ordinary_frame_count() -> usize {
+    fixtures::manifested_frame_count("stereo_audio.webm")
+}
 
 fn open(bytes: &'static [u8]) -> Av1Decoder {
     Av1Decoder::open(MemorySource::new(bytes), false, DecodeThreads::default())
@@ -75,7 +81,7 @@ fn the_canonical_profile_decodes_from_bytes_alone() {
     assert_eq!(decoder.codec(), VideoCodec::Av1);
 
     let frames = drain(&mut decoder);
-    assert_eq!(frames.len(), FRAMES);
+    assert_eq!(frames.len(), ordinary_frame_count());
     for frame in &frames {
         assert_eq!((frame.width, frame.height), (SIZE, SIZE));
         assert_planes_cover(frame);
@@ -90,7 +96,7 @@ fn the_canonical_profile_decodes_from_bytes_alone() {
 fn mp4_decodes_although_the_demuxer_cannot_name_the_codec() {
     let mut decoder = open(MP4);
     assert_eq!(decoder.container(), VideoContainer::Mp4);
-    assert_eq!(drain(&mut decoder).len(), FRAMES);
+    assert_eq!(drain(&mut decoder).len(), MP4_FRAMES);
 }
 
 /// Hardware sessions need the configuration record before they can accept a
@@ -113,23 +119,20 @@ fn both_containers_surface_the_av1_configuration_record() {
         );
     }
 }
-
 /// Presentation timestamps come out in order and inside the stated duration.
 #[test]
 fn frames_are_timed_from_the_container() {
     let mut decoder = open(WEBM);
     let frame_rate = decoder.frame_rate();
     let duration = decoder.duration();
-    assert!(
-        (frame_rate - 30.0).abs() < 1.0,
-        "frame rate {frame_rate} is not about 30"
-    );
-    assert!(
-        (0.15..0.25).contains(&duration),
-        "duration {duration} is not about 0.2s"
-    );
 
     let frames = drain(&mut decoder);
+    assert_eq!(frames.len(), ordinary_frame_count());
+    let stated_rate = frames.first().expect("a first frame").duration.recip() as f32;
+    assert!(
+        (frame_rate - stated_rate).abs() < 0.01,
+        "frame rate {frame_rate} disagrees with the first packet's {stated_rate}"
+    );
     assert_eq!(frames.first().expect("a first frame").pts, 0.0);
     for pair in frames.windows(2) {
         assert!(
@@ -145,8 +148,45 @@ fn frames_are_timed_from_the_container() {
         "last frame at {} is past the {duration}s duration",
         last.pts
     );
+    assert!(
+        duration - (last.pts + last.duration) < last.duration,
+        "the video ends before the stated {duration}s duration"
+    );
 }
 
+/// Seeking decodes forward from the enclosing keyframe and throws away what it
+/// passes, so the first frame after a seek covers the requested time rather
+/// than preceding it.
+#[test]
+fn a_seek_lands_on_the_frame_covering_the_requested_time() {
+    let first = drain(&mut open(WEBM))
+        .into_iter()
+        .next()
+        .expect("the fixture has a frame");
+    let target = first.pts + first.duration / 2.0;
+    let mut decoder = open(WEBM);
+    decoder.seek(target).expect("seek succeeds");
+    let frame = decoder
+        .next_frame()
+        .expect("frame decodes")
+        .expect("a frame after the seek");
+    assert!(
+        frame.pts + frame.duration > target,
+        "frame at {} lasting {} ends before {target}",
+        frame.pts,
+        frame.duration
+    );
+}
+
+/// Seeking to zero after playing out returns the whole clip again, which is
+/// what looping needs.
+#[test]
+fn seeking_to_the_start_replays_the_clip() {
+    let mut decoder = open(WEBM);
+    assert_eq!(drain(&mut decoder).len(), ordinary_frame_count());
+    decoder.seek(0.0).expect("seek succeeds");
+    assert_eq!(drain(&mut decoder).len(), ordinary_frame_count());
+}
 /// The audio track is described from the container without any of it being
 /// decoded, so the importer can report a clip's soundtrack without paying for
 /// its samples.
@@ -249,7 +289,29 @@ fn the_backend_opens_a_decoder_through_the_trait() {
     while decoder.next_frame().expect("frame decodes").is_some() {
         frames += 1;
     }
-    assert_eq!(frames, FRAMES);
+    assert_eq!(frames, ordinary_frame_count());
+}
+
+/// The runtime backend exposes a cooperative interrupt, and once it is pulled
+/// the next decode is attributed to shutdown rather than to damaged media or
+/// an ordinary end of stream.
+#[test]
+fn pulling_the_interrupt_handle_stops_the_next_decode_as_interrupted() {
+    let mut decoder = open(WEBM);
+    assert!(
+        decoder
+            .next_frame()
+            .expect("the fixture decodes before interruption")
+            .is_some(),
+        "the decoder was not already at end of stream"
+    );
+    let interrupt = decoder
+        .interrupt_handle()
+        .expect("the AV1 backend is interruptible");
+
+    interrupt.interrupt();
+
+    assert!(matches!(decoder.next_frame(), Err(VideoError::Interrupted)));
 }
 
 /// The colour metadata the bitstream signals, mapped rather than assumed.
@@ -363,13 +425,10 @@ fn each_frames_duration_is_the_one_its_packet_stated() {
 /// twice, and a clip whose frames stop short of its stated length ends on a
 /// held picture.
 ///
-/// The tiling is near-exact rather than exact, and the slack is the
-/// container's rather than the engine's: Matroska states both timestamps and
-/// block durations in milliseconds, and a thirtieth of a second is not a whole
-/// number of them. So the fixture's frames start at 0, 33, 67, 100, 133, and
-/// 167 ms while each states a 33 ms duration, leaving a one-millisecond hole
-/// twice in six frames. Nothing is wrong with either number; asking for a
-/// perfect tiling would be asking the container to state a time it cannot.
+/// The tiling is near-exact rather than exact because Matroska states both
+/// timestamps and block durations in milliseconds. The slack is one container
+/// tick, so changing the fixture's rate cannot turn this into a hidden nominal
+/// frame-duration assumption.
 #[test]
 fn the_frames_tile_the_clip_without_a_gap() {
     /// One millisecond, the fixture's timestamp resolution, and a little.
@@ -389,10 +448,10 @@ fn the_frames_tile_the_clip_without_a_gap() {
     }
     // The picture reaches the end of the clip, but need not be the thing that
     // defines it: the clip is as long as its longest track, and this fixture's
-    // Opus soundtrack outlasts its six frames by a few milliseconds. So the
-    // claim is that the picture covers the clip to within one frame -- tight
-    // enough to catch frames stopping halfway, loose enough to be true of a
-    // clip whose audio runs on.
+    // Opus packet padding can outlast the picture by a few milliseconds. So
+    // the claim is that the picture covers the clip to within one frame --
+    // tight enough to catch frames stopping halfway, loose enough to be true
+    // of a clip whose audio runs on.
     let last = frames.last().expect("a last frame");
     let end = last.pts + last.duration;
     let short = duration - end;
@@ -408,7 +467,7 @@ fn the_frames_tile_the_clip_without_a_gap() {
 #[test]
 fn the_end_of_the_stream_is_reported_the_same_way_every_time() {
     let mut decoder = open(WEBM);
-    assert_eq!(drain(&mut decoder).len(), FRAMES);
+    assert_eq!(drain(&mut decoder).len(), ordinary_frame_count());
     for _ in 0..3 {
         assert!(
             decoder

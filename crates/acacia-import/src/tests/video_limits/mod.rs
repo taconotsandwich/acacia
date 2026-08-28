@@ -3,15 +3,25 @@ use super::*;
 use acacia_video::{VideoAudioCodec, VideoAudioMetadata, VideoCodec, VideoContainer};
 
 const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
-/// Byte holding the Matroska `PixelWidth` claim in [`WEBM`].
-///
-/// The element is `0xB0 0x81 <value>` at byte 326, so the value is one byte at
-/// 328 and editing it does not move anything after it -- which is what lets a
-/// test make the container claim a size without rebuilding every enclosing
-/// element's length.
-const PIXEL_WIDTH_VALUE: usize = 328;
+fn pixel_width_value(bytes: &[u8]) -> usize {
+    let cluster = bytes
+        .windows(4)
+        .position(|window| window == [0x1f, 0x43, 0xb6, 0x75])
+        .expect("the fixture has a Matroska Cluster");
+    let values = bytes[..cluster]
+        .windows(3)
+        .enumerate()
+        .filter_map(|(offset, window)| (window == [0xb0, 0x81, 64]).then_some(offset + 2))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        values.len(),
+        1,
+        "the video track has one one-byte PixelWidth element"
+    );
+    values[0]
+}
 
 /// A clip nothing about which is remarkable: ten seconds of 1080p30 AV1 with a
 /// stereo Opus soundtrack, in a WebM carrying nothing else. Every test below
@@ -217,7 +227,7 @@ fn a_source_stating_nothing_at_all_is_refused_rather_than_compared() {
 #[test]
 fn a_container_that_misstates_its_size_is_judged_on_the_size_it_carries() {
     let mut bytes = WEBM.to_vec();
-    bytes[PIXEL_WIDTH_VALUE] = 200;
+    bytes[pixel_width_value(WEBM)] = 200;
 
     let inspection = acacia_video_ffmpeg::inspect(&bytes).expect("the container still reads");
     assert_eq!(

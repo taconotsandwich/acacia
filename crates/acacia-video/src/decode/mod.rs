@@ -295,8 +295,8 @@ pub struct VideoFrame {
     pub height: u32,
     pub color: FrameColor,
     /// How the coded picture is meant to be seen: rotation, mirroring, the
-    /// crop that trims coded padding, and non-square pixels. Identity unless a
-    /// container said otherwise, which for the canonical profile is always.
+    /// crop that trims coded padding, and non-square pixels. Identity when the
+    /// container states none of them.
     pub geometry: DisplayGeometry,
     /// Presentation timestamp, seconds from the start of the clip.
     pub pts: f64,

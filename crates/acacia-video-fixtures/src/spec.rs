@@ -186,8 +186,8 @@ impl FixtureSpec {
     }
 }
 
-/// Return every small profile intended to be checked into the repository.
-pub(super) fn canonical_specs() -> Vec<FixtureSpec> {
+/// Return every profile intended to be checked into the repository.
+pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
     let mut silent = FixtureSpec::new(
         "silent.webm",
         "Proves that a canonical video can have no audio track at all.",
@@ -350,6 +350,19 @@ pub(super) fn canonical_specs() -> Vec<FixtureSpec> {
     oversized.audio = None;
     oversized.metadata_payload_bytes = 128 * 1024;
 
+    let mut hardware = FixtureSpec::new(
+        "hardware_decode_256.webm",
+        "Exercises AV1 hardware decode above an ordinary 128x128 minimum coded extent.",
+    );
+    hardware.video = default_video(6);
+    hardware.video.width = 256;
+    hardware.video.height = 256;
+    hardware.video.prediction = Prediction::ShowExistingFrames;
+    hardware.audio = Some(AudioSpec {
+        duration_ms: 240,
+        ..stereo_audio()
+    });
+
     vec![
         silent,
         variable,
@@ -371,6 +384,7 @@ pub(super) fn canonical_specs() -> Vec<FixtureSpec> {
         truncated,
         damaged,
         oversized,
+        hardware,
     ]
 }
 
@@ -400,23 +414,6 @@ pub(super) fn large_specs() -> Vec<FixtureSpec> {
         spec
     })
     .collect()
-}
-
-/// Return the short profile committed for Vulkan hardware conformance.
-pub(super) fn hardware_specs() -> Vec<FixtureSpec> {
-    let mut hardware = FixtureSpec::new(
-        "hardware_decode_256.webm",
-        "Exercises AV1 hardware decode above an ordinary 128x128 minimum coded extent.",
-    );
-    hardware.video = default_video(6);
-    hardware.video.width = 256;
-    hardware.video.height = 256;
-    hardware.video.prediction = Prediction::ShowExistingFrames;
-    hardware.audio = Some(AudioSpec {
-        duration_ms: 240,
-        ..stereo_audio()
-    });
-    vec![hardware]
 }
 
 fn default_video(frames: usize) -> VideoSpec {

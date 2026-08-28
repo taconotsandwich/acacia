@@ -44,6 +44,7 @@ pub(crate) struct Av1Decoder {
     has_pending: bool,
     width: u32,
     height: u32,
+    geometry: DisplayGeometry,
     frame_rate: f32,
     duration: f64,
     /// The engine's timing contract, applied to whatever the container states.
@@ -128,6 +129,7 @@ impl Av1Decoder {
             has_pending: false,
             width: track.width,
             height: track.height,
+            geometry: track.geometry,
             frame_rate,
             duration,
             timeline,
@@ -177,16 +179,12 @@ impl Av1Decoder {
     fn take_picture(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         let picture = match self.decoder.get_picture() {
             Ok(picture) => picture,
+            // rav1d uses `Again` for an empty drain as well as for an ordinary
+            // request for more input. Every other error still describes the
+            // bitstream; treating it as end-of-stream would make corruption in
+            // the last buffered frame look like a clean file.
             Err(error) if error.is_again() => return Ok(None),
-            Err(error) => {
-                // Draining reports the end of the stream as an ordinary error,
-                // so it is only an error while packets remain.
-                if self.feeding == Feeding::Draining {
-                    self.feeding = Feeding::Finished;
-                    return Ok(None);
-                }
-                return Err(decode_error("decode frame", error));
-            }
+            Err(error) => return Err(decode_error("decode frame", error)),
         };
 
         if picture.pixel_layout() != PixelLayout::I420 {
@@ -242,23 +240,12 @@ impl Av1Decoder {
                 primaries: color_primaries(picture.color_primaries()),
                 transfer: transfer_function(picture.transfer_characteristic())?,
             },
-            // Identity, and unavoidably so on both sides of this backend.
-            //
-            // Symphonia surfaces no geometry at all: `VideoCodecParameters` is
-            // codec, profile, level, width, height, and extra data, so a
-            // Matroska `PixelCrop` or display size, or an MP4 `clap`, `pasp`,
-            // or display matrix, reaches this crate as nothing. And AV1's own
-            // `render_width` / `render_height` are parsed by `re_rav1d` --
-            // `src/obu.rs` reads them -- but `Picture.inner` is private and no
-            // accessor publishes them, so the bitstream's own answer is out of
-            // reach as well.
-            //
-            // The engine plays the canonical profile, which is upright and
-            // square-pixelled, so the identity is the right answer for every
-            // clip the importer produces. It is a real gap only for media that
-            // reached the player another way, and closing either half is
-            // upstream work rather than a change here.
-            geometry: DisplayGeometry::default(),
+            // Track-wide display dimensions and rotation come from the
+            // bounded Matroska header reader. AV1 also has per-frame render
+            // dimensions, but rav1d does not expose those on `Picture`; they
+            // remain a separate codec-level concern rather than a reason to
+            // discard the geometry the container does state.
+            geometry: self.geometry,
             pts: placed.pts,
             duration: placed.duration,
         }))

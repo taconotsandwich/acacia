@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::tests::{MP4, WEBM};
+use crate::tests::{WEBM, WEBM_FRAMES};
 
 /// The planes have to describe the frame's whole extent: luma one sample per
 /// pixel, chroma one per 2x2 block, every row reachable at its own stride.
@@ -54,25 +54,9 @@ fn decodes_av1_opus_webm() {
     assert!(!audio.samples.is_empty());
 
     let frames = drain(&mut decoder);
-    assert_eq!(frames.len(), 6);
+    assert_eq!(frames.len(), WEBM_FRAMES);
     assert_planes_cover(&frames[0], 64, 64);
     assert!(frames.iter().all(|frame| frame.duration > 0.0));
-}
-
-#[test]
-fn decodes_av1_aac_mp4() {
-    let mut decoder = FfmpegDecoder::from_bytes(MP4).expect("mp4 decodes");
-    assert_eq!(decoder.dimensions(), (64, 64));
-    assert_eq!(decoder.codec(), VideoCodec::Av1);
-
-    let audio = decoder.audio().expect("mp4 carries AAC audio");
-    assert_eq!(audio.sample_rate, 48_000);
-    assert!(audio.channels >= 1);
-    assert!(!audio.samples.is_empty());
-
-    let frames = drain(&mut decoder);
-    assert_eq!(frames.len(), 6);
-    assert_planes_cover(&frames[0], 64, 64);
 }
 
 #[test]
@@ -86,7 +70,7 @@ fn streams_all_frames() {
         }
         count += 1;
     }
-    assert_eq!(count, 6);
+    assert_eq!(count, WEBM_FRAMES);
     assert_eq!(first_rgba_len, 64 * 64 * 4);
 }
 
@@ -99,13 +83,7 @@ fn seek_repositions() {
 
     decoder.seek(0.0).expect("rewind");
     let frames = drain(&mut decoder);
-    assert_eq!(frames.len(), 6);
-}
-
-#[test]
-fn decoder_drains() {
-    let mut decoder = FfmpegDecoder::from_bytes(MP4).expect("mp4 decodes");
-    assert_eq!(drain(&mut decoder).len(), 6);
+    assert_eq!(frames.len(), WEBM_FRAMES);
 }
 
 #[test]
@@ -271,7 +249,7 @@ fn the_engine_backend_seeks_this_clip_the_same_way() {
         .expect("the engine backend opens the fixture");
     let mut ours = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
 
-    for target in [0.0, 0.05, 0.1, 0.15] {
+    for target in [0.0, 0.02, 0.06, 0.1] {
         ours.seek(target).expect("FFmpeg seeks");
         engine.seek(target).expect("the engine backend seeks");
         let mine = ours

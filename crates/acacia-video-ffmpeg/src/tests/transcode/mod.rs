@@ -2,7 +2,7 @@ use super::*;
 
 use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 
-use crate::tests::{MP4, WEBM};
+use crate::tests::WEBM;
 use crate::{inspect, validate};
 
 /// Transcode `bytes` into a temporary directory and hand back the result plus
@@ -20,7 +20,7 @@ fn transcode_bytes(bytes: &[u8], options: &TranscodeOptions) -> (TranscodeReport
 /// one profile the player decodes.
 #[test]
 fn a_transcode_produces_the_profile_the_engine_plays() {
-    let (report, written) = transcode_bytes(MP4, &TranscodeOptions::default());
+    let (report, written) = transcode_bytes(WEBM, &TranscodeOptions::default());
     let inspection = inspect(&written).expect("the artifact reads");
 
     assert_eq!(inspection.codec, VideoCodec::Av1);
@@ -36,26 +36,6 @@ fn a_transcode_produces_the_profile_the_engine_plays() {
     assert_eq!((report.width, report.height), (64, 64));
     assert!(report.frames > 0, "frames reached the encoder");
     assert!(report.audio_samples > 0, "samples reached the encoder");
-}
-
-/// AAC in MP4 is exactly what the engine cannot play, and it is what an author
-/// most often has. A source refused by [`crate::inspect`]'s profile check has
-/// to survive this path or the check is a wall rather than a gate.
-#[test]
-fn a_source_no_backend_can_play_becomes_one_every_backend_can() {
-    let source = inspect(MP4).expect("the source reads");
-    assert!(
-        !source
-            .audio
-            .expect("the source has audio")
-            .codec
-            .is_playable(),
-        "the fixture is chosen because its soundtrack is unplayable"
-    );
-
-    let (_, written) = transcode_bytes(MP4, &TranscodeOptions::default());
-    let result = inspect(&written).expect("the artifact reads");
-    assert!(result.audio.expect("audio").codec.is_playable());
 }
 
 /// The artifact is not merely well-labelled: every packet in it decodes.

@@ -13,10 +13,10 @@ use acacia_shader::ShaderLibrary;
 use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload, UiTextInstance};
 use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 
-/// One canonical-profile clip, 64x64 and six frames, decoded through the same
-/// registry playback uses.
+/// One ordinary 64x64 canonical-profile clip, decoded through the same registry
+/// playback uses.
 pub(crate) const FIXTURE: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+    include_bytes!("../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
 /// A draw list names video surfaces `video:<n>`. One is enough here.
 pub(crate) const SURFACE: u32 = 0;

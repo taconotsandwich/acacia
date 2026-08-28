@@ -31,28 +31,24 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     ffmpeg_next::init().map_err(|error| format!("initialize FFmpeg: {error}"))?;
-    let profile_set = match (arguments.large, arguments.hardware) {
-        (false, false) => ProfileSet::Canonical,
-        (true, false) => ProfileSet::Large,
-        (false, true) => ProfileSet::Hardware,
-        (true, true) => return Err("--large and --hardware are mutually exclusive".to_owned()),
+    let profile_set = if arguments.large {
+        ProfileSet::Large
+    } else {
+        ProfileSet::CheckedIn
     };
-    let output = match (arguments.output, profile_set) {
-        (Some(output), _) => output,
-        (None, ProfileSet::Large) => {
-            return Err(
+    let output =
+        match (arguments.output, arguments.large) {
+            (Some(output), _) => output,
+            (None, true) => return Err(
                 "--large requires --output so large media cannot enter the repository by accident"
                     .to_owned(),
-            )
-        }
-        (None, ProfileSet::Canonical | ProfileSet::Hardware) => {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures")
-        }
-    };
+            ),
+            (None, false) => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../acacia-video/src/decode/fixtures"),
+        };
     let specs = match profile_set {
-        ProfileSet::Canonical => spec::canonical_specs(),
+        ProfileSet::CheckedIn => spec::checked_in_specs(),
         ProfileSet::Large => spec::large_specs(),
-        ProfileSet::Hardware => spec::hardware_specs(),
     };
     let generated = generate::generate_all(&output, specs)?;
     manifest::write_manifest(&output, &generated, profile_set)?;
@@ -63,11 +59,10 @@ fn run() -> Result<(), String> {
         "generated {} {} fixture(s) and {}",
         generated.fixtures.len(),
         match profile_set {
-            ProfileSet::Canonical => "canonical",
+            ProfileSet::CheckedIn => "checked-in",
             ProfileSet::Large => "on-demand large",
-            ProfileSet::Hardware => "Vulkan hardware-conformance",
         },
-        output.join(manifest::manifest_file(profile_set)).display()
+        output.join(manifest::MANIFEST_FILE).display()
     );
     Ok(())
 }
@@ -76,7 +71,6 @@ fn run() -> Result<(), String> {
 struct Arguments {
     output: Option<PathBuf>,
     large: bool,
-    hardware: bool,
     help: bool,
 }
 
@@ -96,7 +90,6 @@ fn parse_arguments(
                 }
             }
             Some("--large") => parsed.large = true,
-            Some("--hardware") => parsed.hardware = true,
             Some("--help" | "-h") => parsed.help = true,
             Some(other) => return Err(format!("unknown argument {other}")),
             None => return Err("arguments must be valid UTF-8".to_owned()),
@@ -109,11 +102,10 @@ fn print_help() {
     println!(
         "Generate Acacia's AV1/Opus runtime fixtures.\n\n\
          Usage:\n  acacia-video-fixtures [--output DIR]\n  \
-         acacia-video-fixtures --large --output DIR\n  \
-         acacia-video-fixtures --hardware [--output DIR]\n\n\
-         The default writes the checked-in canonical matrix. --large writes one-frame \
-         1080p and 4K profiles only to the requested target directory. --hardware writes \
-         the checked-in Vulkan hardware-conformance fixture."
+         acacia-video-fixtures --large --output DIR\n\n\
+         The default writes the checked-in runtime and Vulkan hardware-conformance matrix. \
+         --large writes one-frame \
+         1080p and 4K profiles only to the requested target directory."
     );
 }
 

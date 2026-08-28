@@ -5,15 +5,13 @@ use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 /// The canonical profile, which the engine's own backend also decodes -- so
 /// these tests say that FFmpeg agrees rather than that it is needed.
 ///
-/// Both fixtures are read out of `acacia-video`'s tree rather than copied here.
-/// The point of a second decoder reading them is that it is the same bytes:
-/// a copy that drifted would still pass, and would be saying nothing.
+/// The fixture is read out of `acacia-video`'s tree rather than copied here.
+/// The point of a second decoder reading it is that it is the same bytes: a
+/// copy that drifted would still pass, and would be saying nothing.
 pub(crate) const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
-/// AAC in MP4, which no engine backend decodes. This is the shape of file the
-/// editor exists to look at.
-pub(crate) const MP4: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+/// The ordinary profile's generated frame count, recorded in the adjacent manifest.
+pub(crate) const WEBM_FRAMES: usize = 3;
 
 #[test]
 fn a_probe_reports_the_container_without_decoding_it() {
@@ -30,9 +28,9 @@ fn a_probe_reports_the_container_without_decoding_it() {
 /// packet in it actually decode?".
 #[test]
 fn validation_decodes_the_whole_source_and_still_reports_its_metadata() {
-    let metadata = validate(MP4).expect("every packet decodes");
+    let metadata = validate(WEBM).expect("every packet decodes");
     assert_eq!((metadata.width, metadata.height), (64, 64));
-    assert_eq!(metadata.frame_count, Some(6));
+    assert_eq!(metadata.frame_count, Some(WEBM_FRAMES));
 }
 
 #[test]
@@ -109,9 +107,12 @@ fn something_that_is_not_a_container_at_all_is_refused() {
     assert!(probe(b"definitely not a video").is_err());
 }
 
-/// Cluster 1 of the Matroska fixture. Everything before it is header: the EBML
-/// header, the Segment's Info, and the Tracks describing both streams.
-const WEBM_FIRST_CLUSTER: usize = 686;
+fn first_cluster_offset(bytes: &[u8]) -> usize {
+    bytes
+        .windows(4)
+        .position(|window| window == [0x1f, 0x43, 0xb6, 0x75])
+        .expect("the fixture has a Matroska Cluster")
+}
 
 #[test]
 fn an_inspection_reports_what_the_container_states() {
@@ -127,7 +128,7 @@ fn an_inspection_reports_what_the_container_states() {
     let audio = inspection.audio.expect("the container carries audio");
     assert_eq!(audio.codec, VideoAudioCodec::Opus);
     assert_eq!(audio.sample_rate, 48_000);
-    assert_eq!(audio.channels, 1, "the fixture's soundtrack is mono");
+    assert_eq!(audio.channels, 2, "the fixture's soundtrack is stereo");
 }
 
 /// What the inspection is for: reading the headers costs no codec, so the
@@ -141,7 +142,11 @@ fn an_inspection_reports_what_the_container_states() {
 /// build of FFmpeg rather than about the fixture.
 #[test]
 fn an_inspection_reads_the_header_where_validation_reads_every_frame() {
-    let cut = (WEBM_FIRST_CLUSTER..WEBM.len())
+    let complete_frames = validate(WEBM)
+        .expect("the complete fixture validates")
+        .frame_count
+        .expect("validation counts frames");
+    let cut = (first_cluster_offset(WEBM)..WEBM.len())
         .step_by(64)
         .find(|end| inspect(&WEBM[..*end]).is_ok())
         .expect("some prefix short of the whole file states the shape");
@@ -153,8 +158,8 @@ fn an_inspection_reads_the_header_where_validation_reads_every_frame() {
 
     let frames = validate(headers).ok().and_then(|clip| clip.frame_count);
     assert!(
-        frames.is_none_or(|count| count < 6),
-        "validation cannot find all six pictures in a prefix, it found {frames:?}"
+        frames.is_none_or(|count| count < complete_frames),
+        "validation cannot find all {complete_frames} pictures in a prefix, it found {frames:?}"
     );
 }
 

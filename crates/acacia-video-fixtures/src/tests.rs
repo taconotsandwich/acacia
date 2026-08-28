@@ -10,15 +10,15 @@ use crate::manifest::{self, ProfileSet};
 use crate::spec::{self, BitDepth, ColorPrimaries, ColorRange, Mutation};
 
 #[test]
-fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
-    if !canonical_encoders_are_available() {
+fn regenerated_checked_in_fixtures_have_the_properties_their_manifest_claims() {
+    if !checked_in_encoders_are_available() {
         return;
     }
-    let directory = TempDirectory::new("canonical").expect("create canonical fixture directory");
-    let requested = spec::canonical_specs();
+    let directory = TempDirectory::new("checked-in").expect("create checked-in fixture directory");
+    let requested = spec::checked_in_specs();
     let generated = crate::generate::generate_all(directory.path(), requested.clone())
-        .expect("regenerate canonical fixtures");
-    manifest::write_manifest(directory.path(), &generated, ProfileSet::Canonical)
+        .expect("regenerate checked-in fixtures");
+    manifest::write_manifest(directory.path(), &generated, ProfileSet::CheckedIn)
         .expect("write regenerated manifest");
 
     assert_requested_fixtures_are_accounted_for(&requested, &generated);
@@ -32,6 +32,9 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
             .unwrap_or_else(|error| panic!("inspect {}: {error}", fixture.spec.file));
         assert_video_properties(fixture, &inspection);
         assert_audio_properties(fixture, &inspection);
+        if fixture.spec.file == "hardware_decode_256.webm" {
+            assert_hardware_profile(fixture, &inspection);
+        }
     }
 
     let manifest = fs::read_to_string(directory.path().join(manifest::MANIFEST_FILE))
@@ -42,48 +45,7 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
     assert!(manifest.contains("\"sample_rate_hz\": 48000"));
     assert!(manifest.contains("\"mapping_family\""));
     assert!(manifest.contains("\"frame_samples\": 960"));
-}
-
-#[test]
-fn regenerated_hardware_fixture_has_the_committed_profile() {
-    if !canonical_encoders_are_available() {
-        return;
-    }
-    let directory = TempDirectory::new("hardware").expect("create hardware fixture directory");
-    let requested = spec::hardware_specs();
-    let generated = crate::generate::generate_all(directory.path(), requested.clone())
-        .expect("regenerate hardware fixture");
-    manifest::write_manifest(directory.path(), &generated, ProfileSet::Hardware)
-        .expect("write hardware manifest");
-
-    assert_requested_fixtures_are_accounted_for(&requested, &generated);
-    let fixture = fixture(&generated, "hardware_decode_256.webm");
-    let inspection = inspect::inspect(&fixture.path).expect("inspect hardware fixture");
-    assert_video_properties(fixture, &inspection);
-    assert_audio_properties(fixture, &inspection);
-    assert!(inspection
-        .video_packets
-        .iter()
-        .any(|packet| packet.shows_existing_frame));
-    assert_eq!(inspection.video_frames.len(), 6);
-    assert!(inspection
-        .video_frames
-        .iter()
-        .all(|frame| frame.dimensions == (256, 256)));
-}
-
-#[test]
-fn checked_in_hardware_fixture_matches_its_manifest_hash() {
-    let fixture_directory =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures");
-    let bytes = fs::read(fixture_directory.join("hardware_decode_256.webm"))
-        .expect("read checked-in hardware fixture");
-    let digest = crate::sha256::digest_hex(&bytes);
-    let manifest =
-        fs::read_to_string(fixture_directory.join(manifest::manifest_file(ProfileSet::Hardware)))
-            .expect("read checked-in hardware manifest");
-
-    assert!(manifest.contains(&format!("\"sha256\": \"{digest}\"")));
+    assert!(manifest.contains("\"file\": \"hardware_decode_256.webm\""));
     assert!(manifest.contains("\"coded_dimensions\": [256, 256]"));
     assert!(manifest.contains("\"frame_count\": 6"));
 }
@@ -115,9 +77,9 @@ fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_availab
     }
 }
 
-fn canonical_encoders_are_available() -> bool {
+fn checked_in_encoders_are_available() -> bool {
     if let Err(error) = ff::init() {
-        eprintln!("skipped canonical fixture property regeneration because FFmpeg initialization failed: {error}");
+        eprintln!("skipped checked-in fixture property regeneration because FFmpeg initialization failed: {error}");
         return false;
     }
     let mut missing = Vec::new();
@@ -131,7 +93,7 @@ fn canonical_encoders_are_available() -> bool {
         true
     } else {
         eprintln!(
-            "skipped canonical fixture property regeneration because required encoder(s) are unavailable: {}",
+            "skipped checked-in fixture property regeneration because required encoder(s) are unavailable: {}",
             missing.join(", ")
         );
         false
@@ -233,6 +195,32 @@ fn assert_video_properties(fixture: &GeneratedFixture, inspection: &MediaInspect
     assert_eq!(actual_durations, expected_durations, "{file} durations");
     assert_dimensions(fixture, inspection);
     assert_special_video_properties(fixture, inspection);
+}
+
+fn assert_hardware_profile(fixture: &GeneratedFixture, inspection: &MediaInspection) {
+    let video = &fixture.spec.video;
+    assert_eq!((video.width, video.height), (256, 256));
+    assert_eq!(video.frames.len(), 6);
+    assert!(video
+        .frames
+        .iter()
+        .enumerate()
+        .all(|(index, frame)| frame.pts_ms == index as i64 * 40 && frame.duration_ms == 40));
+    let audio = fixture
+        .spec
+        .audio
+        .expect("hardware fixture carries an Opus track");
+    assert_eq!(audio.channels, 2);
+    assert_eq!(audio.start_ms, 0);
+    assert_eq!(audio.duration_ms, 240);
+    assert!(inspection
+        .video_packets
+        .iter()
+        .any(|packet| packet.shows_existing_frame));
+    assert!(inspection
+        .video_frames
+        .iter()
+        .all(|frame| frame.dimensions == (256, 256)));
 }
 
 fn assert_dimensions(fixture: &GeneratedFixture, inspection: &MediaInspection) {

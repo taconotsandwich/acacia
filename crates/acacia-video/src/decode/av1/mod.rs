@@ -9,6 +9,7 @@
 //! Nothing here links FFmpeg, and nothing here is copyleft.
 
 mod backend;
+mod container_geometry;
 mod decoder;
 
 pub use backend::Av1Backend;

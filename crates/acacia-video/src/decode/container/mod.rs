@@ -11,6 +11,7 @@
 
 use std::sync::Arc;
 
+mod geometry;
 mod isomp4;
 mod obu;
 mod reader;
@@ -25,7 +26,7 @@ use symphonia::core::codecs::CodecParameters;
 use symphonia::core::formats::{FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::units::{Time, TimeBase};
 
-use crate::decode::{InterruptFlag, VideoAudioMetadata, VideoError};
+use crate::decode::{DisplayGeometry, InterruptFlag, VideoAudioMetadata, VideoError};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 
@@ -50,6 +51,8 @@ pub struct VideoTrack {
     /// `AV1CodecConfigurationRecord`, stored as `av1C` in MP4 and
     /// `CodecPrivate` in Matroska.
     pub codec_configurations: Vec<Vec<u8>>,
+    /// Track-wide display transformation stated by the container.
+    pub geometry: DisplayGeometry,
     /// Seconds per timestamp tick, or `None` when the container states none.
     pub time_base: Option<TimeBase>,
     /// Track length in timebase ticks, where the container states one.
@@ -152,11 +155,17 @@ impl Demuxer {
         )?;
 
         let container = container_of(reader.format_info().short_name);
+        let geometry = if matches!(&container, VideoContainer::WebM) {
+            geometry::read(source.as_ref(), interrupt.as_ref())
+        } else {
+            DisplayGeometry::default()
+        };
         let video = video_track(
             reader.as_ref(),
             source.as_ref(),
             &container,
             interrupt.as_ref(),
+            geometry,
         )?;
         let audio = audio_track(reader.as_ref());
 
@@ -431,6 +440,7 @@ fn video_track(
     source: &dyn VideoSource,
     container: &VideoContainer,
     interrupt: &InterruptFlag,
+    geometry: DisplayGeometry,
 ) -> Result<VideoTrack, VideoError> {
     let track = reader
         .tracks()
@@ -463,6 +473,7 @@ fn video_track(
         width: u32::from(params.width.unwrap_or(0)),
         height: u32::from(params.height.unwrap_or(0)),
         codec_configurations,
+        geometry,
         time_base: track.time_base,
         duration_ticks: track.duration.map(|duration| duration.get()),
     })

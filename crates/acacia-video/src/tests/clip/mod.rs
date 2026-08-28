@@ -4,7 +4,7 @@ use crate::decode::registry::BackendId;
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use acacia_core::AssetId;
 
-const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 
 #[test]
 fn loader_keeps_video_compressed_and_probes_metadata() {

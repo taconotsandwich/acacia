@@ -6,7 +6,7 @@ use super::*;
 use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::{BackendId, Selection};
 
-const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 
 fn clip() -> Arc<VideoClip> {
     Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"))
