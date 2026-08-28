@@ -111,6 +111,7 @@ impl Step {
                 })
             },
             probe_apple_av1_hardware_decoder,
+            acacia_audio::probe_default_audio_output_device,
             std::env::var_os,
         )
     }
@@ -122,6 +123,7 @@ impl Step {
         network_probe: impl FnOnce() -> Result<(), String>,
         av1_video_decode_probe: impl FnOnce() -> Result<Option<bool>, GpuProbeFailure>,
         apple_av1_hardware_decode_probe: impl FnOnce() -> Option<bool>,
+        audio_output_probe: impl FnOnce() -> Result<(), String>,
         mut environment: impl FnMut(&'static str) -> Option<OsString>,
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
         let digests =
@@ -135,6 +137,7 @@ impl Step {
                 network_probe,
                 av1_video_decode_probe,
                 apple_av1_hardware_decode_probe,
+                audio_output_probe,
                 &mut environment,
             )
             .into_outcome()
@@ -223,6 +226,7 @@ fn preflight_with(
     network_probe: impl FnOnce() -> Result<(), String>,
     av1_video_decode_probe: impl FnOnce() -> Result<Option<bool>, GpuProbeFailure>,
     apple_av1_hardware_decode_probe: impl FnOnce() -> Option<bool>,
+    audio_output_probe: impl FnOnce() -> Result<(), String>,
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
     match capability {
@@ -237,8 +241,10 @@ fn preflight_with(
             classify_apple_av1_hardware_decoder(apple_av1_hardware_decode_probe())
         }
         RequiredCapabilityKind::BrowserRunner => preflight_browser_runner(environment),
-        RequiredCapabilityKind::AudioOutputDevice
-        | RequiredCapabilityKind::MetalToolchain
+        RequiredCapabilityKind::AudioOutputDevice => {
+            classify_audio_output_device(audio_output_probe())
+        }
+        RequiredCapabilityKind::MetalToolchain
         | RequiredCapabilityKind::LinuxKdeGui
         | RequiredCapabilityKind::MacOsGui
         | RequiredCapabilityKind::MacOsCodesignHdiutil
@@ -416,6 +422,15 @@ fn classify_network_isolation(result: Result<(), String>) -> CapabilityPreflight
         Ok(()) => CapabilityPreflight::Ready,
         Err(reason) => CapabilityPreflight::Unavailable(format!(
             "required linux-network-isolation capability is unavailable: {reason}"
+        )),
+    }
+}
+
+fn classify_audio_output_device(result: Result<(), String>) -> CapabilityPreflight {
+    match result {
+        Ok(()) => CapabilityPreflight::Ready,
+        Err(reason) => CapabilityPreflight::Unavailable(format!(
+            "required audio-output-device capability is unavailable: {reason}"
         )),
     }
 }

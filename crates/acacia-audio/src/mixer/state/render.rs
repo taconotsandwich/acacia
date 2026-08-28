@@ -1,5 +1,10 @@
 use super::*;
 
+mod resample;
+use resample::{
+    convert_source_format_into, resampled_frame_count, streaming_input_frames, ResampleSpec,
+};
+
 pub(super) enum VoiceRenderResult {
     Rendered(BusId),
     Finished,
@@ -75,6 +80,7 @@ pub(super) fn new_active_voice(params: ActiveVoiceParams) -> ActiveVoice {
         clip_channels: params.clip_channels,
         playback_position: (params.start_frame as usize)
             .saturating_mul(params.clip_channels as usize),
+        resample_phase: 0.0,
         bus: params.bus,
         volume: params.volume,
         pitch: params.pitch,
@@ -215,31 +221,77 @@ pub(super) fn render_voice_to_scratch(
             }
             convert_source_format_into(
                 &scratch.decoded,
-                clip_channels,
-                effective_src_rate,
-                shape.sample_rate,
-                shape.channels,
-                shape.frames,
+                ResampleSpec {
+                    input_channels: clip_channels,
+                    source_rate: effective_src_rate,
+                    output_rate: shape.sample_rate,
+                    source_phase: 0.0,
+                    output_channels: shape.channels,
+                    max_output_frames: shape.frames,
+                },
                 &mut scratch.channel_matched,
             );
             false
         }
         VoiceSampleSource::Stream(stream) => {
-            let read = stream.pull_interleaved(source_frames_needed);
-            let decoded = stream.decoded_samples(read.frames_output);
-            if decoded.is_empty() {
-                return VoiceRenderResult::Finished;
+            match stream.synchronize_resample_generation() {
+                Some(true) => voice.resample_phase = 0.0,
+                Some(false) => {}
+                None => {
+                    voice.resample_phase = 0.0;
+                    return VoiceRenderResult::Skipped;
+                }
             }
-            convert_source_format_into(
-                decoded,
-                clip_channels,
+            let source_frames_needed = streaming_input_frames(
+                shape.frames,
+                voice.resample_phase,
                 effective_src_rate,
                 shape.sample_rate,
-                shape.channels,
-                shape.frames,
+            );
+            let read = stream.pull_resample_input(source_frames_needed);
+            if read.status == StreamingReadStatus::Flushed || read.generation_changed {
+                voice.resample_phase = 0.0;
+                return VoiceRenderResult::Skipped;
+            }
+            let decoded = stream.resample_input();
+            if decoded.is_empty() {
+                if read.status == StreamingReadStatus::Ended {
+                    return VoiceRenderResult::Finished;
+                }
+                stream.record_resample_underrun(
+                    shape.frames,
+                    effective_src_rate,
+                    shape.sample_rate,
+                );
+                scratch.processed.resize(shape.sample_count, 0.0);
+                return VoiceRenderResult::Rendered(voice.bus);
+            }
+            let decoded_frames = decoded.len() / clip_channels;
+            convert_source_format_into(
+                decoded,
+                ResampleSpec {
+                    input_channels: clip_channels,
+                    source_rate: effective_src_rate,
+                    output_rate: shape.sample_rate,
+                    source_phase: voice.resample_phase,
+                    output_channels: shape.channels,
+                    max_output_frames: shape.frames,
+                },
                 &mut scratch.channel_matched,
             );
-            read.status == StreamingReadStatus::Ended
+            let rendered_frames = scratch.channel_matched.len() / shape.channels;
+            let missing_output_frames = shape.frames.saturating_sub(rendered_frames);
+            stream.record_resample_underrun(
+                missing_output_frames,
+                effective_src_rate,
+                shape.sample_rate,
+            );
+            let rate_ratio = effective_src_rate as f64 / shape.sample_rate as f64;
+            let next_source_position = voice.resample_phase + rendered_frames as f64 * rate_ratio;
+            let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
+            voice.resample_phase = next_source_position - consumed_frames as f64;
+            stream.discard_resample_input(consumed_frames);
+            stream.resample_input_drained()
         }
     };
 
@@ -448,121 +500,6 @@ pub(super) fn buffer_requirements_for_shape(
 
 pub(super) fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> u32 {
     ((clip_sample_rate as f64 * pitch as f64) as u32).max(1)
-}
-
-pub(super) fn resampled_frame_count(src_frames: usize, src_rate: u32, dst_rate: u32) -> usize {
-    if src_frames == 0 || src_rate == 0 || dst_rate == 0 {
-        return 0;
-    }
-    ((src_frames as f64 * dst_rate as f64) / src_rate as f64).ceil() as usize
-}
-
-pub(super) fn convert_source_format_into(
-    input: &[f32],
-    input_channels: usize,
-    src_rate: u32,
-    dst_rate: u32,
-    output_channels: usize,
-    max_output_frames: usize,
-    output: &mut Vec<f32>,
-) {
-    output.clear();
-
-    if input.is_empty()
-        || input_channels == 0
-        || output_channels == 0
-        || src_rate == 0
-        || dst_rate == 0
-    {
-        return;
-    }
-
-    let src_frames = input.len() / input_channels;
-    let dst_frames = if src_rate == dst_rate {
-        src_frames
-    } else {
-        resampled_frame_count(src_frames, src_rate, dst_rate)
-    }
-    .min(max_output_frames);
-    output.resize(dst_frames.saturating_mul(output_channels), 0.0);
-    let ratio = src_rate as f64 / dst_rate as f64;
-    let direct = src_rate == dst_rate;
-
-    for dst_frame in 0..dst_frames {
-        let src_pos = dst_frame as f64 * ratio;
-        let src_frame_0 = (src_pos.floor() as usize).min(src_frames - 1);
-        let frac = (src_pos - src_frame_0 as f64) as f32;
-        let src_frame_1 = (src_frame_0 + 1).min(src_frames - 1);
-        let output_start = dst_frame * output_channels;
-
-        if input_channels == output_channels {
-            for channel in 0..input_channels {
-                output[output_start + channel] = interpolated_sample(
-                    input,
-                    input_channels,
-                    src_frame_0,
-                    src_frame_1,
-                    channel,
-                    frac,
-                    direct,
-                );
-            }
-        } else if input_channels == 1 {
-            let sample = interpolated_sample(
-                input,
-                input_channels,
-                src_frame_0,
-                src_frame_1,
-                0,
-                frac,
-                direct,
-            );
-            output[output_start..output_start + output_channels].fill(sample);
-        } else if output_channels == 1 {
-            let mut sum = 0.0;
-            for channel in 0..input_channels {
-                sum += interpolated_sample(
-                    input,
-                    input_channels,
-                    src_frame_0,
-                    src_frame_1,
-                    channel,
-                    frac,
-                    direct,
-                );
-            }
-            output[output_start] = sum / input_channels as f32;
-        } else {
-            for channel in 0..input_channels.min(output_channels) {
-                output[output_start + channel] = interpolated_sample(
-                    input,
-                    input_channels,
-                    src_frame_0,
-                    src_frame_1,
-                    channel,
-                    frac,
-                    direct,
-                );
-            }
-        }
-    }
-}
-
-fn interpolated_sample(
-    input: &[f32],
-    input_channels: usize,
-    src_frame_0: usize,
-    src_frame_1: usize,
-    channel: usize,
-    fraction: f32,
-    direct: bool,
-) -> f32 {
-    let sample_0 = input[src_frame_0 * input_channels + channel];
-    if direct {
-        return sample_0;
-    }
-    let sample_1 = input[src_frame_1 * input_channels + channel];
-    sample_0 + fraction * (sample_1 - sample_0)
 }
 
 pub(super) fn mix_add_to_len(destination: &mut [f32], source: &[f32], max_len: usize) {

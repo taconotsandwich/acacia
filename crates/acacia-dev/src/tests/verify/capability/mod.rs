@@ -137,9 +137,39 @@ fn successful_gpu_probe_runs_the_child_test() {
 }
 
 #[test]
-fn non_gpu_capabilities_do_not_invoke_the_gpu_probe() {
-    for capability in [
+fn audio_output_probe_controls_capability_availability() {
+    let mut environment = |name| panic!("unexpected environment lookup: {name}");
+    assert_eq!(
+        preflight_with(
+            RequiredCapabilityKind::AudioOutputDevice,
+            || panic!("unexpected GPU probe"),
+            || panic!("unexpected network probe"),
+            || panic!("unexpected AV1 video decode probe"),
+            || panic!("unexpected Apple AV1 probe"),
+            || Ok(()),
+            &mut environment,
+        ),
+        CapabilityPreflight::Ready
+    );
+
+    let CapabilityPreflight::Unavailable(reason) = preflight_with(
         RequiredCapabilityKind::AudioOutputDevice,
+        || panic!("unexpected GPU probe"),
+        || panic!("unexpected network probe"),
+        || panic!("unexpected AV1 video decode probe"),
+        || panic!("unexpected Apple AV1 probe"),
+        || Err("injected missing output device".to_owned()),
+        &mut environment,
+    ) else {
+        panic!("audio output probe failure must make the capability unavailable");
+    };
+    assert!(reason.contains("audio-output-device"));
+    assert!(reason.contains("injected missing output device"));
+}
+
+#[test]
+fn capabilities_without_probes_do_not_invoke_hardware_probes() {
+    for capability in [
         RequiredCapabilityKind::MetalToolchain,
         RequiredCapabilityKind::LinuxKdeGui,
         RequiredCapabilityKind::MacOsGui,
@@ -156,6 +186,7 @@ fn non_gpu_capabilities_do_not_invoke_the_gpu_probe() {
                 || Ok(()),
                 || panic!("unexpected AV1 video decode probe"),
                 || panic!("unexpected Apple AV1 probe"),
+                || panic!("unexpected audio output probe"),
                 &mut environment,
             ),
             CapabilityPreflight::Ready
@@ -172,6 +203,7 @@ fn network_isolation_probe_failure_is_unavailable() {
         || Err("injected netem denial".to_string()),
         || panic!("unexpected AV1 video decode probe"),
         || panic!("unexpected Apple AV1 probe"),
+        || panic!("unexpected audio output probe"),
         &mut environment,
     ) else {
         panic!("network isolation probe failure must be unavailable");
@@ -189,6 +221,7 @@ fn av1_video_decode_queue_capability_is_ready_when_the_selected_adapter_reports_
             || panic!("unexpected network probe"),
             || Ok(Some(true)),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |_| panic!("unexpected environment lookup"),
         );
 
@@ -207,6 +240,7 @@ fn av1_video_decode_queue_capability_is_unavailable_when_absent_or_unsurfaced() 
                     || panic!("unexpected network probe"),
                     || Ok(support),
                     || panic!("unexpected Apple AV1 probe"),
+                    || panic!("unexpected audio output probe"),
                     |_| panic!("unexpected environment lookup"),
                 )
         else {
@@ -232,6 +266,7 @@ fn apple_hardware_av1_decoder_capability_is_ready_when_videotoolbox_reports_it()
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || Some(true),
+            || panic!("unexpected audio output probe"),
             |_| panic!("unexpected environment lookup"),
         );
 
@@ -250,6 +285,7 @@ fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple
                     || panic!("unexpected network probe"),
                     || panic!("unexpected AV1 video decode probe"),
                     || support,
+                    || panic!("unexpected audio output probe"),
                     |_| panic!("unexpected environment lookup"),
                 )
         else {
@@ -275,6 +311,7 @@ fn configured_browser_runner_capability_is_ready() {
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |name| {
                 assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
                 Some(OsString::from("/configured/browser-runner"))
@@ -295,6 +332,7 @@ fn unconfigured_browser_runner_capability_is_unavailable() {
                 || panic!("unexpected network probe"),
                 || panic!("unexpected AV1 video decode probe"),
                 || panic!("unexpected Apple AV1 probe"),
+                || panic!("unexpected audio output probe"),
                 |name| {
                     assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
                     None
@@ -317,6 +355,7 @@ fn empty_browser_runner_configuration_fails_preflight() {
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |name| {
                 assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
                 Some(OsString::new())
@@ -339,6 +378,7 @@ fn configured_target_device_capability_is_ready() {
         || panic!("unexpected network probe"),
         || panic!("unexpected AV1 video decode probe"),
         || panic!("unexpected Apple AV1 probe"),
+        || panic!("unexpected audio output probe"),
         |name| match name {
             TARGET_DEVICE_RUNNER_PATH_ENV | TARGET_DEVICE_ID_ENV => Some(OsString::new()),
             _ => panic!("unexpected environment lookup: {name}"),
@@ -358,6 +398,7 @@ fn unconfigured_target_device_capability_is_unavailable() {
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |_| None,
         )
     else {
@@ -378,6 +419,7 @@ fn target_device_runner_without_device_id_fails() {
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |name| (name == TARGET_DEVICE_RUNNER_PATH_ENV).then(OsString::new),
         )
     else {
@@ -397,6 +439,7 @@ fn target_device_id_without_runner_fails() {
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |name| (name == TARGET_DEVICE_ID_ENV).then(OsString::new),
         )
     else {
@@ -418,6 +461,7 @@ fn steps_without_target_device_marker_do_not_read_target_device_environment() {
             || panic!("unexpected network probe"),
             || panic!("unexpected AV1 video decode probe"),
             || panic!("unexpected Apple AV1 probe"),
+            || panic!("unexpected audio output probe"),
             |_| panic!("unexpected target-device environment lookup"),
         )
         .is_ok());
@@ -488,6 +532,7 @@ fn required_artifact_failure_precedes_gpu_unavailability() {
         || panic!("network probe must not run before required artifact validation"),
         || panic!("AV1 video decode probe must not run before required artifact validation"),
         || panic!("Apple AV1 probe must not run before required artifact validation"),
+        || panic!("audio output probe must not run before required artifact validation"),
         |_| panic!("environment lookup must not run before required artifact validation"),
     ) else {
         panic!("missing required artifact must fail");

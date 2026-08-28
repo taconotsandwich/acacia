@@ -15,6 +15,25 @@ pub(crate) fn video_steps() -> Vec<Step> {
         )
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
+        required_libtest_step(
+            "video.audio-sync-device",
+            "video audio synchronization device tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-video",
+                "--lib",
+                "ui::tests::audio_sync_device::",
+                "--",
+                "--ignored",
+                "--test-threads=1",
+                "--nocapture",
+            ],
+            RequiredCapabilityKind::AudioOutputDevice,
+            LibtestSelection::new(Some("ui::tests::audio_sync_device::"), false, true),
+            vec![LibtestSuite::new("acacia-video", CargoTestTarget::Lib)],
+        )
+        .with_timeout(Duration::from_secs(900)),
         libtest_step(
             "video.importer",
             "video importer tests",

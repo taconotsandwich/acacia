@@ -105,7 +105,7 @@ fn apply_audio_commands(
 }
 
 #[test]
-fn audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
+fn simulated_audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
     use acacia_audio::AudioClock;
 
     let video = write_temp_video("audio-sync");

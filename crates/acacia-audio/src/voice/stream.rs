@@ -15,6 +15,12 @@ const CONTROL_FLAGS: u64 = CONTROL_ACTIVE | CONTROL_FLUSHING;
 const GENERATION_MASK: u64 = !CONTROL_FLAGS;
 const INITIAL_GENERATION: u64 = 1;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StreamingVoiceCursor {
+    pub generation: u64,
+    pub consumed_frames: u64,
+}
+
 /// Creates the producer and one-shot consumer token for a streaming voice.
 ///
 /// This allocation and all producer methods (`write_interleaved`, `flush`,
@@ -53,6 +59,7 @@ pub fn streaming_voice(
         control: AtomicU64::new(INITIAL_GENERATION),
         ended_generation: AtomicU64::new(0),
         consumer_ended_generation: AtomicU64::new(0),
+        consumed_frames: AtomicU64::new(0),
         underrun_frames: AtomicU64::new(0),
         consumer_claimed: AtomicBool::new(false),
         consumer_active: AtomicBool::new(false),
@@ -81,6 +88,7 @@ struct StreamingVoiceRing {
     control: AtomicU64,
     ended_generation: AtomicU64,
     consumer_ended_generation: AtomicU64,
+    consumed_frames: AtomicU64,
     underrun_frames: AtomicU64,
     consumer_claimed: AtomicBool,
     consumer_active: AtomicBool,
@@ -103,6 +111,22 @@ impl StreamingVoiceRing {
         write_position
             .wrapping_sub(read_position)
             .min(self.capacity_frames)
+    }
+
+    fn cursor(&self) -> Option<StreamingVoiceCursor> {
+        let control_before = self.control.load(Ordering::Acquire);
+        if control_before & CONTROL_FLAGS != 0 {
+            return None;
+        }
+        let consumed_frames = self.consumed_frames.load(Ordering::Acquire);
+        let control_after = self.control.load(Ordering::Acquire);
+        if control_before != control_after || control_after & CONTROL_FLAGS != 0 {
+            return None;
+        }
+        Some(StreamingVoiceCursor {
+            generation: control_after & GENERATION_MASK,
+            consumed_frames,
+        })
     }
 }
 
@@ -195,6 +219,7 @@ impl StreamingVoiceProducer {
             .flush_position
             .store(flush_position, Ordering::Relaxed);
         self.ring.ended_generation.store(0, Ordering::Relaxed);
+        self.ring.consumed_frames.store(0, Ordering::Relaxed);
         self.finished = false;
         self.generation = next_generation;
         self.ring.control.store(next_generation, Ordering::Release);
@@ -230,6 +255,10 @@ impl StreamingVoiceProducer {
 
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    pub fn cursor(&self) -> Option<StreamingVoiceCursor> {
+        self.ring.cursor()
     }
 
     pub fn capacity_frames(&self) -> usize {
@@ -285,6 +314,10 @@ impl StreamingVoiceConsumer {
         self.ring.capacity_frames
     }
 
+    pub fn cursor(&self) -> Option<StreamingVoiceCursor> {
+        self.ring.cursor()
+    }
+
     /// Returns cumulative missing source frames replaced with silence.
     /// Multichannel frames count once; flushes and end-of-stream tails are not
     /// underruns.
@@ -331,6 +364,9 @@ impl StreamingVoiceConsumer {
             read_position: 0,
             generation: 0,
             owns_activity: false,
+            decoded_frames: 0,
+            input_ended: false,
+            underrun_phase: 0.0,
         };
 
         // Publish activity first so a monitor retaining while unclaimed or
@@ -382,154 +418,12 @@ pub struct StreamingVoiceSource {
     read_position: usize,
     generation: u64,
     owns_activity: bool,
+    decoded_frames: usize,
+    input_ended: bool,
+    underrun_phase: f64,
 }
 
-impl StreamingVoiceSource {
-    pub(crate) fn sample_rate(&self) -> u32 {
-        self.ring.sample_rate
-    }
-
-    pub(crate) fn channels(&self) -> u16 {
-        self.ring.channels
-    }
-
-    pub(crate) fn read_interleaved(
-        &mut self,
-        output: &mut [f32],
-        requested_frames: usize,
-    ) -> StreamingRead {
-        self.read_interleaved_after_first_frame(output, requested_frames, || {})
-    }
-
-    pub(crate) fn pull_interleaved(&mut self, requested_frames: usize) -> StreamingRead {
-        let stored_frames = requested_frames.min(self.ring.capacity_frames);
-        let stored_samples = stored_frames.saturating_mul(usize::from(self.ring.channels));
-        let decoded_pointer = self.ring.decoded_slots.as_ptr().cast::<f32>().cast_mut();
-        // SAFETY: The atomically claimed consumer is the only handle that ever
-        // accesses decoded_slots, UnsafeCell has the same layout as f32, and
-        // stored_samples cannot exceed the fixed allocation. The slice lives
-        // only for this synchronous pull.
-        let decoded = unsafe { std::slice::from_raw_parts_mut(decoded_pointer, stored_samples) };
-        self.read_interleaved(decoded, requested_frames)
-    }
-
-    pub(crate) fn decoded_samples(&self, frames: usize) -> &[f32] {
-        let samples = frames
-            .min(self.ring.capacity_frames)
-            .saturating_mul(usize::from(self.ring.channels));
-        let decoded_pointer = self.ring.decoded_slots.as_ptr().cast::<f32>();
-        // SAFETY: Only this claimed consumer accesses decoded_slots, UnsafeCell
-        // has the same layout as f32, and pull_interleaved initialized the
-        // returned prefix before use.
-        unsafe { std::slice::from_raw_parts(decoded_pointer, samples) }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn read_interleaved_with_test_hook(
-        &mut self,
-        output: &mut [f32],
-        requested_frames: usize,
-        after_first_frame: impl FnOnce(),
-    ) -> StreamingRead {
-        self.read_interleaved_after_first_frame(output, requested_frames, after_first_frame)
-    }
-
-    fn read_interleaved_after_first_frame(
-        &mut self,
-        output: &mut [f32],
-        requested_frames: usize,
-        after_first_frame: impl FnOnce(),
-    ) -> StreamingRead {
-        output.fill(0.0);
-
-        let channels = usize::from(self.ring.channels);
-        let stored_frames = (output.len() / channels).min(requested_frames);
-
-        let control = self.ring.control.load(Ordering::Acquire);
-        if control & CONTROL_FLAGS != 0 {
-            return StreamingRead::flushed(stored_frames);
-        }
-
-        let active_control = control | CONTROL_ACTIVE;
-        if self
-            .ring
-            .control
-            .compare_exchange(control, active_control, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return StreamingRead::flushed(stored_frames);
-        }
-        let active_read = ActiveRead::new(&self.ring.control);
-
-        let generation = control & GENERATION_MASK;
-        if generation != self.generation {
-            self.generation = generation;
-            self.read_position = self.ring.flush_position.load(Ordering::Acquire);
-        }
-
-        let published_write = self.ring.write_position.load(Ordering::Acquire);
-        let available_frames = published_write
-            .wrapping_sub(self.read_position)
-            .min(self.ring.capacity_frames)
-            .min(stored_frames);
-
-        let mut after_first_frame = Some(after_first_frame);
-        for frame in 0..available_frames {
-            let ring_frame = self.read_position.wrapping_add(frame) % self.ring.capacity_frames;
-            let ring_start = ring_frame * channels;
-            let output_start = frame * channels;
-            for channel in 0..channels {
-                // SAFETY: The Acquire load of write_position published this
-                // frame, and CONTROL_ACTIVE prevents a flush from reclaiming it
-                // until this bulk read clears that flag.
-                output[output_start + channel] =
-                    unsafe { *self.ring.slots[ring_start + channel].get() };
-            }
-            if let Some(after_first_frame) = after_first_frame.take() {
-                after_first_frame();
-            }
-        }
-
-        let new_read_position = self.read_position.wrapping_add(available_frames);
-        self.ring
-            .read_position
-            .store(new_read_position, Ordering::Release);
-        let ended = self.ring.ended_generation.load(Ordering::Acquire) == generation
-            && new_read_position == self.ring.write_position.load(Ordering::Acquire);
-        let previous_control = active_read.finish();
-
-        if previous_control != active_control {
-            output.fill(0.0);
-            return StreamingRead::flushed(stored_frames);
-        }
-
-        self.read_position = new_read_position;
-        let missing_frames = requested_frames - available_frames;
-        if missing_frames > 0 && !ended {
-            self.ring
-                .underrun_frames
-                .fetch_add(missing_frames as u64, Ordering::Relaxed);
-        }
-        if ended {
-            self.ring
-                .consumer_ended_generation
-                .store(generation, Ordering::Release);
-        }
-
-        StreamingRead {
-            frames_output: if ended {
-                available_frames
-            } else {
-                stored_frames
-            },
-            status: if ended {
-                StreamingReadStatus::Ended
-            } else {
-                StreamingReadStatus::Running
-            },
-        }
-    }
-}
+mod read;
 
 impl fmt::Debug for StreamingVoiceSource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -552,15 +446,17 @@ impl Drop for StreamingVoiceSource {
 }
 
 pub(crate) struct StreamingRead {
-    pub(crate) frames_output: usize,
+    pub(crate) frames_read: usize,
     pub(crate) status: StreamingReadStatus,
+    pub(crate) generation_changed: bool,
 }
 
 impl StreamingRead {
-    fn flushed(frames_output: usize) -> Self {
+    fn flushed(generation_changed: bool) -> Self {
         Self {
-            frames_output,
+            frames_read: 0,
             status: StreamingReadStatus::Flushed,
+            generation_changed,
         }
     }
 }

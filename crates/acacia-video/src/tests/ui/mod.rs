@@ -446,6 +446,10 @@ include!("sandbox.rs");
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
 
+#[cfg(feature = "audio")]
+#[path = "audio_sync_device.rs"]
+mod audio_sync_device;
+
 /// Mark a live playback, reload a document in which the `<Video>` has moved
 /// down one DOM index, and report whether the marked playback survived.
 ///

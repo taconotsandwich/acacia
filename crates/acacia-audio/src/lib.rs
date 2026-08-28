@@ -59,7 +59,10 @@ pub use node_descriptors::{
 pub use node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
-pub use output::{audio_has_error, AudioOutputStream};
+pub use output::{
+    audio_has_error, probe_default_audio_output_device, AudioOutputStream,
+    AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+};
 pub use plugin::{refresh_audio_mixer_state, stop_active_audio_voices, AudioPlugin};
 pub use spatial::{
     attenuation::AttenuationModel,
@@ -75,7 +78,8 @@ pub use voice::{
     scoring::{compute_voice_score, VirtualVoice},
     source::{VoiceSource, VoiceState},
     stream::{
-        streaming_voice, StreamingVoiceConsumer, StreamingVoiceProducer, STREAMING_VOICE_LATENCY_MS,
+        streaming_voice, StreamingVoiceConsumer, StreamingVoiceCursor, StreamingVoiceProducer,
+        STREAMING_VOICE_LATENCY_MS,
     },
 };
 

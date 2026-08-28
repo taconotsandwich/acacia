@@ -81,6 +81,13 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
 fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_handle() {
     const SAMPLE_RATE: u32 = 1_000;
     let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
+    assert_eq!(
+        consumer.cursor(),
+        Some(crate::voice::stream::StreamingVoiceCursor {
+            generation: producer.generation(),
+            consumed_frames: 0,
+        })
+    );
 
     assert!(!consumer.is_claimed());
     assert!(!consumer.is_active());
@@ -106,6 +113,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     let first_read = source.read_interleaved(&mut first_output, 2);
     assert_eq!(first_read.status, StreamingReadStatus::Running);
     assert_eq!(first_output, [1.0, 2.0]);
+    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 2);
     assert_eq!(producer.buffered_frames(), 2);
     assert_eq!(producer.writable_frames(), capacity_frames - 2);
     assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
@@ -118,16 +126,24 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     assert_eq!(producer.writable_frames(), capacity_frames);
     assert_eq!(consumer.underrun_frames(), 2);
     assert_eq!(consumer.underrun_frames(), producer.underrun_frames());
+    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 4);
 
     assert_eq!(producer.write_interleaved(&[5.0, 6.0, 7.0]), 3);
     assert_eq!(consumer.buffered_frames(), 3);
     assert_eq!(producer.writable_frames(), capacity_frames - 3);
-    producer.flush();
+    let generation = producer.flush();
     assert_eq!(producer.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
     assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
     assert_eq!(consumer.underrun_frames(), 2);
     assert_eq!(consumer.ended_generation(), None);
+    assert_eq!(
+        consumer.cursor(),
+        Some(crate::voice::stream::StreamingVoiceCursor {
+            generation,
+            consumed_frames: 0,
+        })
+    );
 
     let ended_generation = producer.generation();
     assert_eq!(producer.write_interleaved(&[8.0, 9.0]), 2);
@@ -137,6 +153,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     assert_eq!(ending_read.status, StreamingReadStatus::Ended);
     assert_eq!(ending_output, [8.0, 9.0]);
     assert_eq!(consumer.ended_generation(), Some(ended_generation));
+    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 2);
 
     drop(source);
     assert!(consumer.is_claimed());
@@ -249,4 +266,125 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
 
     assert_eq!(buffer_output, [0.0, 0.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.0]);
     assert_eq!(stream_output, buffer_output);
+}
+
+#[test]
+fn streaming_resampling_keeps_the_consumed_cursor_within_two_source_frames_over_two_minutes() {
+    const SOURCE_RATE: u32 = 48_000;
+    const OUTPUT_RATE: u32 = 44_100;
+    const CALLBACK_FRAMES: usize = 512;
+    const CALLBACKS: usize = 10_336;
+
+    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut producer =
+        apply_streaming_test_voice(&mut mixer, VoiceId(56), SOURCE_RATE, 1);
+    let refill = vec![0.25; producer.capacity_frames()];
+    assert_eq!(producer.write_interleaved(&refill), refill.len());
+    let mut output = [0.0; CALLBACK_FRAMES];
+    let mut max_drift_frames = 0.0_f64;
+
+    for callback in 1..=CALLBACKS {
+        mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
+        let cursor = producer.cursor().expect("cursor is stable between callbacks");
+        let expected = callback as f64 * CALLBACK_FRAMES as f64 * SOURCE_RATE as f64
+            / OUTPUT_RATE as f64;
+        max_drift_frames = max_drift_frames.max((cursor.consumed_frames as f64 - expected).abs());
+
+        let writable = producer.writable_frames();
+        assert_eq!(producer.write_interleaved(&refill[..writable]), writable);
+    }
+
+    let consumed = producer
+        .cursor()
+        .expect("cursor after rendering")
+        .consumed_frames;
+    eprintln!(
+        "streaming resample cursor: consumed={consumed} max_drift_frames={max_drift_frames:.6}"
+    );
+    assert!(consumed > 0, "the mixer must consume source frames");
+    assert_eq!(producer.underrun_frames(), 0);
+    assert!(
+        max_drift_frames <= 2.0,
+        "cursor drifted {max_drift_frames:.6} source frames"
+    );
+}
+
+#[test]
+fn resampled_cursor_retains_fractional_phase_through_repeated_underruns() {
+    const SOURCE_RATE: u32 = 48_000;
+    const OUTPUT_RATE: u32 = 44_100;
+    const CALLBACK_FRAMES: usize = 512;
+    const SUPPLIED_FRAMES: usize = 137;
+    const CALLBACKS: usize = 256;
+
+    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(58), SOURCE_RATE, 1);
+    let supplied = [0.25; SUPPLIED_FRAMES];
+    let mut output = [0.0; CALLBACK_FRAMES];
+    let mut max_drift_frames = 0.0_f64;
+
+    for callback in 1..=CALLBACKS {
+        assert_eq!(producer.write_interleaved(&supplied), SUPPLIED_FRAMES);
+        mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
+        let cursor = producer.cursor().expect("cursor after partial callback");
+        let expected = callback as f64 * CALLBACK_FRAMES as f64 * SOURCE_RATE as f64
+            / OUTPUT_RATE as f64
+            - producer.underrun_frames() as f64;
+        max_drift_frames = max_drift_frames.max((cursor.consumed_frames as f64 - expected).abs());
+    }
+
+    let cursor = producer.cursor().expect("cursor after underruns");
+    let underrun_frames = producer.underrun_frames();
+    eprintln!(
+        "streaming resample underruns: consumed={} underrun_frames={underrun_frames} max_drift_frames={max_drift_frames:.6}",
+        cursor.consumed_frames
+    );
+    assert!(cursor.consumed_frames > 0);
+    assert!(underrun_frames > 0, "the test must induce underruns");
+    assert!(
+        max_drift_frames <= 3.0,
+        "cursor drifted {max_drift_frames:.6} source frames across repeated underruns"
+    );
+}
+
+#[test]
+fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
+    const SOURCE_RATE: u32 = 48_000;
+    const OUTPUT_RATE: u32 = 44_100;
+    const CALLBACK_FRAMES: usize = 512;
+
+    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let voice_id = VoiceId(57);
+    let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SOURCE_RATE, 1);
+    let samples = vec![0.25; producer.capacity_frames()];
+    assert_eq!(producer.write_interleaved(&samples), samples.len());
+    let mut output = [0.0; CALLBACK_FRAMES];
+
+    mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
+    let before_pause = producer
+        .cursor()
+        .expect("cursor after playback")
+        .consumed_frames;
+    assert!(before_pause > 0);
+    mixer.apply_command(AudioCommand::PauseVoice { voice_id });
+    for _ in 0..8 {
+        mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
+    }
+    assert_eq!(
+        producer
+            .cursor()
+            .expect("cursor while paused")
+            .consumed_frames,
+        before_pause
+    );
+
+    mixer.apply_command(AudioCommand::ResumeVoice { voice_id });
+    mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
+    assert!(
+        producer
+            .cursor()
+            .expect("cursor after resume")
+            .consumed_frames
+            > before_pause
+    );
 }

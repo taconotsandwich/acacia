@@ -32,6 +32,7 @@ pub struct ActiveVoice {
     pub clip_sample_rate: u32,
     pub clip_channels: u16,
     pub playback_position: usize,
+    pub resample_phase: f64,
     pub bus: BusId,
     pub volume: f32,
     pub pitch: f32,

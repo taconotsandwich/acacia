@@ -227,6 +227,11 @@ impl AudioDecodeStream {
         self.ended
     }
 
+    #[cfg(test)]
+    pub(crate) fn cursor(&self) -> Option<acacia_audio::StreamingVoiceCursor> {
+        self.monitor.cursor()
+    }
+
     pub(crate) fn voice_ended_current_generation(&self) -> bool {
         self.is_primed() && self.monitor.ended_generation() == Some(self.generation)
     }

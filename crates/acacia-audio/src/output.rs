@@ -1,5 +1,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use std::time::{Duration, Instant};
+
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use std::{cell::Cell, rc::Rc};
 
@@ -15,6 +18,11 @@ use crate::mixer::AudioMixerState;
 static AUDIO_ERROR_FLAG: AtomicBool = AtomicBool::new(false);
 const MAX_COMMANDS_PER_CALLBACK: usize = 256;
 const FALLBACK_MAX_CALLBACK_FRAMES: usize = 4096;
+pub const AUDIO_OUTPUT_PROBE_SAMPLE_RATE: u32 = 44_100;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+const AUDIO_OUTPUT_PROBE_TIMEOUT: Duration = Duration::from_millis(750);
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+const AUDIO_OUTPUT_PROBE_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 /// Returns true if the audio output stream has encountered an error.
 pub fn audio_has_error() -> bool {
@@ -57,6 +65,41 @@ fn requested_stream_buffer_size(
             cpal::BufferSize::Fixed(requested)
         }
     }
+}
+
+fn f32_config_at_rate(
+    supported_configs: &[cpal::SupportedStreamConfigRange],
+    sample_rate: cpal::SampleRate,
+    preferred_channels: cpal::ChannelCount,
+) -> Option<cpal::SupportedStreamConfig> {
+    supported_configs
+        .iter()
+        .copied()
+        .filter(|config| config.sample_format() == cpal::SampleFormat::F32)
+        .filter_map(|config| config.try_with_sample_rate(sample_rate))
+        .min_by_key(|config| config.channels() != preferred_channels)
+}
+
+fn select_f32_output_config(
+    requested_sample_rate: cpal::SampleRate,
+    default_config: cpal::SupportedStreamConfig,
+    supported_configs: &[cpal::SupportedStreamConfigRange],
+) -> Option<cpal::SupportedStreamConfig> {
+    f32_config_at_rate(
+        supported_configs,
+        requested_sample_rate,
+        default_config.channels(),
+    )
+    .or_else(|| {
+        (default_config.sample_format() == cpal::SampleFormat::F32).then_some(default_config)
+    })
+    .or_else(|| {
+        f32_config_at_rate(
+            supported_configs,
+            default_config.sample_rate(),
+            default_config.channels(),
+        )
+    })
 }
 
 fn warm_callback_frames(
@@ -145,12 +188,43 @@ impl AudioOutputStream {
             .default_output_config()
             .map_err(|e| format!("failed to get default output config: {e}"))?;
 
-        let sample_rate = supported_config.sample_rate();
-        let supported_buffer_size = *supported_config.buffer_size();
+        let supported_configs = match device.supported_output_configs() {
+            Ok(configs) => configs.collect::<Vec<_>>(),
+            Err(err) => {
+                eprintln!(
+                    "failed to query supported audio output configurations; using the device default: {err}"
+                );
+                Vec::new()
+            }
+        };
+        let selected_config = select_f32_output_config(
+            config.sample_rate,
+            supported_config,
+            &supported_configs,
+        )
+        .ok_or_else(|| {
+            format!(
+                "default audio output device has no f32 configuration at the requested {} Hz or default {} Hz rate (default sample format is {:?})",
+                config.sample_rate,
+                supported_config.sample_rate(),
+                supported_config.sample_format()
+            )
+        })?;
+
+        if selected_config.sample_rate() != config.sample_rate {
+            eprintln!(
+                "audio device does not support the configured f32 output rate of {} Hz; using the device default rate of {} Hz",
+                config.sample_rate,
+                selected_config.sample_rate()
+            );
+        }
+
+        let sample_rate = selected_config.sample_rate();
+        let supported_buffer_size = *selected_config.buffer_size();
         let requested_buffer_size =
             requested_stream_buffer_size(config.buffer_size, supported_buffer_size);
         let requested_stream_config = cpal::StreamConfig {
-            channels: supported_config.channels(),
+            channels: selected_config.channels(),
             sample_rate,
             buffer_size: requested_buffer_size,
         };
@@ -218,6 +292,61 @@ impl AudioOutputStream {
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         let _ = Box::leak(Box::new(self));
     }
+}
+
+/// Open and start the default audio output stream, then verify that its DSP clock advances.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub fn probe_default_audio_output_device() -> Result<(), String> {
+    let (_command_tx, command_rx) = crossbeam_channel::unbounded();
+    let config = AudioConfig {
+        sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+        ..AudioConfig::default()
+    };
+    let (stream, clock) = AudioOutputStream::open(&config, command_rx).map_err(|err| {
+        format!("default audio output device probe could not open and start: {err}")
+    })?;
+    if clock.sample_rate() != AUDIO_OUTPUT_PROBE_SAMPLE_RATE {
+        drop(stream);
+        return Err(format!(
+            "default audio output device does not support the required {} Hz probe rate (opened at {} Hz)",
+            AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+            clock.sample_rate()
+        ));
+    }
+    let initial_samples = clock.current_samples();
+    let deadline = Instant::now() + AUDIO_OUTPUT_PROBE_TIMEOUT;
+
+    loop {
+        if audio_has_error() {
+            drop(stream);
+            return Err(
+                "default audio output device reported a stream error before its DSP clock advanced"
+                    .to_string(),
+            );
+        }
+
+        let observed_samples = clock.current_samples();
+        if observed_samples > initial_samples {
+            drop(stream);
+            return Ok(());
+        }
+
+        if Instant::now() >= deadline {
+            drop(stream);
+            return Err(format!(
+                "default audio output device DSP clock did not advance within {} ms (remained at {initial_samples} samples)",
+                AUDIO_OUTPUT_PROBE_TIMEOUT.as_millis()
+            ));
+        }
+
+        std::thread::sleep(AUDIO_OUTPUT_PROBE_POLL_INTERVAL);
+    }
+}
+
+/// Report that a synchronous output-device probe cannot run before Web Audio activation.
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub fn probe_default_audio_output_device() -> Result<(), String> {
+    Err("default audio output device probe requires native stream startup; Web Audio requires user activation".to_string())
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
