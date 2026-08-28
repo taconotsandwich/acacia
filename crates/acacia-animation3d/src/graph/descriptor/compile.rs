@@ -96,26 +96,29 @@ fn build_parameter_layout(
             ));
         }
 
-        let binding = match parameter.default_value {
-            AnimationParameterDefault::Float(_) => {
+        let binding = match &parameter.default_value {
+            AnimationParameterDefault::Float(default) => {
                 let index = layout.float_names.len() as u16;
                 layout.float_names.insert(parameter.name.clone(), index);
+                layout.float_defaults.push(*default);
                 ParameterBinding {
                     kind: ParameterKind::Float,
                     index,
                 }
             }
-            AnimationParameterDefault::Bool(_) => {
+            AnimationParameterDefault::Bool(default) => {
                 let index = layout.bool_names.len() as u16;
                 layout.bool_names.insert(parameter.name.clone(), index);
+                layout.bool_defaults.push(*default);
                 ParameterBinding {
                     kind: ParameterKind::Bool,
                     index,
                 }
             }
-            AnimationParameterDefault::Int(_) => {
+            AnimationParameterDefault::Int(default) => {
                 let index = layout.int_names.len() as u16;
                 layout.int_names.insert(parameter.name.clone(), index);
+                layout.int_defaults.push(*default);
                 ParameterBinding {
                     kind: ParameterKind::Int,
                     index,
@@ -129,9 +132,10 @@ fn build_parameter_layout(
                     index,
                 }
             }
-            AnimationParameterDefault::Vec3(_) => {
+            AnimationParameterDefault::Vec3(default) => {
                 let index = layout.vec3_names.len() as u16;
                 layout.vec3_names.insert(parameter.name.clone(), index);
+                layout.vec3_defaults.push(*default);
                 ParameterBinding {
                     kind: ParameterKind::Vec3,
                     index,

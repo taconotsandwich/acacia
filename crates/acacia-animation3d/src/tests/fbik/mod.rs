@@ -47,11 +47,8 @@ fn make_params_with_target(target: Vec3) -> (ParameterLayout, AnimationParameter
     vec3_names.insert("target_pos".to_string(), 0u16);
     vec3_names.insert("target_rot".to_string(), 1u16);
     let layout = ParameterLayout {
-        float_names: Default::default(),
-        bool_names: Default::default(),
-        int_names: Default::default(),
-        trigger_names: Default::default(),
         vec3_names,
+        ..ParameterLayout::default()
     };
     let mut params = AnimationParameters::new(&layout);
     params.vec3s[0] = target;
@@ -71,13 +68,7 @@ fn test_fbik_no_effectors() {
         solver: make_default_solver(),
     };
 
-    let layout = ParameterLayout {
-        float_names: Default::default(),
-        bool_names: Default::default(),
-        int_names: Default::default(),
-        trigger_names: Default::default(),
-        vec3_names: Default::default(),
-    };
+    let layout = ParameterLayout::default();
     let params = AnimationParameters::new(&layout);
 
     solve_full_body_ik(&skeleton, &mut pose, &config, &params);

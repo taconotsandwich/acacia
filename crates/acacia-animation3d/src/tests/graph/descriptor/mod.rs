@@ -1,4 +1,5 @@
 use super::*;
+use crate::graph::parameter::AnimationParameters;
 
 fn asset(_name: &str) -> AssetId {
     AssetId::new()
@@ -222,6 +223,54 @@ fn compile_descriptor_builds_typed_graph() {
         .expect("state machine node");
     assert_eq!(state_node.0[0].sub_graph_range, 2..3);
     assert_eq!(state_node.1.len(), 2);
+}
+
+#[test]
+fn compiled_parameter_layout_seeds_authored_defaults() {
+    let descriptor = AnimationGraphDescriptor {
+        skeleton_id: AssetId::NIL,
+        parameters: vec![
+            AnimationParameterDescriptor {
+                id: AnimationParameterId(1),
+                name: "speed".to_string(),
+                default_value: AnimationParameterDefault::Float(1.25),
+            },
+            AnimationParameterDescriptor {
+                id: AnimationParameterId(2),
+                name: "grounded".to_string(),
+                default_value: AnimationParameterDefault::Bool(true),
+            },
+            AnimationParameterDescriptor {
+                id: AnimationParameterId(3),
+                name: "stance".to_string(),
+                default_value: AnimationParameterDefault::Int(-2),
+            },
+            AnimationParameterDescriptor {
+                id: AnimationParameterId(4),
+                name: "look_target".to_string(),
+                default_value: AnimationParameterDefault::Vec3(Vec3::new(0.0, 1.4, 5.0)),
+            },
+        ],
+        slots: Vec::new(),
+        nodes: vec![AnimationNodeDescriptor::Clip {
+            id: AnimationNodeId(1),
+            clip_id: asset("clip:idle"),
+            speed_parameter: None,
+        }],
+        output: AnimationNodeId(1),
+    };
+
+    let compiled = compile_descriptor(&descriptor).expect("compile descriptor");
+    let layout = &compiled.parameter_layout;
+    let parameters = AnimationParameters::new(layout);
+
+    assert_eq!(
+        parameters.vec3(layout.vec3_index("look_target").unwrap()),
+        Vec3::new(0.0, 1.4, 5.0)
+    );
+    assert_eq!(parameters.float(layout.float_index("speed").unwrap()), 1.25);
+    assert!(parameters.bool_val(layout.bool_index("grounded").unwrap()));
+    assert_eq!(parameters.int(layout.int_index("stance").unwrap()), -2);
 }
 
 #[test]

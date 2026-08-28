@@ -7,13 +7,17 @@ use serde::{Deserialize, Serialize};
 ///
 /// Shared across all instances of an animation graph so that
 /// [`AnimationParameters`] can store values in flat `Vec`s indexed by `u16`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ParameterLayout {
     pub float_names: HashMap<String, u16>,
     pub bool_names: HashMap<String, u16>,
     pub int_names: HashMap<String, u16>,
     pub trigger_names: HashMap<String, u16>,
     pub vec3_names: HashMap<String, u16>,
+    pub float_defaults: Vec<f32>,
+    pub bool_defaults: Vec<bool>,
+    pub int_defaults: Vec<i32>,
+    pub vec3_defaults: Vec<Vec3>,
 }
 
 impl acacia_core::Resource for ParameterLayout {}
@@ -79,15 +83,24 @@ pub struct AnimationParameters {
 }
 
 impl AnimationParameters {
-    /// Create a new parameter store sized to the given layout, with all values
-    /// set to their defaults (`0.0`, `false`, `0`, `false`, `Vec3::ZERO`).
+    /// Create a new parameter store sized to the given layout, seeded from its
+    /// authored defaults with zero-value fallbacks for missing entries.
     pub fn new(layout: &ParameterLayout) -> Self {
+        let mut floats = layout.float_defaults.clone();
+        floats.resize(layout.float_count() as usize, 0.0);
+        let mut bools = layout.bool_defaults.clone();
+        bools.resize(layout.bool_count() as usize, false);
+        let mut ints = layout.int_defaults.clone();
+        ints.resize(layout.int_count() as usize, 0);
+        let mut vec3s = layout.vec3_defaults.clone();
+        vec3s.resize(layout.vec3_count() as usize, Vec3::ZERO);
+
         Self {
-            floats: vec![0.0; layout.float_count() as usize],
-            bools: vec![false; layout.bool_count() as usize],
-            ints: vec![0; layout.int_count() as usize],
+            floats,
+            bools,
+            ints,
             triggers: vec![false; layout.trigger_count() as usize],
-            vec3s: vec![Vec3::ZERO; layout.vec3_count() as usize],
+            vec3s,
         }
     }
 

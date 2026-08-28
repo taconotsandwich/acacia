@@ -54,6 +54,42 @@ fn test_animation_parameters_defaults() {
 }
 
 #[test]
+fn trigger_parameter_starts_false() {
+    let mut layout = ParameterLayout::default();
+    layout.trigger_names.insert("fire".into(), 0);
+
+    let params = AnimationParameters::new(&layout);
+
+    assert!(!params.trigger(layout.trigger_index("fire").unwrap()));
+}
+
+#[test]
+fn short_parameter_defaults_fall_back_to_zero() {
+    let mut layout = ParameterLayout {
+        float_defaults: vec![1.25],
+        bool_defaults: vec![true],
+        int_defaults: vec![-2],
+        vec3_defaults: vec![Vec3::ONE],
+        ..ParameterLayout::default()
+    };
+    layout.float_names.insert("float_default".into(), 0);
+    layout.float_names.insert("float_fallback".into(), 1);
+    layout.bool_names.insert("bool_default".into(), 0);
+    layout.bool_names.insert("bool_fallback".into(), 1);
+    layout.int_names.insert("int_default".into(), 0);
+    layout.int_names.insert("int_fallback".into(), 1);
+    layout.vec3_names.insert("vec3_default".into(), 0);
+    layout.vec3_names.insert("vec3_fallback".into(), 1);
+
+    let params = AnimationParameters::new(&layout);
+
+    assert_eq!(params.floats, vec![1.25, 0.0]);
+    assert_eq!(params.bools, vec![true, false]);
+    assert_eq!(params.ints, vec![-2, 0]);
+    assert_eq!(params.vec3s, vec![Vec3::ONE, Vec3::ZERO]);
+}
+
+#[test]
 fn test_set_get_float() {
     let layout = sample_layout();
     let mut params = AnimationParameters::new(&layout);
