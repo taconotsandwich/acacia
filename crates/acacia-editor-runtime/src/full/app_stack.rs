@@ -53,6 +53,14 @@ pub(super) fn build_physics_app() -> App {
 // the device backend aligned with the wgpu shader library baked into this crate.
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
+    #[cfg(test)]
+    return shared_offscreen_gpu::get();
+    #[cfg(not(test))]
+    open_offscreen_gpu()
+}
+
+#[cfg(feature = "editor-package-acacia-rendering")]
+fn open_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
     let config = acacia_gpu::adapter::graphics_config_from_adapter_env().ok()?;
     let device = acacia_gpu::GpuDevice::new_with_backend_factory(
         None,
@@ -62,6 +70,44 @@ fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
     )
     .ok()?;
     acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software).ok()
+}
+
+// `build_render_app` runs once per offscreen test, and a backend device opened
+// while another libtest thread is opening or closing one faults the Vulkan
+// loader as it walks its device list. Open the wgpu-pinned device once for the
+// process and hand out clones, mirroring the master `acacia_gpu::test_helpers`
+// keeps for the linked backend. The exit teardown it registers drops this one
+// ahead of the driver's own handlers.
+#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
+mod shared_offscreen_gpu {
+    use std::sync::{Mutex, OnceLock};
+
+    static DEVICE: OnceLock<Mutex<Option<acacia_gpu::GpuDevice>>> = OnceLock::new();
+
+    pub(super) fn get() -> Option<acacia_gpu::GpuDevice> {
+        let cell = DEVICE.get_or_init(|| {
+            let device = super::open_offscreen_gpu();
+            if device.is_some() {
+                acacia_gpu::test_helpers::register_exit_teardown(release);
+            }
+            Mutex::new(device)
+        });
+        // A panicking test leaves the master intact, so read through poison.
+        cell.lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    fn release() {
+        let Some(cell) = DEVICE.get() else {
+            return;
+        };
+        let taken = cell
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        drop(taken);
+    }
 }
 
 #[cfg(feature = "editor-package-acacia-rendering")]
