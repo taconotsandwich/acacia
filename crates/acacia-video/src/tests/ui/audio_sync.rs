@@ -68,8 +68,44 @@ fn voice(world: &World) -> Option<(u32, f32, u32, u8)> {
     })
 }
 
+fn wait_for_voice(app: &mut acacia_app::App) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        ui_video_system(&mut app.world);
+        if voice(&app.world).is_some() {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the soundtrack worker did not prime its cold-start ring"
+        );
+        std::thread::yield_now();
+    }
+}
+
+fn capture_audio_commands(
+    app: &mut acacia_app::App,
+) -> crossbeam_channel::Receiver<acacia_audio::AudioCommand> {
+    let (command_tx, command_rx) = crossbeam_channel::unbounded();
+    app.world
+        .resource_mut::<acacia_audio::AudioState>()
+        .command_tx = command_tx;
+    command_rx
+}
+
+fn apply_audio_commands(
+    app: &mut acacia_app::App,
+    command_rx: &crossbeam_channel::Receiver<acacia_audio::AudioCommand>,
+) {
+    while let Ok(command) = command_rx.try_recv() {
+        app.world
+            .resource_mut::<acacia_audio::AudioMixerState>()
+            .apply_command(command);
+    }
+}
+
 #[test]
-fn audio_clock_drives_video_and_seek_restarts_voice() {
+fn audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
     use acacia_audio::AudioClock;
 
     let video = write_temp_video("audio-sync");
@@ -79,8 +115,9 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
     );
     let (mut app, entity) = audio_world(&markup);
 
-    ui_video_system(&mut app.world);
-    assert!(app
+    wait_for_voice(&mut app);
+    let (started_voice, _, _, _) = voice(&app.world).expect("voice");
+    let started_generation = app
         .world
         .resource::<VideoState>()
         .sessions
@@ -88,8 +125,10 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
         .next()
         .expect("session")
         .audio
-        .voice
-        .is_some());
+        .stream
+        .as_ref()
+        .expect("audio stream")
+        .generation();
 
     let rate = app.world.resource::<AudioClock>().0.sample_rate();
     app.world
@@ -162,11 +201,136 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
             .push(("data-seek".to_string(), "0.01".to_string()));
     }
     ui_video_system(&mut app.world);
-    let state = app.world.resource::<VideoState>();
-    let session = state.sessions.values().next().expect("session");
-    assert!((session.position() - 0.01).abs() < 1e-6);
-    assert!(session.audio.voice.is_some());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        ui_video_system(&mut app.world);
+        let state = app.world.resource::<VideoState>();
+        let session = state.sessions.values().next().expect("session");
+        let stream = session.audio.stream.as_ref().expect("audio stream");
+        if stream.generation() != started_generation && stream.is_primed() {
+            assert!((session.position() - 0.01).abs() < 1e-6);
+            assert_eq!(session.audio.voice, Some(started_voice));
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the seek generation did not prime"
+        );
+        drop(state);
+        std::thread::yield_now();
+    }
 
+    std::fs::remove_file(video).ok();
+}
+
+#[test]
+fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
+    use acacia_audio::{AudioMixerState, VoiceId};
+
+    const RENDER_FRAMES: usize = 1_024;
+    const SAMPLE_RATE: u32 = 48_000;
+
+    let video = write_temp_video("audio-seek-after-eos");
+    let markup = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\"/></Panel>",
+        video.to_string_lossy()
+    );
+    let (mut app, entity) = audio_world(&markup);
+    let command_rx = capture_audio_commands(&mut app);
+
+    wait_for_voice(&mut app);
+    apply_audio_commands(&mut app, &command_rx);
+    let voice_id = voice(&app.world).expect("initial voice").0;
+    assert!(app
+        .world
+        .resource::<AudioMixerState>()
+        .active_voices
+        .contains_key(&VoiceId(voice_id)));
+
+    let duration = app
+        .world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .next()
+        .expect("session")
+        .duration();
+    settings(&mut app, entity).seek((duration - 0.01).max(0.0));
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        ui_video_system(&mut app.world);
+        apply_audio_commands(&mut app, &command_rx);
+        let ready = app
+            .world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .and_then(|session| session.audio.stream.as_ref())
+            .is_some_and(|stream| stream.ended() && stream.is_active());
+        if ready {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the near-end seek did not prime"
+        );
+        std::thread::yield_now();
+    }
+
+    let mut output = [0.0; RENDER_FRAMES];
+    let mixer = app.world.resource_mut::<AudioMixerState>();
+    mixer.prepare_render(RENDER_FRAMES, 1, SAMPLE_RATE, 1);
+    mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
+    assert!(!mixer.active_voices.contains_key(&VoiceId(voice_id)));
+    assert!(!app
+        .world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .next()
+        .expect("session")
+        .audio
+        .stream
+        .as_ref()
+        .expect("ended stream")
+        .is_active());
+
+    settings(&mut app, entity).seek(0.0);
+    ui_video_system(&mut app.world);
+    apply_audio_commands(&mut app, &command_rx);
+    assert_eq!(position(&app.world), 0.0);
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        ui_video_system(&mut app.world);
+        apply_audio_commands(&mut app, &command_rx);
+        let replaying = app
+            .world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| {
+                session.audio.voice == Some(voice_id)
+                    && session
+                        .audio
+                        .stream
+                        .as_ref()
+                        .is_some_and(|stream| stream.is_active())
+            });
+        if replaying {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "seek after mixer EOS did not restart the voice"
+        );
+        std::thread::yield_now();
+    }
+
+    assert!(position(&app.world) < duration);
     std::fs::remove_file(video).ok();
 }
 
@@ -189,7 +353,7 @@ fn playing_with_audio(tag: &str) -> (std::path::PathBuf, acacia_app::App, acacia
         video.to_string_lossy()
     );
     let (mut app, entity) = audio_world(&markup);
-    ui_video_system(&mut app.world);
+    wait_for_voice(&mut app);
     assert!(voice(&app.world).is_some(), "a clip with sound holds a voice");
     (video, app, entity)
 }
@@ -206,7 +370,7 @@ fn disabling_audio_releases_the_voice_and_enabling_it_takes_one_back() {
     assert!(voice(&app.world).is_none(), "the voice went back");
 
     settings(&mut app, entity).set_audio_enabled(true);
-    ui_video_system(&mut app.world);
+    wait_for_voice(&mut app);
     assert!(voice(&app.world).is_some(), "and came back");
 
     std::fs::remove_file(video).ok();
@@ -253,7 +417,7 @@ fn a_bus_or_priority_change_restarts_the_voice_on_the_new_one() {
 
     settings(&mut app, entity).set_audio_bus(3);
     settings(&mut app, entity).set_audio_priority(10);
-    ui_video_system(&mut app.world);
+    wait_for_voice(&mut app);
 
     let (still, _, bus, priority) =
         voice(&app.world).expect("the voice was restarted, not dropped");
@@ -280,6 +444,7 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
     settings(&mut app, entity).set_source(second.to_string_lossy().to_string());
     ui_video_system(&mut app.world);
     ui_video_system(&mut app.world);
+    wait_for_voice(&mut app);
 
     let token = VideoSurfaceId::authored(entity, "clip").token();
     let state = app.world.resource::<VideoState>();

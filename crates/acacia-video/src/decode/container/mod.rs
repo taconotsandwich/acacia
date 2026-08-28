@@ -24,6 +24,8 @@ use symphonia::core::codecs::video::well_known::{
     CODEC_ID_AV1, CODEC_ID_H264, CODEC_ID_HEVC, CODEC_ID_VP8, CODEC_ID_VP9,
 };
 use symphonia::core::codecs::CodecParameters;
+#[cfg(feature = "audio")]
+use symphonia::core::errors::{Error as SymphoniaError, SeekErrorKind};
 use symphonia::core::formats::{FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::units::{Time, TimeBase};
 
@@ -65,6 +67,7 @@ pub struct VideoTrack {
 #[derive(Clone, Debug)]
 pub struct AudioTrack {
     /// The container's numeric track identifier.
+    #[cfg(feature = "audio")]
     pub id: u32,
     /// Codec, sample rate, and channel count available without decoding.
     pub metadata: VideoAudioMetadata,
@@ -72,8 +75,10 @@ pub struct AudioTrack {
     /// profile, which is where the pre-skip lives. Symphonia leaves the
     /// track's `delay` empty for Matroska, so this is the only place the
     /// encoder's priming sample count is stated.
+    #[cfg(feature = "audio")]
     pub extra_data: Option<Vec<u8>>,
     /// Seconds per timestamp tick, or `None` when the container states none.
+    #[cfg(feature = "audio")]
     pub time_base: Option<TimeBase>,
 }
 
@@ -228,7 +233,8 @@ impl Demuxer {
     /// Draining audio moves this demuxer's cursor past the video packets it
     /// walks over, so a caller that wants both opens two demuxers over the one
     /// shared source rather than interleaving on a single cursor.
-    pub fn next_audio_packet(&mut self) -> Result<Option<Packet>, VideoError> {
+    #[cfg(feature = "audio")]
+    pub(crate) fn next_audio_packet(&mut self) -> Result<Option<Packet>, VideoError> {
         let Some(audio) = self.audio.as_ref() else {
             return Ok(None);
         };
@@ -299,6 +305,60 @@ impl Demuxer {
             self.restart()?;
         }
         Ok(())
+    }
+
+    /// Position the reader at the audio packet covering `time`.
+    ///
+    /// Audio packets need no random-access index: Opus can restart from any
+    /// packet after its decoder state is reset. The caller trims the decoded
+    /// packet prefix before `time`, because a packet spans an interval and a
+    /// container seek returns the packet rather than a sample inside it.
+    #[cfg(feature = "audio")]
+    pub(crate) fn seek_audio(&mut self, time: f64) -> Result<bool, VideoError> {
+        let time = if time.is_finite() {
+            time.max(0.0)
+        } else {
+            return Err(VideoError::Decode(format!(
+                "seek audio to {time}s: out of range"
+            )));
+        };
+        let Some(audio_id) = self.audio.as_ref().map(|audio| audio.id) else {
+            return Ok(false);
+        };
+
+        self.peeked = None;
+        if time == 0.0 {
+            self.restart()?;
+            return Ok(true);
+        }
+        if self.seek_audio_reader(time, audio_id).is_ok() {
+            return Ok(true);
+        }
+        self.restart()?;
+        match self.seek_audio_reader(time, audio_id) {
+            Ok(()) => Ok(true),
+            Err(SymphoniaError::SeekError(SeekErrorKind::OutOfRange)) => Ok(false),
+            Err(error) => Err(VideoError::Decode(format!(
+                "seek audio to {time}s: {error}"
+            ))),
+        }
+    }
+
+    #[cfg(feature = "audio")]
+    fn seek_audio_reader(&mut self, time: f64, track_id: u32) -> Result<(), SymphoniaError> {
+        let micros = (time * 1e6).round();
+        if !micros.is_finite() || micros > i64::MAX as f64 {
+            return Err(SymphoniaError::SeekError(SeekErrorKind::OutOfRange));
+        }
+        self.reader
+            .seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time: Time::from_micros(micros as i64),
+                    track_id: Some(track_id),
+                },
+            )
+            .map(|_| ())
     }
 
     /// The latest indexed startable time at or before `time`, or the start.
@@ -493,8 +553,11 @@ fn audio_track(reader: &dyn FormatReader) -> Option<AudioTrack> {
         return None;
     };
     Some(AudioTrack {
+        #[cfg(feature = "audio")]
         id: track.id,
+        #[cfg(feature = "audio")]
         extra_data: params.extra_data.as_ref().map(|data| data.to_vec()),
+        #[cfg(feature = "audio")]
         time_base: track.time_base,
         metadata: VideoAudioMetadata {
             codec: audio_codec(params.codec),

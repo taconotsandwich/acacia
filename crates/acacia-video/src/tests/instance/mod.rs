@@ -350,6 +350,28 @@ fn a_snapshot_reads_a_surface_in_one_go() {
     assert_eq!(state.snapshot(VideoSurfaceToken::NONE), None);
 }
 
+#[cfg(feature = "audio")]
+#[test]
+fn a_snapshot_surfaces_cumulative_audio_underruns() {
+    let mut state = VideoState::new();
+    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
+    state.open(id.clone(), session());
+    state
+        .sessions
+        .get_mut(&id)
+        .expect("session")
+        .audio
+        .retired_underrun_frames = 37;
+
+    assert_eq!(
+        state
+            .snapshot(id.token())
+            .expect("the surface is live")
+            .audio_underrun_frames,
+        37
+    );
+}
+
 #[test]
 fn a_positional_surface_says_its_token_will_move() {
     let mut state = VideoState::new();

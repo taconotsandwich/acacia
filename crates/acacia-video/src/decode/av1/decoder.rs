@@ -15,10 +15,9 @@ use std::sync::Arc;
 use crate::decode::budget::DecodeThreads;
 use crate::decode::limits;
 use crate::decode::{
-    decode_opus_track, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer,
-    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, SeekLanding,
-    TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame,
-    Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor,
+    FramePayload, FrameTimeline, InterruptFlag, SeekLanding, TransferFunction, VideoAudioMetadata,
+    VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -52,9 +51,6 @@ pub(crate) struct Av1Decoder {
     timeline: FrameTimeline,
     /// Shared landing semantics over rav1d's decode-forward output.
     seek_landing: Option<SeekLanding>,
-    /// The whole decoded soundtrack, when this decoder was opened to produce
-    /// one. Shared rather than streamed, which is what the trait can express.
-    audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
     /// Shared with the demuxer's reader and with whoever holds the handle.
     interrupt: Arc<InterruptFlag>,
@@ -63,7 +59,6 @@ pub(crate) struct Av1Decoder {
 impl Av1Decoder {
     pub(crate) fn open(
         source: Arc<dyn VideoSource>,
-        decode_audio: bool,
         threads: DecodeThreads,
     ) -> Result<Self, VideoError> {
         let interrupt = Arc::new(InterruptFlag::default());
@@ -114,16 +109,7 @@ impl Av1Decoder {
         let decoder = Decoder::with_settings(&settings)
             .map_err(|error| VideoError::Decode(format!("open AV1 decoder: {error}")))?;
 
-        // A second demuxer over the same shared source, because draining the
-        // soundtrack walks the cursor past every video packet on the way. The
-        // source is read by range and shared already, so this costs a header
-        // parse rather than a second copy of the container.
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
-        let audio = if decode_audio {
-            decode_opus_track(Demuxer::open(source, Arc::clone(&interrupt))?, duration)?
-        } else {
-            None
-        };
 
         Ok(Self {
             demuxer,
@@ -137,7 +123,6 @@ impl Av1Decoder {
             duration,
             timeline,
             seek_landing: None,
-            audio,
             audio_metadata,
             interrupt,
         })
@@ -328,10 +313,6 @@ impl VideoDecoder for Av1Decoder {
         // Neither Matroska nor MP4 states one for a video track, and counting
         // would mean decoding the whole clip.
         None
-    }
-
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        self.audio.clone()
     }
 
     /// Described whether or not it was decoded, which is what the importer

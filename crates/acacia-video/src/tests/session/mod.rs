@@ -81,12 +81,33 @@ fn the_session_speed_reaches_the_clock() {
 }
 
 #[test]
-fn a_negative_speed_is_refused_rather_than_run_backwards() {
+fn invalid_and_subfloor_speeds_follow_the_transport_policy() {
     let mut session = session();
     session.set_speed(-2.0);
     assert_eq!(session.speed(), 0.0);
     session.set_speed(f32::NAN);
     assert_eq!(session.speed(), 0.0);
+    session.set_speed(0.005);
+    assert_eq!(session.speed(), MIN_PLAYBACK_SPEED);
+}
+
+#[cfg(feature = "audio")]
+#[test]
+fn engine_time_waits_while_cold_audio_is_priming() {
+    const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
+
+    let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("fixture loads"));
+    let mut session = session();
+    session.audio.stream = Some(
+        crate::audio_stream::AudioDecodeStream::for_clip(clip, 0.0, false)
+            .expect("audio stream opens"),
+    );
+    session.set_clock_source(ClockSource::EngineTime);
+    session.play();
+
+    session.step_clock(None, 0.1, 1.0);
+
+    assert_eq!(session.position(), 0.0);
 }
 
 #[test]

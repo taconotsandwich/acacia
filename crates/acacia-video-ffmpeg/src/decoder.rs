@@ -24,11 +24,10 @@ use ffmpeg_next as ff;
 
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor,
-    FramePayload, FrameTimeline, MemorySource, TransferFunction, VideoAudioMetadata,
-    VideoAudioTrack, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame,
-    Yuv420Planes,
+    FramePayload, FrameTimeline, MemorySource, TransferFunction, VideoAudioMetadata, VideoCodec,
+    VideoContainer, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
-use audio::{decode_all_audio, probe_audio_metadata};
+use audio::probe_audio_metadata;
 
 mod audio;
 mod geometry;
@@ -70,8 +69,8 @@ struct SendScaler(ff::software::scaling::context::Context);
 // but `&mut self`, would break it.
 unsafe impl Send for SendScaler {}
 
-/// Lazily streaming FFmpeg decoder. Audio is optional because validation wants
-/// the whole track and a poster frame wants none of it.
+/// Lazily streaming FFmpeg decoder. Import validation can decode every audio
+/// frame before opening the video decoder, without retaining the PCM output.
 pub struct FfmpegDecoder {
     ictx: ff::format::context::Input,
     video_index: usize,
@@ -111,22 +110,20 @@ pub struct FfmpegDecoder {
     /// nominal rate where the container states none, and a sequence that only
     /// ever moves forward.
     timeline: FrameTimeline,
-    /// The full audio track, decoded eagerly up front.
-    audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
     /// Keeps the shared temporary source alive while the demuxer has it open.
     _source: Arc<FfmpegSource>,
 }
 
 impl FfmpegDecoder {
-    /// Open a clip from bytes, including its complete decoded audio track.
+    /// Open a clip from bytes for on-demand video decode.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, VideoError> {
-        Self::from_source(FfmpegSource::new(MemorySource::new(bytes))?, true, None)
+        Self::from_source(FfmpegSource::new(MemorySource::new(bytes))?, false, None)
     }
 
     pub(crate) fn from_source(
         source: Arc<FfmpegSource>,
-        decode_audio: bool,
+        validate_audio: bool,
         deadline: Option<Instant>,
     ) -> Result<Self, VideoError> {
         crate::check_deadline(deadline, None)?;
@@ -149,11 +146,10 @@ impl FfmpegDecoder {
         let frame_rate = facts.frame_rate;
         let frame_count = facts.frame_count;
         let stream_geometry = facts.geometry;
-        let video_start_seconds = facts.start_seconds;
         let duration = facts.duration;
         let timeline = facts.timeline;
 
-        // The audio pass runs before the video decoder exists, and that
+        // The audio validation pass runs before the video decoder exists, and that
         // ordering is load-bearing rather than stylistic. Opening a second
         // demuxer while a video decode is live corrupts it: measured on FFmpeg
         // 7.1.5 with libdav1d, an AV1 decoder two packets into an MP4 rejects
@@ -179,13 +175,11 @@ impl FfmpegDecoder {
         // an inspector probe at once. Nothing in the workspace does today, and
         // the fix is a lock or the streaming demuxer that retires this path, not
         // an ordering.
-        let decoded_audio = if decode_audio {
+        if validate_audio {
             let ictx_audio = ff::format::input(source.file_path())
                 .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
-            decode_all_audio(ictx_audio, video_start_seconds, duration, deadline)?
-        } else {
-            None
-        };
+            audio::validate_audio(ictx_audio, deadline)?;
+        }
 
         // Video decoder + planar scaler (both own their state).
         //
@@ -264,7 +258,6 @@ impl FfmpegDecoder {
             eof: false,
             seek_target: None,
             timeline,
-            audio: decoded_audio,
             audio_metadata,
             _source: source,
         };
@@ -427,11 +420,6 @@ impl VideoDecoder for FfmpegDecoder {
     /// Exact frame count when the container provides one.
     fn frame_count(&self) -> Option<usize> {
         self.frame_count
-    }
-
-    /// Shared decoded audio track, when present.
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        self.audio.clone()
     }
 
     /// Audio stream metadata without requiring the PCM payload to be decoded.

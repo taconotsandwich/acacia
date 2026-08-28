@@ -1,6 +1,6 @@
 use std::sync::Condvar;
 
-use crate::decode::{VideoAudioMetadata, VideoAudioTrack};
+use crate::decode::VideoAudioMetadata;
 use crate::format::{VideoCodec, VideoContainer};
 
 #[derive(Default)]
@@ -93,10 +93,6 @@ impl VideoDecoder for BlockingDecoder {
 
     fn frame_count(&self) -> Option<usize> {
         Some(1)
-    }
-
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        None
     }
 
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {

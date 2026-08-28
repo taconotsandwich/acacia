@@ -115,8 +115,8 @@ pub fn inspect_video_profile_path(path: &Path) -> Result<SourceVideoProfile, Vid
     inspect_video_profile_source(FileSource::open(path)?)
 }
 
-/// Decode every video packet and the complete audio stream, discarding frames
-/// after validation. The importer runs this before preserving a source.
+/// Decode every video and audio packet, discarding frame output after
+/// validation. The importer runs this before preserving a source.
 pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
     validate_with_deadline(bytes, None)
 }
@@ -195,13 +195,13 @@ fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, 
 /// them declines anything outside the canonical profile. These paths exist to
 /// ask a different question about media that is not yet canonical, so they go
 /// straight to the decoder that opens almost everything.
-fn open(source: Arc<dyn VideoSource>, decode_audio: bool) -> Result<FfmpegDecoder, VideoError> {
-    open_with_deadline(source, decode_audio, None)
+fn open(source: Arc<dyn VideoSource>, validate_audio: bool) -> Result<FfmpegDecoder, VideoError> {
+    open_with_deadline(source, validate_audio, None)
 }
 
 fn open_with_deadline(
     source: Arc<dyn VideoSource>,
-    decode_audio: bool,
+    validate_audio: bool,
     deadline: Option<Instant>,
 ) -> Result<FfmpegDecoder, VideoError> {
     // A source with nothing in it reaches FFmpeg as a container it cannot
@@ -213,7 +213,7 @@ fn open_with_deadline(
         return Err(VideoError::Empty);
     }
     check_deadline(deadline, None)?;
-    FfmpegDecoder::from_source(FfmpegSource::new(source)?, decode_audio, deadline)
+    FfmpegDecoder::from_source(FfmpegSource::new(source)?, validate_audio, deadline)
 }
 
 #[cfg(test)]

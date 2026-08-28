@@ -16,19 +16,47 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
     assert_eq!(clip.codec, VideoCodec::Av1);
     assert_eq!(clip.container, VideoContainer::WebM);
     assert!(clip.duration > 0.0);
-    #[cfg(feature = "audio")]
     assert!(clip.audio().is_some());
-    #[cfg(not(feature = "audio"))]
-    assert!(clip.audio().is_none());
     assert_eq!(
-        clip.audio_metadata
-            .as_ref()
-            .map(|audio| audio.codec.clone()),
+        clip.audio().map(|audio| audio.codec.clone()),
         Some(VideoAudioCodec::Opus)
     );
 
     let poster = clip.poster_frame().expect("poster decodes on demand");
     assert_eq!((poster.width, poster.height), (64, 64));
+}
+
+#[test]
+fn long_declared_duration_allocation_measurement() {
+    use crate::test_allocation::measure_allocated_bytes;
+
+    const DURATION_OFFSET: usize = 256;
+    const MAX_CLIP_LOAD_ALLOCATIONS: u64 = 2 * 1024 * 1024;
+    const MAX_DURATION_ALLOCATION_GROWTH: u64 = 256 * 1024;
+    let mut long = WEBM.to_vec();
+    long[DURATION_OFFSET..DURATION_OFFSET + std::mem::size_of::<f64>()]
+        .copy_from_slice(&600_000_f64.to_be_bytes());
+
+    let (short, short_bytes) = measure_allocated_bytes(|| VideoClip::from_bytes(WEBM));
+    let (long, long_bytes) = measure_allocated_bytes(|| VideoClip::from_bytes(&long));
+    let short = short.unwrap_or_else(|error| panic!("short fixture loads: {error}"));
+    let long = long.unwrap_or_else(|error| panic!("long-duration fixture loads: {error}"));
+    assert!(short.duration < 1.0, "the baseline fixture stays short");
+    assert!(
+        (long.duration - 600.0).abs() < 1e-6,
+        "the measured fixture must declare ten minutes, got {} seconds",
+        long.duration
+    );
+    println!("short declared duration allocated {short_bytes} bytes");
+    println!("ten-minute declared duration allocated {long_bytes} bytes");
+    assert!(
+        long_bytes <= MAX_CLIP_LOAD_ALLOCATIONS,
+        "clip load allocated {long_bytes} bytes, over the fixed {MAX_CLIP_LOAD_ALLOCATIONS}-byte bound"
+    );
+    assert!(
+        long_bytes <= short_bytes.saturating_add(MAX_DURATION_ALLOCATION_GROWTH),
+        "changing only the declared duration grew allocation traffic from {short_bytes} to {long_bytes} bytes"
+    );
 }
 
 #[test]
@@ -207,9 +235,6 @@ fn open_with_audio(
         .open(
             &request,
             Arc::clone(clip.source()),
-            DecodeOptions {
-                decode_audio: true,
-                ..DecodeOptions::default()
-            },
+            DecodeOptions::default(),
         )
 }

@@ -148,7 +148,19 @@ impl PlaybackSession {
         // decodes the clip it was opened on and the voice is playing the clip
         // it was started on, so both have to go, together and in this tick.
         // The full policy is on [`crate::session`].
-        if self.stream.as_ref().is_some_and(|s| !s.matches_clip(clip)) {
+        let video_clip_changed = self
+            .stream
+            .as_ref()
+            .is_some_and(|stream| !stream.matches_clip(clip));
+        #[cfg(feature = "audio")]
+        let audio_clip_changed = self
+            .audio
+            .stream
+            .as_ref()
+            .is_some_and(|stream| !stream.matches_clip(clip));
+        #[cfg(not(feature = "audio"))]
+        let audio_clip_changed = false;
+        if video_clip_changed || audio_clip_changed {
             self.reloaded = true;
             self.stream = None;
             // Clamped before the voice is stopped, because stopping it records
@@ -179,18 +191,33 @@ impl PlaybackSession {
             && self.clock.position() >= duration
         {
             self.apply_seek(0.0, duration);
-            self.reset_audio_after_seek(audio);
+            if let Err(error) = self.reset_audio_after_seek(audio) {
+                let backend = self.selection().map(|selection| selection.chosen);
+                return self.fail(PlaybackError::decode(&error, backend), audio);
+            }
         }
         if let Some(target) = self.seek_request.take() {
             self.apply_seek(target, duration);
             self.announce_seek = true;
-            self.reset_audio_after_seek(audio);
+            if let Err(error) = self.reset_audio_after_seek(audio) {
+                let backend = self.selection().map(|selection| selection.chosen);
+                return self.fail(PlaybackError::decode(&error, backend), audio);
+            }
         }
 
-        let master = self.route_audio(clip, audio);
+        let master = match self.route_audio(clip, audio) {
+            Ok(master) => master,
+            Err(error) => {
+                let backend = self.selection().map(|selection| selection.chosen);
+                return self.fail(PlaybackError::decode(&error, backend), audio);
+            }
+        };
         let mut events = self.step_clock(master, dt, duration);
         if events.contains(&VideoEventKind::Ended) {
-            self.stop_audio(audio);
+            #[cfg(feature = "audio")]
+            {
+                self.audio.natural_end = true;
+            }
         }
 
         match self.drive_stream(clip) {
@@ -320,11 +347,19 @@ impl PlaybackSession {
         dt: f64,
         duration: f64,
     ) -> Vec<VideoEventKind> {
+        #[cfg(feature = "audio")]
+        let audio_priming = self
+            .audio
+            .stream
+            .as_ref()
+            .is_some_and(|stream| !stream.is_primed());
+        #[cfg(not(feature = "audio"))]
+        let audio_priming = false;
         let motion = Motion {
             duration,
             speed: self.speed,
             looping: self.looping,
-            playing: self.state == PlaybackState::Playing,
+            playing: self.state == PlaybackState::Playing && !audio_priming,
         };
         match self.clock.step(master, dt, motion) {
             ClockStep::Advanced => Vec::new(),

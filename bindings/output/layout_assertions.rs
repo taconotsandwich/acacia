@@ -472,7 +472,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUiActionEvent, dx) == 20);
     assert!(std::mem::offset_of!(FfiFfiUiActionEvent, dy) == 24);
     assert!(std::mem::offset_of!(FfiFfiUiActionEvent, button) == 28);
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 80);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -498,6 +498,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, align_x) == 64);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, align_y) == 68);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, poster_when_stopped) == 72);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 80);
     assert!(std::mem::size_of::<FfiVideoEvent>() == 32);
     assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface) == 8);

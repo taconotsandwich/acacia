@@ -35,6 +35,7 @@ fn blank_snapshot() -> FfiVideoSnapshot {
         align_x: 0.0,
         align_y: 0.0,
         poster_when_stopped: 0,
+        audio_underrun_frames: 0,
     }
 }
 
@@ -87,6 +88,7 @@ fn a_snapshot_reports_the_surface_it_names() {
     assert_eq!(snapshot.state.0, PlaybackState::Stopped.code());
     assert_eq!(snapshot.readiness.0, Readiness::Loading.code());
     assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
+    assert_eq!(snapshot.audio_underrun_frames, 0);
 }
 
 #[test]

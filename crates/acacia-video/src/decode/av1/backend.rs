@@ -43,7 +43,7 @@ impl DecodeBackend for Av1Backend {
         // else has to reach a backend that can produce sound from it, so this
         // declines rather than plays it silently.
         if let Some(audio) = &request.audio {
-            if request.decode_audio && !audio.is_playable() {
+            if !audio.is_playable() {
                 return Err(Unsupported::AudioCodec(audio.clone()));
             }
         }
@@ -55,7 +55,7 @@ impl DecodeBackend for Av1Backend {
         source: Arc<dyn VideoSource>,
         options: DecodeOptions,
     ) -> Result<Box<dyn VideoDecoder>, VideoError> {
-        Av1Decoder::open(source, options.decode_audio, options.threads)
+        Av1Decoder::open(source, options.threads)
             .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 

@@ -8,7 +8,7 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoFrame};
+use crate::decode::{VideoAudioMetadata, VideoFrame};
 use crate::source::MemorySource;
 
 /// A backend that answers as instructed and counts its opens.
@@ -106,9 +106,6 @@ impl VideoDecoder for NoDecoder {
         0.0
     }
     fn frame_count(&self) -> Option<usize> {
-        None
-    }
-    fn audio(&self) -> Option<VideoAudioTrack> {
         None
     }
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {

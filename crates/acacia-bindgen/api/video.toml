@@ -100,8 +100,9 @@ fields = [
     # Whether a stop returns the surface to its poster. A byte appended after
     # the two floats above, which the record had no room for without growing --
     # so it grows at the end, where nothing already asserted can move. The
-    # record is 8-aligned, so it goes 72 to 80 and gains seven spare bytes.
+    # record is 8-aligned, so it sits at 72 with seven padding bytes after it.
     { name = "poster_when_stopped", type = "u8" },
+    { name = "audio_underrun_frames", type = "u64" },
 ]
 
 # Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which

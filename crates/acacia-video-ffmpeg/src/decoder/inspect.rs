@@ -33,8 +33,6 @@ pub(crate) struct VideoStreamFacts {
     pub(crate) frame_rate: f32,
     pub(crate) frame_count: Option<usize>,
     pub(crate) geometry: DisplayGeometry,
-    /// Where the track's first frame sits on the container's timeline.
-    pub(crate) start_seconds: f64,
     /// The clip's length after the engine's timing policy has been applied.
     pub(crate) duration: f64,
     pub(crate) timeline: FrameTimeline,
@@ -109,7 +107,6 @@ pub(crate) fn read_video_stream(
             frame_rate,
             frame_count,
             geometry,
-            start_seconds,
             duration,
             timeline,
         },

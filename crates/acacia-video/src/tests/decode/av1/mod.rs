@@ -24,8 +24,7 @@ fn ordinary_frame_count() -> usize {
 }
 
 fn open(bytes: &'static [u8]) -> Av1Decoder {
-    Av1Decoder::open(MemorySource::new(bytes), false, DecodeThreads::default())
-        .expect("fixture opens")
+    Av1Decoder::open(MemorySource::new(bytes), DecodeThreads::default()).expect("fixture opens")
 }
 
 fn drain(decoder: &mut Av1Decoder) -> Vec<VideoFrame> {
@@ -74,8 +73,7 @@ fn the_canonical_profile_decodes_from_bytes_alone() {
         "the fixture source must not offer a path, or this proves nothing"
     );
 
-    let mut decoder =
-        Av1Decoder::open(source, false, DecodeThreads::default()).expect("fixture opens");
+    let mut decoder = Av1Decoder::open(source, DecodeThreads::default()).expect("fixture opens");
     assert_eq!(decoder.dimensions(), (SIZE, SIZE));
     assert_eq!(decoder.container(), VideoContainer::WebM);
     assert_eq!(decoder.codec(), VideoCodec::Av1);
@@ -197,51 +195,6 @@ fn audio_is_described_without_being_decoded() {
     assert_eq!(audio.codec, VideoAudioCodec::Opus);
     assert_eq!(audio.sample_rate, 48_000);
     assert!(audio.channels >= 1);
-    assert!(
-        decoder.audio().is_none(),
-        "audio was not asked for and must not be decoded anyway"
-    );
-}
-
-/// Opus decodes here too, so a clip with a soundtrack no longer has to leave
-/// this backend to be heard.
-///
-/// The sample count is checked against the video duration rather than against
-/// a recorded number: audio and video are stated separately in the container
-/// and the mixer treats a clip as one timeline, so the two spans matching is
-/// the property that matters.
-#[test]
-fn opus_decodes_into_the_video_timeline() {
-    let decoder = Av1Decoder::open(MemorySource::new(WEBM), true, DecodeThreads::default())
-        .expect("fixture opens");
-    let metadata = decoder.audio_metadata().expect("the fixture has audio");
-    let audio = decoder.audio().expect("the soundtrack decodes");
-
-    assert_eq!(audio.sample_rate, 48_000);
-    assert_eq!(audio.channels, metadata.channels);
-    let frames = (decoder.duration() * 48_000.0).round() as usize;
-    assert_eq!(audio.samples.len(), frames * usize::from(audio.channels));
-    assert!(
-        audio.samples.iter().any(|sample| sample.abs() > 1.0e-4),
-        "the fixture's soundtrack is not silence"
-    );
-    assert!(
-        audio.samples.iter().all(|sample| sample.is_finite()),
-        "decoded samples are finite"
-    );
-}
-
-/// A soundtrack the Rust path cannot decode is refused at open rather than
-/// dropped, because a clip that silently lost its audio looks like it played.
-#[test]
-fn a_non_opus_soundtrack_is_refused_rather_than_dropped() {
-    let error = Av1Decoder::open(MemorySource::new(MP4), true, DecodeThreads::default())
-        .err()
-        .expect("AAC is not the canonical profile");
-    assert!(
-        matches!(&error, VideoError::Unsupported(message) if message.contains("aac")),
-        "expected an unsupported-codec refusal, got {error}"
-    );
 }
 
 /// A backend's probe answers about the media, and this one has no device to be

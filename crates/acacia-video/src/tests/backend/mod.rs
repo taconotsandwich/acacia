@@ -78,10 +78,6 @@ impl VideoDecoder for CountingDecoder {
         Some(self.count)
     }
 
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        None
-    }
-
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
         None
     }
@@ -200,9 +196,6 @@ fn a_decoder_without_an_interrupt_says_so_rather_than_pretending() {
             0.0
         }
         fn frame_count(&self) -> Option<usize> {
-            None
-        }
-        fn audio(&self) -> Option<VideoAudioTrack> {
             None
         }
         fn audio_metadata(&self) -> Option<VideoAudioMetadata> {

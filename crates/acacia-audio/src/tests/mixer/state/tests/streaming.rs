@@ -50,10 +50,8 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
     let voice_id = VoiceId(51);
     let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
-    assert_eq!(
-        producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]),
-        2
-    );
+    assert_eq!(producer.allocated_sample_bytes(), 92_160);
+    assert_eq!(producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]), 2);
     mixer.prepare_render(5, 1, SAMPLE_RATE, 1);
     let mut play = Some(AudioCommand::PlayStream {
         voice_id,
@@ -77,6 +75,77 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     assert_eq!(output, [0.5, -0.25, 0.0, 0.0, 0.0]);
     assert_eq!(producer.underrun_frames(), 3);
     assert!(mixer.active_voices.contains_key(&voice_id));
+}
+
+#[test]
+fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_handle() {
+    const SAMPLE_RATE: u32 = 1_000;
+    let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
+
+    assert!(!consumer.is_claimed());
+    assert!(!consumer.is_active());
+    let mut source = consumer
+        .clone()
+        .claim()
+        .expect("consumer can be claimed once");
+    assert!(consumer.is_claimed());
+    assert!(consumer.is_active());
+    assert!(consumer.clone().claim().is_none());
+    assert!(consumer.is_active());
+
+    let capacity_frames = producer.capacity_frames();
+    assert_eq!(producer.buffered_frames(), 0);
+    assert_eq!(producer.writable_frames(), capacity_frames);
+    assert_eq!(consumer.buffered_frames(), 0);
+    assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0, 4.0]), 4);
+    assert_eq!(producer.buffered_frames(), 4);
+    assert_eq!(producer.writable_frames(), capacity_frames - 4);
+    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+
+    let mut first_output = [0.0; 2];
+    let first_read = source.read_interleaved(&mut first_output, 2);
+    assert_eq!(first_read.status, StreamingReadStatus::Running);
+    assert_eq!(first_output, [1.0, 2.0]);
+    assert_eq!(producer.buffered_frames(), 2);
+    assert_eq!(producer.writable_frames(), capacity_frames - 2);
+    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+
+    let mut starved_output = [0.0; 4];
+    let starved_read = source.read_interleaved(&mut starved_output, 4);
+    assert_eq!(starved_read.status, StreamingReadStatus::Running);
+    assert_eq!(starved_output, [3.0, 4.0, 0.0, 0.0]);
+    assert_eq!(consumer.buffered_frames(), 0);
+    assert_eq!(producer.writable_frames(), capacity_frames);
+    assert_eq!(consumer.underrun_frames(), 2);
+    assert_eq!(consumer.underrun_frames(), producer.underrun_frames());
+
+    assert_eq!(producer.write_interleaved(&[5.0, 6.0, 7.0]), 3);
+    assert_eq!(consumer.buffered_frames(), 3);
+    assert_eq!(producer.writable_frames(), capacity_frames - 3);
+    producer.flush();
+    assert_eq!(producer.buffered_frames(), 0);
+    assert_eq!(producer.writable_frames(), capacity_frames);
+    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+    assert_eq!(consumer.underrun_frames(), 2);
+    assert_eq!(consumer.ended_generation(), None);
+
+    let ended_generation = producer.generation();
+    assert_eq!(producer.write_interleaved(&[8.0, 9.0]), 2);
+    producer.finish();
+    let mut ending_output = [0.0; 2];
+    let ending_read = source.read_interleaved(&mut ending_output, 2);
+    assert_eq!(ending_read.status, StreamingReadStatus::Ended);
+    assert_eq!(ending_output, [8.0, 9.0]);
+    assert_eq!(consumer.ended_generation(), Some(ended_generation));
+
+    drop(source);
+    assert!(consumer.is_claimed());
+    assert!(!consumer.is_active());
+    assert!(!consumer.is_released(), "the producer still owns the ring");
+    assert!(consumer.clone().claim().is_none());
+    assert!(!consumer.is_active());
+    drop(producer);
+    assert!(consumer.is_released());
 }
 
 #[test]
@@ -125,16 +194,12 @@ fn a_flush_issued_while_the_consumer_is_mid_buffer_does_not_play_a_stale_sample(
     });
 
     let mut interrupted_output = [0.0; 3];
-    let interrupted = source.read_interleaved_with_test_hook(
-        &mut interrupted_output,
-        3,
-        || {
-            start_flush.store(true, Ordering::Release);
-            while !flush_published.load(Ordering::Acquire) {
-                std::hint::spin_loop();
-            }
-        },
-    );
+    let interrupted = source.read_interleaved_with_test_hook(&mut interrupted_output, 3, || {
+        start_flush.store(true, Ordering::Release);
+        while !flush_published.load(Ordering::Acquire) {
+            std::hint::spin_loop();
+        }
+    });
     assert_eq!(interrupted.status, StreamingReadStatus::Flushed);
     assert_eq!(interrupted_output, [0.0, 0.0, 0.0]);
 
@@ -173,8 +238,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     });
 
     let mut stream_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
-    let mut producer =
-        apply_streaming_test_voice(&mut stream_mixer, VoiceId(55), SOURCE_RATE, 1);
+    let mut producer = apply_streaming_test_voice(&mut stream_mixer, VoiceId(55), SOURCE_RATE, 1);
     assert_eq!(producer.write_interleaved(&samples), samples.len());
     producer.finish();
 
@@ -183,9 +247,6 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     buffer_mixer.render(&mut buffer_output, OUTPUT_FRAMES, 1, OUTPUT_RATE);
     stream_mixer.render(&mut stream_output, OUTPUT_FRAMES, 1, OUTPUT_RATE);
 
-    assert_eq!(
-        buffer_output,
-        [0.0, 0.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.0]
-    );
+    assert_eq!(buffer_output, [0.0, 0.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.0]);
     assert_eq!(stream_output, buffer_output);
 }

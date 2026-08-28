@@ -8,7 +8,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use super::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
+use super::{VideoAudioMetadata, VideoError, VideoFrame};
 use crate::format::{VideoCodec, VideoContainer};
 
 /// Coordinates cooperative interruption of media work.
@@ -129,9 +129,6 @@ pub trait VideoDecoder: Send {
 
     /// Exact frame count when the container states one.
     fn frame_count(&self) -> Option<usize>;
-
-    /// The decoded audio track, when this decoder was opened to produce one.
-    fn audio(&self) -> Option<VideoAudioTrack>;
 
     /// Audio stream description, available without decoding the samples.
     fn audio_metadata(&self) -> Option<VideoAudioMetadata>;

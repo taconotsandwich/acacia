@@ -25,6 +25,7 @@ public readonly struct VideoSnapshot
         Speed = native.Speed;
         IsLooping = native.Looping != 0;
         HasAudio = native.HasAudio != 0;
+        AudioUnderrunFrames = native.AudioUnderrunFrames;
         Volume = native.AudioVolume;
         IsMuted = native.AudioMuted != 0;
         AudioEnabled = native.AudioEnabled != 0;
@@ -79,6 +80,8 @@ public readonly struct VideoSnapshot
 
     /// <summary>Whether the clip carries an audio track at all.</summary>
     public bool HasAudio { get; }
+
+    public ulong AudioUnderrunFrames { get; }
 
     /// <summary>
     /// Linear gain, where one is the clip as authored. Belongs to the surface

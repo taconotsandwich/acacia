@@ -69,4 +69,5 @@ decide what the process may read. `acacia_video::filesystem` states the whole
 policy.
 
 Import validation decodes the complete source before preserving its compressed
-bytes. Runtime PCM is capped at 512 MiB per clip until streamed audio lands.
+bytes. Runtime playback decodes audio into a fixed 120 ms mixer ring with at
+most one 120 ms Opus packet held by its worker.

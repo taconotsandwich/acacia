@@ -4,8 +4,7 @@
 //! container as a byte range, so a clip needs no path and no copy. Inspecting
 //! media the engine cannot play -- probe, validate, the editor's thumbnail --
 //! is `acacia-video-ffmpeg`'s job and is not reachable from here. Video packets
-//! remain compressed until a presented surface asks for frames; audio is
-//! decoded once at clip load because the mixer consumes a shared PCM buffer.
+//! remain compressed until a presented surface asks for frames or samples.
 
 use std::sync::Arc;
 
@@ -16,7 +15,7 @@ use acacia_loader::AssetError;
 use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
 use crate::decode::{
-    default_registry, open_canonical, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame,
+    default_registry, open_canonical, VideoAudioMetadata, VideoDecoder, VideoFrame,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
@@ -97,11 +96,9 @@ pub struct VideoClip {
     pub codec: VideoCodec,
     /// The container the clip's streams are packed in.
     pub container: VideoContainer,
-    /// Decoded audio shared by every playback of this clip. Read through
-    /// [`VideoClip::audio`], which is where the shape is explained.
-    audio: Option<VideoAudioTrack>,
-    /// Audio stream metadata retained separately from the PCM payload.
-    pub audio_metadata: Option<VideoAudioMetadata>,
+    /// The compressed soundtrack's description. Samples stay in `source` and
+    /// are decoded into each playback's fixed streaming voice.
+    audio: Option<VideoAudioMetadata>,
 }
 
 impl Resource for VideoClip {}
@@ -120,7 +117,6 @@ impl std::fmt::Debug for VideoClip {
             .field("container", &self.container)
             .field("frame_count", &self.frame_count)
             .field("audio", &self.audio)
-            .field("audio_metadata", &self.audio_metadata)
             .finish()
     }
 }
@@ -137,8 +133,7 @@ impl VideoClip {
         }
 
         let source: Arc<dyn VideoSource> = MemorySource::new(bytes);
-        let decoder =
-            open_canonical(Arc::clone(&source), cfg!(feature = "audio")).map_err(asset_error)?;
+        let decoder = open_canonical(Arc::clone(&source)).map_err(asset_error)?;
         let metadata = VideoMetadata::from_decoder(decoder.as_ref());
         Ok(Self {
             source,
@@ -149,8 +144,7 @@ impl VideoClip {
             duration: metadata.duration,
             codec: metadata.codec,
             container: metadata.container,
-            audio: decoder.audio(),
-            audio_metadata: metadata.audio,
+            audio: metadata.audio,
         })
     }
 
@@ -187,7 +181,7 @@ impl VideoClip {
             duration: self.duration,
             codec: self.codec.clone(),
             container: self.container.clone(),
-            audio: self.audio_metadata.clone(),
+            audio: self.audio.clone(),
         }
     }
 
@@ -206,6 +200,8 @@ impl VideoClip {
             self.width,
             self.height,
         );
+        #[cfg(feature = "audio")]
+        let request = request.with_audio(self.audio.as_ref().map(|audio| audio.codec.clone()));
         Ok(default_registry()?.open(
             &request,
             Arc::clone(&self.source),
@@ -216,22 +212,12 @@ impl VideoClip {
         )?)
     }
 
-    /// The clip's decoded soundtrack, or `None` for a silent clip or a build
-    /// without the `audio` feature.
+    /// The clip's compressed soundtrack description, or `None` when silent.
     ///
-    /// The whole track is materialised at load, which is not what the plan
-    /// wanted and is not the decoder's doing. Every voice the mixer can start
-    /// holds one `Arc<[f32]>` (`acacia_audio::mixer::state::Voice::clip_data`),
-    /// and its `VoiceSource::Streaming` names how a clip was authored rather
-    /// than how it is fed -- that path decodes to a full buffer too. So there is
-    /// nowhere to stream *to*: sample buffers from the Opus decoder would be
-    /// concatenated into the same allocation one call later.
-    ///
-    /// It is an accessor rather than the public field it used to be for what
-    /// happens when that changes. A pull-based voice makes this answer a handle
-    /// to a producer instead of a slice, and a public field would have had to be
-    /// deleted to say so.
-    pub fn audio(&self) -> Option<&VideoAudioTrack> {
+    /// Samples are deliberately absent: playback decodes them on its worker
+    /// only as the fixed mixer ring makes room. A caller asking whether sound
+    /// exists or which format it has therefore pays for no PCM allocation.
+    pub fn audio(&self) -> Option<&VideoAudioMetadata> {
         self.audio.as_ref()
     }
 

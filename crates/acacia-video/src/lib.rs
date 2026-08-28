@@ -28,6 +28,8 @@ pub(crate) mod audio_route;
 #[cfg(feature = "authoring")]
 pub mod authoring;
 pub mod audio_settings;
+#[cfg(feature = "audio")]
+pub(crate) mod audio_stream;
 pub mod clip;
 pub mod control;
 pub mod decode;
@@ -64,11 +66,10 @@ pub use decode::registry::{
     DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,
 };
 pub use decode::{
-    decode_opus_track, default_registry, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange,
-    CropRect, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
+    default_registry, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect,
+    DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
     InterruptFlag, Packet, Placed, PlaneError, Rotation, SeekLanding, TransferFunction,
-    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, VideoTrack,
-    Yuv420Planes,
+    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};

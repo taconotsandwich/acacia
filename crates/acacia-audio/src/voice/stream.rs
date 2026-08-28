@@ -52,8 +52,10 @@ pub fn streaming_voice(
         flush_position: AtomicUsize::new(0),
         control: AtomicU64::new(INITIAL_GENERATION),
         ended_generation: AtomicU64::new(0),
+        consumer_ended_generation: AtomicU64::new(0),
         underrun_frames: AtomicU64::new(0),
         consumer_claimed: AtomicBool::new(false),
+        consumer_active: AtomicBool::new(false),
     });
 
     Some((
@@ -78,8 +80,10 @@ struct StreamingVoiceRing {
     flush_position: AtomicUsize,
     control: AtomicU64,
     ended_generation: AtomicU64,
+    consumer_ended_generation: AtomicU64,
     underrun_frames: AtomicU64,
     consumer_claimed: AtomicBool,
+    consumer_active: AtomicBool,
 }
 
 // SAFETY: The unique producer writes only frames that the released read cursor
@@ -89,6 +93,18 @@ struct StreamingVoiceRing {
 // consumer accesses decoded_slots. Those SPSC rules make every UnsafeCell
 // access exclusive even though the allocation is shared.
 unsafe impl Sync for StreamingVoiceRing {}
+
+impl StreamingVoiceRing {
+    fn buffered_frames(&self) -> usize {
+        // Loading the read cursor first makes a concurrent read only age this
+        // snapshot; it cannot combine a newer read with an older write.
+        let read_position = self.read_position.load(Ordering::Acquire);
+        let write_position = self.write_position.load(Ordering::Acquire);
+        write_position
+            .wrapping_sub(read_position)
+            .min(self.capacity_frames)
+    }
+}
 
 pub struct StreamingVoiceProducer {
     ring: Arc<StreamingVoiceRing>,
@@ -200,6 +216,18 @@ impl StreamingVoiceProducer {
         self.ring.underrun_frames.load(Ordering::Acquire)
     }
 
+    /// Returns a snapshot of complete frames currently queued in the ring.
+    pub fn buffered_frames(&self) -> usize {
+        self.ring.buffered_frames()
+    }
+
+    /// Returns a snapshot of complete frames the ring can currently accept.
+    pub fn writable_frames(&self) -> usize {
+        self.ring
+            .capacity_frames
+            .saturating_sub(self.buffered_frames())
+    }
+
     pub fn generation(&self) -> u64 {
         self.generation
     }
@@ -214,6 +242,15 @@ impl StreamingVoiceProducer {
 
     pub fn channels(&self) -> u16 {
         self.ring.channels
+    }
+
+    #[cfg(test)]
+    pub(crate) fn allocated_sample_bytes(&self) -> usize {
+        self.ring
+            .slots
+            .len()
+            .saturating_add(self.ring.decoded_slots.len())
+            .saturating_mul(std::mem::size_of::<f32>())
     }
 }
 
@@ -248,17 +285,74 @@ impl StreamingVoiceConsumer {
         self.ring.capacity_frames
     }
 
+    /// Returns cumulative missing source frames replaced with silence.
+    /// Multichannel frames count once; flushes and end-of-stream tails are not
+    /// underruns.
+    pub fn underrun_frames(&self) -> u64 {
+        self.ring.underrun_frames.load(Ordering::Acquire)
+    }
+
+    /// Returns a snapshot of complete frames currently queued in the ring.
+    pub fn buffered_frames(&self) -> usize {
+        self.ring.buffered_frames()
+    }
+
+    /// Returns whether the one-shot consumer token has ever been claimed.
+    pub fn is_claimed(&self) -> bool {
+        self.ring.consumer_claimed.load(Ordering::Acquire)
+    }
+
+    /// Returns whether the claimed source is still active.
+    pub fn is_active(&self) -> bool {
+        self.ring.consumer_active.load(Ordering::Acquire)
+    }
+
+    /// Returns the generation whose final queued frame the consumer drained.
+    ///
+    /// A voice stopped or stolen before reaching its matching end marker does
+    /// not publish a generation here.
+    pub fn ended_generation(&self) -> Option<u64> {
+        let generation = self.ring.consumer_ended_generation.load(Ordering::Acquire);
+        (generation != 0).then_some(generation)
+    }
+
+    /// Returns whether this handle is the ring's only remaining owner.
+    ///
+    /// An off-thread owner can use this after a voice becomes inactive to
+    /// ensure the audio thread has released its `Arc` before reclaiming the
+    /// fixed ring allocation.
+    pub fn is_released(&self) -> bool {
+        !self.is_active() && Arc::strong_count(&self.ring) == 1
+    }
+
     pub(crate) fn claim(self) -> Option<StreamingVoiceSource> {
-        self.ring
+        let mut source = StreamingVoiceSource {
+            ring: self.ring,
+            read_position: 0,
+            generation: 0,
+            owns_activity: false,
+        };
+
+        // Publish activity first so a monitor retaining while unclaimed or
+        // active cannot observe a released state during the claim transition.
+        source
+            .ring
+            .consumer_active
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()?;
+
+        source.owns_activity = true;
+        source
+            .ring
             .consumer_claimed
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .ok()?;
 
-        let control = self.ring.control.load(Ordering::Acquire);
+        let control = source.ring.control.load(Ordering::Acquire);
         let (generation, read_position) = if control & CONTROL_FLAGS == 0 {
             (
                 control & GENERATION_MASK,
-                self.ring.read_position.load(Ordering::Acquire),
+                source.ring.read_position.load(Ordering::Acquire),
             )
         } else {
             // A token claimed during a flush must synchronize to the final
@@ -266,11 +360,9 @@ impl StreamingVoiceConsumer {
             (0, 0)
         };
 
-        Some(StreamingVoiceSource {
-            ring: self.ring,
-            read_position,
-            generation,
-        })
+        source.read_position = read_position;
+        source.generation = generation;
+        Some(source)
     }
 }
 
@@ -289,6 +381,7 @@ pub struct StreamingVoiceSource {
     ring: Arc<StreamingVoiceRing>,
     read_position: usize,
     generation: u64,
+    owns_activity: bool,
 }
 
 impl StreamingVoiceSource {
@@ -417,6 +510,11 @@ impl StreamingVoiceSource {
                 .underrun_frames
                 .fetch_add(missing_frames as u64, Ordering::Relaxed);
         }
+        if ended {
+            self.ring
+                .consumer_ended_generation
+                .store(generation, Ordering::Release);
+        }
 
         StreamingRead {
             frames_output: if ended {
@@ -442,6 +540,14 @@ impl fmt::Debug for StreamingVoiceSource {
             .field("capacity_frames", &self.ring.capacity_frames)
             .field("generation", &self.generation)
             .finish_non_exhaustive()
+    }
+}
+
+impl Drop for StreamingVoiceSource {
+    fn drop(&mut self) {
+        if self.owns_activity {
+            self.ring.consumer_active.store(false, Ordering::Release);
+        }
     }
 }
 

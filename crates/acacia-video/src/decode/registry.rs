@@ -146,9 +146,6 @@ pub struct DecodeRequest {
     pub height: u32,
     /// The container's audio codec, when it has one.
     pub audio: Option<VideoAudioCodec>,
-    /// Whether this decoder is being opened to produce audio. A backend that
-    /// cannot decode the audio codec may still serve a video-only request.
-    pub decode_audio: bool,
 }
 
 impl DecodeRequest {
@@ -159,14 +156,12 @@ impl DecodeRequest {
             width,
             height,
             audio: None,
-            decode_audio: false,
         }
     }
 
     /// Ask for audio as well, naming the codec the container carries.
     pub fn with_audio(mut self, codec: Option<VideoAudioCodec>) -> Self {
         self.audio = codec;
-        self.decode_audio = true;
         self
     }
 }
@@ -175,7 +170,6 @@ impl DecodeRequest {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DecodeOptions {
-    pub decode_audio: bool,
     /// How many OS threads this decoder may create for itself.
     ///
     /// Every decoder here defaults to one thread per logical processor when

@@ -358,25 +358,6 @@ impl VideoFrame {
     }
 }
 
-/// A decoded audio track that accompanies a video, as interleaved f32 PCM.
-/// `samples.len() == frame_count * channels`.
-#[derive(Clone)]
-pub struct VideoAudioTrack {
-    pub samples: Arc<[f32]>,
-    pub sample_rate: u32,
-    pub channels: u16,
-}
-
-impl std::fmt::Debug for VideoAudioTrack {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VideoAudioTrack")
-            .field("sample_rate", &self.sample_rate)
-            .field("channels", &self.channels)
-            .field("samples", &self.samples.len())
-            .finish()
-    }
-}
-
 /// Audio stream metadata available without decoding the full PCM payload.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VideoAudioMetadata {
@@ -452,16 +433,13 @@ impl From<PlaneError> for VideoError {
 /// bitstream, so what it reports about a clip does not vary by device.
 pub(crate) fn open_canonical(
     source: Arc<dyn crate::source::VideoSource>,
-    decode_audio: bool,
 ) -> Result<Box<dyn VideoDecoder>, VideoError> {
     registry::DecodeBackend::open(
         &av1::Av1Backend,
         source,
         registry::DecodeOptions {
-            decode_audio,
             // Threads stay at the default one: this path probes a clip and
-            // decodes its soundtrack at load, which is not real time and is not
-            // on any surface's budget.
+            // opens no playback worker, so it is not on a surface's budget.
             ..registry::DecodeOptions::default()
         },
     )

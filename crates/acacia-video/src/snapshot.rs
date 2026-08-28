@@ -39,6 +39,7 @@ pub struct VideoSnapshot {
     /// Whether the clip carries an audio track at all. A silent clip is not a
     /// failure, and a game muting one should not have to guess which it has.
     pub has_audio: bool,
+    pub audio_underrun_frames: u64,
     /// What this surface asks of the mixer. A property of the surface rather
     /// than of the clip on it, so it reads the same across a source change and
     /// is answerable before any source has loaded.
@@ -86,6 +87,7 @@ impl VideoSnapshot {
             speed: session.speed(),
             looping: session.looping(),
             has_audio: clip.as_ref().is_some_and(|clip| clip.audio().is_some()),
+            audio_underrun_frames: session.audio_underrun_frames(),
             audio,
             presentation,
             width: clip.as_ref().map_or(0, |clip| clip.width),
@@ -124,6 +126,7 @@ impl VideoSnapshot {
             speed: 1.0,
             looping: false,
             has_audio: false,
+            audio_underrun_frames: 0,
             audio,
             presentation,
             width: 0,

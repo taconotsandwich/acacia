@@ -62,6 +62,8 @@ mod tick;
 
 pub use clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 
+pub(crate) const MIN_PLAYBACK_SPEED: f32 = 0.01;
+
 /// What the transport is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PlaybackState {
@@ -179,15 +181,20 @@ pub type AudioTick<'a> = ();
 /// The mixer voice a session is driving, and what it needs to keep the video
 /// clock locked to the audio sample cursor.
 #[cfg(feature = "audio")]
-#[derive(Debug)]
 pub(crate) struct AudioRouting {
     pub(crate) voice: Option<u32>,
+    pub(crate) stream: Option<crate::audio_stream::AudioDecodeStream>,
+    pub(crate) retired_streams: Vec<crate::audio_stream::AudioDecodeStream>,
+    pub(crate) retired_underrun_frames: u64,
     pub(crate) start_samples: Option<u64>,
+    pub(crate) start_underrun_frames: u64,
     pub(crate) start_position: f64,
+    pub(crate) last_master_position: f64,
     pub(crate) speed: f32,
     pub(crate) looping: bool,
     pub(crate) paused: bool,
     pub(crate) pause_started: Option<u64>,
+    pub(crate) natural_end: bool,
     /// What the running voice was last told, which is not what the surface
     /// asks for -- the difference between the two is the command to send. The
     /// first three can only be chosen when a voice starts, so a change to any
@@ -204,12 +211,18 @@ impl AudioRouting {
     fn new() -> Self {
         Self {
             voice: None,
+            stream: None,
+            retired_streams: Vec::new(),
+            retired_underrun_frames: 0,
             start_samples: None,
+            start_underrun_frames: 0,
             start_position: 0.0,
+            last_master_position: 0.0,
             speed: 1.0,
             looping: false,
             paused: false,
             pause_started: None,
+            natural_end: false,
             bus: 0,
             priority: 200,
             volume: 1.0,
@@ -432,6 +445,10 @@ impl PlaybackSession {
     pub fn stop(&mut self) {
         self.state = PlaybackState::Stopped;
         self.clock.rewind();
+        #[cfg(feature = "audio")]
+        {
+            self.audio.natural_end = false;
+        }
     }
 
     /// Ask for a new position. Applied by the next [`Self::tick`], clamped to
@@ -450,6 +467,18 @@ impl PlaybackSession {
         self.seek_request
     }
 
+    /// Missing soundtrack frames the mixer has replaced with silence.
+    #[cfg(feature = "audio")]
+    pub fn audio_underrun_frames(&self) -> u64 {
+        crate::audio_route::underrun_frames(self)
+    }
+
+    /// Missing soundtrack frames the mixer has replaced with silence.
+    #[cfg(not(feature = "audio"))]
+    pub fn audio_underrun_frames(&self) -> u64 {
+        0
+    }
+
     /// Forget which wrap of a looping clip the master clock was on. A voice
     /// that has been stopped and restarted counts wraps from zero again.
     #[cfg(feature = "audio")]
@@ -458,8 +487,14 @@ impl PlaybackSession {
     }
 
     #[cfg(feature = "audio")]
-    fn route_audio(&mut self, clip: &VideoClip, audio: AudioTick<'_>) -> Option<f64> {
-        let route = audio?;
+    fn route_audio(
+        &mut self,
+        clip: &Arc<VideoClip>,
+        audio: AudioTick<'_>,
+    ) -> Result<Option<f64>, VideoError> {
+        let Some(route) = audio else {
+            return Ok(None);
+        };
         crate::audio_route::route_audio_and_master(
             self,
             clip,
@@ -471,8 +506,12 @@ impl PlaybackSession {
     }
 
     #[cfg(not(feature = "audio"))]
-    fn route_audio(&mut self, _clip: &VideoClip, _audio: AudioTick<'_>) -> Option<f64> {
-        None
+    fn route_audio(
+        &mut self,
+        _clip: &Arc<VideoClip>,
+        _audio: AudioTick<'_>,
+    ) -> Result<Option<f64>, VideoError> {
+        Ok(None)
     }
 
     #[cfg(feature = "audio")]
@@ -484,12 +523,14 @@ impl PlaybackSession {
     pub(crate) fn stop_audio(&mut self, _audio: AudioTick<'_>) {}
 
     #[cfg(feature = "audio")]
-    fn reset_audio_after_seek(&mut self, audio: AudioTick<'_>) {
-        crate::audio_route::reset_audio_after_seek(self, audio.and_then(|route| route.state));
+    fn reset_audio_after_seek(&mut self, audio: AudioTick<'_>) -> Result<(), VideoError> {
+        crate::audio_route::reset_audio_after_seek(self, audio.and_then(|route| route.state))
     }
 
     #[cfg(not(feature = "audio"))]
-    fn reset_audio_after_seek(&mut self, _audio: AudioTick<'_>) {}
+    fn reset_audio_after_seek(&mut self, _audio: AudioTick<'_>) -> Result<(), VideoError> {
+        Ok(())
+    }
 
     /// The decode worker, for the crate's own tests to inspect.
     #[cfg(all(test, feature = "ui"))]
@@ -523,11 +564,10 @@ fn finite_nonnegative_f64(value: f64) -> f64 {
 }
 
 fn finite_nonnegative_f32(value: f32) -> f32 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
+    if !value.is_finite() || value <= 0.0 {
+        return 0.0;
     }
+    value.max(MIN_PLAYBACK_SPEED)
 }
 
 #[cfg(test)]

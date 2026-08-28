@@ -173,7 +173,7 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(80, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(88, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -209,8 +209,19 @@ public class VideoApiTests
         // And the stop behaviour after those, for the third time and the same
         // reason: the record had no room for a byte anywhere an offset already
         // asserted would have stayed put. The record is 8-aligned, so one byte
-        // takes it from 72 to 80 and leaves seven spare for the next addition.
+        // takes it from 72 to 80. The aligned underrun counter follows there.
         Assert.Equal(72, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.PosterWhenStopped)).ToInt32());
+        Assert.Equal(80, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
+    }
+
+    [Fact]
+    public void VideoSnapshot_ReportsCumulativeAudioUnderruns()
+    {
+        var native = new FfiVideoSnapshot { AudioUnderrunFrames = 123 };
+
+        var snapshot = new VideoSnapshot(native, null);
+
+        Assert.Equal(123UL, snapshot.AudioUnderrunFrames);
     }
 
     [Fact]
