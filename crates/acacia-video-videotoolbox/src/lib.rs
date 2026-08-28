@@ -20,6 +20,19 @@ mod decoder;
 ))]
 mod ffi;
 
+// Off the supported Apple targets nothing in the library constructs this type,
+// because `backend` returns `None` there. It still exists so the trait
+// implementation stays a single definition and so the tests that assert the
+// codec, container, and audio refusals -- answers that need no hardware -- run
+// on every platform the workspace builds on.
+#[cfg_attr(
+    not(all(
+        target_vendor = "apple",
+        target_arch = "aarch64",
+        not(any(target_os = "watchos", target_os = "tvos"))
+    )),
+    allow(dead_code)
+)]
 struct VideoToolboxBackend;
 
 /// Build the VideoToolbox backend when the target's deployment floor includes
@@ -121,6 +134,14 @@ impl DecodeBackend for VideoToolboxBackend {
     }
 }
 
+#[cfg_attr(
+    not(all(
+        target_vendor = "apple",
+        target_arch = "aarch64",
+        not(any(target_os = "watchos", target_os = "tvos"))
+    )),
+    allow(dead_code)
+)]
 fn demuxable(container: &VideoContainer) -> bool {
     matches!(
         container,
