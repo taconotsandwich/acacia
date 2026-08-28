@@ -116,6 +116,18 @@ fn boxed(count: usize) -> Box<dyn VideoDecoder> {
     Box::new(CountingDecoder::new(count))
 }
 
+/// Three planes of one type, copied in one call: distinct contents per plane
+/// are what would catch them being swapped.
+#[test]
+fn copying_planes_keeps_each_one_distinct() {
+    let planes = Yuv420Planes::copy_from(&[1, 2, 3, 4], &[5, 6], &[7, 8], 2, 1).expect("copy");
+    assert_eq!(planes.y, [1, 2, 3, 4]);
+    assert_eq!(planes.u, [5, 6]);
+    assert_eq!(planes.v, [7, 8]);
+    assert_eq!(planes.y_stride, 2);
+    assert_eq!(planes.uv_stride, 1);
+}
+
 #[test]
 fn any_decoder_answering_the_trait_satisfies_the_decode_contract() {
     let mut decoder = boxed(3);

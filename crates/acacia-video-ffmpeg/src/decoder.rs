@@ -350,13 +350,16 @@ impl FfmpegDecoder {
                     "scaled video frame has mismatched chroma strides".into(),
                 ));
             }
-            let payload = FramePayload::Yuv420Planar(Yuv420Planes {
-                y: copy_plane(&planar, 0)?,
-                u: copy_plane(&planar, 1)?,
-                v: copy_plane(&planar, 2)?,
-                y_stride: planar.stride(0),
+            // libswscale allocates each plane with its own aligned stride, so
+            // the planes are copied verbatim and the stride carried rather
+            // than every row repacked.
+            let payload = FramePayload::Yuv420Planar(Yuv420Planes::copy_from(
+                planar.data(0),
+                planar.data(1),
+                planar.data(2),
+                planar.stride(0),
                 uv_stride,
-            });
+            )?);
 
             let mut frame = VideoFrame::new(payload, self.width, self.height);
             frame.color = FrameColor {
@@ -545,18 +548,6 @@ impl VideoDecoder for FfmpegDecoder {
     fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
         None
     }
-}
-
-/// libswscale allocates each plane with its own aligned stride, so copy the
-/// plane verbatim and carry the stride rather than repacking every row.
-fn copy_plane(frame: &ff::frame::Video, index: usize) -> Result<Vec<u8>, VideoError> {
-    let source = frame.data(index);
-    let mut plane = Vec::new();
-    plane
-        .try_reserve_exact(source.len())
-        .map_err(|_| VideoError::Decode("video frame allocation is too large".into()))?;
-    plane.extend_from_slice(source);
-    Ok(plane)
 }
 
 /// An unspecified matrix is the common case in the wild. FFmpeg's own default

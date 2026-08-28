@@ -42,6 +42,52 @@ pub struct Yuv420Planes {
     pub uv_stride: usize,
 }
 
+impl Yuv420Planes {
+    /// Copy three decoder-owned planes into owned rows.
+    ///
+    /// Every decoder lends its plane memory rather than handing it over -- it
+    /// reuses those buffers for the next picture -- so a frame that outlives
+    /// the call that produced it has to copy. This is where that copy belongs,
+    /// and `try_reserve_exact` is the whole reason: a frame that will not fit
+    /// reports [`PlaneError::Allocation`], where `to_vec` has no failure path
+    /// and aborts the process instead. Playback allocates three of these per
+    /// frame per surface and nothing else per frame at all, so this is the one
+    /// allocation site on the decode path worth spelling out.
+    ///
+    /// Public because a decode backend can live in another crate -- the
+    /// editor's FFmpeg one does -- and copying planes is the one thing every
+    /// backend must do. The fields stay public, so this is the correct path
+    /// rather than the only one; narrowing the struct to it is a decision
+    /// about the frozen surface rather than about allocation.
+    pub fn copy_from(
+        y: &[u8],
+        u: &[u8],
+        v: &[u8],
+        y_stride: usize,
+        uv_stride: usize,
+    ) -> Result<Self, PlaneError> {
+        Ok(Self {
+            y: copy_plane(y)?,
+            u: copy_plane(u)?,
+            v: copy_plane(v)?,
+            y_stride,
+            uv_stride,
+        })
+    }
+}
+
+/// Reserve exactly, then fill. Reserving first is what makes the failure
+/// reportable: a `Vec` grown by `extend_from_slice` alone aborts when the
+/// allocator says no.
+fn copy_plane(source: &[u8]) -> Result<Vec<u8>, PlaneError> {
+    let mut plane = Vec::new();
+    plane
+        .try_reserve_exact(source.len())
+        .map_err(|_| PlaneError::Allocation)?;
+    plane.extend_from_slice(source);
+    Ok(plane)
+}
+
 impl std::fmt::Debug for Yuv420Planes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Yuv420Planes")

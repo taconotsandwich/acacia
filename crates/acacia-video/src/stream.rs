@@ -28,6 +28,26 @@
 //!   the end of one whose soundtrack outlasts its picture lands past the last
 //!   frame. Running out is reported by leaving the picture alone, so what is on
 //!   screen is the last frame rather than nothing.
+//!
+//! # Frame storage
+//!
+//! Decoded frames are bounded **by count, not by bytes**, and that is the only
+//! bound worth having: a 4K frame is 11.9 MiB of planes where a 64x64 one is
+//! 6 KiB, so a byte ceiling generous enough for one document's picture refuses
+//! another's outright.
+//!
+//! One surface holds at most five decoded frames, in three places -- the two
+//! the bounded response channel accepts, the one [`StreamState::current`]
+//! shows, and the two the worker owns while advancing to a target, being the
+//! frame it is replacing and the one it just pulled. It cannot get further
+//! ahead than that, because [`mpsc::sync_channel`] blocks the worker's send
+//! rather than queueing behind it: a presenter that stops draining stops the
+//! decoder instead of growing its backlog.
+//!
+//! Engine-wide that is [`DecodeBudget::MAX_DECODERS`] times five, since a
+//! surface with no decoder holds no frames -- 40 frames, which is 119 MiB at
+//! 1080p and 475 MiB at 4K. The budget is what makes it a number at all;
+//! without a cap on decoders there is no cap on frames either.
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
@@ -110,8 +130,11 @@ impl StreamState {
             current: None,
         };
         let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
-        // Every response owns at most one decoded frame, so this capacity bounds
-        // both queued frame count and queued pixel bytes while the caller stalls.
+        // Every response owns at most one decoded frame, so this capacity is
+        // what bounds decoded frames in flight -- see the module's frame
+        // storage note. Bounded rather than unbounded is the load-bearing
+        // half: it is what makes a presenter that stops draining stop the
+        // decoder rather than accumulate its output.
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
         let worker = std::thread::Builder::new()
             .name("acacia-video-decode".to_string())

@@ -212,15 +212,23 @@ impl Av1Decoder {
         );
 
         // rav1d owns its plane memory and lends it out; `Yuv420Planes` owns
-        // its rows. The copy is what bridges the two, and it disappears when
-        // the presenter uploads decoder-owned memory (Lane 5.3 / Lane 7).
-        let planes = Yuv420Planes {
-            y: picture.plane(PlanarImageComponent::Y).as_ref().to_vec(),
-            u: picture.plane(PlanarImageComponent::U).as_ref().to_vec(),
-            v: picture.plane(PlanarImageComponent::V).as_ref().to_vec(),
-            y_stride: picture.stride(PlanarImageComponent::Y) as usize,
-            uv_stride: picture.stride(PlanarImageComponent::U) as usize,
-        };
+        // its rows. The copy is what bridges the two, and it does not go away
+        // with the CPU colour conversion that used to follow it: presenting
+        // decoder-owned memory needs `wgpu::ExternalTexture`, which panics on
+        // Vulkan and GLES in the pinned wgpu, so the planes are uploaded from
+        // owned rows on every backend.
+        let (y, u, v) = (
+            picture.plane(PlanarImageComponent::Y),
+            picture.plane(PlanarImageComponent::U),
+            picture.plane(PlanarImageComponent::V),
+        );
+        let planes = Yuv420Planes::copy_from(
+            y.as_ref(),
+            u.as_ref(),
+            v.as_ref(),
+            picture.stride(PlanarImageComponent::Y) as usize,
+            picture.stride(PlanarImageComponent::U) as usize,
+        )?;
 
         Ok(Some(VideoFrame {
             payload: FramePayload::Yuv420Planar(planes),

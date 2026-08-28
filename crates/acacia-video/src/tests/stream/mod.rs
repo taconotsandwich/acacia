@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -69,6 +69,74 @@ fn stream_with_worker(
             declined: Vec::new(),
         },
     }
+}
+
+/// Take one response without applying it. The bound this pins is on frames in
+/// flight, so what matters is that one leaves the queue, not what the stream
+/// does with it.
+fn take_one_response(stream: &mut StreamState) {
+    stream
+        .responses
+        .as_mut()
+        .expect("live stream owns a response receiver")
+        .get_mut()
+        .expect("stream response mutex is never poisoned")
+        .recv()
+        .expect("a queued response");
+}
+
+/// The response channel is what bounds decoded frames in flight. A worker
+/// producing flat out fills it and then blocks inside `send`, so it can never
+/// be more than `DECODED_QUEUE_CAPACITY` frames ahead of what has been taken.
+/// Swap the bounded channel for an unbounded one and this fails.
+#[test]
+fn a_decoder_cannot_run_further_ahead_than_the_response_queue_holds() {
+    let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+    let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+    let produced = Arc::new(AtomicUsize::new(0));
+    let worker_produced = Arc::clone(&produced);
+    let worker = std::thread::spawn(move || {
+        // Produce unasked: what bounds a decoder is the queue it publishes
+        // into, not the request that ordinarily precedes each frame. The run
+        // is finite so a broken bound overshoots rather than hanging.
+        for sequence in 1..=(DECODED_QUEUE_CAPACITY as u64 + 64) {
+            let sent = response_tx.send(DecodeResponse {
+                sequence,
+                generation: 0,
+                update: Ok(DecodeUpdate::Replace(frame(sequence as f64 * 0.04))),
+            });
+            if sent.is_err() {
+                break;
+            }
+            worker_produced.fetch_add(1, Ordering::SeqCst);
+        }
+        drop(request_rx);
+    });
+    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while produced.load(Ordering::SeqCst) < DECODED_QUEUE_CAPACITY {
+        assert!(Instant::now() < deadline, "decoder worker timed out");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(
+        produced.load(Ordering::SeqCst),
+        DECODED_QUEUE_CAPACITY,
+        "nothing has been taken, so a full queue is all the decoder can have made",
+    );
+
+    // Take exactly one. Advancing by exactly one is what says the worker was
+    // blocked on the queue rather than merely slow.
+    take_one_response(&mut stream);
+    while produced.load(Ordering::SeqCst) < DECODED_QUEUE_CAPACITY + 1 {
+        assert!(Instant::now() < deadline, "decoder worker did not resume");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(
+        produced.load(Ordering::SeqCst),
+        DECODED_QUEUE_CAPACITY + 1,
+        "one frame taken buys the decoder exactly one more",
+    );
 }
 
 #[test]
