@@ -24,6 +24,12 @@ pub use decoder::{FfmpegDecoder, SourceInspection};
 
 use decoder::FfmpegSource;
 
+mod transcode;
+
+pub use transcode::{
+    transcode, transcode_path, TranscodeOptions, TranscodeReport, PROFILE_VERSION,
+};
+
 /// Read a container's metadata without decoding all of it.
 pub fn probe(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
     Ok(VideoMetadata::from_decoder(&open(
@@ -87,8 +93,14 @@ fn inspect_source(source: Arc<dyn VideoSource>) -> Result<SourceInspection, Vide
 
 fn validate_source(source: Arc<dyn VideoSource>) -> Result<VideoMetadata, VideoError> {
     let mut decoder = open(source, true)?;
-    let metadata = VideoMetadata::from_decoder(&decoder);
-    while decoder.next_frame()?.is_some() {}
+    let mut metadata = VideoMetadata::from_decoder(&decoder);
+    let mut frame_count = 0;
+    while decoder.next_frame()?.is_some() {
+        frame_count += 1;
+    }
+    // Validation has already paid to decode the whole track, so its count can
+    // be exact even when a container such as Matroska does not state one.
+    metadata.frame_count = Some(frame_count);
     Ok(metadata)
 }
 
