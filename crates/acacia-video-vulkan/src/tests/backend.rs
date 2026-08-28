@@ -23,6 +23,23 @@ fn device() -> &'static GpuDevice {
     DEVICE.get_or_init(|| GpuDevice::new(None).expect("the test machine opens its renderer GPU"))
 }
 
+/// Say out loud which adapter the renderer picked and whether it can decode
+/// AV1, so a run that took the no-hardware path is legible as unrun evidence
+/// rather than reading as a passing hardware test.
+fn report_host(test: &str, supported: bool) {
+    let adapter = device().adapter_info();
+    eprintln!(
+        "{test}: adapter '{}' class {:?}, AV1 decode capability {}",
+        adapter.name,
+        adapter.device_class,
+        if supported {
+            "present, exercising the hardware path"
+        } else {
+            "absent, exercising the decline path"
+        }
+    );
+}
+
 fn request(bytes: &'static [u8], decode_audio: bool) -> DecodeRequest {
     let demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default())
         .expect("the checked-in fixture demuxes");
@@ -348,6 +365,7 @@ fn instance_proc_is_present(interop: &VulkanInterop, name: &CStr) -> bool {
 fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability() {
     let backend = VulkanBackend::new(device());
     let physically_supported = physical_device_supports_vulkan_backend(device());
+    report_host("probe", physically_supported);
     match (physically_supported, backend.probe(&request(WEBM, true))) {
         (true, Ok(())) => assert_eq!(backend.id(), BackendId::Vulkan),
         (true, Err(reason)) => {
@@ -365,6 +383,7 @@ fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability()
 fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_it() {
     let backend = Arc::new(VulkanBackend::new(device()));
     let physically_supported = physical_device_supports_vulkan_backend(device());
+    report_host("decode", physically_supported);
     for (bytes, decode_audio) in [(WEBM, true), (MP4, false)] {
         let request = request(bytes, decode_audio);
         match (physically_supported, backend.probe(&request)) {
@@ -469,6 +488,14 @@ fn assert_fixture_matches_software(
     for (hardware, software) in hardware_frames.iter().zip(&software_frames) {
         assert_frames_equal(hardware, software);
     }
+    // The comparison above is exact, so a passing run is a measurement: this
+    // hardware produced no differing sample against the rav1d reference. A
+    // backend that legitimately differs -- film grain synthesis or loop filter
+    // rounding -- would fail here and have to record its tolerance instead.
+    eprintln!(
+        "decode: {} frames matched the rav1d reference exactly, per-plane tolerance 0",
+        hardware_frames.len()
+    );
     assert!(hardware
         .next_frame()
         .expect("repeated EOF succeeds")
