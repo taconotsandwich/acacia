@@ -71,7 +71,9 @@ fn direct_import_emits_loadable_canonical_mesh() {
         cache_dir.to_string_lossy().to_string(),
         FbxImporter::default().settings_schema().defaults(),
     );
-    let result = FbxImporter::default().execute(&ctx).expect("import fbx");
+    let result = FbxImporter::default()
+        .execute(&ctx, &mut ())
+        .expect("import fbx");
     let output = &result.outputs[0];
     assert!(Path::new(&output.output_path).exists());
     assert!(output.output_path.ends_with(".acaciadata"));
@@ -117,7 +119,7 @@ fn disabled_animation_package_suppresses_animation_outputs() {
     );
 
     let result = FbxImporter::new(false)
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import static FBX through animation-capable binary");
 
     assert_eq!(

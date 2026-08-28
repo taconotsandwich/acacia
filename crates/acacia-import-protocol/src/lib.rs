@@ -5,7 +5,10 @@ mod session;
 
 use std::path::Path;
 
-use acacia_asset::{ImportRole, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_asset::{
+    ImportProgressUpdate, ImportRole, ImportTarget, ImporterCatalog, ImporterRequest,
+    ImporterResponse,
+};
 use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
@@ -471,6 +474,13 @@ pub struct WorkerFatal {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WorkerFrame {
     Ready(WorkerReady),
+    /// Reports progress for the invocation currently served by the worker.
+    Progress {
+        /// Identifies the invocation that produced the update.
+        request_id: u64,
+        /// Describes the importer's current stage and position.
+        update: ImportProgressUpdate,
+    },
     Completed(ImporterCompletion),
     Fatal(WorkerFatal),
 }

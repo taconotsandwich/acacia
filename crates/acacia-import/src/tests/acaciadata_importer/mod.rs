@@ -12,7 +12,7 @@ fn importer_rejects_untyped_acaciadata() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = match AcaciaDataImporter::default().execute(&context) {
+    let error = match AcaciaDataImporter::default().execute(&context, &mut ()) {
         Err(error) => error,
         Ok(_) => panic!("untyped .acaciadata must be rejected"),
     };
@@ -40,7 +40,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
         );
 
         let error = importer
-            .execute(&context)
+            .execute(&context, &mut ())
             .expect_err("disabled clip packages must reject the import");
         assert!(error.to_string().contains(package), "{error}");
     }
@@ -60,7 +60,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     );
 
     let result = AcaciaDataImporter::for_packages(false, false)
-        .execute(&context)
+        .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
     assert_eq!(result.outputs.len(), 1);
@@ -393,7 +393,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
     );
 
     let error = AcaciaDataImporter::for_packages(true, false)
-        .execute(&context)
+        .execute(&context, &mut ())
         .expect_err("noncanonical schema identity must be rejected");
 
     assert!(
@@ -418,7 +418,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
     );
 
     let error = AcaciaDataImporter::default()
-        .execute(&context)
+        .execute(&context, &mut ())
         .err()
         .expect("Graph source must never copy through")
         .to_string();

@@ -1,13 +1,20 @@
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::Duration;
 
-use acacia_asset::{ImportTarget, ImporterCatalog};
+use acacia_asset::{
+    ImportProgressUpdate, ImportTarget, ImportValidateSettingsRequest, ImporterCatalog,
+    ImporterRequest, ImporterSettings,
+};
 use acacia_import_protocol::{
-    read_worker_frame, read_worker_hello, write_coordinator_frame, CoordinatorFrame, SessionToken,
-    WorkerFrame, WorkerInitialization,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_worker_frame,
+    CoordinatorFrame, SessionToken, WorkerFrame, WorkerInitialization,
 };
 
-use super::{ProcessRetirement, WorkerProcess, WorkerStartupError, WORKER_SESSION_TOKEN_ENV};
+use super::{
+    invoke_protocol, InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess,
+    WorkerStartupError, WorkerTransportError, WORKER_SESSION_TOKEN_ENV,
+};
 use crate::test_support::fixture_worker_path;
 
 #[test]
@@ -69,6 +76,44 @@ fn invalid_explicit_worker_path_is_a_hard_startup_failure() {
         failure,
         WorkerStartupError::InvalidExecutable { ref path, .. } if path == &missing
     ));
+}
+
+#[test]
+fn progress_for_another_request_is_a_protocol_violation_and_names_both_ids() {
+    let mut worker_output = Vec::new();
+    write_worker_frame(
+        &mut worker_output,
+        &WorkerFrame::Progress {
+            request_id: 9,
+            update: ImportProgressUpdate::new("working", 1, Some(2)).unwrap(),
+        },
+    )
+    .unwrap();
+    let mut coordinator_output = Vec::new();
+    let mut next_request_id = 4;
+    let request = ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
+        settings: ImporterSettings::empty(),
+    });
+    let (events_tx, _events_rx) = mpsc::sync_channel::<InvocationEvent>(1);
+
+    let error = invoke_protocol(
+        &mut coordinator_output,
+        &mut worker_output.as_slice(),
+        &mut next_request_id,
+        "image",
+        &request,
+        &ImportTarget::default(),
+        &events_tx,
+    )
+    .unwrap_err();
+
+    let InvocationError::Transport(WorkerTransportError::Protocol(message)) = error else {
+        panic!("mismatched progress request id must be a protocol violation");
+    };
+    assert_eq!(
+        message,
+        "import worker reported progress for request 9 while request 4 was active"
+    );
 }
 
 fn initialization() -> WorkerInitialization {

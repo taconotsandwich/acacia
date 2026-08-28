@@ -55,8 +55,7 @@ pub const PROFILE_VERSION: u32 = 1;
 /// Deliberately small. Everything here is a decision an author makes about
 /// *their* media; the profile itself -- AV1, Opus, Matroska, 4:2:0, 48 kHz --
 /// is not negotiable, because the player has one decoder.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TranscodeOptions {
+pub struct TranscodeOptions<'progress> {
     /// Ceiling on the output's width. The picture is scaled to fit, keeping
     /// its shape; a source already inside the ceiling is not resized.
     pub max_width: u32,
@@ -71,15 +70,21 @@ pub struct TranscodeOptions {
     /// Until a caller can change its mind during one run, a flag would add no
     /// behavior; the worker can set and explain its own wall-clock deadline.
     pub deadline: Option<Instant>,
+    /// Receives the cumulative number of picture frames written so far.
+    ///
+    /// A callback keeps this media crate concerned with frame counts while
+    /// the caller decides how those counts cross its import boundary.
+    pub frame_progress: Option<&'progress mut dyn FnMut(u64)>,
 }
 
-impl Default for TranscodeOptions {
+impl Default for TranscodeOptions<'_> {
     fn default() -> Self {
         Self {
             max_width: u32::MAX,
             max_height: u32::MAX,
             keep_audio: true,
             deadline: None,
+            frame_progress: None,
         }
     }
 }
@@ -106,7 +111,7 @@ pub struct TranscodeReport {
 pub fn transcode_path(
     source: &Path,
     output: &Path,
-    options: &TranscodeOptions,
+    options: &mut TranscodeOptions<'_>,
 ) -> Result<TranscodeReport, VideoError> {
     transcode_source(acacia_video::FileSource::open(source)?, output, options)
 }
@@ -115,7 +120,7 @@ pub fn transcode_path(
 pub fn transcode(
     bytes: &[u8],
     output: &Path,
-    options: &TranscodeOptions,
+    options: &mut TranscodeOptions<'_>,
 ) -> Result<TranscodeReport, VideoError> {
     transcode_source(acacia_video::MemorySource::new(bytes), output, options)
 }
@@ -123,7 +128,7 @@ pub fn transcode(
 fn transcode_source(
     source: Arc<dyn VideoSource>,
     output: &Path,
-    options: &TranscodeOptions,
+    options: &mut TranscodeOptions<'_>,
 ) -> Result<TranscodeReport, VideoError> {
     // The same refusal the other entry points give an empty source, for the
     // same reason: FFmpeg answers it with a probe score rather than a fact
@@ -137,7 +142,7 @@ fn transcode_source(
 fn run(
     source: Arc<FfmpegSource>,
     output: &Path,
-    options: &TranscodeOptions,
+    options: &mut TranscodeOptions<'_>,
 ) -> Result<TranscodeReport, VideoError> {
     crate::check_deadline(options.deadline)?;
     let mut input = ff::format::input(source.file_path())
@@ -199,12 +204,24 @@ fn run(
     for (stream, packet) in input.packets() {
         crate::check_deadline(options.deadline)?;
         if stream.index() == video.input_index() {
+            let frames_before_packet = video.frames();
             video.push(&packet, &mut muxer)?;
+            report_frames(
+                &mut options.frame_progress,
+                frames_before_packet,
+                video.frames(),
+            );
         }
     }
     crate::check_deadline(options.deadline)?;
 
+    let frames_before_finish = video.frames();
     video.finish(&mut muxer)?;
+    report_frames(
+        &mut options.frame_progress,
+        frames_before_finish,
+        video.frames(),
+    );
     muxer
         .write_trailer()
         .map_err(|e| VideoError::Decode(format!("write trailer: {e}")))?;
@@ -223,6 +240,17 @@ fn run(
     })
 }
 
+fn report_frames(callback: &mut Option<&mut dyn FnMut(u64)>, previous: u64, completed: u64) {
+    let Some(callback) = callback.as_deref_mut() else {
+        return;
+    };
+    let mut next = previous;
+    while next < completed {
+        next += 1;
+        callback(next);
+    }
+}
+
 /// The output size for a source of `width` by `height`.
 ///
 /// Scaling is by area rather than by axis: a ceiling on one dimension moves
@@ -230,7 +258,7 @@ fn run(
 /// cannot silently stretch a clip. A source already inside both ceilings is
 /// left at its own size -- upscaling to a ceiling would invent detail and cost
 /// bitrate for it.
-pub(crate) fn fit(width: u32, height: u32, options: &TranscodeOptions) -> (u32, u32) {
+pub(crate) fn fit(width: u32, height: u32, options: &TranscodeOptions<'_>) -> (u32, u32) {
     if width == 0 || height == 0 {
         return (width, height);
     }

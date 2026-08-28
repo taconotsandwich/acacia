@@ -57,7 +57,7 @@ fn import_obj_with_settings(name: &str, settings: acacia_asset::ImporterSettings
     let analysis = ObjImporter.analyze(&request).expect("analyze fixture");
     let ctx = test_execute_request(&ObjImporter, &request, &analysis, cache.path());
     let result = ObjImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("fixture import should succeed");
     Imported {
         result,

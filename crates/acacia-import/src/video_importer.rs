@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_video::{DecodeRequest, Unsupported};
 use acacia_video_ffmpeg::{SourceInspection, TranscodeOptions};
@@ -54,7 +55,11 @@ impl Importer for VideoImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = PathBuf::from(ctx.output_path(ctx.asset_id()));
         let pending_output = PendingVideoOutput::new(output_path, ctx.asset_id())?;
         let source_path = Path::new(ctx.source_path());
@@ -62,6 +67,7 @@ impl Importer for VideoImporter {
         let settings = decode_video_settings(ctx.settings())?;
         let deadline = import_deadline(settings.max_import_seconds)?;
 
+        progress.report(progress_update("probing", 0, None));
         // Three questions in the order that costs least. What does the header
         // claim? Is the claim within the source limits? Does the requested
         // mode preserve that claim or send it through the transcoder? Only the
@@ -100,15 +106,33 @@ impl Importer for VideoImporter {
             fs::create_dir_all(parent)?;
         }
         if transcode {
+            let total_frames = inspection
+                .frame_count
+                .and_then(|count| u64::try_from(count).ok());
+            progress.report(progress_update("transcoding", 0, total_frames));
             // A transcode decodes every packet of both selected tracks. A
             // separate full validation would perform the same whole-source
             // work immediately before the transcoder does it again.
-            acacia_video_ffmpeg::transcode_path(
-                source_path,
-                pending_output.path(),
-                &transcode_options,
-            )
-            .map_err(|error| {
+            let mut progress_error = None;
+            let transcode_result = {
+                let mut report_frame = |completed| {
+                    if progress_error.is_some() {
+                        return;
+                    }
+                    match ImportProgressUpdate::new("transcoding", completed, total_frames) {
+                        Ok(update) => progress.report(update),
+                        Err(error) => progress_error = Some(error),
+                    }
+                };
+                let mut transcode_options = settings.transcode_options(deadline);
+                transcode_options.frame_progress = Some(&mut report_frame);
+                acacia_video_ffmpeg::transcode_path(
+                    source_path,
+                    pending_output.path(),
+                    &mut transcode_options,
+                )
+            };
+            transcode_result.map_err(|error| {
                 video_work_error(
                     error,
                     "transcode",
@@ -117,9 +141,15 @@ impl Importer for VideoImporter {
                     deadline,
                 )
             })?;
+            if let Some(error) = progress_error {
+                return Err(AssetRegistryError::Import(format!(
+                    "video frame count contradicted its demuxer total: {error}"
+                )));
+            }
         } else {
             fs::copy(source_path, pending_output.path())?;
         }
+        progress.report(progress_update("publishing", 0, None));
         let output_path = pending_output.publish()?;
 
         Ok(ImportResult::single(
@@ -132,6 +162,11 @@ impl Importer for VideoImporter {
                 .collect(),
         ))
     }
+}
+
+fn progress_update(stage: &str, completed: u64, total: Option<u64>) -> ImportProgressUpdate {
+    ImportProgressUpdate::new(stage, completed, total)
+        .expect("video progress never exceeds its stated frame total")
 }
 
 /// A sibling artifact that becomes visible only after every byte is written.
@@ -229,7 +264,7 @@ fn video_work_error(
 fn should_transcode(
     mode: VideoImportMode,
     inspection: &SourceInspection,
-    options: &TranscodeOptions,
+    options: &TranscodeOptions<'_>,
 ) -> bool {
     match mode {
         VideoImportMode::Preserve => false,

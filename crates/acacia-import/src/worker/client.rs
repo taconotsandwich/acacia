@@ -2,7 +2,9 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_asset::{
+    ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+};
 use acacia_import_protocol::{ImportFailure, WorkerInitialization};
 
 use super::config::WorkerPoolConfig;
@@ -54,6 +56,7 @@ impl WorkerSupervisor {
         &self,
         importer_id: &str,
         request: ImporterRequest,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
         let target = self.initialization.target();
         if let Some(message) = invocation_contract_error(importer_id, &request, target) {
@@ -67,7 +70,13 @@ impl WorkerSupervisor {
         let mut process = self
             .checkout()
             .map_err(|error| checkout_failure(target, importer_id, &request, error))?;
-        match process.invoke(importer_id, &request, target, self.config.request_timeout()) {
+        match process.invoke(
+            importer_id,
+            &request,
+            target,
+            self.config.request_timeout(),
+            progress,
+        ) {
             Ok(response) => {
                 self.checkin(process);
                 Ok(response)

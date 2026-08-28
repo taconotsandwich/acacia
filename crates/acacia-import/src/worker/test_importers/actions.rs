@@ -3,8 +3,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 use super::{
@@ -32,7 +32,11 @@ impl Importer for MutatingInputImporter {
             .with_source_inputs(vec![input])?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let input = Path::new(request.source_path()).with_extension("race.input");
         let bytes = fs::read(&input)?;
         fs::write(&input, b"changed during execute")?;
@@ -99,7 +103,11 @@ impl Importer for SkipRaceImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(inputs)?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         fs::write(&output_path, fs::read(request.source_path())?)?;
         Ok(ImportResult::single(
@@ -133,7 +141,11 @@ impl Importer for CrossTargetOutputImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let project_root = Path::new(request.asset_root()).parent().ok_or_else(|| {
             AssetRegistryError::Import("test asset root has no project parent".to_string())
         })?;
@@ -194,7 +206,11 @@ impl Importer for HandoverImporter {
         Ok(ImportAnalysis::new(self.action_variant)?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;
@@ -287,7 +303,11 @@ impl Importer for SettingsProbeImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let schema = self.settings_schema();
         schema.validate(request.settings())?;
         let settings = request.settings().canonical_bytes();

@@ -83,6 +83,6 @@ fn terrain_tile_files_are_typed_for_runtime_loader() {
         &source,
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TerrainTileImporter.execute(&ctx).expect("import");
+    let result = TerrainTileImporter.execute(&ctx, &mut ()).expect("import");
     assert_eq!(result.outputs[0].type_name, "acacia.terrain.tiledata");
 }

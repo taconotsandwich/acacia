@@ -2,8 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, Importer, ImporterMetadata,
 };
 
 use super::{
@@ -36,7 +36,11 @@ impl Importer for MultiOutputImporter {
 
     empty_settings_schema!();
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let primary_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&primary_path).parent() {
             fs::create_dir_all(parent)?;
@@ -85,7 +89,11 @@ impl Importer for ShrinkingOutputImporter {
 
     empty_settings_schema!();
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let mode = fs::read_to_string(request.source_path())?;
         let primary_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&primary_path).parent() {
@@ -154,7 +162,11 @@ impl Importer for StubTextureImporter {
 
     empty_settings_schema!();
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;
@@ -178,7 +190,11 @@ impl Importer for ConflictingTextImporter {
 
     empty_settings_schema!();
 
-    fn execute(&self, _request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        _request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         panic!("registration collision fixture must never execute")
     }
 }
@@ -202,7 +218,11 @@ impl Importer for PathDependentImporter {
             .with_resolved_asset_references(request, ["project://assets/textures/albedo.png"])?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let dependency = request
             .resolve_asset_reference("project://assets/textures/albedo.png")
             .ok_or_else(|| {
@@ -243,7 +263,11 @@ impl Importer for SidecarAwareImporter {
             .with_claimed_sources(vec![sidecar])?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let bytes = fs::read(request.source_path())?;
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
@@ -272,7 +296,11 @@ impl Importer for FailingAfterWriteImporter {
 
     empty_settings_schema!();
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         fs::write(request.output_path(request.asset_id()), b"partial")?;
         Err(AssetRegistryError::Import("forced failure".to_string()))
     }
@@ -291,7 +319,11 @@ impl Importer for ExtensionSwitchingImporter {
 
     empty_settings_schema!();
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let extension = fs::read_to_string(request.source_path())?;
         let extension = extension.trim();
         if !matches!(extension, "bin" | "tex") {

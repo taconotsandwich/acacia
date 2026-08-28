@@ -616,6 +616,10 @@ pub fn normalize_importer_extension(extension: &str) -> Option<String> {
     Some(extension.to_ascii_lowercase())
 }
 
+#[path = "importer_progress.rs"]
+mod progress;
+pub use progress::{ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError};
+
 pub trait Importer: Send + Sync + 'static {
     fn metadata(&self) -> ImporterMetadata;
 
@@ -632,7 +636,11 @@ pub trait Importer: Send + Sync + 'static {
     fn analyze(&self, request: &ImportAnalyzeRequest)
         -> Result<ImportAnalysis, AssetRegistryError>;
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError>;
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError>;
 }
 
 #[cfg(test)]

@@ -139,6 +139,19 @@ fn completed_failure_frame_roundtrips_the_canonical_failure() {
 }
 
 #[test]
+fn progress_frame_roundtrips_with_its_request_id_and_update() {
+    let frame = WorkerFrame::Progress {
+        request_id: 17,
+        update: ImportProgressUpdate::new("transcoding", 12, Some(40)).unwrap(),
+    };
+
+    let mut encoded = Vec::new();
+    write_worker_frame(&mut encoded, &frame).unwrap();
+
+    assert_eq!(read_worker_frame(&mut encoded.as_slice()).unwrap(), frame);
+}
+
+#[test]
 fn initialization_requires_exact_engine_identity_and_sorted_engine_packages() {
     let artifact = NativeImporterArtifact::new(
         "model-import",

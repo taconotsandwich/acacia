@@ -33,7 +33,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
     let source = project.path().join("hero.aseprite");
     fs::write(&source, fixture).unwrap();
     let (_output, context) = context(&source, project.path());
-    let result = AsepriteImporter.execute(&context).unwrap();
+    let result = AsepriteImporter.execute(&context, &mut ()).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     assert_eq!(result.outputs[0].type_name, "acacia.node.nodeasset");
@@ -128,7 +128,7 @@ fn execution_applies_complete_sprite_settings() {
         aseprite_settings(48.0, 3, "linear", "repeat", false, false, "linear"),
     );
 
-    let result = AsepriteImporter.execute(&context).unwrap();
+    let result = AsepriteImporter.execute(&context, &mut ()).unwrap();
     let sprite: StoredSprite = read_stored(
         result
             .outputs
@@ -180,7 +180,7 @@ fn profile_limit_produces_deterministic_multiple_pages() {
     )
     .unwrap();
     let (_output, context) = context_with_target(&source, project.path(), target);
-    let first = AsepriteImporter.execute(&context).unwrap();
+    let first = AsepriteImporter.execute(&context, &mut ()).unwrap();
     let page_fragments = first
         .outputs
         .iter()
@@ -199,7 +199,7 @@ fn profile_limit_produces_deterministic_multiple_pages() {
             )
         })
         .collect::<Vec<_>>();
-    let second = AsepriteImporter.execute(&context).unwrap();
+    let second = AsepriteImporter.execute(&context, &mut ()).unwrap();
     let second_bytes = second
         .outputs
         .iter()
@@ -224,7 +224,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
         ImportTarget::default(),
         aseprite_settings(100.0, 1, "nearest", "clamp", false, false, "linear"),
     );
-    let result = AsepriteImporter.execute(&context).unwrap();
+    let result = AsepriteImporter.execute(&context, &mut ()).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     for texture in result
@@ -369,7 +369,7 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let source = project.path().join("sparse-map.aseprite");
     fs::write(&source, sparse_tilemap_fixture()).unwrap();
     let (_output, context) = context(&source, project.path());
-    let result = AsepriteImporter.execute(&context).unwrap();
+    let result = AsepriteImporter.execute(&context, &mut ()).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     let frame_zero = result

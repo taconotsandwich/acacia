@@ -189,7 +189,7 @@ fn graph_is_reserved_even_without_a_domain_compiler() {
     let importer = AcaciaDataImporter::default();
 
     let error = importer
-        .execute(&context)
+        .execute(&context, &mut ())
         .expect_err("Graph import must fail without a compiler")
         .to_string();
     assert!(error.contains("no Graph compiler is registered"), "{error}");
@@ -208,7 +208,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
         authoring_type: false,
     });
 
-    let result = importer.execute(&context).unwrap();
+    let result = importer.execute(&context, &mut ()).unwrap();
     assert_eq!(result.outputs.len(), 3);
     assert_eq!(result.outputs[0].type_name, "acacia.shader.shader");
     assert_eq!(
@@ -254,7 +254,7 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
     let importer = importer_with_animation_graph_compiler();
 
     let result = importer
-        .execute(&context)
+        .execute(&context, &mut ())
         .unwrap_or_else(|error| panic!("authored Animation Graph import failed: {error}"));
     let primary = result.outputs.first().expect("primary graph output");
     assert_eq!(primary.type_name, "acacia.animation3d.animationgraph");
@@ -321,7 +321,7 @@ fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
         failure: false,
         authoring_type: false,
     });
-    let result = good.execute(&context).unwrap();
+    let result = good.execute(&context, &mut ()).unwrap();
     let primary_path = result.outputs[0].output_path.clone();
 
     let failing = importer_with(FakeCompiler {
@@ -331,7 +331,7 @@ fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
         authoring_type: false,
     });
     let error = failing
-        .execute(&context)
+        .execute(&context, &mut ())
         .expect_err("fake compiler must fail")
         .to_string();
     assert!(error.contains("intentional test failure"));
@@ -354,7 +354,7 @@ fn compiler_cannot_publish_graph_as_a_runtime_type() {
     });
 
     let error = importer
-        .execute(&context)
+        .execute(&context, &mut ())
         .expect_err("Graph runtime type must be rejected")
         .to_string();
     assert!(
@@ -376,7 +376,7 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
     let importer = AcaciaDataImporter::default();
 
     let error = importer
-        .execute(&context)
+        .execute(&context, &mut ())
         .expect_err("wrong Graph schema must fail")
         .to_string();
     assert!(

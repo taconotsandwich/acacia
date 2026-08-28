@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult, ManifestOutput,
-    ProjectImportPreparedSavepoint, ProjectImportSavepoint, Sha256Digest,
+    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportRecord, ImportResult,
+    ManifestOutput, ProjectImportPreparedSavepoint, ProjectImportSavepoint, Sha256Digest,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
@@ -47,6 +47,7 @@ impl PendingImportExecution {
     pub(super) fn run(
         mut self,
         importer_registry: &ImporterRegistry,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ResolvedImport, ImportFailure> {
         let cached = if self.force {
             None
@@ -85,8 +86,11 @@ impl PendingImportExecution {
                 self.seed_local_current(importer_registry, local_current)
             }
             None => {
-                let result =
-                    importer_registry.execute(&self.execution.importer_id, &self.request)?;
+                let result = importer_registry.execute(
+                    &self.execution.importer_id,
+                    &self.request,
+                    progress,
+                )?;
                 self.resolve(importer_registry, result, None, true)
             }
         }

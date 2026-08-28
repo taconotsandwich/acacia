@@ -103,7 +103,7 @@ fn import_path_with_settings(
     let request = analyze_request(source, settings);
     let analysis = GltfImporter.analyze(&request)?;
     let ctx = test_execute_request(&GltfImporter, &request, &analysis, cache.path());
-    let result = GltfImporter.execute(&ctx)?;
+    let result = GltfImporter.execute(&ctx, &mut ())?;
     Ok(Imported {
         result,
         _cache: cache,
@@ -119,7 +119,7 @@ fn import_bytes(name: &str, bytes: &[u8]) -> Imported {
     let cache = tempfile::tempdir().unwrap();
     let ctx = import_context(&path, cache.path());
     let result = GltfImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("synthesized import should succeed");
     Imported {
         result,

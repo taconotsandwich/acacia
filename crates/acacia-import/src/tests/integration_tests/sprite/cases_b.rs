@@ -21,7 +21,7 @@ fn complete_texture_settings_change_the_baked_format() {
         }),
     );
     let result_desktop = desktop_registry
-        .execute("image", &ctx_desktop)
+        .execute("image", &ctx_desktop, &mut ())
         .expect("desktop");
 
     let mobile_target = ImportTarget::standard("android", ImportRole::Client).unwrap();
@@ -44,7 +44,7 @@ fn complete_texture_settings_change_the_baked_format() {
         }),
     );
     let result_mobile = mobile_registry
-        .execute("image", &ctx_mobile)
+        .execute("image", &ctx_mobile, &mut ())
         .expect("mobile");
 
     let desktop_output = result_desktop
@@ -122,7 +122,9 @@ path = "ui/*.png"
     .unwrap();
     let ctx = materialized_execute_request(&registry, "sprite-atlas", &analyze_request, &cache);
 
-    let result = registry.execute("sprite-atlas", &ctx).expect("atlas");
+    let result = registry
+        .execute("sprite-atlas", &ctx, &mut ())
+        .expect("atlas");
     let atlas_path = result
         .outputs
         .iter()
@@ -342,7 +344,8 @@ value = 1.0
         .expect("resolve 3D animation output")
         .expect("3D animation manifest output");
     let bytes = fs::read(animation_output).expect("read animation clip");
-    let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip3D");
+    let clip: AnimationClip3D =
+        acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip3D");
 
     assert_eq!(clip.duration, 1.0);
     assert_eq!(clip.sample_rate, 30.0);

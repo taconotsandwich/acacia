@@ -40,7 +40,11 @@ impl Importer for MeshImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         // `ctx.cache_path` carries the exact-target subdirectory.
         let output_path_str = ctx.output_path(ctx.asset_id());

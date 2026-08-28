@@ -28,7 +28,7 @@ fn infinite_map_returns_error() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let err = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("infinite map should fail");
 
     match err {
@@ -63,7 +63,7 @@ fn infinite_map_returns_error_tmx() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let err = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("infinite TMX map should fail");
 
     match err {

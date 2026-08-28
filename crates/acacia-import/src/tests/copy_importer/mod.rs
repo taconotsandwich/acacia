@@ -33,7 +33,7 @@ fn copied_text_and_binary_files_keep_core_types() {
         let source = asset_dir.join(file_name);
         fs::write(&source, b"payload").expect("write source");
         let ctx = make_ctx(&cache_dir, &source);
-        let result = CopyImporter.execute(&ctx).expect("import");
+        let result = CopyImporter.execute(&ctx, &mut ()).expect("import");
         assert_eq!(result.outputs[0].type_name, expected_type);
     }
 }

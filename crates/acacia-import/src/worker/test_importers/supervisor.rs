@@ -4,8 +4,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    Importer, ImporterMetadata, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
 
 use super::{source_metadata, PACKAGE_SUPERVISOR_PROBE};
@@ -115,7 +115,11 @@ impl Importer for SupervisorProbeImporter {
         Ok(ImportAnalysis::new(command.action_variant())?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         self.settings_schema().validate(request.settings())?;
         match SupervisorCommand::read(request.source_path())? {
             SupervisorCommand::Success => {}

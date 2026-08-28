@@ -80,7 +80,11 @@ impl Importer for ImageImporter {
         }
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let settings = decode_image_import_settings(ctx.settings())?;
         match settings.asset_kind {
             ImageAssetKind::Terrain => {

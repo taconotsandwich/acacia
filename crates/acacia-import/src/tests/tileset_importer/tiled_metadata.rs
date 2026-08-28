@@ -66,7 +66,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         acacia_asset::ImporterSettings::empty(),
     );
     let result = TilesetImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import nested TSJ tileset");
 
     assert_eq!(
@@ -170,7 +170,9 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TilesetImporter.execute(&ctx).expect("import TSX tileset");
+    let result = TilesetImporter
+        .execute(&ctx, &mut ())
+        .expect("import TSX tileset");
 
     for type_name in [
         "acacia.image.texture",
@@ -246,7 +248,9 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        TilesetImporter.execute(&ctx).expect("import metadata")
+        TilesetImporter
+            .execute(&ctx, &mut ())
+            .expect("import metadata")
     };
     let first = import();
     let second = import();
@@ -301,7 +305,7 @@ fn standalone_image_collection_error_is_explicit() {
         acacia_asset::ImporterSettings::empty(),
     );
     let error = TilesetImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("image collection should fail");
     assert!(error.to_string().contains("image-collection tilesets"));
 
@@ -346,7 +350,9 @@ fn tiled_metadata_tileset_honors_descriptor_pixels_per_unit() {
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = TilesetImporter.execute(&ctx).expect("import TSJ tileset");
+        let result = TilesetImporter
+            .execute(&ctx, &mut ())
+            .expect("import TSJ tileset");
         let sprite = result
             .outputs
             .iter()

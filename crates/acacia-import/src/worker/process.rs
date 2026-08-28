@@ -5,7 +5,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse, Sha256Digest,
+    ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+    Sha256Digest,
 };
 use acacia_import_protocol::{SessionToken, WorkerInitialization};
 use uuid::Uuid;
@@ -22,7 +23,9 @@ const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);
 #[path = "process/protocol.rs"]
 mod protocol;
 
-use protocol::{run_driver, DriverCommand};
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+use protocol::invoke_protocol;
+use protocol::{run_driver, DriverCommand, InvocationEvent};
 
 type SharedProcess = Arc<Mutex<ProcessState>>;
 
@@ -199,7 +202,11 @@ impl WorkerProcess {
         request: &ImporterRequest,
         target: &ImportTarget,
         timeout: Duration,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, InvocationError> {
+        let deadline = Instant::now()
+            .checked_add(timeout)
+            .expect("validated worker request timeout must fit an instant");
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         self.commands()
             .send(DriverCommand::Invoke {
@@ -209,16 +216,26 @@ impl WorkerProcess {
                 reply: reply_tx,
             })
             .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
-        match reply_rx.recv_timeout(timeout) {
-            Ok(result) => result,
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                Err(InvocationError::Transport(WorkerTransportError::TimedOut {
+        loop {
+            if Instant::now() >= deadline {
+                return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                     timeout,
-                }))
+                }));
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => Err(InvocationError::Transport(
-                WorkerTransportError::DriverStopped,
-            )),
+            match reply_rx.recv_timeout(remaining_until(deadline)) {
+                Ok(InvocationEvent::Progress(update)) => progress.report(update),
+                Ok(InvocationEvent::Finished(result)) => return result,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
+                        timeout,
+                    }));
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err(InvocationError::Transport(
+                        WorkerTransportError::DriverStopped,
+                    ));
+                }
+            }
         }
     }
 

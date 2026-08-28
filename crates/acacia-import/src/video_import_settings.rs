@@ -133,7 +133,10 @@ impl VideoImportSettings {
     }
 
     /// The artifact choices passed to the canonical-profile transcoder.
-    pub(crate) fn transcode_options(&self, deadline: Option<Instant>) -> TranscodeOptions {
+    pub(crate) fn transcode_options<'progress>(
+        &self,
+        deadline: Option<Instant>,
+    ) -> TranscodeOptions<'progress> {
         TranscodeOptions {
             max_width: u32::try_from(self.max_output_width)
                 .expect("video output width is schema-validated"),
@@ -141,6 +144,7 @@ impl VideoImportSettings {
                 .expect("video output height is schema-validated"),
             keep_audio: self.keep_audio,
             deadline,
+            frame_progress: None,
         }
     }
 }

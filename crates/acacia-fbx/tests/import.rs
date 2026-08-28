@@ -100,7 +100,7 @@ fn import_path_with_settings(source: &Path, settings: acacia_asset::ImporterSett
     let asset_id = AssetId::new();
     let ctx = import_context_with_settings(asset_id, source, cache.path(), settings);
     let result = FbxImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("fixture import should succeed");
     Imported {
         #[cfg(feature = "animation")]

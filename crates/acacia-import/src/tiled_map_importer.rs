@@ -91,7 +91,11 @@ impl Importer for TiledMapImporter {
             .with_source_inputs(tilesets::source_inputs(source, &map))?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(ctx.source_path());
         let ext = source_path
             .extension()

@@ -35,7 +35,11 @@ impl Importer for TestImporter {
         unreachable!("request-construction tests do not invoke importer analysis")
     }
 
-    fn execute(&self, _request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        _request: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         unreachable!("request-construction tests do not invoke importer execution")
     }
 }

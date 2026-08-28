@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 use super::{
@@ -60,7 +60,11 @@ impl Importer for AggregateOrderImporter {
         dependency_analysis(request, self.metadata().algorithm_version, dependency)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let file_name = source_file_name(request.source_path())?;
         let dependency = aggregate_order_dependency(file_name)?
@@ -131,7 +135,11 @@ impl Importer for DependencyChainImporter {
         dependency_analysis(request, self.metadata().algorithm_version, dependency)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let file_name = source_file_name(request.source_path())?;
         let leaf_value = dependency_leaf_value(request)?;
         let dependency = dependency_chain_dependency(file_name)?
@@ -200,7 +208,11 @@ impl Importer for DependencyCycleImporter {
         dependency_analysis(request, self.metadata().algorithm_version, Some(dependency))
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let file_name = source_file_name(request.source_path())?;
         let dependency = required_asset_reference(request, dependency_cycle_reference(file_name)?)?;

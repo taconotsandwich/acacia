@@ -10,10 +10,10 @@ use crate::{inspect, validate, validate_with_deadline};
 /// Transcode `bytes` into a temporary directory and hand back the result plus
 /// the bytes that were written, so a test can inspect the artifact itself
 /// rather than trust the report about it.
-fn transcode_bytes(bytes: &[u8], options: &TranscodeOptions) -> (TranscodeReport, Vec<u8>) {
+fn transcode_bytes(bytes: &[u8], mut options: TranscodeOptions<'_>) -> (TranscodeReport, Vec<u8>) {
     let dir = tempfile::tempdir().expect("temp dir");
     let output = dir.path().join("out.webm");
-    let report = transcode(bytes, &output, options).expect("the source transcodes");
+    let report = transcode(bytes, &output, &mut options).expect("the source transcodes");
     let written = std::fs::read(&output).expect("the artifact exists");
     (report, written)
 }
@@ -22,7 +22,7 @@ fn transcode_bytes(bytes: &[u8], options: &TranscodeOptions) -> (TranscodeReport
 /// one profile the player decodes.
 #[test]
 fn a_transcode_produces_the_profile_the_engine_plays() {
-    let (report, written) = transcode_bytes(MP4, &TranscodeOptions::default());
+    let (report, written) = transcode_bytes(MP4, TranscodeOptions::default());
     let inspection = inspect(&written).expect("the artifact reads");
 
     assert_eq!(inspection.codec, VideoCodec::Av1);
@@ -55,7 +55,7 @@ fn a_source_no_backend_can_play_becomes_one_every_backend_can() {
         "the fixture is chosen because its soundtrack is unplayable"
     );
 
-    let (_, written) = transcode_bytes(MP4, &TranscodeOptions::default());
+    let (_, written) = transcode_bytes(MP4, TranscodeOptions::default());
     let result = inspect(&written).expect("the artifact reads");
     assert!(result.audio.expect("audio").codec.is_playable());
 }
@@ -63,7 +63,7 @@ fn a_source_no_backend_can_play_becomes_one_every_backend_can() {
 /// The artifact is not merely well-labelled: every packet in it decodes.
 #[test]
 fn the_artifact_decodes_all_the_way_through() {
-    let (report, written) = transcode_bytes(WEBM, &TranscodeOptions::default());
+    let (report, written) = transcode_bytes(WEBM, TranscodeOptions::default());
     let metadata = validate(&written).expect("every packet decodes");
     assert_eq!((metadata.width, metadata.height), (64, 64));
     assert_eq!(
@@ -71,6 +71,20 @@ fn the_artifact_decodes_all_the_way_through() {
         report.frames,
         "the report counts the frames the artifact actually carries"
     );
+}
+
+#[test]
+fn a_callback_observes_every_written_frame_in_order() {
+    let mut observed = Vec::new();
+    let mut record = |completed| observed.push(completed);
+    let options = TranscodeOptions {
+        frame_progress: Some(&mut record),
+        ..TranscodeOptions::default()
+    };
+
+    let (report, _) = transcode_bytes(WEBM, options);
+
+    assert_eq!(observed, (1..=report.frames).collect::<Vec<_>>());
 }
 
 /// An import that does not want the soundtrack gets a file with no audio
@@ -81,7 +95,7 @@ fn an_import_may_drop_the_soundtrack() {
         keep_audio: false,
         ..TranscodeOptions::default()
     };
-    let (report, written) = transcode_bytes(WEBM, &options);
+    let (report, written) = transcode_bytes(WEBM, options);
     let inspection = inspect(&written).expect("the artifact reads");
 
     assert!(inspection.audio.is_none(), "no audio track was written");
@@ -94,7 +108,7 @@ fn an_import_may_drop_the_soundtrack() {
 /// different FFmpeg builds produce different bytes for one source.
 #[test]
 fn the_report_names_the_encoder_that_ran() {
-    let (report, _) = transcode_bytes(WEBM, &TranscodeOptions::default());
+    let (report, _) = transcode_bytes(WEBM, TranscodeOptions::default());
     assert!(
         ["libsvtav1", "libaom-av1", "librav1e"].contains(&report.video_encoder.as_str()),
         "an encoder from the candidate list ran, not {}",
@@ -112,12 +126,9 @@ fn the_report_names_the_encoder_that_ran() {
 #[test]
 fn an_empty_source_is_refused_by_name() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let error = transcode(
-        &[],
-        &dir.path().join("out.webm"),
-        &TranscodeOptions::default(),
-    )
-    .expect_err("nothing to transcode");
+    let mut options = TranscodeOptions::default();
+    let error = transcode(&[], &dir.path().join("out.webm"), &mut options)
+        .expect_err("nothing to transcode");
     assert!(matches!(error, acacia_video::VideoError::Empty), "{error}");
 }
 
@@ -125,12 +136,12 @@ fn an_empty_source_is_refused_by_name() {
 fn a_past_deadline_interrupts_before_an_artifact_is_opened() {
     let dir = tempfile::tempdir().expect("temp dir");
     let output = dir.path().join("out.webm");
-    let options = TranscodeOptions {
+    let mut options = TranscodeOptions {
         deadline: Some(Instant::now() - Duration::from_secs(1)),
         ..TranscodeOptions::default()
     };
 
-    let error = transcode(MP4, &output, &options).expect_err("the budget already expired");
+    let error = transcode(MP4, &output, &mut options).expect_err("the budget already expired");
 
     assert!(
         matches!(error, acacia_video::VideoError::Interrupted),

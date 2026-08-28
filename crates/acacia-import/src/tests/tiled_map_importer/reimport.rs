@@ -26,10 +26,14 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     };
 
     let ctx1 = make_ctx_fn();
-    let result1 = TiledMapImporter.execute(&ctx1).expect("first import");
+    let result1 = TiledMapImporter
+        .execute(&ctx1, &mut ())
+        .expect("first import");
 
     let ctx2 = make_ctx_fn();
-    let result2 = TiledMapImporter.execute(&ctx2).expect("second import");
+    let result2 = TiledMapImporter
+        .execute(&ctx2, &mut ())
+        .expect("second import");
 
     assert_eq!(
         acacia_asset::hash_file(Path::new(&result1.outputs[0].output_path)).unwrap(),
@@ -85,7 +89,9 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        TiledMapImporter.execute(&ctx).expect("import external map")
+        TiledMapImporter
+            .execute(&ctx, &mut ())
+            .expect("import external map")
     };
     let first = import();
     let second = import();

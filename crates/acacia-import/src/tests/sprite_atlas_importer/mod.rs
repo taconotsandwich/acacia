@@ -88,7 +88,7 @@ fn unsupported_atlas_options_are_rejected_instead_of_ignored() {
                 .analyze(&request)
                 .expect_err("analysis must reject unsupported option"),
             SpriteAtlasImporter
-                .execute(&execute_request)
+                .execute(&execute_request, &mut ())
                 .expect_err("execution must reject unsupported option"),
         ] {
             let message = error.to_string();
@@ -133,7 +133,7 @@ fn atlas_sprite_pixels_per_unit(atlas_body: &str) -> Result<f32, AssetRegistryEr
         ImportTarget::default(),
     );
 
-    let outcome = SpriteAtlasImporter.execute(&ctx).map(|result| {
+    let outcome = SpriteAtlasImporter.execute(&ctx, &mut ()).map(|result| {
         let sprite = result
             .outputs
             .iter()
@@ -207,7 +207,7 @@ path = "ui/*.png"
     );
 
     let result = SpriteAtlasImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("atlas import should succeed");
 
     // 1 image + 4 sprites + 1 atlas = 6 outputs.

@@ -87,7 +87,7 @@ fn import_extracts_mesh_from_glb() {
     );
 
     let result = GltfImporter::default()
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import should succeed");
 
     assert!(
@@ -117,7 +117,7 @@ fn import_rejects_invalid_glb() {
         GltfImporter::default().settings_schema().defaults(),
     );
 
-    let result = GltfImporter::default().execute(&ctx);
+    let result = GltfImporter::default().execute(&ctx, &mut ());
     assert!(result.is_err(), "invalid GLB should produce an error");
 
     fs::remove_dir_all(&source_dir).ok();
@@ -136,7 +136,7 @@ fn disabled_animation_package_suppresses_animation_outputs() {
         GltfImporter::new(false).settings_schema().defaults(),
     );
     let result = GltfImporter::new(false)
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import static glTF through animation-capable binary");
 
     assert_eq!(
@@ -266,7 +266,7 @@ fn embedded_texture_is_compressed_to_atex_through_wrapper() {
         acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap(),
     );
     let result = GltfImporter::default()
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("textured glTF import");
 
     // The embedded texture is emitted as an ATEX subasset whose fragment

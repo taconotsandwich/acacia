@@ -58,7 +58,8 @@ pub use import_action::{
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use importer::{
-    normalize_importer_extension, validate_engine_identity, ImportStage, Importer, ImporterCatalog,
+    normalize_importer_extension, validate_engine_identity, ImportProgressSink,
+    ImportProgressUpdate, ImportProgressUpdateError, ImportStage, Importer, ImporterCatalog,
     ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

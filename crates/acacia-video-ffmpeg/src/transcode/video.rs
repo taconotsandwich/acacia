@@ -70,7 +70,7 @@ impl VideoPlan {
     pub(super) fn new(
         input: &ff::format::context::Input,
         muxer: &mut ff::format::context::Output,
-        options: &TranscodeOptions,
+        options: &TranscodeOptions<'_>,
         global_header: bool,
     ) -> Result<Self, VideoError> {
         let stream = input

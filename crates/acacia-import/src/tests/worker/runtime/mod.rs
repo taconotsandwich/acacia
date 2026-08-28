@@ -48,7 +48,11 @@ impl Importer for RejectingSettingsImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, _request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        _request: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         panic!("settings rejection fixture must never execute")
     }
 }
@@ -87,7 +91,7 @@ fn settings_validation_rejection_preserves_source_key() {
     let invocation =
         ImporterInvocation::new(1, IMPORTER_ID, ImporterRequest::Analyze(request)).unwrap();
 
-    let ImporterInvocationOutcome::Failed(failure) = runtime.invoke(invocation) else {
+    let ImporterInvocationOutcome::Failed(failure) = runtime.invoke(invocation, &mut ()) else {
         panic!("semantic settings validation must reject the analysis invocation");
     };
 

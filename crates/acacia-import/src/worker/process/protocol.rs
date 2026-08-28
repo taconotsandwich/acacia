@@ -1,10 +1,13 @@
 use std::{
+    io::{Read, Write},
     path::{Path, PathBuf},
     process::{ChildStdin, ChildStdout},
     sync::mpsc,
 };
 
-use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_asset::{
+    ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+};
 use acacia_import_protocol::{
     read_worker_frame, read_worker_hello, validate_failure_match, validate_operation_match,
     write_coordinator_frame, CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome,
@@ -18,11 +21,16 @@ pub(super) enum DriverCommand {
         importer_id: String,
         request: Box<ImporterRequest>,
         target: ImportTarget,
-        reply: mpsc::SyncSender<Result<ImporterResponse, InvocationError>>,
+        reply: mpsc::SyncSender<InvocationEvent>,
     },
     Shutdown {
         reply: mpsc::SyncSender<()>,
     },
+}
+
+pub(super) enum InvocationEvent {
+    Progress(ImportProgressUpdate),
+    Finished(Result<ImporterResponse, InvocationError>),
 }
 
 #[expect(
@@ -68,8 +76,9 @@ pub(super) fn run_driver(
                     &importer_id,
                     request.as_ref(),
                     &target,
+                    &reply,
                 );
-                if reply.send(result).is_err() {
+                if reply.send(InvocationEvent::Finished(result)).is_err() {
                     return;
                 }
             }
@@ -83,13 +92,14 @@ pub(super) fn run_driver(
     }
 }
 
-fn invoke_protocol(
-    stdin: &mut ChildStdin,
-    stdout: &mut ChildStdout,
+pub(super) fn invoke_protocol(
+    stdin: &mut impl Write,
+    stdout: &mut impl Read,
     next_request_id: &mut u64,
     importer_id: &str,
     request: &ImporterRequest,
     target: &ImportTarget,
+    events: &mpsc::SyncSender<InvocationEvent>,
 ) -> Result<ImporterResponse, InvocationError> {
     let request_id = *next_request_id;
     *next_request_id = (*next_request_id).checked_add(1).ok_or_else(|| {
@@ -107,22 +117,39 @@ fn invoke_protocol(
             "failed to send import worker request: {error}"
         )))
     })?;
-    let frame = read_worker_frame(stdout).map_err(|error| {
-        InvocationError::Transport(WorkerTransportError::Protocol(format!(
-            "failed to read import worker response: {error}"
-        )))
-    })?;
-    let completion = match frame {
-        WorkerFrame::Completed(completion) => completion,
-        WorkerFrame::Fatal(fatal) => {
-            return Err(InvocationError::Transport(WorkerTransportError::Protocol(
-                format!("import worker terminated the session: {}", fatal.message),
-            )));
-        }
-        WorkerFrame::Ready(_) => {
-            return Err(InvocationError::Transport(WorkerTransportError::Protocol(
-                "import worker sent a second readiness frame".to_string(),
-            )));
+    let completion = loop {
+        let frame = read_worker_frame(stdout).map_err(|error| {
+            InvocationError::Transport(WorkerTransportError::Protocol(format!(
+                "failed to read import worker response: {error}"
+            )))
+        })?;
+        match frame {
+            WorkerFrame::Progress {
+                request_id: progress_request_id,
+                update,
+            } => {
+                if progress_request_id != request_id {
+                    return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                        format!(
+                            "import worker reported progress for request {progress_request_id} while request {request_id} was active"
+                        ),
+                    )));
+                }
+                events
+                    .send(InvocationEvent::Progress(update))
+                    .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
+            }
+            WorkerFrame::Completed(completion) => break completion,
+            WorkerFrame::Fatal(fatal) => {
+                return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                    format!("import worker terminated the session: {}", fatal.message),
+                )));
+            }
+            WorkerFrame::Ready(_) => {
+                return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                    "import worker sent a second readiness frame".to_string(),
+                )));
+            }
         }
     };
     if completion.request_id != request_id {
@@ -193,6 +220,12 @@ fn startup_handshake(
             return Err(WorkerStartupError::UnexpectedReadyFrame {
                 path: executable.to_path_buf(),
                 frame: "completed",
+            });
+        }
+        WorkerFrame::Progress { .. } => {
+            return Err(WorkerStartupError::UnexpectedReadyFrame {
+                path: executable.to_path_buf(),
+                frame: "progress",
             });
         }
     };

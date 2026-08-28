@@ -33,6 +33,7 @@ fn ordinary() -> SourceInspection {
         width: 1920,
         height: 1080,
         frame_rate: 30.0,
+        frame_count: Some(300),
         duration: 10.0,
         audio: Some(VideoAudioMetadata {
             codec: VideoAudioCodec::Opus,

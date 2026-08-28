@@ -104,7 +104,9 @@ fn import_wav_writes_header() {
         default_settings(),
     );
 
-    let result = AudioImporter.execute(&ctx).expect("import should succeed");
+    let result = AudioImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
@@ -142,7 +144,9 @@ fn import_accepts_uppercase_wav_extension() {
         cache_dir.to_string_lossy().to_string(),
         default_settings(),
     );
-    let result = AudioImporter.execute(&ctx).expect("uppercase WAV imports");
+    let result = AudioImporter
+        .execute(&ctx, &mut ())
+        .expect("uppercase WAV imports");
 
     assert_eq!(result.outputs[0].type_name, "acacia.audio.audioclip");
     fs::remove_dir_all(source_dir).ok();
@@ -164,7 +168,9 @@ fn import_wav_settings_force_streaming() {
         settings("streaming", 2.0),
     );
 
-    let result = AudioImporter.execute(&ctx).expect("import should succeed");
+    let result = AudioImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());
@@ -190,7 +196,7 @@ fn import_ogg_rejects_invalid_payload() {
         default_settings(),
     );
 
-    let result = AudioImporter.execute(&ctx);
+    let result = AudioImporter.execute(&ctx, &mut ());
     assert!(
         result.is_err(),
         "invalid Ogg should fail metadata inspection"
@@ -213,7 +219,9 @@ fn auto_load_type_uses_the_configured_threshold() {
         cache_dir.to_string_lossy().to_string(),
         settings("auto", 0.001),
     );
-    let result = AudioImporter.execute(&ctx).expect("auto settings import");
+    let result = AudioImporter
+        .execute(&ctx, &mut ())
+        .expect("auto settings import");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
 
     assert_eq!(u32::from_le_bytes(cached[12..16].try_into().unwrap()), 1);
@@ -237,7 +245,7 @@ fn import_rejects_empty_audio() {
         default_settings(),
     );
 
-    let result = AudioImporter.execute(&ctx);
+    let result = AudioImporter.execute(&ctx, &mut ());
     assert!(result.is_err(), "empty audio should fail");
 
     fs::remove_dir_all(&source_dir).ok();

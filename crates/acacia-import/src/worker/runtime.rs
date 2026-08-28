@@ -3,9 +3,9 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 
 use acacia_asset::{
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, ImportValidateSettingsRequest,
-    Importer, ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, ImporterImplementation,
-    ImporterRequest, ImporterResponse,
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
+    ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterCatalogEntry,
+    ImporterCatalogError, ImporterImplementation, ImporterRequest, ImporterResponse,
 };
 use acacia_dylib::{DylibError, FunctionRegistry};
 use acacia_import_protocol::{
@@ -112,7 +112,13 @@ fn serve(
                     .map_err(|message| WorkerProcessError::InvocationProtocol { message })
                     .or_else(|error| reject(writer, error.to_string()))?;
                 let request_id = invocation.request_id();
-                let outcome = runtime.invoke(*invocation);
+                let mut progress = WorkerProgressWriter {
+                    writer: &mut *writer,
+                    request_id,
+                    error: None,
+                };
+                let outcome = runtime.invoke(*invocation, &mut progress);
+                progress.finish()?;
                 write_worker_frame(
                     writer,
                     &WorkerFrame::Completed(ImporterCompletion {
@@ -122,6 +128,38 @@ fn serve(
                 )?;
                 last_request_id = Some(request_id);
             }
+        }
+    }
+}
+
+struct WorkerProgressWriter<'a, W: Write> {
+    writer: &'a mut W,
+    request_id: u64,
+    error: Option<FrameError>,
+}
+
+impl<W: Write> WorkerProgressWriter<'_, W> {
+    fn finish(self) -> Result<(), FrameError> {
+        match self.error {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+}
+
+impl<W: Write> ImportProgressSink for WorkerProgressWriter<'_, W> {
+    fn report(&mut self, update: ImportProgressUpdate) {
+        if self.error.is_some() {
+            return;
+        }
+        if let Err(error) = write_worker_frame(
+            self.writer,
+            &WorkerFrame::Progress {
+                request_id: self.request_id,
+                update,
+            },
+        ) {
+            self.error = Some(error);
         }
     }
 }
@@ -221,7 +259,11 @@ impl WorkerRuntime {
         &self.catalog
     }
 
-    pub(super) fn invoke(&self, invocation: ImporterInvocation) -> ImporterInvocationOutcome {
+    pub(super) fn invoke(
+        &self,
+        invocation: ImporterInvocation,
+        progress: &mut dyn ImportProgressSink,
+    ) -> ImporterInvocationOutcome {
         let (_, importer_id, request) = invocation.into_parts();
         let Some(index) = self.importer_indices.get(&importer_id).copied() else {
             return ImporterInvocationOutcome::Failed(self.failure(
@@ -247,7 +289,7 @@ impl WorkerRuntime {
         }
 
         let importer = self.importers[index].as_ref();
-        match self.dispatch(importer, request) {
+        match self.dispatch(importer, request, progress) {
             Ok(response) => ImporterInvocationOutcome::Completed(response),
             Err(failure) => ImporterInvocationOutcome::Failed(failure),
         }
@@ -371,11 +413,12 @@ impl WorkerRuntime {
         &self,
         importer: &dyn Importer,
         request: ImporterRequest,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
         match request {
             ImporterRequest::ValidateSettings(request) => self.validate_settings(importer, request),
             ImporterRequest::Analyze(request) => self.analyze(importer, request),
-            ImporterRequest::Execute(request) => self.execute(importer, request),
+            ImporterRequest::Execute(request) => self.execute(importer, request, progress),
         }
     }
 
@@ -434,8 +477,9 @@ impl WorkerRuntime {
         &self,
         importer: &dyn Importer,
         request: ImportExecuteRequest,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
-        let result = importer.execute(&request).map_err(|error| {
+        let result = importer.execute(&request, progress).map_err(|error| {
             action_failure(
                 &self.target,
                 ImportFailureKind::ImporterRejected,

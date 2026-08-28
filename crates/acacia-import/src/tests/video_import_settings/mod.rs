@@ -137,6 +137,7 @@ fn raising_a_dimension_leaves_the_area_limit_standing() {
         width: 30_000,
         height: 1200,
         frame_rate: 30.0,
+        frame_count: Some(300),
         duration: 10.0,
         audio: Some(VideoAudioMetadata {
             codec: VideoAudioCodec::Opus,

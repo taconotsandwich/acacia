@@ -4,8 +4,15 @@ use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 
 use crate::video_import_settings::{VideoImportMode, VideoImportSettings};
 
+mod progress;
+
 const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+
+/// AV1 pictures with an AAC soundtrack. Importable media rather than playable
+/// media: FFmpeg decodes all of it, and no engine backend decodes the audio.
+const MP4_AAC: &[u8] =
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
 
 fn damaged_mp4_payload() -> Vec<u8> {
     let mut damaged = MP4_AAC.to_vec();
@@ -134,7 +141,9 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
     );
     let (output, temporary) = artifact_paths(&ctx);
     fs::write(&temporary, b"left by a killed worker").expect("seed stale temporary output");
-    let result = VideoImporter.execute(&ctx).expect("import succeeds");
+    let result = VideoImporter
+        .execute(&ctx, &mut ())
+        .expect("import succeeds");
     assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
     assert_eq!(Path::new(&result.outputs[0].output_path), output.as_path());
     assert!(output.exists(), "the finished artifact was published");
@@ -145,6 +154,39 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
     let clip = acacia_video::VideoClip::from_bytes(&cached).expect("cached video loads");
     assert_eq!(clip.codec, VideoCodec::Av1);
     assert_eq!(clip.container, VideoContainer::WebM);
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// Auto is the default because an author's importable media is not
+/// necessarily playable media. The published file itself, rather than the
+/// transcoder's report, proves that AAC was replaced with the engine's audio
+/// profile alongside its AV1 pictures.
+#[test]
+fn default_mode_transcodes_unplayable_media_into_the_engine_profile() {
+    let source_dir = make_temp_dir("default-transcode-source");
+    let cache_dir = make_temp_dir("default-transcode-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        unauthored(),
+    );
+    let result = VideoImporter
+        .execute(&ctx, &mut ())
+        .expect("auto transcodes the source instead of refusing it");
+    let inspection = inspect_output(&result);
+
+    assert_eq!(inspection.codec, VideoCodec::Av1);
+    assert_eq!(inspection.container, VideoContainer::WebM);
+    assert!(inspection.codec.is_playable());
+    let audio = inspection.audio.expect("the soundtrack is retained");
+    assert_eq!(audio.codec, VideoAudioCodec::Opus);
+    assert!(audio.codec.is_playable());
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -170,7 +212,7 @@ fn a_zero_import_budget_allows_a_forced_transcode() {
     );
     let (_, temporary) = artifact_paths(&ctx);
     let result = VideoImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("forced transcode succeeds");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_ne!(cached, WEBM, "forced transcode did not copy source bytes");
@@ -213,7 +255,7 @@ fn an_expired_import_budget_names_its_value_source_and_stage() {
         );
         let (output, temporary) = artifact_paths(&ctx);
         let error = VideoImporter
-            .execute(&ctx)
+            .execute(&ctx, &mut ())
             .expect_err("the import budget already expired")
             .to_string();
 
@@ -251,7 +293,7 @@ fn a_transcode_failure_after_opening_output_publishes_nothing() {
     );
     let (output, temporary) = artifact_paths(&ctx);
     let error = VideoImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("damaged packets cannot transcode")
         .to_string();
 
@@ -261,6 +303,38 @@ fn a_transcode_failure_after_opening_output_publishes_nothing() {
     );
     assert!(!output.exists(), "no finished artifact was published");
     assert!(!temporary.exists(), "the partial artifact was removed");
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn transcode_mode_does_not_apply_the_source_profile_refusal() {
+    let source_dir = make_temp_dir("forced-aac-source");
+    let cache_dir = make_temp_dir("forced-aac-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Transcode,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx, &mut ())
+        .expect("the transcoder fixes a profile the engine cannot play");
+    assert_eq!(
+        inspect_output(&result)
+            .audio
+            .expect("the soundtrack remains")
+            .codec,
+        VideoAudioCodec::Opus
+    );
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -285,7 +359,7 @@ fn a_transcode_may_strip_the_soundtrack() {
         settings,
     );
     let result = VideoImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("silent transcode succeeds");
     let inspection = inspect_output(&result);
     assert!(inspection.audio.is_none(), "no audio stream was published");
@@ -313,7 +387,7 @@ fn auto_transcodes_a_canonical_source_above_an_output_ceiling() {
         settings,
     );
     let result = VideoImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("auto downscales a canonical source above the ceiling");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_ne!(cached, WEBM, "a downscale cannot preserve source bytes");
@@ -346,11 +420,48 @@ fn import_rejects_empty_file() {
     );
     let (output, temporary) = artifact_paths(&ctx);
     fs::write(&temporary, b"left by a killed worker").expect("seed stale temporary output");
-    assert!(VideoImporter.execute(&ctx).is_err());
+    assert!(VideoImporter.execute(&ctx, &mut ()).is_err());
     assert!(!output.exists(), "a refusal publishes nothing");
     assert!(
         !temporary.exists(),
         "a refusal removes stale temporary output"
+    );
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// A clip whose soundtrack no engine backend decodes is refused at import,
+/// rather than importing cleanly and failing on a player. FFmpeg decodes AAC
+/// perfectly well, which is exactly why validation alone cannot catch this: the
+/// question is what the *engine* can play, and it is asked of the registry's
+/// terminal backend, since that is the one every device has.
+#[test]
+fn import_refuses_a_soundtrack_no_engine_backend_can_play() {
+    let source_dir = make_temp_dir("aac-source");
+    let cache_dir = make_temp_dir("aac-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    // The mode is named because auto now fixes this source instead of
+    // publishing it. Preserve is the path whose refusal this test specifies.
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Preserve,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let error = VideoImporter
+        .execute(&ctx, &mut ())
+        .expect_err("no engine backend decodes aac")
+        .to_string();
+    assert!(
+        error.contains("aac") && error.contains("soundtrack"),
+        "the message names what cannot be played and where it is: {error}"
     );
 
     fs::remove_dir_all(&source_dir).ok();
@@ -378,13 +489,47 @@ fn a_lowered_ceiling_refuses_a_clip_the_defaults_accept() {
         settings,
     );
     let error = VideoImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("64 is over a ceiling of 32")
         .to_string();
     assert!(
         error.contains("width"),
         "the message names the limit: {error}"
     );
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// A project transcoding its media by hand on the way in can turn the profile
+/// refusal off, and then owns the question. The AAC clip is the one the
+/// refusal exists for, so it is the one that proves the setting reaches it.
+#[test]
+fn a_project_may_take_the_profile_question_on_itself() {
+    let source_dir = make_temp_dir("permissive-source");
+    let cache_dir = make_temp_dir("permissive-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        // This test predates automatic transcoding and names preserve now so
+        // turning off the refusal remains the only behavior under test.
+        mode: VideoImportMode::Preserve,
+        reject_unsupported_profile: false,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx, &mut ())
+        .expect("the refusal is the only thing that stood in the way");
+    assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
+    let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
+    assert_eq!(cached, MP4_AAC, "preserve copies the source byte for byte");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -432,7 +577,7 @@ fn header_validation_accepts_a_container_the_full_pass_refuses() {
             settings,
         );
         assert_eq!(
-            VideoImporter.execute(&ctx).is_ok(),
+            VideoImporter.execute(&ctx, &mut ()).is_ok(),
             accepted,
             "{validation:?} should have {} this",
             if accepted { "accepted" } else { "refused" }

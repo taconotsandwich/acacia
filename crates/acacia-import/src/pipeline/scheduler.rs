@@ -3,6 +3,7 @@ use std::collections::BinaryHeap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc;
 
+use acacia_asset::{ImportProgressSink, ImportProgressUpdate};
 use acacia_core::DependencyGraph;
 use acacia_import_protocol::ImportFailure;
 
@@ -18,6 +19,28 @@ struct ExecutionCompletion {
     node: usize,
     action: ImportBatchAction,
     result: Result<ResolvedImport, ImportFailure>,
+}
+
+enum ExecutionEvent {
+    Advanced {
+        action: ImportBatchAction,
+        update: ImportProgressUpdate,
+    },
+    Finished(Box<ExecutionCompletion>),
+}
+
+struct ExecutionProgressSink {
+    action: ImportBatchAction,
+    sender: mpsc::Sender<ExecutionEvent>,
+}
+
+impl ImportProgressSink for ExecutionProgressSink {
+    fn report(&mut self, update: ImportProgressUpdate) {
+        let _ = self.sender.send(ExecutionEvent::Advanced {
+            action: self.action.clone(),
+            update,
+        });
+    }
 }
 
 /// The scheduler's run state over one batch graph: how many dependencies each
@@ -100,7 +123,7 @@ impl ImportPipeline {
         let mut state = ScheduleState::new(&graph);
         let mut active = 0usize;
         let capacity = self.importer_registry.worker_capacity();
-        let (sender, receiver) = mpsc::channel::<ExecutionCompletion>();
+        let (sender, receiver) = mpsc::channel::<ExecutionEvent>();
         let mut failures = Vec::<(usize, ImportFailure)>::new();
         let mut cancelled = false;
 
@@ -140,14 +163,21 @@ impl ImportPipeline {
                         let sender = sender.clone();
                         let panic_failure = pending.task_panic_failure();
                         scope.spawn(move || {
-                            let result =
-                                catch_unwind(AssertUnwindSafe(|| pending.run(&importer_registry)))
-                                    .unwrap_or(Err(panic_failure));
-                            let _ = sender.send(ExecutionCompletion {
-                                node,
-                                action,
-                                result,
-                            });
+                            let mut progress = ExecutionProgressSink {
+                                action: action.clone(),
+                                sender,
+                            };
+                            let result = catch_unwind(AssertUnwindSafe(|| {
+                                pending.run(&importer_registry, &mut progress)
+                            }))
+                            .unwrap_or(Err(panic_failure));
+                            let _ = progress.sender.send(ExecutionEvent::Finished(Box::new(
+                                ExecutionCompletion {
+                                    node,
+                                    action,
+                                    result,
+                                },
+                            )));
                         });
                         active += 1;
                     }
@@ -165,9 +195,18 @@ impl ImportPipeline {
                 "validated import batch graph must expose a ready action"
             );
 
-            let completion = receiver
+            let event = receiver
                 .recv()
-                .expect("every active import execution task reports completion");
+                .expect("every active import execution task reports events until completion");
+            let completion = match event {
+                ExecutionEvent::Advanced { action, update } => {
+                    if failures.is_empty() && !cancelled {
+                        reporter.action_sink(&action).report(update);
+                    }
+                    continue;
+                }
+                ExecutionEvent::Finished(completion) => *completion,
+            };
             active -= 1;
             if failures.is_empty() && !cancelled && reporter.is_cancelled() {
                 cancelled = true;

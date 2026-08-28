@@ -43,7 +43,11 @@ impl Importer for AsepriteImporter {
             .with_source_inputs(source_inputs)?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(ctx.source_path());
         let asset_dir = PathBuf::from(ctx.asset_root());
         let bytes = fs::read(&source_path).map_err(|source| {

@@ -134,6 +134,8 @@ pub struct SourceInspection {
     pub width: u32,
     pub height: u32,
     pub frame_rate: f32,
+    /// The demuxer's stated picture count, when the container carries one.
+    pub frame_count: Option<usize>,
     pub duration: f64,
     /// The best audio track, when the container has one.
     pub audio: Option<VideoAudioMetadata>,
@@ -187,6 +189,7 @@ pub(crate) fn inspect(source: Arc<FfmpegSource>) -> Result<SourceInspection, Vid
         width,
         height,
         frame_rate: facts.frame_rate,
+        frame_count: facts.frame_count,
         duration: facts.duration,
         audio,
         streams,

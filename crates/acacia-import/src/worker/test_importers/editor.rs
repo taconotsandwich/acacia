@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 use super::{
@@ -47,7 +47,11 @@ impl Importer for EditorDependencyImporter {
         }
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         copy_primary_output(request, "EditorDependencyAsset")
     }
 }
@@ -77,7 +81,11 @@ impl Importer for EditorLifecycleImporter {
             .with_claimed_sources(vec![sidecar])?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;
@@ -125,7 +133,11 @@ impl Importer for SelectionClaimOwnerImporter {
             .with_claimed_sources(vec![shared])?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         copy_primary_output(request, "SelectionOwnerAsset")
     }
 }
@@ -169,7 +181,11 @@ impl Importer for SelectionOrdinaryConsumerImporter {
         Ok(analysis)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         copy_primary_output(request, "SelectionConsumerAsset")
     }
 }

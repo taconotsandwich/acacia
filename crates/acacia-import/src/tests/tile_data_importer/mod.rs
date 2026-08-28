@@ -34,7 +34,7 @@ fn passes_through_canonical_tile_data() {
     fs::write(&source, &bytes).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);
-    let result = match TileDataImporter.execute(&ctx) {
+    let result = match TileDataImporter.execute(&ctx, &mut ()) {
         Ok(r) => r,
         Err(err) => panic!("import failed: {err}"),
     };
