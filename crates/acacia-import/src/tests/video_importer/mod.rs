@@ -2,8 +2,58 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_video::{VideoCodec, VideoContainer};
 
+use crate::video_import_settings::VideoImportSettings;
+
 const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+
+/// AV1 pictures with an AAC soundtrack. Importable media rather than playable
+/// media: FFmpeg decodes all of it, and no engine backend decodes the audio.
+const MP4_AAC: &[u8] =
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+
+/// What a project that has authored nothing gets. The importer validates its
+/// settings, so an empty set is not the same thing as an unauthored one --
+/// every field has to be present for the schema to accept it, which is the
+/// asset registry's job before `execute` ever runs.
+fn unauthored() -> acacia_asset::ImporterSettings {
+    video_import_settings_schema().defaults()
+}
+
+/// The defaults with the typed shape edited, back through the schema. Written
+/// this way round so a test states the setting it is about rather than the
+/// four it is not.
+fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
+    acacia_asset::ImporterSettings::new([
+        (
+            "validation",
+            acacia_asset::ImporterSettingValue::String(
+                match settings.validation {
+                    VideoValidation::Full => "full",
+                    VideoValidation::Header => "header",
+                }
+                .to_string(),
+            ),
+        ),
+        (
+            "reject_unsupported_profile",
+            acacia_asset::ImporterSettingValue::Boolean(settings.reject_unsupported_profile),
+        ),
+        (
+            "max_width",
+            acacia_asset::ImporterSettingValue::Integer(settings.max_width),
+        ),
+        (
+            "max_height",
+            acacia_asset::ImporterSettingValue::Integer(settings.max_height),
+        ),
+        (
+            "max_duration_seconds",
+            acacia_asset::ImporterSettingValue::Float(settings.max_duration_seconds),
+        ),
+    ])
+    .expect("authored settings build")
+}
 
 fn make_temp_dir(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("acacia-video-import-{tag}-{}", AssetId::new()));
@@ -13,7 +63,7 @@ fn make_temp_dir(tag: &str) -> std::path::PathBuf {
 
 #[test]
 fn metadata_claims_compressed_video_containers() {
-    assert_eq!(VideoImporter.metadata().algorithm_version, "v2");
+    assert_eq!(VideoImporter.metadata().algorithm_version, "v3");
     assert_eq!(
         VideoImporter.metadata().extensions,
         acacia_video::IMPORTABLE_VIDEO_EXTENSIONS
@@ -31,7 +81,7 @@ fn import_preserves_compressed_container() {
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        unauthored(),
     );
     let result = VideoImporter.execute(&ctx).expect("import succeeds");
     assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
@@ -57,9 +107,152 @@ fn import_rejects_empty_file() {
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        unauthored(),
     );
     assert!(VideoImporter.execute(&ctx).is_err());
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// A clip whose soundtrack no engine backend decodes is refused at import,
+/// rather than importing cleanly and failing on a player. FFmpeg decodes AAC
+/// perfectly well, which is exactly why validation alone cannot catch this: the
+/// question is what the *engine* can play, and it is asked of the registry's
+/// terminal backend, since that is the one every device has.
+#[test]
+fn import_refuses_a_soundtrack_no_engine_backend_can_play() {
+    let source_dir = make_temp_dir("aac-source");
+    let cache_dir = make_temp_dir("aac-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        unauthored(),
+    );
+    let error = VideoImporter
+        .execute(&ctx)
+        .expect_err("no engine backend decodes aac")
+        .to_string();
+    assert!(
+        error.contains("aac") && error.contains("soundtrack"),
+        "the message names what cannot be played and where it is: {error}"
+    );
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// The ceilings are the project's rather than the importer's, which is the
+/// whole point of the settings: a clip well inside the built-in limits is
+/// refused once a project says its media is smaller than that.
+#[test]
+fn a_lowered_ceiling_refuses_a_clip_the_defaults_accept() {
+    let source_dir = make_temp_dir("narrow-source");
+    let cache_dir = make_temp_dir("narrow-cache");
+    let source_file = source_dir.join("clip.webm");
+    fs::write(&source_file, WEBM).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        max_width: 32,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let error = VideoImporter
+        .execute(&ctx)
+        .expect_err("64 is over a ceiling of 32")
+        .to_string();
+    assert!(
+        error.contains("width"),
+        "the message names the limit: {error}"
+    );
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// A project transcoding its media by hand on the way in can turn the profile
+/// refusal off, and then owns the question. The AAC clip is the one the
+/// refusal exists for, so it is the one that proves the setting reaches it.
+#[test]
+fn a_project_may_take_the_profile_question_on_itself() {
+    let source_dir = make_temp_dir("permissive-source");
+    let cache_dir = make_temp_dir("permissive-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, MP4_AAC).expect("write source");
+
+    let settings = authored(&VideoImportSettings {
+        reject_unsupported_profile: false,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let result = VideoImporter
+        .execute(&ctx)
+        .expect("the refusal is the only thing that stood in the way");
+    assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// Header validation skips the decode and nothing else. The file it accepts is
+/// one whose pictures cannot all be decoded -- a container with its clusters
+/// cut short -- so what is proved is that the expensive pass really was the
+/// only thing skipped, rather than that a settings field was read.
+///
+/// The prefix is searched rather than named, for the reason the same search in
+/// `acacia-video-ffmpeg` gives: how much of a container FFmpeg wants before it
+/// will state the shape, and where it gives up decoding, are both FFmpeg's
+/// business rather than the fixture's.
+#[test]
+fn header_validation_accepts_a_container_the_full_pass_refuses() {
+    let source_dir = make_temp_dir("header-source");
+    let cache_dir = make_temp_dir("header-cache");
+    let source_file = source_dir.join("clip.webm");
+
+    let cut = (1..WEBM.len())
+        .step_by(64)
+        .find(|end| {
+            acacia_video_ffmpeg::inspect(&WEBM[..*end]).is_ok()
+                && acacia_video_ffmpeg::validate(&WEBM[..*end]).is_err()
+        })
+        .expect("some prefix states its shape and will not decode");
+    fs::write(&source_file, &WEBM[..cut]).expect("write source");
+
+    for (validation, accepted) in [
+        (VideoValidation::Header, true),
+        (VideoValidation::Full, false),
+    ] {
+        let settings = authored(&VideoImportSettings {
+            validation,
+            ..VideoImportSettings::default()
+        });
+        let ctx = crate::test_support::execute_request(
+            AssetId::new(),
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+            settings,
+        );
+        assert_eq!(
+            VideoImporter.execute(&ctx).is_ok(),
+            accepted,
+            "{validation:?} should have {} this",
+            if accepted { "accepted" } else { "refused" }
+        );
+    }
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

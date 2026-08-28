@@ -92,9 +92,11 @@ fn an_empty_source_is_refused_by_name_however_it_arrives() {
         probe(b"").unwrap_err().to_string(),
         validate(b"").unwrap_err().to_string(),
         poster_frame_from_bytes(b"").unwrap_err().to_string(),
+        inspect(b"").unwrap_err().to_string(),
         probe_path(&file).unwrap_err().to_string(),
         validate_path(&file).unwrap_err().to_string(),
         poster_frame_from_path(&file).unwrap_err().to_string(),
+        inspect_path(&file).unwrap_err().to_string(),
     ] {
         assert!(message.contains("video has no frames"), "{message}");
     }
@@ -105,4 +107,83 @@ fn an_empty_source_is_refused_by_name_however_it_arrives() {
 #[test]
 fn something_that_is_not_a_container_at_all_is_refused() {
     assert!(probe(b"definitely not a video").is_err());
+}
+
+/// Cluster 1 of the Matroska fixture. Everything before it is header: the EBML
+/// header, the Segment's Info, and the Tracks describing both streams.
+const WEBM_FIRST_CLUSTER: usize = 686;
+
+#[test]
+fn an_inspection_reports_what_the_container_states() {
+    let inspection = inspect(WEBM).expect("the header reads");
+    assert_eq!((inspection.width, inspection.height), (64, 64));
+    assert_eq!(inspection.codec, VideoCodec::Av1);
+    assert_eq!(inspection.container, VideoContainer::WebM);
+    assert_eq!(
+        inspection.streams, 2,
+        "one picture track and one soundtrack"
+    );
+
+    let audio = inspection.audio.expect("the container carries audio");
+    assert_eq!(audio.codec, VideoAudioCodec::Opus);
+    assert_eq!(audio.sample_rate, 48_000);
+    assert_eq!(audio.channels, 1, "the fixture's soundtrack is mono");
+}
+
+/// What the inspection is for: reading the headers costs no codec, so the
+/// numbers the importer judges are available before anything has been
+/// allocated to hold a picture -- and they are available out of a file that
+/// validation cannot reach the end of.
+///
+/// The prefix is searched rather than named. How much of a container FFmpeg
+/// wants before it will state the shape is FFmpeg's business: it reads packets
+/// until it is satisfied, so an offset written here would be a claim about a
+/// build of FFmpeg rather than about the fixture.
+#[test]
+fn an_inspection_reads_the_header_where_validation_reads_every_frame() {
+    let cut = (WEBM_FIRST_CLUSTER..WEBM.len())
+        .step_by(64)
+        .find(|end| inspect(&WEBM[..*end]).is_ok())
+        .expect("some prefix short of the whole file states the shape");
+    let headers = &WEBM[..cut];
+
+    let inspection = inspect(headers).expect("the prefix that was just found");
+    assert_eq!((inspection.width, inspection.height), (64, 64));
+    assert_eq!(inspection.codec, VideoCodec::Av1);
+
+    let frames = validate(headers).ok().and_then(|clip| clip.frame_count);
+    assert!(
+        frames.is_none_or(|count| count < 6),
+        "validation cannot find all six pictures in a prefix, it found {frames:?}"
+    );
+}
+
+/// The two readers agree on the whole clip, which is what lets the importer ask
+/// the cheap question first. They cannot be checked against each other on the
+/// dimensions alone: those come from the same container field either way.
+#[test]
+fn an_inspection_and_a_probe_answer_alike() {
+    let inspection = inspect(WEBM).expect("the header reads");
+    let probed = probe(WEBM).expect("the decoder opens");
+
+    assert_eq!(inspection.codec, probed.codec);
+    assert_eq!(inspection.container, probed.container);
+    assert_eq!(
+        (inspection.width, inspection.height),
+        (probed.width, probed.height)
+    );
+    assert_eq!(inspection.frame_rate, probed.frame_rate);
+    assert_eq!(inspection.duration, probed.duration);
+    assert_eq!(inspection.audio, probed.audio);
+}
+
+/// Derived rather than stated, so a caller cannot reach two different answers
+/// about one clip by multiplying the fields itself.
+#[test]
+fn the_derived_numbers_are_the_stated_ones_multiplied_out() {
+    let inspection = inspect(WEBM).expect("the header reads");
+    assert_eq!(inspection.pixels(), 64 * 64);
+    let expected =
+        inspection.duration * f64::from(inspection.frame_rate) * inspection.pixels() as f64;
+    assert_eq!(inspection.decode_work(), expected);
 }

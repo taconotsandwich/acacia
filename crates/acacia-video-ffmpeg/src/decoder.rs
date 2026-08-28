@@ -31,10 +31,17 @@ use audio::{decode_all_audio, probe_audio_metadata};
 
 mod audio;
 mod geometry;
+mod inspect;
 mod source;
 
+pub(crate) use inspect::inspect;
+use inspect::read_video_stream;
 use source::init_ffmpeg;
 pub(crate) use source::FfmpegSource;
+
+// Its own group because it is the one item here the crate publishes: `lib.rs`
+// re-exports it, which `pub(crate)` would refuse.
+pub use inspect::SourceInspection;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
 /// The engine's own fallback, so the two backends do not time an untimed clip
@@ -123,81 +130,23 @@ impl FfmpegDecoder {
 
         let ictx = ff::format::input(source.file_path())
             .map_err(|e| VideoError::Decode(format!("open input (video): {e}")))?;
-        let container_secs = ictx.duration() as f64 / 1_000_000.0;
         let container = ictx.format().name().to_string();
         let audio_metadata = probe_audio_metadata(&ictx)?;
 
-        let (
-            video_index,
-            codec,
-            tb_num,
-            tb_den,
-            start_pts,
-            frame_rate,
-            stream_frames,
-            stream_duration,
-            stream_geometry,
-            vparams,
-        ) = {
-            let stream = ictx
-                .streams()
-                .best(ff::media::Type::Video)
-                .ok_or_else(|| VideoError::Unsupported("no video stream".into()))?;
-            let params = stream.parameters();
-            let codec = params.id().name().to_string();
-            let tb = stream.time_base();
-            let start_pts = if stream.start_time() == ff::ffi::AV_NOPTS_VALUE {
-                0
-            } else {
-                stream.start_time()
-            };
-            let afr = stream.avg_frame_rate();
-            let frame_rate = if afr.denominator() == 0 {
-                DEFAULT_FRAME_RATE
-            } else {
-                let r = afr.numerator() as f32 / afr.denominator() as f32;
-                if !r.is_finite() || r <= 0.0 {
-                    DEFAULT_FRAME_RATE
-                } else {
-                    r
-                }
-            };
-            (
-                stream.index(),
-                codec,
-                tb.numerator(),
-                tb.denominator(),
-                start_pts,
-                frame_rate,
-                stream.frames(),
-                stream.duration(),
-                geometry::stream_geometry(&stream),
-                params,
-            )
-        };
-
-        let stream_secs = if stream_duration > 0 && tb_den != 0 {
-            stream_duration as f64 * tb_num as f64 / tb_den as f64
-        } else {
-            0.0
-        };
-        let frame_count = (stream_frames > 0)
-            .then(|| usize::try_from(stream_frames).ok())
-            .flatten();
-        let stated = if container_secs.is_finite() && container_secs > 0.0 {
-            container_secs
-        } else if stream_secs.is_finite() && stream_secs > 0.0 {
-            stream_secs
-        } else {
-            frame_count.map_or(0.0, |count| count as f64 / f64::from(frame_rate))
-        };
-        let video_start_seconds = if tb_den == 0 {
-            0.0
-        } else {
-            start_pts as f64 * tb_num as f64 / tb_den as f64
-        };
-        let timeline = FrameTimeline::new(frame_rate, video_start_seconds);
-        let duration = timeline.track_duration(stated);
+        // The same reader the header-only inspection uses, so a clip's rate,
+        // duration, and geometry cannot come out differently depending on
+        // whether it was inspected or opened.
+        let (facts, vparams) = read_video_stream(&ictx)?;
+        let video_index = facts.index;
+        let codec = facts.codec;
+        let tb_num = facts.tb_num;
+        let tb_den = facts.tb_den;
+        let frame_rate = facts.frame_rate;
+        let frame_count = facts.frame_count;
+        let stream_geometry = facts.geometry;
+        let video_start_seconds = facts.start_seconds;
+        let duration = facts.duration;
+        let timeline = facts.timeline;
 
         // The audio pass runs before the video decoder exists, and that
         // ordering is load-bearing rather than stylistic. Opening a second

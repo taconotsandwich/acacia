@@ -20,7 +20,7 @@ use acacia_video::{
 
 mod decoder;
 
-pub use decoder::FfmpegDecoder;
+pub use decoder::{FfmpegDecoder, SourceInspection};
 
 use decoder::FfmpegSource;
 
@@ -38,6 +38,22 @@ pub fn probe_path(path: &Path) -> Result<VideoMetadata, VideoError> {
         FileSource::open(path)?,
         false,
     )?))
+}
+
+/// Read what a container states about itself, opening no codec at all.
+///
+/// The step before [`validate`]: a header claiming 100000x100000 is a header
+/// the decoder would allocate for, so the importer judges the claim first and
+/// decodes second. [`probe`] cannot answer this -- it opens a video decoder,
+/// which is an `avcodec_open2` and a thread pool, and then a scaler sized by
+/// the very dimensions in question.
+pub fn inspect(bytes: &[u8]) -> Result<SourceInspection, VideoError> {
+    inspect_source(MemorySource::new(bytes))
+}
+
+/// Inspect a filesystem source without first reading it into a second buffer.
+pub fn inspect_path(path: &Path) -> Result<SourceInspection, VideoError> {
+    inspect_source(FileSource::open(path)?)
 }
 
 /// Decode every video packet and the complete audio stream, discarding frames
@@ -59,6 +75,14 @@ pub fn poster_frame_from_bytes(bytes: &[u8]) -> Result<VideoFrame, VideoError> {
 /// Decode only the first frame from a filesystem source without copying it.
 pub fn poster_frame_from_path(path: &Path) -> Result<VideoFrame, VideoError> {
     poster_frame_from_source(FileSource::open(path)?)
+}
+
+fn inspect_source(source: Arc<dyn VideoSource>) -> Result<SourceInspection, VideoError> {
+    // Same refusal, for the same reason, as `open` below.
+    if source.size() == 0 {
+        return Err(VideoError::Empty);
+    }
+    decoder::inspect(FfmpegSource::new(source)?)
 }
 
 fn validate_source(source: Arc<dyn VideoSource>) -> Result<VideoMetadata, VideoError> {

@@ -77,7 +77,11 @@ pub mod ui_authoring;
 #[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
 mod ui_document_importer;
 #[cfg(all(feature = "acacia-video", any(test, feature = "import-worker")))]
+pub mod video_import_settings;
+#[cfg(all(feature = "acacia-video", any(test, feature = "import-worker")))]
 mod video_importer;
+#[cfg(all(feature = "acacia-video", any(test, feature = "import-worker")))]
+pub mod video_limits;
 pub mod watcher;
 mod worker;
 

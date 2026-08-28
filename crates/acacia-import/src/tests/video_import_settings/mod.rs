@@ -1,0 +1,117 @@
+use super::*;
+
+use acacia_video::{VideoAudioCodec, VideoAudioMetadata, VideoCodec, VideoContainer};
+use acacia_video_ffmpeg::SourceInspection;
+
+use crate::video_limits::{VideoLimit, VideoLimits};
+
+/// The schema's defaults with one key replaced, which is how a project authors
+/// a single setting.
+fn settings_with(key: &str, value: ImporterSettingValue) -> ImporterSettings {
+    let mut values: Vec<(String, ImporterSettingValue)> = video_import_settings_schema()
+        .defaults()
+        .values()
+        .iter()
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    match values.iter_mut().find(|(name, _)| name == key) {
+        Some(entry) => entry.1 = value,
+        None => values.push((key.to_string(), value)),
+    }
+    ImporterSettings::new(values).expect("settings build")
+}
+
+/// The schema's own defaults are what a project gets when it says nothing, so
+/// they have to decode into the same values the typed default carries. Two
+/// declarations of one fact, worth keeping only while they agree.
+#[test]
+fn the_schema_defaults_are_the_typed_defaults() {
+    let decoded = decode_video_settings(&video_import_settings_schema().defaults())
+        .expect("the schema's own defaults validate");
+    assert_eq!(decoded, VideoImportSettings::default());
+}
+
+/// And those defaults are the built-in ceilings, so giving the importer
+/// settings changed no import that does not author them.
+#[test]
+fn the_defaults_are_the_limits_the_importer_already_had() {
+    assert_eq!(
+        VideoImportSettings::default().limits(),
+        VideoLimits::default()
+    );
+}
+
+#[test]
+fn a_project_can_lower_a_ceiling() {
+    let settings = VideoImportSettings {
+        max_width: 1280,
+        max_height: 720,
+        ..VideoImportSettings::default()
+    };
+
+    let limits = settings.limits();
+    assert_eq!(limits.max_width, 1280);
+    assert_eq!(limits.max_height, 720);
+    assert_eq!(
+        limits.max_streams,
+        VideoLimits::default().max_streams,
+        "an unauthored limit keeps its default"
+    );
+}
+
+/// Raising a dimension is what brings the area limit to life: it is redundant
+/// at the defaults, and is the only thing left between a raised `max_width` and
+/// a decoder allocating for a picture nothing should hold.
+#[test]
+fn raising_a_dimension_leaves_the_area_limit_standing() {
+    let settings = VideoImportSettings {
+        max_width: 32_768,
+        ..VideoImportSettings::default()
+    };
+
+    let inspection = SourceInspection {
+        codec: VideoCodec::Av1,
+        container: VideoContainer::WebM,
+        width: 30_000,
+        height: 1200,
+        frame_rate: 30.0,
+        duration: 10.0,
+        audio: Some(VideoAudioMetadata {
+            codec: VideoAudioCodec::Opus,
+            sample_rate: 48_000,
+            channels: 2,
+        }),
+        streams: 2,
+        metadata_bytes: 64,
+    };
+
+    let error = settings
+        .limits()
+        .check(&inspection)
+        .expect_err("36 megapixels is over the area limit");
+    assert_eq!(error.limit, VideoLimit::Pixels);
+}
+
+#[test]
+fn a_value_outside_the_schema_is_refused_by_name() {
+    let settings = settings_with(
+        "validation",
+        ImporterSettingValue::String("some".to_string()),
+    );
+    let error = decode_video_settings(&settings)
+        .expect_err("there are two validation strictnesses")
+        .to_string();
+    assert!(
+        error.contains("validation"),
+        "the message names the setting: {error}"
+    );
+}
+
+#[test]
+fn an_unknown_setting_is_refused_rather_than_ignored() {
+    let settings = settings_with("transcode", ImporterSettingValue::Boolean(true));
+    assert!(
+        decode_video_settings(&settings).is_err(),
+        "a setting the importer does not have is a project asking for something it will not get"
+    );
+}

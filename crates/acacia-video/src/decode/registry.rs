@@ -455,6 +455,24 @@ impl BackendRegistry {
         self.backends.iter().map(|backend| backend.id()).collect()
     }
 
+    /// The backend everything else degrades to.
+    ///
+    /// Total rather than fallible: [`Self::new`] refuses a registry that does
+    /// not carry exactly one terminal backend, last, so there is always one to
+    /// hand back.
+    ///
+    /// It answers a different question from [`Self::open`], which reports what
+    /// *this* device happens to have. The terminal backend turns on the media
+    /// alone, so what it declines no machine can play -- which is what the
+    /// importer needs to know before it publishes an asset a player would then
+    /// refuse.
+    pub fn terminal(&self) -> &dyn DecodeBackend {
+        self.backends
+            .last()
+            .map(Arc::as_ref)
+            .expect("a registry carries a terminal backend, checked at construction")
+    }
+
     /// Ask each allowed backend in turn and open a decoder from the first that
     /// accepts, recording what the others said.
     pub fn open(
