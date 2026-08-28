@@ -27,6 +27,18 @@ const FALLBACK_FRAME_RATE: i32 = 30;
 /// The one pixel format the engine's planar presentation path reads.
 const PIXEL_FORMAT: ff::format::Pixel = ff::format::Pixel::YUV420P;
 
+fn decode_error(input_index: usize, operation: &str, error: impl std::fmt::Display) -> VideoError {
+    VideoError::Decode(format!("video stream {input_index}: {operation}: {error}"))
+}
+
+fn unsupported_error(
+    input_index: usize,
+    operation: &str,
+    error: impl std::fmt::Display,
+) -> VideoError {
+    VideoError::Unsupported(format!("video stream {input_index}: {operation}: {error}"))
+}
+
 pub(super) struct VideoPlan {
     input_index: usize,
     output_index: usize,
@@ -70,15 +82,17 @@ impl VideoPlan {
 
         let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
             .and_then(|context| context.decoder().video())
-            .map_err(|e| VideoError::Decode(format!("open video decoder: {e}")))?;
+            .map_err(|e| decode_error(input_index, "open decoder", e))?;
         let (width, height) = fit(decoder.width(), decoder.height(), options);
         // FFmpeg only exposes the coded size through an opened decoder. It
         // must die here so none survives into the audio pass; `decoder.rs`
         // records how two live decoders corrupt one another in this build.
         drop(decoder);
         if width == 0 || height == 0 {
-            return Err(VideoError::Unsupported(
-                "the source states no picture size".into(),
+            return Err(unsupported_error(
+                input_index,
+                "read format",
+                "source states no picture size",
             ));
         }
 
@@ -86,17 +100,20 @@ impl VideoPlan {
         // survives the transcode: only the muxer rescales, and it does that
         // per packet rather than by assuming a rate.
         let encoder_time_base = stream.time_base();
-        let opened = open_encoder(Encoding {
-            width,
-            height,
-            time_base: encoder_time_base,
-            frame_rate,
-            global_header,
-        })?;
+        let opened = open_encoder(
+            Encoding {
+                width,
+                height,
+                time_base: encoder_time_base,
+                frame_rate,
+                global_header,
+            },
+            input_index,
+        )?;
 
         let mut output = muxer
             .add_stream(opened.codec)
-            .map_err(|e| VideoError::Decode(format!("add video stream: {e}")))?;
+            .map_err(|e| decode_error(input_index, "add output stream", e))?;
         output.set_time_base(encoder_time_base);
         output.set_parameters(&opened.encoder);
         let output_index = output.index();
@@ -121,12 +138,12 @@ impl VideoPlan {
     }
 
     pub(super) fn begin(self, input: &ff::format::context::Input) -> Result<VideoLeg, VideoError> {
-        let stream = input.stream(self.input_index).ok_or_else(|| {
-            VideoError::Decode("the video stream vanished when the input reopened".into())
-        })?;
+        let stream = input
+            .stream(self.input_index)
+            .ok_or_else(|| decode_error(self.input_index, "reopen input", "stream vanished"))?;
         let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
             .and_then(|context| context.decoder().video())
-            .map_err(|e| VideoError::Decode(format!("open video decoder: {e}")))?;
+            .map_err(|e| decode_error(self.input_index, "open decoder", e))?;
 
         Ok(VideoLeg {
             plan: self,
@@ -165,7 +182,7 @@ impl VideoLeg {
     ) -> Result<(), VideoError> {
         self.decoder
             .send_packet(packet)
-            .map_err(|e| VideoError::Decode(format!("video send_packet: {e}")))?;
+            .map_err(|e| decode_error(self.plan.input_index, "send_packet", e))?;
         self.drain(muxer)
     }
 
@@ -175,12 +192,12 @@ impl VideoLeg {
     ) -> Result<(), VideoError> {
         self.decoder
             .send_eof()
-            .map_err(|e| VideoError::Decode(format!("video decoder eof: {e}")))?;
+            .map_err(|e| decode_error(self.plan.input_index, "decoder eof", e))?;
         self.drain(muxer)?;
         self.plan
             .encoder
             .send_eof()
-            .map_err(|e| VideoError::Decode(format!("video encoder eof: {e}")))?;
+            .map_err(|e| decode_error(self.plan.input_index, "encoder eof", e))?;
         self.write_packets(muxer)
     }
 
@@ -193,14 +210,14 @@ impl VideoLeg {
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
                 Err(error) => {
-                    return Err(VideoError::Decode(format!("video receive_frame: {error}")))
+                    return Err(decode_error(self.plan.input_index, "receive_frame", error))
                 }
             }
             let mut converted =
                 ff::frame::Video::new(PIXEL_FORMAT, self.plan.width, self.plan.height);
             self.scaler_for(&decoded)?
                 .run(&decoded, &mut converted)
-                .map_err(|e| VideoError::Decode(format!("video scale: {e}")))?;
+                .map_err(|e| decode_error(self.plan.input_index, "scale", e))?;
             // The scaler copies pixels and nothing else, so the timing and the
             // colour description have to be carried over by hand or the
             // encoder writes a stream that says nothing about its own space.
@@ -212,7 +229,7 @@ impl VideoLeg {
             self.plan
                 .encoder
                 .send_frame(&converted)
-                .map_err(|e| VideoError::Decode(format!("video send_frame: {e}")))?;
+                .map_err(|e| decode_error(self.plan.input_index, "send_frame", e))?;
             self.frames += 1;
             self.write_packets(muxer)?;
         }
@@ -227,14 +244,14 @@ impl VideoLeg {
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
                 Err(error) => {
-                    return Err(VideoError::Decode(format!("video receive_packet: {error}")))
+                    return Err(decode_error(self.plan.input_index, "receive_packet", error))
                 }
             }
             encoded.set_stream(self.plan.output_index);
             encoded.rescale_ts(self.plan.encoder_time_base, self.plan.output_time_base);
             encoded
                 .write_interleaved(muxer)
-                .map_err(|e| VideoError::Decode(format!("write video packet: {e}")))?;
+                .map_err(|e| decode_error(self.plan.input_index, "write packet", e))?;
         }
         Ok(())
     }
@@ -260,7 +277,7 @@ impl VideoLeg {
                 self.plan.height,
                 ff::software::scaling::flag::Flags::BILINEAR,
             )
-            .map_err(|e| VideoError::Decode(format!("video scaler: {e}")))?;
+            .map_err(|e| decode_error(self.plan.input_index, "open scaler", e))?;
             self.scaler = Some(Scaler {
                 source_format: frame.format(),
                 source_width: frame.width(),
@@ -299,7 +316,7 @@ struct OpenedEncoder {
 /// Opening is the test rather than presence, because an encoder can exist and
 /// still refuse: SVT-AV1 has a minimum picture size, and a build may carry an
 /// encoder its runtime library will not initialise.
-fn open_encoder(encoding: Encoding) -> Result<OpenedEncoder, VideoError> {
+fn open_encoder(encoding: Encoding, input_index: usize) -> Result<OpenedEncoder, VideoError> {
     let mut refusal = None;
     for name in AV1_ENCODERS {
         let Some(codec) = ff::encoder::find_by_name(name) else {
@@ -334,10 +351,14 @@ fn open_encoder(encoding: Encoding) -> Result<OpenedEncoder, VideoError> {
         }
     }
     let Encoding { width, height, .. } = encoding;
-    Err(VideoError::Unsupported(format!(
-        "no AV1 encoder in this FFmpeg build accepted {width}x{height} ({})",
-        refusal.unwrap_or_else(|| "none is compiled in".into())
-    )))
+    Err(unsupported_error(
+        input_index,
+        "open encoder",
+        format!(
+            "no AV1 encoder in this FFmpeg build accepted {width}x{height} ({})",
+            refusal.unwrap_or_else(|| "none is compiled in".into())
+        ),
+    ))
 }
 
 fn build_encoder(
@@ -347,7 +368,7 @@ fn build_encoder(
     let mut encoder = ff::codec::context::Context::new_with_codec(codec)
         .encoder()
         .video()
-        .map_err(|e| format!("video encoder context: {e}"))?;
+        .map_err(|e| format!("encoder context: {e}"))?;
     encoder.set_width(encoding.width);
     encoder.set_height(encoding.height);
     encoder.set_format(PIXEL_FORMAT);

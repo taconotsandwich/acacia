@@ -403,15 +403,17 @@ pub enum VideoError {
     /// decode it, there is just no room left to open another one.
     #[error("video decode budget is full: {0}")]
     Capacity(String),
-    /// The decoder was asked to stop and did. Raised only by a backend that
-    /// answers [`VideoDecoder::interrupt_handle`], and only after someone has
-    /// pulled that handle.
+    /// The video work was asked to stop and did. A backend may observe an
+    /// interrupt handle, while an importer may observe the deadline its caller
+    /// supplied; inside the work both mean that the current run must end.
     ///
     /// It never reaches a game, which is why it maps onto the decode category
     /// rather than earning one of its own: production interrupts come from
     /// teardown, which has already dropped the channel the report would arrive
-    /// on. Backend conformance may observe it directly and then reuse the
-    /// decoder; acknowledgement makes that next operation independent.
+    /// on, and an importer replaces a deadline expiry with the author-facing
+    /// budget error it can explain. Backend conformance may observe it directly
+    /// and then reuse the decoder; acknowledgement makes that next operation
+    /// independent.
     #[error("video decode was interrupted")]
     Interrupted,
 }

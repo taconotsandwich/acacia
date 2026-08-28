@@ -46,6 +46,7 @@ fn reencoding_settings_round_trip_through_the_schema() {
             "mode",
             ImporterSettingValue::String("transcode".to_string()),
         ),
+        ("max_import_seconds", ImporterSettingValue::Float(300.0)),
         ("keep_audio", ImporterSettingValue::Boolean(false)),
         ("max_output_width", ImporterSettingValue::Integer(1280)),
         ("max_output_height", ImporterSettingValue::Integer(720)),
@@ -56,11 +57,25 @@ fn reencoding_settings_round_trip_through_the_schema() {
         decoded,
         VideoImportSettings {
             mode: VideoImportMode::Transcode,
+            max_import_seconds: 300.0,
             keep_audio: false,
             max_output_width: 1280,
             max_output_height: 720,
             ..VideoImportSettings::default()
         }
+    );
+}
+
+#[test]
+fn a_negative_import_budget_is_refused_by_name() {
+    let settings = settings_with("max_import_seconds", ImporterSettingValue::Float(-0.001));
+    let error = decode_video_settings(&settings)
+        .expect_err("an import budget cannot be negative")
+        .to_string();
+
+    assert!(
+        error.contains("max_import_seconds"),
+        "the message names the budget: {error}"
     );
 }
 

@@ -18,6 +18,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::time::Instant;
 
 use ffmpeg_next as ff;
 
@@ -74,6 +75,7 @@ unsafe impl Send for SendScaler {}
 pub struct FfmpegDecoder {
     ictx: ff::format::context::Input,
     video_index: usize,
+    deadline: Option<Instant>,
     video_decoder: ff::decoder::Video,
     scaler: SendScaler,
     source_format: ff::format::Pixel,
@@ -119,13 +121,15 @@ pub struct FfmpegDecoder {
 impl FfmpegDecoder {
     /// Open a clip from bytes, including its complete decoded audio track.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, VideoError> {
-        Self::from_source(FfmpegSource::new(MemorySource::new(bytes))?, true)
+        Self::from_source(FfmpegSource::new(MemorySource::new(bytes))?, true, None)
     }
 
     pub(crate) fn from_source(
         source: Arc<FfmpegSource>,
         decode_audio: bool,
+        deadline: Option<Instant>,
     ) -> Result<Self, VideoError> {
+        crate::check_deadline(deadline)?;
         init_ffmpeg()?;
 
         let ictx = ff::format::input(source.file_path())
@@ -177,7 +181,7 @@ impl FfmpegDecoder {
         let decoded_audio = if decode_audio {
             let ictx_audio = ff::format::input(source.file_path())
                 .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
-            decode_all_audio(ictx_audio, video_start_seconds, duration)?
+            decode_all_audio(ictx_audio, video_start_seconds, duration, deadline)?
         } else {
             None
         };
@@ -194,16 +198,27 @@ impl FfmpegDecoder {
         // the budget exists to stop is unreachable here, and capping a
         // whole-file validation at one thread would cost the editor real time
         // for no bound.
-        let video_decoder = ff::codec::context::Context::from_parameters(vparams)
-            .map_err(|e| VideoError::Decode(format!("video codec context: {e}")))?
-            .decoder()
-            .video()
-            .map_err(|e| VideoError::Decode(format!("video decoder: {e}")))?;
+        let video_context = ff::codec::context::Context::from_parameters(vparams).map_err(|e| {
+            crate::stream_error(
+                "video",
+                video_index,
+                VideoError::Decode(format!("codec context: {e}")),
+            )
+        })?;
+        let video_decoder = video_context.decoder().video().map_err(|e| {
+            crate::stream_error(
+                "video",
+                video_index,
+                VideoError::Decode(format!("open decoder: {e}")),
+            )
+        })?;
         let width = video_decoder.width();
         let height = video_decoder.height();
         if width == 0 || height == 0 {
-            return Err(VideoError::Unsupported(
-                "video stream has zero dimensions".into(),
+            return Err(crate::stream_error(
+                "video",
+                video_index,
+                VideoError::Unsupported("the stream has zero dimensions".into()),
             ));
         }
         let source_format = video_decoder.format();
@@ -216,11 +231,18 @@ impl FfmpegDecoder {
             height,
             ff::software::scaling::flag::Flags::BILINEAR,
         )
-        .map_err(|e| VideoError::Decode(format!("planar scaler: {e}")))?;
+        .map_err(|e| {
+            crate::stream_error(
+                "video",
+                video_index,
+                VideoError::Decode(format!("planar scaler: {e}")),
+            )
+        })?;
 
         let mut decoder = Self {
             ictx,
             video_index,
+            deadline,
             video_decoder,
             scaler: SendScaler(scaler),
             source_format,
@@ -261,9 +283,7 @@ impl FfmpegDecoder {
                 Ok(()) => {}
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
-                Err(error) => {
-                    return Err(VideoError::Decode(format!("video receive_frame: {error}")))
-                }
+                Err(error) => return Err(VideoError::Decode(format!("receive_frame: {error}"))),
             }
             self.update_scaler_for(&decoded)?;
 
@@ -433,24 +453,41 @@ impl VideoDecoder for FfmpegDecoder {
                 return Ok(None);
             }
 
+            crate::check_deadline(self.deadline)?;
             let mut packet = ff::Packet::empty();
             match packet.read(&mut self.ictx) {
                 Ok(()) if packet.stream() == self.video_index => {
-                    self.video_decoder
-                        .send_packet(&packet)
-                        .map_err(|e| VideoError::Decode(format!("video send_packet: {e}")))?;
-                    self.drain_into_staging()?;
+                    self.video_decoder.send_packet(&packet).map_err(|e| {
+                        crate::stream_error(
+                            "video",
+                            self.video_index,
+                            VideoError::Decode(format!("send_packet: {e}")),
+                        )
+                    })?;
+                    self.drain_into_staging()
+                        .map_err(|error| crate::stream_error("video", self.video_index, error))?;
                 }
                 Ok(()) => {}
                 Err(ff::Error::Eof) => {
-                    self.video_decoder
-                        .send_eof()
-                        .map_err(|e| VideoError::Decode(format!("video send_eof: {e}")))?;
-                    self.drain_into_staging()?;
+                    self.video_decoder.send_eof().map_err(|e| {
+                        crate::stream_error(
+                            "video",
+                            self.video_index,
+                            VideoError::Decode(format!("send_eof: {e}")),
+                        )
+                    })?;
+                    self.drain_into_staging()
+                        .map_err(|error| crate::stream_error("video", self.video_index, error))?;
                     self.finish_pending();
                     self.eof = true;
                 }
-                Err(error) => return Err(VideoError::Decode(format!("video demux read: {error}"))),
+                Err(error) => {
+                    return Err(crate::stream_error(
+                        "video",
+                        self.video_index,
+                        VideoError::Decode(format!("demux read: {error}")),
+                    ))
+                }
             }
         }
     }

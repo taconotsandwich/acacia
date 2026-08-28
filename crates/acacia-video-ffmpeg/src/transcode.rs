@@ -25,6 +25,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use ffmpeg_next as ff;
 
@@ -63,6 +64,13 @@ pub struct TranscodeOptions {
     pub max_height: u32,
     /// Whether the source's soundtrack is carried over.
     pub keep_audio: bool,
+    /// When the run must have finished by, if the caller bounds it.
+    ///
+    /// This is not an interrupt flag because the import worker protocol has no
+    /// cancel frame and batch cancellation is observed only between actions.
+    /// Until a caller can change its mind during one run, a flag would add no
+    /// behavior; the worker can set and explain its own wall-clock deadline.
+    pub deadline: Option<Instant>,
 }
 
 impl Default for TranscodeOptions {
@@ -71,6 +79,7 @@ impl Default for TranscodeOptions {
             max_width: u32::MAX,
             max_height: u32::MAX,
             keep_audio: true,
+            deadline: None,
         }
     }
 }
@@ -130,6 +139,7 @@ fn run(
     output: &Path,
     options: &TranscodeOptions,
 ) -> Result<TranscodeReport, VideoError> {
+    crate::check_deadline(options.deadline)?;
     let mut input = ff::format::input(source.file_path())
         .map_err(|e| VideoError::Decode(format!("open input (transcode): {e}")))?;
     let mut muxer = ff::format::output_as(output, CONTAINER)
@@ -171,10 +181,12 @@ fn run(
     let audio_summary = if let Some(mut audio) = audio {
         let input_index = audio.input_index();
         for (stream, packet) in input.packets() {
+            crate::check_deadline(options.deadline)?;
             if stream.index() == input_index {
                 audio.push(&packet, &mut muxer)?;
             }
         }
+        crate::check_deadline(options.deadline)?;
         let summary = audio.finish(&mut muxer)?;
         input = ff::format::input(source.file_path())
             .map_err(|e| VideoError::Decode(format!("reopen input (transcode): {e}")))?;
@@ -185,10 +197,12 @@ fn run(
 
     let mut video = plan.begin(&input)?;
     for (stream, packet) in input.packets() {
+        crate::check_deadline(options.deadline)?;
         if stream.index() == video.input_index() {
             video.push(&packet, &mut muxer)?;
         }
     }
+    crate::check_deadline(options.deadline)?;
 
     video.finish(&mut muxer)?;
     muxer

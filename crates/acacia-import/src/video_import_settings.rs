@@ -15,6 +15,8 @@
 //! source instead of anything this importer writes. A setting whose value
 //! changes nothing is worse than one that does not exist.
 
+use std::time::Instant;
+
 use acacia_asset::{
     AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue,
     ImporterSettings, ImporterSettingsSchema,
@@ -23,6 +25,8 @@ use acacia_video_ffmpeg::TranscodeOptions;
 use serde::Deserialize;
 
 use crate::video_limits::VideoLimits;
+
+const DEFAULT_MAX_IMPORT_SECONDS: f64 = 1200.0;
 
 /// Whether an import preserves source bytes or writes the engine's profile.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -67,6 +71,11 @@ pub struct VideoImportSettings {
     /// author media does not reach a player the engine cannot read.
     pub mode: VideoImportMode,
     pub validation: VideoValidation,
+    /// The wall-clock budget for validation or transcoding, in seconds.
+    ///
+    /// Zero disables the budget; it does not make every import expire
+    /// immediately.
+    pub max_import_seconds: f64,
     /// Whether a preserved source no engine backend can decode is refused.
     ///
     /// This governs `preserve`, and `auto` only when it chooses to preserve.
@@ -124,13 +133,14 @@ impl VideoImportSettings {
     }
 
     /// The artifact choices passed to the canonical-profile transcoder.
-    pub(crate) fn transcode_options(&self) -> TranscodeOptions {
+    pub(crate) fn transcode_options(&self, deadline: Option<Instant>) -> TranscodeOptions {
         TranscodeOptions {
             max_width: u32::try_from(self.max_output_width)
                 .expect("video output width is schema-validated"),
             max_height: u32::try_from(self.max_output_height)
                 .expect("video output height is schema-validated"),
             keep_audio: self.keep_audio,
+            deadline,
         }
     }
 }
@@ -141,6 +151,7 @@ impl Default for VideoImportSettings {
         Self {
             mode: VideoImportMode::Auto,
             validation: VideoValidation::Full,
+            max_import_seconds: DEFAULT_MAX_IMPORT_SECONDS,
             reject_unsupported_profile: true,
             keep_audio: true,
             max_width: i64::from(limits.max_width),
@@ -182,6 +193,19 @@ pub fn video_import_settings_schema() -> ImporterSettingsSchema {
                 ImporterSettingValue::String("full".to_string()),
             )
             .expect("video validation setting must be valid"),
+        ),
+        (
+            "max_import_seconds",
+            ImporterSettingField::new(
+                ImporterSettingType::Float {
+                    minimum: Some(0.0),
+                    maximum: None,
+                },
+                // Zero means no deadline; the default stays inside the worker
+                // request timeout so the importer can report its own failure.
+                ImporterSettingValue::Float(DEFAULT_MAX_IMPORT_SECONDS),
+            )
+            .expect("video max-import-time setting must be valid"),
         ),
         (
             "reject_unsupported_profile",

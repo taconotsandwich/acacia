@@ -1,9 +1,11 @@
 use super::*;
 
+use std::time::{Duration, Instant};
+
 use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 
-use crate::tests::WEBM;
-use crate::{inspect, validate};
+use crate::tests::{MP4, WEBM};
+use crate::{inspect, validate, validate_with_deadline};
 
 /// Transcode `bytes` into a temporary directory and hand back the result plus
 /// the bytes that were written, so a test can inspect the artifact itself
@@ -20,7 +22,7 @@ fn transcode_bytes(bytes: &[u8], options: &TranscodeOptions) -> (TranscodeReport
 /// one profile the player decodes.
 #[test]
 fn a_transcode_produces_the_profile_the_engine_plays() {
-    let (report, written) = transcode_bytes(WEBM, &TranscodeOptions::default());
+    let (report, written) = transcode_bytes(MP4, &TranscodeOptions::default());
     let inspection = inspect(&written).expect("the artifact reads");
 
     assert_eq!(inspection.codec, VideoCodec::Av1);
@@ -36,6 +38,26 @@ fn a_transcode_produces_the_profile_the_engine_plays() {
     assert_eq!((report.width, report.height), (64, 64));
     assert!(report.frames > 0, "frames reached the encoder");
     assert!(report.audio_samples > 0, "samples reached the encoder");
+}
+
+/// AAC in MP4 is exactly what the engine cannot play, and it is what an author
+/// most often has. A source refused by [`crate::inspect`]'s profile check has
+/// to survive this path or the check is a wall rather than a gate.
+#[test]
+fn a_source_no_backend_can_play_becomes_one_every_backend_can() {
+    let source = inspect(MP4).expect("the source reads");
+    assert!(
+        !source
+            .audio
+            .expect("the source has audio")
+            .codec
+            .is_playable(),
+        "the fixture is chosen because its soundtrack is unplayable"
+    );
+
+    let (_, written) = transcode_bytes(MP4, &TranscodeOptions::default());
+    let result = inspect(&written).expect("the artifact reads");
+    assert!(result.audio.expect("audio").codec.is_playable());
 }
 
 /// The artifact is not merely well-labelled: every packet in it decodes.
@@ -97,6 +119,36 @@ fn an_empty_source_is_refused_by_name() {
     )
     .expect_err("nothing to transcode");
     assert!(matches!(error, acacia_video::VideoError::Empty), "{error}");
+}
+
+#[test]
+fn a_past_deadline_interrupts_before_an_artifact_is_opened() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let output = dir.path().join("out.webm");
+    let options = TranscodeOptions {
+        deadline: Some(Instant::now() - Duration::from_secs(1)),
+        ..TranscodeOptions::default()
+    };
+
+    let error = transcode(MP4, &output, &options).expect_err("the budget already expired");
+
+    assert!(
+        matches!(error, acacia_video::VideoError::Interrupted),
+        "{error}"
+    );
+    assert!(!output.exists(), "no finished artifact was written");
+}
+
+#[test]
+fn a_past_deadline_interrupts_validation() {
+    let deadline = Some(Instant::now() - Duration::from_secs(1));
+    let error =
+        validate_with_deadline(MP4, deadline).expect_err("the validation budget already expired");
+
+    assert!(
+        matches!(error, acacia_video::VideoError::Interrupted),
+        "{error}"
+    );
 }
 
 /// A ceiling on one axis moves the other with it. A picture that came out

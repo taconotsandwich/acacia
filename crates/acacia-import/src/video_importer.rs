@@ -1,5 +1,7 @@
 use std::fs;
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
@@ -53,9 +55,12 @@ impl Importer for VideoImporter {
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let output_path = PathBuf::from(ctx.output_path(ctx.asset_id()));
+        let pending_output = PendingVideoOutput::new(output_path, ctx.asset_id())?;
         let source_path = Path::new(ctx.source_path());
 
         let settings = decode_video_settings(ctx.settings())?;
+        let deadline = import_deadline(settings.max_import_seconds)?;
 
         // Three questions in the order that costs least. What does the header
         // claim? Is the claim within the source limits? Does the requested
@@ -68,7 +73,7 @@ impl Importer for VideoImporter {
             .limits()
             .check(&inspection)
             .map_err(|error| AssetRegistryError::Import(format!("video refused: {error}")))?;
-        let transcode_options = settings.transcode_options();
+        let transcode_options = settings.transcode_options(deadline);
         let transcode = should_transcode(settings.mode, &inspection, &transcode_options);
 
         if !transcode {
@@ -77,28 +82,45 @@ impl Importer for VideoImporter {
             }
 
             if settings.validation == VideoValidation::Full {
-                acacia_video_ffmpeg::validate_path(source_path).map_err(|error| {
-                    AssetRegistryError::Import(format!("video decode failed: {error}"))
-                })?;
+                acacia_video_ffmpeg::validate_path_with_deadline(source_path, deadline).map_err(
+                    |error| {
+                        video_work_error(
+                            error,
+                            "validation",
+                            source_path,
+                            settings.max_import_seconds,
+                            deadline,
+                        )
+                    },
+                )?;
             }
         }
 
-        let output_path_str = ctx.output_path(ctx.asset_id());
-        let output_path = Path::new(&output_path_str).to_path_buf();
-        if let Some(parent) = output_path.parent() {
+        if let Some(parent) = pending_output.output_path().parent() {
             fs::create_dir_all(parent)?;
         }
         if transcode {
             // A transcode decodes every packet of both selected tracks. A
             // separate full validation would perform the same whole-source
             // work immediately before the transcoder does it again.
-            acacia_video_ffmpeg::transcode_path(source_path, &output_path, &transcode_options)
-                .map_err(|error| {
-                    AssetRegistryError::Import(format!("video transcode failed: {error}"))
-                })?;
+            acacia_video_ffmpeg::transcode_path(
+                source_path,
+                pending_output.path(),
+                &transcode_options,
+            )
+            .map_err(|error| {
+                video_work_error(
+                    error,
+                    "transcode",
+                    source_path,
+                    settings.max_import_seconds,
+                    deadline,
+                )
+            })?;
         } else {
-            fs::copy(source_path, &output_path)?;
+            fs::copy(source_path, pending_output.path())?;
         }
+        let output_path = pending_output.publish()?;
 
         Ok(ImportResult::single(
             ctx.asset_id(),
@@ -110,6 +132,97 @@ impl Importer for VideoImporter {
                 .collect(),
         ))
     }
+}
+
+/// A sibling artifact that becomes visible only after every byte is written.
+struct PendingVideoOutput {
+    temporary_path: Option<PathBuf>,
+    output_path: PathBuf,
+}
+
+impl PendingVideoOutput {
+    fn new(output_path: PathBuf, asset_id: acacia_core::AssetId) -> std::io::Result<Self> {
+        let temporary_path = temporary_output_path(&output_path, asset_id);
+        match fs::remove_file(&temporary_path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        Ok(Self {
+            temporary_path: Some(temporary_path),
+            output_path,
+        })
+    }
+
+    fn path(&self) -> &Path {
+        self.temporary_path
+            .as_deref()
+            .expect("a pending video output keeps its path until publication")
+    }
+
+    fn output_path(&self) -> &Path {
+        &self.output_path
+    }
+
+    fn publish(mut self) -> std::io::Result<PathBuf> {
+        let temporary_path = self
+            .temporary_path
+            .take()
+            .expect("a pending video output is published once");
+        if let Err(error) = fs::rename(&temporary_path, &self.output_path) {
+            self.temporary_path = Some(temporary_path);
+            return Err(error);
+        }
+        Ok(self.output_path.clone())
+    }
+}
+
+impl Drop for PendingVideoOutput {
+    fn drop(&mut self) {
+        if let Some(path) = self.temporary_path.as_ref() {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
+fn temporary_output_path(output_path: &Path, asset_id: acacia_core::AssetId) -> PathBuf {
+    output_path.with_file_name(format!(".{asset_id}.video-import"))
+}
+
+fn import_deadline(seconds: f64) -> Result<Option<Instant>, AssetRegistryError> {
+    if seconds == 0.0 {
+        return Ok(None);
+    }
+    let duration = Duration::try_from_secs_f64(seconds).map_err(|_| {
+        AssetRegistryError::Import("video import budget is outside the platform range".into())
+    })?;
+    Instant::now()
+        .checked_add(duration)
+        .map(Some)
+        .ok_or_else(|| {
+            AssetRegistryError::Import("video import budget is outside the platform range".into())
+        })
+}
+
+fn video_work_error(
+    error: acacia_video::VideoError,
+    stage: &str,
+    source: &Path,
+    budget_seconds: f64,
+    deadline: Option<Instant>,
+) -> AssetRegistryError {
+    if matches!(&error, acacia_video::VideoError::Interrupted)
+        && deadline.is_some_and(|deadline| Instant::now() >= deadline)
+    {
+        return AssetRegistryError::Import(format!(
+            "video import exceeded its {budget_seconds} second budget during {stage} for '{}'",
+            source.display()
+        ));
+    }
+    AssetRegistryError::Import(format!(
+        "video {stage} failed for '{}': {error}",
+        source.display()
+    ))
 }
 
 /// Whether this source needs the canonical-profile writer rather than a copy.

@@ -13,6 +13,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use acacia_video::{
     FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata, VideoSource,
@@ -29,6 +30,26 @@ mod transcode;
 pub use transcode::{
     transcode, transcode_path, TranscodeOptions, TranscodeReport, PROFILE_VERSION,
 };
+
+pub(crate) fn check_deadline(deadline: Option<Instant>) -> Result<(), VideoError> {
+    if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+        Err(VideoError::Interrupted)
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn stream_error(kind: &str, index: usize, error: VideoError) -> VideoError {
+    match error {
+        VideoError::Decode(message) => {
+            VideoError::Decode(format!("{kind} stream {index}: {message}"))
+        }
+        VideoError::Unsupported(message) => {
+            VideoError::Unsupported(format!("{kind} stream {index}: {message}"))
+        }
+        error => error,
+    }
+}
 
 /// Read a container's metadata without decoding all of it.
 pub fn probe(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
@@ -65,12 +86,28 @@ pub fn inspect_path(path: &Path) -> Result<SourceInspection, VideoError> {
 /// Decode every video packet and the complete audio stream, discarding frames
 /// after validation. The importer runs this before preserving a source.
 pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
-    validate_source(MemorySource::new(bytes))
+    validate_with_deadline(bytes, None)
+}
+
+/// Validate raw container bytes, stopping between packets once `deadline` has passed.
+pub fn validate_with_deadline(
+    bytes: &[u8],
+    deadline: Option<Instant>,
+) -> Result<VideoMetadata, VideoError> {
+    validate_source(MemorySource::new(bytes), deadline)
 }
 
 /// Validate a filesystem source without first reading it into a second buffer.
 pub fn validate_path(path: &Path) -> Result<VideoMetadata, VideoError> {
-    validate_source(FileSource::open(path)?)
+    validate_path_with_deadline(path, None)
+}
+
+/// Validate a filesystem source, stopping between packets once `deadline` has passed.
+pub fn validate_path_with_deadline(
+    path: &Path,
+    deadline: Option<Instant>,
+) -> Result<VideoMetadata, VideoError> {
+    validate_source(FileSource::open(path)?, deadline)
 }
 
 /// Decode only the first frame from raw container bytes.
@@ -91,8 +128,11 @@ fn inspect_source(source: Arc<dyn VideoSource>) -> Result<SourceInspection, Vide
     decoder::inspect(FfmpegSource::new(source)?)
 }
 
-fn validate_source(source: Arc<dyn VideoSource>) -> Result<VideoMetadata, VideoError> {
-    let mut decoder = open(source, true)?;
+fn validate_source(
+    source: Arc<dyn VideoSource>,
+    deadline: Option<Instant>,
+) -> Result<VideoMetadata, VideoError> {
+    let mut decoder = open_with_deadline(source, true, deadline)?;
     let mut metadata = VideoMetadata::from_decoder(&decoder);
     let mut frame_count = 0;
     while decoder.next_frame()?.is_some() {
@@ -115,6 +155,14 @@ fn poster_frame_from_source(source: Arc<dyn VideoSource>) -> Result<VideoFrame, 
 /// ask a different question about media that is not yet canonical, so they go
 /// straight to the decoder that opens almost everything.
 fn open(source: Arc<dyn VideoSource>, decode_audio: bool) -> Result<FfmpegDecoder, VideoError> {
+    open_with_deadline(source, decode_audio, None)
+}
+
+fn open_with_deadline(
+    source: Arc<dyn VideoSource>,
+    decode_audio: bool,
+    deadline: Option<Instant>,
+) -> Result<FfmpegDecoder, VideoError> {
     // A source with nothing in it reaches FFmpeg as a container it cannot
     // identify, and the error it returns for that names a probe score rather
     // than the file. `FileSource::open` already refuses a zero-byte file as
@@ -123,7 +171,8 @@ fn open(source: Arc<dyn VideoSource>, decode_audio: bool) -> Result<FfmpegDecode
     if source.size() == 0 {
         return Err(VideoError::Empty);
     }
-    FfmpegDecoder::from_source(FfmpegSource::new(source)?, decode_audio)
+    check_deadline(deadline)?;
+    FfmpegDecoder::from_source(FfmpegSource::new(source)?, decode_audio, deadline)
 }
 
 #[cfg(test)]

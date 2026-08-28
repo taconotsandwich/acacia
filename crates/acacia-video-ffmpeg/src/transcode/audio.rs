@@ -26,6 +26,18 @@ const MAX_CHANNELS: u16 = 2;
 /// accepts any size. 20 ms is Opus's own default frame duration.
 const FALLBACK_FRAME_SAMPLES: usize = 960;
 
+fn decode_error(input_index: usize, operation: &str, error: impl std::fmt::Display) -> VideoError {
+    VideoError::Decode(format!("audio stream {input_index}: {operation}: {error}"))
+}
+
+fn unsupported_error(
+    input_index: usize,
+    operation: &str,
+    error: impl std::fmt::Display,
+) -> VideoError {
+    VideoError::Unsupported(format!("audio stream {input_index}: {operation}: {error}"))
+}
+
 pub(super) struct AudioLeg {
     input_index: usize,
     output_index: usize,
@@ -61,16 +73,18 @@ impl AudioLeg {
         let input_index = stream.index();
         let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
             .and_then(|context| context.decoder().audio())
-            .map_err(|e| VideoError::Decode(format!("open audio decoder: {e}")))?;
+            .map_err(|e| decode_error(input_index, "open decoder", e))?;
         if decoder.rate() == 0 || decoder.channels() == 0 {
-            return Err(VideoError::Unsupported(
-                "the soundtrack states no rate or no channels".into(),
+            return Err(unsupported_error(
+                input_index,
+                "read format",
+                "source states no rate or channels",
             ));
         }
 
         let channels = decoder.channels().min(MAX_CHANNELS);
         let layout = ff::ChannelLayout::default(i32::from(channels));
-        let opened = open_encoder(layout, global_header)?;
+        let opened = open_encoder(layout, global_header, input_index)?;
         let format = opened.encoder.format();
         let frame_samples = match opened.encoder.frame_size() as usize {
             0 => FALLBACK_FRAME_SAMPLES,
@@ -90,12 +104,12 @@ impl AudioLeg {
             layout,
             SAMPLE_RATE,
         )
-        .map_err(|e| VideoError::Decode(format!("audio resampler: {e}")))?;
+        .map_err(|e| decode_error(input_index, "open resampler", e))?;
 
         let encoder_time_base = ff::Rational::new(1, SAMPLE_RATE as i32);
         let mut output = muxer
             .add_stream(opened.codec)
-            .map_err(|e| VideoError::Decode(format!("add audio stream: {e}")))?;
+            .map_err(|e| decode_error(input_index, "add output stream", e))?;
         output.set_time_base(encoder_time_base);
         output.set_parameters(&opened.encoder);
         let output_index = output.index();
@@ -135,7 +149,7 @@ impl AudioLeg {
     ) -> Result<(), VideoError> {
         self.decoder
             .send_packet(packet)
-            .map_err(|e| VideoError::Decode(format!("audio send_packet: {e}")))?;
+            .map_err(|e| decode_error(self.input_index, "send_packet", e))?;
         self.drain(muxer)
     }
 
@@ -145,7 +159,7 @@ impl AudioLeg {
     ) -> Result<AudioSummary, VideoError> {
         self.decoder
             .send_eof()
-            .map_err(|e| VideoError::Decode(format!("audio decoder eof: {e}")))?;
+            .map_err(|e| decode_error(self.input_index, "decoder eof", e))?;
         self.drain(muxer)?;
         self.flush_resampler()?;
         self.encode_whole_frames(muxer)?;
@@ -158,7 +172,7 @@ impl AudioLeg {
         }
         self.encoder
             .send_eof()
-            .map_err(|e| VideoError::Decode(format!("audio encoder eof: {e}")))?;
+            .map_err(|e| decode_error(self.input_index, "encoder eof", e))?;
         self.write_packets(muxer)?;
         Ok(AudioSummary {
             encoder: self.encoder_name,
@@ -174,14 +188,12 @@ impl AudioLeg {
                 Ok(()) => {}
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
-                Err(error) => {
-                    return Err(VideoError::Decode(format!("audio receive_frame: {error}")))
-                }
+                Err(error) => return Err(decode_error(self.input_index, "receive_frame", error)),
             }
             let mut resampled = ff::frame::Audio::empty();
             self.resampler
                 .run(&decoded, &mut resampled)
-                .map_err(|e| VideoError::Decode(format!("audio resample: {e}")))?;
+                .map_err(|e| decode_error(self.input_index, "resample", e))?;
             self.fifo.push(&resampled);
             self.encode_whole_frames(muxer)?;
         }
@@ -193,13 +205,14 @@ impl AudioLeg {
     fn flush_resampler(&mut self) -> Result<(), VideoError> {
         while let Some(delay) = self.resampler.delay() {
             let output = *self.resampler.output();
-            let samples = usize::try_from(delay.output.max(1))
-                .map_err(|_| VideoError::Decode("audio resampler delay is too large".into()))?;
+            let samples = usize::try_from(delay.output.max(1)).map_err(|_| {
+                decode_error(self.input_index, "resampler delay", "value is too large")
+            })?;
             let mut out = ff::frame::Audio::new(output.format, samples, output.channel_layout);
             let remaining = self
                 .resampler
                 .flush(&mut out)
-                .map_err(|e| VideoError::Decode(format!("audio resampler flush: {e}")))?;
+                .map_err(|e| decode_error(self.input_index, "resampler flush", e))?;
             self.fifo.push(&out);
             if remaining.is_none() {
                 break;
@@ -232,7 +245,7 @@ impl AudioLeg {
         self.samples += planes.samples as u64;
         self.encoder
             .send_frame(&frame)
-            .map_err(|e| VideoError::Decode(format!("audio send_frame: {e}")))?;
+            .map_err(|e| decode_error(self.input_index, "send_frame", e))?;
         self.write_packets(muxer)
     }
 
@@ -243,15 +256,13 @@ impl AudioLeg {
                 Ok(()) => {}
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
-                Err(error) => {
-                    return Err(VideoError::Decode(format!("audio receive_packet: {error}")))
-                }
+                Err(error) => return Err(decode_error(self.input_index, "receive_packet", error)),
             }
             encoded.set_stream(self.output_index);
             encoded.rescale_ts(self.encoder_time_base, self.output_time_base);
             encoded
                 .write_interleaved(muxer)
-                .map_err(|e| VideoError::Decode(format!("write audio packet: {e}")))?;
+                .map_err(|e| decode_error(self.input_index, "write packet", e))?;
         }
         Ok(())
     }
@@ -336,6 +347,7 @@ struct OpenedEncoder {
 fn open_encoder(
     layout: ff::ChannelLayout,
     global_header: bool,
+    input_index: usize,
 ) -> Result<OpenedEncoder, VideoError> {
     let mut refusal = None;
     for name in OPUS_ENCODERS {
@@ -361,10 +373,14 @@ fn open_encoder(
             Err(error) => refusal = Some(format!("{name}: {error}")),
         }
     }
-    Err(VideoError::Unsupported(format!(
-        "no Opus encoder in this FFmpeg build opened ({})",
-        refusal.unwrap_or_else(|| "none is compiled in".into())
-    )))
+    Err(unsupported_error(
+        input_index,
+        "open encoder",
+        format!(
+            "no Opus encoder in this FFmpeg build opened ({})",
+            refusal.unwrap_or_else(|| "none is compiled in".into())
+        ),
+    ))
 }
 
 fn build_encoder(
@@ -376,7 +392,7 @@ fn build_encoder(
     let mut encoder = ff::codec::context::Context::new_with_codec(codec)
         .encoder()
         .audio()
-        .map_err(|e| format!("audio encoder context: {e}"))?;
+        .map_err(|e| format!("encoder context: {e}"))?;
     encoder.set_rate(SAMPLE_RATE as i32);
     encoder.set_format(format);
     encoder.set_channel_layout(layout);

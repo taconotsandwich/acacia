@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use ffmpeg_next as ff;
 
 use acacia_video::{VideoAudioCodec, VideoAudioMetadata, VideoAudioTrack, VideoError};
@@ -25,34 +27,53 @@ pub(super) fn decode_all_audio(
     mut ictx: ff::format::context::Input,
     video_start_seconds: f64,
     video_duration: f64,
+    deadline: Option<Instant>,
 ) -> Result<Option<VideoAudioTrack>, VideoError> {
     let Some(mut audio) = build_audio_state(&ictx, video_start_seconds)? else {
         return Ok(None);
     };
-    validate_audio_duration_limit(video_duration, audio.sample_rate, audio.channels)?;
+    let input_index = audio.index;
+    validate_audio_duration_limit(video_duration, audio.sample_rate, audio.channels)
+        .map_err(|error| crate::stream_error("audio", input_index, error))?;
 
     loop {
+        crate::check_deadline(deadline)?;
         let mut packet = ff::Packet::empty();
         match packet.read(&mut ictx) {
             Ok(()) if packet.stream() == audio.index => {
-                audio
-                    .decoder
-                    .send_packet(&packet)
-                    .map_err(|e| VideoError::Decode(format!("audio send_packet: {e}")))?;
-                drain_audio(&mut audio)?;
+                audio.decoder.send_packet(&packet).map_err(|e| {
+                    crate::stream_error(
+                        "audio",
+                        input_index,
+                        VideoError::Decode(format!("send_packet: {e}")),
+                    )
+                })?;
+                drain_audio(&mut audio)
+                    .map_err(|error| crate::stream_error("audio", input_index, error))?;
             }
             Ok(()) => {}
             Err(ff::Error::Eof) => break,
-            Err(error) => return Err(VideoError::Decode(format!("audio demux read: {error}"))),
+            Err(error) => {
+                return Err(crate::stream_error(
+                    "audio",
+                    input_index,
+                    VideoError::Decode(format!("demux read: {error}")),
+                ))
+            }
         }
     }
+    crate::check_deadline(deadline)?;
 
-    audio
-        .decoder
-        .send_eof()
-        .map_err(|e| VideoError::Decode(format!("audio send_eof: {e}")))?;
-    drain_audio(&mut audio)?;
-    flush_audio_resampler(&mut audio)?;
+    audio.decoder.send_eof().map_err(|e| {
+        crate::stream_error(
+            "audio",
+            input_index,
+            VideoError::Decode(format!("send_eof: {e}")),
+        )
+    })?;
+    drain_audio(&mut audio).map_err(|error| crate::stream_error("audio", input_index, error))?;
+    flush_audio_resampler(&mut audio)
+        .map_err(|error| crate::stream_error("audio", input_index, error))?;
 
     if audio.samples.is_empty() {
         Ok(None)
@@ -62,7 +83,8 @@ pub(super) fn decode_all_audio(
             audio.sample_rate,
             audio.channels,
             video_duration,
-        )?;
+        )
+        .map_err(|error| crate::stream_error("audio", input_index, error))?;
         Ok(Some(VideoAudioTrack {
             samples: audio.samples.into(),
             sample_rate: audio.sample_rate,
@@ -90,16 +112,30 @@ fn build_audio_state(
     };
     let params = stream.parameters();
     let decoder = ff::codec::context::Context::from_parameters(params)
-        .map_err(|e| VideoError::Decode(format!("audio codec context: {e}")))?
+        .map_err(|e| {
+            crate::stream_error(
+                "audio",
+                index,
+                VideoError::Decode(format!("codec context: {e}")),
+            )
+        })?
         .decoder()
         .audio()
-        .map_err(|e| VideoError::Decode(format!("audio decoder: {e}")))?;
+        .map_err(|e| {
+            crate::stream_error(
+                "audio",
+                index,
+                VideoError::Decode(format!("open decoder: {e}")),
+            )
+        })?;
 
     let sample_rate = decoder.rate();
     let channels = decoder.channels();
     if sample_rate == 0 || channels == 0 {
-        return Err(VideoError::Unsupported(
-            "audio stream has invalid sample rate or channel count".into(),
+        return Err(crate::stream_error(
+            "audio",
+            index,
+            VideoError::Unsupported("invalid sample rate or channel count".into()),
         ));
     }
     let decoded_layout = decoder.channel_layout();
@@ -118,7 +154,13 @@ fn build_audio_state(
         layout,
         sample_rate,
     )
-    .map_err(|e| VideoError::Decode(format!("audio resampler: {e}")))?;
+    .map_err(|e| {
+        crate::stream_error(
+            "audio",
+            index,
+            VideoError::Decode(format!("resampler: {e}")),
+        )
+    })?;
 
     Ok(Some(AudioState {
         index,
@@ -143,14 +185,14 @@ fn drain_audio(audio: &mut AudioState) -> Result<(), VideoError> {
             Ok(()) => {}
             Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
             Err(ff::Error::Eof) => break,
-            Err(error) => return Err(VideoError::Decode(format!("audio receive_frame: {error}"))),
+            Err(error) => return Err(VideoError::Decode(format!("receive_frame: {error}"))),
         }
         let pts = decoded.pts();
         let mut out = ff::frame::Audio::empty();
         audio
             .resampler
             .run(&decoded, &mut out)
-            .map_err(|e| VideoError::Decode(format!("audio resample: {e}")))?;
+            .map_err(|e| VideoError::Decode(format!("resample: {e}")))?;
         append_audio_output(audio, &out, pts)?;
     }
     Ok(())
@@ -160,12 +202,12 @@ fn flush_audio_resampler(audio: &mut AudioState) -> Result<(), VideoError> {
     while let Some(delay) = audio.resampler.delay() {
         let output = *audio.resampler.output();
         let output_samples = usize::try_from(delay.output.max(1))
-            .map_err(|_| VideoError::Decode("audio resampler delay is too large".into()))?;
+            .map_err(|_| VideoError::Decode("resampler delay is too large".into()))?;
         let mut out = ff::frame::Audio::new(output.format, output_samples, output.channel_layout);
         let delay = audio
             .resampler
             .flush(&mut out)
-            .map_err(|e| VideoError::Decode(format!("audio resampler flush: {e}")))?;
+            .map_err(|e| VideoError::Decode(format!("resampler flush: {e}")))?;
         append_audio_output(audio, &out, None)?;
         if delay.is_none() {
             break;
@@ -328,15 +370,29 @@ pub(super) fn probe_audio_metadata(
     let parameters = stream.parameters();
     let codec = VideoAudioCodec::from_backend_name(parameters.id().name());
     let decoder = ff::codec::context::Context::from_parameters(parameters)
-        .map_err(|e| VideoError::Decode(format!("audio metadata codec context: {e}")))?
+        .map_err(|e| {
+            crate::stream_error(
+                "audio",
+                stream.index(),
+                VideoError::Decode(format!("metadata codec context: {e}")),
+            )
+        })?
         .decoder()
         .audio()
-        .map_err(|e| VideoError::Decode(format!("audio metadata decoder: {e}")))?;
+        .map_err(|e| {
+            crate::stream_error(
+                "audio",
+                stream.index(),
+                VideoError::Decode(format!("open metadata decoder: {e}")),
+            )
+        })?;
     let sample_rate = decoder.rate();
     let channels = decoder.channels();
     if sample_rate == 0 || channels == 0 {
-        return Err(VideoError::Unsupported(
-            "audio stream has invalid sample rate or channel count".into(),
+        return Err(crate::stream_error(
+            "audio",
+            stream.index(),
+            VideoError::Unsupported("invalid sample rate or channel count".into()),
         ));
     }
     Ok(Some(VideoAudioMetadata {

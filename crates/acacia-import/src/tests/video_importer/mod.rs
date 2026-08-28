@@ -7,6 +7,20 @@ use crate::video_import_settings::{VideoImportMode, VideoImportSettings};
 const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
+fn damaged_mp4_payload() -> Vec<u8> {
+    let mut damaged = MP4_AAC.to_vec();
+    let mdat = damaged
+        .windows(4)
+        .position(|window| window == b"mdat")
+        .expect("fixture has a media-data atom");
+    let moov = damaged
+        .windows(4)
+        .position(|window| window == b"moov")
+        .expect("fixture has a movie atom");
+    damaged[mdat + 4..moov - 4].fill(0);
+    damaged
+}
+
 /// What a project that has authored nothing gets. The importer validates its
 /// settings, so an empty set is not the same thing as an unauthored one --
 /// every field has to be present for the schema to accept it, which is the
@@ -40,6 +54,10 @@ fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
                 }
                 .to_string(),
             ),
+        ),
+        (
+            "max_import_seconds",
+            acacia_asset::ImporterSettingValue::Float(settings.max_import_seconds),
         ),
         (
             "reject_unsupported_profile",
@@ -79,6 +97,14 @@ fn make_temp_dir(tag: &str) -> std::path::PathBuf {
     dir
 }
 
+fn artifact_paths(
+    ctx: &acacia_asset::ImportExecuteRequest,
+) -> (std::path::PathBuf, std::path::PathBuf) {
+    let output = std::path::PathBuf::from(ctx.output_path(ctx.asset_id()));
+    let temporary = temporary_output_path(&output, ctx.asset_id());
+    (output, temporary)
+}
+
 fn inspect_output(result: &ImportResult) -> SourceInspection {
     acacia_video_ffmpeg::inspect_path(Path::new(&result.outputs[0].output_path))
         .expect("published video reads")
@@ -106,8 +132,13 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
         cache_dir.to_string_lossy().to_string(),
         unauthored(),
     );
+    let (output, temporary) = artifact_paths(&ctx);
+    fs::write(&temporary, b"left by a killed worker").expect("seed stale temporary output");
     let result = VideoImporter.execute(&ctx).expect("import succeeds");
     assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
+    assert_eq!(Path::new(&result.outputs[0].output_path), output.as_path());
+    assert!(output.exists(), "the finished artifact was published");
+    assert!(!temporary.exists(), "the temporary sibling was removed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_eq!(cached, WEBM);
@@ -120,7 +151,7 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
 }
 
 #[test]
-fn transcode_mode_reencodes_a_canonical_source_anyway() {
+fn a_zero_import_budget_allows_a_forced_transcode() {
     let source_dir = make_temp_dir("forced-transcode-source");
     let cache_dir = make_temp_dir("forced-transcode-cache");
     let source_file = source_dir.join("clip.webm");
@@ -128,6 +159,7 @@ fn transcode_mode_reencodes_a_canonical_source_anyway() {
 
     let settings = authored(&VideoImportSettings {
         mode: VideoImportMode::Transcode,
+        max_import_seconds: 0.0,
         ..VideoImportSettings::default()
     });
     let ctx = crate::test_support::execute_request(
@@ -136,6 +168,7 @@ fn transcode_mode_reencodes_a_canonical_source_anyway() {
         cache_dir.to_string_lossy().to_string(),
         settings,
     );
+    let (_, temporary) = artifact_paths(&ctx);
     let result = VideoImporter
         .execute(&ctx)
         .expect("forced transcode succeeds");
@@ -149,6 +182,85 @@ fn transcode_mode_reencodes_a_canonical_source_anyway() {
         inspection.audio.expect("the soundtrack remains").codec,
         VideoAudioCodec::Opus
     );
+    assert!(!temporary.exists(), "the temporary sibling was removed");
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn an_expired_import_budget_names_its_value_source_and_stage() {
+    let source_dir = make_temp_dir("budget-source");
+    let source_file = source_dir.join("clip.webm");
+    fs::write(&source_file, WEBM).expect("write source");
+    let budget_seconds = 0.000_000_001;
+
+    for (tag, mode, stage) in [
+        ("validation", VideoImportMode::Preserve, "validation"),
+        ("transcode", VideoImportMode::Transcode, "transcode"),
+    ] {
+        let cache_dir = make_temp_dir(tag);
+        let settings = authored(&VideoImportSettings {
+            mode,
+            max_import_seconds: budget_seconds,
+            ..VideoImportSettings::default()
+        });
+        let ctx = crate::test_support::execute_request(
+            AssetId::new(),
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+            settings,
+        );
+        let (output, temporary) = artifact_paths(&ctx);
+        let error = VideoImporter
+            .execute(&ctx)
+            .expect_err("the import budget already expired")
+            .to_string();
+
+        assert!(
+            error.contains(&format!("{budget_seconds} second budget"))
+                && error.contains(stage)
+                && error.contains(source_file.to_string_lossy().as_ref()),
+            "the budget failure names what expired: {error}"
+        );
+        assert!(!output.exists(), "no finished artifact was published");
+        assert!(!temporary.exists(), "the partial artifact was removed");
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    fs::remove_dir_all(&source_dir).ok();
+}
+
+#[test]
+fn a_transcode_failure_after_opening_output_publishes_nothing() {
+    let source_dir = make_temp_dir("damaged-source");
+    let cache_dir = make_temp_dir("damaged-cache");
+    let source_file = source_dir.join("clip.mp4");
+    fs::write(&source_file, damaged_mp4_payload()).expect("write damaged source");
+
+    let settings = authored(&VideoImportSettings {
+        mode: VideoImportMode::Transcode,
+        max_import_seconds: 0.0,
+        ..VideoImportSettings::default()
+    });
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        settings,
+    );
+    let (output, temporary) = artifact_paths(&ctx);
+    let error = VideoImporter
+        .execute(&ctx)
+        .expect_err("damaged packets cannot transcode")
+        .to_string();
+
+    assert!(
+        error.contains("stream") && (error.contains("audio") || error.contains("video")),
+        "the failure names the damaged track: {error}"
+    );
+    assert!(!output.exists(), "no finished artifact was published");
+    assert!(!temporary.exists(), "the partial artifact was removed");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -232,7 +344,14 @@ fn import_rejects_empty_file() {
         cache_dir.to_string_lossy().to_string(),
         unauthored(),
     );
+    let (output, temporary) = artifact_paths(&ctx);
+    fs::write(&temporary, b"left by a killed worker").expect("seed stale temporary output");
     assert!(VideoImporter.execute(&ctx).is_err());
+    assert!(!output.exists(), "a refusal publishes nothing");
+    assert!(
+        !temporary.exists(),
+        "a refusal removes stale temporary output"
+    );
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
