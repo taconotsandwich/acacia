@@ -108,6 +108,21 @@ fn generated_context_features_cover_catalog_package_surface() {
 }
 
 #[test]
+fn editor_runtime_world_hydration_tracks_rendering_and_animation_packages() {
+    let rendering_entries = generated_cargo_feature_entries_for_package(
+        CargoFeatureContext::EditorRuntime,
+        "acacia-rendering3d",
+    );
+    assert!(rendering_entries.contains(&"dep:acacia-world-hydrate".to_string()));
+
+    let animation_entries = generated_cargo_feature_entries_for_package(
+        CargoFeatureContext::EditorRuntime,
+        "acacia-animation3d",
+    );
+    assert!(animation_entries.contains(&"acacia-world-hydrate?/animation3d".to_string()));
+}
+
+#[test]
 fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
     let package_ids = catalog()
         .iter()
