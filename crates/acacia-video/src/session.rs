@@ -10,6 +10,40 @@
 //! would do something else with the same borrow. `presented` takes `&self`, so
 //! several presenters can read one session in a tick; nothing here has to
 //! change for one decoded stream to feed more than one of them later.
+//!
+//! # Hot reload
+//!
+//! An asset reload swaps the clip behind a handle a session is already
+//! holding. The session did not ask for it, the surface's `src` has not
+//! changed, and there is no new session to install -- so the policy is about
+//! what survives the swap rather than about what replaces it.
+//!
+//! - **The transport survives.** A clip that was playing goes on playing and a
+//!   paused one stays paused. Reloading is the author changing the media, not
+//!   a viewer touching the controls, and pausing a running clip because a file
+//!   was written is a command nobody gave.
+//! - **The position survives in absolute time**, clamped into the replacement.
+//!   Normalized progress was the alternative and it is wrong for the case that
+//!   actually happens: an author trims a clip's head and wants to keep looking
+//!   at the shot they were looking at, which is a time rather than a fraction.
+//!   A reload that trims past where the surface was sitting leaves a paused
+//!   surface on the new last frame and restarts a playing one, which is the
+//!   play-from-ended rule in [`crate::control`] rather than a new one.
+//! - **The decoder and the voice do not survive, and they go together.** The
+//!   worker decodes the clip it was opened on and the voice is playing the old
+//!   soundtrack, so both are torn down in the tick that notices and both are
+//!   rebuilt by the end of it. Doing one without the other is how a picture
+//!   comes to run against the wrong sound.
+//! - **The surface's source generation moves.** It is the only thing that tells
+//!   a game its last reading was of a different clip, and after a reload every
+//!   earlier reading is. Only the presenter can move it, because the session
+//!   does not know which surface it belongs to -- hence
+//!   [`SessionUpdate::reloaded`], which is what the presenter acts on.
+//! - **It is reported as a source change**, because that is what it is:
+//!   `SourceReplaced` for the generation that ended, then `SourceLoading` for
+//!   the one that arrived, then `Ready` when the replacement's first frame
+//!   lands. A game that reacts to a source change needs no second code path
+//!   for the reloading case.
 
 use acacia_loader::{Handle, HandleState};
 
@@ -94,14 +128,28 @@ pub struct PresentedFrame<'a> {
 pub struct SessionUpdate {
     pub events: Vec<VideoEventKind>,
     pub readiness: Readiness,
+    /// The clip behind this session's handle was replaced under it: a hot
+    /// reload, rather than a caller naming a different source.
+    ///
+    /// Set at the tick boundary and nowhere else, so the steps inside a tick
+    /// leave it false. The presenter is what acts on it -- see the hot-reload
+    /// policy on this module.
+    pub reloaded: bool,
 }
 
 impl SessionUpdate {
-    fn quiet(readiness: Readiness) -> Self {
+    /// The shape every step inside a tick returns. `reloaded` is written once,
+    /// by [`PlaybackSession::tick`], out of what the whole tick noticed.
+    fn of(events: Vec<VideoEventKind>, readiness: Readiness) -> Self {
         Self {
-            events: Vec::new(),
+            events,
             readiness,
+            reloaded: false,
         }
+    }
+
+    fn quiet(readiness: Readiness) -> Self {
+        Self::of(Vec::new(), readiness)
     }
 }
 
@@ -211,6 +259,10 @@ pub struct PlaybackSession {
     /// has been drained. A game that polls rather than listens has no other way
     /// to ask why a surface went quiet.
     last_error: Option<PlaybackError>,
+    /// A hot reload was noticed and has not been reported yet. Taken by the
+    /// tick that reports it, so a presenter that ticks a session and reads the
+    /// update sees each reload exactly once.
+    reloaded: bool,
     #[cfg(feature = "audio")]
     pub(crate) audio: AudioRouting,
 }
@@ -234,6 +286,7 @@ impl PlaybackSession {
             ever_presented: false,
             announce_seek: false,
             last_error: None,
+            reloaded: false,
             #[cfg(feature = "audio")]
             audio: AudioRouting::new(),
         }

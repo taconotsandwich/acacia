@@ -449,6 +449,22 @@ pub fn ui_video_system(world: &mut World) {
             let state_name = state_str(transport);
             let has_picture = session.presented().is_some();
 
+            // A hot reload replaced the clip under this surface. The session
+            // has already torn its decoder and its voice down; moving the
+            // surface's source generation is the half only the presenter can
+            // do, and it is reported exactly the way a `src` change is -- the
+            // generation that ended, then the one that arrived, each carrying
+            // the number that belongs to it.
+            if update.reloaded {
+                // The replacement's revisions count from one again, so a
+                // surface that had uploaded revision one would take the new
+                // frame for the frame it is already showing.
+                scratch.uploaded_revisions.remove(&surface_key);
+                state.raise(&id, VideoEventKind::SourceReplaced);
+                state.reload(&id);
+                state.raise(&id, VideoEventKind::SourceLoading);
+            }
+
             let ended = update.events.contains(&VideoEventKind::Ended);
             for kind in update.events {
                 state.raise(&id, kind);

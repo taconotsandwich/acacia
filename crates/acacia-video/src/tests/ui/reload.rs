@@ -1,0 +1,215 @@
+// Hot reload: the clip behind a surface's handle is replaced under it. The
+// policy these hold to is stated on `crate::session`.
+
+/// One surface playing the fixture out of the catalog, plus the handle its
+/// clip sits behind -- reloading that handle is what a hot reload does.
+fn playing_surface(tag: &str) -> (World, VideoSurfaceId, acacia_loader::Handle<VideoClip>) {
+    let key = format!("project://assets/videos/{tag}.webm");
+    let asset_id = acacia_core::AssetId::new();
+    let markup =
+        format!("<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>");
+    let (mut world, _entity) = world_with_video(&markup);
+    install_catalog_video(&mut world, &key, asset_id, WEBM);
+
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.presented().is_some())
+    });
+
+    let (id, handle) = {
+        let state = world.resource::<VideoState>();
+        let (id, session) = state.sessions.iter().next().expect("session");
+        (id.clone(), session.clip().clone())
+    };
+    (world, id, handle)
+}
+
+/// Swap the media behind the handle and run until the session is decoding it.
+fn reload_clip(world: &mut World, id: &VideoSurfaceId, handle: &acacia_loader::Handle<VideoClip>) {
+    assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
+    let replacement = handle.get().expect("replacement loaded");
+    update_until(world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .get(id)
+            .and_then(|session| session.stream())
+            .is_some_and(|stream| stream.matches_clip(&replacement))
+    });
+}
+
+/// Forget what has been reported so far, so a test reads only the events its
+/// reload produced.
+fn clear_events(world: &mut World) {
+    let state = world.resource_mut::<VideoState>();
+    let count = state.events.len();
+    state.events.drain_front(count);
+}
+
+fn park(world: &mut World, id: &VideoSurfaceId, seconds: f64) {
+    world
+        .resource_mut::<VideoState>()
+        .sessions
+        .get_mut(id)
+        .expect("session")
+        .park_at(seconds);
+}
+
+fn surface_position(world: &World, id: &VideoSurfaceId) -> f64 {
+    world
+        .resource::<VideoState>()
+        .sessions
+        .get(id)
+        .expect("session")
+        .position()
+}
+
+/// The reload is the author changing the media, not a viewer touching the
+/// controls: a clip that was playing goes on playing from where it was.
+///
+/// The mark is written straight onto the clock because these tests carry no
+/// `Time` resource, so `dt` is zero and nothing advances on its own -- which
+/// is what lets the position be compared exactly rather than within a frame.
+#[test]
+fn a_hot_reload_keeps_the_transport_and_the_position() {
+    const MARK: f64 = 0.037;
+    let (mut world, id, handle) = playing_surface("reload-transport");
+    park(&mut world, &id, MARK);
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .get(&id)
+            .expect("session")
+            .state(),
+        PlaybackState::Playing
+    );
+
+    reload_clip(&mut world, &id, &handle);
+
+    let state = world.resource::<VideoState>();
+    let session = state.sessions.get(&id).expect("session");
+    assert_eq!(
+        session.state(),
+        PlaybackState::Playing,
+        "a reload must not pause a clip nobody paused"
+    );
+    assert_eq!(
+        session.position(),
+        MARK,
+        "the position survives in absolute time"
+    );
+}
+
+/// A reload that trims the clip past where the surface was sitting leaves it
+/// on the new last frame rather than beyond the end of the media.
+///
+/// The replacement here is the same length as the original, so the clock is
+/// parked past it first: what is under test is the clamp, and a shorter
+/// fixture would only be a second way of arranging the same arithmetic.
+#[test]
+fn a_reload_that_trims_past_the_position_clamps_it() {
+    let (mut world, id, handle) = playing_surface("reload-clamp");
+    let duration = world
+        .resource::<VideoState>()
+        .sessions
+        .get(&id)
+        .expect("session")
+        .duration();
+    assert!(duration > 0.0, "the fixture has a length");
+    world
+        .resource_mut::<VideoState>()
+        .sessions
+        .get_mut(&id)
+        .expect("session")
+        .pause();
+    park(&mut world, &id, duration * 4.0);
+
+    reload_clip(&mut world, &id, &handle);
+
+    assert_eq!(
+        surface_position(&world, &id),
+        duration,
+        "a paused surface holds the replacement's last frame"
+    );
+}
+
+/// The surface's source generation moves, and the reload is reported as what
+/// it is: the generation that ended, then the one that arrived.
+#[test]
+fn a_hot_reload_is_reported_as_a_source_change() {
+    let (mut world, id, handle) = playing_surface("reload-events");
+    let before = world
+        .resource::<VideoState>()
+        .snapshot(id.token())
+        .expect("snapshot")
+        .generation;
+    clear_events(&mut world);
+
+    reload_clip(&mut world, &id, &handle);
+
+    let state = world.resource::<VideoState>();
+    let after = state.snapshot(id.token()).expect("snapshot").generation;
+    assert_eq!(after, before + 1, "a reload is a source the surface had");
+
+    let reported: Vec<(VideoEventKind, u32)> = state
+        .events
+        .iter()
+        .filter(|event| {
+            matches!(
+                event.kind,
+                VideoEventKind::SourceReplaced | VideoEventKind::SourceLoading
+            )
+        })
+        .map(|event| (event.kind.clone(), event.generation))
+        .collect();
+    assert_eq!(
+        reported,
+        vec![
+            (VideoEventKind::SourceReplaced, before),
+            (VideoEventKind::SourceLoading, after),
+        ],
+        "each event carries the generation it is about"
+    );
+}
+
+/// The replacement's first frame is a first frame: the surface reports itself
+/// ready for the clip it is now showing, and the wait for that frame is
+/// loading rather than a decoder falling behind.
+#[test]
+fn a_hot_reload_reports_the_replacement_as_ready() {
+    let (mut world, id, handle) = playing_surface("reload-ready");
+    clear_events(&mut world);
+
+    reload_clip(&mut world, &id, &handle);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .events
+            .iter()
+            .any(|event| matches!(event.kind, VideoEventKind::Ready))
+    });
+
+    let state = world.resource::<VideoState>();
+    let ready = state
+        .events
+        .iter()
+        .find(|event| matches!(event.kind, VideoEventKind::Ready))
+        .expect("the replacement reports itself ready");
+    assert_eq!(
+        ready.generation,
+        state.snapshot(id.token()).expect("snapshot").generation,
+        "the readiness is about the clip that arrived"
+    );
+    assert!(
+        !state
+            .events
+            .iter()
+            .any(|event| matches!(event.kind, VideoEventKind::Stalled)),
+        "the wait for a replacement's first frame is loading, not a stall"
+    );
+}

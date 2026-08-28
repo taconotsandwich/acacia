@@ -90,6 +90,7 @@ impl PlaybackSession {
         SessionUpdate {
             events,
             readiness: update.readiness,
+            reloaded: std::mem::take(&mut self.reloaded),
         }
     }
 
@@ -141,16 +142,37 @@ impl PlaybackSession {
         clip: &Arc<VideoClip>,
         audio: AudioTick<'_>,
     ) -> SessionUpdate {
+        let duration = clip.duration;
+
         // A hot reload can swap the asset behind the handle. The running worker
-        // decodes the clip it was opened on, so it has to go.
+        // decodes the clip it was opened on and the voice is playing the clip
+        // it was started on, so both have to go, together and in this tick.
+        // The full policy is on [`crate::session`].
         if self.stream.as_ref().is_some_and(|s| !s.matches_clip(clip)) {
+            self.reloaded = true;
             self.stream = None;
+            // Clamped before the voice is stopped, because stopping it records
+            // where a restarted one begins: a position the replacement does not
+            // have would be handed straight back to the mixer.
+            if duration.is_finite() && duration > 0.0 && self.clock.position() > duration {
+                self.clock.set_position(duration);
+            }
             self.stop_audio(audio);
+            // The replacement has shown nothing yet, so its first frame is a
+            // first frame. `ever_presented` is the half that is observable:
+            // without it the wait for that frame is reported as a decoder
+            // falling behind, when what the surface is doing is loading.
+            // `frame_presented` reaches false on its own on any tick the
+            // picture is wanted -- a stream opened this tick cannot already
+            // cover the clock -- and is written here anyway rather than left
+            // to that: it is the flag `Ready` turns on, and one tick where the
+            // order came out otherwise would lose the event for good.
+            self.frame_presented = false;
+            self.ever_presented = false;
         }
 
         // Playing after a completed non-looping run starts from the beginning
         // rather than immediately ending again.
-        let duration = clip.duration;
         if self.state == PlaybackState::Playing
             && duration.is_finite()
             && duration > 0.0
@@ -176,25 +198,16 @@ impl PlaybackSession {
                 let backend = self.selection().map(|selection| selection.chosen);
                 let mut update = self.fail(PlaybackError::decode(&error, backend), audio);
                 events.append(&mut update.events);
-                SessionUpdate {
-                    events,
-                    readiness: update.readiness,
-                }
+                SessionUpdate::of(events, update.readiness)
             }
             // Nothing was asked for, so there is nothing to report and nothing
             // to remember: `frame_presented` is left where it was, which is
             // what keeps a surface coming back from hidden out of raising a
             // second `Ready` for a picture it never stopped holding.
-            Ok(None) => SessionUpdate {
-                events,
-                readiness: Readiness::Ready,
-            },
+            Ok(None) => SessionUpdate::of(events, Readiness::Ready),
             Ok(Some(picture)) => {
                 self.note_picture(picture, &mut events);
-                SessionUpdate {
-                    events,
-                    readiness: Readiness::Ready,
-                }
+                SessionUpdate::of(events, Readiness::Ready)
             }
         }
     }
@@ -284,10 +297,7 @@ impl PlaybackSession {
         self.stop_audio(audio);
         self.frame_presented = false;
         self.last_error = Some(error.clone());
-        SessionUpdate {
-            events: vec![VideoEventKind::Error(error)],
-            readiness: Readiness::Failed,
-        }
+        SessionUpdate::of(vec![VideoEventKind::Error(error)], Readiness::Failed)
     }
 
     /// Move the clock and tell the decoder to fetch that position's frame.

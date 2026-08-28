@@ -226,10 +226,28 @@ impl VideoState {
     /// tells a game its last reading was of a different clip. The previous
     /// source's failure is cleared with it: a new source has not failed.
     pub fn open(&mut self, id: VideoSurfaceId, session: PlaybackSession) {
+        self.begin_source(&id);
+        self.sessions.insert(id, session);
+    }
+
+    /// Count a source this surface never asked for.
+    ///
+    /// A hot reload replaces the media behind a handle the surface is already
+    /// holding, so there is no session to install: the transport, the position,
+    /// and the settings all survive it, and only the generation must not. It is
+    /// the one thing that tells a game its last reading was of a different
+    /// clip, and after a reload every earlier reading is. The full policy is on
+    /// [`crate::session`].
+    pub fn reload(&mut self, id: &VideoSurfaceId) {
+        self.begin_source(id);
+    }
+
+    /// What both ways of starting a source share. Kept in one place because a
+    /// generation counted in two is a generation the two come to disagree on.
+    fn begin_source(&mut self, id: &VideoSurfaceId) {
         let record = self.surfaces.entry(id.clone()).or_default();
         record.generation = record.generation.saturating_add(1);
         record.last_error = None;
-        self.sessions.insert(id, session);
     }
 
     /// Note that the document holds this surface.

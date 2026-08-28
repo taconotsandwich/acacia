@@ -433,6 +433,8 @@ include!("presentation.rs");
 
 include!("visibility.rs");
 
+include!("reload.rs");
+
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
 
