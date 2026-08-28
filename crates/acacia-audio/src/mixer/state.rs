@@ -13,6 +13,7 @@ use crate::spatial::panning::{compute_pan_angle, constant_power_pan};
 use crate::spatial::ListenerState;
 use crate::voice::fade::FadeState;
 use crate::voice::source::VoiceState;
+use crate::voice::stream::{StreamingReadStatus, StreamingVoiceSource};
 use crate::{BusId, VoiceId};
 
 /// A voice that is waiting for a specific DSP clock sample before starting playback.
@@ -24,10 +25,10 @@ pub struct ScheduledVoice {
 
 /// Per-voice render state held by the mixer on the audio thread.
 /// Contains everything needed to decode and spatialize a single voice.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ActiveVoice {
     pub id: VoiceId,
-    pub clip_data: Arc<[f32]>,
+    pub sample_source: VoiceSampleSource,
     pub clip_sample_rate: u32,
     pub clip_channels: u16,
     pub playback_position: usize,
@@ -39,6 +40,12 @@ pub struct ActiveVoice {
     pub state: VoiceState,
     pub fade: FadeState,
     pub spatial: Option<SpatialParams>,
+}
+
+#[derive(Debug)]
+pub enum VoiceSampleSource {
+    Buffer(Arc<[f32]>),
+    Stream(StreamingVoiceSource),
 }
 
 #[derive(Debug)]
@@ -63,7 +70,6 @@ struct RenderScratch {
     voice_ids: Vec<VoiceId>,
     finished_voices: Vec<VoiceId>,
     decoded: Vec<f32>,
-    resampled: Vec<f32>,
     channel_matched: Vec<f32>,
     processed: Vec<f32>,
 }
@@ -82,7 +88,6 @@ impl RenderScratch {
 
     fn reserve_for_voice_samples(&mut self, requirements: VoiceBufferRequirements) {
         reserve_vec_capacity(&mut self.decoded, requirements.decoded_samples);
-        reserve_vec_capacity(&mut self.resampled, requirements.resampled_samples);
         reserve_vec_capacity(
             &mut self.channel_matched,
             requirements.channel_matched_samples,
@@ -92,10 +97,15 @@ impl RenderScratch {
 
     fn prepare_for_voice_samples(&mut self, requirements: VoiceBufferRequirements) {
         self.decoded.clear();
-        self.resampled.clear();
         self.channel_matched.clear();
         self.processed.clear();
         self.reserve_for_voice_samples(requirements);
+    }
+
+    fn prepare_for_stream_samples(&mut self) {
+        self.decoded.clear();
+        self.channel_matched.clear();
+        self.processed.clear();
     }
 }
 
@@ -169,6 +179,7 @@ impl AudioMixerState {
         self.render_scratch.reserve_for_voice_count(voice_capacity);
 
         let mut requirements = VoiceBufferRequirements {
+            channel_matched_samples: sample_count,
             processed_samples: sample_count,
             ..VoiceBufferRequirements::default()
         };
@@ -219,7 +230,7 @@ impl AudioMixerState {
                 let voice = new_active_voice(ActiveVoiceParams {
                     id: voice_id,
                     bus,
-                    clip_data,
+                    sample_source: VoiceSampleSource::Buffer(clip_data),
                     clip_sample_rate,
                     clip_channels,
                     start_frame,
@@ -228,6 +239,38 @@ impl AudioMixerState {
                     pitch,
                     pan,
                     looping,
+                    spatial,
+                });
+                self.active_voices.insert(voice_id, voice);
+            }
+            AudioCommand::PlayStream {
+                voice_id,
+                stream,
+                bus,
+                fade_in_samples,
+                volume,
+                pitch,
+                pan,
+                spatial,
+                ..
+            } => {
+                let Some(stream) = stream.claim() else {
+                    return;
+                };
+                let clip_sample_rate = stream.sample_rate();
+                let clip_channels = stream.channels();
+                let voice = new_active_voice(ActiveVoiceParams {
+                    id: voice_id,
+                    bus,
+                    sample_source: VoiceSampleSource::Stream(stream),
+                    clip_sample_rate,
+                    clip_channels,
+                    start_frame: 0,
+                    fade_in_samples,
+                    volume,
+                    pitch,
+                    pan,
+                    looping: false,
                     spatial,
                 });
                 self.active_voices.insert(voice_id, voice);

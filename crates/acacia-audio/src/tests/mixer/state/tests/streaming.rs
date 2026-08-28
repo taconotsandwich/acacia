@@ -1,0 +1,191 @@
+use crate::{streaming_voice, StreamingVoiceProducer};
+
+fn apply_streaming_test_voice(
+    mixer: &mut AudioMixerState,
+    voice_id: VoiceId,
+    sample_rate: u32,
+    channels: u16,
+) -> StreamingVoiceProducer {
+    let (producer, stream) =
+        streaming_voice(sample_rate, channels).expect("valid streaming voice format");
+    mixer.apply_command(AudioCommand::PlayStream {
+        voice_id,
+        stream,
+        bus: BusId(0),
+        priority: 128,
+        fade_in_samples: 0,
+        volume: 1.0,
+        pitch: 1.0,
+        pan: 0.0,
+        spatial: None,
+    });
+    producer
+}
+
+#[test]
+fn a_streaming_voice_plays_the_samples_the_producer_wrote_in_order_and_finishes_when_the_stream_ends(
+) {
+    const SAMPLE_RATE: u32 = 48_000;
+    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let voice_id = VoiceId(50);
+    let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SAMPLE_RATE, 1);
+
+    assert_eq!(producer.capacity_frames(), 5_760);
+    assert_eq!(producer.write_interleaved(&[0.25, -0.5, 0.75]), 3);
+    producer.finish();
+
+    let mut output = [1.0; 5];
+    mixer.render(&mut output, 5, 1, SAMPLE_RATE);
+
+    assert_eq!(output, [0.25, -0.5, 0.75, 0.0, 0.0]);
+    assert_eq!(producer.underrun_frames(), 0);
+    assert!(!mixer.active_voices.contains_key(&voice_id));
+}
+
+#[test]
+fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_missing_frame() {
+    use crate::test_allocation::measure_allocations;
+
+    const SAMPLE_RATE: u32 = 48_000;
+    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let voice_id = VoiceId(51);
+    let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
+    assert_eq!(
+        producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]),
+        2
+    );
+    mixer.prepare_render(5, 1, SAMPLE_RATE, 1);
+    let mut play = Some(AudioCommand::PlayStream {
+        voice_id,
+        stream,
+        bus: BusId(0),
+        priority: 128,
+        fade_in_samples: 0,
+        volume: 1.0,
+        pitch: 1.0,
+        pan: 0.0,
+        spatial: None,
+    });
+
+    let mut output = [1.0; 5];
+    let allocations = measure_allocations(|| {
+        mixer.apply_command(play.take().expect("play command is sent once"));
+        mixer.render(&mut output, 5, 1, SAMPLE_RATE);
+    });
+
+    assert_eq!(allocations, 0);
+    assert_eq!(output, [0.5, -0.25, 0.0, 0.0, 0.0]);
+    assert_eq!(producer.underrun_frames(), 3);
+    assert!(mixer.active_voices.contains_key(&voice_id));
+}
+
+#[test]
+fn a_flush_makes_samples_written_before_it_unreachable_and_plays_the_first_new_sample_first() {
+    const SAMPLE_RATE: u32 = 48_000;
+    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(52), SAMPLE_RATE, 1);
+
+    assert_eq!(producer.write_interleaved(&[9.0, 8.0, 7.0]), 3);
+    let old_generation = producer.generation();
+    let new_generation = producer.flush();
+    assert_ne!(new_generation, old_generation);
+    assert_eq!(producer.write_interleaved(&[0.125, -0.25]), 2);
+    producer.finish();
+
+    let mut output = [1.0; 4];
+    mixer.render(&mut output, 4, 1, SAMPLE_RATE);
+
+    assert_eq!(output, [0.125, -0.25, 0.0, 0.0]);
+    assert_eq!(producer.underrun_frames(), 0);
+    assert!(mixer.active_voices.is_empty());
+}
+
+#[test]
+fn a_flush_issued_while_the_consumer_is_mid_buffer_does_not_play_a_stale_sample() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    const SAMPLE_RATE: u32 = 48_000;
+    let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
+    assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0]), 3);
+    let mut source = consumer.claim().expect("consumer can be claimed once");
+    let start_flush = Arc::new(AtomicBool::new(false));
+    let flush_published = Arc::new(AtomicBool::new(false));
+    let producer_start_flush = Arc::clone(&start_flush);
+    let producer_flush_published = Arc::clone(&flush_published);
+    let producer_thread = std::thread::spawn(move || {
+        while !producer_start_flush.load(Ordering::Acquire) {
+            std::hint::spin_loop();
+        }
+        producer.flush_with_test_hook(|| {
+            producer_flush_published.store(true, Ordering::Release);
+        });
+        assert_eq!(producer.write_interleaved(&[4.0, 5.0]), 2);
+        producer.finish();
+        producer
+    });
+
+    let mut interrupted_output = [0.0; 3];
+    let interrupted = source.read_interleaved_with_test_hook(
+        &mut interrupted_output,
+        3,
+        || {
+            start_flush.store(true, Ordering::Release);
+            while !flush_published.load(Ordering::Acquire) {
+                std::hint::spin_loop();
+            }
+        },
+    );
+    assert_eq!(interrupted.status, StreamingReadStatus::Flushed);
+    assert_eq!(interrupted_output, [0.0, 0.0, 0.0]);
+
+    let producer = producer_thread.join().expect("producer thread succeeds");
+    let mut post_flush_output = [0.0; 2];
+    let post_flush = source.read_interleaved(&mut post_flush_output, 2);
+
+    assert_eq!(post_flush.status, StreamingReadStatus::Ended);
+    assert_eq!(post_flush_output, [4.0, 5.0]);
+    assert_eq!(producer.underrun_frames(), 0);
+}
+
+#[test]
+fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_from_a_buffer() {
+    const SOURCE_RATE: u32 = 24_000;
+    const OUTPUT_RATE: u32 = 48_000;
+    const OUTPUT_FRAMES: usize = 8;
+    let samples = [0.0, 1.0, 0.0, -1.0];
+
+    let mut buffer_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    buffer_mixer.apply_command(AudioCommand::PlayVoice {
+        voice_id: VoiceId(54),
+        source: crate::VoiceSource::Buffer,
+        bus: BusId(0),
+        priority: 128,
+        clip_data: Arc::from(samples),
+        clip_sample_rate: SOURCE_RATE,
+        clip_channels: 1,
+        start_frame: 0,
+        fade_in_samples: 0,
+        volume: 1.0,
+        pitch: 1.0,
+        pan: 0.0,
+        looping: false,
+        spatial: None,
+    });
+
+    let mut stream_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut producer =
+        apply_streaming_test_voice(&mut stream_mixer, VoiceId(55), SOURCE_RATE, 1);
+    assert_eq!(producer.write_interleaved(&samples), samples.len());
+    producer.finish();
+
+    let mut buffer_output = [0.0; OUTPUT_FRAMES];
+    let mut stream_output = [0.0; OUTPUT_FRAMES];
+    buffer_mixer.render(&mut buffer_output, OUTPUT_FRAMES, 1, OUTPUT_RATE);
+    stream_mixer.render(&mut stream_output, OUTPUT_FRAMES, 1, OUTPUT_RATE);
+
+    assert_eq!(
+        buffer_output,
+        [0.0, 0.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.0]
+    );
+    assert_eq!(stream_output, buffer_output);
+}

@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::spatial::attenuation::AttenuationModel;
 use crate::voice::source::VoiceSource;
+use crate::voice::stream::StreamingVoiceConsumer;
 use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -44,6 +45,17 @@ pub enum AudioCommand {
         pitch: f32,
         pan: f32,
         looping: bool,
+        spatial: Option<SpatialParams>,
+    },
+    PlayStream {
+        voice_id: VoiceId,
+        stream: StreamingVoiceConsumer,
+        bus: BusId,
+        priority: u8,
+        fade_in_samples: u32,
+        volume: f32,
+        pitch: f32,
+        pan: f32,
         spatial: Option<SpatialParams>,
     },
     StopVoice {

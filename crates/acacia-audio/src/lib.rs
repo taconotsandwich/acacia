@@ -50,7 +50,7 @@ pub use components::{
 };
 pub use config::{AudioConfig, BusConfig};
 pub use error::AudioError;
-pub use mixer::{ActiveVoice, AudioMixerState, Bus};
+pub use mixer::{ActiveVoice, AudioMixerState, Bus, VoiceSampleSource};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
@@ -74,6 +74,9 @@ pub use voice::{
     pool::VoicePool,
     scoring::{compute_voice_score, VirtualVoice},
     source::{VoiceSource, VoiceState},
+    stream::{
+        streaming_voice, StreamingVoiceConsumer, StreamingVoiceProducer, STREAMING_VOICE_LATENCY_MS,
+    },
 };
 
 #[cfg(test)]
