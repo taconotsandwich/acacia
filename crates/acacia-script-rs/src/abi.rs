@@ -77,7 +77,7 @@ pub use data_record::DataRecord;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x6A42_D9E1;
+pub const SCRIPT_ABI_REVISION: u32 = 0xD37B_85A4;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -567,11 +567,11 @@ const _: () = {
     assert!(size_of::<DeserializeThunk>() == PTR);
     assert!(size_of::<DeserializeStatus>() == size_of::<u32>());
 
-    // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is six
+    // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is seven
     // function pointers and nothing else: a plugin calling a verb must land in
     // the host's queue, so a silently-reordered or resized seam would be a
     // wrong-slot call. `#[repr(C)]` pins the order; this pins the size.
-    assert!(size_of::<CommandSeam>() == 6 * PTR);
+    assert!(size_of::<CommandSeam>() == 7 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
     // The asset seam, on the same terms: eleven function pointers, ordered by

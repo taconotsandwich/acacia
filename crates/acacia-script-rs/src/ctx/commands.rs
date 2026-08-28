@@ -33,7 +33,7 @@
 
 use alloc::vec;
 
-use acacia_ecs::{Entity, WorldAccess};
+use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
 
@@ -43,8 +43,8 @@ use super::{ScriptCtx, INSTANTIATE_GUIDANCE};
 #[path = "../tests/ctx/commands/mod.rs"]
 mod tests;
 
-/// The structural verbs a [`ScriptCtx`] issues, as pointers into the image that
-/// owns the deferred-command queue.
+/// The structural operations a [`ScriptCtx`] issues, as pointers into the image
+/// that owns the world and deferred-command queue.
 ///
 /// One is carried by every [`ScriptSeams`](super::ScriptSeams), so a context
 /// always has one and a plugin author cannot forget to install it. Its layout
@@ -54,14 +54,17 @@ mod tests;
 ///
 /// The entries are plain Rust `fn` pointers, not `extern "C"` ones: host and
 /// plugin are built by the same compiler from the same sources, which is the
-/// premise the whole `ScriptCtx` boundary already rests on. Every argument is
-/// feature-independent, so the call is sound across the two images even though
-/// their `CoreCommand` layouts are not.
+/// premise the whole `ScriptCtx` boundary already rests on. Every argument
+/// passed by value is feature-independent; the preflight's world crosses only
+/// by shared reference and is interpreted by the host function. The calls are
+/// therefore sound even though the two images' `CoreCommand` layouts differ.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct CommandSeam {
     /// Whether the owning queue is inside a deferred callback scope.
     is_deferred: fn() -> bool,
+    /// Validate a recursive clone in the image that owns the world.
+    preflight_recursive_clone: fn(&World, Entity) -> StatusCode,
     /// Enqueue a recursive despawn of `entity`.
     destroy: fn(Entity),
     /// Enqueue a delayed recursive despawn of `entity` after `delay_secs`.
@@ -75,8 +78,8 @@ pub struct CommandSeam {
 }
 
 impl CommandSeam {
-    /// The seam for the image that owns the queue: every entry points at this
-    /// crate's own copy of [`script_commands`].
+    /// The seam for the image that owns the world and queue: every entry points
+    /// at this crate's own copy of [`script_commands`].
     ///
     /// The host builds its seams here, so the pointers it hands a plugin name
     /// the host's queue. Built in the host image the calls are ordinary local
@@ -84,6 +87,7 @@ impl CommandSeam {
     pub fn local() -> Self {
         Self {
             is_deferred: script_commands::is_deferred,
+            preflight_recursive_clone: script_commands::preflight_recursive_clone,
             destroy: |entity| script_commands::push_command(CoreCommand::DespawnRecursive(entity)),
             destroy_delayed: |entity, delay_secs| {
                 script_commands::push_command(CoreCommand::DespawnDelayed { entity, delay_secs })
@@ -103,6 +107,10 @@ impl CommandSeam {
     /// Whether the owning queue is inside a deferred callback scope.
     pub fn is_deferred(&self) -> bool {
         (self.is_deferred)()
+    }
+
+    fn preflight_recursive_clone(&self, world: &World, source: Entity) -> StatusCode {
+        (self.preflight_recursive_clone)(world, source)
     }
 }
 
@@ -148,10 +156,9 @@ impl ScriptCtx {
         // stable until deferred commands flush after the callback.
         let status = unsafe {
             let world = &*world;
-            script_commands::preflight_recursive_clone_cell(
-                WorldAccess::from_shared(world),
-                prototype,
-            )
+            self.seams()
+                .commands()
+                .preflight_recursive_clone(world, prototype)
         };
         if status != StatusCode::Ok {
             return Err(status);

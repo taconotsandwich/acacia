@@ -1,12 +1,12 @@
-//! Which queue a structural verb reaches.
+//! Which image a structural operation reaches.
 //!
 //! Every test here pins the *routing*, not the command semantics (those live in
-//! `crate::ctx::tests`): a verb must consult and feed the [`CommandSeam`] its
-//! context carries, never this image's own [`script_commands`] thread-local. The
-//! distinction is invisible in a single-image build - both are the same queue -
-//! and is the whole contract in a dlopen'd plugin, where they are not. So the
-//! sink here stands in for the host's queue seen from a plugin: it answers
-//! `is_deferred` independently of the local one and records what it is given.
+//! `crate::ctx::tests`): queue operations and recursive-clone preflight must use
+//! the [`CommandSeam`] the context carries, never this image's own
+//! [`script_commands`] or typed ECS identity. The distinction is invisible in a
+//! single-image build and is the whole contract in a dlopen'd plugin. The sink
+//! stands in for the host image: it answers `is_deferred` independently of the
+//! local queue and records what it is given.
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
@@ -20,12 +20,14 @@ use acacia_ecs::{Children, DisabledByParent, Entity, Parent, World};
 use super::*;
 use crate::{ScriptCtx, ScriptSeams};
 
-/// One verb call, as the sink saw it. Deliberately *not* a [`CoreCommand`]:
+/// One structural seam call, as the sink saw it. Deliberately *not* a
+/// [`CoreCommand`]:
 /// that enum's shape depends on `acacia-scripting-core`'s feature set, which is
 /// exactly what cannot cross the boundary, so the seam carries the arguments and
 /// the far side builds the command.
 #[derive(Debug, PartialEq)]
 enum Recorded {
+    Preflight(Entity),
     Destroy(Entity),
     DestroyDelayed(Entity, f32),
     SetParent(Entity, Entity),
@@ -34,7 +36,7 @@ enum Recorded {
 }
 
 thread_local! {
-    /// What the stand-in "other image" queue received.
+    /// What the stand-in "other image" seam received.
     static SINK: RefCell<Vec<Recorded>> = const { RefCell::new(Vec::new()) };
     /// What the stand-in queue answers `is_deferred` with, independently of the
     /// local thread-local's depth.
@@ -51,11 +53,15 @@ fn drain_sink() -> Vec<Recorded> {
     SINK.with(|sink| sink.borrow_mut().drain(..).collect())
 }
 
-/// A seam standing in for the queue-owning image: it reports its own deferred
-/// state and records every verb, touching the local queue never.
+/// A seam standing in for the world/queue-owning image: it reports its own
+/// deferred state and records every operation, touching the local queue never.
 fn sink_seam() -> CommandSeam {
     CommandSeam {
         is_deferred: || SINK_DEFERRED.with(Cell::get),
+        preflight_recursive_clone: |_, entity| {
+            record(Recorded::Preflight(entity));
+            StatusCode::Ok
+        },
         destroy: |entity| record(Recorded::Destroy(entity)),
         destroy_delayed: |entity, delay| record(Recorded::DestroyDelayed(entity, delay)),
         set_parent: |child, parent| record(Recorded::SetParent(child, parent)),
@@ -71,6 +77,7 @@ fn other_sink_seam() -> CommandSeam {
     }
     CommandSeam {
         is_deferred: || true,
+        preflight_recursive_clone: |_, _| StatusCode::Ok,
         destroy: |entity| record_other(Recorded::Destroy(entity)),
         destroy_delayed: |entity, delay| record_other(Recorded::DestroyDelayed(entity, delay)),
         set_parent: |child, parent| record_other(Recorded::SetParent(child, parent)),
@@ -126,6 +133,7 @@ fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
             Recorded::DestroyDelayed(target, 2.5),
             Recorded::SetParent(target, prototype),
             Recorded::SetActive(target, false),
+            Recorded::Preflight(prototype),
             Recorded::CloneRecursiveInto(prototype, clone),
         ]
     );
