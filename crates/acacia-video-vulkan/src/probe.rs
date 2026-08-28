@@ -6,7 +6,10 @@ use std::ffi::{CStr, CString};
 use acacia_gpu::VulkanInterop;
 use acacia_video::decode::registry::Unsupported;
 use ash::vk;
+use ash::vk::native::StdVideoAV1Level;
 use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
+
+use crate::session::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 
 pub(crate) use self::formats::{format_report, preferred_420_format};
 pub(crate) use self::layout::DpbLayout;
@@ -81,6 +84,7 @@ pub(crate) struct VideoCapabilities {
     pub(super) max_coded_extent: vk::Extent2D,
     pub(super) max_dpb_slots: u32,
     pub(super) max_active_reference_pictures: u32,
+    pub(super) max_level: StdVideoAV1Level,
     pub(super) std_header_version: vk::ExtensionProperties,
 }
 
@@ -185,10 +189,15 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
             "physical device {device_name:?} recorded video queue family {recorded_family} index {recorded_queue}, but no queue handle is available"
         )));
     }
-    if capabilities.max_dpb_slots < 9 || capabilities.max_active_reference_pictures < 7 {
+    if capabilities.max_dpb_slots < DPB_SLOT_COUNT as u32
+        || capabilities.max_active_reference_pictures < ACTIVE_REFERENCE_PICTURE_COUNT
+    {
         return Err(unsupported(format!(
-            "physical device {device_name:?} accepts AV1 Main 8-bit 4:2:0 but reported maxDpbSlots={} and maxActiveReferencePictures={}; AV1 decode requires 9 slots and 7 active references",
-            capabilities.max_dpb_slots, capabilities.max_active_reference_pictures
+            "physical device {device_name:?} accepts AV1 Main 8-bit 4:2:0 but reported maxDpbSlots={} and maxActiveReferencePictures={}; AV1 decode requests {} slots and {} active references",
+            capabilities.max_dpb_slots,
+            capabilities.max_active_reference_pictures,
+            DPB_SLOT_COUNT,
+            ACTIVE_REFERENCE_PICTURE_COUNT
         )));
     }
 
@@ -442,6 +451,7 @@ fn query_capabilities(
         max_coded_extent: capabilities.max_coded_extent,
         max_dpb_slots: capabilities.max_dpb_slots,
         max_active_reference_pictures: capabilities.max_active_reference_pictures,
+        max_level: av1_capabilities.max_level,
         std_header_version: capabilities.std_header_version,
     };
     Ok((copied, decode_capabilities.flags, dpb_layout))

@@ -1,0 +1,11 @@
+[package]
+name = "acacia-video-fixtures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ffmpeg-next = { version = "9", default-features = false, features = [
+    "codec",
+    "format",
+] }

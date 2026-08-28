@@ -80,6 +80,15 @@ pub(crate) struct SequenceHeader {
     pub(crate) film_grain_params_present: bool,
 }
 
+impl SequenceHeader {
+    pub(crate) fn operating_point_level(&self) -> u8 {
+        self.operating_points
+            .first()
+            .expect("the parser always records operating point 0")
+            .level_idx
+    }
+}
+
 /// Parses `sequence_header_obu()` from AV1 specification section 5.5.1.
 pub(super) fn parse_sequence_header(payload: &[u8]) -> ParseResult<SequenceHeader> {
     let mut bits = BitReader::new(payload);

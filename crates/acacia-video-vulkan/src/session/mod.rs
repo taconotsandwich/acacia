@@ -2,6 +2,7 @@ mod commands;
 mod create;
 mod dpb;
 mod error;
+mod limits;
 mod profile;
 mod readback;
 mod resources;
@@ -14,18 +15,20 @@ use acacia_gpu::VulkanInterop;
 use acacia_video::decode::InterruptFlag;
 use ash::vk;
 use ash::vk::native::{
-    StdVideoAV1SequenceHeader, StdVideoDecodeAV1PictureInfo, StdVideoDecodeAV1ReferenceInfo,
+    StdVideoAV1Level, StdVideoAV1SequenceHeader, StdVideoDecodeAV1PictureInfo,
+    StdVideoDecodeAV1ReferenceInfo,
 };
 
 use self::commands::{CommandRecorder, DecodeRecord, PictureResourceRecord, ReferenceRecord};
 pub(crate) use self::error::SessionError;
+use self::limits::VideoSessionRequest;
+pub(crate) use self::limits::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 pub(crate) use self::readback::DecodedPlanes;
 use self::readback::PlaneCopyLayout;
 use self::resources::{BufferResource, ImageResource};
 use crate::av1::ReferenceSlots;
 use crate::probe::{OutputMode, ProbeSupport};
 
-const DPB_SLOT_COUNT: usize = 9;
 const REFERENCE_NAME_COUNT: usize = 8;
 const FENCE_POLL: Duration = Duration::from_millis(5);
 const FENCE_DEADLINE: Duration = Duration::from_secs(30);
@@ -62,7 +65,7 @@ pub(crate) struct Session {
     video_queue: ash::khr::video_queue::Device,
     video_decode: ash::khr::video_decode_queue::Device,
     support: ProbeSupport,
-    max_extent: vk::Extent2D,
+    request: VideoSessionRequest,
     // Multi-planar 4:2:0 images require even allocation dimensions, while AV1
     // coded dimensions may be odd. Video-session bounds remain `max_extent`.
     image_extent: vk::Extent2D,
@@ -92,8 +95,10 @@ impl Session {
         support: ProbeSupport,
         sequence_header: &StdVideoAV1SequenceHeader,
         max_extent: vk::Extent2D,
+        max_level: StdVideoAV1Level,
     ) -> Result<Self, SessionError> {
-        validate_extent(max_extent, &support)?;
+        let request = VideoSessionRequest::new(max_extent, max_level);
+        request.validate(support.capabilities)?;
         let image_extent = backing_image_extent(max_extent)?;
         let video_queue = ash::khr::video_queue::Device::new(interop.instance(), interop.device());
         let video_decode =
@@ -109,7 +114,7 @@ impl Session {
             video_queue,
             video_decode,
             support,
-            max_extent,
+            request,
             image_extent,
             copy_offset_alignment: properties.limits.optimal_buffer_copy_offset_alignment,
             video_session: vk::VideoSessionKHR::null(),
@@ -533,22 +538,6 @@ impl Drop for Session {
             }
         }
     }
-}
-
-fn validate_extent(extent: vk::Extent2D, support: &ProbeSupport) -> Result<(), SessionError> {
-    let min = support.capabilities.min_coded_extent;
-    let max = support.capabilities.max_coded_extent;
-    if extent.width < min.width
-        || extent.height < min.height
-        || extent.width > max.width
-        || extent.height > max.height
-    {
-        return Err(SessionError::Unsupported(format!(
-            "coded extent {}x{} is outside device range {}x{}..={}x{}",
-            extent.width, extent.height, min.width, min.height, max.width, max.height
-        )));
-    }
-    Ok(())
 }
 
 /// Returns the even allocation extent required by Vulkan's 4:2:0 image formats.

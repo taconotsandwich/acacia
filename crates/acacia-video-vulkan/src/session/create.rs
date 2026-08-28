@@ -19,10 +19,10 @@ impl Session {
             .queue_family_index(self.support.queue_family_index)
             .video_profile(&profile)
             .picture_format(self.support.picture_format.format)
-            .max_coded_extent(self.max_extent)
+            .max_coded_extent(self.request.max_coded_extent)
             .reference_picture_format(self.support.reference_format.format)
-            .max_dpb_slots(DPB_SLOT_COUNT as u32)
-            .max_active_reference_pictures(7)
+            .max_dpb_slots(self.request.max_dpb_slots)
+            .max_active_reference_pictures(self.request.max_active_reference_pictures)
             .std_header_version(&self.support.capabilities.std_header_version);
         let mut handle = vk::VideoSessionKHR::null();
         // SAFETY: the checked device proc is invoked with a complete profile

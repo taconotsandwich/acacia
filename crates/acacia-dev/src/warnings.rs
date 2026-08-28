@@ -118,6 +118,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-vfx",
     "acacia-video",
     "acacia-video-ffmpeg",
+    "acacia-video-fixtures",
     "acacia-wgsl-minify",
     "acacia-window",
     "acacia-winit",

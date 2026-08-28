@@ -90,7 +90,7 @@ impl Session {
         validate_picture_extent(
             submission.coded_extent,
             self.support.capabilities.min_coded_extent,
-            self.max_extent,
+            self.request.max_coded_extent,
         )?;
         if submission.tile_offsets.len() != submission.tile_sizes.len()
             || submission.tile_offsets.is_empty()

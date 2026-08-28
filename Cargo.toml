@@ -121,6 +121,7 @@ members = [
     "crates/acacia-terrain",
     "crates/acacia-terrain-import",
     "crates/acacia-video",
+    "crates/acacia-video-fixtures",
     "crates/acacia-video-vulkan",
     "crates/acacia-video-ffmpeg",
     "crates/acacia-http",

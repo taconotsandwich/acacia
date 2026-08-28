@@ -352,6 +352,7 @@ fn create_session(
             width: sequence.max_frame_width,
             height: sequence.max_frame_height,
         },
+        u32::from(sequence.operating_point_level()),
     )
     .map_err(session_error)
 }

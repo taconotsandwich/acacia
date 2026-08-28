@@ -10,6 +10,8 @@ use crate::av1::{
 const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
 const MP4: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+const HARDWARE: &[u8] =
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
 
 fn fixture_configuration() -> Vec<u8> {
     Demuxer::open(MemorySource::new(MP4), Arc::default())
@@ -150,6 +152,29 @@ fn both_fixtures_apply_reference_refreshes_and_show_existing_frames() {
             [0, 4, 2, 1, 3, 5]
         );
     }
+}
+
+#[test]
+fn the_hardware_fixture_uses_a_supported_256_by_256_sequence() {
+    let fixture = parse_fixture(HARDWARE);
+    let sequence = &fixture.configuration_sequence;
+    assert_eq!(sequence.profile, 0);
+    assert_eq!(sequence.operating_point_level(), 0);
+    assert_eq!(
+        (sequence.max_frame_width, sequence.max_frame_height),
+        (256, 256)
+    );
+    assert_eq!(sequence.color_config.bit_depth, 8);
+    assert!(sequence.color_config.subsampling_x);
+    assert!(sequence.color_config.subsampling_y);
+    assert!(!fixture.shown_existing_slots.is_empty());
+    let displayed = fixture
+        .pictures
+        .iter()
+        .filter(|picture| picture.show_frame)
+        .count()
+        + fixture.shown_existing_slots.len();
+    assert_eq!(displayed, 6);
 }
 
 #[test]
