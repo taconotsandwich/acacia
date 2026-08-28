@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use super::backend::Av1Backend;
 use super::decoder::{color_primaries, transfer_function, Av1Decoder};
+use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{
     BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
 };
@@ -17,7 +18,8 @@ const FRAMES: usize = 6;
 const SIZE: u32 = 64;
 
 fn open(bytes: &'static [u8]) -> Av1Decoder {
-    Av1Decoder::open(MemorySource::new(bytes), false).expect("fixture opens")
+    Av1Decoder::open(MemorySource::new(bytes), false, DecodeThreads::default())
+        .expect("fixture opens")
 }
 
 fn drain(decoder: &mut Av1Decoder) -> Vec<VideoFrame> {
@@ -66,7 +68,8 @@ fn the_canonical_profile_decodes_from_bytes_alone() {
         "the fixture source must not offer a path, or this proves nothing"
     );
 
-    let mut decoder = Av1Decoder::open(source, false).expect("fixture opens");
+    let mut decoder =
+        Av1Decoder::open(source, false, DecodeThreads::default()).expect("fixture opens");
     assert_eq!(decoder.dimensions(), (SIZE, SIZE));
     assert_eq!(decoder.container(), VideoContainer::WebM);
     assert_eq!(decoder.codec(), VideoCodec::Av1);
@@ -178,7 +181,8 @@ fn audio_is_described_without_being_decoded() {
 /// the property that matters.
 #[test]
 fn opus_decodes_into_the_video_timeline() {
-    let decoder = Av1Decoder::open(MemorySource::new(WEBM), true).expect("fixture opens");
+    let decoder = Av1Decoder::open(MemorySource::new(WEBM), true, DecodeThreads::default())
+        .expect("fixture opens");
     let metadata = decoder.audio_metadata().expect("the fixture has audio");
     let audio = decoder.audio().expect("the soundtrack decodes");
 
@@ -200,7 +204,7 @@ fn opus_decodes_into_the_video_timeline() {
 /// dropped, because a clip that silently lost its audio looks like it played.
 #[test]
 fn a_non_opus_soundtrack_is_refused_rather_than_dropped() {
-    let error = Av1Decoder::open(MemorySource::new(MP4), true)
+    let error = Av1Decoder::open(MemorySource::new(MP4), true, DecodeThreads::default())
         .err()
         .expect("AAC is not the canonical profile");
     assert!(

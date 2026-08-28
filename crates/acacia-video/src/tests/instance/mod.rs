@@ -96,6 +96,7 @@ fn session() -> PlaybackSession {
     PlaybackSession::new(
         acacia_loader::Handle::new(acacia_core::AssetId::new()),
         "clip.webm".into(),
+        std::sync::Arc::new(crate::decode::budget::DecodeBudget::for_host()),
     )
 }
 

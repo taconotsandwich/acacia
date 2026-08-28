@@ -11,7 +11,11 @@ fn state_with_surface() -> (VideoState, VideoSurfaceId) {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     state.open(
         id.clone(),
-        PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into()),
+        PlaybackSession::new(
+            Handle::new(AssetId::new()),
+            "clip.webm".into(),
+            state.budget(),
+        ),
     );
     (state, id)
 }
@@ -244,7 +248,11 @@ fn the_presentation_outlives_the_clip_it_was_set_on() {
 
     state.open(
         id.clone(),
-        PlaybackSession::new(Handle::new(AssetId::new()), "other.webm".into()),
+        PlaybackSession::new(
+            Handle::new(AssetId::new()),
+            "other.webm".into(),
+            state.budget(),
+        ),
     );
 
     assert_eq!(state.presentation(&id).fit(), VideoFit::Native);

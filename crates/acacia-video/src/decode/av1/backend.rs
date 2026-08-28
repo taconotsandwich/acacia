@@ -46,7 +46,7 @@ impl DecodeBackend for Av1Backend {
         source: Arc<dyn VideoSource>,
         options: DecodeOptions,
     ) -> Result<Box<dyn VideoDecoder>, VideoError> {
-        Av1Decoder::open(source, options.decode_audio)
+        Av1Decoder::open(source, options.decode_audio, options.threads)
             .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 

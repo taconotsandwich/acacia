@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use super::audio;
 use super::demux::Demuxer;
+use crate::decode::budget::DecodeThreads;
 use crate::decode::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, FramePayload,
     FrameTimeline, TransferFunction, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError,
@@ -61,6 +62,7 @@ impl Av1Decoder {
     pub(crate) fn open(
         source: Arc<dyn VideoSource>,
         decode_audio: bool,
+        threads: DecodeThreads,
     ) -> Result<Self, VideoError> {
         let mut demuxer = Demuxer::open(Arc::clone(&source))?;
         let track = demuxer.video().clone();
@@ -98,6 +100,12 @@ impl Av1Decoder {
 
         let mut settings = Settings::new();
         settings.set_apply_grain(APPLY_FILM_GRAIN);
+        // Left alone this is zero, which rav1d reads as one thread per logical
+        // processor -- and it does that per decoder, so a document with four
+        // video elements would run four times the machine's worth of decode
+        // threads. Measured on a 27-processor host: one open decoder took the
+        // process from 2 threads to 29.
+        settings.set_n_threads(threads.get());
         let decoder = Decoder::with_settings(&settings)
             .map_err(|error| VideoError::Decode(format!("open AV1 decoder: {error}")))?;
 

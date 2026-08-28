@@ -117,6 +117,7 @@ public class VideoApiTests
         Assert.Equal((byte)3, (byte)VideoErrorCategory.Decode);
         Assert.Equal((byte)4, (byte)VideoErrorCategory.Empty);
         Assert.Equal((byte)5, (byte)VideoErrorCategory.Presentation);
+        Assert.Equal((byte)6, (byte)VideoErrorCategory.Capacity);
     }
 
     [Fact]

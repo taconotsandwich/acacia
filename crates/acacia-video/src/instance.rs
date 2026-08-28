@@ -7,6 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 
 use crate::audio_settings::VideoAudioSettings;
+use crate::decode::budget::DecodeBudget;
 use crate::error::{PlaybackError, VideoErrorCategory};
 use crate::presentation::VideoPresentation;
 use crate::session::PlaybackSession;
@@ -144,6 +145,9 @@ fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
 /// nothing inside the session.
 pub struct VideoState {
     pub sessions: HashMap<VideoSurfaceId, PlaybackSession>,
+    /// How much decoding this world may do at once. See
+    /// [`crate::decode::budget`].
+    budget: Arc<DecodeBudget>,
     pub events: crate::events::VideoEventQueue,
     /// What is known about each surface the document has shown, whether or not
     /// it currently has a session.
@@ -201,9 +205,18 @@ impl VideoState {
     pub fn new() -> Self {
         Self {
             sessions: HashMap::new(),
+            budget: Arc::new(DecodeBudget::for_host()),
             events: crate::events::VideoEventQueue::new(),
             surfaces: HashMap::new(),
         }
+    }
+
+    /// The decode budget every session in this world opens against.
+    ///
+    /// Handed out rather than reached through, because a session is built
+    /// before it is installed and has to carry the budget with it.
+    pub fn budget(&self) -> Arc<DecodeBudget> {
+        Arc::clone(&self.budget)
     }
 
     /// Install a session for `id` as that surface's next source.

@@ -237,7 +237,7 @@ impl PlaybackSession {
             // A fresh decoder starts wherever the clock already is, so the
             // first request polls: `StreamState` seeks on its own when it has
             // no frame and the clock is past zero.
-            let mut stream = StreamState::for_clip(clip.clone())?;
+            let mut stream = StreamState::for_clip(clip.clone(), &self.budget)?;
             let opened = stream
                 .poll_frame(clock)
                 .map(|_| Picture::of(&stream, clock));

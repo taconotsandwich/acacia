@@ -34,6 +34,9 @@ pub enum VideoErrorCategory {
     /// A frame decoded and could not be put on the GPU, so the surface shows
     /// nothing while the playback behind it is healthy.
     Presentation,
+    /// The engine is already decoding as much video as it will, so this surface
+    /// was not given a decoder. Nothing is wrong with the media or the device.
+    Capacity,
 }
 
 impl VideoErrorCategory {
@@ -48,6 +51,7 @@ impl VideoErrorCategory {
             Self::Decode => 3,
             Self::Empty => 4,
             Self::Presentation => 5,
+            Self::Capacity => 6,
         }
     }
 
@@ -59,6 +63,7 @@ impl VideoErrorCategory {
             Self::Decode => "decode",
             Self::Empty => "empty",
             Self::Presentation => "presentation",
+            Self::Capacity => "capacity",
         }
     }
 
@@ -76,8 +81,12 @@ impl VideoErrorCategory {
     /// A container nothing decodes, a bitstream a decoder rejected, and a clip
     /// with no frames all fail again identically, and retrying them is a busy
     /// loop that reports nothing new.
+    ///
+    /// Capacity is the third, and it is the caller that asks again: the room is
+    /// freed by another surface stopping, which is a thing a game does rather
+    /// than a thing that happens.
     pub fn is_retryable(self) -> bool {
-        matches!(self, Self::Source | Self::Presentation)
+        matches!(self, Self::Source | Self::Presentation | Self::Capacity)
     }
 }
 

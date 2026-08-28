@@ -2,6 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::*;
+
+use crate::decode::budget::DecodeBudget;
 use crate::decode::registry::{BackendId, Selection};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
@@ -33,6 +35,12 @@ fn frame(pts: f64) -> VideoFrame {
     }
 }
 
+/// A budget of its own per test, which is what `VideoState` gives each world.
+/// Sharing one would make these tests depend on how many run at once.
+fn budget() -> Arc<DecodeBudget> {
+    Arc::new(DecodeBudget::for_host())
+}
+
 fn stream_with_worker(
     requests: mpsc::SyncSender<FrameRequest>,
     responses: mpsc::Receiver<DecodeResponse>,
@@ -49,6 +57,10 @@ fn stream_with_worker(
         generation: 0,
         requested_clock: None,
         pending_request: None,
+        // A hand-built stream has no worker of the kind the budget counts, but
+        // the field is not optional: taking a real reservation is what keeps
+        // the test honest about what a stream costs.
+        _lease: budget().reserve().expect("budget room for a test stream"),
         settled: true,
         // A hand-built stream bypasses the registry, so it names the backend
         // the fixture would have reached.
@@ -61,7 +73,7 @@ fn stream_with_worker(
 
 #[test]
 fn asynchronous_worker_publishes_frames() {
-    let mut stream = StreamState::for_clip(clip()).expect("stream opens");
+    let mut stream = StreamState::for_clip(clip(), &budget()).expect("stream opens");
 
     stream.poll_frame(0.0).expect("request frame");
     assert!(
@@ -179,7 +191,7 @@ fn drop_unblocks_and_joins_saturated_worker() {
 
 #[test]
 fn streams_to_clock_and_reseeks_backward() {
-    let mut stream = StreamState::for_clip(clip()).expect("stream opens");
+    let mut stream = StreamState::for_clip(clip(), &budget()).expect("stream opens");
 
     let first = stream
         .frame_at_blocking(0.0)
@@ -259,7 +271,7 @@ fn a_seek_holds_the_previous_picture_until_its_own_frame_lands() {
 fn a_seek_to_exactly_the_duration_holds_the_last_frame() {
     let clip = clip();
     let duration = clip.duration;
-    let mut stream = StreamState::for_clip(clip).expect("stream opens");
+    let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
     let first = stream
         .frame_at_blocking(0.0)
         .expect("decode")
@@ -291,10 +303,33 @@ fn a_seek_to_exactly_the_duration_holds_the_last_frame() {
 fn seeking_past_the_picture_before_anything_decoded_shows_nothing() {
     let clip = clip();
     let duration = clip.duration;
-    let mut stream = StreamState::for_clip(clip).expect("stream opens");
+    let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
 
     assert!(stream
         .frame_at_blocking(duration)
         .expect("decode")
         .is_none());
+}
+
+/// The budget is a bound, not an intention: a world that has opened its share
+/// of decoders is refused the next one rather than quietly oversubscribing.
+#[test]
+fn a_world_that_is_already_decoding_its_share_refuses_another_surface() {
+    let budget = budget();
+    let mut streams = Vec::new();
+    for _ in 0..DecodeBudget::MAX_DECODERS {
+        streams.push(StreamState::for_clip(clip(), &budget).expect("room under the cap"));
+    }
+    let Err(refused) = StreamState::for_clip(clip(), &budget) else {
+        panic!("a stream opened one past the cap");
+    };
+    assert!(matches!(refused, VideoError::Capacity(_)), "{refused:?}");
+    assert!(
+        refused.category().is_retryable(),
+        "another surface stopping is what frees the room"
+    );
+
+    // The room is a lease on the stream, so dropping the stream returns it.
+    streams.pop();
+    StreamState::for_clip(clip(), &budget).expect("the room came back with the stream");
 }

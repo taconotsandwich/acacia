@@ -229,6 +229,10 @@ fn the_generated_categories_match_the_engine_codes() {
         FfiVideoErrorCategory::PRESENTATION
     );
     assert_eq!(
+        FfiVideoErrorCategory(VideoErrorCategory::Capacity.code()),
+        FfiVideoErrorCategory::CAPACITY
+    );
+    assert_eq!(
         FfiVideoErrorCategory(0),
         FfiVideoErrorCategory::NONE,
         "zero must stay the not-a-failure value"

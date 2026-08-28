@@ -307,7 +307,8 @@ pub fn ui_video_system(world: &mut World) {
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 match load_clip(server, &authored.src) {
                     Ok((handle, transient_asset)) => {
-                        let mut session = PlaybackSession::new(handle, authored.src.clone());
+                        let mut session =
+                            PlaybackSession::new(handle, authored.src.clone(), state.budget());
                         if transient_asset {
                             scratch.transient.insert(id.clone());
                         }

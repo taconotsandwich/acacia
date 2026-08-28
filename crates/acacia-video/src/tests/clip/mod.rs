@@ -1,4 +1,5 @@
 use super::*;
+use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::BackendId;
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use acacia_core::AssetId;
@@ -115,7 +116,9 @@ fn no_surface_over_a_memory_clip_ever_touches_the_filesystem() {
         "a memory-backed clip has no path and must not acquire one"
     );
 
-    let decoders: Vec<_> = (0..4).map(|_| clip.open_decoder().expect("open")).collect();
+    let decoders: Vec<_> = (0..4)
+        .map(|_| clip.open_decoder(DecodeThreads::default()).expect("open"))
+        .collect();
     assert_eq!(decoders.len(), 4);
     assert!(
         clip.source().path().is_none(),
@@ -128,7 +131,9 @@ fn a_clip_reports_which_backend_decodes_it() {
     // Per device, not per build, so it cannot be inferred from the target and
     // has to be carried with the stream.
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let (_, selection) = clip.open_decoder().expect("a backend accepts the fixture");
+    let (_, selection) = clip
+        .open_decoder(DecodeThreads::default())
+        .expect("a backend accepts the fixture");
     assert_eq!(selection.chosen, BackendId::Av1Software);
     assert!(
         selection.declined.is_empty(),

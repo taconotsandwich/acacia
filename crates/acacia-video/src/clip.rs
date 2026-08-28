@@ -13,6 +13,7 @@ use acacia_core::{Asset, Resource};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::AssetError;
 
+use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
 use crate::decode::{
     default_registry, open_canonical, VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoFrame,
@@ -182,6 +183,7 @@ impl VideoClip {
     /// answerable from the playback state rather than from a log line.
     pub(crate) fn open_decoder(
         &self,
+        threads: DecodeThreads,
     ) -> Result<(Box<dyn VideoDecoder>, Selection), crate::decode::VideoError> {
         let request = DecodeRequest::new(
             self.codec.clone(),
@@ -192,7 +194,10 @@ impl VideoClip {
         Ok(default_registry()?.open(
             &request,
             Arc::clone(&self.source),
-            DecodeOptions::default(),
+            DecodeOptions {
+                threads,
+                ..DecodeOptions::default()
+            },
         )?)
     }
 
@@ -216,8 +221,12 @@ impl VideoClip {
     }
 
     /// Decode the first frame for editor thumbnails and still previews.
+    ///
+    /// One thread, and not on the surface budget: this decodes exactly one
+    /// frame and is thrown away, so it neither needs threads nor competes for
+    /// room with a clip that is playing.
     pub fn poster_frame(&self) -> Option<VideoFrame> {
-        let (mut decoder, _) = self.open_decoder().ok()?;
+        let (mut decoder, _) = self.open_decoder(DecodeThreads::default()).ok()?;
         decoder.next_frame().ok().flatten()
     }
 }

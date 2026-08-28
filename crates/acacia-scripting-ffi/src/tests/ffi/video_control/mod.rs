@@ -45,7 +45,11 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
     let mut state = VideoState::new();
     state.open(
         id.clone(),
-        PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into()),
+        PlaybackSession::new(
+            Handle::new(AssetId::new()),
+            "clip.webm".into(),
+            state.budget(),
+        ),
     );
     world.insert_resource(state);
     (world, id)

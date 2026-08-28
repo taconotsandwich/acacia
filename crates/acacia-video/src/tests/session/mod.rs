@@ -4,7 +4,11 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 
 fn session() -> PlaybackSession {
-    PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into())
+    PlaybackSession::new(
+        Handle::new(AssetId::new()),
+        "clip.webm".into(),
+        Arc::new(crate::decode::budget::DecodeBudget::for_host()),
+    )
 }
 
 /// The audio slot a tick needs -- a mixer route under the `audio` feature and

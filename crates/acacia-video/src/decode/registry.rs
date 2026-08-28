@@ -24,6 +24,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::sync::Arc;
 
+use super::budget::DecodeThreads;
 use super::{VideoDecoder, VideoError};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -175,6 +176,14 @@ impl DecodeRequest {
 #[non_exhaustive]
 pub struct DecodeOptions {
     pub decode_audio: bool,
+    /// How many OS threads this decoder may create for itself.
+    ///
+    /// Every decoder here defaults to one thread per logical processor when
+    /// told nothing, and does that per decoder, so this is not an optimisation
+    /// knob -- it is the difference between a bounded process and one whose
+    /// thread count multiplies by the number of video elements in a document.
+    /// See [`crate::decode::budget`].
+    pub threads: DecodeThreads,
 }
 
 /// One decode backend: what it is, whether it can serve a request, and how to

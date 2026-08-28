@@ -13,7 +13,10 @@
 
 use acacia_loader::{Handle, HandleState};
 
+use std::sync::Arc;
+
 use crate::clip::VideoClip;
+use crate::decode::budget::DecodeBudget;
 use crate::decode::registry::Selection;
 use crate::decode::{VideoError, VideoFrame};
 use crate::error::PlaybackError;
@@ -170,6 +173,9 @@ impl AudioRouting {
 pub struct PlaybackSession {
     clip: Handle<VideoClip>,
     src: String,
+    /// The world's decode budget, carried so the decoder this session opens is
+    /// counted against the document that asked for it.
+    budget: Arc<DecodeBudget>,
     state: PlaybackState,
     looping: bool,
     speed: f32,
@@ -207,10 +213,11 @@ pub struct PlaybackSession {
 }
 
 impl PlaybackSession {
-    pub fn new(clip: Handle<VideoClip>, src: String) -> Self {
+    pub fn new(clip: Handle<VideoClip>, src: String, budget: Arc<DecodeBudget>) -> Self {
         Self {
             clip,
             src,
+            budget,
             state: PlaybackState::Stopped,
             looping: false,
             speed: 1.0,

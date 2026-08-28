@@ -33,6 +33,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 
 use crate::clip::VideoClip;
+use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::Selection;
 use crate::decode::{VideoDecoder, VideoError, VideoFrame};
 
@@ -51,6 +52,13 @@ pub struct StreamState {
     generation: u64,
     requested_clock: Option<f64>,
     pending_request: Option<FrameRequest>,
+    /// This stream's room in its world's decode budget.
+    ///
+    /// Held rather than read because dropping it is what returns the room, so
+    /// the reservation lasts exactly as long as the worker it paid for. Never
+    /// consulted after `for_clip`: what the decoder was opened with cannot
+    /// change under it.
+    _lease: DecodeLease,
     /// Whether [`Self::current`] answers the position last asked for.
     ///
     /// False from the moment a seek is requested until that seek's own frame
@@ -91,8 +99,12 @@ struct DecodeResponse {
 }
 
 impl StreamState {
-    pub fn for_clip(clip: Arc<VideoClip>) -> Result<Self, VideoError> {
-        let (decoder, selection) = clip.open_decoder()?;
+    pub fn for_clip(clip: Arc<VideoClip>, budget: &Arc<DecodeBudget>) -> Result<Self, VideoError> {
+        // Before the decoder, not after: a decoder opened and then refused room
+        // would have spawned its threads to be torn down again, which is the
+        // spike the budget exists to prevent.
+        let lease = budget.reserve()?;
+        let (decoder, selection) = clip.open_decoder(lease.threads())?;
         let decoder = DecoderPosition {
             decoder,
             current: None,
@@ -116,6 +128,7 @@ impl StreamState {
             generation: 0,
             requested_clock: None,
             pending_request: None,
+            _lease: lease,
             settled: true,
             selection,
         })

@@ -7,6 +7,7 @@
 //! only profile the engine plays -- nothing here links FFmpeg, and reading
 //! arbitrary author media is `acacia-video-ffmpeg`'s job in the editor.
 
+pub mod budget;
 pub mod registry;
 
 pub mod av1;
@@ -345,6 +346,11 @@ pub enum VideoError {
     /// backend is asked for anything, the source is already open.
     #[error("video source unavailable: {0}")]
     Source(String),
+    /// The engine is already decoding as much video as it will. Raised by
+    /// [`budget`], never by a backend: the media is fine and the device can
+    /// decode it, there is just no room left to open another one.
+    #[error("video decode budget is full: {0}")]
+    Capacity(String),
 }
 
 impl VideoError {
@@ -359,6 +365,7 @@ impl VideoError {
             Self::Unsupported(_) => Category::Unsupported,
             Self::Empty => Category::Empty,
             Self::Source(_) => Category::Source,
+            Self::Capacity(_) => Category::Capacity,
         }
     }
 }
@@ -385,6 +392,9 @@ pub(crate) fn open_canonical(
         source,
         registry::DecodeOptions {
             decode_audio,
+            // Threads stay at the default one: this path probes a clip and
+            // decodes its soundtrack at load, which is not real time and is not
+            // on any surface's budget.
             ..registry::DecodeOptions::default()
         },
     )

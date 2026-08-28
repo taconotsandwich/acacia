@@ -234,6 +234,17 @@ impl FfmpegDecoder {
         };
 
         // Video decoder + planar scaler (both own their state).
+        //
+        // Threading is left at libavcodec's own default -- one thread per
+        // logical processor -- and that is deliberate rather than overlooked.
+        // The engine's decode budget (`acacia_video::decode::budget`) bounds
+        // decoders that play on a surface, and this one never does: it probes,
+        // validates, and renders posters for the editor. Nothing opens two of
+        // these at once, and by the note above nothing may -- a second demuxer
+        // opened while one of these decodes corrupts it. So the multiplication
+        // the budget exists to stop is unreachable here, and capping a
+        // whole-file validation at one thread would cost the editor real time
+        // for no bound.
         let video_decoder = ff::codec::context::Context::from_parameters(vparams)
             .map_err(|e| VideoError::Decode(format!("video codec context: {e}")))?
             .decoder()
