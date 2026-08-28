@@ -636,6 +636,12 @@ pub trait Importer: Send + Sync + 'static {
     fn analyze(&self, request: &ImportAnalyzeRequest)
         -> Result<ImportAnalysis, AssetRegistryError>;
 
+    /// Executes one import action.
+    ///
+    /// An importer whose work can last longer than a moment must check
+    /// [`ImportProgressSink::is_cancelled`] while it runs. Returning an error
+    /// after observing cancellation is correct: the coordinator treats the
+    /// cancelled batch as the result and does not report that importer error.
     fn execute(
         &self,
         request: &ImportExecuteRequest,

@@ -11,19 +11,24 @@ use std::sync::Arc;
 use super::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
 use crate::format::{VideoCodec, VideoContainer};
 
-/// Aborts a decoder's in-flight work from another thread.
+/// Coordinates cooperative interruption of media work.
 ///
-/// A worker blocked inside `next_frame` cannot answer a shutdown request, so
-/// this is a separate handle rather than a method on the decoder: teardown
-/// holds the handle while the worker holds the decoder.
+/// A worker blocked inside `next_frame` cannot answer a shutdown request, so a
+/// decoder returns a `Send + Sync` handle that teardown can hold while the
+/// worker owns the decoder. Synchronous media work may instead borrow an
+/// implementation and observe it on the same thread.
 ///
-/// Implementations are advisory and idempotent. A request that arrives between
-/// operations applies to the next operation. Once that operation returns
-/// [`VideoError::Interrupted`], the request is acknowledged and the decoder may
-/// be repositioned and used again.
-pub trait DecodeInterrupt: Send + Sync {
+/// Implementations are advisory and idempotent. Decoder handles apply a request
+/// that arrives between operations to the next operation, then acknowledge it
+/// when that operation returns [`VideoError::Interrupted`] so the decoder can
+/// be repositioned and used again. A synchronous run-scoped implementation may
+/// instead remain set until that run ends.
+pub trait DecodeInterrupt {
     /// Ask the decoder to abandon what it is doing and fail its current call.
     fn interrupt(&self);
+
+    /// Whether interruption has been requested.
+    fn is_interrupted(&self) -> bool;
 }
 
 /// The ordinary implementation of [`DecodeInterrupt`]: a flag the decoder reads
@@ -63,6 +68,10 @@ impl InterruptFlag {
 impl DecodeInterrupt for InterruptFlag {
     fn interrupt(&self) {
         self.0.store(true, Ordering::Relaxed);
+    }
+
+    fn is_interrupted(&self) -> bool {
+        self.is_set()
     }
 }
 
@@ -138,7 +147,7 @@ pub trait VideoDecoder: Send {
     /// `None` means the decoder cannot be interrupted. A caller that has to
     /// bound its teardown must then treat a blocked worker as unrecoverable
     /// rather than assume its request was heard.
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
         None
     }
 }

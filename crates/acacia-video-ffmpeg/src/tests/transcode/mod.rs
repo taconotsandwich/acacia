@@ -2,7 +2,7 @@ use super::*;
 
 use std::time::{Duration, Instant};
 
-use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
+use acacia_video::{DecodeInterrupt, InterruptFlag, VideoAudioCodec, VideoCodec, VideoContainer};
 
 use crate::tests::{MP4, WEBM};
 use crate::{inspect, validate, validate_with_deadline};
@@ -148,6 +148,24 @@ fn a_past_deadline_interrupts_before_an_artifact_is_opened() {
         "{error}"
     );
     assert!(!output.exists(), "no finished artifact was written");
+}
+
+#[test]
+fn a_cancelled_transcode_reports_the_same_interrupted_error_as_an_expired_deadline() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let output = dir.path().join("out.webm");
+    let interrupt = InterruptFlag::default();
+    let mut cancel_after_first_frame = |_| interrupt.interrupt();
+    let mut options = TranscodeOptions {
+        interrupt: Some(&interrupt),
+        frame_progress: Some(&mut cancel_after_first_frame),
+        ..TranscodeOptions::default()
+    };
+
+    let error = transcode(WEBM, &output, &mut options)
+        .expect_err("the interrupt requested during transcoding stops the run");
+
+    assert!(matches!(error, acacia_video::VideoError::Interrupted));
 }
 
 #[test]

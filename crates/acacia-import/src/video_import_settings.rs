@@ -144,6 +144,7 @@ impl VideoImportSettings {
                 .expect("video output height is schema-validated"),
             keep_audio: self.keep_audio,
             deadline,
+            interrupt: None,
             frame_progress: None,
         }
     }

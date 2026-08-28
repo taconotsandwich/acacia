@@ -37,7 +37,7 @@ pub(super) fn decode_all_audio(
         .map_err(|error| crate::stream_error("audio", input_index, error))?;
 
     loop {
-        crate::check_deadline(deadline)?;
+        crate::check_deadline(deadline, None)?;
         let mut packet = ff::Packet::empty();
         match packet.read(&mut ictx) {
             Ok(()) if packet.stream() == audio.index => {
@@ -62,7 +62,7 @@ pub(super) fn decode_all_audio(
             }
         }
     }
-    crate::check_deadline(deadline)?;
+    crate::check_deadline(deadline, None)?;
 
     audio.decoder.send_eof().map_err(|e| {
         crate::stream_error(

@@ -1,8 +1,8 @@
 use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
-    process::{ChildStdin, ChildStdout},
-    sync::mpsc,
+    process::ChildStdout,
+    sync::{mpsc, Mutex},
 };
 
 use acacia_asset::{
@@ -15,6 +15,7 @@ use acacia_import_protocol::{
 };
 
 use super::super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
+use super::SharedStdin;
 
 pub(super) enum DriverCommand {
     Invoke {
@@ -29,6 +30,7 @@ pub(super) enum DriverCommand {
 }
 
 pub(super) enum InvocationEvent {
+    Started(u64),
     Progress(ImportProgressUpdate),
     Finished(Result<ImporterResponse, InvocationError>),
 }
@@ -38,7 +40,7 @@ pub(super) enum InvocationEvent {
     reason = "driver ownership is explicit at its spawn boundary"
 )]
 pub(super) fn run_driver(
-    mut stdin: ChildStdin,
+    stdin: SharedStdin,
     mut stdout: ChildStdout,
     commands: mpsc::Receiver<DriverCommand>,
     startup: mpsc::SyncSender<Result<ImporterCatalog, WorkerStartupError>>,
@@ -49,7 +51,7 @@ pub(super) fn run_driver(
     expected_build_identity: String,
 ) {
     let catalog = startup_handshake(
-        &mut stdin,
+        &stdin,
         &mut stdout,
         &executable,
         process_id,
@@ -70,7 +72,7 @@ pub(super) fn run_driver(
                 reply,
             } => {
                 let result = invoke_protocol(
-                    &mut stdin,
+                    &stdin,
                     &mut stdout,
                     &mut next_request_id,
                     &importer_id,
@@ -83,8 +85,7 @@ pub(super) fn run_driver(
                 }
             }
             DriverCommand::Shutdown { reply } => {
-                let _ = write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown);
-                drop(stdin);
+                let _ = write_shared_frame(&stdin, &CoordinatorFrame::Shutdown);
                 let _ = reply.send(());
                 return;
             }
@@ -93,7 +94,7 @@ pub(super) fn run_driver(
 }
 
 pub(super) fn invoke_protocol(
-    stdin: &mut impl Write,
+    stdin: &Mutex<impl Write>,
     stdout: &mut impl Read,
     next_request_id: &mut u64,
     importer_id: &str,
@@ -112,11 +113,14 @@ pub(super) fn invoke_protocol(
             InvocationError::Transport(WorkerTransportError::Protocol(error.to_string()))
         })?;
     let invoke_frame = CoordinatorFrame::Invoke(Box::new(invocation));
-    write_coordinator_frame(stdin, &invoke_frame).map_err(|error| {
+    write_shared_frame(stdin, &invoke_frame).map_err(|error| {
         InvocationError::Transport(WorkerTransportError::Protocol(format!(
             "failed to send import worker request: {error}"
         )))
     })?;
+    events
+        .send(InvocationEvent::Started(request_id))
+        .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
     let completion = loop {
         let frame = read_worker_frame(stdout).map_err(|error| {
             InvocationError::Transport(WorkerTransportError::Protocol(format!(
@@ -180,8 +184,19 @@ pub(super) fn invoke_protocol(
     }
 }
 
+pub(super) fn cancel_protocol(
+    stdin: &Mutex<impl Write>,
+    request_id: u64,
+) -> Result<(), InvocationError> {
+    write_shared_frame(stdin, &CoordinatorFrame::Cancel { request_id }).map_err(|error| {
+        InvocationError::Transport(WorkerTransportError::Protocol(format!(
+            "failed to cancel import worker request {request_id}: {error}"
+        )))
+    })
+}
+
 fn startup_handshake(
-    stdin: &mut ChildStdin,
+    stdin: &Mutex<impl Write>,
     stdout: &mut ChildStdout,
     executable: &Path,
     process_id: u32,
@@ -199,7 +214,7 @@ fn startup_handshake(
             path: executable.to_path_buf(),
             source,
         })?;
-    write_coordinator_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
+    write_shared_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
         |source| WorkerStartupError::WriteInitialization {
             path: executable.to_path_buf(),
             source,
@@ -243,4 +258,14 @@ fn startup_handshake(
             source,
         })?;
     Ok(ready.catalog().clone())
+}
+
+fn write_shared_frame(
+    stdin: &Mutex<impl Write>,
+    frame: &CoordinatorFrame,
+) -> Result<(), acacia_import_protocol::FrameError> {
+    let mut stdin = stdin.lock().map_err(|_| {
+        std::io::Error::other("import worker stdin lock was poisoned before a frame write")
+    })?;
+    write_coordinator_frame(&mut *stdin, frame)
 }

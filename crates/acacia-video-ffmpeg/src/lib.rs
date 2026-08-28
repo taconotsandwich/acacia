@@ -16,7 +16,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_video::{
-    FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata, VideoSource,
+    DecodeInterrupt, FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata,
+    VideoSource,
 };
 
 mod decoder;
@@ -31,8 +32,13 @@ pub use transcode::{
     transcode, transcode_path, TranscodeOptions, TranscodeReport, PROFILE_VERSION,
 };
 
-pub(crate) fn check_deadline(deadline: Option<Instant>) -> Result<(), VideoError> {
-    if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+pub(crate) fn check_deadline(
+    deadline: Option<Instant>,
+    interrupt: Option<&dyn DecodeInterrupt>,
+) -> Result<(), VideoError> {
+    if deadline.is_some_and(|deadline| Instant::now() >= deadline)
+        || interrupt.is_some_and(DecodeInterrupt::is_interrupted)
+    {
         Err(VideoError::Interrupted)
     } else {
         Ok(())
@@ -171,7 +177,7 @@ fn open_with_deadline(
     if source.size() == 0 {
         return Err(VideoError::Empty);
     }
-    check_deadline(deadline)?;
+    check_deadline(deadline, None)?;
     FfmpegDecoder::from_source(FfmpegSource::new(source)?, decode_audio, deadline)
 }
 

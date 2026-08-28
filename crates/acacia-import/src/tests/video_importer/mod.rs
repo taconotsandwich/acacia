@@ -4,6 +4,7 @@ use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer};
 
 use crate::video_import_settings::{VideoImportMode, VideoImportSettings};
 
+mod cancellation;
 mod progress;
 
 const WEBM: &[u8] =

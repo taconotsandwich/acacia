@@ -32,6 +32,7 @@ enum ExecutionEvent {
 struct ExecutionProgressSink {
     action: ImportBatchAction,
     sender: mpsc::Sender<ExecutionEvent>,
+    cancellation: super::ImportBatchCancellation,
 }
 
 impl ImportProgressSink for ExecutionProgressSink {
@@ -40,6 +41,10 @@ impl ImportProgressSink for ExecutionProgressSink {
             action: self.action.clone(),
             update,
         });
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancellation.is_cancelled()
     }
 }
 
@@ -161,11 +166,13 @@ impl ImportPipeline {
                         }
                         let importer_registry = self.importer_registry.clone();
                         let sender = sender.clone();
+                        let cancellation = reporter.cancellation();
                         let panic_failure = pending.task_panic_failure();
                         scope.spawn(move || {
                             let mut progress = ExecutionProgressSink {
                                 action: action.clone(),
                                 sender,
+                                cancellation,
                             };
                             let result = catch_unwind(AssertUnwindSafe(|| {
                                 pending.run(&importer_registry, &mut progress)

@@ -97,7 +97,7 @@ impl VideoDecoder for CountingDecoder {
         VideoContainer::Other("none".into())
     }
 
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
         Some(self.interrupted.clone())
     }
 }

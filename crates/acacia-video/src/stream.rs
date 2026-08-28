@@ -129,7 +129,7 @@ pub struct StreamState {
     /// `None` is a backend that cannot be interrupted, and it is read as one:
     /// teardown waits the same budget and then walks away, rather than
     /// assuming a request nobody could hear was heard.
-    interrupt: Option<Arc<dyn DecodeInterrupt>>,
+    interrupt: Option<Arc<dyn DecodeInterrupt + Send + Sync>>,
     clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
     revision: u64,

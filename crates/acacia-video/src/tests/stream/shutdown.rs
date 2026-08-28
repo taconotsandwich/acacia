@@ -48,6 +48,13 @@ impl DecodeInterrupt for Gate {
     fn interrupt(&self) {
         self.release();
     }
+
+    fn is_interrupted(&self) -> bool {
+        self.state
+            .lock()
+            .expect("gate mutex is not poisoned")
+            .released
+    }
 }
 
 struct BlockingDecoder {
@@ -104,9 +111,9 @@ impl VideoDecoder for BlockingDecoder {
         VideoContainer::WebM
     }
 
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
         self.interruptible
-            .then(|| Arc::clone(&self.gate) as Arc<dyn DecodeInterrupt>)
+            .then(|| Arc::clone(&self.gate) as Arc<dyn DecodeInterrupt + Send + Sync>)
     }
 }
 

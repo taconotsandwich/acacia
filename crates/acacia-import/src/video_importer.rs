@@ -1,5 +1,6 @@
+use std::cell::{Cell, RefCell};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -7,7 +8,7 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
     ImportResult, ImportStage, Importer, ImporterMetadata,
 };
-use acacia_video::{DecodeRequest, Unsupported};
+use acacia_video::{DecodeInterrupt, DecodeRequest, Unsupported};
 use acacia_video_ffmpeg::{SourceInspection, TranscodeOptions};
 
 use crate::video_import_settings::{
@@ -67,6 +68,7 @@ impl Importer for VideoImporter {
         let settings = decode_video_settings(ctx.settings())?;
         let deadline = import_deadline(settings.max_import_seconds)?;
 
+        ensure_not_cancelled(progress)?;
         progress.report(progress_update("probing", 0, None));
         // Three questions in the order that costs least. What does the header
         // claim? Is the claim within the source limits? Does the requested
@@ -75,6 +77,7 @@ impl Importer for VideoImporter {
         let inspection = acacia_video_ffmpeg::inspect_path(source_path).map_err(|error| {
             AssetRegistryError::Import(format!("video could not be read: {error}"))
         })?;
+        ensure_not_cancelled(progress)?;
         settings
             .limits()
             .check(&inspection)
@@ -88,6 +91,7 @@ impl Importer for VideoImporter {
             }
 
             if settings.validation == VideoValidation::Full {
+                ensure_not_cancelled(progress)?;
                 acacia_video_ffmpeg::validate_path_with_deadline(source_path, deadline).map_err(
                     |error| {
                         video_work_error(
@@ -99,9 +103,11 @@ impl Importer for VideoImporter {
                         )
                     },
                 )?;
+                ensure_not_cancelled(progress)?;
             }
         }
 
+        ensure_not_cancelled(progress)?;
         if let Some(parent) = pending_output.output_path().parent() {
             fs::create_dir_all(parent)?;
         }
@@ -115,16 +121,18 @@ impl Importer for VideoImporter {
             // work immediately before the transcoder does it again.
             let mut progress_error = None;
             let transcode_result = {
+                let progress_interrupt = ImportProgressInterrupt::new(progress);
                 let mut report_frame = |completed| {
                     if progress_error.is_some() {
                         return;
                     }
                     match ImportProgressUpdate::new("transcoding", completed, total_frames) {
-                        Ok(update) => progress.report(update),
+                        Ok(update) => progress_interrupt.report(update),
                         Err(error) => progress_error = Some(error),
                     }
                 };
                 let mut transcode_options = settings.transcode_options(deadline);
+                transcode_options.interrupt = Some(&progress_interrupt);
                 transcode_options.frame_progress = Some(&mut report_frame);
                 acacia_video_ffmpeg::transcode_path(
                     source_path,
@@ -147,9 +155,11 @@ impl Importer for VideoImporter {
                 )));
             }
         } else {
-            fs::copy(source_path, pending_output.path())?;
+            copy_with_cancellation(source_path, pending_output.path(), progress)?;
         }
+        ensure_not_cancelled(progress)?;
         progress.report(progress_update("publishing", 0, None));
+        ensure_not_cancelled(progress)?;
         let output_path = pending_output.publish()?;
 
         Ok(ImportResult::single(
@@ -161,6 +171,62 @@ impl Importer for VideoImporter {
                 .map(acacia_asset::ImportAssetDependency::asset_id)
                 .collect(),
         ))
+    }
+}
+
+struct ImportProgressInterrupt<'progress> {
+    progress: RefCell<&'progress mut dyn ImportProgressSink>,
+    interrupted: Cell<bool>,
+}
+
+impl<'progress> ImportProgressInterrupt<'progress> {
+    fn new(progress: &'progress mut dyn ImportProgressSink) -> Self {
+        Self {
+            progress: RefCell::new(progress),
+            interrupted: Cell::new(false),
+        }
+    }
+
+    fn report(&self, update: ImportProgressUpdate) {
+        self.progress.borrow_mut().report(update);
+    }
+}
+
+impl DecodeInterrupt for ImportProgressInterrupt<'_> {
+    fn interrupt(&self) {
+        self.interrupted.set(true);
+    }
+
+    fn is_interrupted(&self) -> bool {
+        self.interrupted.get() || self.progress.borrow().is_cancelled()
+    }
+}
+
+fn ensure_not_cancelled(progress: &dyn ImportProgressSink) -> Result<(), AssetRegistryError> {
+    if progress.is_cancelled() {
+        Err(AssetRegistryError::Import(
+            "video import was cancelled".to_string(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn copy_with_cancellation(
+    source_path: &Path,
+    output_path: &Path,
+    progress: &dyn ImportProgressSink,
+) -> Result<(), AssetRegistryError> {
+    let mut source = fs::File::open(source_path)?;
+    let mut output = fs::File::create(output_path)?;
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        ensure_not_cancelled(progress)?;
+        let read = source.read(&mut buffer)?;
+        if read == 0 {
+            return Ok(());
+        }
+        output.write_all(&buffer[..read])?;
     }
 }
 

@@ -233,6 +233,71 @@ fn cancelling_an_active_selected_batch_drains_workers_without_publishing() {
 }
 
 #[test]
+fn an_importer_cancelled_mid_execute_makes_the_batch_report_cancelled_without_completing_the_action()
+{
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create assets");
+    let source = asset_dir.join("active.supervisor");
+    std::fs::write(&source, b"cancel").expect("write cancellation-aware source");
+
+    let service = fixture_service_with_packages(
+        &project_root,
+        [crate::worker::test_importers::PACKAGE_SUPERVISOR_PROBE],
+        WorkerPoolConfig::default(),
+    );
+    let cancellation = ImportBatchCancellation::new();
+    let import_cancellation = cancellation.clone();
+    let progress = Arc::new(Mutex::new(Vec::new()));
+    let import_progress = Arc::clone(&progress);
+    let import_service = service.clone();
+    let import_source = source.clone();
+    let worker = std::thread::spawn(move || {
+        import_service.import_files_with_progress(
+            &[import_source],
+            ImportOptions::default(),
+            &import_cancellation,
+            |event| import_progress.lock().unwrap().push(event),
+        )
+    });
+
+    wait_for_path(&source.with_extension("entered"));
+    cancellation.cancel();
+
+    assert_eq!(
+        worker.join().expect("join cancelled import").unwrap(),
+        ImportBatchCompletion::Cancelled
+    );
+    assert!(source.with_extension("cancelled").exists());
+    assert!(!source.with_extension("completed").exists());
+    assert!(!progress.lock().unwrap().iter().any(|event| matches!(
+        event,
+        ImportBatchProgress::ActionCompleted { .. }
+            | ImportBatchProgress::Publishing { .. }
+            | ImportBatchProgress::Published { .. }
+    )));
+    let snapshot = ProjectImportStore::open(&project_root).expect("open cancelled project");
+    assert!(snapshot.generation_sha256().is_none());
+    assert!(snapshot
+        .registry()
+        .lookup_by_path("assets/active.supervisor")
+        .is_none());
+}
+
+fn wait_for_path(path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !path.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "path did not appear: {}",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
 fn progress_callback_can_reenter_project_service_without_deadlock() {
     let project = tempfile::tempdir().expect("project tempdir");
     let project_root = project.path().canonicalize().expect("canonical project");

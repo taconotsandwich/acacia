@@ -29,7 +29,7 @@ use std::time::Instant;
 
 use ffmpeg_next as ff;
 
-use acacia_video::{VideoError, VideoSource};
+use acacia_video::{DecodeInterrupt, VideoError, VideoSource};
 
 use crate::decoder::FfmpegSource;
 
@@ -64,12 +64,12 @@ pub struct TranscodeOptions<'progress> {
     /// Whether the source's soundtrack is carried over.
     pub keep_audio: bool,
     /// When the run must have finished by, if the caller bounds it.
-    ///
-    /// This is not an interrupt flag because the import worker protocol has no
-    /// cancel frame and batch cancellation is observed only between actions.
-    /// Until a caller can change its mind during one run, a flag would add no
-    /// behavior; the worker can set and explain its own wall-clock deadline.
     pub deadline: Option<Instant>,
+    /// Supplies cooperative cancellation for a run already in progress.
+    ///
+    /// Cancellation and deadline expiry both produce [`VideoError::Interrupted`]
+    /// because each means the current media work was asked to stop.
+    pub interrupt: Option<&'progress dyn DecodeInterrupt>,
     /// Receives the cumulative number of picture frames written so far.
     ///
     /// A callback keeps this media crate concerned with frame counts while
@@ -84,6 +84,7 @@ impl Default for TranscodeOptions<'_> {
             max_height: u32::MAX,
             keep_audio: true,
             deadline: None,
+            interrupt: None,
             frame_progress: None,
         }
     }
@@ -144,7 +145,7 @@ fn run(
     output: &Path,
     options: &mut TranscodeOptions<'_>,
 ) -> Result<TranscodeReport, VideoError> {
-    crate::check_deadline(options.deadline)?;
+    crate::check_deadline(options.deadline, options.interrupt)?;
     let mut input = ff::format::input(source.file_path())
         .map_err(|e| VideoError::Decode(format!("open input (transcode): {e}")))?;
     let mut muxer = ff::format::output_as(output, CONTAINER)
@@ -186,12 +187,12 @@ fn run(
     let audio_summary = if let Some(mut audio) = audio {
         let input_index = audio.input_index();
         for (stream, packet) in input.packets() {
-            crate::check_deadline(options.deadline)?;
+            crate::check_deadline(options.deadline, options.interrupt)?;
             if stream.index() == input_index {
                 audio.push(&packet, &mut muxer)?;
             }
         }
-        crate::check_deadline(options.deadline)?;
+        crate::check_deadline(options.deadline, options.interrupt)?;
         let summary = audio.finish(&mut muxer)?;
         input = ff::format::input(source.file_path())
             .map_err(|e| VideoError::Decode(format!("reopen input (transcode): {e}")))?;
@@ -202,7 +203,7 @@ fn run(
 
     let mut video = plan.begin(&input)?;
     for (stream, packet) in input.packets() {
-        crate::check_deadline(options.deadline)?;
+        crate::check_deadline(options.deadline, options.interrupt)?;
         if stream.index() == video.input_index() {
             let frames_before_packet = video.frames();
             video.push(&packet, &mut muxer)?;
@@ -213,7 +214,7 @@ fn run(
             );
         }
     }
-    crate::check_deadline(options.deadline)?;
+    crate::check_deadline(options.deadline, options.interrupt)?;
 
     let frames_before_finish = video.frames();
     video.finish(&mut muxer)?;
@@ -222,6 +223,7 @@ fn run(
         frames_before_finish,
         video.frames(),
     );
+    crate::check_deadline(options.deadline, options.interrupt)?;
     muxer
         .write_trailer()
         .map_err(|e| VideoError::Decode(format!("write trailer: {e}")))?;

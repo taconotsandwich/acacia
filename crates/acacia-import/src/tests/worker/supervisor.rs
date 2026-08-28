@@ -18,6 +18,7 @@ use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
 use crate::worker::test_importers::PACKAGE_PROGRESS_REPORTING;
 use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
+use crate::ImportBatchCancellation;
 
 const IMPORTER_ID: &str = "test-supervisor-probe";
 const PACKAGE_ID: &str = "acacia-test-import-supervisor-probe";
@@ -37,6 +38,18 @@ struct CoordinatorProgressSink<'a> {
 impl ImportProgressSink for CoordinatorProgressSink<'_> {
     fn report(&mut self, update: ImportProgressUpdate) {
         self.events.push(CoordinatorEvent::Progress(update));
+    }
+}
+
+struct CancellationSink {
+    cancellation: ImportBatchCancellation,
+}
+
+impl ImportProgressSink for CancellationSink {
+    fn report(&mut self, _update: ImportProgressUpdate) {}
+
+    fn is_cancelled(&self) -> bool {
+        self.cancellation.is_cancelled()
     }
 }
 
@@ -83,6 +96,41 @@ fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() 
             CoordinatorEvent::Finished,
         ]
     );
+}
+
+#[test]
+fn out_of_process_cancellation_reaches_the_worker_and_stops_the_importer() {
+    let project = tempfile::tempdir().unwrap();
+    let registry = Arc::new(probe_registry(pool_config(
+        1,
+        Duration::from_secs(5),
+        Duration::from_secs(5),
+    )));
+    let probe = probe_request(project.path(), "cancel.supervisor", "cancel");
+    let source = probe.source.clone();
+    let cancellation = ImportBatchCancellation::new();
+    let worker_cancellation = cancellation.clone();
+    let worker_registry = Arc::clone(&registry);
+    let worker = std::thread::spawn(move || {
+        worker_registry.execute(
+            IMPORTER_ID,
+            &probe.request,
+            &mut CancellationSink {
+                cancellation: worker_cancellation,
+            },
+        )
+    });
+
+    wait_for_file(&source.with_extension("entered"));
+    cancellation.cancel();
+    let failure = worker
+        .join()
+        .expect("join cancelled worker invocation")
+        .expect_err("the cooperative importer returns after cancellation");
+
+    assert_eq!(failure.kind(), ImportFailureKind::ImporterRejected);
+    assert!(source.with_extension("cancelled").exists());
+    assert!(!source.with_extension("completed").exists());
 }
 
 #[test]
@@ -292,7 +340,7 @@ fn probe_request(project: &Path, source_name: &str, command: &str) -> ProbeReque
     let primary =
         ImportPrimaryInput::new(asset_id, source_key, hash_file(&source).unwrap()).unwrap();
     let action_variant = match command {
-        "success" | "abort" | "block" => command.to_string(),
+        "success" | "abort" | "block" | "cancel" => command.to_string(),
         value => {
             let milliseconds = value.strip_prefix("sleep:").unwrap();
             format!("sleep-{milliseconds}-milliseconds")

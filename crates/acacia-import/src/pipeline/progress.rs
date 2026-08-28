@@ -126,6 +126,10 @@ impl<'a> ImportBatchProgressReporter<'a> {
     pub(crate) fn is_cancelled(&self) -> bool {
         self.cancellation.is_cancelled()
     }
+
+    pub(crate) fn cancellation(&self) -> ImportBatchCancellation {
+        self.cancellation.clone()
+    }
 }
 
 pub(crate) struct ImportBatchActionProgressSink<'reporter, 'callback> {
@@ -139,6 +143,10 @@ impl ImportProgressSink for ImportBatchActionProgressSink<'_, '_> {
             action: self.action.clone(),
             update,
         });
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.reporter.is_cancelled()
     }
 }
 

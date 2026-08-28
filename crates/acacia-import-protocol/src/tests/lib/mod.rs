@@ -75,6 +75,19 @@ fn frames_after_hello_roundtrip_without_negotiation() {
 }
 
 #[test]
+fn a_cancel_frame_roundtrips_with_its_request_id() {
+    let frame = CoordinatorFrame::Cancel { request_id: 37 };
+    let mut encoded = Vec::new();
+
+    write_coordinator_frame(&mut encoded, &frame).unwrap();
+
+    assert_eq!(
+        read_coordinator_frame(&mut encoded.as_slice()).unwrap(),
+        frame
+    );
+}
+
+#[test]
 fn invocation_requires_nonzero_id_and_canonical_importer_id() {
     let request = || {
         ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {

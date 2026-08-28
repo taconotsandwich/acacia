@@ -80,6 +80,11 @@ fn serialized_progress_update_refuses_completed_beyond_total() {
     assert!(error.to_string().contains("10"));
 }
 
+#[test]
+fn a_progress_sink_is_not_cancelled_unless_it_says_otherwise() {
+    assert!(!().is_cancelled());
+}
+
 fn execute_request(
     asset_id: AssetId,
     source_path: &str,

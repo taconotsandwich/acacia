@@ -129,7 +129,7 @@ impl FfmpegDecoder {
         decode_audio: bool,
         deadline: Option<Instant>,
     ) -> Result<Self, VideoError> {
-        crate::check_deadline(deadline)?;
+        crate::check_deadline(deadline, None)?;
         init_ffmpeg()?;
 
         let ictx = ff::format::input(source.file_path())
@@ -453,7 +453,7 @@ impl VideoDecoder for FfmpegDecoder {
                 return Ok(None);
             }
 
-            crate::check_deadline(self.deadline)?;
+            crate::check_deadline(self.deadline, None)?;
             let mut packet = ff::Packet::empty();
             match packet.read(&mut self.ictx) {
                 Ok(()) if packet.stream() == self.video_index => {
@@ -531,7 +531,7 @@ impl VideoDecoder for FfmpegDecoder {
     /// growth under exactly the surface churn that motivates the bound. The
     /// callback also only covers demuxer I/O, not decode. This backend is
     /// editor-bound, where teardown is not on a frame budget.
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
         None
     }
 }

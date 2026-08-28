@@ -350,8 +350,8 @@ impl VideoDecoder for Av1Decoder {
     /// What the handle buys is a bounded teardown: a worker part-way through a
     /// decode-forward over a long GOP would otherwise be joined for the whole
     /// of it, on the frame that dropped the surface.
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
-        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt>)
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
+        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt + Send + Sync>)
     }
 }
 

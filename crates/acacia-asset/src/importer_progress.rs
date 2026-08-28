@@ -75,10 +75,15 @@ pub struct ImportProgressUpdateError {
     total: u64,
 }
 
-/// Receives progress updates produced while an importer executes.
+/// Receives progress updates and cancellation state while an importer executes.
 pub trait ImportProgressSink {
     /// Reports the importer's latest progress.
     fn report(&mut self, update: ImportProgressUpdate);
+
+    /// Whether the caller has asked the running importer to stop.
+    fn is_cancelled(&self) -> bool {
+        false
+    }
 }
 
 impl ImportProgressSink for () {
