@@ -1,0 +1,121 @@
+# shellcheck shell=bash
+set -uo pipefail
+
+started_client_pid=""
+client_pids=()
+client_process_groups=0
+next_display_offset=0
+xvfb_display_first=100
+xvfb_display_range=300
+
+# Concurrent `xvfb-run -a` clients can settle on the same display before its
+# lock exists, so the first client to exit tears down the server another uses.
+reserve_display_number() {
+    local result_name="$1" base candidate attempts
+    base=$(( $$ % xvfb_display_range ))
+    for (( attempts = 0; attempts < xvfb_display_range; attempts++ )); do
+        candidate=$((xvfb_display_first + (base + next_display_offset) % xvfb_display_range))
+        next_display_offset=$((next_display_offset + 1))
+        if [[ ! -e "/tmp/.X${candidate}-lock" ]]; then
+            printf -v "$result_name" '%s' "$candidate"
+            return 0
+        fi
+    done
+    fail client-display \
+        "no free X display number in $xvfb_display_first..$((xvfb_display_first + xvfb_display_range))"
+    finish
+}
+client_needs_kill() {
+    [[ "$client_process_groups" -eq 1 ]] || job_is_running "$1"
+}
+signal_client() {
+    local signal="$1" pid="$2" target="$2"
+    [[ "$client_process_groups" -eq 1 ]] && target="-$pid"
+    kill "-$signal" -- "$target" >/dev/null 2>&1 || true
+}
+start_client() {
+    local nonce="$1" log_path="$2" display_number="" client_command=()
+    if [[ "$host_identity" == Linux/x86_64 ]]; then
+        reserve_display_number display_number
+        client_process_groups=1
+        client_command=(
+            setsid xvfb-run -n "$display_number"
+            '--server-args=-screen 0 1280x720x24 -nolisten tcp'
+            "$client_executable"
+        )
+    else
+        client_command=("$client_executable")
+    fi
+    (
+        cd -- "$client_working_dir" || exit 125
+        exec env \
+            ACACIA_CONFORMANCE_ROLE=client \
+            ACACIA_CONFORMANCE_TRANSPORT=quic \
+            "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$host_http_port" \
+            "ACACIA_CONFORMANCE_NETWORK_PORT=$host_network_port" \
+            "ACACIA_CONFORMANCE_CLIENT_NONCE=$nonce" \
+            "ACACIA_CONFORMANCE_ITERATIONS=$client_iterations" \
+            ACACIA_CONFORMANCE_SOAK_SECONDS=0 \
+            "${client_command[@]}"
+    ) >"$log_path" 2>&1 &
+    started_client_pid=$!
+    client_pids+=("$started_client_pid")
+}
+wait_for_process() {
+    local pid="$1" timeout_seconds="$2" deadline
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        if ! kill -0 "$pid" >/dev/null 2>&1; then
+            wait "$pid"
+            return $?
+        fi
+        sleep 0.25
+    done
+    signal_client TERM "$pid"
+    sleep 1
+    client_needs_kill "$pid" && signal_client KILL "$pid"
+    wait "$pid" >/dev/null 2>&1 || true
+    return 124
+}
+valid_client_result() {
+    local log_path="$1" result="" line field
+    while IFS= read -r line; do
+        case "$line" in
+            'ACACIA_BACKEND_CONFORMANCE_CLIENT '*)
+                result="${line#ACACIA_BACKEND_CONFORMANCE_CLIENT }"
+                ;;
+        esac
+    done <"$log_path"
+    if [[ -z "$result" ]]; then
+        return 1
+    fi
+    for field in Succeeded TypedHttp ServiceInjection WorldThread BroadcastReceived ReplayRejected; do
+        if [[ "$result" != *"\"$field\":true"* ]]; then
+            return 1
+        fi
+    done
+    if [[ "$result" =~ \"Pongs\":([0-9]+) ]] \
+        && (( BASH_REMATCH[1] >= client_iterations )); then
+        return 0
+    fi
+    return 1
+}
+check_client() {
+    local label="$1" pid="$2" log_path="$3" status index
+    if wait_for_process "$pid" 90; then
+        status=0
+    else
+        status=$?
+    fi
+    for (( index = 0; index < ${#client_pids[@]}; index++ )); do
+        if [[ "${client_pids[$index]}" == "$pid" ]]; then
+            client_pids[$index]=""
+        fi
+    done
+    if [[ "$status" -eq 0 ]] && valid_client_result "$log_path"; then
+        pass "$label" "authenticated QUIC and HTTP round-trips completed"
+    else
+        fail "$label" "client failed or returned incomplete proof (status $status)"
+        printf '%s logs:\n%s\n' "$label" "$(<"$log_path")" >&2
+    fi
+}

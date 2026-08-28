@@ -25,9 +25,7 @@ cluster_cleanup_needed=0
 kubectl_context="kind-$cluster_name"
 port_forward_pid="" port_forward_log="" forwarded_http_port=""
 port_forward_count=0
-delete_pid="" started_client_pid=""
-client_pids=()
-client_process_groups=0
+delete_pid=""
 pass() {
     printf 'ok    %-18s %s\n' "$1" "$2"
 }
@@ -41,14 +39,6 @@ job_is_running() {
         [[ "$active" == "$expected" ]] && return 0
     done < <(jobs -p)
     return 1
-}
-client_needs_kill() {
-    [[ "$client_process_groups" -eq 1 ]] || job_is_running "$1"
-}
-signal_client() {
-    local signal="$1" pid="$2" target="$2"
-    [[ "$client_process_groups" -eq 1 ]] && target="-$pid"
-    kill "-$signal" -- "$target" >/dev/null 2>&1 || true
 }
 stop_port_forward() {
     if [[ -n "$port_forward_pid" ]]; then
@@ -91,7 +81,6 @@ cleanup() {
     fi
     return "$status"
 }
-trap cleanup EXIT
 finish() {
     if [[ "$failures" -eq 0 ]]; then
         printf 'all checks passed\n'
@@ -268,81 +257,6 @@ admit_pod() {
         return 1
     fi
 }
-start_client() {
-    local nonce="$1" log_path="$2"
-    (
-        cd -- "$client_working_dir" || exit 125
-        exec env \
-            ACACIA_CONFORMANCE_ROLE=client \
-            ACACIA_CONFORMANCE_TRANSPORT=quic \
-            "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$host_http_port" \
-            "ACACIA_CONFORMANCE_NETWORK_PORT=$host_network_port" \
-            "ACACIA_CONFORMANCE_CLIENT_NONCE=$nonce" \
-            "ACACIA_CONFORMANCE_ITERATIONS=$client_iterations" \
-            ACACIA_CONFORMANCE_SOAK_SECONDS=0 \
-            "${client_command[@]}"
-    ) >"$log_path" 2>&1 &
-    started_client_pid=$!
-    client_pids+=("$started_client_pid")
-}
-wait_for_process() {
-    local pid="$1" timeout_seconds="$2" deadline
-    deadline=$((SECONDS + timeout_seconds))
-    while (( SECONDS < deadline )); do
-        if ! kill -0 "$pid" >/dev/null 2>&1; then
-            wait "$pid"
-            return $?
-        fi
-        sleep 0.25
-    done
-    signal_client TERM "$pid"
-    sleep 1
-    client_needs_kill "$pid" && signal_client KILL "$pid"
-    wait "$pid" >/dev/null 2>&1 || true
-    return 124
-}
-valid_client_result() {
-    local log_path="$1" result="" line field
-    while IFS= read -r line; do
-        case "$line" in
-            'ACACIA_BACKEND_CONFORMANCE_CLIENT '*)
-                result="${line#ACACIA_BACKEND_CONFORMANCE_CLIENT }"
-                ;;
-        esac
-    done <"$log_path"
-    if [[ -z "$result" ]]; then
-        return 1
-    fi
-    for field in Succeeded TypedHttp ServiceInjection WorldThread BroadcastReceived ReplayRejected; do
-        if [[ "$result" != *"\"$field\":true"* ]]; then
-            return 1
-        fi
-    done
-    if [[ "$result" =~ \"Pongs\":([0-9]+) ]] \
-        && (( BASH_REMATCH[1] >= client_iterations )); then
-        return 0
-    fi
-    return 1
-}
-check_client() {
-    local label="$1" pid="$2" log_path="$3" status index
-    if wait_for_process "$pid" 90; then
-        status=0
-    else
-        status=$?
-    fi
-    for (( index = 0; index < ${#client_pids[@]}; index++ )); do
-        if [[ "${client_pids[$index]}" == "$pid" ]]; then
-            client_pids[$index]=""
-        fi
-    done
-    if [[ "$status" -eq 0 ]] && valid_client_result "$log_path"; then
-        pass "$label" "authenticated QUIC and HTTP round-trips completed"
-    else
-        fail "$label" "client failed or returned incomplete proof (status $status)"
-        printf '%s logs:\n%s\n' "$label" "$(<"$log_path")" >&2
-    fi
-}
 observe_endpoint_removal_before_termination() {
     local pod="$1" deadline deletion_timestamp endpoint_status running_since
     deadline=$((SECONDS + 20))
@@ -416,6 +330,9 @@ if ! workspace_root="$(cd -- "$script_dir/../.." 2>/dev/null && pwd -P)"; then
     fail workspace-root "cannot resolve the repository root"
     finish
 fi
+# shellcheck source=containers/kubernetes/conformance-client
+source "$workspace_root/containers/kubernetes/conformance-client"
+trap cleanup EXIT
 for required in cargo curl kind kubectl; do
     require_command "$required"
 done
@@ -436,7 +353,6 @@ if [[ "$kind_config_contents" == *REPLACE_WITH_LINUX_AMD64_MANIFEST_DIGEST* ]]; 
     finish
 fi
 host_identity="$(uname -s)/$(uname -m)"
-client_command=()
 if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-k8s-conformance.XXXXXX")"; then
     pass temporary-dir "$temporary_dir"
 else
@@ -494,12 +410,6 @@ fi
 if [[ ! -x "$client_executable" ]]; then
     fail client-product "executable is missing: $client_executable"
     finish
-fi
-if [[ "$host_identity" == Linux/x86_64 ]]; then
-    client_process_groups=1
-    client_command=(setsid xvfb-run -a '--server-args=-screen 0 1280x720x24 -nolisten tcp' "$client_executable")
-else
-    client_command=("$client_executable")
 fi
 pass client-product "$client_executable"
 cluster_cleanup_needed=1
