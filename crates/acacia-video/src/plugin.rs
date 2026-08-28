@@ -15,6 +15,10 @@ use crate::ui::VideoUiExtension;
 struct VideoLoaderRegistered;
 impl acacia_ecs::Resource for VideoLoaderRegistered {}
 
+/// Marker resource: the playback shutdown hook has been registered.
+struct VideoShutdownRegistered;
+impl acacia_ecs::Resource for VideoShutdownRegistered {}
+
 /// Schedule marker so UI systems are registered exactly once.
 #[cfg(feature = "ui")]
 struct VideoSystemsRegistered;
@@ -25,6 +29,15 @@ impl Plugin for VideoPlugin {
     fn build(&self, app: &mut App) {
         if app.world.get_resource::<VideoState>().is_none() {
             app.add_resource(VideoState::new());
+        }
+
+        if app
+            .world
+            .get_resource::<VideoShutdownRegistered>()
+            .is_none()
+        {
+            app.add_resource(VideoShutdownRegistered);
+            app.add_shutdown_hook("video-playback", shutdown_video_playback);
         }
 
         // After the state, because applying the setting writes its roots into
@@ -106,6 +119,24 @@ impl Plugin for VideoPlugin {
                 .register(crate::ui::video_ui_bind_pump);
         }
     }
+}
+
+fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), String> {
+    let Some(mut video) = world.remove_resource::<VideoState>() else {
+        return Ok(());
+    };
+
+    #[cfg(feature = "audio")]
+    {
+        let audio = world.get_resource::<acacia_audio::AudioState>();
+        for session in video.sessions.values_mut() {
+            crate::audio_route::stop_audio(session, audio.as_deref());
+        }
+    }
+
+    video.sessions.clear();
+    world.insert_resource(video);
+    Ok(())
 }
 
 #[cfg(test)]

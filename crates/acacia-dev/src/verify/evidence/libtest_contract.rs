@@ -45,6 +45,7 @@ pub(crate) enum ModeledHostScope {
     UnixDesktop,
     LinuxX86_64,
     MacosAarch64,
+    WindowsX86_64,
 }
 
 /// The host triples a scope covers, or every modeled host when there is no
@@ -109,6 +110,10 @@ impl<T> HostExpectations<T> {
             ModeledHostScope::MacosAarch64 => {
                 self.linux_x86_64 = None;
                 self.windows_x86_64 = None;
+            }
+            ModeledHostScope::WindowsX86_64 => {
+                self.macos_aarch64 = None;
+                self.linux_x86_64 = None;
             }
         }
     }

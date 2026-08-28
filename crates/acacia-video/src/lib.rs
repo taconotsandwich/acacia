@@ -85,3 +85,7 @@ pub use stream::StreamState;
 
 #[cfg(feature = "ui")]
 pub use ui::{video_ui_bind_pump, VideoCommand, VideoUiExtension};
+
+#[cfg(all(test, feature = "ui", feature = "audio"))]
+#[path = "tests/packed_lifecycle/mod.rs"]
+mod packed_lifecycle;

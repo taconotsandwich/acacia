@@ -34,6 +34,67 @@ pub(crate) fn video_steps() -> Vec<Step> {
     ]
 }
 
+pub(crate) fn video_linux_steps() -> Vec<Step> {
+    vec![packed_lifecycle_step(
+        "video.packed-lifecycle-linux",
+        "Linux packed video lifecycle",
+        HostPlatform::LinuxX86_64,
+        "linux",
+    )]
+}
+
+pub(crate) fn video_mac_steps() -> Vec<Step> {
+    vec![packed_lifecycle_step(
+        "video.packed-lifecycle-macos",
+        "macOS packed video lifecycle",
+        HostPlatform::MacOsAarch64,
+        "macos",
+    )]
+}
+
+pub(crate) fn video_windows_steps() -> Vec<Step> {
+    vec![packed_lifecycle_step(
+        "video.packed-lifecycle-windows",
+        "Windows packed video lifecycle",
+        HostPlatform::WindowsX86_64,
+        "windows",
+    )]
+}
+
+fn packed_lifecycle_step(
+    id: &'static str,
+    name: &'static str,
+    host: HostPlatform,
+    platform: &'static str,
+) -> Step {
+    const TEST: &str = "packed_lifecycle::packed_catalog_drives_full_player_lifecycle";
+
+    libtest_step(
+        id,
+        name,
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-video",
+            "--lib",
+            TEST,
+            "--",
+            "--ignored",
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+        ],
+        LibtestSelection::new(Some(TEST), true, true),
+        vec![LibtestSuite::new("acacia-video", CargoTestTarget::Lib)],
+    )
+    .requiring_host(host)
+    .with_env("ACACIA_VIDEO_PACKED_PLATFORM", platform)
+    .with_env("RUST_TEST_THREADS", "1")
+    .no_cache()
+    .with_timeout(Duration::from_secs(3_600))
+}
+
 /// The `ui` and `audio` gates split `acacia-video` four ways, and only the
 /// default pair is built anywhere else.
 ///

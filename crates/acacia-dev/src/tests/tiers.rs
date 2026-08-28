@@ -158,6 +158,7 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
     const IOS: &str = "acceptance.automated-platform-ios-scenarios";
     const ANDROID: &str = "acceptance.automated-platform-android-scenarios";
     const CATALOG: &str = "acceptance.complete-catalog";
+    const WINDOWS_VIDEO: &str = "video.packed-lifecycle-windows";
 
     assert_eq!(
         VerifyTier::Windows
@@ -165,10 +166,17 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
             .iter()
             .map(|step| step.id.as_str())
             .collect::<Vec<_>>(),
-        [WINDOWS]
+        [WINDOWS, WINDOWS_VIDEO]
     );
     assert!(VerifyTier::Windows.is_aggregate());
-    assert!(VerifyTier::Windows.host_requirement_error().is_none());
+    assert_eq!(
+        VerifyTier::Windows.host_requirement_error().is_none(),
+        cfg!(all(
+            target_os = "windows",
+            target_arch = "x86_64",
+            target_env = "msvc"
+        ))
+    );
 
     let mac = VerifyTier::Mac.steps();
     assert!(mac.iter().any(|step| step.id.as_str() == IOS));
@@ -187,6 +195,74 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
         assert!(
             all.iter().any(|step| step.id.as_str() == expected),
             "all tier is missing {expected}"
+        );
+    }
+}
+
+#[test]
+fn packed_video_lifecycle_rows_are_scoped_to_native_hosts() {
+    const TEST: &str = "packed_lifecycle::packed_catalog_drives_full_player_lifecycle";
+    let expected_args = vec![
+        "test",
+        "--locked",
+        "-p",
+        "acacia-video",
+        "--lib",
+        TEST,
+        "--",
+        "--ignored",
+        "--exact",
+        "--test-threads=1",
+        "--nocapture",
+    ];
+
+    for (tier, id, host, platform) in [
+        (
+            mac_steps(),
+            "video.packed-lifecycle-macos",
+            HostPlatform::MacOsAarch64,
+            "macos",
+        ),
+        (
+            linux_steps(),
+            "video.packed-lifecycle-linux",
+            HostPlatform::LinuxX86_64,
+            "linux",
+        ),
+        (
+            windows_steps(),
+            "video.packed-lifecycle-windows",
+            HostPlatform::WindowsX86_64,
+            "windows",
+        ),
+    ] {
+        let step = tier
+            .iter()
+            .find(|step| step.id.as_str() == id)
+            .unwrap_or_else(|| panic!("native tier is missing `{id}`"));
+        assert_eq!(step.args, expected_args);
+        assert_eq!(step.kind, StepKind::HostRequired(host));
+        assert!(step
+            .env
+            .contains(&("ACACIA_VIDEO_PACKED_PLATFORM", platform)));
+        assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
+        assert!(step.no_cache);
+        assert_eq!(step.timeout, Duration::from_secs(3_600));
+    }
+
+    assert!(!headless_validation_steps()
+        .iter()
+        .any(|step| step.id.as_str().starts_with("video.packed-lifecycle-")));
+    let all = all_steps();
+    for id in [
+        "video.packed-lifecycle-macos",
+        "video.packed-lifecycle-linux",
+        "video.packed-lifecycle-windows",
+    ] {
+        assert_eq!(
+            all.iter().filter(|step| step.id.as_str() == id).count(),
+            1,
+            "all tier must contain exactly one `{id}` row"
         );
     }
 }

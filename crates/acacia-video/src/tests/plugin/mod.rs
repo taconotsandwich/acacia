@@ -12,6 +12,29 @@ fn plugin_installs_state_and_loader() {
     assert!(app.world.get_resource::<VideoLoaderRegistered>().is_some());
 }
 
+#[test]
+fn shutdown_clears_live_playback_sessions() {
+    let mut app = App::new();
+    app.add_plugin(VideoPlugin);
+
+    let entity = app.world.spawn();
+    let id = crate::VideoSurfaceId::authored(entity, "shutdown");
+    let budget = app.world.resource::<VideoState>().budget();
+    let session = crate::PlaybackSession::new(
+        acacia_loader::Handle::new(acacia_core::AssetId::new()),
+        "project://assets/videos/shutdown.webm".to_string(),
+        budget,
+    );
+    app.world
+        .resource_mut::<VideoState>()
+        .sessions
+        .insert(id, session);
+
+    app.shutdown().expect("video shutdown succeeds");
+
+    assert!(app.world.resource::<VideoState>().sessions.is_empty());
+}
+
 /// The provider has to be registered for an authored
 /// `settings/project/video_filesystem.toml` to load at all: the settings
 /// pipeline refuses a key no provider owns, so an unregistered one would turn
