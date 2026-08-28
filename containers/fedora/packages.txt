@@ -26,6 +26,7 @@ mesa-libEGL-devel
 mesa-libGL-devel
 mesa-vulkan-drivers
 mold
+nasm
 ninja-build
 openssl-devel
 pkgconf-pkg-config
