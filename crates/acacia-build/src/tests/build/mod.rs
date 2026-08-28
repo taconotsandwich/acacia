@@ -286,6 +286,7 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
             Some("glb") => "gltf",
             Some("wgsl") => "shader",
             Some("acacia") => "node",
+            Some("webm") => "video",
             extension => panic!("test registry path has no catalog owner: {extension:?}"),
         };
         registry.push_str(&format!(
@@ -305,6 +306,7 @@ include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
+include!("content_group_stored_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
 include!("nativeaot_e2e_tests.rs");
