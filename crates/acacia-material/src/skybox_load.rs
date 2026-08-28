@@ -26,7 +26,7 @@ use acacia_render3d::skybox::Skybox;
 use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::image_wgpu_format;
+use crate::draw::{image_wgpu_format, UploadColorSpace};
 use crate::skybox_feature::SkyboxPipelineRes;
 
 /// Cubemap face keys and intensity parsed from the `acacia::skybox` feature
@@ -332,7 +332,7 @@ fn build_cubemap_texture(
     faces: &[&Texture; 6],
 ) -> Option<TextureHandle> {
     let first = faces[0];
-    let format = image_wgpu_format(first.format);
+    let format = image_wgpu_format(first.format, UploadColorSpace::Srgb);
     let required_usages =
         acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
     if !gpu

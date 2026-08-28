@@ -1,3 +1,6 @@
+use super::material_texture_upload::{
+    texture_signature, upload_image_texture, MaterialTextureSignature,
+};
 use super::*;
 
 /// Default material bind groups created during GPU pipeline initialization.
@@ -45,19 +48,70 @@ impl DefaultMaterialBindGroups {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct MaterialTextureSignature {
-    width: u32,
-    height: u32,
-    format: u8,
-    data_hash: u64,
-}
-
 #[derive(Clone, Copy, Debug)]
 struct MaterialTextureEntry {
     texture: TextureHandle,
     signature: MaterialTextureSignature,
     version: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct MaterialTextureKey {
+    id: AssetId,
+    color_space: UploadColorSpace,
+}
+
+impl MaterialTextureKey {
+    fn new(id: AssetId, color_space: UploadColorSpace) -> Self {
+        Self { id, color_space }
+    }
+}
+
+const MATERIAL_TEXTURE_COLOR_SPACES: [UploadColorSpace; PBR_TEXTURE_SLOT_COUNT] = [
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+];
+
+const STYLIZED_TEXTURE_COLOR_SPACES: [UploadColorSpace; PBR_TEXTURE_SLOT_COUNT] = [
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
+];
+
+fn material_texture_color_spaces(
+    pipeline: MaterialPipelineKind,
+) -> &'static [UploadColorSpace; PBR_TEXTURE_SLOT_COUNT] {
+    match pipeline {
+        MaterialPipelineKind::Stylized => &STYLIZED_TEXTURE_COLOR_SPACES,
+        MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit | MaterialPipelineKind::Pbr => {
+            &MATERIAL_TEXTURE_COLOR_SPACES
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,7 +123,7 @@ struct MaterialBindGroupEntry {
 
 pub struct MaterialBindGroupStore {
     entries: HashMap<MaterialId, MaterialBindGroupEntry>,
-    textures: HashMap<AssetId, MaterialTextureEntry>,
+    textures: HashMap<MaterialTextureKey, MaterialTextureEntry>,
     next_texture_version: u64,
 }
 
@@ -160,20 +214,26 @@ impl MaterialBindGroupStore {
     ) -> MaterialTextureBindings {
         let mut ready_mask = 0;
         let mut versions = [0; PBR_TEXTURE_SLOT_COUNT];
+        let color_spaces = material_texture_color_spaces(material.pipeline_kind());
 
-        let (base, base_ready, base_version) = if let Some(runtime_texture) =
-            material.base_runtime_texture()
-        {
-            self.texture_for_runtime_material(
-                runtime_texture,
-                gpu,
-                textures,
-                runtime_textures,
-                white_texture,
-            )
-        } else {
-            self.texture_for_asset_material(material.base_texture(), gpu, textures, white_texture)
-        };
+        let (base, base_ready, base_version) =
+            if let Some(runtime_texture) = material.base_runtime_texture() {
+                self.texture_for_runtime_material(
+                    runtime_texture,
+                    gpu,
+                    textures,
+                    runtime_textures,
+                    white_texture,
+                )
+            } else {
+                self.texture_for_asset_material(
+                    material.base_texture(),
+                    color_spaces[0],
+                    gpu,
+                    textures,
+                    white_texture,
+                )
+            };
         if base_ready {
             ready_mask |= PBR_TEXTURE_BASE_COLOR;
             versions[0] = base_version;
@@ -181,6 +241,7 @@ impl MaterialBindGroupStore {
 
         let (normal, normal_ready, normal_version) = self.texture_for_asset_material(
             material.normal_texture(),
+            color_spaces[1],
             gpu,
             textures,
             white_texture,
@@ -192,6 +253,7 @@ impl MaterialBindGroupStore {
 
         let (metallic_roughness, mr_ready, mr_version) = self.texture_for_asset_material(
             material.metallic_roughness_texture(),
+            color_spaces[2],
             gpu,
             textures,
             white_texture,
@@ -203,6 +265,7 @@ impl MaterialBindGroupStore {
 
         let (occlusion, occlusion_ready, occlusion_version) = self.texture_for_asset_material(
             material.occlusion_texture(),
+            color_spaces[3],
             gpu,
             textures,
             white_texture,
@@ -214,6 +277,7 @@ impl MaterialBindGroupStore {
 
         let (emissive, emissive_ready, emissive_version) = self.texture_for_asset_material(
             material.emissive_texture(),
+            color_spaces[4],
             gpu,
             textures,
             white_texture,
@@ -223,8 +287,13 @@ impl MaterialBindGroupStore {
             versions[4] = emissive_version;
         }
 
-        let (alpha, alpha_ready, alpha_version) =
-            self.texture_for_asset_material(material.alpha_texture(), gpu, textures, white_texture);
+        let (alpha, alpha_ready, alpha_version) = self.texture_for_asset_material(
+            material.alpha_texture(),
+            color_spaces[5],
+            gpu,
+            textures,
+            white_texture,
+        );
         if alpha_ready {
             ready_mask |= crate::material::PBR_TEXTURE_ALPHA;
             versions[5] = alpha_version;
@@ -232,6 +301,7 @@ impl MaterialBindGroupStore {
 
         let (clearcoat, clearcoat_ready, clearcoat_version) = self.texture_for_asset_material(
             material.clearcoat_texture(),
+            color_spaces[6],
             gpu,
             textures,
             white_texture,
@@ -244,6 +314,7 @@ impl MaterialBindGroupStore {
         let (clearcoat_roughness, clearcoat_roughness_ready, clearcoat_roughness_version) = self
             .texture_for_asset_material(
                 material.clearcoat_roughness_texture(),
+                color_spaces[7],
                 gpu,
                 textures,
                 white_texture,
@@ -256,6 +327,7 @@ impl MaterialBindGroupStore {
         let (clearcoat_normal, clearcoat_normal_ready, clearcoat_normal_version) = self
             .texture_for_asset_material(
                 material.clearcoat_normal_texture(),
+                color_spaces[8],
                 gpu,
                 textures,
                 white_texture,
@@ -268,6 +340,7 @@ impl MaterialBindGroupStore {
         let (sheen_color, sheen_color_ready, sheen_color_version) = self
             .texture_for_asset_material(
                 material.sheen_color_texture(),
+                color_spaces[9],
                 gpu,
                 textures,
                 white_texture,
@@ -280,6 +353,7 @@ impl MaterialBindGroupStore {
         let (sheen_roughness, sheen_roughness_ready, sheen_roughness_version) = self
             .texture_for_asset_material(
                 material.sheen_roughness_texture(),
+                color_spaces[10],
                 gpu,
                 textures,
                 white_texture,
@@ -291,6 +365,7 @@ impl MaterialBindGroupStore {
 
         let (specular, specular_ready, specular_version) = self.texture_for_asset_material(
             material.specular_texture(),
+            color_spaces[11],
             gpu,
             textures,
             white_texture,
@@ -303,6 +378,7 @@ impl MaterialBindGroupStore {
         let (transmission, transmission_ready, transmission_version) = self
             .texture_for_asset_material(
                 material.transmission_texture(),
+                color_spaces[12],
                 gpu,
                 textures,
                 white_texture,
@@ -314,6 +390,7 @@ impl MaterialBindGroupStore {
 
         let (thickness, thickness_ready, thickness_version) = self.texture_for_asset_material(
             material.thickness_texture(),
+            color_spaces[13],
             gpu,
             textures,
             white_texture,
@@ -325,6 +402,7 @@ impl MaterialBindGroupStore {
 
         let (anisotropy, anisotropy_ready, anisotropy_version) = self.texture_for_asset_material(
             material.anisotropy_texture(),
+            color_spaces[14],
             gpu,
             textures,
             white_texture,
@@ -386,25 +464,30 @@ impl MaterialBindGroupStore {
         if let Some(material_store) = material_store {
             let mut live_textures = HashMap::new();
             for (_, material) in material_store.iter() {
-                for handle in material_texture_handles(material).into_iter().flatten() {
+                let color_spaces = material_texture_color_spaces(material.pipeline_kind());
+                for (slot, handle) in material_texture_handles(material).into_iter().enumerate() {
+                    let Some(handle) = handle else {
+                        continue;
+                    };
                     let Some(image) = handle.get() else {
                         continue;
                     };
                     let Some(signature) = texture_signature(&image) else {
                         continue;
                     };
-                    live_textures.insert(handle.id(), signature);
+                    let key = MaterialTextureKey::new(handle.id(), color_spaces[slot]);
+                    live_textures.insert(key, signature);
                 }
             }
-            let stale_textures: Vec<AssetId> = self
+            let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
                 .iter()
-                .filter_map(|(id, entry)| {
-                    (live_textures.get(id) != Some(&entry.signature)).then_some(*id)
+                .filter_map(|(key, entry)| {
+                    (live_textures.get(key) != Some(&entry.signature)).then_some(*key)
                 })
                 .collect();
-            for id in stale_textures {
-                if let Some(entry) = self.textures.remove(&id) {
+            for key in stale_textures {
+                if let Some(entry) = self.textures.remove(&key) {
                     let _ = texture_store.destroy(entry.texture);
                 }
             }
@@ -420,13 +503,15 @@ impl MaterialBindGroupStore {
     pub fn cached_base_texture(&self, albedo: &Handle<Texture>) -> Option<TextureHandle> {
         let image = albedo.get()?;
         let signature = texture_signature(&image)?;
-        let entry = self.textures.get(&albedo.id())?;
+        let key = MaterialTextureKey::new(albedo.id(), UploadColorSpace::Srgb);
+        let entry = self.textures.get(&key)?;
         (entry.signature == signature).then_some(entry.texture)
     }
 
     fn texture_for_asset_material(
         &mut self,
         base_texture: Option<&Handle<Texture>>,
+        color_space: UploadColorSpace,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         white_texture: TextureHandle,
@@ -441,24 +526,24 @@ impl MaterialBindGroupStore {
             return (white_texture, false, 0);
         };
 
-        let id = base_texture.id();
-        if let Some(entry) = self.textures.get(&id) {
+        let key = MaterialTextureKey::new(base_texture.id(), color_space);
+        if let Some(entry) = self.textures.get(&key) {
             if entry.signature == signature {
                 return (entry.texture, true, entry.version);
             }
         }
 
-        if let Some(entry) = self.textures.remove(&id) {
+        if let Some(entry) = self.textures.remove(&key) {
             let _ = textures.destroy(entry.texture);
         }
 
-        let Some(texture) = upload_image_texture(gpu, textures, &image) else {
+        let Some(texture) = upload_image_texture(gpu, textures, &image, color_space) else {
             return (white_texture, false, 0);
         };
         let version = self.next_texture_version;
         self.next_texture_version = self.next_texture_version.saturating_add(1).max(1);
         self.textures.insert(
-            id,
+            key,
             MaterialTextureEntry {
                 texture,
                 signature,
@@ -508,124 +593,6 @@ fn material_texture_handles(
 impl Default for MaterialBindGroupStore {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-fn texture_signature(image: &Texture) -> Option<MaterialTextureSignature> {
-    if !image.is_data_complete() {
-        return None;
-    }
-
-    let mut hasher = DefaultHasher::new();
-    image.width.hash(&mut hasher);
-    image.height.hash(&mut hasher);
-    image_format_key(image.format).hash(&mut hasher);
-    image.mip_count().hash(&mut hasher);
-    image.data.hash(&mut hasher);
-    for level in 1..image.mip_count() {
-        let mip = image.mip_level(level)?;
-        mip.width.hash(&mut hasher);
-        mip.height.hash(&mut hasher);
-        mip.data.hash(&mut hasher);
-    }
-
-    Some(MaterialTextureSignature {
-        width: image.width,
-        height: image.height,
-        format: image_format_key(image.format),
-        data_hash: hasher.finish(),
-    })
-}
-
-fn image_format_key(format: ImageFormat) -> u8 {
-    match format {
-        ImageFormat::Rgba8 => 0,
-        ImageFormat::Bc7 => 1,
-        ImageFormat::Astc4x4 => 2,
-        ImageFormat::Etc2 => 3,
-    }
-}
-
-fn upload_image_texture(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    image: &Texture,
-) -> Option<TextureHandle> {
-    if !image.is_data_complete() {
-        return None;
-    }
-
-    let texture_format = image_wgpu_format(image.format);
-    let required_usages =
-        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
-    if !gpu
-        .texture_format_capabilities(texture_format)
-        .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
-    {
-        return None;
-    }
-
-    let label = format!("material_texture_{}x{}", image.width, image.height);
-    let handle = textures.create(
-        gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: &label,
-            size: acacia_gpu::api::Extent3d {
-                width: image.width,
-                height: image.height,
-                depth_or_array_layers: 1,
-            },
-            format: texture_format,
-            usage: required_usages,
-            mip_level_count: image.mip_count(),
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-        },
-    );
-
-    for level in 0..image.mip_count() {
-        let mip = image.mip_level(level)?;
-        // Block-compressed mips smaller than a block (e.g. the 2x2 and 1x1
-        // levels of a 32x32 BC7 chain) are stored as one full block; the copy
-        // extent must be block-aligned or wgpu rejects it ("copy width is not a
-        // multiple of block width"). For uncompressed formats this is a no-op.
-        let (copy_width, copy_height) = image.format.physical_extent(mip.width, mip.height);
-        if textures
-            .write_mip(
-                gpu,
-                handle,
-                level,
-                mip.data,
-                acacia_gpu::api::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
-                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
-                },
-                acacia_gpu::api::Extent3d {
-                    width: copy_width,
-                    height: copy_height,
-                    depth_or_array_layers: 1,
-                },
-            )
-            .is_err()
-        {
-            let _ = textures.destroy(handle);
-            return None;
-        }
-    }
-
-    Some(handle)
-}
-
-pub(crate) fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
-    match format {
-        ImageFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
-        },
-        ImageFormat::Etc2 => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
     }
 }
 

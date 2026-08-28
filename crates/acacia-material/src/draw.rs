@@ -1,6 +1,4 @@
-use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
-use std::hash::{Hash, Hasher};
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
@@ -9,7 +7,7 @@ use acacia_gpu::{
     BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
     Tex2DRegistry, TextureHandle, TextureStore,
 };
-use acacia_image::{ImageFormat, Texture};
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{
@@ -29,11 +27,12 @@ use crate::sort_key::SortKey;
 
 mod lists;
 mod material_bind_groups;
+mod material_texture_upload;
 mod model_bind_groups;
 
 pub use lists::{BindlessDraw, DrawLists, GpuDrivenDraw, MultiBatchDraw};
-pub(crate) use material_bind_groups::image_wgpu_format;
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
+pub(crate) use material_texture_upload::{image_wgpu_format, UploadColorSpace};
 pub use model_bind_groups::{
     create_model_bind_group, create_model_bind_group_layout, ModelBindGroupStore,
 };

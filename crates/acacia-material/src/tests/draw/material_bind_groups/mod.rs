@@ -1,4 +1,5 @@
 use super::*;
+use acacia_image::ImageFormat;
 
 #[test]
 fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_group() {
@@ -118,7 +119,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
 
     let mut store = MaterialBindGroupStore::new();
     store.textures.insert(
-        missing_texture_id,
+        MaterialTextureKey::new(missing_texture_id, UploadColorSpace::Srgb),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             signature: MaterialTextureSignature {
@@ -131,7 +132,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         },
     );
     store.textures.insert(
-        changed_texture_id,
+        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             signature: MaterialTextureSignature {
@@ -153,7 +154,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
     assert!(store.textures.is_empty());
 
     store.textures.insert(
-        changed_texture_id,
+        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             signature: current_signature,
@@ -167,7 +168,10 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         &mut BindGroupStore::new(),
         &mut TextureStore::new(),
     );
-    assert!(store.textures.contains_key(&changed_texture_id));
+    assert!(store.textures.contains_key(&MaterialTextureKey::new(
+        changed_texture_id,
+        UploadColorSpace::Linear,
+    )));
 }
 
 #[test]
@@ -208,20 +212,139 @@ fn texture_signature_rejects_incomplete_mip_data() {
 }
 
 #[test]
-fn compressed_image_formats_map_to_gpu_formats() {
+fn image_formats_map_for_srgb_and_linear_uploads() {
+    let cases = [
+        (
+            ImageFormat::Rgba8,
+            UploadColorSpace::Srgb,
+            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        ),
+        (
+            ImageFormat::Rgba8,
+            UploadColorSpace::Linear,
+            acacia_gpu::api::TextureFormat::Rgba8Unorm,
+        ),
+        (
+            ImageFormat::Bc7,
+            UploadColorSpace::Srgb,
+            acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+        ),
+        (
+            ImageFormat::Bc7,
+            UploadColorSpace::Linear,
+            acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
+        ),
+        (
+            ImageFormat::Astc4x4,
+            UploadColorSpace::Srgb,
+            acacia_gpu::api::TextureFormat::Astc {
+                block: acacia_gpu::api::AstcBlock::B4x4,
+                channel: acacia_gpu::api::AstcChannel::UnormSrgb,
+            },
+        ),
+        (
+            ImageFormat::Astc4x4,
+            UploadColorSpace::Linear,
+            acacia_gpu::api::TextureFormat::Astc {
+                block: acacia_gpu::api::AstcBlock::B4x4,
+                channel: acacia_gpu::api::AstcChannel::Unorm,
+            },
+        ),
+        (
+            ImageFormat::Etc2,
+            UploadColorSpace::Srgb,
+            acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+        ),
+        (
+            ImageFormat::Etc2,
+            UploadColorSpace::Linear,
+            acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
+        ),
+    ];
+
+    for (image_format, color_space, expected) in cases {
+        assert_eq!(image_wgpu_format(image_format, color_space), expected);
+    }
+}
+
+#[test]
+fn material_texture_slots_select_expected_color_spaces() {
+    let srgb = UploadColorSpace::Srgb;
+    let linear = UploadColorSpace::Linear;
+    let pbr = material_texture_color_spaces(MaterialPipelineKind::Pbr);
     assert_eq!(
-        image_wgpu_format(ImageFormat::Bc7),
-        acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
+        *pbr,
+        [
+            srgb, linear, linear, linear, srgb, linear, linear, linear, linear, srgb, linear, srgb,
+            linear, linear, linear,
+        ]
     );
     assert_eq!(
-        image_wgpu_format(ImageFormat::Etc2),
-        acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb
+        image_wgpu_format(ImageFormat::Rgba8, pbr[0]),
+        acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
     );
     assert_eq!(
-        image_wgpu_format(ImageFormat::Astc4x4),
-        acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
-        }
+        image_wgpu_format(ImageFormat::Rgba8, pbr[1]),
+        acacia_gpu::api::TextureFormat::Rgba8Unorm
+    );
+
+    let stylized = material_texture_color_spaces(MaterialPipelineKind::Stylized);
+    assert_eq!(
+        *stylized,
+        [
+            srgb, linear, srgb, linear, srgb, linear, linear, linear, linear, srgb, linear, srgb,
+            linear, linear, linear,
+        ]
+    );
+    assert_eq!(
+        material_texture_color_spaces(MaterialPipelineKind::Unlit),
+        pbr
+    );
+    assert_eq!(
+        material_texture_color_spaces(MaterialPipelineKind::Lit),
+        pbr
+    );
+}
+
+#[test]
+fn texture_cache_distinguishes_color_spaces_for_same_asset() {
+    let asset_id = AssetId::new();
+    let srgb_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Srgb);
+    let linear_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Linear);
+    let srgb_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
+    let linear_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
+    let signature = MaterialTextureSignature {
+        width: 1,
+        height: 1,
+        format: 0,
+        data_hash: 1,
+    };
+    let mut store = MaterialBindGroupStore::new();
+    store.textures.insert(
+        srgb_key,
+        MaterialTextureEntry {
+            texture: srgb_texture,
+            signature,
+            version: 1,
+        },
+    );
+    store.textures.insert(
+        linear_key,
+        MaterialTextureEntry {
+            texture: linear_texture,
+            signature,
+            version: 2,
+        },
+    );
+
+    assert_eq!(store.textures.len(), 2);
+    assert_eq!(store.textures.get(&srgb_key).unwrap().texture, srgb_texture);
+    assert_eq!(
+        store.textures.get(&linear_key).unwrap().texture,
+        linear_texture
+    );
+    assert_ne!(
+        image_wgpu_format(ImageFormat::Rgba8, srgb_key.color_space),
+        image_wgpu_format(ImageFormat::Rgba8, linear_key.color_space)
     );
 }
