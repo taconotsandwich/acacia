@@ -8,11 +8,8 @@
 //!
 //! Nothing here links FFmpeg, and nothing here is copyleft.
 
-mod audio;
 mod backend;
 mod decoder;
-mod demux;
-mod obu;
 
 pub use backend::Av1Backend;
 

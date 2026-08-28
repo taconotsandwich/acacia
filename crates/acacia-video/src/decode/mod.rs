@@ -8,6 +8,8 @@
 //! arbitrary author media is `acacia-video-ffmpeg`'s job in the editor.
 
 pub mod budget;
+pub mod container;
+pub mod opus;
 pub mod registry;
 
 pub mod av1;
@@ -24,8 +26,10 @@ use thiserror::Error;
 use crate::format::VideoAudioCodec;
 
 pub use backend::{DecodeInterrupt, InterruptFlag, VideoDecoder};
+pub use container::{AudioTrack, Demuxer, Packet, VideoTrack};
 pub use convert::PlaneError;
 pub use geometry::{compose, CropRect, DisplayGeometry, Rotation, IDENTITY_TRANSFORM};
+pub use opus::decode_opus_track;
 pub use timing::{FrameTimeline, Placed};
 
 /// Three separately allocated `R8Unorm` planes with 2x2 chroma subsampling.

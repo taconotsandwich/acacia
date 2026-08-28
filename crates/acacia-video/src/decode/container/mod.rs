@@ -1,16 +1,19 @@
 //! Reading a container's packets out of a byte source.
 //!
 //! FFmpeg's demuxer opens paths, which is why the engine used to spool every
-//! clip to a temporary file before it could be decoded. This
-//! one reads a [`VideoSource`] directly, so a clip that lives as a byte range
-//! inside a packed archive is demuxed where it lies.
+//! clip to a temporary file before it could be decoded. This reader accepts a
+//! [`VideoSource`] directly, so a clip that lives as a byte range inside a
+//! packed archive is demuxed where it lies.
 //!
 //! What comes out is deliberately small: the two tracks the canonical profile
 //! has, and their packets in storage order. Deciding what to do with a packet
 //! belongs to the decoder, not here.
 
-use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;
+
+mod isomp4;
+mod obu;
+mod reader;
 
 use symphonia::core::codecs::audio::well_known::{
     CODEC_ID_AAC, CODEC_ID_FLAC, CODEC_ID_MP3, CODEC_ID_OPUS, CODEC_ID_VORBIS,
@@ -19,101 +22,34 @@ use symphonia::core::codecs::video::well_known::{
     CODEC_ID_AV1, CODEC_ID_H264, CODEC_ID_HEVC, CODEC_ID_VP8, CODEC_ID_VP9,
 };
 use symphonia::core::codecs::CodecParameters;
-use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
-use symphonia::core::io::{MediaSource, MediaSourceStream, MediaSourceStreamOptions};
-use symphonia::core::meta::MetadataOptions;
+use symphonia::core::formats::{FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::units::{Time, TimeBase};
 
-use super::obu;
 use crate::decode::{InterruptFlag, VideoAudioMetadata, VideoError};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 
-/// A [`VideoSource`] presented as the `Read + Seek` stream Symphonia wants.
-///
-/// The cursor lives here rather than in the source: sources are shared between
-/// a clip's decoders and read positionally for that reason, so each demuxer
-/// needs its own position.
-struct SourceReader {
-    source: Arc<dyn VideoSource>,
-    position: u64,
-    size: u64,
-    interrupt: Arc<InterruptFlag>,
-}
-
-impl SourceReader {
-    fn new(source: Arc<dyn VideoSource>, interrupt: Arc<InterruptFlag>) -> Self {
-        let size = source.size();
-        Self {
-            source,
-            position: 0,
-            size,
-            interrupt,
-        }
-    }
-}
-
-impl Read for SourceReader {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        // The one place a decoder can wait for something outside itself.
-        // `VideoSource` is a public trait, so a caller's own reader may block
-        // for as long as it likes, and refusing here is what bounds every loop
-        // Symphonia runs -- probe, seek, and packet read alike -- without
-        // threading a check through each of them.
-        //
-        // Deliberately not `ErrorKind::Interrupted`: that kind means *retry*
-        // by long convention, which is the opposite of what this says.
-        if self.interrupt.is_set() {
-            return Err(std::io::Error::other("video decode was interrupted"));
-        }
-        let read = self
-            .source
-            .read_at(self.position, buf)
-            .map_err(std::io::Error::other)?;
-        self.position += read as u64;
-        Ok(read)
-    }
-}
-
-impl Seek for SourceReader {
-    fn seek(&mut self, from: SeekFrom) -> std::io::Result<u64> {
-        // Seeking past the end is legal and reads nothing, which is how
-        // `File` behaves; seeking before the start is an error, which is also
-        // how `File` behaves.
-        let target = match from {
-            SeekFrom::Start(offset) => Some(offset),
-            SeekFrom::End(delta) => self.size.checked_add_signed(delta),
-            SeekFrom::Current(delta) => self.position.checked_add_signed(delta),
-        };
-        let Some(target) = target else {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "seek before the start of the video source",
-            ));
-        };
-        self.position = target;
-        Ok(target)
-    }
-}
-
-impl MediaSource for SourceReader {
-    fn is_seekable(&self) -> bool {
-        true
-    }
-
-    fn byte_len(&self) -> Option<u64> {
-        Some(self.size)
-    }
-}
-
 /// The video track a demuxer found, described without opening the codec.
 #[derive(Clone, Debug)]
-pub(crate) struct VideoTrack {
+pub struct VideoTrack {
+    /// The container's numeric track identifier.
     pub id: u32,
+    /// The codec named by the container reader.
+    ///
+    /// Some readers cannot identify every codec they can packetize, so
+    /// [`VideoCodec::Other`] does not by itself mean the track is undecodable.
     pub codec: VideoCodec,
+    /// The coded picture width in pixels, or zero when the container omits it.
     pub width: u32,
+    /// The coded picture height in pixels, or zero when the container omits it.
     pub height: u32,
+    /// Codec configuration records, with each record in its own byte vector.
+    ///
+    /// A container may provide more than one, so the records are neither
+    /// concatenated nor reduced to the first. AV1 normally provides one
+    /// `AV1CodecConfigurationRecord`, stored as `av1C` in MP4 and
+    /// `CodecPrivate` in Matroska.
+    pub codec_configurations: Vec<Vec<u8>>,
     /// Seconds per timestamp tick, or `None` when the container states none.
     pub time_base: Option<TimeBase>,
     /// Track length in timebase ticks, where the container states one.
@@ -122,20 +58,24 @@ pub(crate) struct VideoTrack {
 
 /// The audio track a demuxer found, if there is one.
 #[derive(Clone, Debug)]
-pub(crate) struct AudioTrack {
+pub struct AudioTrack {
+    /// The container's numeric track identifier.
     pub id: u32,
+    /// Codec, sample rate, and channel count available without decoding.
     pub metadata: VideoAudioMetadata,
     /// The codec's private setup bytes -- `OpusHead` for the canonical
     /// profile, which is where the pre-skip lives. Symphonia leaves the
     /// track's `delay` empty for Matroska, so this is the only place the
     /// encoder's priming sample count is stated.
     pub extra_data: Option<Vec<u8>>,
+    /// Seconds per timestamp tick, or `None` when the container states none.
     pub time_base: Option<TimeBase>,
 }
 
 /// One packet of coded bytes, timed in seconds.
 #[derive(Clone, Debug)]
-pub(crate) struct Packet {
+pub struct Packet {
+    /// The packet's coded bytes in container storage order.
     pub data: Vec<u8>,
     /// Presentation timestamp, seconds from the start of the track. `None`
     /// when the track has no timebase to convert its ticks with.
@@ -144,8 +84,12 @@ pub(crate) struct Packet {
     pub duration: Option<f64>,
 }
 
-/// A container opened over a [`VideoSource`].
-pub(crate) struct Demuxer {
+/// A packet reader for one video track and its optional audio track.
+///
+/// The reader accepts any [`VideoSource`], including a byte range with no
+/// filesystem path. Its track descriptions are codec-independent so a decode
+/// backend in another crate can feed the packets to software or hardware.
+pub struct Demuxer {
     reader: Box<dyn FormatReader>,
     /// Kept so the reader can be built again from byte zero. Symphonia's
     /// Matroska reader walks the element tree from wherever it stands, and at
@@ -181,7 +125,7 @@ impl Demuxer {
     /// The filename extension is a hint only. A source read out of a packed
     /// archive has no name, so format detection has to work from the bytes,
     /// and passing a hint just saves Symphonia trying the other readers first.
-    pub(crate) fn open(
+    pub fn open(
         source: Arc<dyn VideoSource>,
         interrupt: Arc<InterruptFlag>,
     ) -> Result<Self, VideoError> {
@@ -195,14 +139,19 @@ impl Demuxer {
             .and_then(|extension| extension.to_str())
             .map(str::to_owned);
 
-        let reader = probe(
+        let reader = reader::probe(
             Arc::clone(&source),
             extension.as_deref(),
             Arc::clone(&interrupt),
         )?;
 
         let container = container_of(reader.format_info().short_name);
-        let video = video_track(reader.as_ref())?;
+        let video = video_track(
+            reader.as_ref(),
+            source.as_ref(),
+            &container,
+            interrupt.as_ref(),
+        )?;
         let audio = audio_track(reader.as_ref());
 
         let duration = duration_of(reader.as_ref(), &video);
@@ -226,24 +175,27 @@ impl Demuxer {
     ///
     /// Matroska states it on the segment rather than the track, and MP4 states
     /// it on both, so this is not always the video track's own answer.
-    pub(crate) fn duration(&self) -> Option<f64> {
+    pub fn duration(&self) -> Option<f64> {
         self.duration
     }
 
-    pub(crate) fn container(&self) -> &VideoContainer {
+    /// The container format selected while probing the source.
+    pub fn container(&self) -> &VideoContainer {
         &self.container
     }
 
-    pub(crate) fn video(&self) -> &VideoTrack {
+    /// The video track selected from the container.
+    pub fn video(&self) -> &VideoTrack {
         &self.video
     }
 
-    pub(crate) fn audio(&self) -> Option<&AudioTrack> {
+    /// The selected audio track, when the container has one.
+    pub fn audio(&self) -> Option<&AudioTrack> {
         self.audio.as_ref()
     }
 
     /// The next packet on the video track, skipping every other track.
-    pub(crate) fn next_video_packet(&mut self) -> Result<Option<Packet>, VideoError> {
+    pub fn next_video_packet(&mut self) -> Result<Option<Packet>, VideoError> {
         if let Some(packet) = self.peeked.take() {
             return Ok(Some(packet));
         }
@@ -255,7 +207,7 @@ impl Demuxer {
     /// Draining audio moves this demuxer's cursor past the video packets it
     /// walks over, so a caller that wants both opens two demuxers over the one
     /// shared source rather than interleaving on a single cursor.
-    pub(crate) fn next_audio_packet(&mut self) -> Result<Option<Packet>, VideoError> {
+    pub fn next_audio_packet(&mut self) -> Result<Option<Packet>, VideoError> {
         let Some(audio) = self.audio.as_ref() else {
             return Ok(None);
         };
@@ -280,7 +232,7 @@ impl Demuxer {
     }
 
     /// Read the next video packet without consuming it.
-    pub(crate) fn peek_video_packet(&mut self) -> Result<Option<&Packet>, VideoError> {
+    pub fn peek_video_packet(&mut self) -> Result<Option<&Packet>, VideoError> {
         if self.peeked.is_none() {
             self.peeked = self.read_video_packet()?;
         }
@@ -303,7 +255,7 @@ impl Demuxer {
     /// fills it in as a side effect, so scrubbing inside what has been played
     /// costs nothing; seeking far past it reads the compressed bytes in
     /// between once, without decoding any of them.
-    pub(crate) fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+    pub fn seek(&mut self, time: f64) -> Result<(), VideoError> {
         let time = if time.is_finite() {
             time.max(0.0)
         } else {
@@ -379,7 +331,7 @@ impl Demuxer {
     /// Build the reader again from byte zero. The index survives: it describes
     /// the file rather than the reader.
     fn restart(&mut self) -> Result<(), VideoError> {
-        self.reader = probe(
+        self.reader = reader::probe(
             Arc::clone(&self.source),
             self.extension.as_deref(),
             Arc::clone(&self.interrupt),
@@ -441,34 +393,6 @@ impl Demuxer {
     }
 }
 
-/// Build a Symphonia reader over `source` from its first byte.
-///
-/// The filename extension is a hint only. A source read out of a packed
-/// archive has no name, so format detection has to work from the bytes, and
-/// passing a hint just saves Symphonia trying the other readers first.
-fn probe(
-    source: Arc<dyn VideoSource>,
-    extension: Option<&str>,
-    interrupt: Arc<InterruptFlag>,
-) -> Result<Box<dyn FormatReader>, VideoError> {
-    let mut hint = Hint::new();
-    if let Some(extension) = extension {
-        hint.with_extension(extension);
-    }
-    let stream = MediaSourceStream::new(
-        Box::new(SourceReader::new(source, interrupt)),
-        MediaSourceStreamOptions::default(),
-    );
-    symphonia::default::get_probe()
-        .probe(
-            &hint,
-            stream,
-            FormatOptions::default(),
-            MetadataOptions::default(),
-        )
-        .map_err(|error| VideoError::Unsupported(format!("open container: {error}")))
-}
-
 /// Convert a tick count into seconds against a track's timebase.
 fn seconds(base: TimeBase, ticks: i64) -> f64 {
     f64::from(base) * ticks as f64
@@ -489,7 +413,12 @@ fn container_of(short_name: &str) -> VideoContainer {
     }
 }
 
-fn video_track(reader: &dyn FormatReader) -> Result<VideoTrack, VideoError> {
+fn video_track(
+    reader: &dyn FormatReader,
+    source: &dyn VideoSource,
+    container: &VideoContainer,
+    interrupt: &InterruptFlag,
+) -> Result<VideoTrack, VideoError> {
     let track = reader
         .tracks()
         .iter()
@@ -502,11 +431,25 @@ fn video_track(reader: &dyn FormatReader) -> Result<VideoTrack, VideoError> {
         ));
     };
 
+    let mut codec_configurations = params
+        .extra_data
+        .iter()
+        .map(|extra| extra.data.to_vec())
+        .collect::<Vec<_>>();
+    if matches!(container, VideoContainer::Mp4) {
+        for configuration in isomp4::av1_configurations(source, track.id, interrupt) {
+            if !codec_configurations.contains(&configuration) {
+                codec_configurations.push(configuration);
+            }
+        }
+    }
+
     Ok(VideoTrack {
         id: track.id,
         codec: video_codec(params.codec),
         width: u32::from(params.width.unwrap_or(0)),
         height: u32::from(params.height.unwrap_or(0)),
+        codec_configurations,
         time_base: track.time_base,
         duration_ticks: track.duration.map(|duration| duration.get()),
     })

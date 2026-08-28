@@ -6,7 +6,7 @@ use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{
     BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
 };
-use crate::decode::{FramePayload, VideoDecoder, VideoError, VideoFrame};
+use crate::decode::{Demuxer, FramePayload, VideoDecoder, VideoError, VideoFrame};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
 
@@ -91,6 +91,27 @@ fn mp4_decodes_although_the_demuxer_cannot_name_the_codec() {
     let mut decoder = open(MP4);
     assert_eq!(decoder.container(), VideoContainer::Mp4);
     assert_eq!(drain(&mut decoder).len(), FRAMES);
+}
+
+/// Hardware sessions need the configuration record before they can accept a
+/// packet. The marker and version byte proves this is an AV1 configuration
+/// record rather than an arbitrary non-empty private-data blob.
+#[test]
+fn both_containers_surface_the_av1_configuration_record() {
+    for (name, bytes) in [("WebM", WEBM), ("MP4", MP4)] {
+        let demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default())
+            .unwrap_or_else(|error| panic!("{name} fixture demuxes: {error}"));
+        let configuration = demuxer
+            .video()
+            .codec_configurations
+            .first()
+            .unwrap_or_else(|| panic!("{name} fixture has an AV1 configuration record"));
+        assert_eq!(
+            configuration.first().copied(),
+            Some(0x81),
+            "{name} AV1 configuration marker and version"
+        );
+    }
 }
 
 /// Presentation timestamps come out in order and inside the stated duration.
@@ -371,8 +392,8 @@ fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
 /// ordinary constant-rate check, so it is checked packet by packet.
 #[test]
 fn each_frames_duration_is_the_one_its_packet_stated() {
-    let mut demuxer = super::demux::Demuxer::open(MemorySource::new(WEBM), Arc::default())
-        .expect("fixture demuxes");
+    let mut demuxer =
+        Demuxer::open(MemorySource::new(WEBM), Arc::default()).expect("fixture demuxes");
     let mut stated = Vec::new();
     while let Some(packet) = demuxer.next_video_packet().expect("packet reads") {
         stated.push(packet.duration.expect("the fixture states durations"));

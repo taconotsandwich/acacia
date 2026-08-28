@@ -12,13 +12,11 @@
 
 use std::sync::Arc;
 
-use super::audio;
-use super::demux::Demuxer;
 use crate::decode::budget::DecodeThreads;
 use crate::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor,
-    FramePayload, FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata,
-    VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    decode_opus_track, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer,
+    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, TransferFunction,
+    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -118,7 +116,7 @@ impl Av1Decoder {
         // parse rather than a second copy of the container.
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
         let audio = if decode_audio {
-            audio::decode_track(Demuxer::open(source, Arc::clone(&interrupt))?, duration)?
+            decode_opus_track(Demuxer::open(source, Arc::clone(&interrupt))?, duration)?
         } else {
             None
         };

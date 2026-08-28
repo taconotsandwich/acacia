@@ -1,4 +1,4 @@
-//! The canonical profile's audio track: Opus, decoded in Rust.
+//! Decoding a container's Opus audio track in Rust.
 //!
 //! Symphonia demuxes Opus but does not decode it, so this drives `ropus` -- a
 //! port of the xiph decoder's fixed-point path, which is the one RFC 6716
@@ -12,7 +12,7 @@
 //! `Arc<[f32]>`, so a decoder handing out sample buffers would have them
 //! concatenated into the same allocation by the caller.
 
-use super::demux::Demuxer;
+use super::container::Demuxer;
 use crate::decode::{VideoAudioTrack, VideoError};
 use crate::format::VideoAudioCodec;
 
@@ -33,7 +33,7 @@ const MAX_FRAME_SAMPLES: usize = 5_760;
 /// The demuxer is consumed: draining audio walks past every video packet, so a
 /// caller that wants both opens a second demuxer over the same shared source.
 /// `None` means the container has no audio track, never that decoding failed.
-pub(crate) fn decode_track(
+pub fn decode_opus_track(
     mut demuxer: Demuxer,
     video_duration: f64,
 ) -> Result<Option<VideoAudioTrack>, VideoError> {

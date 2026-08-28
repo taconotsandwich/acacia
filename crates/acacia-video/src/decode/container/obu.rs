@@ -22,7 +22,7 @@ const OBU_SEQUENCE_HEADER: u8 = 1;
 /// False for a malformed packet as well as for an ordinary inter frame: a
 /// caller uses this to choose where to *start*, and starting somewhere the
 /// bytes cannot be parsed is the case it exists to avoid.
-pub(crate) fn is_random_access_point(packet: &[u8]) -> bool {
+pub(super) fn is_random_access_point(packet: &[u8]) -> bool {
     let mut rest = packet;
     while let Some((obu_type, remainder)) = next_obu(rest) {
         if obu_type == OBU_SEQUENCE_HEADER {
@@ -75,5 +75,5 @@ fn leb128(bytes: &[u8]) -> Option<(u64, &[u8])> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/decode/av1/obu.rs"]
+#[path = "../../tests/decode/container/obu.rs"]
 mod tests;
