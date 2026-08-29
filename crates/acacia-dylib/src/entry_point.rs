@@ -1,9 +1,9 @@
 #[cfg(feature = "std")]
 use alloc::{format, string::String};
 #[cfg(feature = "std")]
-use core::any::Any;
+use core::{any::Any, panic::AssertUnwindSafe};
 #[cfg(feature = "std")]
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::catch_unwind;
 
 /// A panic caught before it could leave a plugin entry point.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
