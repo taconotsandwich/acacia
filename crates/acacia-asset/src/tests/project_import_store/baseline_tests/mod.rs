@@ -23,6 +23,26 @@ struct BaselineProject {
 
 impl BaselineProject {
     fn create() -> Self {
+        let fixture = Self::publish_first_import();
+        std::fs::remove_dir_all(fixture.live()).expect("remove live store");
+        std::fs::remove_dir(fixture.path().join(".acacia")).expect("remove machine-local root");
+        fixture
+    }
+
+    /// The same publish with the machine-local tree left standing and only the
+    /// live HEAD gone: a first commit interrupted before the pointer landed, or
+    /// a HEAD someone removed. The baseline is what the project is at, and the
+    /// objects its records name are already on this machine.
+    fn create_with_live_objects() -> Self {
+        let fixture = Self::publish_first_import();
+        std::fs::remove_file(fixture.live().join("assets.registry")).expect("remove live HEAD");
+        fixture
+    }
+
+    /// One import committed to the live store, then copied out as the baseline a
+    /// checkout ships: HEAD and generations only, since neither objects nor
+    /// staging are ever tracked.
+    fn publish_first_import() -> Self {
         let project = tempfile::tempdir().expect("project");
         let target = target("linux");
         let mut write = ProjectImportStore::begin_write(project.path()).expect("begin write");
@@ -53,8 +73,6 @@ impl BaselineProject {
         )
         .expect("baseline HEAD");
         copy_tree(&live.join("generations"), &baseline.join("generations"));
-        std::fs::remove_dir_all(&live).expect("remove live store");
-        std::fs::remove_dir(project.path().join(".acacia")).expect("remove machine-local root");
 
         Self {
             project,
@@ -152,6 +170,45 @@ fn a_baseline_only_tree_opens_and_resolves_its_entries() {
         .expect("baseline manifest")
         .output(fixture.asset_id)
         .is_some());
+}
+
+/// The baseline carries the records; only the machine-local tree ever carries
+/// the objects they name. Addressing objects through the tree the generation
+/// was read from sent this open looking for them under tracked `imports/`,
+/// which by design never receives one.
+#[test]
+fn a_baseline_generation_resolves_its_objects_from_the_machine_local_store() {
+    let fixture = BaselineProject::create_with_live_objects();
+
+    let store = ProjectImportStore::open(fixture.path()).expect("open");
+
+    assert!(store.is_baseline());
+    assert_eq!(store.root(), canonical(&fixture.baseline()));
+    let output = store
+        .output_path(&fixture.target, fixture.asset_id)
+        .expect("resolve output")
+        .expect("output for the baseline asset");
+    assert!(
+        output.starts_with(canonical(&fixture.live())),
+        "object resolved to {} instead of the machine-local store",
+        output.display()
+    );
+    assert_eq!(
+        store
+            .read_output(&fixture.target, fixture.asset_id)
+            .expect("read"),
+        Some(b"payload".to_vec())
+    );
+}
+
+#[test]
+fn a_store_read_from_the_live_tree_is_not_a_baseline_one() {
+    let fixture = BaselineProject::create();
+    fixture.import_second_asset();
+
+    let store = ProjectImportStore::open(fixture.path()).expect("open");
+
+    assert!(!store.is_baseline());
 }
 
 #[test]

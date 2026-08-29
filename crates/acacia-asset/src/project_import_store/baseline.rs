@@ -50,7 +50,7 @@ pub(super) fn publish(layout: &StoreLayout) -> Result<PublishedBaseline, AssetRe
     let Some(head) = load_head(layout)? else {
         return Err(AssetRegistryError::Import(format!(
             "project import store {} has no generation to publish",
-            layout.root.display()
+            layout.live_root.display()
         )));
     };
     let generation_sha256 = head.generation_sha256;

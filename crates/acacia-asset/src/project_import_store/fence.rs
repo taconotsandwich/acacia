@@ -56,7 +56,7 @@ impl ProjectImportWriteFence {
         let layout = StoreLayout::resolve(project_root)?;
         layout.create_root()?;
         let lock_path = layout.lock();
-        let process_gate = gate_for_root(&layout.root).write(&lock_path)?;
+        let process_gate = gate_for_root(&layout.live_root).write(&lock_path)?;
         let lease = open_lock_file(&lock_path)?;
         match lease.try_lock() {
             Ok(()) => {}
@@ -152,7 +152,7 @@ impl ProjectImportWriteFence {
                 "injected failure after project import fence marker removal".to_string(),
             ));
         }
-        sync_directory(&self.inner.layout.root)?;
+        sync_directory(&self.inner.layout.live_root)?;
         self.pending = false;
         self.recovery_write_blocked = false;
         Ok(())
@@ -166,8 +166,8 @@ impl ProjectImportWriteFence {
 
 impl ProjectImportFenceGuard {
     pub(super) fn acquire_shared(layout: &StoreLayout) -> Result<Option<Self>, AssetRegistryError> {
-        let process_gate = gate_for_root(&layout.root).read(&layout.lock())?;
-        if optional_metadata(&layout.root)?.is_none() {
+        let process_gate = gate_for_root(&layout.live_root).read(&layout.lock())?;
+        if optional_metadata(&layout.live_root)?.is_none() {
             return Ok(None);
         }
         let lock_path = layout.lock();
@@ -206,7 +206,7 @@ impl ProjectImportFenceGuard {
     }
 
     pub(super) fn acquire_writer(layout: &StoreLayout) -> Result<Self, AssetRegistryError> {
-        let process_gate = gate_for_root(&layout.root).write(&layout.lock())?;
+        let process_gate = gate_for_root(&layout.live_root).write(&layout.lock())?;
         let lock_path = layout.lock();
         let lease = open_lock_file(&lock_path)?;
         match lease.try_lock() {
@@ -367,7 +367,7 @@ fn ensure_marker(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
         .create_new(true)
         .open(&marker)?;
     marker_file.sync_all()?;
-    sync_directory(&layout.root)
+    sync_directory(&layout.live_root)
 }
 
 fn marker_exists(layout: &StoreLayout) -> Result<bool, AssetRegistryError> {

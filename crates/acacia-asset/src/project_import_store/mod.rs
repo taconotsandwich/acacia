@@ -29,8 +29,15 @@ pub use transaction::{
 /// Registry and target manifests always come from the same generation selected
 /// by HEAD. Missing or content-mismatched regular objects remain observable
 /// as stale records so the import pipeline can rebuild them.
+///
+/// The generation can come from either import tree, but its objects only ever
+/// come from the machine-local one, so the store carries both roots. A store
+/// read from the tracked baseline names objects no checkout ships; they read
+/// as stale records, which is exactly what asks the import pipeline to produce
+/// them on this machine.
 pub struct ProjectImportStore {
     root: PathBuf,
+    objects_root: PathBuf,
     generation_sha256: Option<Sha256Digest>,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
@@ -111,6 +118,16 @@ impl ProjectImportStore {
         &self.root
     }
 
+    /// Whether the tracked baseline, rather than the machine-local store, is
+    /// what this generation was read from.
+    ///
+    /// True means the project has never been imported on this machine: the
+    /// registry and manifests are real, and not one of the objects they name
+    /// exists yet.
+    pub fn is_baseline(&self) -> bool {
+        self.root != self.objects_root
+    }
+
     pub fn head_path(&self) -> PathBuf {
         self.root.join(layout::HEAD_FILE)
     }
@@ -137,7 +154,7 @@ impl ProjectImportStore {
     }
 
     pub fn object_path(&self, object_sha256: &Sha256Digest) -> PathBuf {
-        layout::object_path(&self.root, object_sha256)
+        layout::object_path(&self.objects_root, object_sha256)
     }
 
     /// Return a currently validated object path.
@@ -155,7 +172,10 @@ impl ProjectImportStore {
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::validated_output_path(&self.root, output)?))
+        Ok(Some(read::validated_output_path(
+            &self.objects_root,
+            output,
+        )?))
     }
 
     pub fn read_output(
@@ -169,24 +189,26 @@ impl ProjectImportStore {
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::read_output_bytes(&self.root, output)?))
+        Ok(Some(read::read_output_bytes(&self.objects_root, output)?))
     }
 
     pub fn record_outputs_are_valid(
         &self,
         record: &ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        read::record_outputs_are_valid(&self.root, record)
+        read::record_outputs_are_valid(&self.objects_root, record)
     }
 
     pub(crate) fn from_parts(
         root: PathBuf,
+        objects_root: PathBuf,
         generation_sha256: Option<Sha256Digest>,
         registry: AssetRegistry,
         manifests: BTreeMap<String, ImportManifest>,
     ) -> Self {
         Self {
             root,
+            objects_root,
             generation_sha256,
             registry,
             manifests,

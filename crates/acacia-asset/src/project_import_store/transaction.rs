@@ -300,7 +300,7 @@ impl ProjectImportWrite {
             .store(true, Ordering::Release);
         let ProjectImportPreparedSavepoint { savepoint, objects } = prepared;
         if savepoint.transaction_id != self.transaction_id
-            || savepoint.layout.root != self.layout.root
+            || savepoint.layout.live_root != self.layout.live_root
             || savepoint.staging_root != self.staging_root
         {
             return Err(AssetRegistryError::Import(
@@ -325,7 +325,7 @@ impl ProjectImportWrite {
         &self,
         record: &crate::ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        super::read::record_outputs_are_valid(&self.layout.root, record)
+        super::read::record_outputs_are_valid(&self.layout.live_root, record)
     }
 
     pub fn collect_unreferenced_objects(&mut self) -> Result<usize, AssetRegistryError> {
@@ -398,7 +398,7 @@ impl ProjectImportWrite {
             sync_directory(prefix)?;
             sync_directory(&self.layout.sha256_objects())?;
             sync_directory(&self.layout.objects())?;
-            sync_directory(&self.layout.root)?;
+            sync_directory(&self.layout.live_root)?;
             Ok(())
         })();
         let remove_result = std::fs::remove_file(&staged_copy).map_err(AssetRegistryError::from);

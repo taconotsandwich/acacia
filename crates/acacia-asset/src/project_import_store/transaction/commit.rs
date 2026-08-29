@@ -167,7 +167,7 @@ impl ProjectImportWrite {
     ) -> Result<ProjectImportStore, AssetRegistryError> {
         let current = load_current(&self.layout)?;
         if current.generation_sha256() == generation_sha256 {
-            sync_directory(&self.layout.root)?;
+            sync_directory(&self.layout.live_root)?;
             return Ok(current);
         }
         let Some(generation_sha256) = generation_sha256 else {
@@ -202,7 +202,7 @@ impl ProjectImportWrite {
     ) -> Result<(), AssetRegistryError> {
         for record in manifest.all_records() {
             for output in &record.outputs {
-                validated_output_path(&self.layout.root, output)?;
+                validated_output_path(&self.layout.live_root, output)?;
             }
         }
         Ok(())
@@ -381,7 +381,7 @@ impl ProjectImportWrite {
                 true,
             ));
         }
-        sync_directory(&self.layout.root).map_err(|error| (error, true))
+        sync_directory(&self.layout.live_root).map_err(|error| (error, true))
     }
 
     fn remove_head(&self) -> Result<(), (AssetRegistryError, bool)> {
@@ -401,7 +401,7 @@ impl ProjectImportWrite {
             Err(error) => return Err((error.into(), false)),
         }
         std::fs::remove_file(&destination).map_err(|error| (error.into(), false))?;
-        sync_directory(&self.layout.root).map_err(|error| (error, true))
+        sync_directory(&self.layout.live_root).map_err(|error| (error, true))
     }
 }
 

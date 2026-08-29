@@ -177,7 +177,7 @@ pub(super) fn load_generation(
         }
         for record in manifest.all_records() {
             for output in &record.outputs {
-                validate_output_reference(&layout.root, output)?;
+                validate_output_reference(&layout.live_root, output)?;
             }
         }
         manifests.insert(entry.target_key, manifest);
@@ -185,6 +185,7 @@ pub(super) fn load_generation(
 
     Ok(ProjectImportStore::from_parts(
         layout.root.clone(),
+        layout.live_root.clone(),
         Some(generation_sha256.clone()),
         registry,
         manifests,
@@ -274,7 +275,8 @@ pub(super) fn read_output_bytes(
 /// An empty store rooted at the live tree, which is where its first write lands.
 fn fresh(layout: &StoreLayout) -> ProjectImportStore {
     ProjectImportStore::from_parts(
-        layout.root.clone(),
+        layout.live_root.clone(),
+        layout.live_root.clone(),
         None,
         AssetRegistry::new(),
         BTreeMap::new(),
@@ -393,7 +395,20 @@ fn validate_existing_components(root: &Path, path: &Path) -> Result<(), AssetReg
         ))
     })?;
     let mut current = root.to_path_buf();
-    require_directory(&current, "project import store")?;
+    // The machine-local store need not exist yet: a project opened from its
+    // tracked baseline has every record and not one of the objects they name.
+    // That is the same answer an absent object gives -- the record is stale and
+    // the import pipeline rebuilds it -- so it is not a malformed store.
+    match optional_metadata(&current)? {
+        None => return Ok(()),
+        Some(metadata) if metadata.file_type().is_dir() => {}
+        Some(_) => {
+            return Err(AssetRegistryError::Import(format!(
+                "project import store {} is not a regular directory",
+                current.display()
+            )))
+        }
+    }
     let component_count = relative.components().count();
     for (index, component) in relative.components().enumerate() {
         current.push(component.as_os_str());

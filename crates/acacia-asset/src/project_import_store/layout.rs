@@ -30,15 +30,27 @@ pub(super) fn is_ignorable_os_metadata(entry: &std::fs::DirEntry) -> std::io::Re
 
 /// The two import trees a project keeps.
 ///
-/// `root` is the machine-local live store every write lands in, and nothing
+/// `live_root` is the machine-local store every write lands in, and nothing
 /// under it is tracked. `baseline_root` is the tracked baseline a checkout
 /// ships, which the store only ever reads: a project that has never been
 /// imported on this machine boots from it, so merely running the editor cannot
 /// rewrite a tracked file.
+///
+/// `root` says which of the two the current generation is read from, and that
+/// alone. Objects, staging, the writer lock and the write fence are rebuildable
+/// per machine and so are never tracked and never published: they exist under
+/// `live_root` only. Addressing them through `root` is what sent a
+/// baseline-loaded store looking for objects in a tree that by design never
+/// receives any.
 #[derive(Debug, Clone)]
 pub(super) struct StoreLayout {
     pub(super) project_root: PathBuf,
+    /// The tree the current generation is read from: `live_root`, or
+    /// `baseline_root` when this machine has never imported the project.
     pub(super) root: PathBuf,
+    /// The machine-local store. Every write, object, staging entry and lock
+    /// resolves here, whichever tree `root` names.
+    pub(super) live_root: PathBuf,
     pub(super) baseline_root: PathBuf,
 }
 
@@ -62,13 +74,14 @@ impl StoreLayout {
                 source,
             }
         })?;
-        let root = project_root.join(MACHINE_LOCAL_DIR).join(STORE_DIR);
+        let live_root = project_root.join(MACHINE_LOCAL_DIR).join(STORE_DIR);
         let baseline_root = project_root.join(STORE_DIR);
-        validate_optional_directory(&root, "project import store")?;
+        validate_optional_directory(&live_root, "project import store")?;
         validate_optional_directory(&baseline_root, "project import baseline")?;
         Ok(Self {
             project_root,
-            root,
+            root: live_root.clone(),
+            live_root,
             baseline_root,
         })
     }
@@ -78,16 +91,22 @@ impl StoreLayout {
     /// Reads resolve against whichever tree holds the current state, so this is
     /// how a project never imported on this machine loads its generation. No
     /// write path takes it: the baseline is payload, not a store to mutate.
+    ///
+    /// `live_root` is carried through unchanged. The objects the baseline's
+    /// records name were only ever written to the machine-local tree, so they
+    /// keep resolving there even while the generation naming them is read from
+    /// the baseline.
     pub(super) fn baseline(&self) -> Self {
         Self {
             project_root: self.project_root.clone(),
             root: self.baseline_root.clone(),
+            live_root: self.live_root.clone(),
             baseline_root: self.baseline_root.clone(),
         }
     }
 
     pub(super) fn create_root(&self) -> Result<(), AssetRegistryError> {
-        create_confined_directory(&self.project_root, &self.root)?;
+        create_confined_directory(&self.project_root, &self.live_root)?;
         Ok(())
     }
 
@@ -96,11 +115,11 @@ impl StoreLayout {
     }
 
     pub(super) fn lock(&self) -> PathBuf {
-        self.root.join(LOCK_FILE)
+        self.live_root.join(LOCK_FILE)
     }
 
     pub(super) fn write_fence_marker(&self) -> PathBuf {
-        self.root.join(WRITE_FENCE_MARKER_FILE)
+        self.live_root.join(WRITE_FENCE_MARKER_FILE)
     }
 
     pub(super) fn generations(&self) -> PathBuf {
@@ -112,7 +131,7 @@ impl StoreLayout {
     }
 
     pub(super) fn objects(&self) -> PathBuf {
-        self.root.join(OBJECTS_DIR)
+        self.live_root.join(OBJECTS_DIR)
     }
 
     pub(super) fn sha256_objects(&self) -> PathBuf {
@@ -120,11 +139,11 @@ impl StoreLayout {
     }
 
     pub(super) fn object(&self, sha256: &Sha256Digest) -> PathBuf {
-        object_path(&self.root, sha256)
+        object_path(&self.live_root, sha256)
     }
 
     pub(super) fn staging(&self) -> PathBuf {
-        self.root.join(STAGING_DIR)
+        self.live_root.join(STAGING_DIR)
     }
 }
 

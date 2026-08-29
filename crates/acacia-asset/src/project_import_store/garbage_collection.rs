@@ -273,7 +273,7 @@ fn sync_object_directories(
     }
     sync_directory(&layout.sha256_objects())?;
     sync_directory(&layout.objects())?;
-    sync_directory(&layout.root)
+    sync_directory(&layout.live_root)
 }
 
 fn canonical_name<'a>(
