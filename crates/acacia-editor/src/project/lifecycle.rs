@@ -93,6 +93,18 @@ fn open_project(
                 );
             }
         }
+        Ok(EditorTargetHeal::FirstImportOnThisMachine { imported }) => {
+            if matches!(heal_diagnostics, HealDiagnostics::Report) {
+                state.report_info(
+                    format!(
+                        "Imported {imported} asset{} for this machine; a checkout tracks the \
+                         asset map but never the imported files.",
+                        if imported == 1 { "" } else { "s" }
+                    ),
+                    "assets",
+                );
+            }
+        }
         Err(err) => state.report_warn(
             format!("Could not import this project for the editor target: {err}"),
             "assets",

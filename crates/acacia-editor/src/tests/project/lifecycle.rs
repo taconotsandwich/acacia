@@ -485,6 +485,64 @@ fn creating_a_project_does_not_report_the_editor_target_heal() {
 }
 
 #[test]
+fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().canonicalize().unwrap().join("published-project");
+
+    let mut state = EditorState::default();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    acacia_asset::ProjectImportStore::publish_baseline(&project_dir).unwrap();
+    // What a collaborator's clone holds. The baseline is the asset-id map plus
+    // the manifests describing it; objects, staging, the writer lock and the
+    // write fence are rebuildable per machine, live only under `.acacia/`, and
+    // are never tracked. So the manifests here are real and every output they
+    // name is absent.
+    std::fs::remove_dir_all(project_dir.join(".acacia")).unwrap();
+
+    let target = acacia_asset::ImportTarget::default();
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    assert!(
+        store.is_baseline(),
+        "a checkout with no machine-local store has to load from the tracked baseline"
+    );
+    let imported_asset = store
+        .manifest(&target)
+        .expect("the publish copied the editor's own manifest into the baseline")
+        .all_records()
+        .flat_map(|record| record.outputs.iter())
+        .map(|output| output.asset_id)
+        .next()
+        .expect("a scaffolded project imports at least one asset");
+    assert!(
+        store.read_output(&target, imported_asset).is_err(),
+        "the object the baseline manifest names cannot already be on this machine"
+    );
+    drop(store);
+
+    let service = project_import_service_for_project(&project_dir).unwrap();
+    // Taking that manifest as proof of an import is what left the open to die
+    // on the first object it read, so the heal has to run on a baseline-loaded
+    // store however complete its manifests look.
+    assert!(
+        matches!(
+            import_editor_target_if_absent(&service, &project_dir).unwrap(),
+            EditorTargetHeal::FirstImportOnThisMachine { .. }
+        ),
+        "a manifest read from the baseline is not an import this machine has done"
+    );
+
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    assert!(
+        !store.is_baseline(),
+        "the heal has to leave this machine with a store of its own"
+    );
+    assert!(
+        store.read_output(&target, imported_asset).unwrap().is_some(),
+        "every object the manifest names must read back once the heal has run"
+    );
+}
+
+#[test]
 fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it_and_opens() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("template-project");

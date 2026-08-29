@@ -33,6 +33,10 @@ pub(crate) enum EditorTargetHeal {
     /// worth telling the user about: without the heal every imported asset
     /// would have resolved to nothing.
     ImportedForOtherTargetsOnly { imported: usize },
+    /// The generation came from the tracked baseline, so the project has been
+    /// imported before but never on this machine. The manifests are real and
+    /// not one of the objects they name is here yet.
+    FirstImportOnThisMachine { imported: usize },
 }
 
 /// Import the editor's own target once, when the store has no manifest for it.
@@ -44,12 +48,21 @@ pub(crate) enum EditorTargetHeal {
 /// Producing the missing manifest on open is what makes a CLI-imported project
 /// openable at all. A project that already has the manifest pays one store
 /// read.
+///
+/// A store read from the tracked baseline heals too, manifest or not. The
+/// baseline is the asset-id map plus the manifests describing it and nothing
+/// else -- publishing one deliberately leaves the objects behind, because they
+/// are rebuildable per machine and never tracked. So a fresh clone carries a
+/// manifest for the editor's target whose every output is missing, and taking
+/// that manifest as proof of an import left the open to fail later on the first
+/// object it tried to read.
 pub(crate) fn import_editor_target_if_absent(
     service: &ProjectImportService,
     project_dir: &Path,
 ) -> Result<EditorTargetHeal, EditorProjectError> {
     let store = ProjectImportStore::open(project_dir)?;
-    if store.manifest(service.target()).is_some() {
+    let from_baseline = store.is_baseline();
+    if !from_baseline && store.manifest(service.target()).is_some() {
         return Ok(EditorTargetHeal::AlreadyImported);
     }
     let had_other_targets = store.has_manifests();
@@ -59,7 +72,9 @@ pub(crate) fn import_editor_target_if_absent(
         .iter()
         .filter(|outcome| !outcome.is_skipped())
         .count();
-    Ok(if had_other_targets {
+    Ok(if from_baseline {
+        EditorTargetHeal::FirstImportOnThisMachine { imported }
+    } else if had_other_targets {
         EditorTargetHeal::ImportedForOtherTargetsOnly { imported }
     } else {
         EditorTargetHeal::FirstImport { imported }
