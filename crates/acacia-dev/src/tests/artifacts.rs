@@ -12,7 +12,7 @@ fn step_run_writes_stdout_and_stderr_logs() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -44,7 +44,7 @@ fn workspace_environment_paths_are_resolved_absolutely() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -89,7 +89,7 @@ fn successful_process_without_declared_artifact_fails() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -116,7 +116,7 @@ fn stale_preexisting_artifact_does_not_satisfy_a_noop_producer() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -168,7 +168,7 @@ fn stale_trx_evidence_does_not_satisfy_a_successful_dotnet_process() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -222,7 +222,7 @@ fn stale_acceptance_evidence_is_removed_before_the_runner_starts() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -256,7 +256,7 @@ fn declared_executable_must_be_nonempty_and_executable() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -277,7 +277,7 @@ fn declared_executable_must_be_nonempty_and_executable() {
             temp.path(),
             &StepRunConfig {
                 index: 1,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -306,7 +306,7 @@ fn executable_requirement_accepts_only_a_valid_worker() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -326,7 +326,7 @@ fn missing_required_artifact_fails_before_starting_the_process() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -357,7 +357,7 @@ fn required_artifact_mutation_invalidates_a_successful_process() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -383,7 +383,7 @@ fn required_artifact_deletion_invalidates_a_successful_process() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -407,7 +407,7 @@ fn workspace_artifact_paths_cannot_escape_the_workspace() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -433,7 +433,7 @@ fn workspace_environment_paths_cannot_escape_the_workspace() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -458,7 +458,7 @@ fn workspace_artifact_paths_cannot_escape_through_symlinks() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -488,7 +488,7 @@ fn workspace_artifact_paths_reject_symlinks_that_stay_inside_the_workspace() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )

@@ -331,7 +331,7 @@ fn zero_byte_produced_artifact_cannot_qualify_a_successful_process() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -384,7 +384,7 @@ fn zero_byte_evidence_cannot_qualify_a_successful_process() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -409,7 +409,7 @@ fn empty_required_file_remains_a_valid_input() {
             temp.path(),
             &StepRunConfig {
                 index: 0,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )

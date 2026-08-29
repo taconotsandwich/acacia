@@ -198,7 +198,7 @@ fn seeded_cache_reports_cached_without_executing() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -230,7 +230,7 @@ fn step_runs_when_its_recorded_fingerprint_is_stale() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -260,7 +260,7 @@ fn no_cache_step_runs_even_when_seeded() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -289,7 +289,7 @@ fn passing_step_is_recorded_into_the_cache_file() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -323,7 +323,7 @@ fn all_ignores_the_recorded_pass_and_records_the_fresh_one() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -419,7 +419,7 @@ fn cached_artifact_producer_reexecutes_when_its_output_is_missing() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -437,7 +437,7 @@ fn cached_artifact_producer_reexecutes_when_its_output_is_missing() {
         temp.path(),
         &StepRunConfig {
             index: 1,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -474,7 +474,7 @@ fn cached_artifact_producer_is_reused_while_its_output_exists() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -491,7 +491,7 @@ fn cached_artifact_producer_is_reused_while_its_output_exists() {
         temp.path(),
         &StepRunConfig {
             index: 1,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -524,7 +524,7 @@ fn changed_producer_artifact_digest_forces_fresh_execution() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -542,7 +542,7 @@ fn changed_producer_artifact_digest_forces_fresh_execution() {
         temp.path(),
         &StepRunConfig {
             index: 1,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -575,7 +575,7 @@ fn artifact_consumer_cache_tracks_required_artifact_digest() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -592,7 +592,7 @@ fn artifact_consumer_cache_tracks_required_artifact_digest() {
         temp.path(),
         &StepRunConfig {
             index: 1,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -610,7 +610,7 @@ fn artifact_consumer_cache_tracks_required_artifact_digest() {
         temp.path(),
         &StepRunConfig {
             index: 2,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {

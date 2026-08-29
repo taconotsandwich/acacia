@@ -6,7 +6,7 @@ fn changed_source_fails_cached_reuse_in_text_and_json_reports() {
     let mut cache = StepCache::load(root);
     let config = StepRunConfig {
         index: 0,
-        timeout: Duration::from_secs(5),
+        timeout: FIXTURE_TIMEOUT,
         log_dir: Some(root),
     };
 

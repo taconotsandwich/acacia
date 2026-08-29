@@ -1,10 +1,10 @@
 #[cfg(unix)]
 mod acceptance_process_evidence_tests {
-    use std::{fs, os::unix::fs::PermissionsExt as _, time::Duration};
+    use std::{fs, os::unix::fs::PermissionsExt as _};
 
     use acacia_acceptance::AutomatedEvidenceEnvelope;
 
-    use super::{AcceptancePartition, EvidencePolicy, Step, StepOutcome, StepRunConfig};
+    use super::{AcceptancePartition, EvidencePolicy, Step, StepOutcome, StepRunConfig, FIXTURE_TIMEOUT};
 
     const OUTPUT: &str = "target/acacia-dev/evidence/acceptance.ndjson";
     const SOURCE: &str = "acceptance-fixture.ndjson";
@@ -76,7 +76,7 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
                 root.path(),
                 &StepRunConfig {
                     index: 0,
-                    timeout: Duration::from_secs(10),
+                    timeout: FIXTURE_TIMEOUT,
                     log_dir: Some(root.path()),
                 },
             )

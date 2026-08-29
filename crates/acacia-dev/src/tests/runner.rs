@@ -527,7 +527,7 @@ fn step_run_classifies_nonzero_exit() {
             temp.path(),
             &StepRunConfig {
                 index: 1,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )
@@ -550,7 +550,7 @@ fn linux_x86_64_host_requirement_reports_unavailable_elsewhere() {
             temp.path(),
             &StepRunConfig {
                 index: 3,
-                timeout: Duration::from_secs(5),
+                timeout: FIXTURE_TIMEOUT,
                 log_dir: Some(temp.path()),
             },
         )

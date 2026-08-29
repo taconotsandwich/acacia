@@ -289,7 +289,7 @@ fn cache_identity_includes_the_evidence_policy() {
         temp.path(),
         &StepRunConfig {
             index: 0,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
@@ -319,7 +319,7 @@ fn cache_identity_includes_the_evidence_policy() {
         temp.path(),
         &StepRunConfig {
             index: 1,
-            timeout: Duration::from_secs(5),
+            timeout: FIXTURE_TIMEOUT,
             log_dir: Some(temp.path()),
         },
         Some(StepCacheEntry {
