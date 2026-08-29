@@ -170,17 +170,93 @@ fn prewarm_build_and_check_steps_pass_through_unchanged() {
 #[test]
 fn prewarm_ignores_steps_with_nothing_to_compile() {
     let commands = derive_all(vec![
-        test_step(
-            "editor baseline clippy",
-            "cargo",
-            vec!["clippy", "-p", "acacia-editor"],
-        ),
         test_step("rustfmt check", "cargo", vec!["fmt", "--all", "--check"]),
         test_step("C# Engine tests", "dotnet", vec!["test", "dotnet/Acacia"]),
         test_step("scratch cleanup", "rm", vec!["-rf", "target/tmp"]),
     ]);
 
     assert!(commands.is_empty());
+}
+
+#[test]
+fn prewarm_clippy_step_passes_through_unchanged() {
+    let commands = derive_all(vec![test_step(
+        "editor baseline clippy",
+        "cargo",
+        vec![
+            "clippy",
+            "--no-deps",
+            "-p",
+            "acacia-editor",
+            "--all-targets",
+        ],
+    )]);
+
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        args_of(&commands[0]),
+        ["clippy", "--no-deps", "-p", "acacia-editor", "--all-targets"]
+    );
+}
+
+#[test]
+fn prewarm_clippy_step_keeps_the_tail_after_the_separator() {
+    // The tail reaches the lint driver and enters cargo's fingerprint, so the
+    // prewarm only warms what the step reuses when it carries the tail too.
+    let commands = derive_all(vec![test_step(
+        "editor warnings",
+        "cargo",
+        vec![
+            "clippy",
+            "-p",
+            "acacia-editor",
+            "--all-targets",
+            "--locked",
+            "--features",
+            "acacia-editor/shell",
+            "--",
+            "-D",
+            "warnings",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        [
+            "clippy",
+            "-p",
+            "acacia-editor",
+            "--all-targets",
+            "--locked",
+            "--features",
+            "acacia-editor/shell",
+            "--",
+            "-D",
+            "warnings",
+        ]
+    );
+}
+
+#[test]
+fn prewarm_deduplicates_identical_clippy_invocations() {
+    let commands = derive_all(vec![
+        test_step(
+            "runtime and game package warnings",
+            "cargo",
+            vec!["clippy", "-p", "acacia-core", "--", "-D", "warnings"],
+        ),
+        test_step(
+            "runtime package warnings rerun",
+            "cargo",
+            vec!["clippy", "-p", "acacia-core", "--", "-D", "warnings"],
+        ),
+    ]);
+
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        args_of(&commands[0]),
+        ["clippy", "-p", "acacia-core", "--", "-D", "warnings"]
+    );
 }
 
 #[test]

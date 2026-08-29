@@ -80,8 +80,11 @@ fn compile_args(args: &[&str]) -> Option<Vec<String>> {
     match *args.first()? {
         "test" => Some(test_compile_args(args)),
         "run" => Some(run_build_args(args)),
-        "build" | "check" => Some(args.iter().map(|arg| (*arg).to_string()).collect()),
-        // clippy is its own lint compile; fmt compiles nothing; anything else is left alone.
+        // clippy passes its arguments through verbatim, tail included: the tokens
+        // after `--` reach the lint driver and enter cargo's fingerprint, so a
+        // prewarm that dropped them would leave the step nothing to reuse.
+        "build" | "check" | "clippy" => Some(args.iter().map(|arg| (*arg).to_string()).collect()),
+        // fmt compiles nothing; anything else is left alone.
         _ => None,
     }
 }
