@@ -3,7 +3,8 @@ use core::mem::{align_of, size_of};
 
 use acacia_binary::Table;
 use acacia_script_rs::{
-    AccessList, DeserializeStatus, ScriptCtx, ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION,
+    AccessList, CallbackStatus, DeserializeStatus, ScriptCtx, ScriptManifest, ScriptRecord,
+    SCRIPT_ABI_REVISION,
 };
 use acacia_scripting_core::CallbackMask;
 
@@ -48,7 +49,7 @@ unsafe extern "C" fn counter_deserialize(
     DeserializeStatus::OK
 }
 
-unsafe extern "C-unwind" fn counter_update(instance: *mut c_void, ctx: *mut ScriptCtx) {
+unsafe extern "C" fn counter_update(instance: *mut c_void, ctx: *mut ScriptCtx) -> CallbackStatus {
     // SAFETY: the runner passes the record's live instance and callback context.
     let script = unsafe { &mut *instance.cast::<CounterScript>() };
     // SAFETY: the runner keeps the callback context live for this thunk call.
@@ -56,6 +57,7 @@ unsafe extern "C-unwind" fn counter_update(instance: *mut c_void, ctx: *mut Scri
     script.ticks += 1;
     script.last_delta = ctx.delta_time();
     script.elapsed = ctx.elapsed();
+    CallbackStatus::OK
 }
 
 static SCRIPT_RECORDS: [ScriptRecord; 1] = [ScriptRecord {
