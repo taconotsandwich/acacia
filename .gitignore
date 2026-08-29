@@ -17,6 +17,13 @@
 
 # Acacia
 .acacia-cache/
+# import-store runtime byproducts -- assets.registry and the single baseline
+# generation per project stay tracked on purpose (git add -f a new baseline).
+**/.acacia/imports/generations/
+**/.acacia/imports/objects/
+**/.acacia/imports/staging/
+**/.acacia/imports/.writer.lock
+**/.acacia/imports/.write-fence
 
 # Generated
 /images/
