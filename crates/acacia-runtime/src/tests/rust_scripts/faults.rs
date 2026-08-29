@@ -53,10 +53,8 @@ fn a_panicking_dylib_script_faults_at_its_entry_point_and_the_pass_continues() {
         .get_resource::<DylibRegistry>()
         .expect("DylibRegistry is present after a plugin load");
     let last_error = unsafe {
-        registry.symbol_value::<extern "C" fn() -> *const u8>(
-            LIB,
-            b"acacia_plugin_get_last_error\0",
-        )
+        registry
+            .symbol_value::<extern "C" fn() -> *const u8>(LIB, b"acacia_plugin_get_last_error\0")
     }
     .expect("last-error symbol lookup should not error")
     .expect("last-error symbol should be present");

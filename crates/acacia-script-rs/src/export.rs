@@ -420,14 +420,12 @@ macro_rules! define_callback_probe {
             inst: *mut c_void,
             ctx: *mut ScriptCtx,
         ) -> CallbackStatus {
-            let outcome = guard_entry_point(
-                concat!("script callback ", stringify!($trait)),
-                || {
+            let outcome =
+                guard_entry_point(concat!("script callback ", stringify!($trait)), || {
                     // SAFETY: `inst` is a `*mut T` and `ctx` a live `ScriptCtx`,
                     // per the ABI. The trait bound guarantees the method exists.
                     unsafe { (&mut *(inst as *mut T)).$method(&mut *ctx) }
-                },
-            );
+                });
             if outcome.is_ok() {
                 CallbackStatus::OK
             } else {

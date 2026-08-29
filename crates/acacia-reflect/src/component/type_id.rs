@@ -85,9 +85,8 @@ fn component_type_id<T: 'static>() -> ComponentTypeId {
 fn component_type_id<T: 'static>() -> ComponentTypeId {
     let key = TypeId::of::<T>();
     let mut map = type_id_map().lock();
-    *map.entry(key).or_insert_with(|| {
-        ComponentTypeId(NEXT_TYPED_COMPONENT_ID.fetch_add(2, Ordering::Relaxed))
-    })
+    *map.entry(key)
+        .or_insert_with(|| ComponentTypeId(NEXT_TYPED_COMPONENT_ID.fetch_add(2, Ordering::Relaxed)))
 }
 
 fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
