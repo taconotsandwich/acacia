@@ -56,7 +56,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
         .generation_sha256()
         .expect("scaffolded store has an active generation");
     assert!(project_path
-        .join(".acacia/imports/generations")
+        .join("imports/generations")
         .join(generation.as_str())
         .join("registry.toml")
         .is_file());
@@ -72,8 +72,8 @@ fn default_template_copies_only_the_3d_minimal_project() {
     assert!(project_path.join(".acacia-cache").exists());
     let attributes = std::fs::read_to_string(project_path.join(".gitattributes")).unwrap();
     for rule in [
-        ".acacia/imports/assets.registry text eol=lf",
-        ".acacia/imports/generations/** text eol=lf",
+        "imports/assets.registry text eol=lf",
+        "imports/generations/** text eol=lf",
     ] {
         assert!(
             attributes.lines().any(|line| line == rule),
@@ -82,9 +82,9 @@ fn default_template_copies_only_the_3d_minimal_project() {
     }
     let ignore = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
     for transient in [
-        ".acacia/imports/.writer.lock",
-        ".acacia/imports/objects/",
-        ".acacia/imports/staging/",
+        "imports/.writer.lock",
+        "imports/objects/",
+        "imports/staging/",
     ] {
         assert!(
             ignore.lines().any(|line| line.ends_with(transient)),

@@ -17,13 +17,21 @@
 
 # Acacia
 .acacia-cache/
-# import-store runtime byproducts -- assets.registry and the single baseline
-# generation per project stay tracked on purpose (git add -f a new baseline).
-**/.acacia/imports/generations/
-**/.acacia/imports/objects/
-**/.acacia/imports/staging/
-**/.acacia/imports/.writer.lock
-**/.acacia/imports/.write-fence
+# dead metadata directory -- the import store moved to <project>/imports/, so a
+# stale .acacia/ from an older checkout is never read and never shows up.
+.acacia/
+# import-store runtime byproducts. Unlike a scaffolded project's .gitignore,
+# this one also ignores generations/: every baseline generation in this repo is
+# already tracked, and gitignore never affects tracked files, so the rule only
+# hides throwaway generations an import leaves behind (git add -f a new
+# baseline). A fresh project must NOT ignore generations/ -- nothing is tracked
+# there yet, and `git add .` would commit an assets.registry pointing at a
+# generation the collaborator never receives.
+**/imports/generations/
+**/imports/objects/
+**/imports/staging/
+**/imports/.writer.lock
+**/imports/.write-fence
 
 # Generated
 /images/

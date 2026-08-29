@@ -22,17 +22,16 @@ fn workspace_catalog_is_exact_and_ordered() {
     );
 }
 
-/// A sample's `.acacia/imports/objects` directory is gitignored, so an
-/// output blob a manifest names can never be committed beside it. A
-/// committed manifest that still records outputs resolves to a blob no
-/// checkout has, and the first import of the sample -- or of any project
-/// scaffolded from it, which copies the cache verbatim -- fails looking
-/// that blob up.
+/// A sample's `imports/objects` directory is gitignored, so an output blob a
+/// manifest names can never be committed beside it. A committed manifest that
+/// still records outputs resolves to a blob no checkout has, and the first
+/// import of the sample -- or of any project scaffolded from it, which copies
+/// the cache verbatim -- fails looking that blob up.
 #[test]
 fn committed_sample_generations_record_no_outputs() {
     let catalog = load_catalog().unwrap();
     for template in &catalog.templates {
-        let generations = template.source_dir.join(".acacia/imports/generations");
+        let generations = template.source_dir.join("imports/generations");
         for generation in std::fs::read_dir(&generations).unwrap() {
             let manifests = generation.unwrap().path().join("manifests");
             for manifest in std::fs::read_dir(&manifests).unwrap() {

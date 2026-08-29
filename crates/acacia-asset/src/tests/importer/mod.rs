@@ -117,12 +117,12 @@ fn execute_request_can_be_created() {
     let request = execute_request(
         id,
         "/project/assets/test.bin",
-        "/project/.acacia/imports/staging",
+        "/project/imports/staging",
         AssetKey::project("assets/test.bin").unwrap(),
         BTreeMap::new(),
     );
     assert_eq!(request.source_path(), "/project/assets/test.bin");
-    assert_eq!(request.output_dir(), "/project/.acacia/imports/staging");
+    assert_eq!(request.output_dir(), "/project/imports/staging");
     assert!(request.asset_dependencies().is_empty());
     assert_eq!(request.target().role(), crate::ImportRole::Editor);
 }

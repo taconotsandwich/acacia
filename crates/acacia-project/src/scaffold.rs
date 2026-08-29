@@ -229,7 +229,7 @@ fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectErro
 fn should_skip_sample_entry(file_name: &OsStr) -> bool {
     matches!(
         file_name.to_str(),
-        Some(".git" | ".acacia-cache" | "target" | "build")
+        Some(".git" | ".acacia" | ".acacia-cache" | "target" | "build")
     )
 }
 

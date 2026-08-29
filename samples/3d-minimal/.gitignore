@@ -1,7 +1,9 @@
 .acacia-cache/
-.acacia/imports/.writer.lock
-.acacia/imports/objects/
-.acacia/imports/staging/
+.acacia/
+imports/.writer.lock
+imports/.write-fence
+imports/objects/
+imports/staging/
 .acacia-packages/
 build/
 Directory.Build.props

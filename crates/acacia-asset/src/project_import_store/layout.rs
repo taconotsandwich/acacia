@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::{AssetRegistryError, Sha256Digest};
 
+pub(super) const STORE_DIR: &str = "imports";
 pub(super) const HEAD_FILE: &str = "assets.registry";
 pub(super) const LOCK_FILE: &str = ".writer.lock";
 pub(super) const WRITE_FENCE_MARKER_FILE: &str = ".write-fence";
@@ -52,14 +53,12 @@ impl StoreLayout {
                 source,
             }
         })?;
-        let root = project_root.join(".acacia").join("imports");
-        validate_optional_directory(&project_root.join(".acacia"), "project metadata directory")?;
+        let root = project_root.join(STORE_DIR);
         validate_optional_directory(&root, "project import store")?;
         Ok(Self { project_root, root })
     }
 
     pub(super) fn create_root(&self) -> Result<(), AssetRegistryError> {
-        create_confined_directory(&self.project_root, &self.project_root.join(".acacia"))?;
         create_confined_directory(&self.project_root, &self.root)?;
         Ok(())
     }

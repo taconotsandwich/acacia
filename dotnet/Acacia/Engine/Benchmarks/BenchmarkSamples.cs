@@ -107,7 +107,7 @@ internal static class BenchmarkSamples
 
     private static string ReadActiveRegistry(string root)
     {
-        string headPath = Path.Combine(root, ".acacia", "imports", "assets.registry");
+        string headPath = Path.Combine(root, "imports", "assets.registry");
         string head = ReadNonempty(headPath, "project import HEAD");
         const string prefix = "schema = 1\ngeneration_sha256 = \"";
         const string suffix = "\"\n";
@@ -131,7 +131,6 @@ internal static class BenchmarkSamples
 
         string registryPath = Path.Combine(
             root,
-            ".acacia",
             "imports",
             "generations",
             generation,

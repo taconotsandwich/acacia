@@ -50,7 +50,7 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
     assert!(!project_path.join("global.json").exists());
 
     assert!(
-        project_path.join(".acacia/imports/assets.registry").is_file(),
+        project_path.join("imports/assets.registry").is_file(),
         "a scaffolded project must inherit the sample's import store"
     );
 }

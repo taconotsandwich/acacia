@@ -151,7 +151,7 @@ fn scaffold_rust_project(
 }
 
 fn make_rust_project_asset_free(project: &Path) -> Result<(), String> {
-    for directory in [project.join("assets"), project.join(".acacia/imports")] {
+    for directory in [project.join("assets"), project.join("imports")] {
         std::fs::remove_dir_all(&directory)
             .map_err(|error| format!("remove {}: {error}", directory.display()))?;
     }
