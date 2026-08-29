@@ -22,7 +22,7 @@ pub(in crate::scenario) fn inspect_checkouts(
     reviewed_lockfile: &Lockfile,
 ) -> Result<BTreeMap<String, CheckoutIdentity>, String> {
     let reviewed = reviewed_entries(reviewed_lockfile)?;
-    let packages_root = root.join(".acacia-packages");
+    let packages_root = acacia_paths::project_packages_dir(root);
     let metadata = match fs::symlink_metadata(&packages_root) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {

@@ -15,7 +15,7 @@ pub(super) fn capture_publication_state(root: &Path) -> Result<PublicationState,
     let mut state = PublicationState::default();
     for path in [
         "packages.lock",
-        ".acacia-packages",
+        acacia_paths::PROJECT_MACHINE_LOCAL_DIR,
         ".c11-package-cache",
         ".acacia-build",
         ".acacia-staging",

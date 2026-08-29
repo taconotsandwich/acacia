@@ -449,12 +449,18 @@ fn reviewed_checkout_projection(graph: &[ResolvedProjection]) -> Vec<CheckoutPro
 }
 
 fn reviewed_checkout_files(graph: &[ResolvedProjection]) -> BTreeSet<String> {
+    let packages_root = format!(
+        "{}/{}",
+        acacia_paths::PROJECT_MACHINE_LOCAL_DIR,
+        acacia_paths::PROJECT_PACKAGES_DIR
+    );
     graph
         .iter()
         .flat_map(|entry| {
+            let packages_root = packages_root.clone();
             [".acacia-commit", "package-release.txt", "package.toml"]
                 .into_iter()
-                .map(move |file| format!(".acacia-packages/{}/{file}", entry.name))
+                .map(move |file| format!("{packages_root}/{}/{file}", entry.name))
         })
         .collect()
 }

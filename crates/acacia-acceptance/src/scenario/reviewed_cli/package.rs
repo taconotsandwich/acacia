@@ -144,12 +144,12 @@ pub(super) fn execute(
         PackageCase::Diamond => validate_publication_delta(
             &before_project,
             &after_project,
-            &[".acacia-packages", "packages.lock"],
+            &[acacia_paths::PROJECT_MACHINE_LOCAL_DIR, "packages.lock"],
         ),
         PackageCase::Cycle => validate_no_publication(
             &before_project,
             &after_project,
-            &[".acacia-packages", "packages.lock"],
+            &[acacia_paths::PROJECT_MACHINE_LOCAL_DIR, "packages.lock"],
         ),
     };
     let reviewed_lockfile = match case {
@@ -270,7 +270,10 @@ impl PackageObservation {
             .is_some_and(|observed| observed.semantic == reviewed.semantic)
             && self.publication.as_ref().is_ok_and(|roots| {
                 roots
-                    == &BTreeSet::from([".acacia-packages".to_owned(), "packages.lock".to_owned()])
+                    == &BTreeSet::from([
+                        acacia_paths::PROJECT_MACHINE_LOCAL_DIR.to_owned(),
+                        "packages.lock".to_owned(),
+                    ])
             })
             && self.output.exit_code == Some(0)
             && self.output.stdout.valid_utf8

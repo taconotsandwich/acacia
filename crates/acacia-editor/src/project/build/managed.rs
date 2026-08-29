@@ -79,8 +79,9 @@ pub(in crate::project) fn resolve_existing_package_script_projects(
         let text = std::fs::read_to_string(&lockfile_path)?;
         let lockfile = acacia_pkg::lockfile::Lockfile::from_toml(&text)
             .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))?;
+        let checkouts = acacia_pkg::checkout::Checkout::new(project_dir);
         for package in lockfile.packages {
-            let checkout = project_dir.join(".acacia-packages").join(&package.name);
+            let checkout = checkouts.checkout_dir(&package.name);
             if checkout.is_dir() {
                 package_dirs.insert(package.name, checkout);
             } else {

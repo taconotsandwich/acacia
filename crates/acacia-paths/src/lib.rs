@@ -13,9 +13,9 @@ const APPLICATION_DIRECTORY: &str = "acacia";
 
 /// Directory inside a project holding everything a checkout must not carry.
 /// Every machine-local store lives under it -- the import store, the build
-/// cache -- so a project needs one ignore rule rather than one per byproduct,
-/// and the tracked payload at the project root gains no dot-prefixed siblings
-/// that merely look like it.
+/// cache, the package checkouts -- so a project needs one ignore rule rather
+/// than one per byproduct, and the tracked payload at the project root gains no
+/// dot-prefixed siblings that merely look like it.
 pub const PROJECT_MACHINE_LOCAL_DIR: &str = ".acacia";
 
 /// Name of the build cache inside [`PROJECT_MACHINE_LOCAL_DIR`].
@@ -31,6 +31,20 @@ pub fn project_cache_dir(project_root: &Path) -> PathBuf {
     project_root
         .join(PROJECT_MACHINE_LOCAL_DIR)
         .join(PROJECT_CACHE_DIR)
+}
+
+/// Name of the package checkout root inside [`PROJECT_MACHINE_LOCAL_DIR`].
+pub const PROJECT_PACKAGES_DIR: &str = "packages";
+
+/// A project's package checkout root: `<project_root>/.acacia/packages`.
+///
+/// Each entry below it is one package extracted read-only at the commit
+/// `packages.lock` names, so the whole tree is reproducible from the lockfile
+/// and is never tracked. A developer who deletes it pays a re-checkout.
+pub fn project_packages_dir(project_root: &Path) -> PathBuf {
+    project_root
+        .join(PROJECT_MACHINE_LOCAL_DIR)
+        .join(PROJECT_PACKAGES_DIR)
 }
 
 #[derive(Debug, thiserror::Error)]

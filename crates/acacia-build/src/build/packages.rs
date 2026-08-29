@@ -26,8 +26,9 @@ pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliErr
     if lockfile_path.exists() {
         let content = std::fs::read_to_string(&lockfile_path)?;
         let lockfile = Lockfile::from_toml(&content).map_err(pkg_err)?;
+        let checkout = Checkout::new(&ctx.project_dir);
         for entry in &lockfile.packages {
-            let checkout_dir = ctx.project_dir.join(".acacia-packages").join(&entry.name);
+            let checkout_dir = checkout.checkout_dir(&entry.name);
             if checkout_dir.exists() {
                 ctx.package_dirs.push((entry.name.clone(), checkout_dir));
             }
