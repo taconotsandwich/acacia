@@ -18,7 +18,9 @@ use super::layout::{
     create_confined_directory, optional_metadata, require_confined_directory, sync_directory,
     StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
 };
-use super::read::{load_current, load_exact, load_generation, validated_output_path};
+use super::read::{
+    baseline_selects, load_current, load_exact, load_generation, validated_output_path,
+};
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
     hash_confined_regular_file, open_confined_regular_file, validate_relative_components,

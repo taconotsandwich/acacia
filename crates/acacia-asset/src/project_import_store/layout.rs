@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::{AssetRegistryError, Sha256Digest};
 
+pub(super) const MACHINE_LOCAL_DIR: &str = ".acacia";
 pub(super) const STORE_DIR: &str = "imports";
 pub(super) const HEAD_FILE: &str = "assets.registry";
 pub(super) const LOCK_FILE: &str = ".writer.lock";
@@ -27,10 +28,18 @@ pub(super) fn is_ignorable_os_metadata(entry: &std::fs::DirEntry) -> std::io::Re
     Ok(entry.file_type()?.is_file())
 }
 
+/// The two import trees a project keeps.
+///
+/// `root` is the machine-local live store every write lands in, and nothing
+/// under it is tracked. `baseline_root` is the tracked baseline a checkout
+/// ships, which the store only ever reads: a project that has never been
+/// imported on this machine boots from it, so merely running the editor cannot
+/// rewrite a tracked file.
 #[derive(Debug, Clone)]
 pub(super) struct StoreLayout {
     pub(super) project_root: PathBuf,
     pub(super) root: PathBuf,
+    pub(super) baseline_root: PathBuf,
 }
 
 impl StoreLayout {
@@ -53,9 +62,28 @@ impl StoreLayout {
                 source,
             }
         })?;
-        let root = project_root.join(STORE_DIR);
+        let root = project_root.join(MACHINE_LOCAL_DIR).join(STORE_DIR);
+        let baseline_root = project_root.join(STORE_DIR);
         validate_optional_directory(&root, "project import store")?;
-        Ok(Self { project_root, root })
+        validate_optional_directory(&baseline_root, "project import baseline")?;
+        Ok(Self {
+            project_root,
+            root,
+            baseline_root,
+        })
+    }
+
+    /// The tracked baseline addressed as if it were the store.
+    ///
+    /// Reads resolve against whichever tree holds the current state, so this is
+    /// how a project never imported on this machine loads its generation. No
+    /// write path takes it: the baseline is payload, not a store to mutate.
+    pub(super) fn baseline(&self) -> Self {
+        Self {
+            project_root: self.project_root.clone(),
+            root: self.baseline_root.clone(),
+            baseline_root: self.baseline_root.clone(),
+        }
     }
 
     pub(super) fn create_root(&self) -> Result<(), AssetRegistryError> {

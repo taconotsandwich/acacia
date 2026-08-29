@@ -35,8 +35,8 @@ impl PublicationProjection {
         let mut filesystem = Vec::new();
         for relative in [
             Path::new("imports/HEAD"),
-            Path::new("imports/objects"),
-            Path::new("imports/staging"),
+            Path::new(".acacia/imports/objects"),
+            Path::new(".acacia/imports/staging"),
             Path::new("assets/imported"),
         ] {
             project_tree(project, relative, &mut filesystem)?;
@@ -69,10 +69,10 @@ impl PublicationCounts {
         Ok(Self {
             registry: store.registry().all_entries().len() as u64,
             manifest: manifest.map_or(0, |manifest| manifest.len() as u64),
-            objects: regular_file_count(&project.join("imports/objects"))?,
+            objects: regular_file_count(&project.join(".acacia/imports/objects"))?,
             imported_sources: regular_file_count(&project.join("assets/imported"))?,
             dependencies,
-            staging: regular_file_count(&project.join("imports/staging"))?,
+            staging: regular_file_count(&project.join(".acacia/imports/staging"))?,
         })
     }
 }

@@ -37,12 +37,10 @@ pub struct ProjectImportStore {
 impl ProjectImportStore {
     pub fn open(project_root: impl AsRef<Path>) -> Result<Self, AssetRegistryError> {
         let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
+        // A missing live store means there is no writer to fence against, and
+        // the tracked baseline it falls back to is read-only anyway.
         let fence = fence::ProjectImportFenceGuard::acquire_shared(&layout)?;
-        let result = if fence.is_some() {
-            read::load_current(&layout)
-        } else {
-            Ok(read::fresh(&layout))
-        };
+        let result = read::load_current(&layout);
         drop(fence);
         result
     }
@@ -64,14 +62,7 @@ impl ProjectImportStore {
     ) -> Result<Self, AssetRegistryError> {
         let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
         let fence = fence::ProjectImportFenceGuard::acquire_shared(&layout)?;
-        let result = if fence.is_some() {
-            read::load_exact(&layout, generation_sha256)
-        } else {
-            Err(AssetRegistryError::Import(format!(
-                "project import store {} does not exist",
-                layout.root.display()
-            )))
-        };
+        let result = read::load_exact(&layout, generation_sha256);
         drop(fence);
         result
     }
@@ -184,6 +175,9 @@ impl ProjectImportStore {
     }
 }
 
+#[cfg(test)]
+#[path = "../tests/project_import_store/baseline_tests/mod.rs"]
+mod baseline_tests;
 #[cfg(test)]
 #[path = "../tests/project_import_store/fence_tests/mod.rs"]
 mod fence_tests;

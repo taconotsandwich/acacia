@@ -18,8 +18,61 @@ use super::secure_fs::open_confined_regular_file;
 use super::ProjectImportStore;
 
 pub(super) fn load_current(layout: &StoreLayout) -> Result<ProjectImportStore, AssetRegistryError> {
+    let (current, head) = resolve_current(layout)?;
+    match head {
+        Some(head) => load_generation(&current, &head.generation_sha256),
+        None => Ok(fresh(layout)),
+    }
+}
+
+pub(super) fn load_exact(
+    layout: &StoreLayout,
+    generation_sha256: &Sha256Digest,
+) -> Result<ProjectImportStore, AssetRegistryError> {
+    let (current, _) = resolve_current(layout)?;
+    if optional_metadata(&current.root)?.is_none() {
+        return Err(AssetRegistryError::Import(format!(
+            "project import store {} does not exist",
+            current.root.display()
+        )));
+    }
+    load_generation(&current, generation_sha256)
+}
+
+/// The tree holding the current state, and the HEAD selecting its generation.
+///
+/// The live store answers as soon as it has a HEAD. Until then -- a fresh
+/// clone, or a project never imported on this machine -- the tracked baseline
+/// is what the project is at, and a generation is addressed inside whichever
+/// tree that turns out to be. Only an absent live HEAD hands over: a live store
+/// that exists and is malformed fails here rather than letting a stale baseline
+/// stand in for it.
+fn resolve_current(
+    layout: &StoreLayout,
+) -> Result<(StoreLayout, Option<HeadFile>), AssetRegistryError> {
+    if let Some(head) = load_head(layout)? {
+        return Ok((layout.clone(), Some(head)));
+    }
+    let baseline = layout.baseline();
+    match load_head(&baseline)? {
+        Some(head) => Ok((baseline, Some(head))),
+        None => Ok((layout.clone(), None)),
+    }
+}
+
+/// Whether the tracked baseline is what makes `generation_sha256` current.
+pub(super) fn baseline_selects(
+    layout: &StoreLayout,
+    generation_sha256: &Sha256Digest,
+) -> Result<bool, AssetRegistryError> {
+    Ok(load_head(&layout.baseline())?
+        .is_some_and(|head| &head.generation_sha256 == generation_sha256))
+}
+
+/// The HEAD a store root selects, or `None` when the root or its HEAD is absent.
+fn load_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetRegistryError> {
     match optional_metadata(&layout.root)? {
-        None => return Ok(fresh(layout)),
+        None => return Ok(None),
         Some(metadata) if metadata.file_type().is_dir() => {}
         Some(_) => {
             return Err(AssetRegistryError::Import(format!(
@@ -39,38 +92,12 @@ pub(super) fn load_current(layout: &StoreLayout) -> Result<ProjectImportStore, A
                 head_path.display()
             )))
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(fresh(layout));
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     }
 
     let head_source = std::fs::read_to_string(&head_path)?;
-    let head = HeadFile::parse(&head_source)?;
-    load_generation(layout, &head.generation_sha256)
-}
-
-pub(super) fn load_exact(
-    layout: &StoreLayout,
-    generation_sha256: &Sha256Digest,
-) -> Result<ProjectImportStore, AssetRegistryError> {
-    match optional_metadata(&layout.root)? {
-        Some(metadata) if metadata.file_type().is_dir() => {}
-        Some(_) => {
-            return Err(AssetRegistryError::Import(format!(
-                "project import store {} is not a regular directory",
-                layout.root.display()
-            )))
-        }
-        None => {
-            return Err(AssetRegistryError::Import(format!(
-                "project import store {} does not exist",
-                layout.root.display()
-            )))
-        }
-    }
-    validate_root_entries(layout)?;
-    load_generation(layout, generation_sha256)
+    Ok(Some(HeadFile::parse(&head_source)?))
 }
 
 pub(super) fn load_generation(
@@ -244,7 +271,8 @@ pub(super) fn read_output_bytes(
     Ok(bytes)
 }
 
-pub(super) fn fresh(layout: &StoreLayout) -> ProjectImportStore {
+/// An empty store rooted at the live tree, which is where its first write lands.
+fn fresh(layout: &StoreLayout) -> ProjectImportStore {
     ProjectImportStore::from_parts(
         layout.root.clone(),
         None,

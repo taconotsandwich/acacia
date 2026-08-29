@@ -176,6 +176,19 @@ impl ProjectImportWrite {
                 Err((error, _)) => Err(error),
             };
         };
+        // A transaction that started from the tracked baseline is being asked to
+        // restore a generation the live store has never held, and copying it in
+        // would write a baseline generation into the live tree. Dropping the
+        // live HEAD is the restore: it hands the current state back to the
+        // baseline, which is exactly where this transaction found it.
+        if optional_metadata(&self.layout.generation(generation_sha256))?.is_none()
+            && baseline_selects(&self.layout, generation_sha256)?
+        {
+            return match self.remove_head() {
+                Ok(()) => load_current(&self.layout),
+                Err((error, _)) => Err(error),
+            };
+        }
         let candidate = load_generation(&self.layout, generation_sha256)?;
         match self.write_head(generation_sha256) {
             Ok(()) => Ok(candidate),
