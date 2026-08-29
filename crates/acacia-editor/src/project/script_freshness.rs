@@ -14,7 +14,7 @@ const SCRIPT_SOURCE_DIR: &str = "assets/scripts";
 const SCRIPT_SOURCE_EXTENSIONS: [&str; 2] = ["cs", "csproj"];
 
 /// Directory names skipped while scanning for sources. `Directory.Build.props`
-/// redirects MSBuild's bin/obj into `.acacia-cache`, but a project that was ever
+/// redirects MSBuild's bin/obj into `.acacia/cache`, but a project that was ever
 /// compiled by bare `dotnet` tooling can still carry them here, and their
 /// generated `.cs` files are build products, not authored sources.
 const BUILD_INTERMEDIATE_DIRS: [&str; 2] = ["bin", "obj"];

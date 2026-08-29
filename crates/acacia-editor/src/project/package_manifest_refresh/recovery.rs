@@ -43,8 +43,8 @@ pub(super) fn recover_pending_locked(
     fault: RecoveryFault,
 ) -> Result<PackageRefreshRecoveryOutcome, String> {
     package_cache_root(project_root)?;
-    let journal_root = project_root.join(JOURNAL_DIRECTORY);
-    let staging_root = project_root.join(STAGING_DIRECTORY);
+    let journal_root = journal_directory(project_root);
+    let staging_root = staging_directory(project_root);
     if entry_exists(&journal_root)? || entry_exists(&staging_root)? {
         write_fence.mark_pending().map_err(|error| {
             format!("failed to publish project import recovery marker: {error}")

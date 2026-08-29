@@ -11,6 +11,28 @@ use uuid::Uuid;
 
 const APPLICATION_DIRECTORY: &str = "acacia";
 
+/// Directory inside a project holding everything a checkout must not carry.
+/// Every machine-local store lives under it -- the import store, the build
+/// cache -- so a project needs one ignore rule rather than one per byproduct,
+/// and the tracked payload at the project root gains no dot-prefixed siblings
+/// that merely look like it.
+pub const PROJECT_MACHINE_LOCAL_DIR: &str = ".acacia";
+
+/// Name of the build cache inside [`PROJECT_MACHINE_LOCAL_DIR`].
+pub const PROJECT_CACHE_DIR: &str = "cache";
+
+/// A project's build cache root: `<project_root>/.acacia/cache`.
+///
+/// Everything below it is something a build can write again -- the C# `bin`
+/// and `obj` redirects, the server build tree, downloaded tooling, script
+/// metadata, the package-refresh journal -- so deleting it costs a rebuild and
+/// nothing else. Nothing under it is ever tracked.
+pub fn project_cache_dir(project_root: &Path) -> PathBuf {
+    project_root
+        .join(PROJECT_MACHINE_LOCAL_DIR)
+        .join(PROJECT_CACHE_DIR)
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AcaciaPathError {
     #[error("the platform {0} directory is unavailable")]

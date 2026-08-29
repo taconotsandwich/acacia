@@ -31,5 +31,5 @@ enabled = []
     ));
     assert!(!project_dir.join("global.json").exists());
     assert!(!project_dir.join("assets/scripts").exists());
-    assert!(!project_dir.join(".acacia-cache").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir).exists());
 }

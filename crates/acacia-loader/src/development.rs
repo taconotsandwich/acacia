@@ -13,7 +13,7 @@ use crate::provider::AssetProvider;
 
 /// A catalog for development use. Resolves assets from an
 /// `AssetRegistry` and `ImportManifest` rather than packed content groups.
-/// Each asset maps to a file in the `.acacia-cache/` directory.
+/// Each asset maps to a file below the directory its provider is rooted at.
 pub struct DevelopmentCatalog {
     entries: Vec<CatalogEntry>,
     by_id: HashMap<AssetId, usize>,
@@ -107,8 +107,9 @@ impl crate::catalog::Catalog for DevelopmentCatalog {
 // DevelopmentProvider
 // ---------------------------------------------------------------------------
 
-/// Provider that reads assets from the `.acacia-cache/` directory.
-/// Each asset's group descriptor file field contains the cache file path.
+/// Provider that reads assets from a directory it is rooted at -- the project
+/// root, in the editor. Each asset's group descriptor file field contains the
+/// path relative to it.
 pub struct DevelopmentProvider {
     cache_dir: PathBuf,
 }

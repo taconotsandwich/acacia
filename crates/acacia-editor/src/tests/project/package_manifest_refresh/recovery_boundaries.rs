@@ -37,7 +37,7 @@ fn recorded_candidate_before_head_publication_recovers_original_state() {
         std::fs::read(project.path().join("acacia.toml")).expect("original manifest"),
         original_manifest
     );
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn committed_recovery_rejects_a_missing_candidate_generation() {
         .expect_err("missing committed generation must fail closed");
 
     assert!(error.contains("validate committed project import generation"));
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 }
 
 #[test]
@@ -164,5 +164,5 @@ fn malformed_candidate_head_record_fails_closed() {
         .expect_err("malformed candidate HEAD must fail closed");
 
     assert!(error.contains("candidate-head is invalid"));
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 }

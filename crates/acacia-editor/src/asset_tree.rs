@@ -88,7 +88,7 @@ fn is_top_level(path: &str) -> bool {
 }
 
 /// Whether a registry path belongs in the user-facing Assets tree. Generated
-/// caches under dot-prefixed folders (for example `scripts/.acacia-cache/...`)
+/// caches under dot-prefixed folders (for example an IDE's `scripts/.vs/...`)
 /// stay importable by id, but should not pollute the folder browser or asset
 /// search.
 pub fn is_user_visible_path(path: &str) -> bool {

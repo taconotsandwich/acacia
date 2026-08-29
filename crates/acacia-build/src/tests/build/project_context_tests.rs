@@ -27,7 +27,7 @@ enabled = []
         ctx.build_dir,
         canonical.join("build/x86_64-unknown-linux-gnu/dev")
     );
-    assert_eq!(ctx.cache_dir, canonical.join(".acacia-cache"));
+    assert_eq!(ctx.cache_dir, acacia_paths::project_cache_dir(&canonical));
     assert_eq!(ctx.asset_dir, canonical.join("assets"));
     assert_eq!(ctx.host_kind(), acacia_project::manifest::BuildHostKind::Std);
 }
@@ -147,8 +147,14 @@ enabled = []
 
     let canonical = project_dir.canonicalize().unwrap();
     assert_eq!(server.build_dir, client.build_dir.join("server"));
-    assert_eq!(client.cache_dir, canonical.join(".acacia-cache"));
-    assert_eq!(server.cache_dir, canonical.join(".acacia-cache/server"));
+    assert_eq!(
+        client.cache_dir,
+        acacia_paths::project_cache_dir(&canonical)
+    );
+    assert_eq!(
+        server.cache_dir,
+        acacia_paths::project_cache_dir(&canonical).join("server")
+    );
     assert_eq!(client.product_name(), "test-game");
     assert_eq!(server.product_name(), "test-gameServer");
     assert_eq!(

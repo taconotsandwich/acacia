@@ -19,6 +19,7 @@ acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "lz4", "zstd", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
+acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 # Build-tool side only: compiles the project's authored camera renderer into the

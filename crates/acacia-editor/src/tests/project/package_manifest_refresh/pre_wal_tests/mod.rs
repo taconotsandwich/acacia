@@ -33,7 +33,7 @@ fn transform_rejection_does_not_publish_or_strand_the_write_fence() {
 
     assert!(error.contains("injected manifest transform rejection"));
     assert!(!project.path().join(".acacia/imports/.write-fence").exists());
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
     ProjectImportStore::begin_write(project.path())
         .expect("transform rejection must release ordinary writers");
 }
@@ -51,8 +51,8 @@ fn pre_wal_io_failure_removes_staging_and_clears_the_write_fence() {
 
     assert!(error.contains("injected failure after staging the original package manifest"));
     assert!(!project.path().join(".acacia/imports/.write-fence").exists());
-    assert!(!project.path().join(STAGING_DIRECTORY).exists());
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!staging_directory(project.path()).exists());
+    assert!(!journal_directory(project.path()).exists());
     assert!(ProjectImportStore::open(project.path()).is_ok());
     ProjectImportStore::begin_write(project.path())
         .expect("pre-WAL failure must release ordinary writers");
@@ -126,5 +126,5 @@ fn live_refresh_fence_rejects_external_store_reads_during_the_candidate_manifest
         std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
         original_manifest
     );
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
 }

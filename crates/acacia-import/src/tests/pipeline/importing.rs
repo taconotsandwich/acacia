@@ -174,11 +174,11 @@ fn import_all_skips_hidden_files_and_directories() {
 
     fs::write(asset_dir.join("kept.txt"), b"kept").expect("write visible file");
     fs::write(asset_dir.join(".gitignore"), b"build/").expect("write hidden file");
-    // Tool cache nested inside the asset tree, like the script build's
-    // assets/scripts/.acacia-cache/ obj artifacts.
-    let nested_cache = asset_dir.join("scripts/.acacia-cache/obj");
+    // Tool cache nested inside the asset tree, like the .vs/ an IDE leaves
+    // beside the game .csproj.
+    let nested_cache = asset_dir.join("scripts/.vs/ProjectEvaluation");
     fs::create_dir_all(&nested_cache).expect("create hidden dir");
-    fs::write(nested_cache.join("project.assets.json"), b"{}").expect("write cache artifact");
+    fs::write(nested_cache.join("player.projects.v9.cache"), b"{}").expect("write cache artifact");
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 

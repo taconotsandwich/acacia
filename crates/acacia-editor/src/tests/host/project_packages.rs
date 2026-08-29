@@ -241,7 +241,9 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     assert!(manifest.contains(r#""acacia-rendering2d""#));
     assert!(manifest.contains(r#""acacia-import-aseprite""#));
     assert!(!manifest.contains("[plugins]"));
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     let snapshot = host.session.snapshot();
     assert!(
         snapshot
@@ -321,7 +323,9 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     );
     assert_eq!(std::fs::read(&manifest_path).unwrap(), original_manifest);
     assert_eq!(import_store_tree(&project_dir), original_store);
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
     assert_eq!(

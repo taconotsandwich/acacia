@@ -69,7 +69,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
     assert!(!project_path
         .join("settings/project/render_pipeline.acaciadata")
         .exists());
-    assert!(project_path.join(".acacia-cache").exists());
+    assert!(acacia_paths::project_cache_dir(&project_path).exists());
     let attributes = std::fs::read_to_string(project_path.join(".gitattributes")).unwrap();
     for rule in [
         "imports/assets.registry text eol=lf",

@@ -31,7 +31,7 @@ fn project_action_cache_rejects_invalid_endpoint_and_token_environment() {
     let target = ImportTarget::default();
     write_action_cache_manifest(
         &project_root,
-        "[assets.action_cache]\nendpoint = \"file:///tmp/acacia-cache\"\n",
+        "[assets.action_cache]\nendpoint = \"file:///tmp/acacia-action-cache\"\n",
     );
 
     let invalid_endpoint =

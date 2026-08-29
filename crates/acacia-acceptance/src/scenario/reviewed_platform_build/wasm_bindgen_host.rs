@@ -45,7 +45,8 @@ pub(super) fn prepare_wasm_bindgen(
 ) -> Result<PreparedWasmBindgen, String> {
     require_locked_workspace_version()?;
     validate_version(retained.canonical_path(), "retained wasm-bindgen")?;
-    let relative = Path::new(".acacia-cache")
+    let relative = Path::new(acacia_paths::PROJECT_MACHINE_LOCAL_DIR)
+        .join(acacia_paths::PROJECT_CACHE_DIR)
         .join("tools")
         .join("wasm-bindgen")
         .join(LOCKED_WASM_BINDGEN_VERSION)

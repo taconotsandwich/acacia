@@ -130,7 +130,7 @@ pub(super) fn canonical_project_root(project_root: &Path) -> Result<PathBuf, Str
 }
 
 pub(super) fn package_cache_root(project_root: &Path) -> Result<PathBuf, String> {
-    let cache_root = project_root.join(".acacia-cache");
+    let cache_root = acacia_paths::project_cache_dir(project_root);
     match std::fs::symlink_metadata(&cache_root) {
         Ok(metadata) if metadata.file_type().is_dir() => {}
         Ok(_) => {

@@ -24,16 +24,11 @@ pub(super) fn clean_browser_wasm_publish_cache(
         return Ok(());
     };
 
+    let cache_dir = acacia_paths::project_cache_dir(&project_root);
     remove_browser_wasm_dirs_for_configuration(&script_project_dir.join("bin"), configuration)?;
-    remove_browser_wasm_dirs_for_configuration(
-        &project_root.join(".acacia-cache/scripts/bin"),
-        configuration,
-    )?;
+    remove_browser_wasm_dirs_for_configuration(&cache_dir.join("scripts/bin"), configuration)?;
     remove_browser_wasm_dirs_for_configuration(&script_project_dir.join("obj"), configuration)?;
-    remove_browser_wasm_dirs_for_configuration(
-        &project_root.join(".acacia-cache/scripts/obj"),
-        configuration,
-    )?;
+    remove_browser_wasm_dirs_for_configuration(&cache_dir.join("scripts/obj"), configuration)?;
 
     Ok(())
 }

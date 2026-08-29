@@ -108,11 +108,9 @@ pub(crate) fn write_project_file_atomically(
 }
 
 pub(super) fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry) -> PathBuf {
-    project_dir.join(".acacia-cache/editor-trash").join(format!(
-        "{}-{}",
-        entry.id(),
-        asset_name(entry.path())
-    ))
+    acacia_paths::project_cache_dir(project_dir)
+        .join("editor-trash")
+        .join(format!("{}-{}", entry.id(), asset_name(entry.path())))
 }
 
 pub(super) fn open_project_dir_from_state(

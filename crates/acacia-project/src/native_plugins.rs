@@ -276,8 +276,7 @@ pub fn prepare_host_importer_artifacts(
                 path: plugin.crate_dir.join("Cargo.toml"),
             });
         }
-        let plugin_cache_dir = project_dir
-            .join(".acacia-cache")
+        let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
             .join("native-importers")
             .join(&plugin.key);
         std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| {

@@ -7,12 +7,14 @@ fn browser_targets_use_absolute_generated_paths() {
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
 
-    let extra_compile = Path::new(".acacia-cache/web-bridge/AcaciaBrowserExports.g.cs");
-    let engine_dll = Path::new(".acacia-cache/browser-engine/Acacia.Engine.dll");
+    let cache_dir =
+        Path::new(acacia_paths::PROJECT_MACHINE_LOCAL_DIR).join(acacia_paths::PROJECT_CACHE_DIR);
+    let extra_compile = cache_dir.join("web-bridge/AcaciaBrowserExports.g.cs");
+    let engine_dll = cache_dir.join("browser-engine/Acacia.Engine.dll");
     let injected = inject_source_generator_targets_with_extra_compile(
         &csproj,
-        Some(extra_compile),
-        Some(engine_dll),
+        Some(&extra_compile),
+        Some(&engine_dll),
     )
     .unwrap();
     let targets_path = injected.path.clone().unwrap();
@@ -41,12 +43,14 @@ fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
 
-    let extra_compile = Path::new(".acacia-cache/web-bridge/AcaciaBrowserExports.g.cs");
-    let engine_dll = Path::new(".acacia-cache/browser-engine/Acacia.Engine.dll");
+    let cache_dir =
+        Path::new(acacia_paths::PROJECT_MACHINE_LOCAL_DIR).join(acacia_paths::PROJECT_CACHE_DIR);
+    let extra_compile = cache_dir.join("web-bridge/AcaciaBrowserExports.g.cs");
+    let engine_dll = cache_dir.join("browser-engine/Acacia.Engine.dll");
     let injected = inject_source_generator_targets_with_extra_compile(
         &csproj,
-        Some(extra_compile),
-        Some(engine_dll),
+        Some(&extra_compile),
+        Some(&engine_dll),
     )
     .unwrap();
     let targets_path = injected.path.clone().unwrap();
@@ -314,22 +318,14 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let browser_obj = scripts_dir.join("obj/Debug/net10.0/browser-wasm");
     let browser_relink = browser_obj.join("wasm/for-publish");
     let normal_obj = scripts_dir.join("obj/Debug/net10.0/ref");
-    let cache_browser_bin = dir
-        .path()
-        .join(".acacia-cache/scripts/bin/GameAssembly/Debug/net10.0/browser-wasm");
-    let cache_normal_bin = dir
-        .path()
-        .join(".acacia-cache/scripts/bin/GameAssembly/Debug/net10.0/native");
-    let cache_browser_obj = dir
-        .path()
-        .join(".acacia-cache/scripts/obj/GameAssembly/Debug/net10.0/browser-wasm");
+    let cache_dir = acacia_paths::project_cache_dir(dir.path());
+    let cache_browser_bin = cache_dir.join("scripts/bin/GameAssembly/Debug/net10.0/browser-wasm");
+    let cache_normal_bin = cache_dir.join("scripts/bin/GameAssembly/Debug/net10.0/native");
+    let cache_browser_obj = cache_dir.join("scripts/obj/GameAssembly/Debug/net10.0/browser-wasm");
     let cache_browser_relink = cache_browser_obj.join("wasm/for-publish");
-    let cache_normal_obj = dir
-        .path()
-        .join(".acacia-cache/scripts/obj/GameAssembly/Debug/net10.0/ref");
-    let release_browser_obj = dir
-        .path()
-        .join(".acacia-cache/scripts/obj/GameAssembly/Release/net10.0/browser-wasm");
+    let cache_normal_obj = cache_dir.join("scripts/obj/GameAssembly/Debug/net10.0/ref");
+    let release_browser_obj =
+        cache_dir.join("scripts/obj/GameAssembly/Release/net10.0/browser-wasm");
     std::fs::create_dir_all(&browser_bin).unwrap();
     std::fs::create_dir_all(&normal_bin).unwrap();
     std::fs::create_dir_all(&browser_relink).unwrap();

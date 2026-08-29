@@ -18,8 +18,8 @@ use recovery::recover_interrupted_with_fault;
 use recovery::recover_pending_locked;
 pub(crate) use recovery::{recover_interrupted_package_refresh, PackageRefreshRecoveryOutcome};
 
-const JOURNAL_DIRECTORY: &str = ".acacia-cache/package-refresh";
-const STAGING_DIRECTORY: &str = ".acacia-cache/package-refresh.staging";
+const JOURNAL_DIRECTORY_NAME: &str = "package-refresh";
+const STAGING_DIRECTORY_NAME: &str = "package-refresh.staging";
 const RETIRED_PREFIX: &str = "package-refresh.retired.";
 const ORIGINAL_MANIFEST_FILE: &str = "original-acacia.toml";
 const CANDIDATE_MANIFEST_FILE: &str = "candidate-acacia.toml";
@@ -29,6 +29,18 @@ const COMMITTED_FILE: &str = "COMMITTED";
 const COMMITTED_STAGING_FILE: &str = "COMMITTED.staging";
 const COMMITTED_BYTES: &[u8] = b"package-refresh-committed\n";
 const ABSENT_HEAD: &str = "none\n";
+
+/// The journal directory a refresh commits through, under the project's build
+/// cache: it is machine-local state a rebuild can discard, not project payload.
+fn journal_directory(project_root: &Path) -> PathBuf {
+    acacia_paths::project_cache_dir(project_root).join(JOURNAL_DIRECTORY_NAME)
+}
+
+/// Where a refresh assembles the journal before renaming it into place, so an
+/// interrupted `begin` never leaves a half-written journal behind.
+fn staging_directory(project_root: &Path) -> PathBuf {
+    acacia_paths::project_cache_dir(project_root).join(STAGING_DIRECTORY_NAME)
+}
 
 pub(crate) struct PackageManifestRefresh {
     project_root: PathBuf,
@@ -60,8 +72,8 @@ impl PackageManifestRefresh {
         let mut write_fence = ProjectImportStore::acquire_write_fence(&project_root)
             .map_err(|error| format!("failed to acquire project import write fence: {error}"))?;
         let _ = recover_pending_locked(&project_root, &mut write_fence, RecoveryFault::None)?;
-        let journal_root = project_root.join(JOURNAL_DIRECTORY);
-        let staging_root = project_root.join(STAGING_DIRECTORY);
+        let journal_root = journal_directory(&project_root);
+        let staging_root = staging_directory(&project_root);
         let prepared = (|| {
             let manifest_path = project_root.join("acacia.toml");
             let original_manifest = read_file(&manifest_path, "read current project manifest")?;

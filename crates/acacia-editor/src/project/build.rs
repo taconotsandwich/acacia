@@ -257,7 +257,7 @@ pub fn run_build_scripts_blocking(
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
     let metadata_assembly_list =
-        project_dir.join(".acacia-cache/script-metadata/editor-assemblies.txt");
+        acacia_paths::project_cache_dir(project_dir).join("script-metadata/editor-assemblies.txt");
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
     let dotnet = dotnet_sdk()?;

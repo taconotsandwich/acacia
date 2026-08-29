@@ -172,9 +172,9 @@ impl BuildContext {
             build_dir.push("server");
         }
         let cache_dir = if role == ImportRole::Server {
-            project_dir.join(".acacia-cache/server")
+            acacia_paths::project_cache_dir(&project_dir).join("server")
         } else {
-            project_dir.join(".acacia-cache")
+            acacia_paths::project_cache_dir(&project_dir)
         };
         let asset_dir = project_dir.join("assets");
 

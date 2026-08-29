@@ -151,7 +151,7 @@ fn pending_refresh_recovery_restores_manifest_and_original_head() {
             .generation_sha256(),
         Some(&original_head)
     );
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
             .generation_sha256(),
         Some(&candidate_head)
     );
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
 }
 
 #[test]
@@ -277,7 +277,7 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
         std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
         original_manifest
     );
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
 }
 
 #[test]
@@ -323,7 +323,7 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
         std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
         candidate_manifest
     );
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn recovery_fault_retains_journal_and_a_later_retry_completes() {
     drop(refresh);
 
     assert!(recover_interrupted_with_fault(project.path(), RecoveryFault::RestoreHead).is_err());
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
     assert_eq!(
         std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
         candidate_manifest
@@ -381,7 +381,7 @@ fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
         std::fs::read(project.path().join("acacia.toml")).expect("external manifest"),
         external_manifest
     );
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 }
 
 #[test]
@@ -415,7 +415,7 @@ fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
         Some(&original_head)
     );
     drop(recovery_fence);
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 
     recover_interrupted_package_refresh(project.path()).expect("retry recovery");
     assert_eq!(
@@ -449,7 +449,7 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     .err()
     .expect("second refresh must not start");
     assert!(second_error.contains("active project fence"));
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 
     File::unlock(&writer_lease).expect("release writer lock directly");
     drop(writer_lease);
@@ -510,7 +510,7 @@ fn pending_recovery_refuses_to_rewind_a_later_import_head() {
         std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
         candidate_manifest
     );
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 }
 
 #[test]
@@ -543,7 +543,7 @@ fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
         std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
         candidate_manifest
     );
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 }
 
 #[test]
@@ -566,7 +566,7 @@ fn malformed_commit_marker_fails_closed() {
         std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
         candidate_manifest
     );
-    assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
+    assert!(journal_directory(project.path()).is_dir());
 }
 
 #[test]
@@ -586,9 +586,8 @@ fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
             .expect("mark committed"),
         None
     );
-    let retired = project
-        .path()
-        .join(".acacia-cache/package-refresh.retired.test");
+    let retired =
+        acacia_paths::project_cache_dir(project.path()).join("package-refresh.retired.test");
     acacia_asset::durable_fs::rename(&refresh.journal_root, &retired)
         .expect("atomically retire journal");
     drop(import_lease);

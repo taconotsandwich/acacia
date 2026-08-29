@@ -89,8 +89,8 @@ pub(in crate::scenario) fn observed_toolchain_executable_identity(
                 std::env::var_os(WORKER_ROOT_ENV)
                     .ok_or_else(|| "platform-build child has no workspace root".to_owned())?,
             );
-            let expected_wasm_bindgen = root
-                .join(".acacia-cache/tools/wasm-bindgen")
+            let expected_wasm_bindgen = acacia_paths::project_cache_dir(&root)
+                .join("tools/wasm-bindgen")
                 .join(LOCKED_WASM_BINDGEN_VERSION)
                 .join("bin")
                 .join(format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX));

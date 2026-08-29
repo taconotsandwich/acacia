@@ -2,7 +2,7 @@
 //! entering play mode loads.
 //!
 //! This is deliberately not the importer path next door. `prepare_host_importer_artifacts`
-//! builds importers into a content-addressed cache under `.acacia-cache`, because
+//! builds importers into a content-addressed cache under `.acacia/cache`, because
 //! the editor's importer host must load an immutable, digest-pinned copy. Play
 //! mode loads the plugin's ordinary dev artifact straight out of the crate's own
 //! `target/debug`, so that is what this writes: the host's own target triple with
@@ -33,7 +33,7 @@ const BUILD_POLL_INTERVAL: Duration = Duration::from_millis(25);
 ///
 /// Runtime-only plugins and importers are built alike: play loads every declared
 /// plugin, so skipping one only moves the failure to the enter. Each crate builds
-/// under its own `.acacia-cache/native-plugins/<key>/build.lock`, so two editors
+/// under its own `.acacia/cache/native-plugins/<key>/build.lock`, so two editors
 /// (or an editor and the CLI) racing on the same project serialize instead of
 /// tripping over cargo's own directory locks with a confusing message.
 ///
@@ -55,8 +55,7 @@ pub fn build_runtime_plugin_dylibs(
         if should_cancel() {
             return Err(NativePluginError::BuildCancelled { plugin: plugin.key });
         }
-        let plugin_cache_dir = project_dir
-            .join(".acacia-cache")
+        let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
             .join("native-plugins")
             .join(&plugin.key);
         std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| {

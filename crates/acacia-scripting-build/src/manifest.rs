@@ -6,11 +6,6 @@ use std::path::{Path, PathBuf};
 use acacia_fs::{walk_files, SymlinkPolicy, WalkOptions};
 use serde::{Deserialize, Serialize};
 
-/// Directory the script build redirects MSBuild's `bin`/`obj` into. Its
-/// generated sources are build output, so hashing them would make every build
-/// invalidate the manifest it just wrote.
-const CACHE_DIR_NAME: &str = ".acacia-cache";
-
 /// Manifest tracking C# source file hashes for incremental build detection.
 #[derive(Debug)]
 pub struct CSharpManifest {
@@ -27,11 +22,9 @@ struct ManifestData {
 
 impl CSharpManifest {
     /// Create a manifest for the given project directory.
-    /// The cache is stored at `{project_dir}/.acacia-cache/csharp-manifest.json`.
+    /// The cache is stored at `{project_dir}/.acacia/cache/csharp-manifest.json`.
     pub fn new(project_dir: &Path) -> Self {
-        let cache_path = project_dir
-            .join(CACHE_DIR_NAME)
-            .join("csharp-manifest.json");
+        let cache_path = acacia_paths::project_cache_dir(project_dir).join("csharp-manifest.json");
         Self {
             project_dir: project_dir.to_owned(),
             cache_path,
@@ -83,13 +76,15 @@ impl CSharpManifest {
 /// Recursively collect `.cs` and `.csproj` files under `root`, storing their
 /// relative paths (forward-slash-separated) and hex hashes into `out`.
 ///
-/// Anything under a `.acacia-cache` directory is build output, not a source.
+/// Anything under `.acacia` is machine-local byproduct, not a source: the script
+/// build redirects MSBuild's `bin`/`obj` into the cache there, so hashing what
+/// it generates would make every build invalidate the manifest it just wrote.
 fn collect_files(root: &Path, out: &mut BTreeMap<String, String>) -> io::Result<()> {
     // Symbolic links are skipped, not followed: a `DirEntry` file type reports
     // them as neither a file nor a directory, so they were never hashed.
     let options = WalkOptions::default()
         .symlinks(SymlinkPolicy::Skip)
-        .skip_dirs(&[CACHE_DIR_NAME]);
+        .skip_dirs(&[acacia_paths::PROJECT_MACHINE_LOCAL_DIR]);
     for path in walk_files(root, options)? {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if ext != "cs" && ext != "csproj" {

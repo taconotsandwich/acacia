@@ -444,13 +444,13 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
     catalog.register(
         first_font,
         "acacia.loader.bytes",
-        ".acacia-cache/font.bin",
+        ".acacia/cache/font.bin",
         Some("assets/fonts/first.ttf"),
     );
     catalog.register(
         non_font,
         "acacia.loader.bytes",
-        ".acacia-cache/not-font.bin",
+        ".acacia/cache/not-font.bin",
         Some("assets/data/not-font.bin"),
     );
     server.add_catalog(catalog);
@@ -484,7 +484,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
         later_catalog.register(
             second_font,
             "acacia.loader.bytes",
-            ".acacia-cache/second-font.bin",
+            ".acacia/cache/second-font.bin",
             Some("assets/fonts/second.otf"),
         );
         server.add_catalog(later_catalog);

@@ -153,7 +153,7 @@ fn subasset_entries_are_excluded_from_tree_and_listing() {
 fn generated_dot_folders_are_hidden_from_user_facing_tree_and_listing() {
     let assets = vec![
         asset("scripts/Player.cs"),
-        asset("scripts/.acacia-cache/obj/Release/net10.0/Player.dll"),
+        asset("scripts/.vs/ProjectEvaluation/player.projects.v9.cache"),
         asset("sprites/hero.png"),
     ];
 
@@ -166,7 +166,7 @@ fn generated_dot_folders_are_hidden_from_user_facing_tree_and_listing() {
         .map(|asset| asset.path.as_str())
         .collect();
     assert_eq!(scripts, vec!["scripts/Player.cs"]);
-    assert!(!folder_exists(&assets, "scripts/.acacia-cache"));
+    assert!(!folder_exists(&assets, "scripts/.vs"));
 }
 
 #[test]

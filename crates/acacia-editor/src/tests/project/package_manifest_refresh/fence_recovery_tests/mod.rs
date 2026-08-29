@@ -12,7 +12,9 @@ fn cache_root_symlink_cannot_redirect_retired_journal_cleanup() {
     std::fs::create_dir(&retired).expect("outside retired journal");
     let sentinel = retired.join("sentinel");
     std::fs::write(&sentinel, b"outside").expect("outside sentinel");
-    symlink(outside.path(), project.path().join(".acacia-cache")).expect("redirect package cache");
+    let cache = acacia_paths::project_cache_dir(project.path());
+    std::fs::create_dir(cache.parent().expect("cache parent")).expect("machine-local dir");
+    symlink(outside.path(), &cache).expect("redirect package cache");
 
     let error = recover_interrupted_package_refresh(project.path())
         .expect_err("cache symlink must fail closed");
@@ -32,8 +34,8 @@ fn journal_and_staging_symlinks_cannot_redirect_recovery_cleanup() {
 
     for entry in ["package-refresh", "package-refresh.staging"] {
         let project = tempfile::tempdir().expect("project");
-        let cache = project.path().join(".acacia-cache");
-        std::fs::create_dir(&cache).expect("project cache");
+        let cache = acacia_paths::project_cache_dir(project.path());
+        std::fs::create_dir_all(&cache).expect("project cache");
         let outside = tempfile::tempdir().expect("outside journal");
         let sentinel = outside.path().join("sentinel");
         std::fs::write(&sentinel, entry.as_bytes()).expect("outside sentinel");
@@ -105,7 +107,7 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
     assert!(pending
         .message()
         .contains("durable write-fence clearing remains pending"));
-    assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
+    assert!(!journal_directory(project.path()).exists());
     drop(assert_writer_lease_is_held(project.path()));
 
     std::fs::remove_dir(&marker).expect("repair marker fixture");

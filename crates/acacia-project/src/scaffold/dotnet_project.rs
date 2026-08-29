@@ -176,16 +176,9 @@ pub fn generate_directory_build_props(
             xml_escape(package_defines)
         )
     };
-    let script_bin_path = xml_escape(
-        &project_dir
-            .join(".acacia-cache/scripts/bin")
-            .to_string_lossy(),
-    );
-    let script_obj_path = xml_escape(
-        &project_dir
-            .join(".acacia-cache/scripts/obj")
-            .to_string_lossy(),
-    );
+    let cache_dir = acacia_paths::project_cache_dir(project_dir);
+    let script_bin_path = xml_escape(&cache_dir.join("scripts/bin").to_string_lossy());
+    let script_obj_path = xml_escape(&cache_dir.join("scripts/obj").to_string_lossy());
     let analyzer_section = match &paths.source_generator_dll {
         Some(p) => format!(
             "\n    <Analyzer Include=\"{}\" />",
@@ -408,7 +401,7 @@ pub fn generate_directory_build_props(
   <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
     <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
-  <!-- Redirect IL build outputs into .acacia-cache so the project tree stays
+  <!-- Redirect IL build outputs into .acacia/cache so the project tree stays
        clean for normal C# tooling (IDE, `dotnet build`, metadata reload).
        The `$(MSBuildProjectName)` subfolder keeps the entry and every library
        ProjectReference in separate obj/bin trees: they all import this one props,

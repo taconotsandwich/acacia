@@ -72,7 +72,9 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
         original_manifest
     );
     assert_eq!(import_store_tree(&project_dir), original_store);
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
     assert_eq!(
@@ -133,7 +135,9 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
         original_manifest
     );
     assert_eq!(import_store_tree(&project_dir), original_store);
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
 }
 
 #[test]
@@ -161,7 +165,9 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
         "committed refresh failed: {response:?}"
     );
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(project_dir.join(".acacia-cache/package-refresh").is_dir());
+    assert!(acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .is_dir());
     let blocked = host
         .session
         .project_import_service()
@@ -189,7 +195,9 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
 
     assert!(retry.is_success(), "cleanup retry failed: {retry:?}");
     assert!(!host.session.package_refresh_recovery_pending());
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     assert!(host
         .session
         .project_import_service()
@@ -318,7 +326,9 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("visible but not durably qualified"));
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(project_dir.join(".acacia-cache/package-refresh").is_dir());
+    assert!(acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .is_dir());
     assert!(host
         .session
         .snapshot()
@@ -332,7 +342,9 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
 
     assert!(retry.is_success(), "durability retry failed: {retry:?}");
     assert!(!host.session.package_refresh_recovery_pending());
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     assert!(host
         .session
         .project_import_service()
@@ -391,7 +403,9 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         .iter()
         .any(|asset| asset.path == "assets/sprites/hero.aseprite"));
     drop(writer_host);
-    assert!(project_dir.join(".acacia-cache/package-refresh").is_dir());
+    assert!(acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .is_dir());
     assert!(matches!(
         acacia_asset::ProjectImportStore::open(&project_dir),
         Err(acacia_asset::AssetRegistryError::ImportRecoveryPending { .. })
@@ -406,7 +420,9 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         recovery.is_success(),
         "live committed recovery failed: {recovery:?}"
     );
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     let recovered_store =
         acacia_asset::ProjectImportStore::open(&project_dir).expect("recovered import store");
     let recovered_generation = recovered_store
@@ -468,7 +484,9 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         "committed refresh failed: {refresh:?}"
     );
     drop(writer_host);
-    assert!(project_dir.join(".acacia-cache/package-refresh").is_dir());
+    assert!(acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .is_dir());
 
     stale_session.set_component_manifest_resolver(reject_live_recovery_reload);
     let mut stale_host = EditorFixture::with_session(stale_session);
@@ -484,7 +502,9 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         .message
         .contains("injected live package recovery reload failure"));
     assert!(stale_host.session.package_refresh_recovery_pending());
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     assert!(acacia_asset::ProjectImportStore::open(&project_dir).is_ok());
     let still_stale = stale_host.session.snapshot();
     assert_eq!(still_stale.assets, stale_snapshot.assets);
@@ -513,7 +533,9 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         "deferred session reload retry failed: {retry:?}"
     );
     assert!(!stale_host.session.package_refresh_recovery_pending());
-    assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
+    assert!(!acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .exists());
     assert!(stale_host
         .session
         .project_import_service()
@@ -557,7 +579,9 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
         .contains("injected component manifest rejection after external edit"));
     assert!(error.message.contains("recovery is required"));
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(project_dir.join(".acacia-cache/package-refresh").is_dir());
+    assert!(acacia_paths::project_cache_dir(&project_dir)
+        .join("package-refresh")
+        .is_dir());
     assert_eq!(
         std::fs::read(project_dir.join("acacia.toml")).expect("external manifest edit"),
         b"[project]\nname = \"external-edit\"\n"

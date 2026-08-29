@@ -190,7 +190,7 @@ fn runtime_plugin_build_without_declared_plugins_touches_nothing() {
 
     assert!(artifacts.is_empty());
     assert!(
-        !project.path().join(".acacia-cache").exists(),
+        !acacia_paths::project_cache_dir(project.path()).exists(),
         "a project without native plugins must not gain a build cache"
     );
 }

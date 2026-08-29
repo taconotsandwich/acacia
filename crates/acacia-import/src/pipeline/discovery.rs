@@ -31,10 +31,10 @@ impl ImportPipeline {
 
 /// Recursively collect all files under a directory, skipping hidden
 /// (dot-prefixed) files and directories. Tool caches living inside the asset
-/// tree, most notably the script build's `assets/scripts/.acacia-cache/`
-/// `obj/` artifacts, must never be indexed as project assets. A symlink
-/// anywhere in the tree is rejected: an asset source must name a real file
-/// inside the project.
+/// tree, most notably the `assets/scripts/.vs/` an IDE leaves beside the game
+/// `.csproj`, must never be indexed as project assets. A symlink anywhere in
+/// the tree is rejected: an asset source must name a real file inside the
+/// project.
 fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
     walk_files(
         dir,
