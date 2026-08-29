@@ -16,22 +16,11 @@
 !**/src/tests/**
 
 # Acacia
-.acacia-cache/
-# dead metadata directory -- the import store moved to <project>/imports/, so a
-# stale .acacia/ from an older checkout is never read and never shows up.
+# Everything a project keeps per machine -- the live import store, the build
+# cache, the package checkouts -- lives under one directory, so one rule covers
+# all of it. A project's <project>/imports/ stays tracked: it is the read-only
+# asset-id baseline a checkout ships, and nothing at runtime writes to it.
 .acacia/
-# import-store runtime byproducts. Unlike a scaffolded project's .gitignore,
-# this one also ignores generations/: every baseline generation in this repo is
-# already tracked, and gitignore never affects tracked files, so the rule only
-# hides throwaway generations an import leaves behind (git add -f a new
-# baseline). A fresh project must NOT ignore generations/ -- nothing is tracked
-# there yet, and `git add .` would commit an assets.registry pointing at a
-# generation the collaborator never receives.
-**/imports/generations/
-**/imports/objects/
-**/imports/staging/
-**/imports/.writer.lock
-**/imports/.write-fence
 
 # Generated
 /images/

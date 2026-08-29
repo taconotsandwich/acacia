@@ -1,7 +1,2 @@
-/.acacia-cache/
 /.acacia/
-/imports/.writer.lock
-/imports/.write-fence
-/imports/objects/
-/imports/staging/
 /target/

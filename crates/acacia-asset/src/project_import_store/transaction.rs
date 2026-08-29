@@ -515,7 +515,7 @@ impl Drop for ProjectImportWrite {
     }
 }
 
-fn write_exclusive(path: &Path, contents: &[u8]) -> Result<(), AssetRegistryError> {
+pub(super) fn write_exclusive(path: &Path, contents: &[u8]) -> Result<(), AssetRegistryError> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
     file.write_all(contents)?;
     file.sync_all()?;

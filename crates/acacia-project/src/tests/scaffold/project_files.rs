@@ -81,16 +81,14 @@ fn default_template_copies_only_the_3d_minimal_project() {
         );
     }
     let ignore = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
-    for transient in [
-        "imports/.writer.lock",
-        "imports/objects/",
-        "imports/staging/",
-    ] {
-        assert!(
-            ignore.lines().any(|line| line.ends_with(transient)),
-            "scaffold must ignore transient project-import path {transient}"
-        );
-    }
+    assert!(
+        ignore.lines().any(|line| line == "/.acacia/"),
+        "scaffold must ignore the one tree every import byproduct lands in"
+    );
+    assert!(
+        !ignore.lines().any(|line| line.contains("imports")),
+        "the tracked import baseline must stay committable in full"
+    );
     assert!(!project_path.join("assets/materials").exists());
     assert!(!project_path.join("assets/scripts").exists());
     assert!(!project_path.join("settings/player").exists());

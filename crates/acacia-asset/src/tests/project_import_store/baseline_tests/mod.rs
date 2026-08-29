@@ -107,6 +107,23 @@ impl BaselineProject {
             .to_owned();
         (second_id, generation)
     }
+
+    /// One more import on top of the live store, which is what a second publish
+    /// has to replace rather than pile on top of the first.
+    fn import_further_asset(&self, source_path: &str, bytes: &[u8]) -> Sha256Digest {
+        let mut write = ProjectImportStore::begin_write(self.path()).expect("begin write");
+        let asset_id = write
+            .registry_mut()
+            .register_authored_source(source_path, "TestAsset")
+            .expect("register further source");
+        add_output(&mut write, &self.target, source_path, asset_id, bytes);
+        write
+            .commit()
+            .expect("commit further generation")
+            .generation_sha256()
+            .expect("further generation")
+            .to_owned()
+    }
 }
 
 #[test]
@@ -243,8 +260,111 @@ fn recovering_a_baseline_generation_drops_the_live_head() {
     );
 }
 
+#[test]
+fn publishing_copies_the_generation_and_head_and_nothing_else() {
+    let fixture = BaselineProject::create();
+    let (_, live_generation) = fixture.import_second_asset();
+
+    let published =
+        ProjectImportStore::publish_baseline(fixture.path()).expect("publish the baseline");
+
+    assert_eq!(published.generation_sha256(), &live_generation);
+    assert_eq!(published.baseline_root(), canonical(&fixture.baseline()));
+    assert_eq!(
+        entries(&fixture.baseline()),
+        ["assets.registry", "generations"]
+    );
+    assert_eq!(
+        std::fs::read(fixture.baseline().join("assets.registry")).expect("baseline HEAD"),
+        std::fs::read(fixture.live().join("assets.registry")).expect("live HEAD")
+    );
+    assert_eq!(
+        tree_snapshot(&generation_dir(&fixture.baseline(), &live_generation)),
+        tree_snapshot(&generation_dir(&fixture.live(), &live_generation))
+    );
+}
+
+#[test]
+fn a_second_publish_replaces_the_baseline_generation_instead_of_accumulating() {
+    let fixture = BaselineProject::create();
+    let (_, first) = fixture.import_second_asset();
+    ProjectImportStore::publish_baseline(fixture.path()).expect("publish the first generation");
+    assert_eq!(
+        entries(&fixture.baseline().join("generations")),
+        [first.as_str()]
+    );
+
+    let second = fixture.import_further_asset("assets/data/third.bin", b"third");
+    let published = ProjectImportStore::publish_baseline(fixture.path())
+        .expect("publish the second generation");
+
+    assert_ne!(second, first);
+    assert_eq!(published.generation_sha256(), &second);
+    assert_eq!(
+        entries(&fixture.baseline().join("generations")),
+        [second.as_str()]
+    );
+}
+
+#[test]
+fn a_published_baseline_is_all_a_checkout_needs() {
+    let fixture = BaselineProject::create();
+    let (second_id, live_generation) = fixture.import_second_asset();
+
+    ProjectImportStore::publish_baseline(fixture.path()).expect("publish the baseline");
+    std::fs::remove_dir_all(fixture.path().join(".acacia")).expect("remove the machine-local tree");
+
+    let store = ProjectImportStore::open(fixture.path()).expect("open the published baseline");
+    assert_eq!(store.generation_sha256(), Some(&live_generation));
+    assert_eq!(store.root(), canonical(&fixture.baseline()));
+    assert_eq!(
+        store
+            .registry()
+            .lookup_by_path("assets/data/next.bin")
+            .expect("published registry entry")
+            .id(),
+        second_id
+    );
+    assert!(store
+        .manifest(&fixture.target)
+        .expect("published manifest")
+        .output(second_id)
+        .is_some());
+}
+
+#[test]
+fn publishing_without_a_live_generation_is_refused() {
+    let fixture = BaselineProject::create();
+    let before = tree_snapshot(&fixture.baseline());
+
+    assert!(ProjectImportStore::publish_baseline(fixture.path()).is_err());
+
+    assert_eq!(tree_snapshot(&fixture.baseline()), before);
+}
+
 fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).expect("canonical path")
+}
+
+fn generation_dir(root: &Path, generation: &Sha256Digest) -> PathBuf {
+    root.join("generations").join(generation.as_str())
+}
+
+/// The sorted names directly under `directory`, which is how a test says what a
+/// publish left there without naming every file below it.
+fn entries(directory: &Path) -> Vec<String> {
+    let mut names = std::fs::read_dir(directory)
+        .expect("read directory")
+        .map(|entry| {
+            entry
+                .expect("directory entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect::<Vec<_>>();
+    names.sort();
+    names
 }
 
 fn copy_tree(source: &Path, destination: &Path) {

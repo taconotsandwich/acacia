@@ -165,7 +165,7 @@ enum Commands {
 
     /// Import every asset in `<project>/assets` for the exact target.
     /// Publishes the registry, target manifests, and artifacts as one project
-    /// import-store generation under `<project>/imports/`.
+    /// import-store generation under `<project>/.acacia/imports/`.
     #[cfg(feature = "import")]
     Import {
         /// Path to the project directory (must contain an `assets/` folder).
@@ -178,6 +178,11 @@ enum Commands {
         /// Import role: editor, client, or server.
         #[arg(long, default_value = "client", value_parser = parse_import_role)]
         role: ImportRole,
+
+        /// Copy the committed generation into the tracked `<project>/imports/`
+        /// baseline so a collaborator receives this asset-id map.
+        #[arg(long)]
+        publish_baseline: bool,
     },
 
     /// Manage package dependencies.
@@ -482,7 +487,8 @@ fn main() {
             project,
             target,
             role,
-        } => cmd_import(&project, &target, role).map_err(Into::into),
+            publish_baseline,
+        } => cmd_import(&project, &target, role, publish_baseline).map_err(Into::into),
 
         #[cfg(feature = "import")]
         Commands::ImportModel { path, project } => cmd_import_model(&project, &path)

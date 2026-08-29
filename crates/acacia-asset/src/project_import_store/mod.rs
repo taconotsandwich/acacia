@@ -7,6 +7,7 @@ use crate::{
     AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest,
 };
 
+mod baseline;
 mod fence;
 mod garbage_collection;
 mod layout;
@@ -16,6 +17,7 @@ mod schema;
 mod secure_fs;
 mod transaction;
 
+pub use baseline::PublishedBaseline;
 pub use fence::ProjectImportWriteFence;
 pub use transaction::{
     ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
@@ -86,6 +88,23 @@ impl ProjectImportStore {
         ProjectImportWrite::begin(project_root.as_ref())?
             .into_commit_lease()
             .restore_head_for_recovery(generation_sha256)
+    }
+
+    /// Copy the generation the live store is at into the tracked baseline.
+    ///
+    /// Importing writes only the machine-local store, so this is how a new
+    /// asset-id map reaches collaborators: a deliberate step whose result is
+    /// what a checkout ships, never a side effect of running the editor.
+    pub fn publish_baseline(
+        project_root: impl AsRef<Path>,
+    ) -> Result<PublishedBaseline, AssetRegistryError> {
+        let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
+        // The shared lease keeps an importer from moving HEAD out from under
+        // the generation being copied.
+        let fence = fence::ProjectImportFenceGuard::acquire_shared(&layout)?;
+        let result = baseline::publish(&layout);
+        drop(fence);
+        result
     }
 
     pub fn root(&self) -> &Path {

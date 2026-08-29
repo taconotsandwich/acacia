@@ -70,7 +70,7 @@ pub(super) fn baseline_selects(
 }
 
 /// The HEAD a store root selects, or `None` when the root or its HEAD is absent.
-fn load_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetRegistryError> {
+pub(super) fn load_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetRegistryError> {
     match optional_metadata(&layout.root)? {
         None => return Ok(None),
         Some(metadata) if metadata.file_type().is_dir() => {}
