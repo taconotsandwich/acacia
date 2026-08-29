@@ -4,4 +4,4 @@
     recursive = binary
 
 [core]
-    hooksPath = .acacia/hooks
+    hooksPath = hooks

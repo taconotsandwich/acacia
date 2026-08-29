@@ -63,7 +63,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
     assert!(project_path.join(".gitattributes").exists());
     assert!(project_path.join(".gitconfig").exists());
     assert!(project_path.join(".gitignore").exists());
-    assert!(project_path.join(".acacia/hooks/pre-commit").exists());
+    assert!(project_path.join("hooks/pre-commit").exists());
     assert!(project_path.join("assets/worlds/main.acacia").exists());
     assert!(!project_path.join("assets/rendering").exists());
     assert!(!project_path
@@ -274,7 +274,7 @@ fn pre_commit_is_executable() {
 
     create_project(&project_path, "perm-test", ScaffoldOptions::default()).unwrap();
 
-    let metadata = std::fs::metadata(project_path.join(".acacia/hooks/pre-commit")).unwrap();
+    let metadata = std::fs::metadata(project_path.join("hooks/pre-commit")).unwrap();
     let mode = metadata.permissions().mode();
     assert!(mode & 0o111 != 0, "pre-commit should be executable");
 }
@@ -299,7 +299,7 @@ fn gitconfig_has_merge_driver() {
 
     let content = std::fs::read_to_string(project_path.join(".gitconfig")).unwrap();
     assert!(content.contains("acacia merge-tool %O %A %B %P"));
-    assert!(content.contains("hooksPath = .acacia/hooks"));
+    assert!(content.contains("hooksPath = hooks"));
 }
 
 #[test]

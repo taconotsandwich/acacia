@@ -10,7 +10,7 @@ fn source_scope_is_exact() {
         "api.h",
         "script.sh",
         "justfile",
-        ".acacia/hooks/pre-commit",
+        "hooks/pre-commit",
     ] {
         assert!(is_source(Path::new(path)), "{path}");
     }
