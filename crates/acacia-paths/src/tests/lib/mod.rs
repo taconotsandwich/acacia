@@ -27,6 +27,22 @@ fn outer_macos_contents_dir_recognizes_nested_helper_executable() {
 }
 
 #[test]
+fn outer_macos_contents_dir_recognizes_an_installed_bundle_root() {
+    // An installed development bundle stages the same tree under a directory
+    // named `payload`, which carries no `.app` extension.
+    let executable = Path::new(
+        "/home/u/.local/share/acacia/dev-bundles/editor/payload/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
+    );
+
+    assert_eq!(
+        outer_macos_contents_dir_from_helper_executable(executable),
+        Some(Path::new(
+            "/home/u/.local/share/acacia/dev-bundles/editor/payload/Contents"
+        ))
+    );
+}
+
+#[test]
 fn macos_bundle_helpers_reject_non_bundle_executable() {
     let executable = Path::new("/usr/local/bin/acacia");
 

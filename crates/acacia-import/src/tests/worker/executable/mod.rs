@@ -54,7 +54,14 @@ fn resolves_through_a_symlinked_host() {
 /// The outer bundle staged next to a nested helper app, the shape a packaged
 /// editor runs from.
 fn outer_bundle_with_worker(root: &Path) -> (PathBuf, PathBuf) {
-    let outer_macos = root.join("Outer.app").join("Contents").join("MacOS");
+    outer_bundle_named(root, "Outer.app")
+}
+
+// A built bundle is staged as `acacia.app`; installing one copies that tree to
+// `dev-bundles/<id>/payload`, so the outer directory carries no `.app`
+// extension. Both roots hold the same `Contents/Library/Helpers` shape.
+fn outer_bundle_named(root: &Path, outer_dir: &str) -> (PathBuf, PathBuf) {
+    let outer_macos = root.join(outer_dir).join("Contents").join("MacOS");
     std::fs::create_dir_all(&outer_macos).unwrap();
     let worker = outer_macos.join(format!(
         "acacia-import-worker{}",
@@ -62,7 +69,7 @@ fn outer_bundle_with_worker(root: &Path) -> (PathBuf, PathBuf) {
     ));
     executable(&worker);
     let helper_macos = root
-        .join("Outer.app")
+        .join(outer_dir)
         .join("Contents")
         .join("Library")
         .join("Helpers")
@@ -78,6 +85,18 @@ fn outer_bundle_with_worker(root: &Path) -> (PathBuf, PathBuf) {
 fn resolves_the_worker_staged_in_the_outer_bundle() {
     let root = tempfile::tempdir().unwrap();
     let (worker, host) = outer_bundle_with_worker(root.path());
+    executable(&host);
+
+    assert_eq!(
+        resolve_worker_executable_for(&host).unwrap(),
+        worker.canonicalize().unwrap()
+    );
+}
+
+#[test]
+fn resolves_the_worker_staged_in_an_installed_bundle() {
+    let root = tempfile::tempdir().unwrap();
+    let (worker, host) = outer_bundle_named(root.path(), "payload");
     executable(&host);
 
     assert_eq!(
