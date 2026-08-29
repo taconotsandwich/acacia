@@ -214,12 +214,24 @@ impl ProjectImportService {
         self.inner.role
     }
 
+    /// The project's registry paths this service's mode tolerates skipping.
+    ///
+    /// Named here is an entry binding an importer no enabled package provides
+    /// -- the one defect `TolerateUnbound` forgives -- so a caller can say
+    /// which assets will never import and why. `Strict` tolerates nothing, so
+    /// its list is empty and such a registry fails validation instead. The
+    /// question is about the project's committed registry, not about whatever
+    /// this service last imported, so every open gets the same answer.
     pub fn skipped_unbound_asset_paths(&self) -> Result<Vec<String>, ImportFailure> {
-        let pipeline = self.lock_pipeline()?;
-        let Some(pipeline) = pipeline.as_ref() else {
-            return Err(self.unavailable_failure());
-        };
-        Ok(pipeline.skipped_unbound_asset_paths().to_vec())
+        if self.inner.registry_validation_mode == RegistryValidationMode::Strict {
+            return Ok(Vec::new());
+        }
+        let catalog = self.available_catalog()?;
+        let store = ProjectImportStore::open(&self.inner.project_root)
+            .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))?;
+        catalog
+            .validate_registry_tolerating_unbound(store.registry())
+            .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
     pub fn catalog_snapshot(&self) -> Result<ImporterCatalog, ImportFailure> {
@@ -244,10 +256,23 @@ impl ProjectImportService {
             .map_err(|error| self.catalog_failure(ImportFailureKind::InvalidInput, error))
     }
 
+    /// Check a registry against this service's catalog, under the mode the
+    /// service was opened with.
+    ///
+    /// `Strict` rejects a registry the catalog cannot fully account for.
+    /// `TolerateUnbound` forgives exactly one classification -- an entry bound
+    /// to an importer no enabled package provides -- because a project may
+    /// legitimately carry an asset for a package it does not enable, and that
+    /// does not make the store unreadable. Every other defect still errors.
     pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), ImportFailure> {
-        self.available_catalog()?
-            .validate_registry(registry)
-            .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
+        let catalog = self.available_catalog()?;
+        match self.inner.registry_validation_mode {
+            RegistryValidationMode::Strict => catalog.validate_registry(registry),
+            RegistryValidationMode::TolerateUnbound => catalog
+                .validate_registry_tolerating_unbound(registry)
+                .map(|_| ()),
+        }
+        .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
     pub fn prepare_generation_activation(

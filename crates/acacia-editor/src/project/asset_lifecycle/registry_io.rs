@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-use acacia_import::{HostPluginRole, ImportFailure, ProjectImportService};
+use acacia_import::{HostPluginRole, ImportFailure, ProjectImportService, RegistryValidationMode};
 
 use super::super::EditorProjectError;
 
@@ -66,6 +66,15 @@ pub(crate) fn import_editor_target_if_absent(
     })
 }
 
+/// Open the import service the editor reads a project through.
+///
+/// The mode is `TolerateUnbound` because the editor's job is to open a project
+/// and say what is wrong with it, not to refuse it. A registry entry bound to
+/// an importer that no enabled package provides is a real limitation -- that
+/// asset cannot be imported -- but it is a property of the project's package
+/// set, not a corrupt store, and a project that ships one (a template, say)
+/// must still be editable. The open reports the skipped assets instead. Every
+/// other registry defect still fails the open.
 pub(crate) fn project_import_service_for_project_target(
     project_dir: &Path,
     role: HostPluginRole,
@@ -73,12 +82,23 @@ pub(crate) fn project_import_service_for_project_target(
 ) -> Result<ProjectImportService, ImportFailure> {
     #[cfg(not(any(test, feature = "import-worker-fixtures")))]
     {
-        ProjectImportService::open(project_dir, role, target)
+        ProjectImportService::open_with_registry_validation_mode(
+            project_dir,
+            role,
+            target,
+            RegistryValidationMode::TolerateUnbound,
+        )
     }
     #[cfg(any(test, feature = "import-worker-fixtures"))]
     {
         let executable = fixture_worker_executable();
-        ProjectImportService::open_with_worker(project_dir, role, target, &executable)
+        ProjectImportService::open_with_worker_and_registry_validation_mode(
+            project_dir,
+            role,
+            target,
+            &executable,
+            RegistryValidationMode::TolerateUnbound,
+        )
     }
 }
 

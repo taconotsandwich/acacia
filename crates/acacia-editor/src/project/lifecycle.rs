@@ -98,6 +98,9 @@ fn open_project(
             "assets",
         ),
     }
+    if matches!(heal_diagnostics, HealDiagnostics::Report) {
+        report_unimportable_assets(state, &import_service);
+    }
     if let Some(world) = loaded_world {
         state.set_world_document(world.relative_path, &world.node_file.header);
         state.set_nodes(nodes_from_file(world.node_file));
@@ -171,6 +174,52 @@ fn open_project(
         },
         import_service,
     ))
+}
+
+/// Say once, on the console, which of this project's assets cannot be imported.
+///
+/// A registry entry may bind an importer that no package enabled in
+/// `acacia.toml` provides. The open tolerates that rather than refusing the
+/// project -- `acacia new` copies a sample tree verbatim, so a template can
+/// hand the user such an asset before they have chosen a single package -- and
+/// this line is then the only place the omission is visible: the asset is in
+/// `assets/`, it is in the registry, and it will never import.
+///
+/// Warning, never error. The project opened, and the remedy is a manifest edit
+/// only the user can decide to make.
+fn report_unimportable_assets(state: &mut EditorState, import_service: &ProjectImportService) {
+    // Name the same handful `acacia build`'s import step names, for the same
+    // reason: a project can skip hundreds, and the console is not a report.
+    const NAMED: usize = 3;
+
+    // A service that cannot answer has already failed the registry load above,
+    // which fails the open outright; there is nothing to add here.
+    let Ok(skipped) = import_service.skipped_unbound_asset_paths() else {
+        return;
+    };
+    if skipped.is_empty() {
+        return;
+    }
+    let named = skipped
+        .iter()
+        .take(NAMED)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let message = if skipped.len() == 1 {
+        format!(
+            "1 asset cannot be imported because its importer package is not enabled in \
+             acacia.toml: {named}"
+        )
+    } else {
+        format!(
+            "{} assets cannot be imported because their importer packages are not enabled in \
+             acacia.toml: {named}{}",
+            skipped.len(),
+            if skipped.len() > NAMED { ", ..." } else { "" }
+        )
+    };
+    state.report_warn(message, "assets");
 }
 
 pub fn save_project_world_from_state(state: &mut EditorState) -> Result<(), EditorProjectError> {

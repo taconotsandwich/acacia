@@ -67,6 +67,11 @@ impl PreparedAssetRegistryRefresh {
         self.write.base_generation_sha256()
     }
 
+    /// The staged registry, for a caller that has to judge it before it commits.
+    pub(crate) fn registry(&self) -> &AssetRegistry {
+        self.write.registry()
+    }
+
     pub(crate) fn expected_generation_sha256(
         &self,
     ) -> Result<Option<acacia_asset::Sha256Digest>, EditorProjectError> {
@@ -395,7 +400,7 @@ pub(crate) fn asset_entries_from_store(
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
-    catalog.validate_registry(store.registry())?;
+    service.validate_registry(store.registry())?;
     let empty_manifest = ImportManifest::new(service.target().clone());
     let import_manifest = store.manifest(service.target()).unwrap_or(&empty_manifest);
     let stale_assets = match scan {
@@ -430,7 +435,7 @@ fn asset_entries_from_write(
     write: &ProjectImportWrite,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
-    catalog.validate_registry(write.registry())?;
+    service.validate_registry(write.registry())?;
     let empty_manifest = ImportManifest::new(service.target().clone());
     let import_manifest = write.manifest(service.target()).unwrap_or(&empty_manifest);
     asset_entries_from_registry_with_context(
@@ -448,7 +453,7 @@ pub(crate) fn asset_entries_from_import_transaction(
     transaction: &ProjectImportTransaction<'_>,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
-    catalog.validate_registry(transaction.registry())?;
+    service.validate_registry(transaction.registry())?;
     asset_entries_from_registry_with_context(
         project_dir,
         transaction.registry(),
@@ -510,7 +515,7 @@ pub(crate) fn asset_entry_from_registry_entry(
     scan: AssetLifecycleScan,
 ) -> Result<AssetEntry, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
-    catalog.validate_registry(store.registry())?;
+    service.validate_registry(store.registry())?;
     let registry = store.registry();
     let empty_manifest = ImportManifest::new(service.target().clone());
     let import_manifest = store.manifest(service.target()).unwrap_or(&empty_manifest);
@@ -547,7 +552,7 @@ fn asset_entry_from_registry_entry_with_context(
     let kind = entry.type_name().to_owned();
     let key = entry.key().to_string();
     let import_record = import_manifest.record_for_output(entry.id());
-    let import_binding = super::import_settings::resolve_binding(catalog, entry)?;
+    let import_binding = super::import_settings::resolve_validated_binding(catalog, entry);
     let lifecycle_state = asset_lifecycle_state(project_dir, registry, entry, import_record, scan)?;
     let import_action_sha256 = import_record
         .map(|record| record.action.sha256().to_string())

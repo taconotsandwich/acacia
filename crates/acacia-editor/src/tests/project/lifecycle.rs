@@ -483,3 +483,67 @@ fn creating_a_project_does_not_report_the_editor_target_heal() {
         "creating a project must not report the heal it always performs"
     );
 }
+
+#[test]
+fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it_and_opens() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("template-project");
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    std::fs::write(project_dir.join("assets/hero.png"), b"hero").unwrap();
+
+    // Stand in for a template like `nostd-minimal`: the registry binds an
+    // importer only an engine package this project does not enable provides,
+    // so nothing in the project's catalog owns `.png`. `acacia new` copies a
+    // sample tree verbatim, so a user can be handed exactly this.
+    let mut registry = AssetRegistry::new();
+    test_importer_catalog("image", "png", ImportStage::Source)
+        .register_imported_source(&mut registry, "assets/hero.png", "acacia.image.texture")
+        .unwrap();
+    write_test_registry(&project_dir, &registry);
+
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, &project_dir).unwrap();
+
+    let console = state.snapshot().console_entries;
+    assert!(
+        console.iter().any(|entry| entry.level == ConsoleLevel::Warn
+            && entry.message.contains("assets/hero.png")
+            && entry.message.contains("not enabled in acacia.toml")),
+        "the open must name the asset it cannot import and why: {console:?}"
+    );
+    // The project opened; an asset its package set cannot import is a
+    // limitation to report, never a fault to fail on.
+    assert!(
+        !console
+            .iter()
+            .any(|entry| entry.level == ConsoleLevel::Error),
+        "an unimportable asset must not raise an error on open: {console:?}"
+    );
+    assert!(
+        state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/hero.png"),
+        "the asset stays in the project even though it cannot be imported"
+    );
+
+    // The reason an asset never imports is a property of the project, not of
+    // whether this session happened to run an import, so every open says it.
+    let mut reopened = EditorState::default();
+    open_project_into_state(&mut reopened, &project_dir).unwrap();
+    assert!(
+        reopened
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.level == ConsoleLevel::Warn
+                && entry.message.contains("assets/hero.png")),
+        "reopening the project must report the same asset it could not import"
+    );
+}

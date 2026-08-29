@@ -358,7 +358,23 @@ impl EditorSession {
         transaction: &project::PackageManifestRefresh,
     ) -> Result<PreparedPackageRefresh, String> {
         let import_write = transaction.begin_import_write()?;
-        self.prepare_package_refresh_with_write(import_write)
+        let prepared = self.prepare_package_refresh_with_write(import_write)?;
+        // The package set the user has just chosen may not strand an asset, so
+        // the candidate registry is judged strictly here even though opening a
+        // project does not. Those are different questions: a project that
+        // arrives carrying an asset no enabled package can import must still
+        // open, because refusing leaves the user nothing to fix it with, but
+        // turning a working asset into an unimportable one is a decision, and
+        // the refresh is refused so the manifest and the import store roll back
+        // together rather than the store silently outliving the packages it
+        // named.
+        prepared
+            .import_service
+            .catalog_snapshot()
+            .map_err(|error| error.to_string())?
+            .validate_registry(prepared.asset_registry.registry())
+            .map_err(|error| error.to_string())?;
+        Ok(prepared)
     }
 
     fn prepare_package_refresh_with_write(

@@ -59,7 +59,6 @@ pub(crate) struct ImportPipeline {
     target: ImportTarget,
     action_cache: Option<Arc<dyn ActionCacheTransport>>,
     registry_validation_mode: RegistryValidationMode,
-    skipped_unbound_asset_paths: Vec<String>,
     write: Option<ProjectImportWrite>,
     snapshot: Option<ProjectImportStore>,
 }
@@ -148,7 +147,6 @@ impl ImportPipeline {
             target,
             action_cache,
             registry_validation_mode,
-            skipped_unbound_asset_paths: Vec::new(),
             write: None,
             snapshot: None,
         }
@@ -181,18 +179,13 @@ impl ImportPipeline {
             .and_then(ProjectImportWrite::base_generation_sha256)
     }
 
-    pub(crate) fn skipped_unbound_asset_paths(&self) -> &[String] {
-        &self.skipped_unbound_asset_paths
-    }
-
-    fn validate_registry_for_mode(&mut self) -> Result<(), AssetRegistryError> {
-        self.skipped_unbound_asset_paths.clear();
+    fn validate_registry_for_mode(&self) -> Result<(), AssetRegistryError> {
         if self.registry_validation_mode == RegistryValidationMode::TolerateUnbound {
-            self.skipped_unbound_asset_paths = self
+            return self
                 .importer_registry
                 .catalog()
-                .validate_registry_tolerating_unbound(&self.registry)?;
-            return Ok(());
+                .validate_registry_tolerating_unbound(&self.registry)
+                .map(|_| ());
         }
         self.importer_registry.validate_registry(&self.registry)
     }
