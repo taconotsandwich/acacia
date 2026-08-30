@@ -234,6 +234,11 @@ pub struct BuildFeaturesSection {
     pub hot_reload: bool,
     /// Validate every RHI submission before sending it to the backend. Default `true`.
     pub submit_validation: bool,
+    /// Run engine phases and render-graph recording on a worker pool. Default
+    /// `true`. `false` selects the sequential executor and drops `rayon` from
+    /// a release build; a game whose phases never fill a pool pays only the
+    /// registry for it.
+    pub parallel: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -254,6 +259,7 @@ impl Default for BuildFeaturesSection {
             gamepad: true,
             hot_reload: true,
             submit_validation: true,
+            parallel: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

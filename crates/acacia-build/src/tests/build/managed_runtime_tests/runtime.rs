@@ -99,6 +99,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "submit-validation".to_string(),
         "runtime-codecs".to_string(),
         "gamepad".to_string(),
+        "parallel".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -227,6 +228,24 @@ fn gamepad_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "gamepad"));
+}
+
+#[test]
+fn parallel_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        parallel: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "parallel")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "parallel"));
 }
 
 #[test]

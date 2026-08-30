@@ -5,7 +5,7 @@ use super::*;
 
 impl PhaseExecutor {
     /// Run all phase nodes and apply deferred commands at each world barrier.
-    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
     pub fn run(&mut self, world: &mut World) {
         #[cfg(test)]
         if !self.parallel {
@@ -23,7 +23,7 @@ impl PhaseExecutor {
     }
 
     /// Run all phase nodes sequentially when parallel execution is unavailable.
-    #[cfg(not(all(feature = "std", not(target_arch = "wasm32"))))]
+    #[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
     pub fn run(&mut self, world: &mut World) {
         let _ = self.run_sequential_graph::<false>(world);
     }

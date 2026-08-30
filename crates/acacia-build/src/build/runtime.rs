@@ -421,6 +421,14 @@ pub(super) fn build_features_cargo_features(
         // (headless server) that never enable the input crate.
         list.push("gamepad".to_string());
     }
+    if !release || features.parallel {
+        // Threaded phase execution and render-graph recording. Strong forward
+        // to acacia-ecs and weak to acacia-render, and the only thing that
+        // links rayon into a game: neither crate carries `parallel` in its own
+        // `default`. Off, both fall back to the sequential paths no-`std`
+        // targets already take.
+        list.push("parallel".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

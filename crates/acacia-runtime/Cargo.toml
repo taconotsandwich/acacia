@@ -31,6 +31,7 @@ default = [
     "gamepad",
     "hot-reload",
     "env-filter",
+    "parallel",
 ]
 scripting = [
     "acacia-core",
@@ -108,6 +109,13 @@ content-zstd = ["acacia-loader/zstd"]
 # with the identical feature set it had before this knob existed, keeping the
 # unconfigured release binary byte-identical.
 gamepad = ["acacia-input?/default"]
+# Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
+# acacia-render's render-graph recording (weak forward, acacia-render is only
+# in render-capable package graphs). Neither leaf carries `parallel` in its
+# own `default`, so this entry is the single switch that links `rayon` into a
+# game build. Turning it off selects sequential paths that already exist for
+# no-`std` targets, so nothing changes but the overlap.
+parallel = ["acacia-ecs/parallel", "acacia-render?/parallel"]
 native-plugin-dylib = [
     "acacia-app/native-plugin-dylib",
     "dep:acacia-dylib",

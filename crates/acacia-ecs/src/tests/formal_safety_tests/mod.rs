@@ -163,6 +163,8 @@ fn push_owned_zst(storage: &mut ByteColumn) {
     storage.push_bytes(&[]);
 }
 
+// Spawns from two systems on a real worker pool, so it needs `parallel`.
+#[cfg(feature = "parallel")]
 #[test]
 fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     OWNERSHIP_ZST_DROPS.store(0, Ordering::SeqCst);
