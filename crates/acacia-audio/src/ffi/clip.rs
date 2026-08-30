@@ -2,6 +2,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 #[cfg(any(feature = "wav", feature = "vorbis"))]
+use std::borrow::Cow;
+
+#[cfg(any(feature = "wav", feature = "vorbis"))]
 use crate::AudioDecoder;
 use crate::{AudioClip, AudioClipData, AudioCodec, VoiceSource};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -71,24 +74,34 @@ fn resolve_streaming_audio_clip(
     }
 }
 
-fn resolve_decode_on_play_streaming_audio_clip(
+// Gated with the decoders: a build with neither never reaches a decode, so
+// reading a file it is about to reject would be wasted work.
+#[cfg(any(feature = "wav", feature = "vorbis"))]
+fn streaming_clip_bytes<'a>(
     path: &Path,
-    codec: AudioCodec,
-    encoded: Option<&[u8]>,
-) -> Result<ResolvedAudioClip, StatusCode> {
-    let owned_bytes;
-    let bytes = if let Some(encoded) = encoded {
-        encoded
-    } else {
-        owned_bytes = std::fs::read(path).map_err(|err| {
+    encoded: Option<&'a [u8]>,
+) -> Result<Cow<'a, [u8]>, StatusCode> {
+    match encoded {
+        Some(encoded) => Ok(Cow::Borrowed(encoded)),
+        None => std::fs::read(path).map(Cow::Owned).map_err(|err| {
             set_last_error(&format!(
                 "streaming audio clip file '{}' could not be read: {err}",
                 path.display()
             ));
             StatusCode::InvalidArgument
-        })?;
-        &owned_bytes
-    };
+        }),
+    }
+}
+
+fn resolve_decode_on_play_streaming_audio_clip(
+    path: &Path,
+    codec: AudioCodec,
+    encoded: Option<&[u8]>,
+) -> Result<ResolvedAudioClip, StatusCode> {
+    // Every arm below rejects without decoding when neither decoder is
+    // compiled in, so the caller's bytes go unread in that shape.
+    #[cfg(not(any(feature = "wav", feature = "vorbis")))]
+    let _ = encoded;
 
     // One arm per codec per shape rather than a catch-all: with both
     // decoders compiled in, a `_` arm would be unreachable, and with neither
@@ -96,13 +109,15 @@ fn resolve_decode_on_play_streaming_audio_clip(
     match codec {
         #[cfg(feature = "wav")]
         AudioCodec::Wav => {
-            decode_streaming_audio_decoder(crate::stream::wav::WavDecoder::new(bytes), path)
+            let bytes = streaming_clip_bytes(path, encoded)?;
+            decode_streaming_audio_decoder(crate::stream::wav::WavDecoder::new(&bytes), path)
         }
         #[cfg(not(feature = "wav"))]
         AudioCodec::Wav => Err(undecodable_codec("WAV", "wav", path)),
         #[cfg(feature = "vorbis")]
         AudioCodec::Vorbis => {
-            decode_streaming_audio_decoder(crate::stream::vorbis::VorbisDecoder::new(bytes), path)
+            let bytes = streaming_clip_bytes(path, encoded)?;
+            decode_streaming_audio_decoder(crate::stream::vorbis::VorbisDecoder::new(&bytes), path)
         }
         #[cfg(not(feature = "vorbis"))]
         AudioCodec::Vorbis => Err(undecodable_codec("Vorbis", "vorbis", path)),
