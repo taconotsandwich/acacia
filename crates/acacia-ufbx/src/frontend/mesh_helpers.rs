@@ -77,6 +77,7 @@ fn build_morph(
     }
     Some(ModelMorph {
         name: blend_channel_name(channel),
+        default_weight: channel.weight as f32,
         position_deltas,
         normal_deltas,
     })

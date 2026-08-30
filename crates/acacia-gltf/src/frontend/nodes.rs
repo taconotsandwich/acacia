@@ -303,6 +303,7 @@ impl<'a> Builder<'a> {
             let index = self.doc.morphs.len();
             self.doc.morphs.push(ModelMorph {
                 name,
+                default_weight: 0.0,
                 position_deltas,
                 normal_deltas,
             });

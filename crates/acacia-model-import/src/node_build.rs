@@ -118,12 +118,14 @@ pub(crate) fn build_node_file(
                         .get(*mesh)
                         .and_then(|mesh| mesh.material_slot)
                         .and_then(|slot| material_ids.get(slot).copied());
+                    let default_morph_weights = default_morph_weights(doc, *mesh);
                     add_render_components(
                         &mut node.components,
                         mesh_id,
                         material_id,
                         skin_ids_by_mesh.get(mesh).copied(),
                         morph_ids_by_mesh.get(mesh).copied(),
+                        &default_morph_weights,
                         animation_binding,
                     )?;
                 }
@@ -197,6 +199,7 @@ fn add_render_components(
     material_id: Option<AssetId>,
     skin_id: Option<AssetId>,
     morph_id: Option<AssetId>,
+    default_morph_weights: &[(String, f32)],
     animation_binding: Option<AnimationNodeBinding>,
 ) -> Result<(), AssetRegistryError> {
     let (mesh_component, mesh_payload) = stable_component_payload(
@@ -230,11 +233,47 @@ fn add_render_components(
             &[("Morphs", acacia_binary::Value::String(morph_id.to_string()))],
         )?;
         components.insert(morph_component, morph_payload);
-        let (weights_component, weights_payload) =
-            stable_component_payload("acacia.animation.MorphWeights", &[])?;
+        let (weights_component, weights_payload) = stable_component_payload(
+            "acacia.animation.MorphWeights",
+            &[("Weights", morph_weights_value(default_morph_weights))],
+        )?;
         components.insert(weights_component, weights_payload);
     }
     Ok(())
+}
+
+fn default_morph_weights(doc: &ModelDocument, mesh_index: usize) -> Vec<(String, f32)> {
+    let Some(mesh) = doc.meshes.get(mesh_index) else {
+        return Vec::new();
+    };
+    mesh.morph_targets
+        .iter()
+        .filter_map(|index| doc.morphs.get(*index))
+        .filter(|morph| {
+            morph.default_weight.is_finite() && morph.default_weight.abs() > f32::EPSILON
+        })
+        .map(|morph| (morph.name.clone(), morph.default_weight))
+        .collect()
+}
+
+fn morph_weights_value(weights: &[(String, f32)]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(
+        weights
+            .iter()
+            .map(|(name, weight)| {
+                let mut entry = acacia_binary::Table::new();
+                entry.insert(
+                    "Name".to_string(),
+                    acacia_binary::Value::String(name.clone()),
+                );
+                entry.insert(
+                    "Weight".to_string(),
+                    acacia_binary::Value::Float(*weight as f64),
+                );
+                acacia_binary::Value::Table(entry)
+            })
+            .collect(),
+    )
 }
 
 fn add_camera_component(

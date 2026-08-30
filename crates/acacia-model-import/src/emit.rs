@@ -315,6 +315,7 @@ pub fn emit_model(
             .filter_map(|morph_index| doc.morphs.get(*morph_index))
             .map(|morph| MorphTarget {
                 name: morph.name.clone(),
+                default_weight: morph.default_weight,
                 position_deltas: morph.position_deltas.clone(),
                 normal_deltas: morph.normal_deltas.clone(),
             })

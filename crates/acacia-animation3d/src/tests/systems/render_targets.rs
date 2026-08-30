@@ -125,6 +125,7 @@ fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
                     vertex_count: vertex_count as u32,
                     targets: vec![MorphTarget {
                         name: "Smile".to_string(),
+                        default_weight: 0.0,
                         position_deltas: vec![[0.1, 0.0, 0.0]; vertex_count],
                         normal_deltas: vec![[0.0, 0.0, 0.0]; vertex_count],
                     }],

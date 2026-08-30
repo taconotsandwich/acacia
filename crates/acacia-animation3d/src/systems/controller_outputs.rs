@@ -196,7 +196,7 @@ pub fn apply_transform_animation_targets(
         local.scale = transform.scale * target.import_scale;
     }
 
-    for (entity, weights, _morph_ref) in morph_consumers.iter_mut() {
+    for (entity, weights, morph_ref) in morph_consumers.iter_mut() {
         let Some(controller) = nearest_animation_controller(entity, &cache) else {
             if has_unready_animation_controller_boundary(entity, &cache) {
                 weights.weights.clear();
@@ -208,7 +208,12 @@ pub fn apply_transform_animation_targets(
             continue;
         };
         let target_bone = nearest_animation_target_bone(entity, &cache);
-        weights.weights = morph_weights_for_target(controller_weights, target_bone);
+        let morphs = morph_ref.morphs.get();
+        weights.weights = resolve_morph_weights(
+            morphs.as_deref(),
+            controller_weights,
+            target_bone,
+        );
     }
 
     for (entity, data, _skin_ref) in skinning_consumers.iter_mut() {
@@ -297,6 +302,39 @@ fn morph_weights_for_target(
             },
         )
         .collect()
+}
+
+fn resolve_morph_weights(
+    morphs: Option<&MorphTargetData>,
+    controller_weights: &[(String, f32)],
+    target_bone: Option<u16>,
+) -> Vec<(String, f32)> {
+    let mut resolved: Vec<(String, f32)> = morphs
+        .into_iter()
+        .flat_map(|morphs| morphs.targets.iter())
+        .filter(|target| {
+            target.default_weight.is_finite() && target.default_weight.abs() > f32::EPSILON
+        })
+        .map(|target| (target.name.clone(), target.default_weight))
+        .collect();
+
+    for (name, weight) in morph_weights_for_target(controller_weights, target_bone) {
+        if !weight.is_finite() {
+            continue;
+        }
+        if weight.abs() <= f32::EPSILON {
+            resolved.retain(|(existing, _)| existing != &name);
+        } else if let Some((_, existing)) = resolved
+            .iter_mut()
+            .find(|(existing, _)| existing == &name)
+        {
+            *existing = weight;
+        } else {
+            resolved.push((name, weight));
+        }
+    }
+
+    resolved
 }
 
 fn nearest_animation_target_bone(

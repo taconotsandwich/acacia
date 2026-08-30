@@ -117,6 +117,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         vertex_count: 1,
         targets: vec![MorphTarget {
             name: "Smile".to_string(),
+            default_weight: 0.0,
             position_deltas: vec![[0.0, 0.0, 0.0]],
             normal_deltas: vec![[0.0, 0.0, 0.0]],
         }],

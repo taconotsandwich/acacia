@@ -218,6 +218,16 @@ fn default_blend_shape_weight_is_emitted_on_the_mesh_node() {
             .and_then(acacia_binary::Value::as_float),
         Some(1.0)
     );
+
+    let morph_output = by_subasset(&result, "morph/0.acaciadata");
+    let morph_bytes = fs::read(&morph_output.output_path).unwrap();
+    let morphs = acacia_animation3d::asset_codec::decode::<acacia_animation3d::MorphTargetData>(
+        &morph_bytes,
+    )
+    .expect("decode morph target data");
+    assert_eq!(morphs.targets.len(), 1);
+    assert_eq!(morphs.targets[0].name, "borelo");
+    assert_eq!(morphs.targets[0].default_weight, 1.0);
 }
 
 // -- cube: simple mesh + PBR material + non-identity 2-node hierarchy --------

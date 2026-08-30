@@ -606,6 +606,8 @@ pub enum ModelInterpolation {
 #[derive(Debug, Clone, Default)]
 pub struct ModelMorph {
     pub name: String,
+    /// Weight authored on the source target before animation is applied.
+    pub default_weight: f32,
     pub position_deltas: Vec<[f32; 3]>,
     pub normal_deltas: Vec<[f32; 3]>,
 }
