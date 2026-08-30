@@ -180,6 +180,46 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
+#[cfg(all(feature = "mesh", feature = "animation"))]
+#[test]
+fn default_blend_shape_weight_is_emitted_on_the_mesh_node() {
+    use acacia_api_desc::{DescriptorKey, FieldId};
+
+    let Imported { result, _cache, .. } = import_fixture("default_morph.fbx");
+    let file = node_file(by_subasset(&result, "node.acacia"));
+    let body = find_node(&file, "Body");
+    let component_key = DescriptorKey::new("acacia.animation.MorphWeights").unwrap();
+    let component = body
+        .components
+        .get(&component_key.descriptor_id().to_string())
+        .and_then(acacia_binary::Value::as_table)
+        .expect("Body should carry MorphWeights");
+    let fields = component
+        .get(acacia_node::file::COMPONENT_FIELDS_FIELD)
+        .and_then(acacia_binary::Value::as_table)
+        .expect("MorphWeights should carry component fields");
+    let weights_field = FieldId::from_component_field(&component_key, "Weights").to_string();
+    let weights = fields
+        .get(&weights_field)
+        .and_then(acacia_binary::Value::as_array)
+        .expect("MorphWeights.Weights should be an array");
+
+    assert_eq!(weights.len(), 1);
+    let weight = weights[0]
+        .as_table()
+        .expect("weight entry should be a table");
+    assert_eq!(
+        weight.get("Name").and_then(acacia_binary::Value::as_str),
+        Some("borelo")
+    );
+    assert_eq!(
+        weight
+            .get("Weight")
+            .and_then(acacia_binary::Value::as_float),
+        Some(1.0)
+    );
+}
+
 // -- cube: simple mesh + PBR material + non-identity 2-node hierarchy --------
 
 #[test]

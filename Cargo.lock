@@ -924,6 +924,7 @@ name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
+ "acacia-api-desc",
  "acacia-asset",
  "acacia-binary",
  "acacia-core",

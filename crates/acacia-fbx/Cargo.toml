@@ -21,6 +21,7 @@ acacia-ufbx = { path = "../acacia-ufbx" }
 ufbx = { workspace = true }
 
 [dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
