@@ -73,6 +73,25 @@ fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
 #[no_mangle]
 pub extern "C" fn rust_eh_personality() {}
 
+// The other half of that same unwinder ABI. A hosted gnu target links the
+// prebuilt `core` and `alloc` rlibs, which are compiled `panic = "unwind"` and
+// keep landing pads that call `_Unwind_Resume`; the panic handler above aborts,
+// so those edges are unreachable, but the reference still has to resolve. rustc
+// links this shell with `-nodefaultlibs` and there is no libstd here to name the
+// unwinder the way its own `unwind` crate does, so the crate performing the link
+// has to name it: `libgcc_s` is where the platform keeps the routine. The other
+// two no_std links need no counterpart. A bare target defaults to
+// `panic = "abort"`, so its prebuilt rlibs carry no landing pads at all, and
+// Darwin keeps `_Unwind_Resume` in the libSystem every link there already gets.
+#[cfg(all(
+    not(feature = "std"),
+    feature = "desktop",
+    target_os = "linux",
+    target_env = "gnu"
+))]
+#[link(name = "gcc_s")]
+extern "C" {}
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;
