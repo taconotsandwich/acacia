@@ -20,6 +20,13 @@ use super::{
     step_support::StepLogFiles,
 };
 
+// The default budget only has to tell a slow step from a hung one. A step's
+// wall clock includes everything it waits on, cargo's artifact-directory lock
+// above all, so a bound sized to the work itself turns contention between
+// neighbouring steps into a spurious failure. Twelve minutes twenty leaves that
+// headroom and still kills a genuine hang.
+const DEFAULT_STEP_TIMEOUT: Duration = Duration::from_secs(12 * 60 + 20);
+
 mod completion;
 mod configuration;
 mod environment;
@@ -109,7 +116,7 @@ impl Step {
             exclusive_resources: Vec::new(),
             kind: StepKind::Command,
             evidence_policy: EvidencePolicy::MaintenanceCommand,
-            timeout: Duration::from_secs(120),
+            timeout: DEFAULT_STEP_TIMEOUT,
             no_cache: false,
         }
     }
@@ -136,7 +143,7 @@ impl Step {
             exclusive_resources: Vec::new(),
             kind: StepKind::UiSessionRequired(platform),
             evidence_policy: EvidencePolicy::MaintenanceCommand,
-            timeout: Duration::from_secs(120),
+            timeout: DEFAULT_STEP_TIMEOUT,
             no_cache: true,
         }
     }
