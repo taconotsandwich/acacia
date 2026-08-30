@@ -1,4 +1,8 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{Mutex, OnceLock},
+};
 
 use acacia_dylib::DynamicLibrary;
 use acacia_script_rs::{NativeScriptRegistry, ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL};
@@ -20,6 +24,19 @@ pub(in crate::scenario) struct NativeScriptProbeLibrary {
     path: PathBuf,
 }
 
+/// Probe handles kept mapped for the whole process, keyed by the canonical path
+/// they were loaded from.
+///
+/// Registering the probe's script components hands `acacia-ecs` a `DropFn` built
+/// from a raw `drop_in_place` thunk that lives inside the probe image, and the
+/// owning column keeps calling it until its `World` is torn down. A handle that
+/// closed its library on drop would unmap that code while the column still
+/// pointed at it, so every handle is leaked into this table instead. This is the
+/// acceptance-side form of the stance `DylibRegistry::leak_library` documents
+/// for production script hosts.
+static RESIDENT_PROBES: OnceLock<Mutex<HashMap<PathBuf, &'static NativeScriptProbeLibrary>>> =
+    OnceLock::new();
+
 impl std::fmt::Debug for NativeScriptProbeLibrary {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -30,16 +47,42 @@ impl std::fmt::Debug for NativeScriptProbeLibrary {
 }
 
 impl NativeScriptProbeLibrary {
-    pub(in crate::scenario) fn load(path: &Path) -> Result<Self, String> {
+    /// Load the probe at `path`, or return the handle already resident for it.
+    ///
+    /// The handle is `'static` and is never unloaded, so every function pointer
+    /// and manifest thunk resolved through it stays callable for the rest of the
+    /// process, however late the owning `World` or registry is torn down.
+    pub(in crate::scenario) fn load(path: &Path) -> Result<&'static Self, String> {
         let path = path
             .canonicalize()
             .map_err(|error| format!("canonicalize native-script probe: {error}"))?;
+        let mut resident = RESIDENT_PROBES
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .map_err(|_| "native-script probe residency table was poisoned".to_owned())?;
+        if let Some(existing) = resident.get(&path).copied() {
+            return Ok(existing);
+        }
         // SAFETY: the caller supplies the exact acceptance-owned probe retained
-        // and hosted by NativeFfiFixture. This handle owns the code while any
-        // resolved function or manifest thunk can be invoked.
+        // and hosted by NativeFfiFixture. The handle is leaked below, so it owns
+        // the code for the rest of the process and no resolved function or
+        // manifest thunk can outlive its mapping.
         let library = unsafe { DynamicLibrary::load(&path) }
             .map_err(|error| format!("load native-script probe {}: {error}", path.display()))?;
-        Ok(Self { library, path })
+        let resident_probe: &'static Self = Box::leak(Box::new(Self {
+            library,
+            path: path.clone(),
+        }));
+        resident.insert(path, resident_probe);
+        Ok(resident_probe)
+    }
+
+    /// Address of this process-resident handle, so callers can prove that two
+    /// loads of one probe path share a single permanently mapped library rather
+    /// than minting a second handle that could close it.
+    #[cfg(test)]
+    pub(in crate::scenario) fn resident_address(&self) -> usize {
+        std::ptr::from_ref(self) as usize
     }
 
     pub(in crate::scenario) fn reset(&self) -> Result<(), String> {
@@ -80,8 +123,8 @@ impl NativeScriptProbeLibrary {
         registry: &mut NativeScriptRegistry,
     ) -> Result<(), String> {
         // SAFETY: `_acacia_scripts` is emitted by `export_scripts!` with the
-        // declared `ScriptsManifestFn` ABI. The loaded library outlives the
-        // registry and every thunk invocation in the controlled execution.
+        // declared `ScriptsManifestFn` ABI. The library is process-resident, so
+        // it outlives the registry and every thunk invocation.
         let getter = unsafe {
             self.library
                 .symbol_value::<ScriptsManifestFn>(SCRIPTS_MANIFEST_SYMBOL)

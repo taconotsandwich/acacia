@@ -109,7 +109,6 @@ fn exercise_runtime_play_lifecycle() {
     );
 
     scope.runtime_play_mut().unwrap().exit().unwrap();
-    drop(probe);
     let report = scope.teardown().unwrap();
     assert!(report.is_success(), "{report}");
     assert!(!scenario_root.exists());

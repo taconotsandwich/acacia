@@ -34,7 +34,7 @@ struct RetrySetup {
     entity: Entity,
     authored_payload: Vec<u8>,
     registry: Arc<Mutex<NativeScriptRegistry>>,
-    probe: NativeScriptProbeLibrary,
+    probe: &'static NativeScriptProbeLibrary,
 }
 
 #[derive(Debug)]
@@ -94,7 +94,10 @@ pub(in crate::scenario) fn exercise_attachment_retry(
     adapter.run_constructed(2, move |app| configure_retry(app, probe), project_retry)
 }
 
-fn configure_retry(app: &mut App, probe: NativeScriptProbeLibrary) -> Result<RetrySetup, String> {
+fn configure_retry(
+    app: &mut App,
+    probe: &'static NativeScriptProbeLibrary,
+) -> Result<RetrySetup, String> {
     let mut registry = NativeScriptRegistry::new();
     probe.register_manifest(&mut registry)?;
     let script_id = ScriptTypeId::from_name(PROBE_SCRIPT_NAME);
