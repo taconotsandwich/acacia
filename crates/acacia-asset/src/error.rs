@@ -71,6 +71,27 @@ pub enum AssetRegistryError {
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("project import recovery remains pending at {path}")]
     ImportRecoveryPending { path: PathBuf },
+    /// The owned strings are boxed slices so the variant stays inside the
+    /// `result_large_err` budget every fallible function in this crate pays.
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    #[error(
+        "project import object {object_path} is unusable during {stage}: {cause}; \
+         it is named by the {target_role} manifest for target {target_key}, \
+         source {source_key}, digest {object_sha256}"
+    )]
+    ManifestOutputRejected {
+        object_path: PathBuf,
+        stage: &'static str,
+        target_role: &'static str,
+        target_key: Box<str>,
+        source_key: Box<str>,
+        object_sha256: Box<str>,
+        /// Interpolated into the message as well as carried here: the import
+        /// pipeline renders failures with `error.to_string()`, so a cause left
+        /// to the source chain alone never reaches the user.
+        #[source]
+        cause: Box<AssetRegistryError>,
+    },
     #[error("unsupported {kind} schema version: {version}; expected {expected}")]
     UnsupportedSchema {
         kind: &'static str,

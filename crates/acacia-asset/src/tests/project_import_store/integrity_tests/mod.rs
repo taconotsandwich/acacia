@@ -164,6 +164,47 @@ fn commit_rejects_missing_object_reference() {
         .is_none());
 }
 
+/// The import pipeline renders a store rejection through `Display` alone, so
+/// everything the user needs has to be in the top-level message: propagating
+/// the raw open error left them a bare `No such file or directory` naming
+/// neither the object nor the manifest that claimed it.
+#[test]
+fn a_rejected_object_names_its_manifest_target_and_stage() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    let id = write
+        .registry_mut()
+        .register_authored_source("assets/item.bin", "TestAsset")
+        .expect("register");
+    add_output(&mut write, &active, "assets/item.bin", id, b"original");
+    write.commit().expect("commit");
+
+    let mut rewrite = ProjectImportStore::begin_write(project.path()).expect("begin rewrite");
+    let object = add_output(&mut rewrite, &active, "assets/item.bin", id, b"rewritten");
+    let path = rewrite.object_path(&object);
+    std::fs::remove_file(&path).expect("remove the object this transaction wrote");
+
+    let rendered = match rewrite.commit() {
+        Ok(_) => panic!("a commit cannot accept an object it can no longer open"),
+        Err(error) => error.to_string(),
+    };
+    let source_key = AssetKey::project("assets/item.bin").expect("source key");
+    for expected in [
+        path.display().to_string(),
+        object.as_str().to_owned(),
+        "object materialisation".to_owned(),
+        "the client manifest".to_owned(),
+        format!("source {source_key}"),
+        "No such file or directory".to_owned(),
+    ] {
+        assert!(
+            rendered.contains(&expected),
+            "{expected} missing: {rendered}"
+        );
+    }
+}
+
 #[test]
 fn failure_after_generation_publication_restores_the_exact_store_tree() {
     let project = tempfile::tempdir().expect("project");

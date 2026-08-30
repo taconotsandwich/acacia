@@ -211,11 +211,26 @@ impl ProjectImportWrite {
         let written = self.written_targets.contains(target_key);
         for record in manifest.all_records() {
             for output in &record.outputs {
-                if written {
-                    validated_output_path(&self.layout.live_root, output)?;
+                let (stage, result) = if written {
+                    (
+                        "object materialisation",
+                        validated_output_path(&self.layout.live_root, output),
+                    )
                 } else {
-                    validate_output_reference(&self.layout.live_root, output)?;
-                }
+                    (
+                        "object reference validation",
+                        validate_output_reference(&self.layout.live_root, output),
+                    )
+                };
+                result.map_err(|cause| AssetRegistryError::ManifestOutputRejected {
+                    object_path: self.layout.object(&output.object_sha256),
+                    stage,
+                    target_role: manifest.target().role().as_str(),
+                    target_key: target_key.into(),
+                    source_key: record.action.primary().source_key().as_str().into(),
+                    object_sha256: output.object_sha256.as_str().into(),
+                    cause: Box::new(cause),
+                })?;
             }
         }
         Ok(())
