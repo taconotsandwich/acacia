@@ -86,7 +86,7 @@ impl ProjectImportWrite {
                     manifest.target().cache_key()
                 )));
             }
-            self.validate_manifest_outputs(manifest)?;
+            self.validate_manifest_outputs(target_key, manifest)?;
             let source = manifest.to_toml()?;
             let manifest_sha256 = hash_bytes(source.as_bytes());
             descriptor_entries.push(GenerationManifest {
@@ -196,13 +196,26 @@ impl ProjectImportWrite {
         }
     }
 
+    /// Objects are machine-local while manifests are not, so a manifest this
+    /// transaction never wrote can legitimately name objects this machine has
+    /// never built: that is the same state a freshly checked out baseline is in.
+    /// Demanding them here made a multi-target project uncommittable on any
+    /// machine that had imported only one of its targets. The reference is still
+    /// checked for confinement; only materialisation is left to the target's own
+    /// import, which treats a missing object as stale and rebuilds it.
     fn validate_manifest_outputs(
         &self,
+        target_key: &str,
         manifest: &ImportManifest,
     ) -> Result<(), AssetRegistryError> {
+        let written = self.written_targets.contains(target_key);
         for record in manifest.all_records() {
             for output in &record.outputs {
-                validated_output_path(&self.layout.live_root, output)?;
+                if written {
+                    validated_output_path(&self.layout.live_root, output)?;
+                } else {
+                    validate_output_reference(&self.layout.live_root, output)?;
+                }
             }
         }
         Ok(())

@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 
 use super::tests::{add_output, target};
 use super::*;
-use crate::Sha256Digest;
+use crate::{ImportRole, Sha256Digest};
 
 const LIVE_ROOT: &str = ".acacia/imports";
 const BASELINE_ROOT: &str = "imports";
@@ -234,6 +234,58 @@ fn an_import_against_a_baseline_only_tree_writes_nothing_into_the_baseline() {
             .read_output(&fixture.target, second_id)
             .expect("read"),
         Some(b"next".to_vec())
+    );
+}
+
+/// Objects are machine-local while manifests are not, so a project imported for
+/// a client and an editor target carries editor records whose objects a machine
+/// that only ever imported the client has never built. Insisting on
+/// materialising every manifest a commit carried left that project impossible to
+/// re-import at all once the object store was cleaned.
+#[test]
+fn a_commit_does_not_require_objects_for_a_target_it_did_not_import() {
+    let fixture = BaselineProject::create();
+    let client = fixture.target.clone();
+    let editor = ImportTarget::standard("linux", ImportRole::Editor).expect("editor target");
+    fixture.import_second_asset();
+    let mut editor_import = ProjectImportStore::begin_write(fixture.path()).expect("begin write");
+    let editor_object = add_output(
+        &mut editor_import,
+        &editor,
+        "assets/data/item.bin",
+        fixture.asset_id,
+        b"editor payload",
+    );
+    editor_import.commit().expect("commit the editor import");
+    let cleaned = layout::object_path(&fixture.live(), &editor_object);
+    std::fs::remove_file(&cleaned).expect("clean the editor object");
+
+    let mut client_import = ProjectImportStore::begin_write(fixture.path()).expect("begin write");
+    let client_id = client_import
+        .registry_mut()
+        .register_authored_source("assets/data/client.bin", "TestAsset")
+        .expect("register client source");
+    add_output(
+        &mut client_import,
+        &client,
+        "assets/data/client.bin",
+        client_id,
+        b"client",
+    );
+    let committed = client_import
+        .commit()
+        .expect("commit a client import while the editor objects are absent");
+
+    assert!(!cleaned.exists());
+    assert!(committed.manifest(&client).is_some());
+    assert!(committed
+        .manifest(&editor)
+        .expect("the inherited editor manifest")
+        .output(fixture.asset_id)
+        .is_some());
+    assert_eq!(
+        committed.read_output(&client, client_id).expect("read"),
+        Some(b"client".to_vec())
     );
 }
 

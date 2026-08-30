@@ -19,7 +19,8 @@ use super::layout::{
     StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
 };
 use super::read::{
-    baseline_selects, load_current, load_exact, load_generation, validated_output_path,
+    baseline_selects, load_current, load_exact, load_generation, validate_output_reference,
+    validated_output_path,
 };
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
@@ -44,6 +45,7 @@ pub struct ProjectImportWrite {
     staging_root: PathBuf,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
+    written_targets: BTreeSet<String>,
     object_publication_started: AtomicBool,
     #[cfg(test)]
     commit_fault: core::sync::atomic::AtomicU8,
@@ -216,6 +218,7 @@ impl ProjectImportWrite {
             staging_root,
             registry: snapshot.registry,
             manifests: snapshot.manifests,
+            written_targets: BTreeSet::new(),
             object_publication_started: AtomicBool::new(false),
             #[cfg(test)]
             commit_fault: core::sync::atomic::AtomicU8::new(0),
@@ -272,8 +275,10 @@ impl ProjectImportWrite {
     }
 
     pub fn manifest_mut(&mut self, target: &ImportTarget) -> &mut ImportManifest {
+        let key = target.cache_key();
+        self.written_targets.insert(key.clone());
         self.manifests
-            .entry(target.cache_key())
+            .entry(key)
             .or_insert_with(|| ImportManifest::new(target.clone()))
     }
 
