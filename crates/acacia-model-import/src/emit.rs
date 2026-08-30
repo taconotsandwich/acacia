@@ -47,6 +47,8 @@ use acacia_mesh::{
     encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents, BoundingBox, Mesh,
     VertexFormat,
 };
+#[cfg(all(feature = "mesh", feature = "animation"))]
+use glam::Mat4;
 
 /// Emit every asset for `doc`, writing outputs into the import context's cache
 /// and returning them. `texture_encoder` handles embedded texture bytes;
@@ -261,6 +263,8 @@ pub fn emit_model(
         });
 
         #[cfg(feature = "mesh")]
+        let node_bind_inverses = doc.skin_node_bind_inverses();
+        #[cfg(feature = "mesh")]
         for (index, model_mesh) in doc.meshes.iter().enumerate() {
             let Some(skin_index) = model_mesh.skin else {
                 continue;
@@ -281,6 +285,10 @@ pub fn emit_model(
                     .map(truncate_influence)
                     .collect(),
                 bind_correction: model_skin.bind_correction.clone(),
+                node_bind_inverse: node_bind_inverses
+                    .get(skin_index)
+                    .copied()
+                    .unwrap_or(Mat4::IDENTITY),
             };
             let bytes = acacia_animation3d::asset_codec::encode(&skin)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;

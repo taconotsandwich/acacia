@@ -39,6 +39,66 @@ pub struct ModelDocument {
     pub diagnostics_name: String,
 }
 
+impl ModelDocument {
+    /// `nodes[index]`'s transform accumulated up its `parent` chain.
+    ///
+    /// The frontends are only asked to order nodes in first-encounter order, so
+    /// a parent may follow its child; the chain is walked through `parent`
+    /// links rather than assumed. A malformed document that loops back on
+    /// itself stops after one hop per node instead of spinning.
+    pub fn node_world_matrix(&self, index: usize) -> Mat4 {
+        let mut chain: Vec<usize> = Vec::new();
+        let mut next = Some(index);
+        while let Some(current) = next {
+            let Some(node) = self.nodes.get(current) else {
+                break;
+            };
+            chain.push(current);
+            if chain.len() > self.nodes.len() {
+                break;
+            }
+            next = node.parent;
+        }
+        let mut world = Mat4::IDENTITY;
+        for &node in chain.iter().rev() {
+            world *= self.nodes[node].transform.to_mat4();
+        }
+        world
+    }
+
+    /// One [`ModelSkin::node_bind_inverse`] per entry in `skins`, taken from the
+    /// node that carries each skinned mesh.
+    ///
+    /// Resolved from the emitted nodes rather than any frontend's native
+    /// matrices so it cancels exactly what the runtime accumulates, including
+    /// per-frontend scale folding; one implementation therefore serves every
+    /// frontend. A skin no node carries keeps whatever the frontend declared on
+    /// [`ModelSkin::node_bind_inverse`], and a skin several nodes carry resolves
+    /// against the first of them.
+    pub fn skin_node_bind_inverses(&self) -> Vec<Mat4> {
+        let mut inverses: Vec<Mat4> = self
+            .skins
+            .iter()
+            .map(|skin| skin.node_bind_inverse)
+            .collect();
+        let mut claimed = vec![false; self.skins.len()];
+        for index in 0..self.nodes.len() {
+            let NodeAttachment::Mesh { mesh } = &self.nodes[index].attachment else {
+                continue;
+            };
+            let Some(skin) = self.meshes.get(*mesh).and_then(|mesh| mesh.skin) else {
+                continue;
+            };
+            if claimed.get(skin).copied().unwrap_or(true) {
+                continue;
+            }
+            claimed[skin] = true;
+            inverses[skin] = self.node_world_matrix(index).inverse();
+        }
+        inverses
+    }
+}
+
 /// A local transform expressed as translation / rotation / scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ModelTransform {
@@ -54,6 +114,16 @@ impl Default for ModelTransform {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],
         }
+    }
+}
+
+impl ModelTransform {
+    pub fn to_mat4(self) -> Mat4 {
+        Mat4::from_scale_rotation_translation(
+            Vec3::from(self.scale),
+            Quat::from_array(self.rotation),
+            Vec3::from(self.position),
+        )
     }
 }
 
@@ -437,10 +507,31 @@ impl Default for ModelBoneTransform {
 /// palette. Entry `j` is `skeleton_inverse_bind[j].inverse() * mesh_inverse_bind[j]`,
 /// right-multiplied onto the shared skinning matrix at render time. Empty when
 /// the mesh binds exactly like the skeleton, which is every single-skin model.
-#[derive(Debug, Clone, Default)]
+///
+/// `node_bind_inverse` is the inverse of the skinned mesh node's own model-space
+/// transform. The inverse bind matrices map geometry space into bone space, so
+/// the palette already carries that node transform, and the renderer then
+/// multiplies the skinned vertices by the entity's world matrix a second time.
+/// Left-multiplying this inverse at render time cancels the first application
+/// and leaves any genuine difference between the mesh's bind-time and current
+/// node transforms intact.
+#[derive(Debug, Clone)]
 pub struct ModelSkin {
     pub influences: Vec<ModelInfluence>,
     pub bind_correction: Vec<Mat4>,
+    pub node_bind_inverse: Mat4,
+}
+
+impl Default for ModelSkin {
+    fn default() -> Self {
+        // Hand-written because `Mat4::default()` is the *zero* matrix, which
+        // would collapse every skinned mesh to a point.
+        Self {
+            influences: Vec::new(),
+            bind_correction: Vec::new(),
+            node_bind_inverse: Mat4::IDENTITY,
+        }
+    }
 }
 
 /// Largest per-element deviation from identity still treated as "binds like the
@@ -518,3 +609,7 @@ pub struct ModelMorph {
     pub position_deltas: Vec<[f32; 3]>,
     pub normal_deltas: Vec<[f32; 3]>,
 }
+
+#[cfg(test)]
+#[path = "tests/document/mod.rs"]
+mod tests;

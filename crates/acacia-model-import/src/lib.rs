@@ -120,7 +120,7 @@
 #[macro_export]
 macro_rules! model_import_algorithm {
     () => {
-        "emit5"
+        "emit6"
     };
 }
 

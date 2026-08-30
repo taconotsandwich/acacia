@@ -32,11 +32,20 @@ impl Default for SkinInfluence {
 /// onto the shared skinning matrix to recover this mesh's own bind pose. Empty
 /// when the mesh binds exactly like the skeleton, which is every single-skin
 /// model.
+///
+/// `node_bind_inverse` is the inverse of the skinned mesh node's own model-space
+/// transform at import time. Inverse bind matrices map geometry space into bone
+/// space, so the palette already carries that node transform, and the renderer
+/// multiplies the skinned vertices by the entity's world matrix again when it
+/// draws them. Left-multiplying this inverse drops the first application and
+/// keeps only the difference between the mesh's bind-time and current node
+/// transforms, which is the deformation the file actually asks for.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Skin {
     pub skeleton_id: AssetId,
     pub influences: Vec<SkinInfluence>,
     pub bind_correction: Vec<Mat4>,
+    pub node_bind_inverse: Mat4,
 }
 
 impl Resource for Skin {}

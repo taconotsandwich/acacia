@@ -1,11 +1,20 @@
 /// Build a loaded `Skin` handle so `sync_skinned_mesh_renderers` sees an asset.
 fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin> {
+    loaded_skin_on_node(skeleton_id, bind_correction, Mat4::IDENTITY)
+}
+
+fn loaded_skin_on_node(
+    skeleton_id: AssetId,
+    bind_correction: Vec<Mat4>,
+    node_bind_inverse: Mat4,
+) -> Handle<Skin> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(Skin {
         skeleton_id,
         influences: vec![crate::skinning::SkinInfluence::default()],
         bind_correction,
+        node_bind_inverse,
     }));
     handle
 }
@@ -92,6 +101,34 @@ fn per_mesh_bind_correction_recovers_each_mesh_bind_pose() {
     let expect_cloth = model_space * cloth_bind;
     assert_mat4_eq(body[0], expect_body);
     assert_mat4_eq(cloth[0], expect_cloth);
+}
+
+#[test]
+fn the_mesh_node_transform_leaves_an_uncorrected_palette() {
+    // The `else` branch. Inverse bind matrices are geometry-to-bone, so even a
+    // mesh binding exactly like the skeleton hands the palette its own node
+    // transform -- here the 0.01 an FBX unit conversion bakes in.
+    let node = Mat4::from_scale(Vec3::splat(0.01));
+    let pose = Mat4::from_translation(Vec3::new(0.0, 3.0, 0.0));
+    let skin = loaded_skin_on_node(AssetId::new(), Vec::new(), node.inverse());
+
+    let synced = sync_one_skin(skin, vec![node * pose]);
+
+    assert_mat4_eq(synced[0], pose);
+}
+
+#[test]
+fn the_mesh_node_transform_leaves_a_corrected_palette() {
+    // The corrected branch: the node inverse comes off the left while the
+    // per-mesh bind correction still goes on the right.
+    let node = Mat4::from_scale(Vec3::splat(0.01));
+    let pose = Mat4::from_rotation_y(0.4);
+    let correction = Mat4::from_scale(Vec3::splat(1.117_754_7));
+    let skin = loaded_skin_on_node(AssetId::new(), vec![correction], node.inverse());
+
+    let synced = sync_one_skin(skin, vec![node * pose]);
+
+    assert_mat4_eq(synced[0], pose * correction);
 }
 
 fn assert_mat4_eq(actual: Mat4, expected: Mat4) {

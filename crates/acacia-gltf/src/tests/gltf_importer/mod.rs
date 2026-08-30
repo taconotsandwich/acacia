@@ -9,8 +9,8 @@ fn importer_algorithm_identity_tracks_shared_writer() {
             GLTF_IMPORTER_ANIMATED_ALGORITHM,
         ],
         [
-            "typed-payload-static-emit5",
-            "typed-payload-acaciadata-animation-emit5",
+            "typed-payload-static-emit6",
+            "typed-payload-acaciadata-animation-emit6",
         ],
         "changing the shared model-import writer REQUIRES bumping MODEL_IMPORT_ALGORITHM because \
          the constant is the import cache's invalidation key"

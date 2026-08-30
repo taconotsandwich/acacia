@@ -528,4 +528,96 @@ Connections:  {"#,
             );
         }
     }
+
+    #[test]
+    fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
+        // Load the way `acacia-fbx` does: `AdjustTransforms` bakes the unit
+        // conversion into the node transforms, which is what puts a 0.01 scale
+        // on both of this fixture's mesh nodes.
+        let scale = ModelImportSettings::default().scale;
+        let scene = ufbx::load_memory(
+            include_bytes!("../../../tests/fixtures/multi_skin.fbx"),
+            ufbx::LoadOpts {
+                target_axes: ufbx::CoordinateAxes::right_handed_y_up(),
+                target_unit_meters: 1.0 / scale as f64,
+                space_conversion: ufbx::SpaceConversion::AdjustTransforms,
+                geometry_transform_handling: ufbx::GeometryTransformHandling::HelperNodes,
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load multi-skin fixture");
+        let ctx = execute_request("multi_skin.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
+                .expect("resolve settings");
+        let document =
+            build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
+
+        let skeleton = document.skeleton.as_ref().expect("skeleton");
+        let node_bind_inverses = document.skin_node_bind_inverses();
+        assert_eq!(node_bind_inverses.len(), 2, "one skin per skinned mesh");
+
+        // Mirror `acacia_animation3d::skinning::compute_skinning_matrices`.
+        let mut model_space: Vec<Mat4> = Vec::new();
+        for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
+            let local =
+                Mat4::from_scale_rotation_translation(rest.scale, rest.rotation, rest.translation);
+            let parent = skeleton.parent_indices[bone];
+            model_space.push(if parent < 0 {
+                local
+            } else {
+                model_space[parent as usize] * local
+            });
+        }
+
+        for (index, node) in document.nodes.iter().enumerate() {
+            let NodeAttachment::Mesh { mesh } = &node.attachment else {
+                continue;
+            };
+            let skin_index = document.meshes[*mesh].skin.expect("both meshes are skinned");
+            let skin = &document.skins[skin_index];
+            let node_bind_inverse = node_bind_inverses[skin_index];
+
+            // The inverse has to undo this node's whole accumulated transform.
+            assert!(
+                (document.node_world_matrix(index) * node_bind_inverse)
+                    .abs_diff_eq(Mat4::IDENTITY, 1.0e-5),
+                "{} keeps its node transform: {node_bind_inverse:?}",
+                node.name
+            );
+
+            // Rest palette, as `render_sync` assembles it. `BodyMesh` binds at
+            // the node's own scale so it must rest at identity; `ClothMesh`
+            // binds its Root at 1.1177547, a real difference the correction
+            // must preserve rather than flatten.
+            let expected = if node.name == "ClothMesh" {
+                [Mat4::from_scale(Vec3::splat(1.117_754_7)), Mat4::IDENTITY]
+            } else {
+                [Mat4::IDENTITY, Mat4::IDENTITY]
+            };
+            for bone in 0..skeleton.bone_names.len() {
+                let shared = model_space[bone] * skeleton.inverse_bind_matrices[bone];
+                let corrected = match skin.bind_correction.get(bone) {
+                    Some(correction) => shared * *correction,
+                    None => shared,
+                };
+                // Without the node inverse every entry carries the node's 0.01
+                // scale, i.e. sits 0.99 away from where it belongs.
+                assert!(
+                    (corrected.x_axis.x - expected[bone].x_axis.x).abs() > 0.9,
+                    "{} bone {} was already corrected: {corrected:?}",
+                    node.name,
+                    skeleton.bone_names[bone]
+                );
+                assert!(
+                    (node_bind_inverse * corrected).abs_diff_eq(expected[bone], 1.0e-5),
+                    "{} bone {} rests wrong: {:?}",
+                    node.name,
+                    skeleton.bone_names[bone],
+                    node_bind_inverse * corrected
+                );
+            }
+        }
+    }
 }
