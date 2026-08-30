@@ -68,3 +68,6 @@ Thumbs.db
 # Misc
 *.tmp
 **/*.log
+
+# cargo-sweep build stamp, regenerated per build
+sweep.timestamp
