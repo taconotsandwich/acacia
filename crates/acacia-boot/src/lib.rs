@@ -64,11 +64,14 @@ fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
     ffi::report_panic(info)
 }
 
-#[cfg(not(feature = "std"))]
+// `bare` and `desktop` name the two no_std hosts this crate links itself, and
+// neither has libstd to define the personality routine that the prebuilt core
+// and alloc rlibs still reference. Without one of those features the crate is
+// merely an rlib inside someone else's link, which may carry libstd and its own
+// definition, so defining it there is a duplicate symbol rather than a shim.
+#[cfg(all(not(feature = "std"), any(feature = "bare", feature = "desktop")))]
 #[no_mangle]
-pub extern "C" fn rust_eh_personality() {
-    // The linker decides whether this stays; panic=abort and prebuilt alloc may reference it.
-}
+pub extern "C" fn rust_eh_personality() {}
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

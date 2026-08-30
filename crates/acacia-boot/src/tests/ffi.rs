@@ -106,8 +106,14 @@ fn header_names_every_exported_symbol() {
         "acacia_host_on_panic",
         "acacia_host_log",
         "acacia_host_scripts_manifest",
-        "rust_eh_personality",
     ] {
         assert!(header.contains(symbol), "header is missing {symbol}");
     }
+    // rust_eh_personality is not a callable entry point and is not always
+    // exported: only the no_std link that owns it defines it. The header has to
+    // state that condition instead of listing it beside the C ABI.
+    assert!(
+        header.contains("rust_eh_personality is defined only by the no_std link"),
+        "header must record when rust_eh_personality exists"
+    );
 }

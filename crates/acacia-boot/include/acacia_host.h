@@ -33,7 +33,8 @@ struct AcaciaScriptManifest;
 const struct AcaciaScriptManifest *acacia_host_scripts_manifest(void);
 
 /* Keep script registry sections when linking by passing -z nostart-stop-gc. */
-/* rust_eh_personality is an internal bare-link compatibility symbol. */
+/* rust_eh_personality is defined only by the no_std link that has no libstd to
+ * supply it; a std link keeps libstd's own definition. */
 
 #ifdef __cplusplus
 }
