@@ -32,28 +32,20 @@ pub fn sync_skinned_mesh_renderers(
         };
         // A mesh bound at a different pose than the skeleton carries a
         // per-bone correction; right-multiplying it recovers this mesh's own
-        // bind pose from the shared palette. The length guard keeps meshes that
-        // bind like the skeleton -- and assets baked before corrections existed
-        // -- on the untouched matrices.
-        //
-        // `node_bind_inverse` then comes off the left of both branches: the
-        // inverse bind matrices are geometry-to-bone, so the palette carries the
-        // mesh node's own transform, which the draw collector applies a second
-        // time as the entity's model matrix.
-        let node_bind_inverse = skin.node_bind_inverse;
+        // bind pose from the shared palette. The animation consumer has already
+        // rebased that palette into the mesh entity's local space, so the draw
+        // collector's model matrix supplies the node transform exactly once.
+        // The length guard keeps meshes that bind like the skeleton -- and
+        // assets baked before corrections existed -- on the untouched matrices.
         renderer.skin_matrices = if skin.bind_correction.len() == skinning.matrices.len() {
             skinning
                 .matrices
                 .iter()
                 .zip(skin.bind_correction.iter())
-                .map(|(matrix, correction)| node_bind_inverse * *matrix * *correction)
+                .map(|(matrix, correction)| *matrix * *correction)
                 .collect()
         } else {
-            skinning
-                .matrices
-                .iter()
-                .map(|matrix| node_bind_inverse * *matrix)
-                .collect()
+            skinning.matrices.clone()
         };
         renderer.influences = skin
             .influences

@@ -4,8 +4,6 @@
 
 #[path = "emit/mesh_fixtures.rs"]
 mod mesh_fixtures;
-#[path = "emit/skin_node_bind.rs"]
-mod skin_node_bind;
 mod support;
 
 use std::collections::HashMap;

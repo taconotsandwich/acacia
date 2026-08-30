@@ -33,7 +33,6 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         skeleton_id,
         influences: vec![SkinInfluence::default()],
         bind_correction: Vec::new(),
-        node_bind_inverse: Mat4::IDENTITY,
     };
     let morph = MorphTargetData {
         vertex_count: 1,

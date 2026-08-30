@@ -139,10 +139,7 @@ fn test_dual_quat_identity() {
 }
 
 #[test]
-fn skin_codec_round_trips_the_node_bind_inverse() {
-    // A mesh node with a unit conversion baked in is exactly what the field
-    // exists to cancel, so it has to survive the bake.
-    let node_bind_inverse = Mat4::from_scale(Vec3::splat(0.01)).inverse();
+fn skin_codec_round_trips_bind_correction() {
     let skin = Skin {
         skeleton_id: AssetId::new(),
         influences: vec![SkinInfluence {
@@ -150,7 +147,6 @@ fn skin_codec_round_trips_the_node_bind_inverse() {
             weights: [0.4, 0.3, 0.2, 0.1],
         }],
         bind_correction: vec![Mat4::from_rotation_z(0.25)],
-        node_bind_inverse,
     };
 
     let bytes = crate::asset_codec::encode(&skin).expect("encode skin");
@@ -162,9 +158,4 @@ fn skin_codec_round_trips_the_node_bind_inverse() {
         &decoded.bind_correction[0],
         &skin.bind_correction[0]
     ));
-    assert!(
-        approx_eq_mat4(&decoded.node_bind_inverse, &node_bind_inverse),
-        "node bind inverse lost in the codec: {:?}",
-        decoded.node_bind_inverse
-    );
 }
