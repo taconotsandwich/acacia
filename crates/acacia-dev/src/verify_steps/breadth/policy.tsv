@@ -1,6 +1,6 @@
 kind	step_id	name	package	args	targets	timeout	fixture	capability
 explicit	breadth.acacia-audio.device	acacia-audio.device breadth tests	acacia-audio	test|-p|acacia-audio|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact|--test-threads=1	lib	600	none	audio-output-device
-explicit	breadth.acacia-audio.ffi	acacia-audio ffi breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d|--test|ffi	test:ffi	600	none	none
+explicit	breadth.acacia-audio.ffi	acacia-audio ffi breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d,wav,vorbis|--test|ffi	test:ffi	600	none	none
 explicit	breadth.acacia-build.nativeaot	acacia-build.nativeaot breadth tests	acacia-build	test|-p|acacia-build|--lib|build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig|--|--ignored|--exact|--test-threads=1	lib	600	sibling-import-worker	dotnet-toolchain
 explicit	breadth.acacia-cloth.ffi	acacia-cloth ffi breadth tests	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|ffi|--test|ffi	test:ffi	600	none	none
 explicit	breadth.acacia-editor-shell.bin	Editor shell binary tests	acacia-editor-shell	test|-p|acacia-editor-shell|--features|import-worker-fixtures|--bin|acacia-editor-shell	bin:acacia-editor-shell	1800	import-worker	gpu-adapter
