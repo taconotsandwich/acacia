@@ -14,6 +14,9 @@ internal-window = ["dep:acacia-window"]
 acacia-input = [
     "acacia-core",
     "dep:acacia-input",
+    # The FFI surface exposes action maps, contexts and the intent log to
+    # managed scripts, so it needs the layer the runtime can switch off.
+    "acacia-input/action-maps",
 ]
 dimension-2d = [
     "acacia-ecs/dimension-2d",

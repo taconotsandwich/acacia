@@ -9,7 +9,7 @@ use acacia_core::DependencyGraph;
 
 use super::graph::SystemGraph;
 
-#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 mod parallel;
 mod registry;
 mod run;
@@ -104,7 +104,7 @@ struct ExecutionNode {
     registration_order: usize,
     // The native parallel executor reads placement.
     #[cfg_attr(
-        not(all(feature = "std", not(target_arch = "wasm32"))),
+        not(all(feature = "parallel", not(target_arch = "wasm32"))),
         allow(dead_code)
     )]
     placement: ExecutionPlacement,
@@ -123,7 +123,7 @@ pub struct PhaseExecutor {
     #[cfg(test)]
     // The native std run reads parallel under test.
     #[cfg_attr(
-        not(all(feature = "std", not(target_arch = "wasm32"))),
+        not(all(feature = "parallel", not(target_arch = "wasm32"))),
         allow(dead_code)
     )]
     parallel: bool,

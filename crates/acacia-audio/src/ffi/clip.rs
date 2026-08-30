@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::{AudioClip, AudioClipData, AudioCodec, AudioDecoder, VoiceSource};
+#[cfg(any(feature = "wav", feature = "vorbis"))]
+use crate::AudioDecoder;
+use crate::{AudioClip, AudioClipData, AudioCodec, VoiceSource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
@@ -88,16 +90,39 @@ fn resolve_decode_on_play_streaming_audio_clip(
         &owned_bytes
     };
 
+    // One arm per codec per shape rather than a catch-all: with both
+    // decoders compiled in, a `_` arm would be unreachable, and with neither
+    // there would be no arm at all. This stays exhaustive in all four.
     match codec {
+        #[cfg(feature = "wav")]
         AudioCodec::Wav => {
             decode_streaming_audio_decoder(crate::stream::wav::WavDecoder::new(bytes), path)
         }
+        #[cfg(not(feature = "wav"))]
+        AudioCodec::Wav => Err(undecodable_codec("WAV", "wav", path)),
+        #[cfg(feature = "vorbis")]
         AudioCodec::Vorbis => {
             decode_streaming_audio_decoder(crate::stream::vorbis::VorbisDecoder::new(bytes), path)
         }
+        #[cfg(not(feature = "vorbis"))]
+        AudioCodec::Vorbis => Err(undecodable_codec("Vorbis", "vorbis", path)),
     }
 }
 
+/// A clip whose codec this build has no decoder for. The clip is well-formed
+/// and the tag is understood -- only the decoder was left out -- so the error
+/// names the feature that puts it back rather than reporting corrupt data.
+#[cfg(not(all(feature = "wav", feature = "vorbis")))]
+fn undecodable_codec(codec: &str, feature: &str, path: &Path) -> StatusCode {
+    set_last_error(&format!(
+        "streaming audio clip file '{}' is {codec}, which this build has no decoder for: \
+         rebuild with acacia-audio's `{feature}` feature (`[build.features] audio_{feature} = true`)",
+        path.display()
+    ));
+    StatusCode::InvalidArgument
+}
+
+#[cfg(any(feature = "wav", feature = "vorbis"))]
 fn decode_streaming_audio_decoder<D>(
     decoder: Result<D, crate::AudioError>,
     path: &Path,

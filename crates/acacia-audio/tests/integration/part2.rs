@@ -1,5 +1,10 @@
-use acacia_audio::{AudioDecoder, DspClock};
+// `AudioDecoder` is only reachable through a decoder module, both of which
+// are opt-in.
+#[cfg(feature = "wav")]
+use acacia_audio::AudioDecoder;
+use acacia_audio::DspClock;
 
+#[cfg(feature = "wav")]
 fn generate_test_wav(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let spec = hound::WavSpec {
         channels,
@@ -117,6 +122,9 @@ fn dsp_clock_monotonic_multithread() {
 
 // Test 7: streaming_vorbis_decode (using WavDecoder since VorbisDecoder requires
 // actual OGG bytes; test streaming/decode trait behavior end-to-end)
+// Gated with the decoder it drives: `wav` and `vorbis` are opt-in features
+// of acacia-audio, so a build without one has no module for this to call.
+#[cfg(feature = "wav")]
 #[test]
 fn streaming_vorbis_decode() {
     use acacia_audio::stream::wav::WavDecoder;

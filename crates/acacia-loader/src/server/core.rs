@@ -7,15 +7,15 @@ impl AssetServer {
             .build()
             .expect("failed to create asset runtime");
 
-        let (event_tx, event_rx) = flume::unbounded();
-        let (pending_tx, pending_rx) = flume::unbounded();
+        let (event_tx, event_rx) = crate::registry::queue();
+        let (pending_tx, pending_rx) = crate::registry::queue();
 
         AssetServer {
             catalogs: ComposableCatalog::new(),
             loaders: HashMap::new(),
             providers: Vec::new(),
-            handles: DashMap::new(),
-            load_records: DashMap::new(),
+            handles: AssetMap::new(),
+            load_records: AssetMap::new(),
             #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
             runtime,
             event_tx,
@@ -28,7 +28,7 @@ impl AssetServer {
             pending_rx,
             pending_completions: std::sync::Mutex::new(Vec::new()),
             eviction_pool: std::sync::Mutex::new(LruPool::new()),
-            priorities: DashMap::new(),
+            priorities: AssetMap::new(),
         }
     }
 
@@ -102,24 +102,32 @@ impl AssetServer {
             }
         }
 
-        let (handle, should_start) = match self.handles.entry(id) {
-            Entry::Occupied(existing) => {
-                if let Some(typed) = existing.get().typed::<T>() {
+        // Claim the id under one lock: `created` is set only on the branch
+        // that actually inserted, so two threads racing here cannot both go on
+        // to start the load. `record_load` touches a different map and runs
+        // after the claim, once no lock is held.
+        let mut created: Option<Handle<T>> = None;
+        let (existing, inserted) = self.handles.get_or_insert_with(id, || {
+            let handle = Handle::<T>::new(id);
+            let untyped = UntypedHandle::from_typed(&handle);
+            created = Some(handle);
+            untyped
+        });
+        let (handle, should_start) = match created {
+            Some(handle) if inserted => {
+                self.record_load::<T>(id, catalog_entry.as_ref());
+                (handle, true)
+            }
+            _ => {
+                if let Some(typed) = existing.typed::<T>() {
                     return typed;
                 }
                 let actual = self
                     .load_records
                     .get(&id)
                     .map(|record| record.display_type_name())
-                    .unwrap_or_else(|| existing.get().asset_type_name().to_string());
+                    .unwrap_or_else(|| existing.asset_type_name().to_string());
                 return self.failed_type_mismatch_handle::<T>(id, actual);
-            }
-            Entry::Vacant(vacant) => {
-                let handle = Handle::<T>::new(id);
-                let untyped = UntypedHandle::from_typed(&handle);
-                vacant.insert(untyped);
-                self.record_load::<T>(id, catalog_entry.as_ref());
-                (handle, true)
             }
         };
 
@@ -177,24 +185,32 @@ impl AssetServer {
             }
         }
 
-        let (handle, should_load) = match self.handles.entry(id) {
-            Entry::Occupied(existing) => {
-                if let Some(typed) = existing.get().typed::<T>() {
+        // Claim the id under one lock: `created` is set only on the branch
+        // that actually inserted, so two threads racing here cannot both go on
+        // to start the load. `record_load` touches a different map and runs
+        // after the claim, once no lock is held.
+        let mut created: Option<Handle<T>> = None;
+        let (existing, inserted) = self.handles.get_or_insert_with(id, || {
+            let handle = Handle::<T>::new(id);
+            let untyped = UntypedHandle::from_typed(&handle);
+            created = Some(handle);
+            untyped
+        });
+        let (handle, should_load) = match created {
+            Some(handle) if inserted => {
+                self.record_load::<T>(id, catalog_entry.as_ref());
+                (handle, true)
+            }
+            _ => {
+                if let Some(typed) = existing.typed::<T>() {
                     return typed;
                 }
                 let actual = self
                     .load_records
                     .get(&id)
                     .map(|record| record.display_type_name())
-                    .unwrap_or_else(|| existing.get().asset_type_name().to_string());
+                    .unwrap_or_else(|| existing.asset_type_name().to_string());
                 return self.failed_type_mismatch_handle::<T>(id, actual);
-            }
-            Entry::Vacant(vacant) => {
-                let handle = Handle::<T>::new(id);
-                let untyped = UntypedHandle::from_typed(&handle);
-                vacant.insert(untyped);
-                self.record_load::<T>(id, catalog_entry.as_ref());
-                (handle, true)
             }
         };
 
@@ -207,9 +223,7 @@ impl AssetServer {
 
     /// Get an existing handle if one has been created for this ID.
     pub fn get_handle<T: Asset>(&self, id: AssetId) -> Option<Handle<T>> {
-        self.handles
-            .get(&id)
-            .and_then(|entry| entry.value().typed::<T>())
+        self.handles.get(&id).and_then(|entry| entry.typed::<T>())
     }
 
     /// Return true if the catalog can resolve this asset ID.
@@ -267,8 +281,9 @@ impl AssetServer {
     /// this is the true resident count, not a high-water mark.
     pub fn resident_count_by_type_name(&self, type_name: &str) -> usize {
         self.load_records
+            .snapshot()
             .iter()
-            .filter(|record| record.value().registered_type_name == type_name)
+            .filter(|(_, record)| record.registered_type_name == type_name)
             .count()
     }
 

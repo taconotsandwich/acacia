@@ -1,11 +1,12 @@
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    mpsc, Arc, Barrier, Mutex,
-};
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(feature = "parallel")]
+use std::sync::{mpsc, Arc, Barrier, Mutex};
+#[cfg(feature = "parallel")]
 use std::time::Duration;
 
 use super::execute_ready;
 
+#[cfg(feature = "parallel")]
 #[test]
 fn independent_jobs_actually_overlap() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -38,6 +39,44 @@ fn dependent_starts_after_its_prerequisite() {
     assert_eq!(outputs, vec![0, 1]);
 }
 
+/// A diamond is the smallest shape where a job has two prerequisites, so it
+/// catches a scheduler that releases a job on the first one instead of the
+/// last. Runs in both configurations: it blocks on nothing, so the sequential
+/// walk is held to the same ordering contract as the threaded one.
+#[test]
+fn every_job_runs_after_all_of_its_prerequisites() {
+    let finished = [
+        AtomicBool::new(false),
+        AtomicBool::new(false),
+        AtomicBool::new(false),
+        AtomicBool::new(false),
+    ];
+    let outputs = execute_ready(
+        vec![0usize, 1, 2, 3],
+        &[0, 1, 1, 2],
+        &[vec![1, 2], vec![3], vec![3], vec![]],
+        |job| {
+            let prerequisites: &[usize] = match job {
+                0 => &[],
+                1 | 2 => &[0],
+                3 => &[1, 2],
+                _ => unreachable!("job {job} is not part of the diamond"),
+            };
+            for &prerequisite in prerequisites {
+                assert!(
+                    finished[prerequisite].load(Ordering::Acquire),
+                    "job {job} ran before prerequisite {prerequisite}"
+                );
+            }
+            finished[job].store(true, Ordering::Release);
+            job
+        },
+    );
+
+    assert_eq!(outputs, vec![0, 1, 2, 3]);
+}
+
+#[cfg(feature = "parallel")]
 #[test]
 fn newly_ready_job_does_not_wait_for_an_unrelated_root() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -67,6 +106,7 @@ fn newly_ready_job_does_not_wait_for_an_unrelated_root() {
     assert_eq!(outputs, vec![true, true, true]);
 }
 
+#[cfg(feature = "parallel")]
 #[test]
 fn completion_order_does_not_change_result_order() {
     let pool = rayon::ThreadPoolBuilder::new()

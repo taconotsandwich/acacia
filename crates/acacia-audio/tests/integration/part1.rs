@@ -161,6 +161,9 @@ fn spatial_attenuation_and_pan_end_to_end() {
     );
 }
 
+// Gated with the decoder it drives: `wav` and `vorbis` are opt-in features
+// of acacia-audio, so a build without one has no module for this to call.
+#[cfg(feature = "wav")]
 #[test]
 fn wav_clip_loading_from_test_bytes() {
     use acacia_audio::stream::wav::WavLoader;
@@ -237,6 +240,7 @@ fn voice_stealing_promotes_new_high_priority() {
     );
 }
 
+#[cfg(feature = "wav")]
 fn generate_test_wav(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let spec = hound::WavSpec {
         channels,

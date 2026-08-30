@@ -99,6 +99,12 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "submit-validation".to_string(),
         "runtime-codecs".to_string(),
         "gamepad".to_string(),
+        "parallel".to_string(),
+        "input-maps".to_string(),
+        "lockfree-handles".to_string(),
+        "concurrent-registry".to_string(),
+        "audio-vorbis".to_string(),
+        "audio-wav".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -227,6 +233,148 @@ fn gamepad_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "gamepad"));
+}
+
+#[test]
+fn parallel_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        parallel: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "parallel")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "parallel"));
+}
+
+#[test]
+fn input_maps_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        input_maps: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "input-maps")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "input-maps"));
+}
+
+#[test]
+fn lockfree_handles_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        lockfree_handles: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "lockfree-handles")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "lockfree-handles"));
+}
+
+#[test]
+fn concurrent_assets_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        concurrent_assets: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "concurrent-registry")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "concurrent-registry"));
+}
+
+#[test]
+fn audio_vorbis_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        audio_vorbis: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "audio-vorbis")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "audio-vorbis"));
+}
+
+#[test]
+fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        audio_wav: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "audio-wav")
+    );
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "audio-wav"));
+}
+
+#[test]
+fn the_two_audio_decoder_knobs_are_independent() {
+    // A synthesis-only game may still want WAV for a one-shot, or Vorbis for
+    // music and nothing else. Neither knob may drag the other.
+    let vorbis_only = BuildFeaturesSection {
+        audio_wav: false,
+        ..BuildFeaturesSection::default()
+    };
+    let release = build_features_cargo_features(&vorbis_only, BuildProfile::Release);
+    assert!(release.iter().any(|f| f == "audio-vorbis"));
+    assert!(!release.iter().any(|f| f == "audio-wav"));
+
+    let wav_only = BuildFeaturesSection {
+        audio_vorbis: false,
+        ..BuildFeaturesSection::default()
+    };
+    let release = build_features_cargo_features(&wav_only, BuildProfile::Release);
+    assert!(release.iter().any(|f| f == "audio-wav"));
+    assert!(!release.iter().any(|f| f == "audio-vorbis"));
+}
+
+#[test]
+fn gamepad_knob_does_not_reactivate_the_action_map_layer() {
+    // `gamepad` forwards acacia-input's `gilrs` by name. Forwarding its
+    // `default` instead would drag `action-maps` back in behind
+    // `input_maps = false`, which is unrepresentable in the feature list.
+    let features = BuildFeaturesSection {
+        input_maps: false,
+        gamepad: true,
+        ..BuildFeaturesSection::default()
+    };
+    let release = build_features_cargo_features(&features, BuildProfile::Release);
+    assert!(release.iter().any(|f| f == "gamepad"));
+    assert!(!release.iter().any(|f| f == "input-maps"));
 }
 
 #[test]

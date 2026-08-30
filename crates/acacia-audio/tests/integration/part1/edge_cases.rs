@@ -49,6 +49,9 @@ fn stop_voice_applies_fade() {
 
 // Test 17: corrupt_ogg_decode_error
 // Pass garbage bytes, assert Err(AudioError::Decode) or similar.
+// Gated with the decoder it drives: `wav` and `vorbis` are opt-in features
+// of acacia-audio, so a build without one has no module for this to call.
+#[cfg(feature = "vorbis")]
 #[test]
 fn corrupt_ogg_decode_error() {
     use acacia_audio::stream::vorbis::VorbisDecoder;
@@ -66,6 +69,9 @@ fn corrupt_ogg_decode_error() {
 
 // Test 18: unsupported_format_rejection
 // Attempt to load wrong format bytes into WAV decoder, assert error.
+// Gated with the decoder it drives: `wav` and `vorbis` are opt-in features
+// of acacia-audio, so a build without one has no module for this to call.
+#[cfg(feature = "wav")]
 #[test]
 fn unsupported_format_rejection() {
     use acacia_audio::stream::wav::WavDecoder;

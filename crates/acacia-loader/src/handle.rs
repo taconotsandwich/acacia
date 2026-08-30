@@ -6,7 +6,7 @@ use core::fmt;
 use core::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use core::task::Waker;
 
-#[cfg(feature = "std")]
+#[cfg(feature = "lockfree-handles")]
 use arc_swap::ArcSwapOption;
 
 use acacia_core::__private::sync::Mutex;
@@ -45,10 +45,15 @@ impl HandleState {
 // HandleInner<T>
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "std")]
+/// The slot a loaded asset's payload lives in, read on every access through a
+/// shared reference. Two implementations, one API: `lockfree-handles` selects
+/// the `arc_swap` cell, and without it the `RwLock` below -- `parking_lot`
+/// under `std`, `spin` on no-`std` -- carries the same three methods with the
+/// same signatures, so flipping the feature never reaches a call site.
+#[cfg(feature = "lockfree-handles")]
 struct PayloadSlot<T>(ArcSwapOption<T>);
 
-#[cfg(feature = "std")]
+#[cfg(feature = "lockfree-handles")]
 impl<T> PayloadSlot<T> {
     fn empty() -> Self {
         Self(ArcSwapOption::empty())
@@ -63,10 +68,10 @@ impl<T> PayloadSlot<T> {
     }
 }
 
-#[cfg(not(feature = "std"))]
+#[cfg(not(feature = "lockfree-handles"))]
 struct PayloadSlot<T>(acacia_core::__private::sync::RwLock<Option<Arc<T>>>);
 
-#[cfg(not(feature = "std"))]
+#[cfg(not(feature = "lockfree-handles"))]
 impl<T> PayloadSlot<T> {
     fn empty() -> Self {
         Self(acacia_core::__private::sync::RwLock::new(None))

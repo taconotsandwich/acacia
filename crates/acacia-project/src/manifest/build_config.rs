@@ -234,6 +234,37 @@ pub struct BuildFeaturesSection {
     pub hot_reload: bool,
     /// Validate every RHI submission before sending it to the backend. Default `true`.
     pub submit_validation: bool,
+    /// Run engine phases and render-graph recording on a worker pool. Default
+    /// `true`. `false` selects the sequential executor and drops `rayon` from
+    /// a release build; a game whose phases never fill a pool pays only the
+    /// registry for it.
+    pub parallel: bool,
+    /// Keep the input action-map layer compiled in. Default `true`. `false`
+    /// drops input config parsing, bindings, processors, interactions,
+    /// contexts, the intent log, accessibility, rebinding and frame snapshots;
+    /// a game that reads raw controls -- `interner.intern(path)` and
+    /// `raw_state.keyboard.is_down(id)` -- keeps working unchanged.
+    pub input_maps: bool,
+    /// Keep the lock-free asset handle payload slot. Default `true`. `false`
+    /// selects the `parking_lot` `RwLock` slot the no-`std` build already
+    /// uses and drops `arc-swap` from a release build; a payload read costs
+    /// one uncontended atomic instead of none, and nothing else changes.
+    pub lockfree_handles: bool,
+    /// Keep the sharded, lock-free asset registry. Default `true`. `false`
+    /// selects a locked `HashMap` and `VecDeque` and drops `dashmap` and
+    /// `flume` from a release build; asset lookups serialize against each
+    /// other instead of sharding, which a game loading a few hundred assets
+    /// never notices.
+    pub concurrent_assets: bool,
+    /// Keep the Vorbis sample decoder compiled in. Default `true`. `false`
+    /// drops `lewton` and `ogg` from a release build; a game that plays no
+    /// `.ogg` clip never calls it, and one that does fails that clip's load
+    /// with an error naming this knob. Importing `.ogg` is unaffected.
+    pub audio_vorbis: bool,
+    /// Keep the WAV sample decoder compiled in. Default `true`. `false`
+    /// drops `hound` from a release build; same failure mode and same
+    /// import behaviour as `audio_vorbis`.
+    pub audio_wav: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -254,6 +285,12 @@ impl Default for BuildFeaturesSection {
             gamepad: true,
             hot_reload: true,
             submit_validation: true,
+            parallel: true,
+            input_maps: true,
+            lockfree_handles: true,
+            concurrent_assets: true,
+            audio_vorbis: true,
+            audio_wav: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

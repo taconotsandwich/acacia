@@ -421,6 +421,49 @@ pub(super) fn build_features_cargo_features(
         // (headless server) that never enable the input crate.
         list.push("gamepad".to_string());
     }
+    if !release || features.parallel {
+        // Threaded phase execution and render-graph recording. Strong forward
+        // to acacia-ecs and weak to acacia-render, and the only thing that
+        // links rayon into a game: neither crate carries `parallel` in its own
+        // `default`. Off, both fall back to the sequential paths no-`std`
+        // targets already take.
+        list.push("parallel".to_string());
+    }
+    if !release || features.input_maps {
+        // The input action-map layer. Weak forward to acacia-input, a no-op
+        // for graphs (headless server) that never enable the input crate.
+        // Off, acacia-input still polls providers and maintains `raw_state`,
+        // so raw-control reads are unaffected while the serde deserializer
+        // tree for an input config asset leaves the binary.
+        list.push("input-maps".to_string());
+    }
+    if !release || features.lockfree_handles {
+        // The lock-free asset handle payload slot. Strong forward to
+        // acacia-loader, whose runtime-graph edges all disable defaults. Off,
+        // the slot is the `parking_lot` `RwLock` cell the no-`std` build takes
+        // and `arc-swap` leaves the binary; asset payload reads pay one
+        // uncontended atomic and behave identically otherwise.
+        list.push("lockfree-handles".to_string());
+    }
+    if !release || features.concurrent_assets {
+        // Sharded asset maps and MPMC load/event queues. Strong forward to
+        // acacia-loader. Off, the registry is a lock around a `HashMap` and a
+        // `VecDeque` with the same semantics, and `dashmap` and `flume` leave
+        // the binary.
+        list.push("concurrent-registry".to_string());
+    }
+    if !release || features.audio_vorbis {
+        // The Vorbis sample decoder. Weak forward to acacia-audio, a no-op
+        // for graphs that never enable the audio package. Off, `lewton`
+        // and `ogg` leave the binary and an `.ogg` clip fails to load with
+        // an error naming the knob; importing that codec is unaffected.
+        list.push("audio-vorbis".to_string());
+    }
+    if !release || features.audio_wav {
+        // The WAV sample decoder. Same shape as `audio_vorbis`; off,
+        // `hound` leaves the binary.
+        list.push("audio-wav".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

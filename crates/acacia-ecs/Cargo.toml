@@ -19,8 +19,17 @@ std = [
     "serde/std",
     "glam/std",
     "tracing/std",
-    "dep:rayon",
 ]
+# Threaded phase execution and parallel queries. Off, the sequential executor
+# and the in-order `par_each` walk that no-`std` targets already take are
+# selected, and `rayon` leaves the graph entirely: a game whose phases never
+# saturate a worker pool stops paying for the registry.
+#
+# Deliberately absent from `default`. Most runtime-graph edges to this crate
+# take default features, so a default entry could never be switched back off
+# downstream; leaving it opt-in makes acacia-runtime's `parallel` forward the
+# single switch, the same shape acacia-node uses for `node-references`.
+parallel = ["std", "dep:rayon"]
 authoring = ["std", "acacia-binary/authoring"]
 profiler = ["std"]
 dimension-2d = []

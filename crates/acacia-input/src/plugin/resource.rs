@@ -9,23 +9,29 @@ impl InputResource {
     /// pipeline directly.
     pub fn poll_tick(&mut self) -> Result<(), InputPollError> {
         // 1. Check for injected FrameInput -- bypass polling if present
-        if let Some(frame_input) = self.injected_frame.as_ref() {
-            validate_frame_input(&self.action_maps, frame_input)?;
-        }
-        if let Some(mut frame_input) = self.injected_frame.take() {
-            self.frame += 1;
-            self.time += self.tick_rate;
-            self.pending_scheme_changes.clear();
-            self.pending_action_events.clear();
-            normalize_frame_input(&self.action_maps, &mut frame_input);
-            inject(&frame_input, &mut self.intent_log);
-            self.push_snapshot(frame_input);
-            return Ok(());
+        #[cfg(feature = "action-maps")]
+        {
+            if let Some(frame_input) = self.injected_frame.as_ref() {
+                validate_frame_input(&self.action_maps, frame_input)?;
+            }
+            if let Some(mut frame_input) = self.injected_frame.take() {
+                self.frame += 1;
+                self.time += self.tick_rate;
+                self.pending_scheme_changes.clear();
+                self.pending_action_events.clear();
+                normalize_frame_input(&self.action_maps, &mut frame_input);
+                inject(&frame_input, &mut self.intent_log);
+                self.push_snapshot(frame_input);
+                return Ok(());
+            }
         }
 
         // 2. Poll and validate provider events before advancing any frame state.
         self.scratch.events.clear();
         self.providers.poll(&mut self.scratch.events);
+        // Only action maps carry the custom-value schemas a value is checked
+        // against, so without them there is nothing to validate here.
+        #[cfg(feature = "action-maps")]
         for event in &self.scratch.events {
             validate_raw_event_value(&self.action_maps, event)?;
         }
@@ -33,11 +39,15 @@ impl InputResource {
         // 3. Advance the frame only after every submitted value is valid.
         self.frame += 1;
         self.time += self.tick_rate;
-        self.pending_scheme_changes.clear();
-        self.pending_action_events.clear();
+        #[cfg(feature = "action-maps")]
+        {
+            self.pending_scheme_changes.clear();
+            self.pending_action_events.clear();
+        }
         self.raw_state.begin_frame();
 
         // 4. Normalize valid provider events.
+        #[cfg(feature = "action-maps")]
         for event in &mut self.scratch.events {
             event.value = self
                 .action_maps
@@ -82,6 +92,7 @@ impl InputResource {
         );
 
         // 4.7. Poll rebind state
+        #[cfg(feature = "action-maps")]
         if self.rebind.is_active() {
             self.last_rebind_status = Some(self.rebind.poll(&self.scratch.events, self.time));
         } else {
@@ -89,6 +100,7 @@ impl InputResource {
         }
 
         // 4.8. Touch simulation: mirror mouse to virtual touch
+        #[cfg(feature = "action-maps")]
         if self.simulate_touch {
             self.scratch.synthetic_events.clear();
             let touch_device = DeviceId(u32::MAX);
@@ -147,61 +159,67 @@ impl InputResource {
             process_raw_event(event, &mut self.raw_state, &mut self.interner);
         }
 
-        // 6. Detect dominant device type and update active scheme if changed
-        let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
-        apply_detected_scheme(detected_scheme, self);
+        // Steps 6 to 9 are action resolution: scheme detection, binding
+        // resolution, consume_all contexts and the frame snapshot. A build
+        // without action maps stops at raw device state.
+        #[cfg(feature = "action-maps")]
+        {
+            // 6. Detect dominant device type and update active scheme if changed
+            let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
+            apply_detected_scheme(detected_scheme, self);
 
-        // 7. Resolve bindings into the intent log
-        self.context_stack
-            .active_maps_into(&mut self.scratch.active_maps_owned);
+            // 7. Resolve bindings into the intent log
+            self.context_stack
+                .active_maps_into(&mut self.scratch.active_maps_owned);
 
-        resolve_bindings_for_map_names(
-            &self.action_maps,
-            &self.scratch.active_maps_owned,
-            &self.raw_state,
-            &self.interner,
-            &mut self.intent_log,
-            &mut self.accessibility,
-            self.time,
-            self.frame,
-            &mut self.prev_values,
-            &mut self.pending_action_events,
-            &mut self.interaction_states,
-            self.tick_rate,
-        );
-
-        if !self.pending_action_events.is_empty() {
-            tracing::debug!(
-                "[input-diag] {} action event(s) resolved this frame",
-                self.pending_action_events.len()
+            resolve_bindings_for_map_names(
+                &self.action_maps,
+                &self.scratch.active_maps_owned,
+                &self.raw_state,
+                &self.interner,
+                &mut self.intent_log,
+                &mut self.accessibility,
+                self.time,
+                self.frame,
+                &mut self.prev_values,
+                &mut self.pending_action_events,
+                &mut self.interaction_states,
+                self.tick_rate,
             );
-        }
 
-        // 8. Enforce consume_all contexts
-        for ctx in self.context_stack.iter() {
-            if ctx.descriptor.consume_all {
-                self.action_maps.active_action_ids_for_map_names_into(
-                    &ctx.descriptor.maps,
-                    &mut self.scratch.consume_all_action_ids,
+            if !self.pending_action_events.is_empty() {
+                tracing::debug!(
+                    "[input-diag] {} action event(s) resolved this frame",
+                    self.pending_action_events.len()
                 );
-                self.intent_log
-                    .consume_all_for_context(&self.scratch.consume_all_action_ids, self.frame);
             }
-        }
-        self.scratch.consume_all_action_ids.clear();
 
-        // 9. Capture a frame snapshot and push to rolling history
-        self.action_maps.active_action_ids_for_map_names_into(
-            &self.scratch.active_maps_owned,
-            &mut self.scratch.active_action_ids,
-        );
-        let snapshot = capture(
-            &self.intent_log,
-            &self.scratch.active_action_ids,
-            self.frame,
-            self.time,
-        );
-        self.push_snapshot(snapshot);
+            // 8. Enforce consume_all contexts
+            for ctx in self.context_stack.iter() {
+                if ctx.descriptor.consume_all {
+                    self.action_maps.active_action_ids_for_map_names_into(
+                        &ctx.descriptor.maps,
+                        &mut self.scratch.consume_all_action_ids,
+                    );
+                    self.intent_log
+                        .consume_all_for_context(&self.scratch.consume_all_action_ids, self.frame);
+                }
+            }
+            self.scratch.consume_all_action_ids.clear();
+
+            // 9. Capture a frame snapshot and push to rolling history
+            self.action_maps.active_action_ids_for_map_names_into(
+                &self.scratch.active_maps_owned,
+                &mut self.scratch.active_action_ids,
+            );
+            let snapshot = capture(
+                &self.intent_log,
+                &self.scratch.active_action_ids,
+                self.frame,
+                self.time,
+            );
+            self.push_snapshot(snapshot);
+        }
         Ok(())
     }
 
@@ -213,6 +231,7 @@ impl InputResource {
     /// resolution and snapshot path as [`poll_tick`](Self::poll_tick), so
     /// scripts reading `InputAction` and scripts reading raw controls observe the
     /// same frame.
+    #[cfg(feature = "action-maps")]
     pub fn resolve_current_raw_state(&mut self) {
         self.frame += 1;
         self.time += self.tick_rate;
@@ -280,6 +299,7 @@ impl InputResource {
     }
 }
 
+#[cfg(feature = "action-maps")]
 fn validate_raw_event_value(
     action_maps: &ActionMapSet,
     event: &RawInputEvent,
@@ -304,6 +324,7 @@ fn validate_raw_event_value(
     }
 }
 
+#[cfg(feature = "action-maps")]
 fn validate_frame_input(
     action_maps: &ActionMapSet,
     frame_input: &FrameInput,
@@ -314,6 +335,7 @@ fn validate_frame_input(
     Ok(())
 }
 
+#[cfg(feature = "action-maps")]
 fn validate_frame_action(
     action_maps: &ActionMapSet,
     state: &crate::snapshot::FrameActionState,
@@ -343,6 +365,7 @@ fn validate_frame_action(
     Ok(())
 }
 
+#[cfg(feature = "action-maps")]
 fn validate_custom_value(
     action_maps: &ActionMapSet,
     location: InputValueLocation,
@@ -375,6 +398,7 @@ fn validate_custom_value(
     Ok(())
 }
 
+#[cfg(feature = "action-maps")]
 fn action_value_type(action_maps: &ActionMapSet, value: &ActionValue) -> ActionValueType {
     match value {
         ActionValue::None => ActionValueType::None,
@@ -391,12 +415,14 @@ fn action_value_type(action_maps: &ActionMapSet, value: &ActionValue) -> ActionV
     }
 }
 
+#[cfg(feature = "action-maps")]
 fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
     for state in &mut frame_input.actions {
         state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
     }
 }
 
+#[cfg(feature = "action-maps")]
 fn filter_valid_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
     frame_input
         .actions

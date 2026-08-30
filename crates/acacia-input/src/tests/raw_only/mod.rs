@@ -1,0 +1,152 @@
+//! The raw-control path, exercised in both feature configurations.
+//!
+//! This is the contract `input_maps = false` rests on: a game that interns a
+//! control path and reads `raw_state` observes the same behaviour whether or
+//! not the action-map layer is compiled in. Every other test module in this
+//! crate needs `action-maps`, so without these the no-default-features build
+//! would ship untested.
+
+use crate::plugin::InputResource;
+use crate::provider::{DeviceInfo, InputProvider, RawInputEvent};
+use crate::types::ActionValue;
+use crate::{ControlId, DeviceId};
+
+/// Emits one scripted batch of raw events on the first poll, then nothing.
+struct ScriptedProvider {
+    batches: Vec<Vec<RawInputEvent>>,
+    devices: Vec<DeviceInfo>,
+}
+
+impl ScriptedProvider {
+    fn new(batches: Vec<Vec<RawInputEvent>>) -> Self {
+        Self {
+            batches,
+            devices: vec![DeviceInfo {
+                id: DeviceId(1),
+                device_type: "Keyboard",
+                name: "Scripted".to_string(),
+                controls: Vec::new(),
+            }],
+        }
+    }
+}
+
+impl InputProvider for ScriptedProvider {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+        if self.batches.is_empty() {
+            return;
+        }
+        events.extend(self.batches.remove(0));
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+
+    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+}
+
+fn key_event(path: &str, down: bool) -> RawInputEvent {
+    RawInputEvent {
+        device_id: DeviceId(1),
+        control_path: path.to_string(),
+        value: ActionValue::Bool(down),
+    }
+}
+
+#[test]
+fn poll_tick_carries_a_provider_event_into_raw_state() {
+    let mut input = InputResource::new();
+    input.add_provider(Box::new(ScriptedProvider::new(vec![vec![key_event(
+        "Keyboard/Space",
+        true,
+    )]])));
+
+    input.poll_tick().expect("raw poll never rejects");
+
+    let space = ControlId(input.interner.intern("Keyboard/Space"));
+    assert!(input.raw_state.keyboard.is_down(space));
+    assert!(input.raw_state.keyboard.is_held(space));
+}
+
+#[test]
+fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
+    let mut input = InputResource::new();
+    input.add_provider(Box::new(ScriptedProvider::new(vec![
+        vec![key_event("Keyboard/ArrowLeft", true)],
+        Vec::new(),
+    ])));
+
+    input.poll_tick().unwrap();
+    let left = ControlId(input.interner.intern("Keyboard/ArrowLeft"));
+    assert!(input.raw_state.keyboard.is_down(left));
+
+    input.poll_tick().unwrap();
+    assert!(
+        !input.raw_state.keyboard.is_down(left),
+        "is_down is a one-frame edge"
+    );
+    assert!(
+        input.raw_state.keyboard.is_held(left),
+        "the key is still down, so it stays held"
+    );
+}
+
+#[test]
+fn a_release_event_clears_the_held_set() {
+    let mut input = InputResource::new();
+    input.add_provider(Box::new(ScriptedProvider::new(vec![
+        vec![key_event("Keyboard/R", true)],
+        vec![key_event("Keyboard/R", false)],
+    ])));
+
+    input.poll_tick().unwrap();
+    let restart = ControlId(input.interner.intern("Keyboard/R"));
+    assert!(input.raw_state.keyboard.is_held(restart));
+
+    input.poll_tick().unwrap();
+    assert!(!input.raw_state.keyboard.is_held(restart));
+    assert!(input.raw_state.keyboard.is_up(restart));
+}
+
+#[test]
+fn drive_keyboard_held_needs_no_action_map() {
+    let mut input = InputResource::new();
+
+    input.drive_keyboard_held(&["Space", "ArrowUp"]);
+    let space = ControlId(input.interner.intern("Keyboard/Space"));
+    let up = ControlId(input.interner.intern("Keyboard/ArrowUp"));
+    assert!(input.raw_state.keyboard.is_down(space));
+    assert!(input.raw_state.keyboard.is_down(up));
+
+    // Dropping ArrowUp releases it while Space stays held with no new edge.
+    input.drive_keyboard_held(&["Space"]);
+    assert!(input.raw_state.keyboard.is_held(space));
+    assert!(!input.raw_state.keyboard.is_down(space));
+    assert!(!input.raw_state.keyboard.is_held(up));
+    assert!(input.raw_state.keyboard.is_up(up));
+}
+
+#[test]
+fn the_frame_clock_advances_once_per_tick() {
+    let mut input = InputResource::new();
+    input.add_provider(Box::new(ScriptedProvider::new(Vec::new())));
+    assert_eq!(input.frame, 0);
+
+    input.poll_tick().unwrap();
+    input.poll_tick().unwrap();
+
+    assert_eq!(input.frame, 2);
+    assert!((input.time - 2.0 * input.tick_rate).abs() < f64::EPSILON);
+}
+
+#[test]
+fn interning_is_stable_across_calls() {
+    let mut input = InputResource::new();
+    let first = input.interner.intern("Keyboard/Space");
+    let second = input.interner.intern("Keyboard/Space");
+    assert_eq!(first, second);
+    assert_ne!(first, input.interner.intern("Keyboard/ArrowUp"));
+}

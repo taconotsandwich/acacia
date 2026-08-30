@@ -31,6 +31,12 @@ default = [
     "gamepad",
     "hot-reload",
     "env-filter",
+    "parallel",
+    "input-maps",
+    "lockfree-handles",
+    "concurrent-registry",
+    "audio-vorbis",
+    "audio-wav",
 ]
 scripting = [
     "acacia-core",
@@ -103,11 +109,48 @@ content-zstd = ["acacia-loader/zstd"]
 # acacia-input declare `default-features = false`, so this entry is the single
 # switch that turns gilrs (and its controller database) on or off in a game
 # build. Editor-graph edges keep acacia-input defaults, so the editor always
-# has gamepad support. Forwards acacia-input's `default` (= exactly `gilrs`)
-# rather than `gilrs` directly so a default game build compiles acacia-input
-# with the identical feature set it had before this knob existed, keeping the
-# unconfigured release binary byte-identical.
-gamepad = ["acacia-input?/default"]
+# has gamepad support. Forwards `gilrs` by name rather than acacia-input's
+# `default`: `default` now also carries `action-maps`, and forwarding it
+# wholesale would let `gamepad = true` silently switch the action-map layer
+# back on behind `input_maps = false`.
+gamepad = ["acacia-input?/gilrs"]
+# The action-map layer: input config parsing, bindings, processors,
+# interactions, contexts, the intent log, accessibility, rebinding and frame
+# snapshots. Weak forward, on the same grounds as `gamepad`. Off, acacia-input
+# still polls its providers and maintains `raw_state`, so a game reading raw
+# controls -- `interner.intern(path)` and `raw_state.keyboard.is_down(id)` --
+# is unaffected, while the serde deserializer tree that decodes an input
+# config asset leaves the binary. Editor-graph edges keep acacia-input
+# defaults, so the editor always has action maps.
+input-maps = ["acacia-input?/action-maps"]
+# Lock-free asset handle payload slots. Strong forward: every runtime-graph
+# edge to acacia-loader disables its defaults, so this entry is the single
+# switch. Off, the payload slot becomes the `parking_lot` `RwLock` cell the
+# no-`std` build already uses -- one uncontended atomic per read, identical
+# semantics -- and `arc-swap` leaves the graph.
+lockfree-handles = ["acacia-loader/lockfree-handles"]
+# Sharded asset maps and MPMC load/event queues. Strong forward, same single
+# switch as `lockfree-handles`. Off, the asset registry is a lock around a
+# `HashMap` and a `VecDeque`; `dashmap` and `flume` leave the graph and the
+# server behaves identically, trading shard-level concurrency for size.
+concurrent-registry = ["acacia-loader/concurrent-registry"]
+# The two audio sample decoders. Weak forwards: no-ops for a graph that
+# never enables the acacia-audio package. Unlike the loader knobs above
+# these are the only switch there is -- every `[dependencies]` edge to
+# acacia-audio takes its defaults, so the features start off in that crate
+# and this `default` entry is what turns them back on for a game.
+# Off, the decoder module is gone and a clip in that codec fails to load
+# with an error naming the feature; `AudioCodec` itself is unconditional,
+# so importing and packing that codec is unaffected either way.
+audio-vorbis = ["acacia-audio?/vorbis"]
+audio-wav = ["acacia-audio?/wav"]
+# Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
+# acacia-render's render-graph recording (weak forward, acacia-render is only
+# in render-capable package graphs). Neither leaf carries `parallel` in its
+# own `default`, so this entry is the single switch that links `rayon` into a
+# game build. Turning it off selects sequential paths that already exist for
+# no-`std` targets, so nothing changes but the overlap.
+parallel = ["acacia-ecs/parallel", "acacia-render?/parallel"]
 native-plugin-dylib = [
     "acacia-app/native-plugin-dylib",
     "dep:acacia-dylib",

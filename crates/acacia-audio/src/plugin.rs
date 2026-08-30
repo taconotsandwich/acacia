@@ -23,7 +23,9 @@ use crate::node_descriptors::{
 };
 use crate::output::AudioOutputStream;
 use crate::state::{AudioClock, AudioState};
+#[cfg(feature = "vorbis")]
 use crate::stream::vorbis::VorbisLoader;
+#[cfg(feature = "wav")]
 use crate::stream::wav::WavLoader;
 use crate::voice::pool::VoicePool;
 use crate::VoiceId;
@@ -110,8 +112,15 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
             .world
             .get_resource_mut::<AssetServer>()
             .expect("AudioPlugin requires AssetLoaderPlugin to be installed first");
+        // The `expect` above is the real precondition and stays in every
+        // shape: AudioPlugin needs the asset server whether or not this build
+        // can decode anything, since a clip may arrive already decoded.
+        #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
+        #[cfg(feature = "vorbis")]
         server.register_loader(VorbisLoader);
+        #[cfg(not(any(feature = "wav", feature = "vorbis")))]
+        let _ = server;
         app.add_resource(AudioAssetLoadersRegistered);
     }
 

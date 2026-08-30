@@ -8,6 +8,22 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+# The two sample decoders, each opt-in. On, `stream::wav` / `stream::vorbis`
+# exist, the plugin registers their `AssetLoader`s, and the FFI streaming path
+# decodes that codec. Off, the module is gone, nothing registers, and the FFI
+# arm returns an error naming the feature to rebuild with. `AudioCodec` itself
+# is unconditional either way -- it is the format tag an imported clip carries,
+# so the importer and `stream::imported` keep working whatever a given build
+# can decode.
+#
+# Opt-in rather than in `default`, the `parallel` shape: all eight
+# `[dependencies]` edges to this crate take its defaults, acacia-runtime's
+# included, so a `default` entry could never be switched back off downstream.
+# The consequence is that a bare `cargo build -p acacia-audio` has no decoders;
+# any graph containing acacia-runtime picks them up from the runtime's own
+# `default` through feature unification.
+vorbis = ["dep:lewton"]
+wav = ["dep:hound"]
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",
@@ -53,8 +69,8 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
-lewton.workspace            = true
-hound.workspace             = true
+lewton                      = { workspace = true, optional = true }
+hound                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]

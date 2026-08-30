@@ -2,6 +2,9 @@ use core::panic::AssertUnwindSafe;
 
 use super::*;
 
+// Blocks each node until the other has started on a different thread, so it
+// only terminates when there really are workers.
+#[cfg(feature = "parallel")]
 #[test]
 fn schedule_thread_node_stays_on_caller_and_overlaps_compatible_worker() {
     let schedule_thread = std::thread::current().id();
@@ -169,6 +172,9 @@ fn parallel_sequential_and_profiled_paths_have_identical_effects() {
     );
 }
 
+// Exercises the nested-pool branch inside the threaded `run`, which only
+// exists when `parallel` is on.
+#[cfg(feature = "parallel")]
 #[test]
 fn nested_single_worker_pool_uses_deadlock_free_sequential_path() {
     let runs = Arc::new(AtomicUsize::new(0));

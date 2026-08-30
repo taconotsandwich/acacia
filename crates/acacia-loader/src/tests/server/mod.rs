@@ -6,3 +6,4 @@ include!("dependencies.rs");
 include!("sync_async_dependencies.rs");
 include!("groups.rs");
 include!("unload.rs");
+include!("concurrency.rs");

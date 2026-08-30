@@ -22,7 +22,7 @@ impl AssetServer {
 
     fn perform_reload_inner(&self, asset_id: AssetId, new_bytes: &[u8]) -> Result<(), AssetError> {
         let untyped = match self.handles.get(&asset_id) {
-            Some(h) => h.value().clone(),
+            Some(h) => h,
             None => return Ok(()),
         };
 
@@ -146,7 +146,7 @@ impl AssetServer {
         let mut events = self.pending_events.lock().expect("events lock poisoned");
         let mut all = Vec::with_capacity(events.len().saturating_add(self.event_rx.len()));
         all.extend(events.drain(..));
-        while let Ok(event) = self.event_rx.try_recv() {
+        while let Some(event) = self.event_rx.try_recv() {
             all.push(event);
         }
         all
@@ -234,15 +234,15 @@ impl AssetServer {
         let id = entry.asset_id;
         if let Some(existing) = self.handles.get(&id) {
             match self.dependency_starter_for(entry) {
-                Ok(starter) if existing.value().asset_type_id() == starter.rust_type_id => {
-                    if existing.value().state() == crate::handle::HandleState::Missing {
+                Ok(starter) if existing.asset_type_id() == starter.rust_type_id => {
+                    if existing.state() == crate::handle::HandleState::Missing {
                         let handle = self.failed_group_untyped_handle(
                             id,
                             AssetError::NotFound(format!("asset {id} is missing")),
                         );
                         handles.push((id, handle));
                     } else {
-                        handles.push((id, existing.value().clone()));
+                        handles.push((id, existing.clone()));
                     }
                 }
                 Ok(_) => {
@@ -250,7 +250,7 @@ impl AssetServer {
                         .load_records
                         .get(&id)
                         .map(|record| record.display_type_name())
-                        .unwrap_or_else(|| existing.value().asset_type_name().to_string());
+                        .unwrap_or_else(|| existing.asset_type_name().to_string());
                     let handle = self.failed_group_untyped_handle(
                         id,
                         AssetError::TypeMismatch {
@@ -272,7 +272,7 @@ impl AssetServer {
         match self.load_dependency(id) {
             Ok(()) => {
                 if let Some(h) = self.handles.get(&id) {
-                    handles.push((id, h.value().clone()));
+                    handles.push((id, h));
                 } else {
                     let handle = self.failed_group_untyped_handle(
                         id,
@@ -285,7 +285,7 @@ impl AssetServer {
             }
             Err(err) => {
                 if let Some(h) = self.handles.get(&id) {
-                    handles.push((id, h.value().clone()));
+                    handles.push((id, h));
                 } else {
                     let handle = self.failed_group_untyped_handle(id, err);
                     handles.push((id, handle));
