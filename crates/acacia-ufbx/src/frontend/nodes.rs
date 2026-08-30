@@ -12,7 +12,14 @@ impl<'a> Builder<'a> {
                 }
             });
             let name = node_name(node);
-            let transform = transform_to_model(node.local_transform);
+            // A bone's node has to rest where the skeleton says it rests, so the
+            // two agree before any animation plays; everything else keeps its
+            // scene transform.
+            let transform = self
+                .bone_rest_transform
+                .get(&id)
+                .copied()
+                .unwrap_or_else(|| transform_to_model(node.local_transform));
 
             let attachment = if let Some(mesh_ref) = &node.mesh {
                 let mesh: &Mesh = mesh_ref.as_ref();

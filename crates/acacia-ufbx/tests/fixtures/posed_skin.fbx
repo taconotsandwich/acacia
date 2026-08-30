@@ -1,0 +1,138 @@
+; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+	Creator: "acacia test fixture"
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",100
+	}
+}
+Definitions:  {
+	Version: 100
+	Count: 12
+}
+Objects:  {
+	Geometry: 1000, "Geometry::SkinBox", "Mesh" {
+		Vertices: *24 {
+			a: -0.5,0,-0.5,0.5,0,-0.5,0.5,0,0.5,-0.5,0,0.5,-0.5,2,-0.5,0.5,2,-0.5,0.5,2,0.5,-0.5,2,0.5
+		}
+		PolygonVertexIndex: *24 {
+			a: 0,1,2,-4,7,6,5,-5,0,4,5,-2,1,5,6,-3,2,6,7,-4,3,7,4,-1
+		}
+		GeometryVersion: 124
+	}
+	Model: 2000, "Model::SkinBox", "Mesh" {
+		Version: 232
+		Properties70:  {
+		}
+	}
+	NodeAttribute: 2900, "NodeAttribute::Root", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	NodeAttribute: 2901, "NodeAttribute::Child", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	NodeAttribute: 2902, "NodeAttribute::Tip", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	Model: 3000, "Model::Root", "LimbNode" {
+		Version: 232
+		Properties70:  {
+		}
+	}
+	Model: 3001, "Model::Child", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,1,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,60
+		}
+	}
+	Model: 3002, "Model::Tip", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,1,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,30
+		}
+	}
+	Pose: 3500, "Pose::BIND_POSES", "BindPose" {
+		Type: "BindPose"
+		Version: 100
+		NbPoseNodes: 3
+		PoseNode:  {
+			Node: 3000
+			Matrix: *16 {
+				a: 1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
+			}
+		}
+		PoseNode:  {
+			Node: 3001
+			Matrix: *16 {
+				a: 1,0,0,0,0,1,0,0,0,0,1,0,0,1,0,1
+			}
+		}
+		PoseNode:  {
+			Node: 3002
+			Matrix: *16 {
+				a: 1,0,0,0,0,1,0,0,0,0,1,0,0,2,0,1
+			}
+		}
+	}
+	Deformer: 4000, "Deformer::SkinBox", "Skin" {
+		Version: 101
+		Link_DeformAcuracy: 50
+	}
+	Deformer: 5000, "SubDeformer::Root", "Cluster" {
+		Version: 100
+		Indexes: *4 {
+			a: 0,1,2,3
+		}
+		Weights: *4 {
+			a: 1,1,1,1
+		}
+		Transform: *16 {
+			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
+		}
+		TransformLink: *16 {
+			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
+		}
+	}
+	Deformer: 5001, "SubDeformer::Child", "Cluster" {
+		Version: 100
+		Indexes: *4 {
+			a: 4,5,6,7
+		}
+		Weights: *4 {
+			a: 1,1,1,1
+		}
+		Transform: *16 {
+			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,-1,0,1
+		}
+		TransformLink: *16 {
+			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,1,0,1
+		}
+	}
+}
+Connections:  {
+	C: "OO",2000,0
+	C: "OO",3000,0
+	C: "OO",3001,3000
+	C: "OO",3002,3001
+	C: "OO",1000,2000
+	C: "OO",2900,3000
+	C: "OO",2901,3001
+	C: "OO",2902,3002
+	C: "OO",4000,1000
+	C: "OO",5000,4000
+	C: "OO",5001,4000
+	C: "OO",3000,5000
+	C: "OO",3001,5001
+}

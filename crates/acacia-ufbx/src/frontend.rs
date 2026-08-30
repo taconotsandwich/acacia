@@ -118,6 +118,9 @@ struct Builder<'a> {
     texture_by_embedded: HashMap<u32, usize>,
     /// Bone node `element_id` -> skeleton bone index.
     bone_index: HashMap<u32, u16>,
+    /// Bone node `element_id` -> the rest transform `build_skeleton` derived from
+    /// the bind pose, so `build_nodes` emits the same one for that node.
+    bone_rest_transform: HashMap<u32, ModelTransform>,
     /// ufbx node `element_id` -> primary `doc.nodes` index.
     node_index: HashMap<u32, usize>,
     /// ufbx mesh `element_id` -> its per-material split `doc.meshes` indices.
@@ -146,6 +149,7 @@ impl<'a> Builder<'a> {
             texture_by_asset: HashMap::new(),
             texture_by_embedded: HashMap::new(),
             bone_index: HashMap::new(),
+            bone_rest_transform: HashMap::new(),
             node_index: HashMap::new(),
             mesh_cache: HashMap::new(),
             cp_influences_cache: HashMap::new(),

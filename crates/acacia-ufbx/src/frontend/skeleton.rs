@@ -56,9 +56,16 @@ impl<'a> Builder<'a> {
             }
         }
 
+        // The node transforms hold the scene's *current* pose while the clusters
+        // hold the *bind* pose, so the rest pose has to be rebuilt from the bind
+        // pose: the runtime palette is `model_space * inverse_bind`, which is
+        // only neutral at rest when both sides come from the same pose.
+        let bind_world = self.bind_world_matrices();
+
         // `scene.nodes` is depth-first, root first, so parents are always
         // assigned before their children.
         let mut skeleton = ModelSkeleton::default();
+        let mut rest_world: Vec<Mat4> = Vec::new();
         for node in &scene.nodes {
             let id = node.element.element_id;
             if !is_bone.contains(&id) {
@@ -67,12 +74,46 @@ impl<'a> Builder<'a> {
             let bone_idx = skeleton.bone_names.len() as u16;
             self.bone_index.insert(id, bone_idx);
             skeleton.bone_names.push(bone_name(node));
-            skeleton
-                .parent_indices
-                .push(nearest_bone_parent(node, &is_bone, &self.bone_index));
-            skeleton
-                .rest_pose
-                .push(transform_to_bone(node.local_transform));
+            let parent = nearest_bone_parent(node, &is_bone, &self.bone_index);
+            let parent_world = if parent < 0 {
+                Mat4::IDENTITY
+            } else {
+                rest_world[parent as usize]
+            };
+            let (rest, world) = match bind_world.get(&id) {
+                Some(&world) => {
+                    let (scale, rotation, translation) =
+                        (parent_world.inverse() * world).to_scale_rotation_translation();
+                    (
+                        ModelBoneTransform {
+                            translation,
+                            rotation,
+                            scale,
+                        },
+                        world,
+                    )
+                }
+                // Nothing binds this bone, so its scene pose is the only pose on
+                // offer; keep the world it contributes on that same pose so the
+                // bound bones below it still land in the right frame.
+                None => (
+                    transform_to_bone(node.local_transform),
+                    parent_world * matrix_to_mat4(node.node_to_parent),
+                ),
+            };
+            rest_world.push(world);
+            // `build_nodes` re-emits this so the node tree agrees with the
+            // skeleton about where a bone rests.
+            self.bone_rest_transform.insert(
+                id,
+                ModelTransform {
+                    position: rest.translation.to_array(),
+                    rotation: rest.rotation.to_array(),
+                    scale: rest.scale.to_array(),
+                },
+            );
+            skeleton.parent_indices.push(parent);
+            skeleton.rest_pose.push(rest);
             skeleton
                 .inverse_bind_matrices
                 .push(inverse_bind.get(&id).copied().unwrap_or(Mat4::IDENTITY));
@@ -88,6 +129,33 @@ impl<'a> Builder<'a> {
             skeleton.model_node_import_scales.push(1.0);
         }
         self.doc.skeleton = Some(skeleton);
+    }
+
+    /// Each bone's bind-time world matrix, keyed by node `element_id`.
+    ///
+    /// Clusters win over the file's `BindPose` elements because the inverse bind
+    /// matrix comes from the cluster too, so only the cluster's own
+    /// `bind_to_world` is guaranteed to invert it. The bind pose then names the
+    /// bones no cluster deforms -- leaf tips, in-between joints -- which would
+    /// otherwise fall back to their scene pose and drag their subtree with them.
+    fn bind_world_matrices(&self) -> HashMap<u32, Mat4> {
+        let mut bind: HashMap<u32, Mat4> = HashMap::new();
+        for cluster in &self.scene.skin_clusters {
+            if let Some(bone) = &cluster.bone_node {
+                bind.entry(bone.element.element_id)
+                    .or_insert_with(|| matrix_to_mat4(cluster.bind_to_world));
+            }
+        }
+        for pose in &self.scene.poses {
+            if !pose.is_bind_pose {
+                continue;
+            }
+            for bone_pose in &pose.bone_poses {
+                bind.entry(bone_pose.bone_node.element.element_id)
+                    .or_insert_with(|| matrix_to_mat4(bone_pose.bone_to_world));
+            }
+        }
+        bind
     }
 
     fn animation_target_nodes(&self) -> (HashSet<u32>, bool) {

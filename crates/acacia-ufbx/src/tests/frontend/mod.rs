@@ -405,6 +405,105 @@ Connections:  {"#,
     }
 
     #[test]
+    fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
+        let scene = ufbx::load_memory(
+            include_bytes!("../../../tests/fixtures/posed_skin.fbx"),
+            ufbx::LoadOpts {
+                target_axes: ufbx::CoordinateAxes::right_handed_y_up(),
+                target_unit_meters: 1.0,
+                space_conversion: ufbx::SpaceConversion::AdjustTransforms,
+                geometry_transform_handling: ufbx::GeometryTransformHandling::HelperNodes,
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load posed-skin fixture");
+        let ctx = execute_request("posed_skin.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
+                .expect("resolve settings");
+        let document =
+            build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
+
+        let skeleton = document.skeleton.as_ref().expect("skeleton");
+
+        // The fixture poses the scene away from its bind pose, so a rest pose
+        // taken from the node transforms would leave `Child` rotated 60 degrees
+        // about Z.
+        let child = skeleton
+            .bone_names
+            .iter()
+            .position(|name| name == "Child")
+            .expect("Child bone");
+        assert!(
+            skeleton.rest_pose[child]
+                .rotation
+                .abs_diff_eq(glam::Quat::IDENTITY, 1.0e-4),
+            "Child rested on its scene pose: {:?}",
+            skeleton.rest_pose[child].rotation
+        );
+
+        // `Tip` is named only by the file's `BindPose` element, so it exercises
+        // the fallback that keeps unclustered joints on the bind pose too.
+        let tip = skeleton
+            .bone_names
+            .iter()
+            .position(|name| name == "Tip")
+            .expect("Tip bone");
+        assert!(
+            skeleton.rest_pose[tip]
+                .translation
+                .abs_diff_eq(glam::Vec3::new(0.0, 1.0, 0.0), 1.0e-4),
+            "Tip missed the bind pose: {:?}",
+            skeleton.rest_pose[tip].translation
+        );
+        assert!(
+            skeleton.rest_pose[tip]
+                .rotation
+                .abs_diff_eq(glam::Quat::IDENTITY, 1.0e-4),
+            "Tip rested on its scene pose: {:?}",
+            skeleton.rest_pose[tip].rotation
+        );
+
+        // Mirror `acacia_animation3d::skinning::compute_skinning_matrices`: at
+        // rest the palette must be identity, or a skinned mesh deforms with no
+        // animation playing at all.
+        let mut model_space: Vec<glam::Mat4> = Vec::new();
+        for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
+            let local = glam::Mat4::from_scale_rotation_translation(
+                rest.scale,
+                rest.rotation,
+                rest.translation,
+            );
+            let parent = skeleton.parent_indices[bone];
+            model_space.push(if parent < 0 {
+                local
+            } else {
+                model_space[parent as usize] * local
+            });
+        }
+        // Only a clustered bone has both halves: an unclustered one keeps the
+        // identity placeholder for an inverse bind matrix and carries no weights.
+        let mut clustered: HashSet<String> = HashSet::new();
+        for cluster in &scene.skin_clusters {
+            if let Some(bone) = &cluster.bone_node {
+                clustered.insert(bone_name(bone));
+            }
+        }
+        assert_eq!(clustered.len(), 2, "fixture clusters Root and Child");
+        for (bone, name) in skeleton.bone_names.iter().enumerate() {
+            if !clustered.contains(name) {
+                continue;
+            }
+            let palette = model_space[bone] * skeleton.inverse_bind_matrices[bone];
+            assert!(
+                palette.abs_diff_eq(glam::Mat4::IDENTITY, 1.0e-4),
+                "bone {name} does not rest at identity: {palette:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_single_skin_model_stores_no_bind_correction() {
         let scene = ufbx::load_memory(
             include_bytes!("../../../../acacia-fbx/tests/fixtures/skinned.fbx"),
