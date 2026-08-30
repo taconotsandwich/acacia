@@ -33,7 +33,7 @@ unsafe extern "C" fn pending_destroy_enter(
     response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
     response[8..16].copy_from_slice(&PENDING_DESTROY_TYPE_ID.load(Ordering::SeqCst).to_le_bytes());
     response[16..24].copy_from_slice(&0xD35A_0001u64.to_le_bytes());
-    response[24] = acacia_scripting_core::CallbackMask::ALL.0;
+    response[24..26].copy_from_slice(&acacia_scripting_core::CallbackMask::ALL.0.to_le_bytes());
     unsafe {
         out_buf_ptr.write(Box::into_raw(response).cast::<u8>());
         out_buf_len.write(32);

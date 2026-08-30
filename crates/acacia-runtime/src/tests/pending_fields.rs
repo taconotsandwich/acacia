@@ -324,7 +324,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
         response[8..16].copy_from_slice(&type_id.to_le_bytes());
         response[16..24].copy_from_slice(&1234u64.to_le_bytes());
-        response[24] = 0;
+        response[24..26].copy_from_slice(&0u16.to_le_bytes());
         let ptr = response.as_mut_ptr();
         std::mem::forget(response);
         unsafe {

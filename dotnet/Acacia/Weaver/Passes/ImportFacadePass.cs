@@ -59,14 +59,14 @@ public sealed partial class ImportFacadePass : IWeaverPass
         ManagedTypeNames.ExecutionOrderAttribute;
     private const string RequireComponentAttributeFullName =
         ManagedTypeNames.RequireComponentAttribute;
-    private const byte CbAwake = 1 << 0;
-    private const byte CbStart = 1 << 1;
-    private const byte CbUpdate = 1 << 2;
-    private const byte CbFixed = 1 << 3;
-    private const byte CbLate = 1 << 4;
-    private const byte CbOnEnable = 1 << 5;
-    private const byte CbOnDisable = 1 << 6;
-    private const byte CbDestroy = 1 << 7;
+    private const ushort CbAwake = 1 << 0;
+    private const ushort CbStart = 1 << 1;
+    private const ushort CbUpdate = 1 << 2;
+    private const ushort CbFixed = 1 << 3;
+    private const ushort CbLate = 1 << 4;
+    private const ushort CbOnEnable = 1 << 5;
+    private const ushort CbOnDisable = 1 << 6;
+    private const ushort CbDestroy = 1 << 7;
 
     public string Name => "import-facade";
 
@@ -220,7 +220,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
         // nested definitions with '/', so normalize them to the generator form.
         string fullName = script.FullName.Replace('/', '.');
         ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(fullName));
-        byte mask = ComputeCallbackMask(script);
+        ushort mask = ComputeCallbackMask(script);
 
         int executionOrder = 0;
         var requiredComponents = new List<ulong>();

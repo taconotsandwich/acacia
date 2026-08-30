@@ -9,13 +9,13 @@ pub struct ScriptSlot {
     /// Encoded entity handle (generation << 32 | index) for lifecycle dispatch.
     pub entity_bits: u64,
     /// Bitmask of which lifecycle callbacks this script type implements.
-    pub callback_mask: u8,
+    pub callback_mask: u16,
     /// Whether this script instance is enabled.
     pub enabled: u8,
     /// Whether OnStart has been called for this instance.
     pub started: u8,
     /// Padding to ensure 24-byte total size with natural alignment.
-    pub _pad: [u8; 5],
+    pub _pad: [u8; 4],
 }
 
 impl ScriptSlot {
@@ -27,7 +27,7 @@ impl ScriptSlot {
             callback_mask: callback_mask.0,
             enabled: 1,
             started: 0,
-            _pad: [0; 5],
+            _pad: [0; 4],
         }
     }
 

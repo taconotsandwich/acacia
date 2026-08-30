@@ -113,7 +113,7 @@ fn dispatch_tick_phase(
     world: &mut World,
     delta_time: f32,
     phase: ScriptDispatchPhase,
-    mask_bit: u8,
+    mask_bit: u16,
 ) {
     if world
         .resource::<ScriptDispatcher>()

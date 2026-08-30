@@ -223,7 +223,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
+                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -233,7 +233,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2});");
+                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4});");
                 if (b.ExecutionOrder != 0)
                 {
                     sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
@@ -452,7 +452,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            _ => null,");
             sb.AppendLine("        };");
             sb.AppendLine();
-            sb.AppendLine("        internal static bool TryCreateByName(string name, out ulong id, out byte callbackMask, out AcaciaScript? instance)");
+            sb.AppendLine("        internal static bool TryCreateByName(string name, out ulong id, out ushort callbackMask, out AcaciaScript? instance)");
             sb.AppendLine("        {");
             sb.AppendLine("            switch (name)");
             sb.AppendLine("            {");
@@ -461,7 +461,7 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
-                sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X2};");
+                sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X4};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");
                 sb.AppendLine("                    return true;");
             }

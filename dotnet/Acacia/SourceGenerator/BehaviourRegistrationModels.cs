@@ -234,7 +234,7 @@ namespace Acacia.SourceGenerator
         public string CodeQualifiedName { get; }
         public string AccessibilityKeyword { get; }
         public ulong TypeId { get; }
-        public byte CallbackMask { get; }
+        public ushort CallbackMask { get; }
         public int ExecutionOrder { get; }
         public string Dimension { get; }
         public List<FixedNativeFieldInfo> FixedNativeFields { get; }
@@ -249,7 +249,7 @@ namespace Acacia.SourceGenerator
         public IReadOnlyList<ReferenceViolation> ReferenceViolations { get; }
         public IReadOnlyList<ReplicatedFieldViolation> ReplicationViolations { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;

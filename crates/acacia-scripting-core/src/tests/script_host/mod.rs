@@ -24,6 +24,23 @@ fn callback_mask_has_checks_bits() {
 }
 
 #[test]
+fn callback_mask_holds_bits_above_the_first_byte() {
+    // The mask is sixteen bits wide. Bits 8..16 carry no callback today, but
+    // the type must already store and test them, or narrowing it back to a
+    // byte would go unnoticed until a callback claims one.
+    let high = 1u16 << 8;
+    let mask = CallbackMask(CallbackMask::CB_AWAKE | high);
+    assert_eq!(mask.0, 0x0101);
+    assert!(mask.has(high));
+    assert!(mask.has(CallbackMask::CB_AWAKE));
+    assert!(!mask.has(1 << 9));
+    assert!(
+        !CallbackMask::ALL.has(high),
+        "ALL is still the eight low bits"
+    );
+}
+
+#[test]
 fn callback_mask_all_has_every_bit() {
     let mask = CallbackMask::ALL;
     assert!(mask.has(CallbackMask::CB_START));

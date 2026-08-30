@@ -7,6 +7,33 @@ fn script_slot_is_24_bytes() {
 }
 
 #[test]
+fn script_slot_field_offsets_are_pinned() {
+    // `#[repr(C)]` plus a hand-written `_pad` makes this layout a contract,
+    // and the total size alone does not police it: widening `callback_mask`
+    // by a byte while shrinking `_pad` by two would still round back up to
+    // 24. Pin the offsets, and pin that `_pad` runs to the very end so the
+    // struct carries no implicit padding a wholesale copy would leave
+    // uninitialised.
+    assert_eq!(mem::offset_of!(ScriptSlot, gc_handle), 0);
+    assert_eq!(mem::offset_of!(ScriptSlot, entity_bits), 8);
+    assert_eq!(mem::offset_of!(ScriptSlot, callback_mask), 16);
+    assert_eq!(mem::offset_of!(ScriptSlot, enabled), 18);
+    assert_eq!(mem::offset_of!(ScriptSlot, started), 19);
+    assert_eq!(mem::offset_of!(ScriptSlot, _pad), 20);
+    // The mask is read and written as a whole `u16`, so its offset has to be
+    // a multiple of the type's alignment.
+    assert_eq!(
+        mem::offset_of!(ScriptSlot, callback_mask) % mem::align_of::<u16>(),
+        0,
+    );
+    let slot = ScriptSlot::new(GCHandle(0), 0, CallbackMask::NONE);
+    assert_eq!(
+        mem::offset_of!(ScriptSlot, _pad) + mem::size_of_val(&slot._pad),
+        mem::size_of::<ScriptSlot>(),
+    );
+}
+
+#[test]
 fn script_slot_alignment_is_8() {
     assert_eq!(mem::align_of::<ScriptSlot>(), 8);
 }

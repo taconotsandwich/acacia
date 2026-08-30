@@ -199,7 +199,7 @@ pub(super) fn register_type(
     world: &mut World,
     type_id: u64,
     order: i32,
-    callbacks: &[u8],
+    callbacks: &[u16],
     declared: bool,
 ) {
     let type_id = ScriptTypeId(type_id);

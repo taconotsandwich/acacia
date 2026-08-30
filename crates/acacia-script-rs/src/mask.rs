@@ -1,7 +1,7 @@
 //! Mapping the eight callback traits onto the engine's callback mask bits.
 //!
 //! Rust scripts share the engine's [`acacia_scripting_core::CallbackMask`]
-//! representation with C#: one `u8`, one bit per lifecycle callback. This
+//! representation with C#: one `u16`, one bit per lifecycle callback. This
 //! module names each callback ([`Callback`]) and maps it to the *exact*
 //! `CallbackMask::CB_*` bit, plus a helper to [`combine`] a set of bits into a
 //! mask.
@@ -49,7 +49,7 @@ impl Callback {
 
     /// The single `CallbackMask::CB_*` bit for this callback. These are the
     /// engine's bits verbatim - never a second numbering.
-    pub const fn mask_bit(self) -> u8 {
+    pub const fn mask_bit(self) -> u16 {
         match self {
             Callback::Awake => CallbackMask::CB_AWAKE,
             Callback::OnEnable => CallbackMask::CB_ON_ENABLE,
@@ -93,7 +93,7 @@ impl Callback {
 
 /// OR a set of mask bits (e.g. [`Callback::mask_bit`] values) into a single
 /// [`CallbackMask`].
-pub fn combine(bits: impl IntoIterator<Item = u8>) -> CallbackMask {
+pub fn combine(bits: impl IntoIterator<Item = u16>) -> CallbackMask {
     CallbackMask(bits.into_iter().fold(0, |acc, bit| acc | bit))
 }
 

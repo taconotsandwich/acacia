@@ -92,7 +92,7 @@ public static partial class ShippedMetadataCompiler
                     "behavior");
                 if (!string.Equals(name, SimpleName(fullName), StringComparison.Ordinal) ||
                     !row.TryGetProperty("callbackMask", out JsonElement callbackMask) ||
-                    !callbackMask.TryGetByte(out _) ||
+                    !callbackMask.TryGetUInt16(out _) ||
                     !row.TryGetProperty("dimension", out JsonElement dimensionElement) ||
                     dimensionElement.ValueKind != JsonValueKind.String ||
                     dimensionElement.GetString() is not ("general" or "2d" or "3d"))

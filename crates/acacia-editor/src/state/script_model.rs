@@ -93,7 +93,7 @@ pub struct ScriptBehaviorEntry {
     pub full_name: String,
     pub simple_name: String,
     pub type_id: u64,
-    pub callback_mask: u8,
+    pub callback_mask: u16,
     /// The script's required node dimension from the strict v1 behavior manifest.
     pub dimension: ScriptDimension,
     /// The script's authored serialized fields, in declaration order, harvested

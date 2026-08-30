@@ -14,7 +14,7 @@ fn each_callback_maps_to_its_engine_bit() {
 
 #[test]
 fn bits_are_eight_distinct_powers_of_two() {
-    let mut seen = 0u8;
+    let mut seen = 0u16;
     for cb in Callback::ALL {
         let bit = cb.mask_bit();
         assert_eq!(bit.count_ones(), 1, "{cb:?} bit is not a single bit");

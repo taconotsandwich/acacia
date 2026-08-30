@@ -180,8 +180,8 @@ public static partial class PlayModeRuntime
     ///   entity_bits: u64 LE
     ///   type_id: u64 LE
     ///   gc_handle: u64 LE
-    ///   callback_mask: u8
-    ///   _pad: u8[7]
+    ///   callback_mask: u16 LE
+    ///   _pad: u8[6]
     ///
     /// Returns the number of successfully created instances.
     /// outBufPtr receives a pointer to the response buffer (caller must free via managed_play_free).
@@ -210,7 +210,7 @@ public static partial class PlayModeRuntime
             // registration set this play session actually runs on.
             var quarantined = ScriptQuarantine.QuarantinedScriptNames();
 
-            var entries = new List<(ulong entityBits, ulong typeId, ulong gcHandle, byte callbackMask)>();
+            var entries = new List<(ulong entityBits, ulong typeId, ulong gcHandle, ushort callbackMask)>();
 
             unsafe
             {
@@ -269,7 +269,7 @@ public static partial class PlayModeRuntime
                     if (!ScriptRuntime.TryCreateScriptByName(
                         scriptName,
                         out ulong typeId,
-                        out byte mask,
+                        out ushort mask,
                         out AcaciaScript? behaviour))
                     {
                         Console.Error.WriteLine(
@@ -308,9 +308,9 @@ public static partial class PlayModeRuntime
                     *(ulong*)(rp + off) = entityBits;
                     *(ulong*)(rp + off + 8) = typeId;
                     *(ulong*)(rp + off + 16) = gcHandle;
-                    *(rp + off + 24) = mask;
+                    *(ushort*)(rp + off + 24) = mask;
                     // Zero padding bytes.
-                    for (int j = 25; j < 32; j++)
+                    for (int j = 26; j < 32; j++)
                         *(rp + off + j) = 0;
                 }
             }

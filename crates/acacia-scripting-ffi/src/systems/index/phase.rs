@@ -14,7 +14,7 @@ impl ScriptDispatchIndex {
             .map(|&position| &self.entries[position].script)
     }
 
-    pub(crate) fn tick_phase(&self, mask_bit: u8) -> impl Iterator<Item = &IndexedScript> {
+    pub(crate) fn tick_phase(&self, mask_bit: u16) -> impl Iterator<Item = &IndexedScript> {
         debug_assert!(!self.order_dirty && !self.phase_indexes_dirty);
         let positions = match mask_bit {
             CallbackMask::CB_FIXED => &self.fixed_entries,

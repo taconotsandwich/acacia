@@ -4,7 +4,7 @@ use super::index::DispatchAttachmentKey;
 
 #[derive(Default)]
 pub(super) struct ScriptDispatchScratch {
-    pub(super) transitions: Vec<(DispatchAttachmentKey, u64, u64, u64, u8, bool)>,
+    pub(super) transitions: Vec<(DispatchAttachmentKey, u64, u64, u64, u16, bool)>,
     pub(super) started: Vec<DispatchAttachmentKey>,
     /// Reused backing storage for the per-phase batch crossing.
     pub(super) phase_entries: Vec<acacia_scripting_core::script_packet::DispatchPhaseEntry>,

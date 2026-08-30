@@ -202,7 +202,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     access: [AccessList; 5],
     fields: &'static [FieldMeta],
 ) -> ScriptRecord {
-    let mut mask: u8 = 0;
+    let mut mask: u16 = 0;
     for (i, cb) in Callback::ALL.iter().enumerate() {
         if slots[i].is_some() {
             mask |= cb.mask_bit();

@@ -129,7 +129,7 @@ pub(crate) fn register_type_with_metadata(
 
 pub(crate) fn register_default_type_with_callback_mask(
     type_id: FfiScriptTypeId,
-    callback_mask: u8,
+    callback_mask: u16,
 ) -> StatusCode {
     unsafe {
         acacia_script_register_type(

@@ -158,7 +158,7 @@ public sealed partial class ImportFacadePass
         return false;
     }
 
-    private static byte ComputeCallbackMask(TypeDefinition type)
+    private static ushort ComputeCallbackMask(TypeDefinition type)
     {
         var interfaceNames = new HashSet<string>(System.StringComparer.Ordinal);
         var visited = new HashSet<string>(System.StringComparer.Ordinal);
@@ -171,7 +171,7 @@ public sealed partial class ImportFacadePass
             current = current.BaseType?.Resolve();
         }
 
-        byte mask = 0;
+        ushort mask = 0;
         foreach (string name in interfaceNames)
         {
             switch (name)
@@ -257,7 +257,7 @@ public sealed partial class ImportFacadePass
     private sealed class ScriptModel
     {
         public ScriptModel(
-            TypeDefinition type, MethodDefinition ctor, string fullName, ulong typeId, byte callbackMask,
+            TypeDefinition type, MethodDefinition ctor, string fullName, ulong typeId, ushort callbackMask,
             int executionOrder, List<ulong> requiredComponents,
             List<string> requiredComponentNames, string dimension)
         {
@@ -276,7 +276,7 @@ public sealed partial class ImportFacadePass
         public MethodDefinition Ctor { get; }
         public string FullName { get; }
         public ulong TypeId { get; }
-        public byte CallbackMask { get; }
+        public ushort CallbackMask { get; }
         public int ExecutionOrder { get; }
         public List<ulong> RequiredComponents { get; }
         public List<string> RequiredComponentNames { get; }

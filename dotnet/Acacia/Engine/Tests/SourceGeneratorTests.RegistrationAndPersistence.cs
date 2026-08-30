@@ -63,6 +63,60 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_EmitsCallbackMaskAtFullSixteenBitWidth()
+    {
+        // The mask literal is emitted as text with a hex format specifier. It
+        // is sixteen bits wide, so the specifier must be :X4; a :X2 left over
+        // from the byte-wide mask would silently print only two digits for the
+        // low byte and drop bits 8..16 of anything above 0xFF.
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public sealed class Everything : AcaciaScript,
+                    IAwake, IStart, IUpdate, IFixedUpdate, ILateUpdate,
+                    IOnEnable, IOnDisable, IOnDestroy
+                {
+                    public void Awake() {}
+                    public void Start() {}
+                    public void Update() {}
+                    public void FixedUpdate() {}
+                    public void LateUpdate() {}
+                    public void OnEnable() {}
+                    public void OnDisable() {}
+                    public void OnDestroy() {}
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        string registrationSource = Assert.Single(
+                result.GeneratedSources,
+                s => s.HintName == "ScriptRegistration.g.cs")
+            .SourceText.ToString();
+        string factorySource = Assert.Single(
+                result.GeneratedSources,
+                s => s.HintName == "ScriptFactory.g.cs")
+            .SourceText.ToString();
+
+        // All eight bits set is 0xFF, which must print as four digits.
+        Assert.Contains(", 0x00FF)", registrationSource);
+        Assert.Contains(", 0x00FF, static () =>", registrationSource);
+        Assert.Contains("callbackMask = 0x00FF;", factorySource);
+        Assert.DoesNotContain("0xFF)", registrationSource);
+        Assert.DoesNotContain("callbackMask = 0xFF;", factorySource);
+        Assert.Contains("out ushort callbackMask", factorySource);
+    }
+
+    [Fact]
     public void BehaviourRegistrationGenerator_RequireComponent_UsesNativeDescriptorKeysForRenamedWrappers()
     {
         const string userCode = """

@@ -309,6 +309,38 @@ public sealed partial class ShippedMetadataTests
     }
 
     [Fact]
+    public void Merge_accepts_behavior_callback_masks_above_a_byte()
+    {
+        // The callback mask is sixteen bits wide on both sides of the FFI, so
+        // the manifest validator has to read it as a ushort. A byte-typed read
+        // would reject any row using bits 8..16 as a malformed manifest.
+        const string fullName = "WideMask.Script";
+        string behavior = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            behaviors = new[]
+            {
+                new
+                {
+                    fullName,
+                    name = "Script",
+                    typeId = CanonicalTypeId(fullName),
+                    callbackMask = 0x0104,
+                    dimension = "general",
+                },
+            },
+        });
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "WideMask",
+            ScriptManifest(fullName, 1),
+            behaviorManifest: behavior));
+
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly]);
+
+        Assert.NotEmpty(artifacts.FieldMap);
+    }
+
+    [Fact]
     public void Merge_rejects_missing_or_unknown_behavior_properties()
     {
         const string fullName = "BehaviorShape.Script";

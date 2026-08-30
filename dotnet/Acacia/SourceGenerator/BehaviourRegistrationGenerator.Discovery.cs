@@ -46,7 +46,7 @@ namespace Acacia.SourceGenerator
             byte[] nameBytes = Encoding.UTF8.GetBytes(fullyQualifiedName);
             ulong typeId = XxHash64.Hash(nameBytes);
 
-            byte callbackMask = ComputeCallbackMask(symbol);
+            ushort callbackMask = ComputeCallbackMask(symbol);
 
             int executionOrder = 0;
             List<ulong> requiredComponentTypeIds = new List<ulong>();

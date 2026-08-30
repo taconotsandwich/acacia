@@ -9,7 +9,7 @@ namespace Acacia.Weaver.Tests;
 
 internal readonly record struct EmittedLifecycleDescriptor(
     ulong TypeId,
-    byte CallbackBit,
+    ushort CallbackBit,
     byte AccessMode,
     IReadOnlyList<ulong> ManagedStateTypeIds)
 {
@@ -110,7 +110,7 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig,
             module.TypeSystem.Void);
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt64));
-        method.Parameters.Add(new ParameterDefinition(module.TypeSystem.Byte));
+        method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt16));
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.Byte));
         method.Parameters.Add(new ParameterDefinition(new ArrayType(module.TypeSystem.UInt64)));
         method.Parameters.Add(new ParameterDefinition(new ArrayType(module.TypeSystem.UInt64)));

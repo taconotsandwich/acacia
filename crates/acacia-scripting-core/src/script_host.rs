@@ -29,17 +29,17 @@ pub struct GCHandle(pub u64);
 /// Bitmask indicating which lifecycle callbacks a script type overrides.
 /// Used to skip FFI dispatch for callbacks the script doesn't implement.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct CallbackMask(pub u8);
+pub struct CallbackMask(pub u16);
 
 impl CallbackMask {
-    pub const CB_AWAKE: u8 = 1 << 0;
-    pub const CB_START: u8 = 1 << 1;
-    pub const CB_UPDATE: u8 = 1 << 2;
-    pub const CB_FIXED: u8 = 1 << 3;
-    pub const CB_LATE: u8 = 1 << 4;
-    pub const CB_ON_ENABLE: u8 = 1 << 5;
-    pub const CB_ON_DISABLE: u8 = 1 << 6;
-    pub const CB_DESTROY: u8 = 1 << 7;
+    pub const CB_AWAKE: u16 = 1 << 0;
+    pub const CB_START: u16 = 1 << 1;
+    pub const CB_UPDATE: u16 = 1 << 2;
+    pub const CB_FIXED: u16 = 1 << 3;
+    pub const CB_LATE: u16 = 1 << 4;
+    pub const CB_ON_ENABLE: u16 = 1 << 5;
+    pub const CB_ON_DISABLE: u16 = 1 << 6;
+    pub const CB_DESTROY: u16 = 1 << 7;
 
     pub const ALL: Self = Self(
         Self::CB_START
@@ -55,7 +55,7 @@ impl CallbackMask {
     pub const NONE: Self = Self(0);
 
     /// Returns true if the given bit is set in this mask.
-    pub fn has(self, bit: u8) -> bool {
+    pub fn has(self, bit: u16) -> bool {
         self.0 & bit != 0
     }
 }

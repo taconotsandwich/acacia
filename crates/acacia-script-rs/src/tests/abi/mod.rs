@@ -3,7 +3,7 @@
 //! boundary relies on (null callback niche, fn-pointer addresses).
 
 use core::ffi::c_void;
-use core::mem::{align_of, size_of};
+use core::mem::{align_of, offset_of, size_of};
 
 use super::*;
 
@@ -25,6 +25,18 @@ fn record_size_and_align_pinned() {
     // mask/execution_order 8-byte unit.
     assert_eq!(size_of::<ScriptRecord>(), 264);
     assert_eq!(align_of::<ScriptRecord>(), 8);
+}
+
+#[test]
+fn record_mask_and_execution_order_share_one_word() {
+    // `callback_mask` is the only sub-word field in the record, and it pays
+    // for itself out of the padding `execution_order`'s 4-byte alignment
+    // already demands. Pin both offsets plus the field after them: the total
+    // size alone cannot tell a widened mask from a shifted tail.
+    let ptr = size_of::<usize>();
+    assert_eq!(offset_of!(ScriptRecord, callback_mask), 2 * ptr);
+    assert_eq!(offset_of!(ScriptRecord, execution_order), 2 * ptr + 4);
+    assert_eq!(offset_of!(ScriptRecord, size), 3 * ptr);
 }
 
 #[test]

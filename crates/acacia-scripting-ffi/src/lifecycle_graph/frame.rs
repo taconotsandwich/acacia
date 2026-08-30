@@ -25,7 +25,7 @@ pub(crate) enum ManagedLifecycleStage {
 }
 
 impl ManagedLifecycleStage {
-    pub(crate) const fn callback_bit(self) -> u8 {
+    pub(crate) const fn callback_bit(self) -> u16 {
         match self {
             Self::Start => CallbackMask::CB_START,
             Self::Update => CallbackMask::CB_UPDATE,

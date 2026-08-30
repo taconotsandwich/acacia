@@ -310,7 +310,7 @@ struct BehaviorManifestEntry {
     #[serde(rename = "typeId")]
     type_id: u64,
     #[serde(rename = "callbackMask")]
-    callback_mask: u8,
+    callback_mask: u16,
     /// The script's node dimension, derived by the source generator from the C#
     /// base class and written as `"general"`/`"2d"`/`"3d"`.
     dimension: String,
@@ -416,7 +416,7 @@ struct NativeBehaviorManifestEntry {
     #[serde(rename = "typeId")]
     type_id: u64,
     #[serde(rename = "callbackMask")]
-    callback_mask: u8,
+    callback_mask: u16,
     dimension: String,
     #[serde(default)]
     fields: Vec<FieldDescriptor>,

@@ -275,18 +275,18 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private const byte CB_AWAKE = 1 << 0;
-        private const byte CB_START = 1 << 1;
-        private const byte CB_UPDATE = 1 << 2;
-        private const byte CB_FIXED = 1 << 3;
-        private const byte CB_LATE = 1 << 4;
-        private const byte CB_ON_ENABLE = 1 << 5;
-        private const byte CB_ON_DISABLE = 1 << 6;
-        private const byte CB_DESTROY = 1 << 7;
+        private const ushort CB_AWAKE = 1 << 0;
+        private const ushort CB_START = 1 << 1;
+        private const ushort CB_UPDATE = 1 << 2;
+        private const ushort CB_FIXED = 1 << 3;
+        private const ushort CB_LATE = 1 << 4;
+        private const ushort CB_ON_ENABLE = 1 << 5;
+        private const ushort CB_ON_DISABLE = 1 << 6;
+        private const ushort CB_DESTROY = 1 << 7;
 
-        private static byte ComputeCallbackMask(INamedTypeSymbol symbol)
+        private static ushort ComputeCallbackMask(INamedTypeSymbol symbol)
         {
-            byte mask = 0;
+            ushort mask = 0;
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
                 if (!IsExactEngineType(iface, iface.Name))

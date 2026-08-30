@@ -63,7 +63,7 @@ pub(super) fn build_update_batch(
 pub(super) fn build_tick_batch(
     index: &ScriptDispatchIndex,
     entries: &mut Vec<DispatchPhaseEntry>,
-    mask_bit: u8,
+    mask_bit: u16,
 ) {
     entries.clear();
     for s in index.tick_phase(mask_bit) {

@@ -28,7 +28,7 @@ struct NativeBehaviorEntry {
     #[serde(rename = "typeId")]
     type_id: u64,
     #[serde(rename = "callbackMask")]
-    callback_mask: u8,
+    callback_mask: u16,
     dimension: String,
     fields: Vec<FieldDescriptor>,
 }

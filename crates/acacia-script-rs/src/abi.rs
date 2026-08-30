@@ -427,12 +427,13 @@ pub struct ScriptRecord {
     pub name_len: usize,
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
     /// Must agree with the null-ness of the eight thunk slots below.
-    pub callback_mask: u8,
+    pub callback_mask: u16,
     /// The script's execution order: lower runs earlier within a stage, `0` is
     /// the default, negative is allowed. Scripts with equal order run in
     /// ascending script-type-id order. Mirrors the managed per-type
-    /// `execution_order`. Sits in padding `callback_mask` left behind, so
-    /// carrying it costs four bytes on no target.
+    /// `execution_order`. Its 4-byte alignment leaves two bytes of padding
+    /// after `callback_mask`, and the pair still lands inside one 4-byte-aligned
+    /// unit, so carrying it costs four bytes on no target.
     pub execution_order: i32,
     /// `size_of` the script type - blob-column stride.
     pub size: usize,
@@ -558,7 +559,7 @@ const _: () = {
     // LayoutClaim is an AccessName (2 pointers) plus three pointer-sized words.
     assert!(size_of::<LayoutClaim>() == 5 * PTR);
     // ScriptRecord occupies 32 pointer-sized slots plus 8 bytes: the
-    // `callback_mask: u8` + `execution_order: i32` pair packs into one 8-byte
+    // `callback_mask: u16` + `execution_order: i32` pair packs into one 8-byte
     // unit on 64-bit and two 4-byte units on 32-bit, so the `+ 8` term is
     // target-independent.
     assert!(size_of::<ScriptRecord>() == 32 * PTR + 8);

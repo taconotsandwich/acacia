@@ -15,7 +15,7 @@ use super::{
 };
 use crate::scenario::reviewed_managed::ManagedNegativeControlArtifact;
 
-const CALLBACK_BITS: [u8; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
+const CALLBACK_BITS: [u16; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
 
 pub(super) fn run_negative_controls(
     harness: &mut ManagedRuntimeHarness,
@@ -528,7 +528,7 @@ struct RegistrationRow {
     type_id: u64,
     name: String,
     layout_fingerprint: u64,
-    callback_mask: u8,
+    callback_mask: u16,
     execution_order: i32,
     required_components: Vec<u64>,
     lifecycle: Vec<LifecycleRow>,
@@ -536,7 +536,7 @@ struct RegistrationRow {
 
 #[derive(Clone, Serialize)]
 struct LifecycleRow {
-    callback_bit: u8,
+    callback_bit: u16,
     access_mode: u8,
     reads: Vec<[u64; 2]>,
     writes: Vec<[u64; 2]>,
@@ -587,7 +587,7 @@ struct StoreEntryProjection {
     entity_generation: u32,
     script_type_id: u64,
     gc_handle: u64,
-    callback_mask: u8,
+    callback_mask: u16,
     enabled: u8,
     started: u8,
     lifecycle_active: bool,

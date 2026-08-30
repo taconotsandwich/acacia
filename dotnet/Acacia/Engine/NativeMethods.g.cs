@@ -16126,9 +16126,9 @@ internal static partial class NativeMethods
     /// <summary>Register a script type with the engine.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, byte callback_mask);
+    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, ushort callback_mask);
 
-    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, byte callback_mask)
+    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, ushort callback_mask)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -16236,9 +16236,9 @@ internal static partial class NativeMethods
     /// <summary>Register the hidden execution descriptor for one managed lifecycle callback.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_lifecycle_descriptor")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, byte callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
+    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, ushort callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
 
-    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, byte callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
+    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, ushort callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
     {
         if (!FfiCallProfiler.Enabled)
         {

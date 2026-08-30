@@ -124,17 +124,17 @@ fn managed_play_response_records_reject_mask_and_reserved_byte_changes() {
     response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
     response[8..16].copy_from_slice(&type_id.to_le_bytes());
     response[16..24].copy_from_slice(&41u64.to_le_bytes());
-    response[24] = callback_mask.0;
+    response[24..26].copy_from_slice(&callback_mask.0.to_le_bytes());
 
     validate_managed_play_response_records(&response, &requested, &script_types)
         .expect("canonical response record");
 
-    response[24] ^= CallbackMask::CB_START;
+    response[24..26].copy_from_slice(&(callback_mask.0 ^ CallbackMask::CB_START).to_le_bytes());
     let error = validate_managed_play_response_records(&response, &requested, &script_types)
         .expect_err("callback mask changes must reject the full response");
     assert!(error.contains("returned callback mask"));
 
-    response[24] = callback_mask.0;
+    response[24..26].copy_from_slice(&callback_mask.0.to_le_bytes());
     response[31] = 1;
     let error = validate_managed_play_response_records(&response, &requested, &script_types)
         .expect_err("reserved bytes must remain zero");

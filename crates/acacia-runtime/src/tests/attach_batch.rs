@@ -47,12 +47,13 @@ unsafe extern "C" fn attach_batch_enter(
         instances.extend_from_slice(&entity_bits.to_le_bytes());
         instances.extend_from_slice(&script_type_id_from_name(name).to_le_bytes());
         instances.extend_from_slice(&(0x5000_u64 + instances.len() as u64).to_le_bytes());
-        instances.push(if name == ATTACH_BATCH_SCRIPT_A {
+        let mask = if name == ATTACH_BATCH_SCRIPT_A {
             acacia_scripting_core::CallbackMask::CB_AWAKE
         } else {
             0
-        });
-        instances.extend_from_slice(&[0; 7]);
+        };
+        instances.extend_from_slice(&mask.to_le_bytes());
+        instances.extend_from_slice(&[0; 6]);
     }
     let count = i32::try_from(instances.len() / 32).unwrap();
     ATTACH_BATCH_RESPONSE_LEN.store(instances.len(), Ordering::SeqCst);

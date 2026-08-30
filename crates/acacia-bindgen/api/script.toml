@@ -66,7 +66,7 @@ params = [
     { name = "layout_fingerprint", type = "u64" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
-    { name = "callback_mask", type = "u8" },
+    { name = "callback_mask", type = "u16" },
 ]
 doc = "Register a script type with the engine."
 
@@ -114,7 +114,7 @@ name = "acacia_script_set_lifecycle_descriptor"
 returns = "StatusCode"
 params = [
     { name = "type_id", type = "ScriptTypeId" },
-    { name = "callback_bit", type = "u8" },
+    { name = "callback_bit", type = "u16" },
     { name = "access_mode", type = "u8" },
     { name = "read_keys", type = "*const u64" },
     { name = "read_key_count", type = "i32" },

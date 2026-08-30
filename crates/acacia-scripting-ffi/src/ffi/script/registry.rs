@@ -72,7 +72,7 @@ pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
 #[no_mangle]
 pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
     type_id: FfiScriptTypeId,
-    callback_bit: u8,
+    callback_bit: u16,
     access_mode: u8,
     read_keys: *const u64,
     read_key_count: i32,
@@ -200,7 +200,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
     layout_fingerprint: u64,
     name_ptr: *const u8,
     name_len: i32,
-    callback_mask: u8,
+    callback_mask: u16,
 ) -> StatusCode {
     tracing::trace!(
         "acacia_script_register_type called type_id={:?} layout_fingerprint={:#018x} name_len={} callback_mask={}",

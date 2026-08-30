@@ -19,7 +19,7 @@ public static partial class ScriptRuntime
             ulong typeId,
             ulong layoutFingerprint,
             string name,
-            byte callbackMask,
+            ushort callbackMask,
             Func<AcaciaScript> create)
         {
             TypeId = typeId;
@@ -32,7 +32,7 @@ public static partial class ScriptRuntime
         internal ulong TypeId { get; }
         internal ulong LayoutFingerprint { get; }
         internal string Name { get; }
-        internal byte CallbackMask { get; }
+        internal ushort CallbackMask { get; }
         internal Func<AcaciaScript> Create { get; }
     }
 
@@ -61,7 +61,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        byte callbackMask)
+        ushort callbackMask)
     {
         if (!_registrationBatchStarted)
         {
@@ -98,7 +98,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        byte callbackMask,
+        ushort callbackMask,
         Func<AcaciaScript> create)
     {
         RegisterScript(typeId, layoutFingerprint, name, callbackMask);
@@ -109,7 +109,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        byte callbackMask,
+        ushort callbackMask,
         Func<AcaciaScript> create)
     {
         if (typeId == 0)
@@ -147,7 +147,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        byte callbackMask,
+        ushort callbackMask,
         Func<T> create)
         where T : AcaciaScript
     {
@@ -164,7 +164,7 @@ public static partial class ScriptRuntime
     internal static bool TryCreateScriptByName(
         string name,
         out ulong typeId,
-        out byte callbackMask,
+        out ushort callbackMask,
         out AcaciaScript? instance)
     {
         if (s_factoriesByName.TryGetValue(name, out var factory))

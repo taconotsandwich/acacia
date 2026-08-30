@@ -22,13 +22,42 @@ public sealed class ScriptLifecycleDescriptorTests
     }
 
     [Theory]
+    [InlineData(1 << 8)]
+    [InlineData(1 << 15)]
+    public void Validation_accepts_single_callback_bits_above_the_first_byte(ushort callbackBit)
+    {
+        // The callback bit is sixteen bits wide. C# promotes both operands of
+        // the power-of-two guard to int, so a lone high bit must still pass and
+        // a pair of them must still fail; a byte-typed parameter would not even
+        // be able to carry these values.
+        ScriptRuntime.ValidateScriptLifecycleDescriptor(
+            7,
+            callbackBit,
+            (byte)ScriptLifecycleAccessMode.WorldExclusive,
+            Array.Empty<ulong>(),
+            Array.Empty<ulong>());
+    }
+
+    [Fact]
+    public void Validation_rejects_multiple_callback_bits_above_the_first_byte()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ScriptRuntime.ValidateScriptLifecycleDescriptor(
+                7,
+                (1 << 8) | (1 << 9),
+                (byte)ScriptLifecycleAccessMode.WorldExclusive,
+                Array.Empty<ulong>(),
+                Array.Empty<ulong>()));
+    }
+
+    [Theory]
     [InlineData(0UL, 1, 0)]
     [InlineData(7UL, 0, 0)]
     [InlineData(7UL, 3, 0)]
     [InlineData(7UL, 1, 2)]
     public void Validation_rejects_invalid_identity_or_mode(
         ulong typeId,
-        byte callbackBit,
+        ushort callbackBit,
         byte accessMode)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>

@@ -142,11 +142,11 @@ public sealed partial class ImportSafetyTests
         ShippedAssemblyMetadata shipped = ShippedMetadataCompiler.Extract(dll);
         using System.Text.Json.JsonDocument behavior =
             System.Text.Json.JsonDocument.Parse(shipped.BehaviorManifestJson);
-        Dictionary<string, byte> masks = behavior.RootElement.GetProperty("behaviors")
+        Dictionary<string, ushort> masks = behavior.RootElement.GetProperty("behaviors")
             .EnumerateArray()
             .ToDictionary(
                 row => row.GetProperty("fullName").GetString()!,
-                row => row.GetProperty("callbackMask").GetByte(),
+                row => row.GetProperty("callbackMask").GetUInt16(),
                 StringComparer.Ordinal);
         Assert.Equal(0, masks["Game.ForeignInterfaceScript"]);
         Assert.Equal(1 << 2, masks["Game.EngineInterfaceScript"]);

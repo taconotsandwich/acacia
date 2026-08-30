@@ -12,14 +12,14 @@ internal enum LifecycleAccessMode : byte
 internal readonly record struct LifecycleCallback(
     string InterfaceFullName,
     string MethodName,
-    byte Bit,
+    ushort Bit,
     bool RequiresExclusiveRuntime = false);
 
 internal sealed record LifecycleDescriptor(
     TypeDefinition Script,
     MethodDefinition Callback,
     ulong TypeId,
-    byte CallbackBit,
+    ushort CallbackBit,
     LifecycleAccessMode AccessMode,
     IReadOnlyList<ulong> ManagedStateTypeIds);
 

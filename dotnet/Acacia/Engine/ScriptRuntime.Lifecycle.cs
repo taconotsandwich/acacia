@@ -27,7 +27,7 @@ public static partial class ScriptRuntime
 
     public static void SetScriptLifecycleDescriptor(
         ulong typeId,
-        byte callbackBit,
+        ushort callbackBit,
         byte accessMode,
         ulong[] readKeys,
         ulong[] writeKeys)
@@ -65,7 +65,7 @@ public static partial class ScriptRuntime
 
     internal static void ValidateScriptLifecycleDescriptor(
         ulong typeId,
-        byte callbackBit,
+        ushort callbackBit,
         byte accessMode,
         ulong[] readKeys,
         ulong[] writeKeys)
