@@ -6,6 +6,7 @@ use std::{
 };
 
 use crate::test_artifacts::{capture_cargo_artifacts, publish_executable, CargoArtifactSelector};
+use crate::verify::FIXTURE_DEBUGINFO_ENV;
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
@@ -21,7 +22,7 @@ pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
 pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
     "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
 
-const TEST_BUILD_ROOT: &str = "target";
+const TEST_BUILD_ROOT: &str = "target/acacia-dev/acceptance-test-worker";
 const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 const ACCEPTANCE_LIBTEST: CargoArtifactSelector<'static> = CargoArtifactSelector {
     label: "acceptance libtest",
@@ -95,6 +96,7 @@ fn build_test_worker(root: &Path) -> Result<PathBuf, String> {
     let mut command = Command::new("cargo");
     command
         .current_dir(root)
+        .env(FIXTURE_DEBUGINFO_ENV, "0")
         .args([
             "test",
             "-p",

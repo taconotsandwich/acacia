@@ -7,7 +7,7 @@ use std::{
 use acacia_asset::{hash_bytes, Sha256Digest};
 use sha2::{Digest as _, Sha256};
 
-mod capture;
+pub(crate) mod capture;
 mod error;
 
 use capture::{capture_executable, PermissionIdentity, PlatformFileIdentity, MAX_EXECUTABLE_BYTES};

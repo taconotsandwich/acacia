@@ -11,6 +11,7 @@ fn import_fixture_worker_step() -> Step {
         args,
     )
     .with_artifact_evidence()
+    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
     .producing_workspace_executable(IMPORT_FIXTURE_WORKER)
     .with_timeout(Duration::from_secs(600))
 }

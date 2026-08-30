@@ -17,11 +17,11 @@ use super::{
     lifecycle::{LIFECYCLE_WORLD, SCRIPTED_CHILD_ID},
 };
 use crate::{
-    bounded_file::read_bounded_nofollow_regular_file, scenario::fixed_timestep_seconds,
+    bounded_file::read_bounded_nofollow_regular_file,
+    executable_artifact::capture::MAX_EXECUTABLE_BYTES, scenario::fixed_timestep_seconds,
     ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
 };
 
-const MAX_EXECUTABLE_BYTES: u64 = 256 * 1024 * 1024;
 const PROBE_CRATE_NAME: &str = "acacia-acceptance-native-script-probe";
 
 pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {

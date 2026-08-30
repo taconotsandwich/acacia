@@ -11,7 +11,9 @@ use sha2::{Digest as _, Sha256};
 use super::ExecutableFileIdentity;
 use super::{ExecutableArtifactError, ExecutableRole};
 
-pub(super) const MAX_EXECUTABLE_BYTES: u64 = 256 * 1024 * 1024;
+// The cap describes a shipped-shaped executable, not a build-tree one, which is
+// why every fixture build that feeds it is built without debuginfo.
+pub(crate) const MAX_EXECUTABLE_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum PlatformFileIdentity {

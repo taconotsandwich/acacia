@@ -38,6 +38,9 @@ const ANDROID_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
 const BARE_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_BARE_TOOLCHAIN";
 const WEB_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
 const TARGET_DEVICE_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
+// Fixture executables are captured under the acceptance size cap, which measures
+// a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
+pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
 const ACCEPTANCE_PRODUCER_TARGET: &str = "target/acacia-dev/acceptance-producer";
 
 fn acceptance_cli_step() -> Step {
@@ -58,6 +61,7 @@ fn acceptance_cli_step() -> Step {
         ],
     )
     .with_artifact_evidence()
+    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
     .producing_workspace_executable(ACCEPTANCE_ACACIA_CLI)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
@@ -82,6 +86,7 @@ fn acceptance_editor_ui_driver_step() -> Step {
         ],
     )
     .with_artifact_evidence()
+    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
     .producing_workspace_executable(ACCEPTANCE_EDITOR_UI_DRIVER)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
@@ -123,6 +128,7 @@ fn acceptance_native_script_probe_step() -> Step {
         ],
     )
     .with_artifact_evidence()
+    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
     .producing_workspace_executable(ACCEPTANCE_NATIVE_SCRIPT_PROBE)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
