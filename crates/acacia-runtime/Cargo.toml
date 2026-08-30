@@ -33,6 +33,7 @@ default = [
     "env-filter",
     "parallel",
     "input-maps",
+    "lockfree-handles",
 ]
 scripting = [
     "acacia-core",
@@ -119,6 +120,12 @@ gamepad = ["acacia-input?/gilrs"]
 # config asset leaves the binary. Editor-graph edges keep acacia-input
 # defaults, so the editor always has action maps.
 input-maps = ["acacia-input?/action-maps"]
+# Lock-free asset handle payload slots. Strong forward: every runtime-graph
+# edge to acacia-loader disables its defaults, so this entry is the single
+# switch. Off, the payload slot becomes the `parking_lot` `RwLock` cell the
+# no-`std` build already uses -- one uncontended atomic per read, identical
+# semantics -- and `arc-swap` leaves the graph.
+lockfree-handles = ["acacia-loader/lockfree-handles"]
 # Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
 # acacia-render's render-graph recording (weak forward, acacia-render is only
 # in render-capable package graphs). Neither leaf carries `parallel` in its

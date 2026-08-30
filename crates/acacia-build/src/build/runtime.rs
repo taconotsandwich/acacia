@@ -437,6 +437,14 @@ pub(super) fn build_features_cargo_features(
         // tree for an input config asset leaves the binary.
         list.push("input-maps".to_string());
     }
+    if !release || features.lockfree_handles {
+        // The lock-free asset handle payload slot. Strong forward to
+        // acacia-loader, whose runtime-graph edges all disable defaults. Off,
+        // the slot is the `parking_lot` `RwLock` cell the no-`std` build takes
+        // and `arc-swap` leaves the binary; asset payload reads pay one
+        // uncontended atomic and behave identically otherwise.
+        list.push("lockfree-handles".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

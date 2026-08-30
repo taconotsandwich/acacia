@@ -101,6 +101,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "gamepad".to_string(),
         "parallel".to_string(),
         "input-maps".to_string(),
+        "lockfree-handles".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -265,6 +266,24 @@ fn input_maps_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "input-maps"));
+}
+
+#[test]
+fn lockfree_handles_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        lockfree_handles: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "lockfree-handles")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "lockfree-handles"));
 }
 
 #[test]

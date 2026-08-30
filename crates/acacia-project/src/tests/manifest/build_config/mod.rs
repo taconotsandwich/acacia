@@ -311,6 +311,7 @@ fn features_defaults_keep_current_behavior() {
     assert!(features.submit_validation);
     assert!(features.parallel);
     assert!(features.input_maps);
+    assert!(features.lockfree_handles);
     // Unset, not false: the build derives this one from the content it packs.
     assert_eq!(features.node_references, None);
     assert_eq!(features.tracing_level, TracingLevel::Trace);
@@ -328,6 +329,7 @@ hot_reload = false
 submit_validation = false
 parallel = false
 input_maps = false
+lockfree_handles = false
 node_references = false
 tracing_level = "warn"
 "#,
@@ -340,6 +342,7 @@ tracing_level = "warn"
     assert!(!features.submit_validation);
     assert!(!features.parallel);
     assert!(!features.input_maps);
+    assert!(!features.lockfree_handles);
     assert_eq!(features.node_references, Some(false));
     assert_eq!(features.tracing_level, TracingLevel::Warn);
 }

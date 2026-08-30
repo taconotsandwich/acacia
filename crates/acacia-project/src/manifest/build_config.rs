@@ -245,6 +245,11 @@ pub struct BuildFeaturesSection {
     /// a game that reads raw controls -- `interner.intern(path)` and
     /// `raw_state.keyboard.is_down(id)` -- keeps working unchanged.
     pub input_maps: bool,
+    /// Keep the lock-free asset handle payload slot. Default `true`. `false`
+    /// selects the `parking_lot` `RwLock` slot the no-`std` build already
+    /// uses and drops `arc-swap` from a release build; a payload read costs
+    /// one uncontended atomic instead of none, and nothing else changes.
+    pub lockfree_handles: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -267,6 +272,7 @@ impl Default for BuildFeaturesSection {
             submit_validation: true,
             parallel: true,
             input_maps: true,
+            lockfree_handles: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

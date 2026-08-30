@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["std", "async-loading"]
+default = ["std", "async-loading", "lockfree-handles"]
 std = [
     "acacia-core/std",
     "acacia-ecs/std",
@@ -17,11 +17,24 @@ std = [
     "uuid/std",
     "uuid/v4",
     "uuid/js",
-    "dep:arc-swap",
     "dep:dashmap",
     "dep:flume",
 ]
 async-loading = ["std", "dep:tokio"]
+# Lock-free handle payload slots. On, `PayloadSlot` is an `arc_swap`
+# `ArcSwapOption` and a payload read touches no lock at all. Off, it is the
+# `parking_lot` `RwLock` slot that no-`std` targets already take -- same three
+# methods, same signatures, one uncontended atomic per read -- and `arc-swap`
+# leaves the graph.
+#
+# It sits in `default` because every runtime-graph edge to this crate declares
+# `default-features = false, features = ["std"]`; that edge, not this entry, is
+# the switch, so a plain `cargo build -p acacia-loader` keeps the lock-free
+# path. Same shape as acacia-input's `action-maps`. The defaults-taking edges
+# in acacia-image, acacia-ui, acacia-tilemap, acacia-terrain, acacia-video,
+# acacia-boot, acacia-script-cs and acacia-scripting-ffi are all
+# `[dev-dependencies]` and so never reach a shipped graph.
+lockfree-handles = ["std", "dep:arc-swap"]
 authoring = [
     "std",
     "dep:toml",
