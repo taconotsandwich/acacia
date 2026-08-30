@@ -32,6 +32,7 @@ default = [
     "hot-reload",
     "env-filter",
     "parallel",
+    "input-maps",
 ]
 scripting = [
     "acacia-core",
@@ -104,11 +105,20 @@ content-zstd = ["acacia-loader/zstd"]
 # acacia-input declare `default-features = false`, so this entry is the single
 # switch that turns gilrs (and its controller database) on or off in a game
 # build. Editor-graph edges keep acacia-input defaults, so the editor always
-# has gamepad support. Forwards acacia-input's `default` (= exactly `gilrs`)
-# rather than `gilrs` directly so a default game build compiles acacia-input
-# with the identical feature set it had before this knob existed, keeping the
-# unconfigured release binary byte-identical.
-gamepad = ["acacia-input?/default"]
+# has gamepad support. Forwards `gilrs` by name rather than acacia-input's
+# `default`: `default` now also carries `action-maps`, and forwarding it
+# wholesale would let `gamepad = true` silently switch the action-map layer
+# back on behind `input_maps = false`.
+gamepad = ["acacia-input?/gilrs"]
+# The action-map layer: input config parsing, bindings, processors,
+# interactions, contexts, the intent log, accessibility, rebinding and frame
+# snapshots. Weak forward, on the same grounds as `gamepad`. Off, acacia-input
+# still polls its providers and maintains `raw_state`, so a game reading raw
+# controls -- `interner.intern(path)` and `raw_state.keyboard.is_down(id)` --
+# is unaffected, while the serde deserializer tree that decodes an input
+# config asset leaves the binary. Editor-graph edges keep acacia-input
+# defaults, so the editor always has action maps.
+input-maps = ["acacia-input?/action-maps"]
 # Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
 # acacia-render's render-graph recording (weak forward, acacia-render is only
 # in render-capable package graphs). Neither leaf carries `parallel` in its

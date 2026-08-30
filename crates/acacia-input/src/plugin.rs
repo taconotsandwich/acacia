@@ -1,23 +1,36 @@
+#[cfg(feature = "action-maps")]
 use std::collections::VecDeque;
 use std::fmt;
 
-use crate::hash::{HashMap, HashSet};
+#[cfg(feature = "action-maps")]
+use crate::hash::HashMap;
+use crate::hash::HashSet;
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Event, Phase, Resource};
 
+#[cfg(feature = "action-maps")]
 use crate::accessibility::{AccessibilityConfig, AccessibilityState};
+#[cfg(feature = "action-maps")]
 use crate::config::InputConfig;
+#[cfg(feature = "action-maps")]
 use crate::context::ContextStack;
 use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
+#[cfg(feature = "action-maps")]
 use crate::intent_log::IntentLog;
+#[cfg(feature = "action-maps")]
 use crate::interaction::{Interaction, InteractionDescriptor};
+#[cfg(feature = "action-maps")]
 use crate::mapping::{resolve_bindings_for_map_names, ActionMapSet};
 use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
 use crate::raw::RawDeviceState;
+#[cfg(feature = "action-maps")]
 use crate::rebind::RebindState;
+#[cfg(feature = "action-maps")]
 use crate::snapshot::{capture, inject, FrameInput};
-use crate::types::{ActionPhase, ActionValue, ActionValueType};
+#[cfg(feature = "action-maps")]
+use crate::types::ActionPhase;
+use crate::types::{ActionValue, ActionValueType};
 
 // ---------------------------------------------------------------------------
 // Events
@@ -37,13 +50,16 @@ pub struct DeviceDisconnectedEvent {
 }
 impl Event for DeviceDisconnectedEvent {}
 
+#[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
 pub struct SchemeChangedEvent {
     pub old_scheme: Option<String>,
     pub new_scheme: String,
 }
+#[cfg(feature = "action-maps")]
 impl Event for SchemeChangedEvent {}
 
+#[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
 pub struct ActionEvent {
     pub action_id: ActionId,
@@ -52,6 +68,7 @@ pub struct ActionEvent {
     pub timestamp: f64,
     pub frame: u64,
 }
+#[cfg(feature = "action-maps")]
 impl Event for ActionEvent {}
 
 // ---------------------------------------------------------------------------
@@ -107,41 +124,61 @@ pub enum InputPollError {
 }
 
 /// Capacity of the rolling frame snapshot history buffer.
+#[cfg(feature = "action-maps")]
 const SNAPSHOT_HISTORY_CAPACITY: usize = 60;
 
+/// Without `action-maps` this keeps only what carries a provider event through
+/// to [`RawDeviceState`]: the interner, the raw state itself, the provider
+/// registry and the frame clock. Every other field feeds action resolution.
 pub struct InputResource {
     pub interner: ControlPathInterner,
+    #[cfg(feature = "action-maps")]
     pub intent_log: IntentLog,
     pub raw_state: RawDeviceState,
+    #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
+    #[cfg(feature = "action-maps")]
     pub context_stack: ContextStack,
+    #[cfg(feature = "action-maps")]
     pub accessibility: AccessibilityState,
+    #[cfg(feature = "action-maps")]
     pub rebind: RebindState,
     pub providers: InputProviderRegistry,
     pub frame: u64,
     pub time: f64,
     pub tick_rate: f64,
+    #[cfg(feature = "action-maps")]
     pub prev_values: HashMap<ActionId, ActionValue>,
+    #[cfg(feature = "action-maps")]
     pub injected_frame: Option<FrameInput>,
     /// Rolling history of the last `SNAPSHOT_HISTORY_CAPACITY` frame snapshots.
     /// The most recent snapshot is at the back.
+    #[cfg(feature = "action-maps")]
     pub snapshot_history: VecDeque<FrameInput>,
     /// The currently active input scheme, e.g. "keyboard_mouse" or "gamepad".
     /// Updated automatically when `input_poll` detects a dominant device type.
+    #[cfg(feature = "action-maps")]
     pub active_scheme: Option<String>,
     /// Pending scheme change events to be read by callers after each poll.
+    #[cfg(feature = "action-maps")]
     pub pending_scheme_changes: Vec<SchemeChangedEvent>,
     /// Pending action events emitted during the current frame's binding resolution.
+    #[cfg(feature = "action-maps")]
     pub pending_action_events: Vec<ActionEvent>,
     pub known_device_ids: HashSet<DeviceId>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
+    #[cfg(feature = "action-maps")]
     pub last_rebind_status: Option<crate::rebind::RebindStatus>,
+    /// Only ever set from an input config, so it is unreachable without one.
+    #[cfg(feature = "action-maps")]
     pub simulate_touch: bool,
+    #[cfg(feature = "action-maps")]
     pub interaction_states: HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     scratch: InputScratch,
 }
 
+#[cfg(feature = "action-maps")]
 pub(crate) struct PreparedInputConfig {
     interner: ControlPathInterner,
     action_maps: ActionMapSet,
@@ -154,10 +191,14 @@ impl Resource for InputResource {}
 #[derive(Default)]
 struct InputScratch {
     events: Vec<RawInputEvent>,
+    #[cfg(feature = "action-maps")]
     synthetic_events: Vec<RawInputEvent>,
     current_device_ids: HashSet<DeviceId>,
+    #[cfg(feature = "action-maps")]
     active_maps_owned: Vec<String>,
+    #[cfg(feature = "action-maps")]
     active_action_ids: Vec<ActionId>,
+    #[cfg(feature = "action-maps")]
     consume_all_action_ids: Vec<ActionId>,
     drive_desired_control_ids: Vec<ControlId>,
     drive_release_control_ids: Vec<ControlId>,
@@ -167,32 +208,47 @@ impl InputResource {
     pub fn new() -> Self {
         Self {
             interner: ControlPathInterner::new(),
+            #[cfg(feature = "action-maps")]
             intent_log: IntentLog::new(120),
             raw_state: RawDeviceState::new(),
+            #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
+            #[cfg(feature = "action-maps")]
             context_stack: ContextStack::new(),
+            #[cfg(feature = "action-maps")]
             accessibility: AccessibilityState::new(AccessibilityConfig::default()),
+            #[cfg(feature = "action-maps")]
             rebind: RebindState::new(),
             providers: InputProviderRegistry::new(),
             frame: 0,
             time: 0.0,
             tick_rate: 1.0 / 60.0,
+            #[cfg(feature = "action-maps")]
             prev_values: HashMap::default(),
+            #[cfg(feature = "action-maps")]
             injected_frame: None,
+            #[cfg(feature = "action-maps")]
             snapshot_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
+            #[cfg(feature = "action-maps")]
             active_scheme: None,
+            #[cfg(feature = "action-maps")]
             pending_scheme_changes: Vec::new(),
+            #[cfg(feature = "action-maps")]
             pending_action_events: Vec::new(),
             known_device_ids: HashSet::default(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
+            #[cfg(feature = "action-maps")]
             last_rebind_status: None,
+            #[cfg(feature = "action-maps")]
             simulate_touch: false,
+            #[cfg(feature = "action-maps")]
             interaction_states: HashMap::default(),
             scratch: InputScratch::default(),
         }
     }
 
+    #[cfg(feature = "action-maps")]
     pub fn with_config(config: &InputConfig) -> Result<Self, crate::config::InputConfigError> {
         let mut interner = ControlPathInterner::new();
         let (action_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
@@ -227,6 +283,7 @@ impl InputResource {
     /// Merge additional action maps (e.g. from an InputActionMapAsset) into this
     /// resource. The caller must have already called `config.build(&mut self.interner)`
     /// to get the `ActionMapSet` with interned IDs compatible with this resource.
+    #[cfg(feature = "action-maps")]
     pub fn merge_maps(&mut self, map_set: ActionMapSet) {
         for (type_id, schema) in map_set.value_schemas {
             self.action_maps.value_schemas.insert(type_id, schema);
@@ -252,6 +309,7 @@ impl InputResource {
     /// Rebuild action maps, accessibility, and log capacity from an
     /// [`InputConfig`]. Preserves the current provider, frame counter, time,
     /// tick rate, and snapshot history.
+    #[cfg(feature = "action-maps")]
     pub fn reload_config(
         &mut self,
         config: &InputConfig,
@@ -261,6 +319,7 @@ impl InputResource {
         Ok(())
     }
 
+    #[cfg(feature = "action-maps")]
     pub(crate) fn prepare_reload_config(
         &self,
         config: &InputConfig,
@@ -275,6 +334,7 @@ impl InputResource {
         })
     }
 
+    #[cfg(feature = "action-maps")]
     pub(crate) fn apply_prepared_config(&mut self, prepared: PreparedInputConfig) {
         self.interner = prepared.interner;
         self.action_maps = prepared.action_maps;
@@ -291,6 +351,7 @@ impl InputResource {
         self.providers.add(provider);
     }
 
+    #[cfg(feature = "action-maps")]
     pub fn inject_frame_input(&mut self, frame_input: FrameInput) {
         self.injected_frame = Some(frame_input);
     }
@@ -378,10 +439,12 @@ impl InputResource {
     }
 
     /// Returns the most recent frame snapshot, if any.
+    #[cfg(feature = "action-maps")]
     pub fn last_snapshot(&self) -> Option<&FrameInput> {
         self.snapshot_history.back()
     }
 
+    #[cfg(feature = "action-maps")]
     fn push_snapshot(&mut self, snapshot: FrameInput) {
         if self.snapshot_history.len() == SNAPSHOT_HISTORY_CAPACITY {
             self.snapshot_history.pop_front();
@@ -400,6 +463,7 @@ mod event_processing;
 mod resource;
 
 pub use event_processing::process_raw_event;
+#[cfg(feature = "action-maps")]
 use event_processing::{apply_detected_scheme, detect_scheme};
 
 // ---------------------------------------------------------------------------
@@ -453,8 +517,11 @@ impl Plugin for InputPlugin {
         }
         app.add_event::<DeviceConnectedEvent>();
         app.add_event::<DeviceDisconnectedEvent>();
-        app.add_event::<SchemeChangedEvent>();
-        app.add_event::<ActionEvent>();
+        #[cfg(feature = "action-maps")]
+        {
+            app.add_event::<SchemeChangedEvent>();
+            app.add_event::<ActionEvent>();
+        }
         app.add_system(Phase::EarlyUpdate, input_poll);
     }
 }
@@ -463,6 +530,6 @@ impl Plugin for InputPlugin {
 // Tests
 // ---------------------------------------------------------------------------
 
-#[cfg(test)]
+#[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/plugin/mod.rs"]
 mod tests;

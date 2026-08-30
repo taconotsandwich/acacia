@@ -239,6 +239,12 @@ pub struct BuildFeaturesSection {
     /// a release build; a game whose phases never fill a pool pays only the
     /// registry for it.
     pub parallel: bool,
+    /// Keep the input action-map layer compiled in. Default `true`. `false`
+    /// drops input config parsing, bindings, processors, interactions,
+    /// contexts, the intent log, accessibility, rebinding and frame snapshots;
+    /// a game that reads raw controls -- `interner.intern(path)` and
+    /// `raw_state.keyboard.is_down(id)` -- keeps working unchanged.
+    pub input_maps: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -260,6 +266,7 @@ impl Default for BuildFeaturesSection {
             hot_reload: true,
             submit_validation: true,
             parallel: true,
+            input_maps: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

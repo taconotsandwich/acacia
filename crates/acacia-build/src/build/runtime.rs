@@ -429,6 +429,14 @@ pub(super) fn build_features_cargo_features(
         // targets already take.
         list.push("parallel".to_string());
     }
+    if !release || features.input_maps {
+        // The input action-map layer. Weak forward to acacia-input, a no-op
+        // for graphs (headless server) that never enable the input crate.
+        // Off, acacia-input still polls providers and maintains `raw_state`,
+        // so raw-control reads are unaffected while the serde deserializer
+        // tree for an input config asset leaves the binary.
+        list.push("input-maps".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

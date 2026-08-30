@@ -1,42 +1,66 @@
+// The action-map layer. Everything here reads or produces *actions*; none of
+// it is on the path from a provider event to `raw_state`, which is why a game
+// that reads raw controls can switch the whole group off.
+#[cfg(feature = "action-maps")]
 pub mod accessibility;
+#[cfg(feature = "action-maps")]
 pub mod config;
+#[cfg(feature = "action-maps")]
 pub mod context;
+#[cfg(feature = "action-maps")]
 pub mod intent_log;
+#[cfg(feature = "action-maps")]
 pub mod interaction;
+#[cfg(feature = "action-maps")]
 pub mod mapping;
 pub mod plugin;
+#[cfg(feature = "action-maps")]
 pub mod processor;
-#[cfg(any(test, feature = "test-support"))]
+// `test-support` implies `action-maps`; the bare-`test` arm has to say so
+// too, or `--no-default-features` would compile this against a missing layer.
+#[cfg(any(all(test, feature = "action-maps"), feature = "test-support"))]
 pub mod provider_conformance;
 #[cfg(feature = "gilrs")]
 pub mod provider_gilrs;
+#[cfg(feature = "action-maps")]
 pub mod rebind;
+#[cfg(feature = "action-maps")]
 pub mod snapshot;
 
 pub use acacia_input_core::{control_path, cursor, hash, provider, raw, types};
 
+#[cfg(feature = "action-maps")]
 pub use context::{ContextStack, InputContext, InputContextDescriptor};
 pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
+#[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};
+#[cfg(feature = "action-maps")]
 pub use interaction::{Interaction, InteractionDescriptor, PressMode};
+#[cfg(feature = "action-maps")]
 pub use mapping::ActionMapSet;
-pub use plugin::{
-    ActionEvent, InputPlugin, InputPollError, InputResource, InputValueLocation, SchemeChangedEvent,
-};
+#[cfg(feature = "action-maps")]
+pub use plugin::{ActionEvent, SchemeChangedEvent};
+pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
 pub use provider::{InputProvider, InputProviderRegistry, RawInputEvent};
+#[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/provider/mod.rs"]
 mod provider_tests;
+
+/// Ungated: the raw path is the contract a build without `action-maps` keeps.
+#[cfg(test)]
+#[path = "tests/raw_only/mod.rs"]
+mod raw_only_tests;
 
 // ---------------------------------------------------------------------------
 // InputSettings (project-level settings for input.acaciadata)
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "action-maps")))]
 use acacia_app::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
 };
@@ -44,15 +68,19 @@ use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::Deserialize;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "action-maps")))]
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "action-maps")),
+    derive(Serialize)
+)]
 pub struct InputSettings {
     pub default_scheme: Option<String>,
     pub log_capacity: usize,
     /// Raw `[input]` sub-table from the source `.acaciadata` file, if present.
+    #[cfg(feature = "action-maps")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_map: Option<Table>,
 }
@@ -62,13 +90,17 @@ impl Default for InputSettings {
         Self {
             default_scheme: Some("KeyboardMouse".to_string()),
             log_capacity: 120,
+            #[cfg(feature = "action-maps")]
             action_map: None,
         }
     }
 }
 
 #[derive(Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", all(test, feature = "action-maps")),
+    derive(Serialize)
+)]
 #[serde(default)]
 struct InputSettingsFields {
     default_scheme: Option<String>,
@@ -121,6 +153,7 @@ impl InputSettings {
         Ok(())
     }
 
+    #[cfg(feature = "action-maps")]
     fn runtime_config(&self) -> Result<Option<crate::config::InputConfig>, SettingsError> {
         self.validate()?;
         let Some(map_table) = self.action_map.as_ref() else {
@@ -174,6 +207,8 @@ impl SettingsProvider for InputSettings {
             });
         }
 
+        // Validated in both configurations so a malformed `[input]` table is
+        // rejected identically; only kept when something can consume it.
         let action_map = match table.get("input") {
             None => None,
             Some(value) => Some(
@@ -186,14 +221,29 @@ impl SettingsProvider for InputSettings {
                     .clone(),
             ),
         };
+        #[cfg(not(feature = "action-maps"))]
+        drop(action_map);
 
         Ok(Self {
             default_scheme: fields.default_scheme,
             log_capacity: fields.log_capacity,
+            #[cfg(feature = "action-maps")]
             action_map,
         })
     }
 
+    #[cfg(not(feature = "action-maps"))]
+    fn prepare_apply(
+        self,
+        _world: &acacia_ecs::World,
+    ) -> Result<PreparedSettingsApply, SettingsError> {
+        self.validate()?;
+        Ok(Box::new(move |world| {
+            world.insert_resource(self);
+        }))
+    }
+
+    #[cfg(feature = "action-maps")]
     fn prepare_apply(
         self,
         world: &acacia_ecs::World,
@@ -225,7 +275,7 @@ impl SettingsProvider for InputSettings {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "action-maps")))]
 impl AuthoringSettingsProvider for InputSettings {
     const DISPLAY_NAME: &'static str = "Input";
 
@@ -282,6 +332,6 @@ impl AuthoringSettingsProvider for InputSettings {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/lib/mod.rs"]
 mod tests;

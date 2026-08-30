@@ -242,6 +242,7 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 # crate standalone. The standalone runtime's own default feature set is unchanged.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
     "hot-reload",
+    "input-maps",
     "parallel",
     "scripting",
     "scripting-rs",

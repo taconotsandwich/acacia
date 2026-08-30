@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "action-maps")]
 pub(super) fn detect_scheme(
     events: &[RawInputEvent],
     action_maps: &ActionMapSet,
@@ -60,6 +61,7 @@ pub(super) fn detect_scheme(
         .map(std::string::ToString::to_string)
 }
 
+#[cfg(feature = "action-maps")]
 pub(super) fn apply_detected_scheme(new_scheme: Option<String>, input: &mut InputResource) {
     if let Some(scheme) = new_scheme {
         if input.active_scheme.as_deref() != Some(scheme.as_str()) {

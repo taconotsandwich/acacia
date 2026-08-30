@@ -100,6 +100,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "runtime-codecs".to_string(),
         "gamepad".to_string(),
         "parallel".to_string(),
+        "input-maps".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -246,6 +247,39 @@ fn parallel_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "parallel"));
+}
+
+#[test]
+fn input_maps_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        input_maps: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "input-maps")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "input-maps"));
+}
+
+#[test]
+fn gamepad_knob_does_not_reactivate_the_action_map_layer() {
+    // `gamepad` forwards acacia-input's `gilrs` by name. Forwarding its
+    // `default` instead would drag `action-maps` back in behind
+    // `input_maps = false`, which is unrepresentable in the feature list.
+    let features = BuildFeaturesSection {
+        input_maps: false,
+        gamepad: true,
+        ..BuildFeaturesSection::default()
+    };
+    let release = build_features_cargo_features(&features, BuildProfile::Release);
+    assert!(release.iter().any(|f| f == "gamepad"));
+    assert!(!release.iter().any(|f| f == "input-maps"));
 }
 
 #[test]

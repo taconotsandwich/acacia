@@ -5,14 +5,22 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["gilrs"]
+default = ["gilrs", "action-maps"]
+# The action-map layer: config parsing, bindings, processors, interactions,
+# contexts, the intent log, accessibility, rebinding and frame snapshots.
+# Off, the crate still polls providers and maintains `raw_state`, which is all
+# a game reading raw controls needs. It sits in `default` because the runtime
+# graph reaches acacia-input with `default-features = false` -- that edge, not
+# this entry, is the switch (the same shape as `gilrs`).
+action-maps = []
 authoring = [
+    "action-maps",
     "dep:toml",
     "acacia-app/authoring",
     "acacia-binary/authoring",
 ]
 gilrs = ["dep:gilrs"]
-test-support = []
+test-support = ["action-maps"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
