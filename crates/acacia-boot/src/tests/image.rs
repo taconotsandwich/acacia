@@ -1,3 +1,7 @@
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
+
 use acacia_app::SettingsScope;
 use acacia_binary::{Table, Value};
 

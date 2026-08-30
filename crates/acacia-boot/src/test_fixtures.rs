@@ -1,3 +1,7 @@
+use alloc::string::{String, ToString};
+use alloc::vec;
+use alloc::vec::Vec;
+
 use acacia_binary::{Table, Value};
 use acacia_loader::binary_manifest::{
     self, GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
