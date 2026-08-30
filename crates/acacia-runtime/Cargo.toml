@@ -35,6 +35,8 @@ default = [
     "input-maps",
     "lockfree-handles",
     "concurrent-registry",
+    "audio-vorbis",
+    "audio-wav",
 ]
 scripting = [
     "acacia-core",
@@ -132,6 +134,16 @@ lockfree-handles = ["acacia-loader/lockfree-handles"]
 # `HashMap` and a `VecDeque`; `dashmap` and `flume` leave the graph and the
 # server behaves identically, trading shard-level concurrency for size.
 concurrent-registry = ["acacia-loader/concurrent-registry"]
+# The two audio sample decoders. Weak forwards: no-ops for a graph that
+# never enables the acacia-audio package. Unlike the loader knobs above
+# these are the only switch there is -- every `[dependencies]` edge to
+# acacia-audio takes its defaults, so the features start off in that crate
+# and this `default` entry is what turns them back on for a game.
+# Off, the decoder module is gone and a clip in that codec fails to load
+# with an error naming the feature; `AudioCodec` itself is unconditional,
+# so importing and packing that codec is unaffected either way.
+audio-vorbis = ["acacia-audio?/vorbis"]
+audio-wav = ["acacia-audio?/wav"]
 # Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
 # acacia-render's render-graph recording (weak forward, acacia-render is only
 # in render-capable package graphs). Neither leaf carries `parallel` in its

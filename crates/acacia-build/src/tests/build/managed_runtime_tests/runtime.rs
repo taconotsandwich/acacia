@@ -103,6 +103,8 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "input-maps".to_string(),
         "lockfree-handles".to_string(),
         "concurrent-registry".to_string(),
+        "audio-vorbis".to_string(),
+        "audio-wav".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -303,6 +305,61 @@ fn concurrent_assets_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "concurrent-registry"));
+}
+
+#[test]
+fn audio_vorbis_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        audio_vorbis: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "audio-vorbis")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "audio-vorbis"));
+}
+
+#[test]
+fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        audio_wav: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "audio-wav")
+    );
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "audio-wav"));
+}
+
+#[test]
+fn the_two_audio_decoder_knobs_are_independent() {
+    // A synthesis-only game may still want WAV for a one-shot, or Vorbis for
+    // music and nothing else. Neither knob may drag the other.
+    let vorbis_only = BuildFeaturesSection {
+        audio_wav: false,
+        ..BuildFeaturesSection::default()
+    };
+    let release = build_features_cargo_features(&vorbis_only, BuildProfile::Release);
+    assert!(release.iter().any(|f| f == "audio-vorbis"));
+    assert!(!release.iter().any(|f| f == "audio-wav"));
+
+    let wav_only = BuildFeaturesSection {
+        audio_vorbis: false,
+        ..BuildFeaturesSection::default()
+    };
+    let release = build_features_cargo_features(&wav_only, BuildProfile::Release);
+    assert!(release.iter().any(|f| f == "audio-wav"));
+    assert!(!release.iter().any(|f| f == "audio-vorbis"));
 }
 
 #[test]

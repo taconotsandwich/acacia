@@ -452,6 +452,18 @@ pub(super) fn build_features_cargo_features(
         // the binary.
         list.push("concurrent-registry".to_string());
     }
+    if !release || features.audio_vorbis {
+        // The Vorbis sample decoder. Weak forward to acacia-audio, a no-op
+        // for graphs that never enable the audio package. Off, `lewton`
+        // and `ogg` leave the binary and an `.ogg` clip fails to load with
+        // an error naming the knob; importing that codec is unaffected.
+        list.push("audio-vorbis".to_string());
+    }
+    if !release || features.audio_wav {
+        // The WAV sample decoder. Same shape as `audio_vorbis`; off,
+        // `hound` leaves the binary.
+        list.push("audio-wav".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

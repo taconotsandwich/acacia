@@ -256,6 +256,15 @@ pub struct BuildFeaturesSection {
     /// other instead of sharding, which a game loading a few hundred assets
     /// never notices.
     pub concurrent_assets: bool,
+    /// Keep the Vorbis sample decoder compiled in. Default `true`. `false`
+    /// drops `lewton` and `ogg` from a release build; a game that plays no
+    /// `.ogg` clip never calls it, and one that does fails that clip's load
+    /// with an error naming this knob. Importing `.ogg` is unaffected.
+    pub audio_vorbis: bool,
+    /// Keep the WAV sample decoder compiled in. Default `true`. `false`
+    /// drops `hound` from a release build; same failure mode and same
+    /// import behaviour as `audio_vorbis`.
+    pub audio_wav: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -280,6 +289,8 @@ impl Default for BuildFeaturesSection {
             input_maps: true,
             lockfree_handles: true,
             concurrent_assets: true,
+            audio_vorbis: true,
+            audio_wav: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }
