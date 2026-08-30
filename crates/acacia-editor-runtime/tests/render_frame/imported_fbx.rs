@@ -14,7 +14,7 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
-use super::{skip_if_no_gpu, CAMERA_SCENE};
+use super::{one_render_at_a_time, skip_if_no_gpu, CAMERA_SCENE};
 
 // A camera plus a node instanced from an imported FBX. The instance expands to
 // a node carrying `MeshFilter3D` pointing at the imported mesh's asset id.
@@ -407,7 +407,11 @@ fn imported_wall_coverage(
     let empty: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse camera world");
     let empty_out = std::env::temp_dir().join(format!("acacia-render-test-{tag}-empty.png"));
     let _ = std::fs::remove_file(&empty_out);
-    match backend.render_frame(&empty, Path::new("."), 320, 180, &empty_out) {
+    let control = {
+        let _serial = one_render_at_a_time();
+        backend.render_frame(&empty, Path::new("."), 320, 180, &empty_out)
+    };
+    match control {
         Ok(_) => {}
         Err(err) if skip_if_no_gpu(&err) => return None,
         Err(err) => panic!("control render failed: {err}"),
@@ -419,7 +423,11 @@ fn imported_wall_coverage(
 
     let out = std::env::temp_dir().join(format!("acacia-render-test-{tag}.png"));
     let _ = std::fs::remove_file(&out);
-    let frame = match backend.render_frame(&world, &project, 320, 180, &out) {
+    let rendered = {
+        let _serial = one_render_at_a_time();
+        backend.render_frame(&world, &project, 320, 180, &out)
+    };
+    let frame = match rendered {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return None,
         Err(err) => panic!("render failed: {err}"),

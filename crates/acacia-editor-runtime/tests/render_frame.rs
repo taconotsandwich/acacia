@@ -8,6 +8,7 @@
 //! ```
 
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
 
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
@@ -155,6 +156,29 @@ DepthTest = true
 FaceCamera = false
 "#;
 
+// Every `render_frame` call in this binary builds its own app stack: a fresh
+// `wgpu::Instance`, an adapter enumeration, and pipelines, all torn down again
+// before the call returns. Several of those at once in one process crash the
+// Vulkan loader: on Linux/Mesa the binary takes SIGSEGV in
+// `loader_get_icd_and_device` under `vkSetDebugUtilsObjectNameEXT` while other
+// threads sit in `vkEnumerateDeviceExtensionProperties`. Measured: 3 of 3 runs
+// crash at default parallelism, 7 of 7 tests pass under `--test-threads=1`, and
+// disabling the validation layers does not help, so the loader is the culprit
+// and not a layer. Production opens one instance per app, so this is the test
+// harness's hazard alone; this lock keeps the binary to one instance at a time.
+// `acacia-gpu-test-support` answers the sibling problem by handing out clones of
+// one process-wide device, which these tests cannot use because `render_frame`
+// builds its stack internally.
+static RENDER_FRAME_LOCK: Mutex<()> = Mutex::new(());
+
+// A panicking test poisons the lock; recovering keeps that one failure from
+// cascading into six spurious ones.
+fn one_render_at_a_time() -> MutexGuard<'static, ()> {
+    RENDER_FRAME_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
     let msg = err.to_string();
     if msg.contains("no GPU adapter") {
@@ -176,7 +200,11 @@ fn render_camera_clear_to_image() {
     let out = std::env::temp_dir().join("acacia-render-test-camera.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&world, Path::new("."), 320, 180, &out) {
+    let rendered = {
+        let _serial = one_render_at_a_time();
+        backend.render_frame(&world, Path::new("."), 320, 180, &out)
+    };
+    let frame = match rendered {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),
@@ -293,7 +321,11 @@ importer_id = "ui-document"
     let out = std::env::temp_dir().join("acacia-render-test-ui.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&world, project.path(), 320, 180, &out) {
+    let rendered = {
+        let _serial = one_render_at_a_time();
+        backend.render_frame(&world, project.path(), 320, 180, &out)
+    };
+    let frame = match rendered {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),
@@ -320,7 +352,11 @@ fn render_cube_geometry_to_image() {
     let out = std::env::temp_dir().join("acacia-render-test-cube.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&world, Path::new("."), 320, 320, &out) {
+    let rendered = {
+        let _serial = one_render_at_a_time();
+        backend.render_frame(&world, Path::new("."), 320, 320, &out)
+    };
+    let frame = match rendered {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),
@@ -363,7 +399,11 @@ enabled = ["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"]
     let out = std::env::temp_dir().join("acacia-render-test-animated.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&world, project.path(), 320, 180, &out) {
+    let rendered = {
+        let _serial = one_render_at_a_time();
+        backend.render_frame(&world, project.path(), 320, 180, &out)
+    };
+    let frame = match rendered {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),
