@@ -102,6 +102,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "parallel".to_string(),
         "input-maps".to_string(),
         "lockfree-handles".to_string(),
+        "concurrent-registry".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -284,6 +285,24 @@ fn lockfree_handles_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "lockfree-handles"));
+}
+
+#[test]
+fn concurrent_assets_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        concurrent_assets: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "concurrent-registry")
+    );
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "concurrent-registry"));
 }
 
 #[test]

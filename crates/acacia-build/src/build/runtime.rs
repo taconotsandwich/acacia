@@ -445,6 +445,13 @@ pub(super) fn build_features_cargo_features(
         // uncontended atomic and behave identically otherwise.
         list.push("lockfree-handles".to_string());
     }
+    if !release || features.concurrent_assets {
+        // Sharded asset maps and MPMC load/event queues. Strong forward to
+        // acacia-loader. Off, the registry is a lock around a `HashMap` and a
+        // `VecDeque` with the same semantics, and `dashmap` and `flume` leave
+        // the binary.
+        list.push("concurrent-registry".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

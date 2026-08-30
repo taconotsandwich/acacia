@@ -33,6 +33,8 @@ pub mod plugin;
 #[cfg(feature = "std")]
 pub mod provider;
 #[cfg(feature = "std")]
+mod registry;
+#[cfg(feature = "std")]
 pub mod server;
 
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]

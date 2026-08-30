@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Asset, AssetId, AssetTypeId};
 use acacia_ecs::Resource;
-use dashmap::{mapref::entry::Entry, DashMap};
 
 use crate::catalog::{ComposableCatalog, GroupDescriptor, GroupId};
 use crate::error::AssetError;
@@ -13,6 +12,7 @@ use crate::group_handle::GroupHandle;
 use crate::handle::{Handle, UntypedHandle};
 use crate::loader::{AssetLoader, LoadContext};
 use crate::provider::AssetProvider;
+use crate::registry::{AssetMap, QueueReceiver, QueueSender};
 
 // ---------------------------------------------------------------------------
 // Type-erased loader wrapper
@@ -126,27 +126,27 @@ pub struct AssetServer {
     catalogs: ComposableCatalog,
     loaders: HashMap<TypeId, Vec<LoaderRegistration>>,
     providers: Vec<Arc<dyn AssetProvider>>,
-    handles: DashMap<AssetId, UntypedHandle>,
-    load_records: DashMap<AssetId, AssetLoadRecord>,
+    handles: AssetMap<AssetId, UntypedHandle>,
+    load_records: AssetMap<AssetId, AssetLoadRecord>,
     /// Multi-threaded Tokio runtime for async loads.
     #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
     runtime: tokio::runtime::Runtime,
-    event_tx: flume::Sender<AssetEvent>,
-    event_rx: flume::Receiver<AssetEvent>,
+    event_tx: QueueSender<AssetEvent>,
+    event_rx: QueueReceiver<AssetEvent>,
     pending_events: std::sync::Mutex<Vec<AssetEvent>>,
     #[cfg(feature = "hot-reload")]
     reload_requests: std::sync::Mutex<Vec<crate::hot_reload::HotReloadRequest>>,
     /// Catalog type name -> monomorphized load function for auto-loading dependencies.
     dep_starters: HashMap<String, DependencyStarter>,
     /// Channel for provider-backed loads to send assets with unresolved dependencies.
-    pending_tx: flume::Sender<PendingLoad>,
-    pending_rx: flume::Receiver<PendingLoad>,
+    pending_tx: QueueSender<PendingLoad>,
+    pending_rx: QueueReceiver<PendingLoad>,
     /// Assets waiting for their dependencies to finish loading.
     pending_completions: std::sync::Mutex<Vec<PendingLoad>>,
     /// LRU eviction pool for unreferenced assets.
     eviction_pool: std::sync::Mutex<LruPool>,
     /// Per-asset priority overrides.
-    priorities: DashMap<AssetId, PriorityTier>,
+    priorities: AssetMap<AssetId, PriorityTier>,
 }
 
 impl Resource for AssetServer {}

@@ -250,6 +250,12 @@ pub struct BuildFeaturesSection {
     /// uses and drops `arc-swap` from a release build; a payload read costs
     /// one uncontended atomic instead of none, and nothing else changes.
     pub lockfree_handles: bool,
+    /// Keep the sharded, lock-free asset registry. Default `true`. `false`
+    /// selects a locked `HashMap` and `VecDeque` and drops `dashmap` and
+    /// `flume` from a release build; asset lookups serialize against each
+    /// other instead of sharding, which a game loading a few hundred assets
+    /// never notices.
+    pub concurrent_assets: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -273,6 +279,7 @@ impl Default for BuildFeaturesSection {
             parallel: true,
             input_maps: true,
             lockfree_handles: true,
+            concurrent_assets: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

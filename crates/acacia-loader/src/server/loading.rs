@@ -72,7 +72,7 @@ impl AssetServer {
                         if dependencies.is_empty() {
                             if let Ok(asset) = boxed.downcast::<T>() {
                                 handle_clone.set_loaded(*asset);
-                                let _ = tx.send(AssetEvent::Loaded {
+                                tx.send(AssetEvent::Loaded {
                                     id,
                                     type_id: AssetTypeId::of::<T>(),
                                 });
@@ -81,11 +81,11 @@ impl AssetServer {
                                     "type mismatch after loading".to_string(),
                                 ));
                                 handle_clone.set_failed(Arc::clone(&err));
-                                let _ = tx.send(AssetEvent::Failed { id, error: err });
+                                tx.send(AssetEvent::Failed { id, error: err });
                             }
                         } else {
                             let untyped = UntypedHandle::from_typed(&handle_clone);
-                            let _ = ptx.send(PendingLoad {
+                            ptx.send(PendingLoad {
                                 parent_id: id,
                                 parent_handle: untyped,
                                 decoded_data: boxed,
@@ -98,14 +98,14 @@ impl AssetServer {
                     Err(err) => {
                         let err = Arc::new(err);
                         handle_clone.set_failed(Arc::clone(&err));
-                        let _ = tx.send(AssetEvent::Failed { id, error: err });
+                        tx.send(AssetEvent::Failed { id, error: err });
                     }
                 }
             }
             Err(err) => {
                 let err = Arc::new(err);
                 handle_clone.set_failed(Arc::clone(&err));
-                let _ = tx.send(AssetEvent::Failed { id, error: err });
+                tx.send(AssetEvent::Failed { id, error: err });
             }
         };
 
@@ -199,7 +199,7 @@ impl AssetServer {
     ///    the parent to `Loaded`. If any dep `Failed`, transitions parent to `Failed`.
     pub fn process_dependencies(&self) {
         // Phase 1: Drain new pending loads from provider-backed loads.
-        while let Ok(pending) = self.pending_rx.try_recv() {
+        while let Some(pending) = self.pending_rx.try_recv() {
             self.begin_pending_load(pending);
         }
 
@@ -356,8 +356,8 @@ impl AssetServer {
         let starter = self.dependency_starter_for(entry)?;
 
         if let Some(existing) = self.handles.get(&id) {
-            if existing.value().asset_type_id() == starter.rust_type_id {
-                if existing.value().state() == crate::handle::HandleState::Missing {
+            if existing.asset_type_id() == starter.rust_type_id {
+                if existing.state() == crate::handle::HandleState::Missing {
                     return Err(AssetError::NotFound(format!("dependency {id} is missing")));
                 }
                 return Ok(());
@@ -369,7 +369,7 @@ impl AssetServer {
                     .load_records
                     .get(&id)
                     .map(|record| record.display_type_name())
-                    .unwrap_or_else(|| existing.value().asset_type_name().to_string()),
+                    .unwrap_or_else(|| existing.asset_type_name().to_string()),
             });
         }
 

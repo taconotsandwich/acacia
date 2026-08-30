@@ -7,8 +7,7 @@ impl AssetServer {
     /// the handle was in any other non-loaded state, `set_missing` already
     /// handles it.
     pub fn mark_missing(&self, asset_id: AssetId) {
-        if let Some(entry) = self.handles.get(&asset_id) {
-            let handle = entry.value();
+        if let Some(handle) = self.handles.get(&asset_id) {
             // erased_set_missing transitions from any state to Missing.
             handle.erased_set_missing();
             self.push_event_sync(AssetEvent::Removed { id: asset_id });
@@ -26,7 +25,7 @@ impl AssetServer {
     /// script-facing `Mesh.Release` path: geometry created from script data has
     /// no source file to reload from, so the entry should disappear outright.
     pub fn release(&self, asset_id: AssetId) -> bool {
-        let removed = self.handles.remove(&asset_id).is_some();
+        let removed = self.handles.remove(&asset_id);
         if removed {
             self.load_records.remove(&asset_id);
             self.priorities.remove(&asset_id);
@@ -59,10 +58,7 @@ impl AssetServer {
 
     /// Get the eviction priority for an asset. Returns `Normal` if not set.
     pub fn priority(&self, id: AssetId) -> PriorityTier {
-        self.priorities
-            .get(&id)
-            .map(|r| *r)
-            .unwrap_or(PriorityTier::Normal)
+        self.priorities.get(&id).unwrap_or(PriorityTier::Normal)
     }
 
     /// Scan all handles and move zero-ref-count assets to the eviction pool.
@@ -74,9 +70,7 @@ impl AssetServer {
             .lock()
             .expect("eviction_pool lock poisoned");
 
-        for entry in self.handles.iter() {
-            let id = *entry.key();
-            let handle = entry.value();
+        for (id, handle) in self.handles.snapshot() {
             let ref_count = handle.ref_count();
 
             if ref_count == 0
@@ -126,7 +120,7 @@ impl AssetServer {
     fn priority_for_eviction(&self, id: AssetId) -> PriorityTier {
         // Check explicit override first.
         if let Some(tier) = self.priorities.get(&id) {
-            return *tier;
+            return tier;
         }
         // Check if the content group is always_loaded -> Critical.
         if let Some(entry) = self.catalogs.resolve_id(id) {
@@ -184,7 +178,7 @@ impl AssetServer {
 
         if let Some(existing) = self.handles.get(&id) {
             let starter = self.dependency_starter_for(entry)?;
-            if existing.value().asset_type_id() != starter.rust_type_id {
+            if existing.asset_type_id() != starter.rust_type_id {
                 return Err(AssetError::TypeMismatch {
                     id,
                     requested: entry.type_name.clone(),
@@ -192,20 +186,19 @@ impl AssetServer {
                         .load_records
                         .get(&id)
                         .map(|record| record.display_type_name())
-                        .unwrap_or_else(|| existing.value().asset_type_name().to_string()),
+                        .unwrap_or_else(|| existing.asset_type_name().to_string()),
                 });
             }
-            if existing.value().state() == crate::handle::HandleState::Missing {
+            if existing.state() == crate::handle::HandleState::Missing {
                 return Err(AssetError::NotFound(format!("asset {id} is missing")));
             }
-            return Ok(existing.value().clone());
+            return Ok(existing.clone());
         }
 
         self.load_dependency(id)?;
 
         self.handles
             .get(&id)
-            .map(|h| h.value().clone())
             .ok_or_else(|| AssetError::NoLoader(format!("no loader for key: {key}")))
     }
 
@@ -219,7 +212,7 @@ impl AssetServer {
 
         if let Some(existing) = self.handles.get(&id) {
             let starter = self.dependency_starter_for(entry)?;
-            if existing.value().asset_type_id() != starter.rust_type_id {
+            if existing.asset_type_id() != starter.rust_type_id {
                 return Err(AssetError::TypeMismatch {
                     id,
                     requested: entry.type_name.clone(),
@@ -227,26 +220,25 @@ impl AssetServer {
                         .load_records
                         .get(&id)
                         .map(|record| record.display_type_name())
-                        .unwrap_or_else(|| existing.value().asset_type_name().to_string()),
+                        .unwrap_or_else(|| existing.asset_type_name().to_string()),
                 });
             }
-            if existing.value().state() == crate::handle::HandleState::Missing {
+            if existing.state() == crate::handle::HandleState::Missing {
                 return Err(AssetError::NotFound(format!("asset {id} is missing")));
             }
-            return Ok(existing.value().clone());
+            return Ok(existing.clone());
         }
 
         self.load_dependency(id)?;
 
         self.handles
             .get(&id)
-            .map(|h| h.value().clone())
             .ok_or_else(|| AssetError::NoLoader(format!("no loader for asset id: {id}")))
     }
 
     /// Get an untyped handle for an asset by its ID, if one exists.
     pub fn get_untyped_handle(&self, id: AssetId) -> Option<UntypedHandle> {
-        self.handles.get(&id).map(|h| h.value().clone())
+        self.handles.get(&id)
     }
 
     /// Release all cached handles matching a catalog label.
@@ -268,7 +260,7 @@ impl AssetServer {
             let id = entry.asset_id;
 
             let handle = match self.handles.get(&id) {
-                Some(h) => h.value().clone(),
+                Some(h) => h,
                 None => continue,
             };
 

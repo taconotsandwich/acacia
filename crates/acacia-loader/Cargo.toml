@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["std", "async-loading", "lockfree-handles"]
+default = ["std", "async-loading", "lockfree-handles", "concurrent-registry"]
 std = [
     "acacia-core/std",
     "acacia-ecs/std",
@@ -17,8 +17,6 @@ std = [
     "uuid/std",
     "uuid/v4",
     "uuid/js",
-    "dep:dashmap",
-    "dep:flume",
 ]
 async-loading = ["std", "dep:tokio"]
 # Lock-free handle payload slots. On, `PayloadSlot` is an `arc_swap`
@@ -35,6 +33,13 @@ async-loading = ["std", "dep:tokio"]
 # acacia-boot, acacia-script-cs and acacia-scripting-ffi are all
 # `[dev-dependencies]` and so never reach a shipped graph.
 lockfree-handles = ["std", "dep:arc-swap"]
+# Sharded asset maps and an MPMC work queue. On, `AssetMap` is a `dashmap` and
+# the load/event queues are `flume` channels, so threads touching different
+# assets never contend. Off, each is a `parking_lot` lock around a `HashMap` or
+# `VecDeque` -- same narrow API, same semantics, one lock per map so the
+# server's cross-map calls stay deadlock-free -- and both crates leave the
+# graph. See `src/registry.rs`. Same `default` reasoning as `lockfree-handles`.
+concurrent-registry = ["std", "dep:dashmap", "dep:flume"]
 authoring = [
     "std",
     "dep:toml",
