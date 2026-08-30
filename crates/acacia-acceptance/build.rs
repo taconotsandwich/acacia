@@ -37,14 +37,16 @@ fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_environment = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
     match (target_os.as_str(), target_environment.as_str()) {
+        // `-tests` only reaches integration tests, not the `--lib` test binary the dev
+        // runner builds as the acceptance worker, so these stay unqualified.
         ("linux", _) => {
-            println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic");
+            println!("cargo:rustc-link-arg=-Wl,--export-dynamic");
         }
         ("windows", "gnu") => {
-            println!("cargo:rustc-link-arg-tests=-Wl,--export-all-symbols");
+            println!("cargo:rustc-link-arg=-Wl,--export-all-symbols");
         }
         ("windows", "msvc") => {
-            println!("cargo:rustc-link-arg-tests=/EXPORT:acacia_ffi_main_program_marker");
+            println!("cargo:rustc-link-arg=/EXPORT:acacia_ffi_main_program_marker");
         }
         _ => {}
     }
