@@ -5,6 +5,7 @@ use crate::plugin::{Plugin, PluginGroup};
 
 mod exit;
 mod shutdown;
+mod signals;
 
 struct Counter {
     value: u32,

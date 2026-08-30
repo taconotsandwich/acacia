@@ -337,8 +337,9 @@ impl DeclaredScriptNode {
         }
 
         // Sub-pass 1 - `Start`, over unstarted active instances. Fires once each.
+        let newly_started = self.unstarted(&active);
         if let Some(start) = self.start_thunk {
-            for entity in self.unstarted(&active) {
+            for &entity in &newly_started {
                 // SAFETY: `invoke_callback_declared`'s contract - `cell`/`access`/
                 // `seams` live and correctly scoped - holds by this method's own.
                 unsafe {
@@ -360,7 +361,14 @@ impl DeclaredScriptNode {
         // Checkpoint - mark every active instance started. Advances tick-only
         // types (which never enter the Start/Update sub-passes) and ensures a
         // just-started instance is `started` before its first `Update` below.
+        // The node's own set is the in-pass answer; the delta is buffered for the
+        // lifecycle table so consumers outside the pass see the same bit.
         self.mark_all_started(cell, &active);
+        writes.extend(newly_started.into_iter().map(|entity| DeferredStateWrite {
+            entity,
+            cid: self.cid,
+            kind: StateWriteKind::Started,
+        }));
 
         // Sub-pass 2 - `Update`, over every active instance (all now started).
         if let Some(update) = self.update_thunk {

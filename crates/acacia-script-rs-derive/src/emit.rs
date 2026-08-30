@@ -299,7 +299,8 @@ fn field_metadata(
     }
 }
 
-/// The eight probe callsites, in `Callback::ALL` order, one per lifecycle trait.
+/// The eleven probe callsites, in `Callback::ALL` order, one per lifecycle
+/// trait.
 /// Each resolves to `Some(thunk)` or `None` by autoref specialization at the
 /// concrete type - the `None` arm never names the trait method. Returns the
 /// probe traits' imports and the callsites, in that order.
@@ -313,13 +314,19 @@ fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
         ("LateUpdate", "late_update_slot"),
         ("OnDisable", "on_disable_slot"),
         ("OnDestroy", "on_destroy_slot"),
+        ("OnApplicationQuit", "on_application_quit_slot"),
+        (
+            "OnApplicationFocusGained",
+            "on_application_focus_gained_slot",
+        ),
+        ("OnApplicationFocusLost", "on_application_focus_lost_slot"),
     ];
     let methods: Vec<syn::Ident> = callbacks
         .iter()
         .map(|(_, method)| format_ident!("{method}"))
         .collect();
     // Both arms of each probe pair, since method syntax only sees a trait that
-    // is in scope. Imported *anonymously*: a named import would bind sixteen
+    // is in scope. Imported *anonymously*: a named import would bind twenty-two
     // `__private` names in the builder body, and those bindings shadow the
     // enclosing module - including the script's own type, which the callsites
     // below name.

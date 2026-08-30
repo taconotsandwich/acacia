@@ -104,6 +104,21 @@ internal static partial class ScriptDispatchPacket
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
                     DestroyCallback),
+                ScriptDispatchControlKind.ApplicationQuit => InvokeManagedEntry(
+                    nameof(ScriptBridge.InvokeApplicationQuit),
+                    entry.GcHandle,
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    ApplicationQuitCallback),
+                ScriptDispatchControlKind.ApplicationFocusGained => InvokeManagedEntry(
+                    nameof(ScriptBridge.InvokeApplicationFocusGained),
+                    entry.GcHandle,
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    ApplicationFocusGainedCallback),
+                ScriptDispatchControlKind.ApplicationFocusLost => InvokeManagedEntry(
+                    nameof(ScriptBridge.InvokeApplicationFocusLost),
+                    entry.GcHandle,
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    ApplicationFocusLostCallback),
                 _ => throw new InvalidDataException("Lifecycle entry belongs to a non-lifecycle control."),
             };
             if (fatal is null)

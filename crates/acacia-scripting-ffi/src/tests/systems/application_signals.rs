@@ -1,0 +1,221 @@
+//! Application-signal dispatch on the managed path: who receives a signal, and
+//! how often the host raises one.
+//!
+//! The first group drives [`script_application_signal`] directly, so the
+//! recipient set and the single crossing are visible without a schedule. The
+//! second group runs a real `App` through [`ScriptingPlugin`], which is where
+//! the edge detection lives: it is the schedule, not the dispatch, that decides
+//! a signal is owed at all.
+
+use acacia_app::{App, AppExit, ApplicationFocus, MinimalPlugins};
+
+use crate::ScriptingPlugin;
+
+use super::fixtures::*;
+use super::*;
+
+const QUIT: u16 = CallbackMask::CB_APPLICATION_QUIT;
+const GAINED: u16 = CallbackMask::CB_APPLICATION_FOCUS_GAINED;
+const LOST: u16 = CallbackMask::CB_APPLICATION_FOCUS_LOST;
+
+/// Register one script type and attach one instance of it.
+fn add_signal_script(
+    world: &mut World,
+    entity: Entity,
+    script_type_id: ScriptTypeId,
+    gc_handle: u64,
+    mask_bits: u16,
+    started: bool,
+    enabled: bool,
+) {
+    let mask = CallbackMask(mask_bits);
+    register_script_type(world, script_type_id, "Signal", mask);
+    add_script(
+        world,
+        entity,
+        script_type_id,
+        gc_handle,
+        mask,
+        started,
+        enabled,
+    );
+}
+
+#[test]
+fn a_signal_reaches_every_started_script_that_opted_in() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut world = setup_world_with_dispatcher();
+    let first = world.spawn();
+    let second = world.spawn();
+    let bystander = world.spawn();
+    add_signal_script(&mut world, first, ScriptTypeId(90), 900, QUIT, true, true);
+    add_signal_script(&mut world, second, ScriptTypeId(91), 910, QUIT, true, true);
+    add_signal_script(
+        &mut world,
+        bystander,
+        ScriptTypeId(92),
+        920,
+        CallbackMask::CB_UPDATE,
+        true,
+        true,
+    );
+
+    script_application_signal(&mut world, ScriptDispatchControl::ApplicationQuit, QUIT);
+
+    assert_eq!(
+        signal_calls(),
+        vec![
+            (ScriptDispatchControl::ApplicationQuit, 900),
+            (ScriptDispatchControl::ApplicationQuit, 910),
+        ],
+        "only the scripts whose mask carries the bit are told"
+    );
+    assert_eq!(
+        control_order(),
+        vec![ScriptDispatchControl::ApplicationQuit],
+        "the whole fan-out is one managed crossing"
+    );
+}
+
+#[test]
+fn a_signal_skips_unstarted_and_disabled_scripts() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut world = setup_world_with_dispatcher();
+    let live = world.spawn();
+    let unstarted = world.spawn();
+    let disabled = world.spawn();
+    add_signal_script(&mut world, live, ScriptTypeId(93), 930, GAINED, true, true);
+    add_signal_script(
+        &mut world,
+        unstarted,
+        ScriptTypeId(94),
+        940,
+        GAINED,
+        false,
+        true,
+    );
+    add_signal_script(
+        &mut world,
+        disabled,
+        ScriptTypeId(95),
+        950,
+        GAINED,
+        true,
+        false,
+    );
+
+    script_application_signal(
+        &mut world,
+        ScriptDispatchControl::ApplicationFocusGained,
+        GAINED,
+    );
+
+    assert_eq!(
+        signal_calls(),
+        vec![(ScriptDispatchControl::ApplicationFocusGained, 930)]
+    );
+}
+
+#[test]
+fn a_signal_with_no_recipient_makes_no_crossing() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut world = setup_world_with_dispatcher();
+    let entity = world.spawn();
+    add_signal_script(&mut world, entity, ScriptTypeId(96), 960, LOST, true, true);
+
+    script_application_signal(&mut world, ScriptDispatchControl::ApplicationQuit, QUIT);
+
+    assert!(signal_calls().is_empty());
+    assert!(
+        control_order().is_empty(),
+        "an empty batch must not reach the managed side at all"
+    );
+}
+
+/// An `App` with the scripting plugin, the mock managed dispatcher, and one
+/// script that has opted into all three application callbacks.
+fn app_with_signal_script(gc_handle: u64) -> App {
+    install_counting_hooks();
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(ScriptingPlugin);
+    app.world.resource_mut::<ScriptDispatcher>().dispatch_packet = Some(mock_dispatch_packet);
+    let entity = app.world.spawn();
+    add_signal_script(
+        &mut app.world,
+        entity,
+        ScriptTypeId(97),
+        gc_handle,
+        QUIT | GAINED | LOST,
+        true,
+        true,
+    );
+    app
+}
+
+#[test]
+fn quit_fires_once_however_often_exit_is_requested() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut app = app_with_signal_script(970);
+    let exit = app.world.resource::<AppExit>().clone();
+
+    app.update();
+    assert!(signal_calls().is_empty(), "no exit requested yet");
+
+    exit.request();
+    exit.request_with_code(3);
+    app.update();
+    exit.request();
+    app.update();
+    app.update();
+
+    assert_eq!(
+        signal_calls(),
+        vec![(ScriptDispatchControl::ApplicationQuit, 970)],
+        "quit is delivered exactly once, however often exit is requested"
+    );
+}
+
+#[test]
+fn focus_signals_follow_the_edges_of_application_focus() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut app = app_with_signal_script(980);
+
+    app.update();
+    assert!(signal_calls().is_empty(), "a headless app never held focus");
+
+    app.world
+        .resource_mut::<ApplicationFocus>()
+        .set_focused(true);
+    app.update();
+    app.update();
+    assert_eq!(
+        signal_calls(),
+        vec![(ScriptDispatchControl::ApplicationFocusGained, 980)],
+        "gained fires on the zero-to-focused edge, once"
+    );
+
+    app.world
+        .resource_mut::<ApplicationFocus>()
+        .set_focused(false);
+    app.update();
+    app.update();
+    assert_eq!(
+        signal_calls(),
+        vec![
+            (ScriptDispatchControl::ApplicationFocusGained, 980),
+            (ScriptDispatchControl::ApplicationFocusLost, 980),
+        ],
+        "lost fires on the focused-to-zero edge, once"
+    );
+}

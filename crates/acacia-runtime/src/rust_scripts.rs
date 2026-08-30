@@ -42,7 +42,7 @@ mod wiring {
 
     #[cfg(feature = "native-plugin-dylib")]
     use acacia_app::app::DylibRegistry;
-    use acacia_app::App;
+    use acacia_app::{App, ApplicationSignal, ApplicationSignalCursor};
     use acacia_ecs::Resource;
     #[cfg(feature = "scripting")]
     use acacia_script_rs::ForeignClaim;
@@ -50,16 +50,18 @@ mod wiring {
     use acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL;
     use acacia_script_rs::{
         attach_pending_native_scripts, install_declared_script_nodes,
-        install_native_script_teardown_observer, native_script_fixed_update_key,
-        native_script_late_update_key, native_script_update_key, register_native_manifest,
-        register_script_components, resolve_script_access, run_native_fixed_update,
-        run_native_late_update, run_native_update, EventAccessRegistry, ForeignClaimTable,
-        NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest,
-        ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPT_UPDATE_PHASE,
+        install_native_script_teardown_observer, native_script_application_signal_key,
+        native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
+        register_native_manifest, register_script_components, resolve_script_access,
+        run_native_application_signal, run_native_fixed_update, run_native_late_update,
+        run_native_update, Callback, EventAccessRegistry, ForeignClaimTable, NativeDataRegistry,
+        NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest, ScriptsManifestFn,
+        NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
     };
     use acacia_scripting_core::schedule_sets::{
-        NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+        NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+        NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
     };
     use acacia_scripting_core::time::{install_script_time, TimeResource};
     #[cfg(feature = "scripting")]
@@ -337,9 +339,10 @@ mod wiring {
         Ok(())
     }
 
-    /// Install the three per-stage runners into the schedule, each at its
-    /// contracted phase and node key, capturing a clone of the shared registry.
-    /// The shared end-of-frame script routing pass owns attachment.
+    /// Install the three per-stage runners plus the application-signal runner
+    /// into the schedule, each at its contracted phase and node key, capturing a
+    /// clone of the shared registry. The shared end-of-frame script routing pass
+    /// owns attachment.
     fn install_lifecycle_systems(app: &mut App, handle: &Arc<NativeScriptRegistry>) {
         let update = handle.clone();
         app.schedule.upsert_exclusive_system(
@@ -368,6 +371,29 @@ mod wiring {
             NATIVE_SCRIPTS_LATE_UPDATE_SET,
             move |world| {
                 run_native_late_update(world, &late);
+            },
+        );
+
+        let signals = handle.clone();
+        // The cursor lives in the system itself, not in a resource: it is
+        // per-host bookkeeping ("which edges has *this* dispatcher consumed"),
+        // and the managed host owns a second, independent one. Owning it here is
+        // what makes `on_application_quit` fire exactly once however many times
+        // exit is requested.
+        let mut cursor = ApplicationSignalCursor::new();
+        app.schedule.upsert_exclusive_system(
+            NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
+            native_script_application_signal_key(),
+            NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET,
+            move |world| {
+                for signal in cursor.poll_world(world).into_iter().flatten() {
+                    let callback = match signal {
+                        ApplicationSignal::FocusGained => Callback::OnApplicationFocusGained,
+                        ApplicationSignal::FocusLost => Callback::OnApplicationFocusLost,
+                        ApplicationSignal::Quit => Callback::OnApplicationQuit,
+                    };
+                    run_native_application_signal(world, &signals, callback);
+                }
             },
         );
     }

@@ -215,6 +215,8 @@ impl AcaciaApp {
                 update(state);
             }
         }
+
+        sync_application_focus(&mut self.app.world);
     }
 
     fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
@@ -240,5 +242,27 @@ impl AcaciaApp {
                 .world
                 .insert_resource(WindowState::from_descriptor(descriptor));
         }
+        sync_application_focus(&mut self.app.world);
+    }
+}
+
+/// Re-derive application focus from the per-window states.
+///
+/// Winit only ever reports focus per window, so the application-level value is
+/// the fold: focused while any window is. Every path that creates, removes, or
+/// re-focuses a window funnels through here, so the resource can never drift
+/// from `Windows` - and because it is a fold, focus moving from one window of
+/// this application to another never dips it, which is exactly why that move is
+/// not an application-level focus change.
+fn sync_application_focus(world: &mut World) {
+    let focused = world
+        .get_resource::<Windows>()
+        .is_some_and(|windows| windows.any_focused());
+    if let Some(focus) = world.get_resource_mut::<ApplicationFocus>() {
+        focus.set_focused(focused);
+    } else {
+        let mut focus = ApplicationFocus::default();
+        focus.set_focused(focused);
+        world.insert_resource(focus);
     }
 }

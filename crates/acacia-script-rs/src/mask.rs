@@ -1,4 +1,4 @@
-//! Mapping the eight callback traits onto the engine's callback mask bits.
+//! Mapping the eleven callback traits onto the engine's callback mask bits.
 //!
 //! Rust scripts share the engine's [`acacia_scripting_core::CallbackMask`]
 //! representation with C#: one `u16`, one bit per lifecycle callback. This
@@ -12,7 +12,7 @@
 
 use acacia_scripting_core::CallbackMask;
 
-/// One of the eight lifecycle callbacks, in a form that maps to a mask bit and
+/// One of the eleven lifecycle callbacks, in a form that maps to a mask bit and
 /// to the corresponding trait/method names.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Callback {
@@ -32,11 +32,17 @@ pub enum Callback {
     OnDisable,
     /// [`crate::OnDestroy`] - `CB_DESTROY`.
     OnDestroy,
+    /// [`crate::OnApplicationQuit`] - `CB_APPLICATION_QUIT`.
+    OnApplicationQuit,
+    /// [`crate::OnApplicationFocusGained`] - `CB_APPLICATION_FOCUS_GAINED`.
+    OnApplicationFocusGained,
+    /// [`crate::OnApplicationFocusLost`] - `CB_APPLICATION_FOCUS_LOST`.
+    OnApplicationFocusLost,
 }
 
 impl Callback {
     /// Every callback, in lifecycle order.
-    pub const ALL: [Callback; 8] = [
+    pub const ALL: [Callback; 11] = [
         Callback::Awake,
         Callback::OnEnable,
         Callback::Start,
@@ -45,6 +51,9 @@ impl Callback {
         Callback::LateUpdate,
         Callback::OnDisable,
         Callback::OnDestroy,
+        Callback::OnApplicationQuit,
+        Callback::OnApplicationFocusGained,
+        Callback::OnApplicationFocusLost,
     ];
 
     /// The single `CallbackMask::CB_*` bit for this callback. These are the
@@ -59,6 +68,9 @@ impl Callback {
             Callback::LateUpdate => CallbackMask::CB_LATE,
             Callback::OnDisable => CallbackMask::CB_ON_DISABLE,
             Callback::OnDestroy => CallbackMask::CB_DESTROY,
+            Callback::OnApplicationQuit => CallbackMask::CB_APPLICATION_QUIT,
+            Callback::OnApplicationFocusGained => CallbackMask::CB_APPLICATION_FOCUS_GAINED,
+            Callback::OnApplicationFocusLost => CallbackMask::CB_APPLICATION_FOCUS_LOST,
         }
     }
 
@@ -73,6 +85,9 @@ impl Callback {
             Callback::LateUpdate => "LateUpdate",
             Callback::OnDisable => "OnDisable",
             Callback::OnDestroy => "OnDestroy",
+            Callback::OnApplicationQuit => "OnApplicationQuit",
+            Callback::OnApplicationFocusGained => "OnApplicationFocusGained",
+            Callback::OnApplicationFocusLost => "OnApplicationFocusLost",
         }
     }
 
@@ -87,6 +102,9 @@ impl Callback {
             Callback::LateUpdate => "late_update",
             Callback::OnDisable => "on_disable",
             Callback::OnDestroy => "on_destroy",
+            Callback::OnApplicationQuit => "on_application_quit",
+            Callback::OnApplicationFocusGained => "on_application_focus_gained",
+            Callback::OnApplicationFocusLost => "on_application_focus_lost",
         }
     }
 }

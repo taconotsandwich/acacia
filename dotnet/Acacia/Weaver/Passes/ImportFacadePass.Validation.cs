@@ -184,6 +184,13 @@ public sealed partial class ImportFacadePass
                 case ManagedTypeNames.IAwake: mask |= CbAwake; break;
                 case ManagedTypeNames.IOnEnable: mask |= CbOnEnable; break;
                 case ManagedTypeNames.IOnDisable: mask |= CbOnDisable; break;
+                case ManagedTypeNames.IOnApplicationQuit: mask |= CbApplicationQuit; break;
+                case ManagedTypeNames.IOnApplicationFocusGained:
+                    mask |= CbApplicationFocusGained;
+                    break;
+                case ManagedTypeNames.IOnApplicationFocusLost:
+                    mask |= CbApplicationFocusLost;
+                    break;
             }
         }
         return mask;

@@ -23,3 +23,12 @@ public interface ILateUpdate { void LateUpdate(); }
 
 /// <summary>Called when the behaviour or its Node is destroyed.</summary>
 public interface IOnDestroy { void OnDestroy(); }
+
+/// <summary>Called once, on every live behaviour, after the application has been asked to exit and before anything is torn down.</summary>
+public interface IOnApplicationQuit { void OnApplicationQuit(); }
+
+/// <summary>Called when the application gains input focus: it held no focused window and now holds at least one. Moving focus between two windows of the same application is not a gain.</summary>
+public interface IOnApplicationFocusGained { void OnApplicationFocusGained(); }
+
+/// <summary>Called when the application loses input focus: its last focused window stopped being focused.</summary>
+public interface IOnApplicationFocusLost { void OnApplicationFocusLost(); }

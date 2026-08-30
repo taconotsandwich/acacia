@@ -15,9 +15,11 @@
 //!
 //! - **Opt-in like C# interfaces.** Each lifecycle callback is a single-method
 //!   trait ([`Awake`], [`OnEnable`], [`Start`], [`Update`], [`FixedUpdate`],
-//!   [`LateUpdate`], [`OnDisable`], [`OnDestroy`]), exactly mirroring the C#
-//!   `IAwake`, `IOnEnable`, ... `IOnDestroy` interfaces. A script implements
-//!   only the callbacks it needs; there is no fat base trait to override.
+//!   [`LateUpdate`], [`OnDisable`], [`OnDestroy`], [`OnApplicationQuit`],
+//!   [`OnApplicationFocusGained`], [`OnApplicationFocusLost`]), exactly
+//!   mirroring the C# `IAwake`, `IOnEnable`, ... `IOnApplicationFocusLost`
+//!   interfaces. A script implements only the callbacks it needs; there is no
+//!   fat base trait to override.
 //! - **Zero callbacks is legal.** A struct that implements none of the
 //!   lifecycle traits is a perfectly valid script - a pure authored-data
 //!   holder, dispatched for nothing. See [`mask`] for how a type's callback set
@@ -77,6 +79,7 @@ mod test_prelude {
 
 pub mod abi;
 pub mod access;
+pub mod application;
 pub mod attach;
 pub mod callbacks;
 pub mod ctx;
@@ -145,11 +148,13 @@ pub use access::{
     EventAccessRegistry, EventAccessor, EventReadFn, ResourceAccessRegistry, ResourceAccessor,
     ResourceReadFn, ResourceWriteFn,
 };
+pub use application::run_native_application_signal;
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
 };
 pub use callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,
+    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
@@ -169,7 +174,9 @@ pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
 };
 pub use schedule::{
-    native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
+    native_script_application_signal_key, native_script_fixed_update_key,
+    native_script_late_update_key, native_script_update_key,
+    NATIVE_SCRIPT_APPLICATION_SIGNAL_NODE_VALUE, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
     NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
     NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
     NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,

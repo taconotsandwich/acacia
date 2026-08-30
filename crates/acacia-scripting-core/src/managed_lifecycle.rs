@@ -200,6 +200,9 @@ fn validate_callback_bit(callback_bit: u16) -> Result<(), ManagedLifecycleRegist
             | CallbackMask::CB_ON_ENABLE
             | CallbackMask::CB_ON_DISABLE
             | CallbackMask::CB_DESTROY
+            | CallbackMask::CB_APPLICATION_QUIT
+            | CallbackMask::CB_APPLICATION_FOCUS_GAINED
+            | CallbackMask::CB_APPLICATION_FOCUS_LOST
     ) {
         Ok(())
     } else {

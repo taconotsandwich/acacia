@@ -191,7 +191,7 @@ pub struct ScriptTypeEntry {
     drop_in_place: DropThunk,
     clone: CloneThunk,
     deserialize: DeserializeThunk,
-    callbacks: [Option<CallbackThunk>; 8],
+    callbacks: [Option<CallbackThunk>; 11],
     component_reads: Vec<String>,
     component_writes: Vec<String>,
     resource_reads: Vec<String>,

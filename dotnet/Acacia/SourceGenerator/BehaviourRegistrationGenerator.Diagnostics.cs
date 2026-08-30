@@ -283,6 +283,9 @@ namespace Acacia.SourceGenerator
         private const ushort CB_ON_ENABLE = 1 << 5;
         private const ushort CB_ON_DISABLE = 1 << 6;
         private const ushort CB_DESTROY = 1 << 7;
+        private const ushort CB_APPLICATION_QUIT = 1 << 8;
+        private const ushort CB_APPLICATION_FOCUS_GAINED = 1 << 9;
+        private const ushort CB_APPLICATION_FOCUS_LOST = 1 << 10;
 
         private static ushort ComputeCallbackMask(INamedTypeSymbol symbol)
         {
@@ -301,6 +304,9 @@ namespace Acacia.SourceGenerator
                     case "IAwake": mask |= CB_AWAKE; break;
                     case "IOnEnable": mask |= CB_ON_ENABLE; break;
                     case "IOnDisable": mask |= CB_ON_DISABLE; break;
+                    case "IOnApplicationQuit": mask |= CB_APPLICATION_QUIT; break;
+                    case "IOnApplicationFocusGained": mask |= CB_APPLICATION_FOCUS_GAINED; break;
+                    case "IOnApplicationFocusLost": mask |= CB_APPLICATION_FOCUS_LOST; break;
                 }
             }
             return mask;

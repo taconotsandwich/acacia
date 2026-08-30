@@ -70,6 +70,20 @@ internal sealed partial class DispatchPacketStartUpdateOrderScript : AcaciaScrip
     public void Update() => Calls.Add($"{Name}.Update");
 }
 
+internal sealed partial class DispatchPacketApplicationSignalScript : AcaciaScript,
+    IOnApplicationQuit,
+    IOnApplicationFocusGained,
+    IOnApplicationFocusLost
+{
+    internal static readonly List<string> Calls = new();
+
+    public void OnApplicationQuit() => Calls.Add("quit");
+
+    public void OnApplicationFocusGained() => Calls.Add("gained");
+
+    public void OnApplicationFocusLost() => Calls.Add("lost");
+}
+
 internal sealed partial class DispatchPacketAttachmentOnlyScript : AcaciaScript
 {
     protected override ulong WovenScriptLayoutId => 0xda01;
@@ -109,6 +123,32 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         ScriptDispatchPacket.OverlayBeginForTests = null;
         ScriptDispatchPacket.OverlayEndForTests = null;
         ScriptOwnerCache.EvictAll();
+    }
+
+    [Fact]
+    public void ApplicationSignalControlsReachTheirOwnCallback()
+    {
+        DispatchPacketApplicationSignalScript.Calls.Clear();
+        ulong handle = MarshalHelper.Alloc(new DispatchPacketApplicationSignalScript());
+        try
+        {
+            // One control per signal, exactly as the host emits them: the three
+            // are separate callbacks, never one call carrying a flag.
+            byte[] packet = BuildLifecycleControls(
+                (ScriptDispatchControlKind.ApplicationFocusGained, [handle]),
+                (ScriptDispatchControlKind.ApplicationFocusLost, [handle]),
+                (ScriptDispatchControlKind.ApplicationQuit, [handle]));
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+            Assert.Equal(
+                new[] { "gained", "lost", "quit" },
+                DispatchPacketApplicationSignalScript.Calls);
+        }
+        finally
+        {
+            AcaciaScript.Current = null;
+            MarshalHelper.Free(handle);
+        }
     }
 
     [Fact]

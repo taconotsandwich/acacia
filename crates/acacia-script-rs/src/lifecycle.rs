@@ -190,6 +190,11 @@ pub(crate) enum StateWriteKind {
     Enabled(bool),
     /// A transition sub-pass `lifecycle_active` advance.
     LifecycleActive(bool),
+    /// A checkpoint `started` advance. The node decides *during* its pass, from
+    /// its own started-set, and mirrors the answer here so the one table every
+    /// out-of-pass consumer reads - the application-signal runner, above all -
+    /// says the same thing for a declared type as for an exclusive one.
+    Started,
 }
 
 /// Apply buffered state writes at a flush barrier, in buffer order. Writes for
@@ -212,6 +217,7 @@ pub(crate) fn apply_state_writes(world: &mut World, writes: Vec<DeferredStateWri
             StateWriteKind::LifecycleActive(active) => {
                 states.set_lifecycle_active(write.entity, write.cid, active)
             }
+            StateWriteKind::Started => states.mark_started(write.entity, write.cid),
         }
     }
 }

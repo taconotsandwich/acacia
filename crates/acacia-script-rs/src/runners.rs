@@ -429,7 +429,7 @@ fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
 }
 
 /// The active-in-hierarchy instances in column `cid`, ascending by entity index.
-fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
+pub(crate) fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
     let mut entities = column_instances(world, cid);
     entities.retain(|&e| world.is_active_in_hierarchy(e));
     entities
@@ -446,9 +446,11 @@ fn is_enabled_now(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
 }
 
 /// Whether the update runner has work for a script type: a per-frame tick
-/// callback (whose `started` bookkeeping it advances) or an enable/disable
-/// callback (whose transitions only it fires). A type with neither is never
-/// scanned.
+/// callback (whose `started` bookkeeping it advances), an enable/disable
+/// callback (whose transitions only it fires), or an application callback -
+/// which fires only on *started* instances, so a type carrying nothing else
+/// still needs this pass to reach the checkpoint that marks them. A type with
+/// none of those is never scanned.
 fn needs_update_pass(entry: &ScriptTypeEntry) -> bool {
     entry.callback(Callback::Start).is_some()
         || entry.callback(Callback::Update).is_some()
@@ -456,6 +458,9 @@ fn needs_update_pass(entry: &ScriptTypeEntry) -> bool {
         || entry.callback(Callback::LateUpdate).is_some()
         || entry.callback(Callback::OnEnable).is_some()
         || entry.callback(Callback::OnDisable).is_some()
+        || entry.callback(Callback::OnApplicationQuit).is_some()
+        || entry.callback(Callback::OnApplicationFocusGained).is_some()
+        || entry.callback(Callback::OnApplicationFocusLost).is_some()
 }
 
 #[cfg(test)]

@@ -75,7 +75,7 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             }
             int start = previousCall + 1;
             ulong typeId = unchecked((ulong)(long)instructions[start].Operand);
-            byte callback = checked((byte)(int)instructions[start + 1].Operand);
+            ushort callback = checked((ushort)(int)instructions[start + 1].Operand);
             byte mode = checked((byte)(int)instructions[start + 2].Operand);
             var writeValues = new List<ulong>();
             for (int cursor = start + 3; cursor < index; cursor++)
@@ -177,6 +177,20 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         disableIl.Emit(OpCodes.Ret);
 
         AddEmptyCallback(module, script, typeof(IOnDestroy), "OnDestroy");
+
+        // Bodies as pure as they get: these three are exclusive because the
+        // callback table says so, never because their IL forced it.
+        AddEmptyCallback(module, script, typeof(IOnApplicationQuit), "OnApplicationQuit");
+        AddEmptyCallback(
+            module,
+            script,
+            typeof(IOnApplicationFocusGained),
+            "OnApplicationFocusGained");
+        AddEmptyCallback(
+            module,
+            script,
+            typeof(IOnApplicationFocusLost),
+            "OnApplicationFocusLost");
     }
 
     private static void AddOpaqueScript(ModuleDefinition module)

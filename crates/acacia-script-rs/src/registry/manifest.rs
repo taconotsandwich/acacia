@@ -34,6 +34,9 @@ pub(super) const fn callback_index(cb: Callback) -> usize {
         Callback::LateUpdate => 5,
         Callback::OnDisable => 6,
         Callback::OnDestroy => 7,
+        Callback::OnApplicationQuit => 8,
+        Callback::OnApplicationFocusGained => 9,
+        Callback::OnApplicationFocusLost => 10,
     }
 }
 
@@ -48,6 +51,9 @@ fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
         Callback::LateUpdate => record.late_update,
         Callback::OnDisable => record.on_disable,
         Callback::OnDestroy => record.on_destroy,
+        Callback::OnApplicationQuit => record.on_application_quit,
+        Callback::OnApplicationFocusGained => record.on_application_focus_gained,
+        Callback::OnApplicationFocusLost => record.on_application_focus_lost,
     }
 }
 
@@ -73,7 +79,7 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
 
     // Mask must agree with the null-ness of every thunk slot, both directions.
     let mask = CallbackMask(record.callback_mask);
-    let mut callbacks: [Option<CallbackThunk>; 8] = [None; 8];
+    let mut callbacks: [Option<CallbackThunk>; 11] = [None; 11];
     for cb in Callback::ALL {
         let mask_declares = mask.has(cb.mask_bit());
         let slot = record_slot(record, cb);

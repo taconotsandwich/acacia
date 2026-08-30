@@ -38,5 +38,16 @@ internal static class LifecycleDescriptorModel
             new(ManagedTypeNames.IOnEnable, "OnEnable", 1 << 5),
             new(ManagedTypeNames.IOnDisable, "OnDisable", 1 << 6, true),
             new(ManagedTypeNames.IOnDestroy, "OnDestroy", 1 << 7, true),
+            new(ManagedTypeNames.IOnApplicationQuit, "OnApplicationQuit", 1 << 8, true),
+            new(
+                ManagedTypeNames.IOnApplicationFocusGained,
+                "OnApplicationFocusGained",
+                1 << 9,
+                true),
+            new(
+                ManagedTypeNames.IOnApplicationFocusLost,
+                "OnApplicationFocusLost",
+                1 << 10,
+                true),
         };
 }

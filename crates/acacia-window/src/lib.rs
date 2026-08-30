@@ -280,6 +280,13 @@ impl Windows {
         self.states.contains_key(&id)
     }
 
+    /// Whether any window is focused. This is application focus: it stays true
+    /// while focus moves from one window of this app to another, and only the
+    /// zero/non-zero edges are a change the application as a whole sees.
+    pub fn any_focused(&self) -> bool {
+        self.states.values().any(|state| state.focused)
+    }
+
     pub fn len(&self) -> usize {
         self.states.len()
     }

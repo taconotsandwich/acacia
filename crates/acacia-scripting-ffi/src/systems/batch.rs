@@ -1,7 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{
-    DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
+    DispatchLifecycleEntry, DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
 };
 use acacia_scripting_core::ManagedScriptStore;
 
@@ -84,6 +84,33 @@ pub(super) fn build_tick_batch(
             entity_bits: s.entity_bits,
             script_type_id: s.script_type_id,
             flags,
+        });
+    }
+}
+
+/// Build the entry array for one application signal (`OnApplicationQuit`,
+/// `OnApplicationFocusGained`, `OnApplicationFocusLost`).
+///
+/// Same gate as a tick phase - active in hierarchy, enabled, started - because
+/// an application signal is a notification to a *live* script: one that has not
+/// run its `Start` yet is not told the application gained focus or is quitting.
+/// The entries are lifecycle entries, not phase entries: an application signal
+/// carries no per-phase flags and no delta time, so it rides the same
+/// `DispatchControlBatch::Lifecycle` vehicle as Awake/Enable/Disable/Destroy.
+pub(super) fn build_signal_batch(
+    index: &ScriptDispatchIndex,
+    entries: &mut Vec<DispatchLifecycleEntry>,
+    mask_bit: u16,
+) {
+    entries.clear();
+    for s in index.signal_phase(mask_bit) {
+        if !s.phase_active_in_hierarchy || s.enabled == 0 || s.started == 0 {
+            continue;
+        }
+        entries.push(DispatchLifecycleEntry {
+            gc_handle: s.gc_handle,
+            entity_bits: s.entity_bits,
+            script_type_id: s.script_type_id,
         });
     }
 }

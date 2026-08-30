@@ -67,6 +67,9 @@ public sealed partial class ImportFacadePass : IWeaverPass
     private const ushort CbOnEnable = 1 << 5;
     private const ushort CbOnDisable = 1 << 6;
     private const ushort CbDestroy = 1 << 7;
+    private const ushort CbApplicationQuit = 1 << 8;
+    private const ushort CbApplicationFocusGained = 1 << 9;
+    private const ushort CbApplicationFocusLost = 1 << 10;
 
     public string Name => "import-facade";
 

@@ -67,5 +67,6 @@ pub(super) const INSTANTIATE_GUIDANCE: &str = "`instantiate` reserves a fresh en
     immediate allocator write that cannot be serialized against the other declared \
     scripts running concurrently without collapsing their parallelism. Reserve \
     entities from a world-exclusive lifecycle callback (`awake` / `on_enable` / \
-    `on_disable` / `on_destroy`, which run exclusively even for a declared script), \
-    or make this script exclusive by removing its `#[script(access(..))]`.";
+    `on_disable` / `on_destroy`, or any `on_application_*` callback, all of which \
+    run exclusively even for a declared script), or make this script exclusive by \
+    removing its `#[script(access(..))]`.";

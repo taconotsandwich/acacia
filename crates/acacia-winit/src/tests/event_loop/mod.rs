@@ -1,6 +1,102 @@
 use super::*;
+use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{DeviceInfo, InputProvider};
+
+/// Focus a window that `Windows` already holds, the way `WindowEvent::Focused`
+/// does, and re-derive the application-level aggregate from it.
+fn set_window_focus(world: &mut World, id: acacia_window::WindowId, focused: bool) {
+    world
+        .resource_mut::<Windows>()
+        .get_mut(id)
+        .expect("window state")
+        .focused = focused;
+    sync_application_focus(world);
+}
+
+fn application_focused(world: &World) -> bool {
+    world.resource::<ApplicationFocus>().focused()
+}
+
+/// A world holding two windows of one application, both unfocused, with the
+/// application focus resource already derived from them. Windows are born
+/// focused, so the fixture clears both the way the platform does when the app
+/// starts in the background.
+fn world_with_two_windows() -> (World, acacia_window::WindowId, acacia_window::WindowId) {
+    let mut world = World::new();
+    let mut windows = Windows::default();
+    windows.insert(WindowState::from_descriptor_for(
+        PRIMARY_WINDOW_ID,
+        &WindowDescriptor::default(),
+    ));
+    let second = windows.create(&WindowDescriptor::default());
+    for id in [PRIMARY_WINDOW_ID, second] {
+        windows.get_mut(id).expect("window state").focused = false;
+    }
+    world.insert_resource(windows);
+    sync_application_focus(&mut world);
+    (world, PRIMARY_WINDOW_ID, second)
+}
+
+#[test]
+fn application_focus_is_the_fold_over_every_window() {
+    let (mut world, primary, second) = world_with_two_windows();
+    assert!(!application_focused(&world));
+
+    set_window_focus(&mut world, primary, true);
+    assert!(application_focused(&world));
+
+    set_window_focus(&mut world, second, true);
+    set_window_focus(&mut world, primary, false);
+    assert!(application_focused(&world));
+
+    set_window_focus(&mut world, second, false);
+    assert!(!application_focused(&world));
+}
+
+#[test]
+fn moving_focus_between_two_windows_of_this_application_signals_nothing() {
+    let (mut world, primary, second) = world_with_two_windows();
+    let mut cursor = ApplicationSignalCursor::new();
+
+    set_window_focus(&mut world, primary, true);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [Some(ApplicationSignal::FocusGained), None]
+    );
+
+    // Both halves of the move land in one frame, so the cursor samples the
+    // aggregate only after it has settled back to focused.
+    set_window_focus(&mut world, primary, false);
+    set_window_focus(&mut world, second, true);
+    assert_eq!(cursor.poll_world(&world), [None, None]);
+
+    set_window_focus(&mut world, second, false);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [Some(ApplicationSignal::FocusLost), None]
+    );
+}
+
+#[test]
+fn closing_the_last_focused_window_loses_application_focus() {
+    let (mut world, _primary, second) = world_with_two_windows();
+    let mut cursor = ApplicationSignalCursor::new();
+    set_window_focus(&mut world, second, true);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [Some(ApplicationSignal::FocusGained), None]
+    );
+
+    world.resource_mut::<Windows>().remove(second);
+    sync_application_focus(&mut world);
+
+    assert!(!application_focused(&world));
+    assert_eq!(
+        cursor.poll_world(&world),
+        [Some(ApplicationSignal::FocusLost), None]
+    );
+}
 
 #[test]
 fn requested_exit_code_observes_the_first_published_request() {

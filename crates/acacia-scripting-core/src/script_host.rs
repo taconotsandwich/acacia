@@ -40,6 +40,12 @@ impl CallbackMask {
     pub const CB_ON_ENABLE: u16 = 1 << 5;
     pub const CB_ON_DISABLE: u16 = 1 << 6;
     pub const CB_DESTROY: u16 = 1 << 7;
+    /// Application-level signals. Unlike the bits above these are not per-entity
+    /// events: the host raises them once for the whole process and fans them out
+    /// to every attached script that opted in.
+    pub const CB_APPLICATION_QUIT: u16 = 1 << 8;
+    pub const CB_APPLICATION_FOCUS_GAINED: u16 = 1 << 9;
+    pub const CB_APPLICATION_FOCUS_LOST: u16 = 1 << 10;
 
     pub const ALL: Self = Self(
         Self::CB_START
@@ -49,7 +55,10 @@ impl CallbackMask {
             | Self::CB_DESTROY
             | Self::CB_AWAKE
             | Self::CB_ON_ENABLE
-            | Self::CB_ON_DISABLE,
+            | Self::CB_ON_DISABLE
+            | Self::CB_APPLICATION_QUIT
+            | Self::CB_APPLICATION_FOCUS_GAINED
+            | Self::CB_APPLICATION_FOCUS_LOST,
     );
 
     pub const NONE: Self = Self(0);

@@ -21,9 +21,9 @@ fn symbol_name_is_canonical_and_unversioned() {
 #[test]
 fn record_size_and_align_pinned() {
     // Concrete pins for the 64-bit host, complementing the target-relative
-    // const assertions in the parent module: 32 pointers plus the packed
+    // const assertions in the parent module: 35 pointers plus the packed
     // mask/execution_order 8-byte unit.
-    assert_eq!(size_of::<ScriptRecord>(), 264);
+    assert_eq!(size_of::<ScriptRecord>(), 288);
     assert_eq!(align_of::<ScriptRecord>(), 8);
 }
 

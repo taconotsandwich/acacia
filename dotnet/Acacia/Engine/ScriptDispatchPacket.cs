@@ -21,6 +21,12 @@ internal static partial class ScriptDispatchPacket
         static state => ScriptBridge.InvokeDestroy(state.GcHandle, state.EntityBits);
     private static readonly Action<LifecycleInvocation> StartCallback =
         static state => ScriptBridge.InvokeStart(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> ApplicationQuitCallback =
+        static state => ScriptBridge.InvokeApplicationQuit(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> ApplicationFocusGainedCallback =
+        static state => ScriptBridge.InvokeApplicationFocusGained(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> ApplicationFocusLostCallback =
+        static state => ScriptBridge.InvokeApplicationFocusLost(state.GcHandle, state.EntityBits);
     private static readonly Action<AttachmentInvocation> BindAttachmentCallback =
         static state => ScriptBridge.InvokeBindAttachment(
             state.GcHandle,
@@ -356,7 +362,10 @@ internal static partial class ScriptDispatchPacket
         ScriptDispatchControlKind.Awake or
         ScriptDispatchControlKind.Enable or
         ScriptDispatchControlKind.Disable or
-        ScriptDispatchControlKind.Destroy => ScriptPacketWire.DispatchLifecycleEntrySize,
+        ScriptDispatchControlKind.Destroy or
+        ScriptDispatchControlKind.ApplicationQuit or
+        ScriptDispatchControlKind.ApplicationFocusGained or
+        ScriptDispatchControlKind.ApplicationFocusLost => ScriptPacketWire.DispatchLifecycleEntrySize,
         ScriptDispatchControlKind.RetireReferences => ScriptPacketWire.RetirementIdentitySize,
         ScriptDispatchControlKind.Collision3D or
         ScriptDispatchControlKind.Collision2D => ScriptPacketWire.DispatchCollisionEntrySize,
@@ -390,6 +399,9 @@ internal static partial class ScriptDispatchPacket
             case ScriptDispatchControlKind.Enable:
             case ScriptDispatchControlKind.Disable:
             case ScriptDispatchControlKind.Destroy:
+            case ScriptDispatchControlKind.ApplicationQuit:
+            case ScriptDispatchControlKind.ApplicationFocusGained:
+            case ScriptDispatchControlKind.ApplicationFocusLost:
                 for (int index = 0; index < entryCount; index++)
                 {
                     ScriptPacketWire.ReadDispatchLifecycleEntry(

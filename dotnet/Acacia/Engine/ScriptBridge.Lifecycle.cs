@@ -109,6 +109,34 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, () => ((ILateUpdate)behaviour).LateUpdate());
     }
 
+    public static void InvokeApplicationQuit(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationQuit));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(behaviour, () => ((IOnApplicationQuit)behaviour).OnApplicationQuit());
+    }
+
+    public static void InvokeApplicationFocusGained(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationFocusGained));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(
+            behaviour,
+            () => ((IOnApplicationFocusGained)behaviour).OnApplicationFocusGained());
+    }
+
+    public static void InvokeApplicationFocusLost(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationFocusLost));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(
+            behaviour,
+            () => ((IOnApplicationFocusLost)behaviour).OnApplicationFocusLost());
+    }
+
     public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript? behaviour = null;

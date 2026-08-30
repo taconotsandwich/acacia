@@ -370,6 +370,9 @@ fn control_layout(
                     | ScriptDispatchControl::Enable
                     | ScriptDispatchControl::Disable
                     | ScriptDispatchControl::Destroy
+                    | ScriptDispatchControl::ApplicationQuit
+                    | ScriptDispatchControl::ApplicationFocusGained
+                    | ScriptDispatchControl::ApplicationFocusLost
             ));
             assert!(!entries.is_empty());
             (

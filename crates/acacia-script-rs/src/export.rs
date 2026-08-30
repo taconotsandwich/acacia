@@ -48,7 +48,8 @@ use linkme::distributed_slice;
 pub use ::alloc::{string::String, vec::Vec};
 
 use crate::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,
+    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 use crate::mask::Callback;
@@ -198,7 +199,7 @@ fn leak_section<T: 'static>(built: Vec<T>) -> (usize, *const T) {
 pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     deserialize: DeserializeThunk,
-    slots: [OptCallbackThunk; 8],
+    slots: [OptCallbackThunk; 11],
     access: [AccessList; 5],
     fields: &'static [FieldMeta],
 ) -> ScriptRecord {
@@ -228,6 +229,9 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         late_update: slots[5],
         on_disable: slots[6],
         on_destroy: slots[7],
+        on_application_quit: slots[8],
+        on_application_focus_gained: slots[9],
+        on_application_focus_lost: slots[10],
         component_reads: access[0],
         component_writes: access[1],
         resource_reads: access[2],
@@ -522,6 +526,30 @@ define_callback_probe!(
     OnDestroySlot,
     OnDestroySlotFallback,
     on_destroy_slot
+);
+define_callback_probe!(
+    OnApplicationQuit,
+    on_application_quit,
+    on_application_quit_thunk,
+    OnApplicationQuitSlot,
+    OnApplicationQuitSlotFallback,
+    on_application_quit_slot
+);
+define_callback_probe!(
+    OnApplicationFocusGained,
+    on_application_focus_gained,
+    on_application_focus_gained_thunk,
+    OnApplicationFocusGainedSlot,
+    OnApplicationFocusGainedSlotFallback,
+    on_application_focus_gained_slot
+);
+define_callback_probe!(
+    OnApplicationFocusLost,
+    on_application_focus_lost,
+    on_application_focus_lost_thunk,
+    OnApplicationFocusLostSlot,
+    OnApplicationFocusLostSlotFallback,
+    on_application_focus_lost_slot
 );
 
 #[cfg(test)]

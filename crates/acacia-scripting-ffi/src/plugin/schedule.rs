@@ -1,5 +1,8 @@
 use acacia_app::app::App;
+use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::Phase;
+use acacia_scripting_core::script_host::CallbackMask;
+use acacia_scripting_core::script_packet::ScriptDispatchControl;
 use acacia_scripting_core::time::install_script_time;
 
 #[cfg(feature = "internal-physics")]
@@ -9,7 +12,7 @@ use crate::ffi::collision_events::{
 };
 #[cfg(feature = "internal-physics")]
 use crate::systems::run_script_dispatch_scope;
-use crate::systems::{script_active_transitions, script_swap_events};
+use crate::systems::{script_active_transitions, script_application_signal, script_swap_events};
 
 pub(super) fn install_script_schedule(app: &mut App) {
     // The script clock. Shared with the native Rust-script host rather than owned
@@ -25,8 +28,54 @@ pub(super) fn install_script_schedule(app: &mut App) {
         script_active_transitions(world);
     });
 
+    install_application_signals(app);
+
     install_collision_event_dispatch(app);
     configure_collision_event_dispatch_order(app);
+}
+
+/// Install the managed application-signal dispatch at `Phase::PostRender`.
+///
+/// Last phase in the frame, for two reasons that agree:
+///
+/// - a quit requested from `Update` still reaches scripts in the frame it was
+///   requested, because the windowing backend only checks for a requested exit
+///   once the frame's schedule has returned;
+/// - every script that exists this frame has already run its `Start`, so an edge
+///   the cursor consumes is never spent on a frame where the gate would drop it.
+///
+/// Teardown is despawn-driven and runs after the schedule at process exit, so
+/// `OnApplicationQuit` always precedes `OnDisable`/`OnDestroy`.
+///
+/// The cursor lives in the system rather than in a resource: it is per-host
+/// bookkeeping (the native Rust host owns a second, independent one), and owning
+/// it here is what makes `OnApplicationQuit` fire exactly once however many
+/// times exit is requested.
+fn install_application_signals(app: &mut App) {
+    let mut cursor = ApplicationSignalCursor::new();
+    app.add_exclusive_system_to_set(
+        Phase::PostRender,
+        "script_application_signals",
+        move |world| {
+            for signal in cursor.poll_world(world).into_iter().flatten() {
+                let (control, mask_bit) = match signal {
+                    ApplicationSignal::FocusGained => (
+                        ScriptDispatchControl::ApplicationFocusGained,
+                        CallbackMask::CB_APPLICATION_FOCUS_GAINED,
+                    ),
+                    ApplicationSignal::FocusLost => (
+                        ScriptDispatchControl::ApplicationFocusLost,
+                        CallbackMask::CB_APPLICATION_FOCUS_LOST,
+                    ),
+                    ApplicationSignal::Quit => (
+                        ScriptDispatchControl::ApplicationQuit,
+                        CallbackMask::CB_APPLICATION_QUIT,
+                    ),
+                };
+                script_application_signal(world, control, mask_bit);
+            }
+        },
+    );
 }
 
 pub(super) fn configure_network_schedule_order(app: &mut App) {

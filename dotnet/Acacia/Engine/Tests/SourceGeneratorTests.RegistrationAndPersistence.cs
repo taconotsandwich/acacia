@@ -76,7 +76,8 @@ public partial class SourceGeneratorTests
             {
                 public sealed class Everything : AcaciaScript,
                     IAwake, IStart, IUpdate, IFixedUpdate, ILateUpdate,
-                    IOnEnable, IOnDisable, IOnDestroy
+                    IOnEnable, IOnDisable, IOnDestroy,
+                    IOnApplicationQuit, IOnApplicationFocusGained, IOnApplicationFocusLost
                 {
                     public void Awake() {}
                     public void Start() {}
@@ -86,6 +87,9 @@ public partial class SourceGeneratorTests
                     public void OnEnable() {}
                     public void OnDisable() {}
                     public void OnDestroy() {}
+                    public void OnApplicationQuit() {}
+                    public void OnApplicationFocusGained() {}
+                    public void OnApplicationFocusLost() {}
                 }
             }
             """;
@@ -107,12 +111,14 @@ public partial class SourceGeneratorTests
                 s => s.HintName == "ScriptFactory.g.cs")
             .SourceText.ToString();
 
-        // All eight bits set is 0xFF, which must print as four digits.
-        Assert.Contains(", 0x00FF)", registrationSource);
-        Assert.Contains(", 0x00FF, static () =>", registrationSource);
-        Assert.Contains("callbackMask = 0x00FF;", factorySource);
-        Assert.DoesNotContain("0xFF)", registrationSource);
-        Assert.DoesNotContain("callbackMask = 0xFF;", factorySource);
+        // All eleven callbacks set is 0x07FF - three of those bits live above
+        // the first byte, so a :X2 specifier would print "0x7FF" and a
+        // byte-wide mask would lose them outright.
+        Assert.Contains(", 0x07FF)", registrationSource);
+        Assert.Contains(", 0x07FF, static () =>", registrationSource);
+        Assert.Contains("callbackMask = 0x07FF;", factorySource);
+        Assert.DoesNotContain("0x7FF)", registrationSource);
+        Assert.DoesNotContain("callbackMask = 0x7FF;", factorySource);
         Assert.Contains("out ushort callbackMask", factorySource);
     }
 

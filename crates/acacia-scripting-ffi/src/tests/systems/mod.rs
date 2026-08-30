@@ -200,6 +200,19 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
                     mock_on_destroy(entry.gc_handle, entry.entity_bits);
                 }
             }
+            ScriptDispatchControl::ApplicationQuit
+            | ScriptDispatchControl::ApplicationFocusGained
+            | ScriptDispatchControl::ApplicationFocusLost => {
+                let entries = view.records::<DispatchLifecycleEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "test lifecycle entries",
+                )?;
+                CONTROL_ORDER.with(|order| order.borrow_mut().push(control.control));
+                for entry in entries {
+                    mock_application_signal(control.control, entry.gc_handle);
+                }
+            }
             ScriptDispatchControl::Awake
             | ScriptDispatchControl::RetireReferences
             | ScriptDispatchControl::PumpEvents
@@ -237,6 +250,12 @@ thread_local! {
     static DISABLE_COUNT: Cell<u32> = const { Cell::new(0) };
     static DESTROY_COUNT: Cell<u32> = const { Cell::new(0) };
     static CONTROL_ORDER: RefCell<Vec<ScriptDispatchControl>> = const { RefCell::new(Vec::new()) };
+    /// One record per application-signal callback: (control, gc handle). Keeps
+    /// the receiving script visible, which is what the fan-out tests assert.
+    /// The crossing itself is counted once per control record in
+    /// `CONTROL_ORDER`.
+    static SIGNAL_CALLS: RefCell<Vec<(ScriptDispatchControl, u64)>> =
+        const { RefCell::new(Vec::new()) };
     static FRAME_BEGIN_COUNT: Cell<u32> = const { Cell::new(0) };
     static FRAME_END_COUNT: Cell<u32> = const { Cell::new(0) };
     static FRAME_DEPTH: Cell<u32> = const { Cell::new(0) };
@@ -252,6 +271,7 @@ fn reset_counts() {
     DISABLE_COUNT.with(|c| c.set(0));
     DESTROY_COUNT.with(|c| c.set(0));
     CONTROL_ORDER.with(|order| order.borrow_mut().clear());
+    SIGNAL_CALLS.with(|calls| calls.borrow_mut().clear());
     FRAME_BEGIN_COUNT.with(|c| c.set(0));
     FRAME_END_COUNT.with(|c| c.set(0));
     FRAME_DEPTH.with(|c| c.set(0));
@@ -292,6 +312,14 @@ fn disable_count() -> u32 {
 
 fn destroy_count() -> u32 {
     DESTROY_COUNT.with(|c| c.get())
+}
+
+fn signal_calls() -> Vec<(ScriptDispatchControl, u64)> {
+    SIGNAL_CALLS.with(|calls| calls.borrow().clone())
+}
+
+fn control_order() -> Vec<ScriptDispatchControl> {
+    CONTROL_ORDER.with(|order| order.borrow().clone())
 }
 
 fn frame_begin_count() -> u32 {
@@ -356,6 +384,11 @@ fn mock_on_destroy(_gc: u64, _entity: u64) {
     CONTROL_ORDER.with(|order| order.borrow_mut().push(ScriptDispatchControl::Destroy));
 }
 
+fn mock_application_signal(control: ScriptDispatchControl, gc: u64) {
+    record_callback_frame_presence();
+    SIGNAL_CALLS.with(|calls| calls.borrow_mut().push((control, gc)));
+}
+
 fn mock_frame_begin() {
     FRAME_BEGIN_COUNT.with(|c| c.set(c.get() + 1));
     FRAME_DEPTH.with(|c| c.set(c.get() + 1));
@@ -366,6 +399,8 @@ fn mock_frame_end() {
     FRAME_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
 }
 
+#[path = "application_signals.rs"]
+mod application_signals;
 #[path = "dispatch_callbacks.rs"]
 mod dispatch_callbacks;
 #[path = "dispatch_frames.rs"]

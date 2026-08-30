@@ -18,8 +18,8 @@ pub(crate) use index::{
 pub(crate) use sequential::run_script_dispatch_scope;
 pub use sequential::run_script_dispatch_scope_dyn;
 pub use sequential::{
-    discard_script_commands, script_active_transitions, script_fixed_update, script_late_update,
-    script_swap_events, script_update,
+    discard_script_commands, script_active_transitions, script_application_signal,
+    script_fixed_update, script_late_update, script_swap_events, script_update,
 };
 pub use teardown::{
     begin_managed_play_teardown, end_managed_play_teardown, install_script_teardown_observer,

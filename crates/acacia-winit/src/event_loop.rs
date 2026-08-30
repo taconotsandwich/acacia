@@ -12,8 +12,10 @@ use acacia_app::AppExit;
 use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
-use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, ShutdownFailure, Time};
-use acacia_ecs::FixedTimestep;
+use acacia_app::{
+    App, ApplicationFocus, CursorLockMode, FullscreenMode, PlayerConfig, ShutdownFailure, Time,
+};
+use acacia_ecs::{FixedTimestep, World};
 use acacia_gpu::api::{
     CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
     TextureViewDescriptor,

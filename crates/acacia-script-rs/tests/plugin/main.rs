@@ -17,8 +17,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use acacia_ecs::{Entity, World};
 use acacia_script_rs::{
     combine, export_scripts, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate,
-    NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName,
-    ScriptSeams, Start, Update,
+    NativeScriptRegistry, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost,
+    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start,
+    Update,
 };
 use acacia_scripting_core::glam::Vec3;
 
@@ -31,7 +32,7 @@ mod shadowing;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
 
-/// Opts into all eight lifecycle callbacks; each records a distinct bit so a
+/// Opts into all eleven lifecycle callbacks; each records a distinct bit so a
 /// dispatched thunk proves it reached the *right* method. Bit `1 << i` matches
 /// `Callback::ALL[i]`.
 #[script]
@@ -78,6 +79,21 @@ impl OnDisable for Full {
 impl OnDestroy for Full {
     fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
         self.fired |= 1 << 7;
+    }
+}
+impl OnApplicationQuit for Full {
+    fn on_application_quit(&mut self, _cx: &mut ScriptCtx) {
+        self.fired |= 1 << 8;
+    }
+}
+impl OnApplicationFocusGained for Full {
+    fn on_application_focus_gained(&mut self, _cx: &mut ScriptCtx) {
+        self.fired |= 1 << 9;
+    }
+}
+impl OnApplicationFocusLost for Full {
+    fn on_application_focus_lost(&mut self, _cx: &mut ScriptCtx) {
+        self.fired |= 1 << 10;
     }
 }
 

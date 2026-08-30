@@ -185,6 +185,7 @@ impl AcaciaApp {
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
         }
+        sync_application_focus(&mut self.app.world);
     }
 
     #[cfg(target_arch = "wasm32")]

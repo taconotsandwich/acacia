@@ -5,6 +5,7 @@ mod exit;
 mod native_plugins;
 mod runtime;
 mod shutdown;
+mod signals;
 
 pub use exit::AppExit;
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
@@ -15,6 +16,7 @@ pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregist
 #[cfg(feature = "std")]
 pub use runtime::TickPanic;
 pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
+pub use signals::{ApplicationFocus, ApplicationSignal, ApplicationSignalCursor};
 
 /// The root engine object. Owns the World and Schedule, provides a builder
 /// API for adding plugins, systems, resources, and events.

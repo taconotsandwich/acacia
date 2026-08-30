@@ -109,6 +109,9 @@ fn record_ev<T: Default + Clone>(
         late_update: None,
         on_disable: None,
         on_destroy: None,
+        on_application_quit: None,
+        on_application_focus_gained: None,
+        on_application_focus_lost: None,
         component_reads: AccessList {
             names: cr.as_ptr(),
             count: cr.len(),

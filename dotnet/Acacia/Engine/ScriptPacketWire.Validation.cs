@@ -200,7 +200,10 @@ internal static partial class ScriptPacketWire
         bool lifecycleKind = record.Kind is ScriptDispatchControlKind.BindAttachment or
             ScriptDispatchControlKind.Awake or
             ScriptDispatchControlKind.Enable or ScriptDispatchControlKind.Disable or
-            ScriptDispatchControlKind.Destroy;
+            ScriptDispatchControlKind.Destroy or
+            ScriptDispatchControlKind.ApplicationQuit or
+            ScriptDispatchControlKind.ApplicationFocusGained or
+            ScriptDispatchControlKind.ApplicationFocusLost;
         bool physicsKind = record.Kind is ScriptDispatchControlKind.Collision3D or
             ScriptDispatchControlKind.Trigger3D or ScriptDispatchControlKind.Collision2D or
             ScriptDispatchControlKind.Trigger2D;

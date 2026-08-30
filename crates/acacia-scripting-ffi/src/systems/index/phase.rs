@@ -26,6 +26,20 @@ impl ScriptDispatchIndex {
             .map(|&position| &self.entries[position].script)
     }
 
+    /// Every indexed script implementing `mask_bit`, in dispatch order.
+    ///
+    /// Application signals arrive at most once per frame, so they walk the whole
+    /// ordered list instead of paying for a standing position list per bit the
+    /// way the per-frame tick phases do. Reads no phase index, so it needs only
+    /// the ordering to be settled.
+    pub(crate) fn signal_phase(&self, mask_bit: u16) -> impl Iterator<Item = &IndexedScript> {
+        debug_assert!(!self.order_dirty);
+        self.entries
+            .iter()
+            .map(|entry| &entry.script)
+            .filter(move |script| CallbackMask(script.callback_mask).has(mask_bit))
+    }
+
     pub(super) fn rebuild_derived_indexes(&mut self) {
         self.positions.clear();
         self.by_entity.clear();

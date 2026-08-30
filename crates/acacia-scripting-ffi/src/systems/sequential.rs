@@ -9,7 +9,7 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{ScriptDispatchControl, ScriptDispatchPhase};
 
 use super::active::dispatch_active_transitions;
-use super::batch::{build_tick_batch, build_update_batch, mark_started};
+use super::batch::{build_signal_batch, build_tick_batch, build_update_batch, mark_started};
 use super::guards::{DeferredDispatchGuard, ScriptCommandCommitGuard};
 use super::index::{ensure_dispatch_index, refresh_indexed_phase_activity, ScriptDispatchIndex};
 use super::slots::ScriptDispatchScratch;
@@ -148,6 +148,62 @@ fn dispatch_tick_phase(
     }
     scratch.phase_entries.clear();
     world.insert_resource(scratch);
+    flush_script_commands(world);
+    bail_if_managed_dispatch_failed(world);
+    command_guard.commit();
+}
+
+/// Fan one application signal out to every managed script that opted in.
+///
+/// `control`/`mask_bit` must be a matched application-signal pair. Whether a
+/// signal is owed at all is the caller's decision (see
+/// `acacia_app::ApplicationSignalCursor`), so this stays a pure dispatch step.
+///
+/// The batch crosses as one `DispatchControlBatch::Lifecycle` under exclusive
+/// world access rather than through the managed lifecycle event graph: an
+/// application signal is not per-entity, arrives at most once per frame, and
+/// every script's descriptor for these three callbacks is world-exclusive, so a
+/// per-type parallel graph would buy nothing.
+pub fn script_application_signal(world: &mut World, control: ScriptDispatchControl, mask_bit: u16) {
+    debug_assert!(matches!(
+        control,
+        ScriptDispatchControl::ApplicationQuit
+            | ScriptDispatchControl::ApplicationFocusGained
+            | ScriptDispatchControl::ApplicationFocusLost
+    ));
+    if world
+        .resource::<ScriptDispatcher>()
+        .dispatch_packet
+        .is_none()
+    {
+        return;
+    }
+    if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
+        return;
+    }
+    let mut entries = Vec::new();
+    build_signal_batch(
+        &world.resource::<ScriptDispatchIndex>(),
+        &mut entries,
+        mask_bit,
+    );
+    if entries.is_empty() {
+        return;
+    }
+    let command_guard;
+    {
+        let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            return;
+        };
+        command_guard = ScriptCommandCommitGuard::enter();
+        let _deferred_guard = DeferredDispatchGuard::enter(world);
+        bail_if_managed_dispatch_failed(world);
+        dispatch_controls(
+            world,
+            &[DispatchControlBatch::Lifecycle { control, entries }],
+        );
+        bail_if_managed_dispatch_failed(world);
+    }
     flush_script_commands(world);
     bail_if_managed_dispatch_failed(world);
     command_guard.commit();

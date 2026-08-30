@@ -120,7 +120,7 @@ pub(super) const E: AccessList = EMPTY_ACCESS;
 macro_rules! eq_record {
     ($ty:ty, $name:expr, $cr:expr, $cw:expr, $rr:expr, $rw:expr) => {{
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 8] = [
+        let slots: [crate::abi::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),
@@ -129,6 +129,9 @@ macro_rules! eq_record {
             (&Probe::<$ty>(::core::marker::PhantomData)).late_update_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_disable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_destroy_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_quit_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_focus_gained_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_focus_lost_slot(),
         ];
         make_record::<$ty>(
             $name,

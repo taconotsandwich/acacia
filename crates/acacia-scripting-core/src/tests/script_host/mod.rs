@@ -25,19 +25,20 @@ fn callback_mask_has_checks_bits() {
 
 #[test]
 fn callback_mask_holds_bits_above_the_first_byte() {
-    // The mask is sixteen bits wide. Bits 8..16 carry no callback today, but
-    // the type must already store and test them, or narrowing it back to a
-    // byte would go unnoticed until a callback claims one.
-    let high = 1u16 << 8;
-    let mask = CallbackMask(CallbackMask::CB_AWAKE | high);
-    assert_eq!(mask.0, 0x0101);
-    assert!(mask.has(high));
+    // The mask is sixteen bits wide. Bits 8..11 are the application callbacks;
+    // bits 11..16 carry none yet, but the type must already store and test them,
+    // or narrowing it back to a byte would go unnoticed until one is claimed.
+    let spare = 1u16 << 11;
+    let mask = CallbackMask(CallbackMask::CB_AWAKE | spare);
+    assert_eq!(mask.0, 0x0801);
+    assert!(mask.has(spare));
     assert!(mask.has(CallbackMask::CB_AWAKE));
-    assert!(!mask.has(1 << 9));
+    assert!(!mask.has(1 << 12));
     assert!(
-        !CallbackMask::ALL.has(high),
-        "ALL is still the eight low bits"
+        CallbackMask::ALL.has(CallbackMask::CB_APPLICATION_QUIT),
+        "a callback above the first byte is a real member of ALL"
     );
+    assert!(!CallbackMask::ALL.has(spare), "ALL claims no spare bit");
 }
 
 #[test]
@@ -51,6 +52,9 @@ fn callback_mask_all_has_every_bit() {
     assert!(mask.has(CallbackMask::CB_AWAKE));
     assert!(mask.has(CallbackMask::CB_ON_ENABLE));
     assert!(mask.has(CallbackMask::CB_ON_DISABLE));
+    assert!(mask.has(CallbackMask::CB_APPLICATION_QUIT));
+    assert!(mask.has(CallbackMask::CB_APPLICATION_FOCUS_GAINED));
+    assert!(mask.has(CallbackMask::CB_APPLICATION_FOCUS_LOST));
 }
 
 #[test]
@@ -64,4 +68,7 @@ fn callback_mask_none_has_no_bits() {
     assert!(!mask.has(CallbackMask::CB_AWAKE));
     assert!(!mask.has(CallbackMask::CB_ON_ENABLE));
     assert!(!mask.has(CallbackMask::CB_ON_DISABLE));
+    assert!(!mask.has(CallbackMask::CB_APPLICATION_QUIT));
+    assert!(!mask.has(CallbackMask::CB_APPLICATION_FOCUS_GAINED));
+    assert!(!mask.has(CallbackMask::CB_APPLICATION_FOCUS_LOST));
 }

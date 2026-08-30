@@ -26,7 +26,10 @@ use acacia_ecs::{FixedTimestep, Phase, Res, ResMut};
 
 #[cfg(feature = "std")]
 pub use app::TickPanic;
-pub use app::{App, AppExit, ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
+pub use app::{
+    App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, ShutdownFailure,
+    ShutdownHookFailure, ShutdownHookFailureKind,
+};
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use layer_settings::LayerSettings;
@@ -71,6 +74,9 @@ impl PluginGroup for MinimalPlugins {
     fn build(self, app: &mut App) {
         if app.world.get_resource::<AppExit>().is_none() {
             app.add_resource(AppExit::default());
+        }
+        if app.world.get_resource::<ApplicationFocus>().is_none() {
+            app.add_resource(ApplicationFocus::default());
         }
         if app.world.get_resource::<Time>().is_none() {
             app.add_resource(Time::default());

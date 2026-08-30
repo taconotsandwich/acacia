@@ -426,7 +426,7 @@ pub struct ScriptRecord {
     /// Byte length of the name.
     pub name_len: usize,
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
-    /// Must agree with the null-ness of the eight thunk slots below.
+    /// Must agree with the null-ness of the eleven thunk slots below.
     pub callback_mask: u16,
     /// The script's execution order: lower runs earlier within a stage, `0` is
     /// the default, negative is allowed. Scripts with equal order run in
@@ -463,6 +463,12 @@ pub struct ScriptRecord {
     pub on_disable: OptCallbackThunk,
     /// `OnDestroy` thunk, or null.
     pub on_destroy: OptCallbackThunk,
+    /// `OnApplicationQuit` thunk, or null.
+    pub on_application_quit: OptCallbackThunk,
+    /// `OnApplicationFocusGained` thunk, or null.
+    pub on_application_focus_gained: OptCallbackThunk,
+    /// `OnApplicationFocusLost` thunk, or null.
+    pub on_application_focus_lost: OptCallbackThunk,
     /// Components the script declares it reads.
     pub component_reads: AccessList,
     /// Components the script declares it writes.
@@ -558,11 +564,11 @@ const _: () = {
     assert!(size_of::<AccessList>() == 2 * PTR);
     // LayoutClaim is an AccessName (2 pointers) plus three pointer-sized words.
     assert!(size_of::<LayoutClaim>() == 5 * PTR);
-    // ScriptRecord occupies 32 pointer-sized slots plus 8 bytes: the
+    // ScriptRecord occupies 35 pointer-sized slots plus 8 bytes: the
     // `callback_mask: u16` + `execution_order: i32` pair packs into one 8-byte
     // unit on 64-bit and two 4-byte units on 32-bit, so the `+ 8` term is
     // target-independent.
-    assert!(size_of::<ScriptRecord>() == 32 * PTR + 8);
+    assert!(size_of::<ScriptRecord>() == 35 * PTR + 8);
     assert!(size_of::<ScriptManifest>() == 5 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);

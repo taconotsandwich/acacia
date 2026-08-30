@@ -1,11 +1,15 @@
-//! Scheduling identity for the three native Rust-script lifecycle runners.
+//! Scheduling identity for the four native Rust-script lifecycle runners.
 //!
-//! The three per-stage runners each run in their own phase, so intra-frame
-//! ordering between them is fixed by phase alone:
+//! Each runner runs in its own phase, so intra-frame ordering between them is
+//! fixed by phase alone:
 //!
 //! - Fixed-update runner: [`NATIVE_SCRIPT_FIXED_UPDATE_PHASE`] = [`Phase::FixedUpdate`].
 //! - Update runner (fused `Start`+`Update`): [`NATIVE_SCRIPT_UPDATE_PHASE`] = [`Phase::Update`].
 //! - Late-update runner: [`NATIVE_SCRIPT_LATE_UPDATE_PHASE`] = [`Phase::LateUpdate`].
+//! - Application-signal runner: [`NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE`] =
+//!   [`Phase::PostRender`], last in the frame so a quit requested during the
+//!   frame is still delivered in it and every script alive this frame has
+//!   already started. See [`crate::application`].
 
 use acacia_ecs::{Phase, ScheduleNodeKey};
 
@@ -23,6 +27,10 @@ pub const NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE: u64 = 1;
 /// ([`crate::runners::run_native_late_update`]).
 pub const NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE: u64 = 2;
 
+/// The node value for the native application-signal runner
+/// ([`crate::application::run_native_application_signal`]).
+pub const NATIVE_SCRIPT_APPLICATION_SIGNAL_NODE_VALUE: u64 = 3;
+
 /// The phase the native update runner (fused `Start`+`Update`) runs in.
 pub const NATIVE_SCRIPT_UPDATE_PHASE: Phase = Phase::Update;
 
@@ -31,6 +39,9 @@ pub const NATIVE_SCRIPT_FIXED_UPDATE_PHASE: Phase = Phase::FixedUpdate;
 
 /// The phase the native late-update runner runs in.
 pub const NATIVE_SCRIPT_LATE_UPDATE_PHASE: Phase = Phase::LateUpdate;
+
+/// The phase the native application-signal runner runs in.
+pub const NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE: Phase = Phase::PostRender;
 
 /// The schedule node key for the native update runner.
 pub const fn native_script_update_key() -> ScheduleNodeKey {
@@ -53,6 +64,14 @@ pub const fn native_script_late_update_key() -> ScheduleNodeKey {
     ScheduleNodeKey::new(
         NATIVE_SCRIPT_NODE_NAMESPACE,
         NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE,
+    )
+}
+
+/// The schedule node key for the native application-signal runner.
+pub const fn native_script_application_signal_key() -> ScheduleNodeKey {
+    ScheduleNodeKey::new(
+        NATIVE_SCRIPT_NODE_NAMESPACE,
+        NATIVE_SCRIPT_APPLICATION_SIGNAL_NODE_VALUE,
     )
 }
 

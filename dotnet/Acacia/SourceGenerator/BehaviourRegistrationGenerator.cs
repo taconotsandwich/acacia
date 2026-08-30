@@ -36,6 +36,9 @@ namespace Acacia.SourceGenerator
             { "IOnDestroy", "AcaciaScript" },
             { "IOnEnable", "AcaciaScript" },
             { "IOnDisable", "AcaciaScript" },
+            { "IOnApplicationQuit", "AcaciaScript" },
+            { "IOnApplicationFocusGained", "AcaciaScript" },
+            { "IOnApplicationFocusLost", "AcaciaScript" },
             { "IHandle", "AcaciaScript" },
         };
 
