@@ -456,6 +456,7 @@ fn read_node_descriptor(
             source: read_node_id(reader)?,
             mask: read_bone_mask(reader)?,
         },
+        17 => AnimationNodeDescriptor::RestPose { id },
         value => return Err(AnimationGraphDecodeError::UnknownNodeKind(value)),
     })
 }

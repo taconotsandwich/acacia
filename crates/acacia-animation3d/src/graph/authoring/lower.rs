@@ -132,6 +132,7 @@ fn lower_node(
                 context.parameter_ids,
             )?,
         },
+        Keys::NODE_REST_POSE => AnimationNodeDescriptor::RestPose { id },
         Keys::NODE_BLEND => AnimationNodeDescriptor::Blend {
             id,
             a: context.single_input(node, Keys::PORT_BLEND_A)?,

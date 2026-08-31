@@ -2,7 +2,7 @@ use acacia_graph::{descriptor, DescriptorRef};
 
 pub const ANIMATION_GRAPH_DOMAIN_KEY: &str = "acacia.animation3d";
 pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 1;
-pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-1";
+pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-rest-pose";
 
 pub fn animation_graph_domain() -> DescriptorRef {
     descriptor(ANIMATION_GRAPH_DOMAIN_KEY).expect("static Animation Graph domain key is valid")
@@ -21,6 +21,7 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_VEC3: &'static str = "acacia.animation3d.type.vec3";
 
     pub const NODE_PLAY_CLIP: &'static str = "acacia.animation3d.node.play_clip";
+    pub const NODE_REST_POSE: &'static str = "acacia.animation3d.node.rest_pose";
     pub const NODE_BLEND: &'static str = "acacia.animation3d.node.blend";
     pub const NODE_BLEND_SPACE_1D: &'static str = "acacia.animation3d.node.blend_space_1d";
     pub const NODE_BLEND_SPACE_2D: &'static str = "acacia.animation3d.node.blend_space_2d";
@@ -40,6 +41,7 @@ impl AnimationGraphDescriptorKeys {
     pub const NODE_OUTPUT: &'static str = "acacia.animation3d.node.output";
 
     pub const PORT_PLAY_CLIP_POSE: &'static str = "acacia.animation3d.port.play_clip.pose";
+    pub const PORT_REST_POSE_POSE: &'static str = "acacia.animation3d.port.rest_pose.pose";
     pub const PORT_BLEND_A: &'static str = "acacia.animation3d.port.blend.a";
     pub const PORT_BLEND_B: &'static str = "acacia.animation3d.port.blend.b";
     pub const PORT_BLEND_POSE: &'static str = "acacia.animation3d.port.blend.pose";

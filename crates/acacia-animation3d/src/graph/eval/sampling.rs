@@ -87,6 +87,7 @@ pub(super) fn resolve_mirror_mapping(
 pub(super) fn graph_node_output_slot(node: &GraphNode) -> Option<u8> {
     match node {
         GraphNode::SampleClip { out, .. }
+        | GraphNode::RestPose { out }
         | GraphNode::Blend { out, .. }
         | GraphNode::BlendSpace1D { out, .. }
         | GraphNode::BlendSpace2D { out, .. }

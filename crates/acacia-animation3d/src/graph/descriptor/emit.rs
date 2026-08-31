@@ -39,6 +39,7 @@ pub(super) fn emit_node(
                 out,
             })
         }
+        AnimationNodeDescriptor::RestPose { .. } => Ok(GraphNode::RestPose { out }),
         AnimationNodeDescriptor::Blend {
             a,
             b,

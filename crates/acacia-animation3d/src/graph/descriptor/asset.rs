@@ -65,6 +65,7 @@ pub(crate) fn referenced_assets(descriptor: &AnimationGraphDescriptor) -> Vec<As
                 push_dependency(&mut assets, *database_id);
             }
             AnimationNodeDescriptor::Blend { .. }
+            | AnimationNodeDescriptor::RestPose { .. }
             | AnimationNodeDescriptor::AdditiveBlend { .. }
             | AnimationNodeDescriptor::LayerBlend { .. }
             | AnimationNodeDescriptor::StateMachine { .. }

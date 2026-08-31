@@ -27,6 +27,9 @@ pub enum GraphNode {
         speed_param: Option<u16>,
         out: u8,
     },
+    RestPose {
+        out: u8,
+    },
     Blend {
         a: u8,
         b: u8,
