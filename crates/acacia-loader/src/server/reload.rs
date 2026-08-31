@@ -26,16 +26,9 @@ impl AssetServer {
             None => return Ok(()),
         };
 
-        let load_record = self
-            .load_records
-            .get(&asset_id)
-            .map(|record| record.clone())
-            .ok_or_else(|| {
-                AssetError::NoLoader(format!(
-                    "no load record for {}",
-                    untyped.asset_type_name()
-                ))
-            })?;
+        let load_record = self.load_records.get(&asset_id).ok_or_else(|| {
+            AssetError::NoLoader(format!("no load record for {}", untyped.asset_type_name()))
+        })?;
         let rust_type_id = load_record.rust_type_id;
 
         let catalog_entry = self.catalogs.resolve_id(asset_id);
