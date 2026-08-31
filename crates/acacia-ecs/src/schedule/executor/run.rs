@@ -13,6 +13,16 @@ impl PhaseExecutor {
             return;
         }
 
+        let node_count = self
+            .graph
+            .as_ref()
+            .expect("phase executor not initialized")
+            .len();
+        if node_count == 1 {
+            let _ = self.run_sequential_graph::<false>(world);
+            return;
+        }
+
         let nested_single_worker =
             rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
         if !nested_single_worker {

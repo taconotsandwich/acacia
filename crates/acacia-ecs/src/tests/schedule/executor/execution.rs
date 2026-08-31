@@ -201,6 +201,24 @@ fn nested_single_worker_pool_uses_deadlock_free_sequential_path() {
     assert_eq!(runs.load(Ordering::SeqCst), 1);
 }
 
+#[cfg(feature = "parallel")]
+#[test]
+fn single_node_parallel_phase_flushes_deferred_commands() {
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.add_system(Box::new(
+        (|mut commands: Commands| {
+            commands.spawn_empty();
+        })
+        .into_system(),
+    ));
+    executor.initialize(&mut world);
+
+    executor.run(&mut world);
+
+    assert_eq!(world.alive_count(), 1);
+}
+
 #[test]
 fn worker_panic_does_not_release_dependent_nodes() {
     let dependent_runs = Arc::new(AtomicUsize::new(0));
