@@ -274,6 +274,49 @@ fn compiled_parameter_layout_seeds_authored_defaults() {
 }
 
 #[test]
+fn compile_descriptor_allocates_look_at_state_per_chain_bone() {
+    let target = AnimationParameterId(1);
+    let rest_pose = AnimationNodeId(1);
+    let look_at = AnimationNodeId(2);
+    let descriptor = AnimationGraphDescriptor {
+        skeleton_id: asset("skeleton:look-at"),
+        parameters: vec![AnimationParameterDescriptor {
+            id: target,
+            name: "target".to_string(),
+            default_value: AnimationParameterDefault::Vec3(Vec3::Z),
+        }],
+        slots: Vec::new(),
+        nodes: vec![
+            AnimationNodeDescriptor::RestPose { id: rest_pose },
+            AnimationNodeDescriptor::LookAt {
+                id: look_at,
+                input: rest_pose,
+                config: AnimationLookAtDescriptor {
+                    bone_chain: vec![3, 5, 8],
+                    chain_weights: vec![0.5, 0.75, 1.0],
+                    target_parameter: target,
+                    clamp_horizontal: 60.0,
+                    clamp_vertical: 30.0,
+                    speed: 8.0,
+                },
+            },
+        ],
+        output: look_at,
+    };
+
+    let compiled = compile_descriptor(&descriptor).expect("compile look-at descriptor");
+
+    assert_eq!(compiled.state_size, 48);
+    assert!(matches!(
+        &compiled.nodes[1],
+        GraphNode::LookAt {
+            state_offset: 0,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn compile_descriptor_rejects_parameter_kind_mismatch() {
     let speed = AnimationParameterId(1);
     let a = AnimationNodeId(1);

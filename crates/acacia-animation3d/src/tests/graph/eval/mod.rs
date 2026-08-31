@@ -4,6 +4,8 @@ use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton};
 use glam::{Mat4, Quat, Vec3};
 
+mod look_at;
+
 fn make_skeleton(bone_count: u16) -> Skeleton {
     Skeleton::new(
         (0..bone_count).map(|i| format!("bone_{i}")).collect(),
