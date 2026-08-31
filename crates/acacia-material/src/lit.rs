@@ -14,7 +14,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPipelineKind,
+    AlphaMode, BaseTextureSource, ForwardPipelineLayouts, LitTextureSources, Material,
+    MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources,
 };
 
 mod pipeline;
@@ -54,20 +55,23 @@ impl Material for LitMaterial {
     fn alpha_mode(&self) -> AlphaMode {
         self.alpha_mode
     }
-    fn base_texture(&self) -> Option<&Handle<Texture>> {
-        self.albedo_texture.as_ref()
+    fn texture_sources(&self) -> MaterialTextureSources<'_> {
+        MaterialTextureSources::Lit(LitTextureSources {
+            base: BaseTextureSource {
+                asset: self.albedo_texture.as_ref(),
+                runtime: self.albedo_runtime_texture,
+                sampler: Default::default(),
+            },
+        })
     }
-    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
-        self.albedo_runtime_texture
-    }
-    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
+    fn gpu_signature_for_textures(
+        &self,
+        texture_bindings: &MaterialTextureBindings,
+    ) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             MaterialPipelineKind::Lit,
             self.alpha_mode,
-            self.albedo_texture.as_ref().map(Handle::id),
-            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
-            texture_ready,
-            texture_version,
+            texture_bindings,
             &[
                 self.base_color[0],
                 self.base_color[1],

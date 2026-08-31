@@ -89,53 +89,119 @@ impl TextureSampler {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MaterialTextureBindings {
-    pub base: TextureHandle,
-    pub normal: TextureHandle,
-    pub metallic_roughness: TextureHandle,
-    pub occlusion: TextureHandle,
-    pub emissive: TextureHandle,
-    pub alpha: TextureHandle,
-    /// Clearcoat lobe textures (slots 6-8): coat strength, coat roughness and
-    /// an independent coat normal map. Resolve to the base/white fallback when
-    /// the material declares no clearcoat texture.
-    pub clearcoat: TextureHandle,
-    pub clearcoat_roughness: TextureHandle,
-    pub clearcoat_normal: TextureHandle,
-    /// Sheen lobe textures (slots 9-10): sheen color (RGB) and sheen roughness.
-    /// Resolve to the base/white fallback when the material declares no sheen
-    /// texture.
-    pub sheen_color: TextureHandle,
-    pub sheen_roughness: TextureHandle,
-    /// Specular/transmission/volume lobe textures (slots 11-13): combined
-    /// specular map (F0 color RGB, strength A), transmission factor and volume
-    /// thickness. Resolve to the base/white fallback when the material declares
-    /// no such texture.
-    pub specular: TextureHandle,
-    pub transmission: TextureHandle,
-    pub thickness: TextureHandle,
-    /// Anisotropy lobe direction/strength map (slot 14): RG = tangent-space
-    /// direction, B = strength multiplier (KHR_materials_anisotropy). Resolves
-    /// to the base/white fallback when the material declares no such texture.
-    pub anisotropy: TextureHandle,
-    /// Resolved GPU sampler per texture slot, indexed by PBR slot order
-    /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
-    /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
-    /// 13=thickness, 14=anisotropy). Slots 11-14 share one GPU sampler binding,
-    /// so only `samplers[11]` of the last four is bound.
-    pub samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
-    pub ready_mask: u32,
-    pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BaseTextureSource<'a> {
+    pub asset: Option<&'a Handle<Texture>>,
+    pub runtime: Option<GpuHandle<RuntimeTexture>>,
+    pub sampler: TextureSampler,
 }
 
-impl MaterialTextureBindings {
-    pub fn base_ready(self) -> bool {
-        self.ready_mask & PBR_TEXTURE_BASE_COLOR != 0
-    }
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AssetTextureSource<'a> {
+    pub asset: Option<&'a Handle<Texture>>,
+    pub sampler: TextureSampler,
+}
 
-    pub fn texture_handles(self) -> [TextureHandle; PBR_TEXTURE_SLOT_COUNT] {
+#[derive(Clone, Copy, Debug, Default)]
+pub struct UnlitTextureSources<'a> {
+    pub base: BaseTextureSource<'a>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LitTextureSources<'a> {
+    pub base: BaseTextureSource<'a>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PbrTextureSources<'a> {
+    pub base: BaseTextureSource<'a>,
+    pub normal: AssetTextureSource<'a>,
+    pub metallic_roughness: AssetTextureSource<'a>,
+    pub occlusion: AssetTextureSource<'a>,
+    pub emissive: AssetTextureSource<'a>,
+    pub alpha: AssetTextureSource<'a>,
+    pub clearcoat: AssetTextureSource<'a>,
+    pub clearcoat_roughness: AssetTextureSource<'a>,
+    pub clearcoat_normal: AssetTextureSource<'a>,
+    pub sheen_color: AssetTextureSource<'a>,
+    pub sheen_roughness: AssetTextureSource<'a>,
+    pub specular: AssetTextureSource<'a>,
+    pub transmission: AssetTextureSource<'a>,
+    pub thickness: AssetTextureSource<'a>,
+    pub anisotropy: AssetTextureSource<'a>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StylizedTextureSources<'a> {
+    pub base: BaseTextureSource<'a>,
+    pub normal: AssetTextureSource<'a>,
+    pub shade: AssetTextureSource<'a>,
+    pub shade_mask: AssetTextureSource<'a>,
+    pub matcap: AssetTextureSource<'a>,
+    pub matcap_mask: AssetTextureSource<'a>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum MaterialTextureSources<'a> {
+    Unlit(UnlitTextureSources<'a>),
+    Lit(LitTextureSources<'a>),
+    Pbr(PbrTextureSources<'a>),
+    Stylized(StylizedTextureSources<'a>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ResolvedTextureBinding {
+    pub texture: TextureHandle,
+    pub sampler: SamplerHandle,
+    pub asset_id: Option<AssetId>,
+    pub runtime_id: Option<u64>,
+    pub ready: bool,
+    pub version: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnlitTextureBindings {
+    pub base: ResolvedTextureBinding,
+}
+
+impl UnlitTextureBindings {
+    pub fn slots(self) -> [ResolvedTextureBinding; 1] {
+        [self.base]
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LitTextureBindings {
+    pub base: ResolvedTextureBinding,
+}
+
+impl LitTextureBindings {
+    pub fn slots(self) -> [ResolvedTextureBinding; 1] {
+        [self.base]
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PbrTextureBindings {
+    pub base: ResolvedTextureBinding,
+    pub normal: ResolvedTextureBinding,
+    pub metallic_roughness: ResolvedTextureBinding,
+    pub occlusion: ResolvedTextureBinding,
+    pub emissive: ResolvedTextureBinding,
+    pub alpha: ResolvedTextureBinding,
+    pub clearcoat: ResolvedTextureBinding,
+    pub clearcoat_roughness: ResolvedTextureBinding,
+    pub clearcoat_normal: ResolvedTextureBinding,
+    pub sheen_color: ResolvedTextureBinding,
+    pub sheen_roughness: ResolvedTextureBinding,
+    pub specular: ResolvedTextureBinding,
+    pub transmission: ResolvedTextureBinding,
+    pub thickness: ResolvedTextureBinding,
+    pub anisotropy: ResolvedTextureBinding,
+}
+
+impl PbrTextureBindings {
+    pub fn slots(self) -> [ResolvedTextureBinding; PBR_TEXTURE_SLOT_COUNT] {
         [
             self.base,
             self.normal,
@@ -153,5 +219,82 @@ impl MaterialTextureBindings {
             self.thickness,
             self.anisotropy,
         ]
+    }
+
+    pub fn texture_handles(self) -> [TextureHandle; PBR_TEXTURE_SLOT_COUNT] {
+        self.slots().map(|binding| binding.texture)
+    }
+
+    pub fn sampler_handles(self) -> [SamplerHandle; PBR_TEXTURE_SLOT_COUNT] {
+        self.slots().map(|binding| binding.sampler)
+    }
+
+    pub fn ready_mask(self) -> u32 {
+        self.slots()
+            .into_iter()
+            .enumerate()
+            .fold(0, |mask, (slot, binding)| {
+                mask | (u32::from(binding.ready) << slot)
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StylizedTextureBindings {
+    pub base: ResolvedTextureBinding,
+    pub normal: ResolvedTextureBinding,
+    pub shade: ResolvedTextureBinding,
+    pub shade_mask: ResolvedTextureBinding,
+    pub matcap: ResolvedTextureBinding,
+    pub matcap_mask: ResolvedTextureBinding,
+}
+
+impl StylizedTextureBindings {
+    pub fn slots(self) -> [ResolvedTextureBinding; 6] {
+        [
+            self.base,
+            self.normal,
+            self.shade,
+            self.shade_mask,
+            self.matcap,
+            self.matcap_mask,
+        ]
+    }
+
+    pub fn ready_mask(self) -> u32 {
+        self.slots()
+            .into_iter()
+            .enumerate()
+            .fold(0, |mask, (slot, binding)| {
+                mask | (u32::from(binding.ready) << slot)
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaterialTextureBindings {
+    Unlit(UnlitTextureBindings),
+    Lit(LitTextureBindings),
+    Pbr(PbrTextureBindings),
+    Stylized(StylizedTextureBindings),
+}
+
+impl MaterialTextureBindings {
+    pub fn pipeline_kind(self) -> MaterialPipelineKind {
+        match self {
+            Self::Unlit(_) => MaterialPipelineKind::Unlit,
+            Self::Lit(_) => MaterialPipelineKind::Lit,
+            Self::Pbr(_) => MaterialPipelineKind::Pbr,
+            Self::Stylized(_) => MaterialPipelineKind::Stylized,
+        }
+    }
+
+    pub fn base(self) -> ResolvedTextureBinding {
+        match self {
+            Self::Unlit(bindings) => bindings.base,
+            Self::Lit(bindings) => bindings.base,
+            Self::Pbr(bindings) => bindings.base,
+            Self::Stylized(bindings) => bindings.base,
+        }
     }
 }

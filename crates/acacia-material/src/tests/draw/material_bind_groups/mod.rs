@@ -2,6 +2,47 @@ use super::*;
 use acacia_image::ImageFormat;
 use std::sync::Arc;
 
+use crate::material::{MaterialTextureBindings, PbrTextureBindings, ResolvedTextureBinding};
+
+fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedTextureBinding {
+    ResolvedTextureBinding {
+        texture,
+        sampler,
+        asset_id: None,
+        runtime_id: None,
+        ready: false,
+        version: 0,
+    }
+}
+
+fn pbr_bindings(
+    textures: [TextureHandle; 15],
+    samplers: [SamplerHandle; 15],
+) -> MaterialTextureBindings {
+    let binding = |slot| resolved_binding(textures[slot], samplers[slot]);
+    MaterialTextureBindings::Pbr(PbrTextureBindings {
+        base: binding(0),
+        normal: binding(1),
+        metallic_roughness: binding(2),
+        occlusion: binding(3),
+        emissive: binding(4),
+        alpha: binding(5),
+        clearcoat: binding(6),
+        clearcoat_roughness: binding(7),
+        clearcoat_normal: binding(8),
+        sheen_color: binding(9),
+        sheen_roughness: binding(10),
+        specular: binding(11),
+        transmission: binding(12),
+        thickness: binding(13),
+        anisotropy: binding(14),
+    })
+}
+
+fn pbr_signature(bindings: &MaterialTextureBindings) -> MaterialGpuSignature {
+    MaterialGpuSignature::new(MaterialPipelineKind::Pbr, AlphaMode::Opaque, bindings, &[])
+}
+
 #[test]
 fn loaded_texture_instance_identity_changes_only_on_reload() {
     let image = Handle::new(AssetId::new());
@@ -33,17 +74,11 @@ fn loaded_texture_instance_identity_changes_only_on_reload() {
 fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_group() {
     let first_sampler = unsafe { SamplerHandle::from_bits(1_u64 << 32) };
     let second_sampler = unsafe { SamplerHandle::from_bits((1_u64 << 32) | 1) };
-    let initial_samplers = [first_sampler; PBR_TEXTURE_SLOT_COUNT];
-    let initial_signature = MaterialGpuSignature::new(
-        MaterialPipelineKind::Pbr,
-        AlphaMode::Opaque,
-        None,
-        None,
-        false,
-        0,
-        &[],
-    )
-    .with_sampler_handles(initial_samplers);
+    let first_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
+    let second_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
+    let initial_samplers = [first_sampler; 15];
+    let initial_textures = [first_texture; 15];
+    let initial_signature = pbr_signature(&pbr_bindings(initial_textures, initial_samplers));
 
     let material_id = MaterialId(AssetId::new());
     let bind_group = BindGroupHandle::PLACEHOLDER;
@@ -63,16 +98,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
 
     let mut changed_samplers = initial_samplers;
     changed_samplers[6] = second_sampler;
-    let changed_signature = MaterialGpuSignature::new(
-        MaterialPipelineKind::Pbr,
-        AlphaMode::Opaque,
-        None,
-        None,
-        false,
-        0,
-        &[],
-    )
-    .with_sampler_handles(changed_samplers);
+    let changed_signature = pbr_signature(&pbr_bindings(initial_textures, changed_samplers));
     assert_eq!(
         store.cached_bind_group(material_id, &changed_signature),
         None,
@@ -81,38 +107,17 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
 
     let mut unused_shared_slot_change = initial_samplers;
     unused_shared_slot_change[12] = second_sampler;
-    let normalized_signature = MaterialGpuSignature::new(
-        MaterialPipelineKind::Pbr,
-        AlphaMode::Opaque,
-        None,
-        None,
-        false,
-        0,
-        &[],
-    )
-    .with_sampler_handles(unused_shared_slot_change);
+    let normalized_signature =
+        pbr_signature(&pbr_bindings(initial_textures, unused_shared_slot_change));
     assert_eq!(
         initial_signature, normalized_signature,
         "shared slots 11-14 must use slot 11's effective sampler identity"
     );
 
-    let first_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
-    let second_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
-    let initial_texture_signature =
-        initial_signature.with_texture_handles([first_texture; PBR_TEXTURE_SLOT_COUNT]);
-    store
-        .entries
-        .get_mut(&material_id)
-        .expect("cached material")
-        .signature = initial_texture_signature;
-    assert_eq!(
-        store.cached_bind_group(material_id, &initial_texture_signature),
-        Some(bind_group)
-    );
-
-    let mut changed_textures = [first_texture; PBR_TEXTURE_SLOT_COUNT];
+    let mut changed_textures = initial_textures;
     changed_textures[6] = second_texture;
-    let changed_texture_signature = initial_signature.with_texture_handles(changed_textures);
+    let changed_texture_signature =
+        pbr_signature(&pbr_bindings(changed_textures, initial_samplers));
     assert_eq!(
         store.cached_bind_group(material_id, &changed_texture_signature),
         None,
@@ -273,13 +278,13 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
 }
 
 #[test]
-fn material_texture_slots_select_expected_color_spaces() {
+fn pipeline_texture_slots_select_expected_color_spaces() {
     let srgb = UploadColorSpace::Srgb;
     let linear = UploadColorSpace::Linear;
-    let pbr = material_texture_color_spaces(MaterialPipelineKind::Pbr);
+    let pbr = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
     assert_eq!(
-        *pbr,
-        [
+        pbr,
+        &[
             srgb, linear, linear, linear, srgb, linear, linear, linear, linear, srgb, linear, srgb,
             linear, linear, linear,
         ]
@@ -293,21 +298,16 @@ fn material_texture_slots_select_expected_color_spaces() {
         acacia_gpu::api::TextureFormat::Rgba8Unorm
     );
 
-    let stylized = material_texture_color_spaces(MaterialPipelineKind::Stylized);
+    let stylized =
+        texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
+    assert_eq!(stylized, &[srgb, linear, srgb, linear, srgb, linear]);
     assert_eq!(
-        *stylized,
-        [
-            srgb, linear, srgb, linear, srgb, linear, linear, linear, linear, srgb, linear, srgb,
-            linear, linear, linear,
-        ]
+        texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Unlit),
+        &[srgb]
     );
     assert_eq!(
-        material_texture_color_spaces(MaterialPipelineKind::Unlit),
-        pbr
-    );
-    assert_eq!(
-        material_texture_color_spaces(MaterialPipelineKind::Lit),
-        pbr
+        texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Lit),
+        &[srgb]
     );
 }
 

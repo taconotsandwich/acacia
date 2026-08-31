@@ -4,7 +4,7 @@ use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::World;
 use acacia_image::{ImageLoader, Texture};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
-use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
+use acacia_material::material::MaterialTextureSources;
 use acacia_material::{
     Material, MaterialLoader, MaterialStore, PbrMaterial, PbrMaterialLoader, StylizedMaterial,
     StylizedMaterialLoader,
@@ -157,26 +157,36 @@ fn decode_texture(
 }
 
 /// The optional texture handles a material can carry, in shader-slot order.
-fn material_texture_handles(
-    material: &dyn Material,
-) -> [Option<&Handle<Texture>>; PBR_TEXTURE_SLOT_COUNT] {
-    [
-        material.base_texture(),
-        material.normal_texture(),
-        material.metallic_roughness_texture(),
-        material.occlusion_texture(),
-        material.emissive_texture(),
-        material.alpha_texture(),
-        material.clearcoat_texture(),
-        material.clearcoat_roughness_texture(),
-        material.clearcoat_normal_texture(),
-        material.sheen_color_texture(),
-        material.sheen_roughness_texture(),
-        material.specular_texture(),
-        material.transmission_texture(),
-        material.thickness_texture(),
-        material.anisotropy_texture(),
-    ]
+fn material_texture_handles(material: &dyn Material) -> Vec<Option<&Handle<Texture>>> {
+    match material.texture_sources() {
+        MaterialTextureSources::Unlit(textures) => vec![textures.base.asset],
+        MaterialTextureSources::Lit(textures) => vec![textures.base.asset],
+        MaterialTextureSources::Pbr(textures) => vec![
+            textures.base.asset,
+            textures.normal.asset,
+            textures.metallic_roughness.asset,
+            textures.occlusion.asset,
+            textures.emissive.asset,
+            textures.alpha.asset,
+            textures.clearcoat.asset,
+            textures.clearcoat_roughness.asset,
+            textures.clearcoat_normal.asset,
+            textures.sheen_color.asset,
+            textures.sheen_roughness.asset,
+            textures.specular.asset,
+            textures.transmission.asset,
+            textures.thickness.asset,
+            textures.anisotropy.asset,
+        ],
+        MaterialTextureSources::Stylized(textures) => vec![
+            textures.base.asset,
+            textures.normal.asset,
+            textures.shade.asset,
+            textures.shade_mask.asset,
+            textures.matcap.asset,
+            textures.matcap_mask.asset,
+        ],
+    }
 }
 
 /// Parse the `type = "..."` header from compiled material bytes, load the matching

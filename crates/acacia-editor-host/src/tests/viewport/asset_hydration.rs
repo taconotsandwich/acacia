@@ -458,17 +458,17 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
         .set_world(&world_with_material_renderer(material_id))
         .unwrap();
     let texture_loaded = |renderer: &ViewportRenderer| {
-        renderer
-            .app
-            .world
-            .get_resource::<MaterialStore>()
-            .unwrap()
-            .material(MaterialId(material_id))
-            .unwrap()
-            .base_texture()
-            .unwrap()
-            .get()
-            .is_some()
+        let store = renderer.app.world.get_resource::<MaterialStore>().unwrap();
+        let material = store.material(MaterialId(material_id)).unwrap();
+        let acacia_material::material::MaterialTextureSources::Pbr(textures) =
+            material.texture_sources()
+        else {
+            return false;
+        };
+        textures
+            .base
+            .asset
+            .is_some_and(|handle| handle.get().is_some())
     };
     assert!(texture_loaded(&renderer));
 

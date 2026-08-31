@@ -16,7 +16,12 @@ mod store;
 mod textures;
 
 pub use store::MaterialStore;
-pub use textures::{MaterialTextureBindings, SamplerFilter, SamplerWrap, TextureSampler};
+pub use textures::{
+    AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources,
+    MaterialTextureBindings, MaterialTextureSources, PbrTextureBindings, PbrTextureSources,
+    ResolvedTextureBinding, SamplerFilter, SamplerWrap, StylizedTextureBindings,
+    StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
+};
 
 /// The bind-group layout handles every forward material pipeline (lit and PBR)
 /// binds: camera (group 0), lights (group 1), model (group 2), and the
@@ -225,25 +230,7 @@ pub struct MaterialGpuSignature {
     pub pipeline: MaterialPipelineKind,
     pub alpha_mode: u32,
     pub alpha_cutoff_bits: u32,
-    pub base_texture: Option<AssetId>,
-    pub normal_texture: Option<AssetId>,
-    pub metallic_roughness_texture: Option<AssetId>,
-    pub occlusion_texture: Option<AssetId>,
-    pub emissive_texture: Option<AssetId>,
-    pub alpha_texture: Option<AssetId>,
-    pub runtime_texture: Option<u64>,
-    pub texture_ready: bool,
-    pub texture_version: u64,
-    pub texture_ready_mask: u32,
-    pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
-    /// Resolved GPU texture handles for every material texture slot. This
-    /// catches same-ID material edits that switch an extension slot to another
-    /// already-uploaded texture without changing scalar material values.
-    pub texture_handles: [u64; PBR_TEXTURE_SLOT_COUNT],
-    /// Resolved sampler handles for every material texture slot. Slots 11-14
-    /// share one GPU binding and are normalized to slot 11 so the signature
-    /// tracks the sampler state the bind group actually uses.
-    pub sampler_handles: [u64; PBR_TEXTURE_SLOT_COUNT],
+    textures: MaterialTextureSignature,
     // Change-detection payload of the material's scalar parameters. PBR fills
     // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
     // clearcoat scalars (coat strength + coat roughness), the four sheen
@@ -256,58 +243,67 @@ pub struct MaterialGpuSignature {
     pub values: [u32; 36],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TextureBindingSignature {
+    asset_id: Option<AssetId>,
+    runtime_id: Option<u64>,
+    ready: bool,
+    version: u64,
+    texture: u64,
+    sampler: u64,
+}
+
+impl From<ResolvedTextureBinding> for TextureBindingSignature {
+    fn from(binding: ResolvedTextureBinding) -> Self {
+        Self {
+            asset_id: binding.asset_id,
+            runtime_id: binding.runtime_id,
+            ready: binding.ready,
+            version: binding.version,
+            texture: binding.texture.to_bits(),
+            sampler: binding.sampler.to_bits(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MaterialTextureSignature {
+    Unlit([TextureBindingSignature; 1]),
+    Lit([TextureBindingSignature; 1]),
+    Pbr([TextureBindingSignature; PBR_TEXTURE_SLOT_COUNT]),
+    Stylized([TextureBindingSignature; 6]),
+}
+
+impl MaterialTextureSignature {
+    fn from_bindings(bindings: MaterialTextureBindings) -> Self {
+        match bindings {
+            MaterialTextureBindings::Unlit(bindings) => {
+                Self::Unlit(bindings.slots().map(Into::into))
+            }
+            MaterialTextureBindings::Lit(bindings) => Self::Lit(bindings.slots().map(Into::into)),
+            MaterialTextureBindings::Pbr(bindings) => {
+                let mut signatures: [TextureBindingSignature; PBR_TEXTURE_SLOT_COUNT] =
+                    bindings.slots().map(Into::into);
+                for slot in 12..PBR_TEXTURE_SLOT_COUNT {
+                    signatures[slot].sampler = signatures[11].sampler;
+                }
+                Self::Pbr(signatures)
+            }
+            MaterialTextureBindings::Stylized(bindings) => {
+                Self::Stylized(bindings.slots().map(Into::into))
+            }
+        }
+    }
+}
+
 impl MaterialGpuSignature {
     pub fn new(
         pipeline: MaterialPipelineKind,
         alpha_mode: AlphaMode,
-        base_texture: Option<AssetId>,
-        runtime_texture: Option<u64>,
-        texture_ready: bool,
-        texture_version: u64,
+        texture_bindings: &MaterialTextureBindings,
         values: &[f32],
     ) -> Self {
-        let mut texture_versions = [0; PBR_TEXTURE_SLOT_COUNT];
-        texture_versions[0] = texture_version;
-        let texture_ready_mask = if texture_ready {
-            PBR_TEXTURE_BASE_COLOR
-        } else {
-            0
-        };
-        Self::new_with_texture_maps(
-            pipeline,
-            alpha_mode,
-            base_texture,
-            None,
-            None,
-            None,
-            None,
-            None,
-            runtime_texture,
-            texture_ready,
-            texture_version,
-            texture_ready_mask,
-            texture_versions,
-            values,
-        )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn new_with_texture_maps(
-        pipeline: MaterialPipelineKind,
-        alpha_mode: AlphaMode,
-        base_texture: Option<AssetId>,
-        normal_texture: Option<AssetId>,
-        metallic_roughness_texture: Option<AssetId>,
-        occlusion_texture: Option<AssetId>,
-        emissive_texture: Option<AssetId>,
-        alpha_texture: Option<AssetId>,
-        runtime_texture: Option<u64>,
-        texture_ready: bool,
-        texture_version: u64,
-        texture_ready_mask: u32,
-        texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
-        values: &[f32],
-    ) -> Self {
+        assert_eq!(pipeline, texture_bindings.pipeline_kind());
         let (alpha_mode, alpha_cutoff_bits) = match alpha_mode {
             AlphaMode::Opaque => (0, 0),
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
@@ -322,45 +318,9 @@ impl MaterialGpuSignature {
             pipeline,
             alpha_mode,
             alpha_cutoff_bits,
-            base_texture,
-            normal_texture,
-            metallic_roughness_texture,
-            occlusion_texture,
-            emissive_texture,
-            alpha_texture,
-            runtime_texture,
-            texture_ready,
-            texture_version,
-            texture_ready_mask,
-            texture_versions,
-            texture_handles: [0; PBR_TEXTURE_SLOT_COUNT],
-            sampler_handles: [0; PBR_TEXTURE_SLOT_COUNT],
+            textures: MaterialTextureSignature::from_bindings(*texture_bindings),
             values: packed,
         }
-    }
-
-    pub fn with_texture_handles(
-        mut self,
-        textures: [TextureHandle; PBR_TEXTURE_SLOT_COUNT],
-    ) -> Self {
-        self.texture_handles = textures.map(TextureHandle::to_bits);
-        self
-    }
-
-    pub fn with_sampler_handles(
-        mut self,
-        samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
-    ) -> Self {
-        self.sampler_handles = samplers.map(SamplerHandle::to_bits);
-        for slot in 12..PBR_TEXTURE_SLOT_COUNT {
-            self.sampler_handles[slot] = self.sampler_handles[11];
-        }
-        self
-    }
-
-    pub fn with_texture_bindings(self, bindings: &MaterialTextureBindings) -> Self {
-        self.with_texture_handles(bindings.texture_handles())
-            .with_sampler_handles(bindings.samplers)
     }
 }
 
@@ -375,87 +335,23 @@ pub trait Material: Send + Sync + 'static {
     fn double_sided(&self) -> bool {
         false
     }
-    fn base_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
-        None
-    }
     /// Drive the material's base-color from a live runtime texture (e.g. a video
     /// surface). Materials that support a runtime base texture override this to
     /// store the handle; the default is a no-op so unsupported materials simply
     /// ignore the request. Setting the same handle each frame is cheap: the GPU
     /// signature only changes when the handle itself does.
     fn set_base_runtime_texture(&mut self, _texture: Option<GpuHandle<RuntimeTexture>>) {}
-    fn normal_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn metallic_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn occlusion_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn emissive_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn alpha_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    /// Clearcoat lobe textures (strength/roughness/coat-normal). Only PBR
-    /// materials with an authored clearcoat expose these; every other material
-    /// leaves them `None`.
-    fn clearcoat_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn clearcoat_normal_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    /// Sheen lobe textures (sheen color / sheen roughness). Only PBR materials
-    /// with an authored sheen expose these; every other material leaves them
-    /// `None`.
-    fn sheen_color_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    fn sheen_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    /// Combined specular lobe texture (F0 color in RGB, strength in A). Only
-    /// PBR materials with an authored specular extension expose this; every
-    /// other material leaves it `None`.
-    fn specular_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    /// Transmission factor texture (single channel). Only PBR materials with
-    /// an authored transmission lobe expose this; every other material leaves
-    /// it `None`.
-    fn transmission_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    /// Volume thickness texture (single channel). Only PBR materials with an
-    /// authored volume expose this; every other material leaves it `None`.
-    fn thickness_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-    /// Anisotropy direction/strength texture (RG=direction vector, B=strength).
-    /// Only PBR materials with an authored anisotropy lobe expose this; every
-    /// other material leaves it `None`.
-    fn anisotropy_texture(&self) -> Option<&Handle<Texture>> {
-        None
-    }
-
-    /// Authored per-slot GPU samplers, indexed by PBR texture slot
-    /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
-    /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
-    /// 13=thickness, 14=anisotropy).
-    /// Defaults to the repeat+linear sampler for every slot; concrete
-    /// materials override to expose per-slot authored samplers.
-    fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
-        [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT]
+    fn texture_sources(&self) -> MaterialTextureSources<'_> {
+        match self.pipeline_kind() {
+            MaterialPipelineKind::Unlit => {
+                MaterialTextureSources::Unlit(UnlitTextureSources::default())
+            }
+            MaterialPipelineKind::Lit => MaterialTextureSources::Lit(LitTextureSources::default()),
+            MaterialPipelineKind::Pbr => MaterialTextureSources::Pbr(PbrTextureSources::default()),
+            MaterialPipelineKind::Stylized => {
+                MaterialTextureSources::Stylized(StylizedTextureSources::default())
+            }
+        }
     }
 
     /// Whether this material declares one or more forward-extended shading
@@ -485,24 +381,16 @@ pub trait Material: Send + Sync + 'static {
         )
     }
 
-    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
-        MaterialGpuSignature::new(
-            self.pipeline_kind(),
-            self.alpha_mode(),
-            self.base_texture().map(Handle::id),
-            self.base_runtime_texture().map(|texture| texture.to_bits()),
-            texture_ready,
-            texture_version,
-            &[],
-        )
-    }
-
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
     ) -> MaterialGpuSignature {
-        self.gpu_signature(texture_bindings.base_ready(), texture_bindings.versions[0])
-            .with_texture_bindings(texture_bindings)
+        MaterialGpuSignature::new(
+            self.pipeline_kind(),
+            self.alpha_mode(),
+            texture_bindings,
+            &[],
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -532,6 +420,7 @@ pub trait Material: Send + Sync + 'static {
         layout: BindGroupLayoutHandle,
         texture_bindings: MaterialTextureBindings,
     ) -> Option<(BufferHandle, BindGroupHandle)> {
+        let base = texture_bindings.base();
         self.create_gpu_bind_group(
             gpu,
             buffers,
@@ -539,9 +428,9 @@ pub trait Material: Send + Sync + 'static {
             textures,
             samplers,
             layout,
-            texture_bindings.base,
-            texture_bindings.samplers[0],
-            texture_bindings.base_ready(),
+            base.texture,
+            base.sampler,
+            base.ready,
         )
     }
 }

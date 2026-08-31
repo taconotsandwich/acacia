@@ -63,10 +63,13 @@ fn png_1x1(pixel: [u8; 4]) -> Vec<u8> {
 fn base_texture_loaded(world: &World, material_id: AssetId) -> bool {
     let store = world.get_resource::<MaterialStore>().unwrap();
     let material = store.material(MaterialId(material_id)).unwrap();
-    material
-        .base_texture()
-        .map(|handle| handle.get().is_some())
-        .unwrap_or(false)
+    let MaterialTextureSources::Pbr(textures) = material.texture_sources() else {
+        return false;
+    };
+    textures
+        .base
+        .asset
+        .is_some_and(|handle| handle.get().is_some())
 }
 
 #[test]
@@ -89,13 +92,11 @@ fn hydrates_albedo_texture_from_baked_cache() {
         "the albedo handle should carry the decoded ATEX image"
     );
     let store = world.get_resource::<MaterialStore>().unwrap();
-    let image = store
-        .material(MaterialId(material_id))
-        .unwrap()
-        .base_texture()
-        .unwrap()
-        .get()
-        .unwrap();
+    let material = store.material(MaterialId(material_id)).unwrap();
+    let MaterialTextureSources::Pbr(textures) = material.texture_sources() else {
+        panic!("expected a PBR material");
+    };
+    let image = textures.base.asset.unwrap().get().unwrap();
     assert_eq!((image.width, image.height), (1, 1));
     assert_eq!(image.data, vec![10, 20, 30, 255]);
 }
@@ -138,10 +139,13 @@ fn hydrates_an_extension_texture_handle() {
 
     assert_eq!(loaded, 1);
     let store = world.get_resource::<MaterialStore>().unwrap();
-    let image = store
-        .material(MaterialId(material_id))
-        .unwrap()
-        .anisotropy_texture()
+    let material = store.material(MaterialId(material_id)).unwrap();
+    let MaterialTextureSources::Pbr(textures) = material.texture_sources() else {
+        panic!("expected a PBR material");
+    };
+    let image = textures
+        .anisotropy
+        .asset
         .unwrap()
         .get()
         .expect("the extension texture handle should be hydrated");

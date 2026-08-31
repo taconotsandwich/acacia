@@ -14,7 +14,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,
+    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature,
+    MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources, StylizedTextureSources,
     PBR_TEXTURE_BASE_COLOR,
 };
 
@@ -71,56 +72,48 @@ impl Material for StylizedMaterial {
         self.alpha_mode
     }
 
-    fn base_texture(&self) -> Option<&Handle<Texture>> {
-        self.albedo_texture.as_ref()
-    }
-
-    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
-        self.albedo_runtime_texture
-    }
-
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
     }
 
-    fn normal_texture(&self) -> Option<&Handle<Texture>> {
-        self.normal_texture.as_ref()
-    }
-
-    fn metallic_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        self.shade_texture.as_ref()
-    }
-
-    fn occlusion_texture(&self) -> Option<&Handle<Texture>> {
-        self.shade_mask_texture.as_ref()
-    }
-
-    fn emissive_texture(&self) -> Option<&Handle<Texture>> {
-        self.matcap_texture.as_ref()
-    }
-
-    fn alpha_texture(&self) -> Option<&Handle<Texture>> {
-        self.matcap_mask_texture.as_ref()
+    fn texture_sources(&self) -> MaterialTextureSources<'_> {
+        MaterialTextureSources::Stylized(StylizedTextureSources {
+            base: BaseTextureSource {
+                asset: self.albedo_texture.as_ref(),
+                runtime: self.albedo_runtime_texture,
+                sampler: Default::default(),
+            },
+            normal: AssetTextureSource {
+                asset: self.normal_texture.as_ref(),
+                sampler: Default::default(),
+            },
+            shade: AssetTextureSource {
+                asset: self.shade_texture.as_ref(),
+                sampler: Default::default(),
+            },
+            shade_mask: AssetTextureSource {
+                asset: self.shade_mask_texture.as_ref(),
+                sampler: Default::default(),
+            },
+            matcap: AssetTextureSource {
+                asset: self.matcap_texture.as_ref(),
+                sampler: Default::default(),
+            },
+            matcap_mask: AssetTextureSource {
+                asset: self.matcap_mask_texture.as_ref(),
+                sampler: Default::default(),
+            },
+        })
     }
 
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
     ) -> MaterialGpuSignature {
-        MaterialGpuSignature::new_with_texture_maps(
+        MaterialGpuSignature::new(
             MaterialPipelineKind::Stylized,
             self.alpha_mode,
-            self.albedo_texture.as_ref().map(Handle::id),
-            self.normal_texture.as_ref().map(Handle::id),
-            self.shade_texture.as_ref().map(Handle::id),
-            self.shade_mask_texture.as_ref().map(Handle::id),
-            self.matcap_texture.as_ref().map(Handle::id),
-            self.matcap_mask_texture.as_ref().map(Handle::id),
-            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
-            texture_bindings.base_ready(),
-            texture_bindings.versions[0],
-            texture_bindings.ready_mask,
-            texture_bindings.versions,
+            texture_bindings,
             &[
                 self.base_color[0],
                 self.base_color[1],
@@ -140,7 +133,6 @@ impl Material for StylizedMaterial {
                 self.outline_color[3],
             ],
         )
-        .with_texture_bindings(texture_bindings)
     }
 
     fn create_gpu_bind_group_with_textures(
@@ -153,7 +145,10 @@ impl Material for StylizedMaterial {
         layout: BindGroupLayoutHandle,
         texture_bindings: MaterialTextureBindings,
     ) -> Option<(BufferHandle, BindGroupHandle)> {
-        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask);
+        let MaterialTextureBindings::Stylized(texture_bindings) = texture_bindings else {
+            panic!("stylized material received non-stylized texture bindings");
+        };
+        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask());
         Some(Self::create_bind_group_raw_full(
             gpu,
             buffers,
@@ -162,13 +157,13 @@ impl Material for StylizedMaterial {
             samplers,
             layout,
             &uniforms,
-            texture_bindings.base,
-            texture_bindings.samplers[0],
-            Some(texture_bindings.normal),
-            Some(texture_bindings.emissive),
-            Some(texture_bindings.metallic_roughness),
-            Some(texture_bindings.occlusion),
-            Some(texture_bindings.alpha),
+            texture_bindings.base.texture,
+            texture_bindings.base.sampler,
+            Some(texture_bindings.normal.texture),
+            Some(texture_bindings.matcap.texture),
+            Some(texture_bindings.shade.texture),
+            Some(texture_bindings.shade_mask.texture),
+            Some(texture_bindings.matcap_mask.texture),
         ))
     }
 }

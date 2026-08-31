@@ -14,8 +14,9 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPipelineKind,
-    MaterialTextureBindings, TextureSampler, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
+    AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material,
+    MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources,
+    PbrTextureSources, TextureSampler, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
 };
 
 mod bind_group;
@@ -176,140 +177,82 @@ impl Material for PbrMaterial {
     fn has_transmission(&self) -> bool {
         self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
     }
-    fn base_texture(&self) -> Option<&Handle<Texture>> {
-        self.albedo_texture.as_ref()
-    }
-    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
-        self.albedo_runtime_texture
-    }
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
     }
-    fn normal_texture(&self) -> Option<&Handle<Texture>> {
-        self.normal_texture.as_ref()
-    }
-    fn metallic_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        self.metallic_roughness_texture.as_ref()
-    }
-    fn occlusion_texture(&self) -> Option<&Handle<Texture>> {
-        self.occlusion_texture.as_ref()
-    }
-    fn emissive_texture(&self) -> Option<&Handle<Texture>> {
-        self.emissive_texture.as_ref()
-    }
-    fn alpha_texture(&self) -> Option<&Handle<Texture>> {
-        self.alpha_texture.as_ref()
-    }
-    fn clearcoat_texture(&self) -> Option<&Handle<Texture>> {
-        self.clearcoat_texture.as_ref()
-    }
-    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        self.clearcoat_roughness_texture.as_ref()
-    }
-    fn clearcoat_normal_texture(&self) -> Option<&Handle<Texture>> {
-        self.clearcoat_normal_texture.as_ref()
-    }
-    fn sheen_color_texture(&self) -> Option<&Handle<Texture>> {
-        self.sheen_color_texture.as_ref()
-    }
-    fn sheen_roughness_texture(&self) -> Option<&Handle<Texture>> {
-        self.sheen_roughness_texture.as_ref()
-    }
-    fn specular_texture(&self) -> Option<&Handle<Texture>> {
-        self.specular_texture.as_ref()
-    }
-    fn transmission_texture(&self) -> Option<&Handle<Texture>> {
-        self.transmission_texture.as_ref()
-    }
-    fn thickness_texture(&self) -> Option<&Handle<Texture>> {
-        self.thickness_texture.as_ref()
-    }
-    fn anisotropy_texture(&self) -> Option<&Handle<Texture>> {
-        self.anisotropy_texture.as_ref()
-    }
-    fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
-        self.samplers
-    }
-    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
-        let mut texture_versions = [0; crate::material::PBR_TEXTURE_SLOT_COUNT];
-        texture_versions[0] = texture_version;
-        let texture_ready_mask = if texture_ready {
-            PBR_TEXTURE_BASE_COLOR
-        } else {
-            0
-        };
-        MaterialGpuSignature::new_with_texture_maps(
-            MaterialPipelineKind::Pbr,
-            self.alpha_mode,
-            self.albedo_texture.as_ref().map(Handle::id),
-            self.normal_texture.as_ref().map(Handle::id),
-            self.metallic_roughness_texture.as_ref().map(Handle::id),
-            self.occlusion_texture.as_ref().map(Handle::id),
-            self.emissive_texture.as_ref().map(Handle::id),
-            self.alpha_texture.as_ref().map(Handle::id),
-            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
-            texture_ready,
-            texture_version,
-            texture_ready_mask,
-            texture_versions,
-            &[
-                self.base_color[0],
-                self.base_color[1],
-                self.base_color[2],
-                self.base_color[3],
-                self.metallic,
-                self.roughness,
-                self.emissive_color[0],
-                self.emissive_color[1],
-                self.emissive_color[2],
-                self.normal_scale,
-                self.occlusion_strength,
-                self.emissive_strength,
-                self.tiling[0],
-                self.tiling[1],
-                self.offset[0],
-                self.offset[1],
-                self.uv_rotation,
-                self.clearcoat,
-                self.clearcoat_roughness,
-                self.sheen_color[0],
-                self.sheen_color[1],
-                self.sheen_color[2],
-                self.sheen_roughness,
-                self.specular,
-                self.specular_color[0],
-                self.specular_color[1],
-                self.specular_color[2],
-                self.transmission,
-                self.thickness,
-                self.ior,
-                self.attenuation_color[0],
-                self.attenuation_color[1],
-                self.attenuation_color[2],
-                self.attenuation_distance,
-                self.anisotropy_strength,
-                self.anisotropy_rotation,
-            ],
-        )
+    fn texture_sources(&self) -> MaterialTextureSources<'_> {
+        MaterialTextureSources::Pbr(PbrTextureSources {
+            base: BaseTextureSource {
+                asset: self.albedo_texture.as_ref(),
+                runtime: self.albedo_runtime_texture,
+                sampler: self.samplers[0],
+            },
+            normal: AssetTextureSource {
+                asset: self.normal_texture.as_ref(),
+                sampler: self.samplers[1],
+            },
+            metallic_roughness: AssetTextureSource {
+                asset: self.metallic_roughness_texture.as_ref(),
+                sampler: self.samplers[2],
+            },
+            occlusion: AssetTextureSource {
+                asset: self.occlusion_texture.as_ref(),
+                sampler: self.samplers[3],
+            },
+            emissive: AssetTextureSource {
+                asset: self.emissive_texture.as_ref(),
+                sampler: self.samplers[4],
+            },
+            alpha: AssetTextureSource {
+                asset: self.alpha_texture.as_ref(),
+                sampler: self.samplers[5],
+            },
+            clearcoat: AssetTextureSource {
+                asset: self.clearcoat_texture.as_ref(),
+                sampler: self.samplers[6],
+            },
+            clearcoat_roughness: AssetTextureSource {
+                asset: self.clearcoat_roughness_texture.as_ref(),
+                sampler: self.samplers[7],
+            },
+            clearcoat_normal: AssetTextureSource {
+                asset: self.clearcoat_normal_texture.as_ref(),
+                sampler: self.samplers[8],
+            },
+            sheen_color: AssetTextureSource {
+                asset: self.sheen_color_texture.as_ref(),
+                sampler: self.samplers[9],
+            },
+            sheen_roughness: AssetTextureSource {
+                asset: self.sheen_roughness_texture.as_ref(),
+                sampler: self.samplers[10],
+            },
+            specular: AssetTextureSource {
+                asset: self.specular_texture.as_ref(),
+                sampler: self.samplers[11],
+            },
+            transmission: AssetTextureSource {
+                asset: self.transmission_texture.as_ref(),
+                sampler: self.samplers[12],
+            },
+            thickness: AssetTextureSource {
+                asset: self.thickness_texture.as_ref(),
+                sampler: self.samplers[13],
+            },
+            anisotropy: AssetTextureSource {
+                asset: self.anisotropy_texture.as_ref(),
+                sampler: self.samplers[14],
+            },
+        })
     }
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
     ) -> MaterialGpuSignature {
-        MaterialGpuSignature::new_with_texture_maps(
+        MaterialGpuSignature::new(
             MaterialPipelineKind::Pbr,
             self.alpha_mode,
-            self.albedo_texture.as_ref().map(Handle::id),
-            self.normal_texture.as_ref().map(Handle::id),
-            self.metallic_roughness_texture.as_ref().map(Handle::id),
-            self.occlusion_texture.as_ref().map(Handle::id),
-            self.emissive_texture.as_ref().map(Handle::id),
-            self.alpha_texture.as_ref().map(Handle::id),
-            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
-            texture_bindings.base_ready(),
-            texture_bindings.versions[0],
-            texture_bindings.ready_mask,
-            texture_bindings.versions,
+            texture_bindings,
             &[
                 self.base_color[0],
                 self.base_color[1],
@@ -349,7 +292,6 @@ impl Material for PbrMaterial {
                 self.anisotropy_rotation,
             ],
         )
-        .with_texture_bindings(texture_bindings)
     }
     fn create_gpu_bind_group(
         &self,
@@ -403,7 +345,10 @@ impl Material for PbrMaterial {
         layout: BindGroupLayoutHandle,
         texture_bindings: MaterialTextureBindings,
     ) -> Option<(BufferHandle, BindGroupHandle)> {
-        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask);
+        let MaterialTextureBindings::Pbr(texture_bindings) = texture_bindings else {
+            panic!("PBR material received non-PBR texture bindings");
+        };
+        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask());
         Some(Self::create_bind_group_raw_full(
             gpu,
             buffers,
@@ -412,22 +357,22 @@ impl Material for PbrMaterial {
             samplers,
             layout,
             &uniforms,
-            texture_bindings.base,
-            texture_bindings.samplers,
-            Some(texture_bindings.normal),
-            Some(texture_bindings.emissive),
-            Some(texture_bindings.metallic_roughness),
-            Some(texture_bindings.occlusion),
-            Some(texture_bindings.alpha),
-            Some(texture_bindings.clearcoat),
-            Some(texture_bindings.clearcoat_roughness),
-            Some(texture_bindings.clearcoat_normal),
-            Some(texture_bindings.sheen_color),
-            Some(texture_bindings.sheen_roughness),
-            Some(texture_bindings.specular),
-            Some(texture_bindings.transmission),
-            Some(texture_bindings.thickness),
-            Some(texture_bindings.anisotropy),
+            texture_bindings.base.texture,
+            texture_bindings.sampler_handles(),
+            Some(texture_bindings.normal.texture),
+            Some(texture_bindings.emissive.texture),
+            Some(texture_bindings.metallic_roughness.texture),
+            Some(texture_bindings.occlusion.texture),
+            Some(texture_bindings.alpha.texture),
+            Some(texture_bindings.clearcoat.texture),
+            Some(texture_bindings.clearcoat_roughness.texture),
+            Some(texture_bindings.clearcoat_normal.texture),
+            Some(texture_bindings.sheen_color.texture),
+            Some(texture_bindings.sheen_roughness.texture),
+            Some(texture_bindings.specular.texture),
+            Some(texture_bindings.transmission.texture),
+            Some(texture_bindings.thickness.texture),
+            Some(texture_bindings.anisotropy.texture),
         ))
     }
 }
