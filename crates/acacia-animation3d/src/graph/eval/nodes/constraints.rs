@@ -3,6 +3,7 @@ use super::*;
 impl Evaluation<'_, '_, '_, '_> {
     pub(super) fn evaluate_constraints(&mut self, node: &GraphNode) -> bool {
         let Evaluation {
+            state,
             params,
             arena,
             ctx,
@@ -105,7 +106,12 @@ impl Evaluation<'_, '_, '_, '_> {
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }
 
-            GraphNode::LookAt { input, config, out } => {
+            GraphNode::LookAt {
+                input,
+                config,
+                state_offset,
+                out,
+            } => {
                 copy_pose_slot(arena, *input, *out);
                 let target = params.vec3(config.target_param);
                 apply_look_at(
@@ -114,6 +120,8 @@ impl Evaluation<'_, '_, '_, '_> {
                     config,
                     target,
                     ctx.delta_time,
+                    state,
+                    *state_offset,
                 );
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);

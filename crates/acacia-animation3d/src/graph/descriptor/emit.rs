@@ -213,22 +213,32 @@ pub(super) fn emit_node(
             },
             out,
         }),
-        AnimationNodeDescriptor::LookAt { input, config, .. } => Ok(GraphNode::LookAt {
-            input: node_slot(slot_by_node, *input)?,
-            config: LookAtConfig {
-                bone_chain: config.bone_chain.clone(),
-                chain_weights: config.chain_weights.clone(),
-                target_param: resolve_parameter(
-                    parameters,
-                    config.target_parameter,
-                    ParameterKind::Vec3,
-                )?,
-                clamp_horizontal: config.clamp_horizontal,
-                clamp_vertical: config.clamp_vertical,
-                speed: config.speed,
-            },
-            out,
-        }),
+        AnimationNodeDescriptor::LookAt { id, input, config } => {
+            let state_size = u32::try_from(config.bone_chain.len())
+                .ok()
+                .and_then(|count| count.checked_mul(LOOK_AT_BONE_STATE_BYTES))
+                .ok_or_else(|| DescriptorCompileError::InvalidNodeInput {
+                    node: id.0,
+                    reason: "look-at bone chain state exceeds the graph state limit".to_string(),
+                })?;
+            Ok(GraphNode::LookAt {
+                input: node_slot(slot_by_node, *input)?,
+                config: LookAtConfig {
+                    bone_chain: config.bone_chain.clone(),
+                    chain_weights: config.chain_weights.clone(),
+                    target_param: resolve_parameter(
+                        parameters,
+                        config.target_parameter,
+                        ParameterKind::Vec3,
+                    )?,
+                    clamp_horizontal: config.clamp_horizontal,
+                    clamp_vertical: config.clamp_vertical,
+                    speed: config.speed,
+                },
+                state_offset: alloc_state(state_offset, state_size),
+                out,
+            })
+        }
         AnimationNodeDescriptor::FootPlacement { input, config, .. } => {
             Ok(GraphNode::FootPlacement {
                 input: node_slot(slot_by_node, *input)?,

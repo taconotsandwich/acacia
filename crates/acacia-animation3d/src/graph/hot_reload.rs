@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use crate::graph::eval::GraphInstance;
-use crate::graph::node::{AnimationGraph, GraphNode, STATE_MACHINE_STATE_BYTES};
+use crate::graph::node::{
+    AnimationGraph, GraphNode, LOOK_AT_BONE_STATE_BYTES, STATE_MACHINE_STATE_BYTES,
+};
 
 /// Transfer state from an old graph instance to a new one.
 /// Matches nodes by stable debug metadata and copies only the state ranges owned
@@ -195,6 +197,35 @@ fn copy_node_state(
                 ..
             },
         ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 32),
+        (
+            GraphNode::LookAt {
+                config: old_config,
+                state_offset: old_offset,
+                ..
+            },
+            GraphNode::LookAt {
+                config: new_config,
+                state_offset: new_offset,
+                ..
+            },
+        ) => {
+            for (new_index, new_bone) in new_config.bone_chain.iter().enumerate() {
+                let Some(old_index) = old_config
+                    .bone_chain
+                    .iter()
+                    .position(|old_bone| old_bone == new_bone)
+                else {
+                    continue;
+                };
+                copy_state_range(
+                    old_state,
+                    new_state,
+                    *old_offset + old_index as u32 * LOOK_AT_BONE_STATE_BYTES,
+                    *new_offset + new_index as u32 * LOOK_AT_BONE_STATE_BYTES,
+                    LOOK_AT_BONE_STATE_BYTES,
+                );
+            }
+        }
         _ => {}
     }
 }
