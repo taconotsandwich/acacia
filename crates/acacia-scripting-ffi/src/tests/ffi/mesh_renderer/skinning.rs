@@ -110,11 +110,13 @@
             targets: vec![
                 acacia_animation3d::MorphTarget {
                     name: "Blink".to_string(),
+                    default_weight: 0.0,
                     position_deltas: vec![[0.0, 0.1, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
                 },
                 acacia_animation3d::MorphTarget {
                     name: "Smile".to_string(),
+                    default_weight: 0.0,
                     position_deltas: vec![[0.2, 0.0, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
                 },

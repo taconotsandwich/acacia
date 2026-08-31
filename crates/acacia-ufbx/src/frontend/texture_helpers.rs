@@ -29,17 +29,31 @@ impl MaterialUvTransform {
                 .all(|(left, right)| (*left - right).abs() <= EPSILON)
             && (self.rotation - other.rotation).abs() <= EPSILON
     }
+
+    fn to_top_left_texture_rows(self) -> Self {
+        let (sine, cosine) = self.rotation.sin_cos();
+        Self {
+            tiling: self.tiling,
+            offset: [
+                self.offset[0] - sine * self.tiling[1],
+                1.0 - cosine * self.tiling[1] - self.offset[1],
+            ],
+            rotation: -self.rotation,
+        }
+    }
 }
 
 /// Decompose ufbx's documented UV-coordinate-to-normalized-texture matrix into
-/// the shader's `rotate(uv * tiling) + offset` representation. A general 3D UV
-/// rotation or shear cannot be represented by that shared 2D material transform
-/// and is rejected with a diagnostic instead of being approximated silently.
+/// the shader's `rotate(uv * tiling) + offset` representation, then conjugate
+/// it from source V-up coordinates into Acacia's V-down texture row order. A
+/// general 3D UV rotation or shear cannot be represented by that shared 2D
+/// material transform and is rejected instead of being approximated silently.
 fn decompose_texture_uv_transform(texture: &Texture) -> Result<MaterialUvTransform, &'static str> {
     if !texture.has_uv_transform {
         return Ok(MaterialUvTransform::default());
     }
     decompose_uv_to_texture_matrix(texture.uv_to_texture)
+        .map(MaterialUvTransform::to_top_left_texture_rows)
 }
 
 fn decompose_uv_to_texture_matrix(

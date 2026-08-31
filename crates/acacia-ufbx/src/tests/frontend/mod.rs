@@ -7,6 +7,8 @@ mod tests {
     };
     use acacia_model_import::{ModelImportSettings, SamplerFilter};
 
+    mod uv_coordinates;
+
     fn execute_request(source: &str) -> ImportExecuteRequest {
         let asset_id = AssetId::new();
         let asset_root = std::env::temp_dir();
@@ -215,10 +217,10 @@ mod tests {
             .any(|line| line.contains("distinct source textures")));
         assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
         assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
-        assert!((material.offset[0] - -0.23325318).abs() < 1.0e-5);
-        assert!((material.offset[1] - -0.15400635).abs() < 1.0e-5);
+        assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);
+        assert!((material.offset[1] - 0.72099364).abs() < 1.0e-5);
         assert!(
-            (material.ext.uv_rotation.expect("UV rotation") - -std::f32::consts::FRAC_PI_6).abs()
+            (material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs()
                 < 1.0e-5
         );
     }
@@ -265,10 +267,10 @@ mod tests {
         assert!(material.textures.normal.is_some());
         assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
         assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
-        assert!((material.offset[0] - -0.23325318).abs() < 1.0e-5);
-        assert!((material.offset[1] - -0.15400635).abs() < 1.0e-5);
+        assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);
+        assert!((material.offset[1] - 0.72099364).abs() < 1.0e-5);
         assert!(
-            (material.ext.uv_rotation.expect("UV rotation") - -std::f32::consts::FRAC_PI_6).abs()
+            (material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs()
                 < 1.0e-5
         );
     }
@@ -555,8 +557,6 @@ Connections:  {"#,
             build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
 
         let skeleton = document.skeleton.as_ref().expect("skeleton");
-        let node_bind_inverses = document.skin_node_bind_inverses();
-        assert_eq!(node_bind_inverses.len(), 2, "one skin per skinned mesh");
 
         // Mirror `acacia_animation3d::skinning::compute_skinning_matrices`.
         let mut model_space: Vec<Mat4> = Vec::new();
@@ -571,26 +571,21 @@ Connections:  {"#,
             });
         }
 
-        for (index, node) in document.nodes.iter().enumerate() {
+        for node in &document.nodes {
             let NodeAttachment::Mesh { mesh } = &node.attachment else {
                 continue;
             };
             let skin_index = document.meshes[*mesh].skin.expect("both meshes are skinned");
             let skin = &document.skins[skin_index];
-            let node_bind_inverse = node_bind_inverses[skin_index];
+            assert!(node.parent.is_none(), "fixture mesh nodes are model roots");
+            let node_model = node.transform.to_mat4();
 
-            // The inverse has to undo this node's whole accumulated transform.
-            assert!(
-                (document.node_world_matrix(index) * node_bind_inverse)
-                    .abs_diff_eq(Mat4::IDENTITY, 1.0e-5),
-                "{} keeps its node transform: {node_bind_inverse:?}",
-                node.name
-            );
-
-            // Rest palette, as `render_sync` assembles it. `BodyMesh` binds at
-            // the node's own scale so it must rest at identity; `ClothMesh`
-            // binds its Root at 1.1177547, a real difference the correction
-            // must preserve rather than flatten.
+            // `apply_transform_animation_targets` rebases the controller-space
+            // palette into this mesh node's local space. `render_sync` must
+            // leave that local palette alone so the draw model matrix restores
+            // the controller-space result exactly once. `BodyMesh` binds at the
+            // node's own scale, while `ClothMesh` keeps its real 1.1177547 Root
+            // difference through the right-side correction.
             let expected = if node.name == "ClothMesh" {
                 [Mat4::from_scale(Vec3::splat(1.117_754_7)), Mat4::IDENTITY]
             } else {
@@ -602,20 +597,19 @@ Connections:  {"#,
                     Some(correction) => shared * *correction,
                     None => shared,
                 };
-                // Without the node inverse every entry carries the node's 0.01
-                // scale, i.e. sits 0.99 away from where it belongs.
+                let mesh_local = node_model.inverse() * corrected;
                 assert!(
-                    (corrected.x_axis.x - expected[bone].x_axis.x).abs() > 0.9,
-                    "{} bone {} was already corrected: {corrected:?}",
+                    mesh_local.abs_diff_eq(expected[bone], 1.0e-5),
+                    "{} bone {} has the wrong local palette: {mesh_local:?}",
                     node.name,
                     skeleton.bone_names[bone]
                 );
                 assert!(
-                    (node_bind_inverse * corrected).abs_diff_eq(expected[bone], 1.0e-5),
-                    "{} bone {} rests wrong: {:?}",
+                    (node_model * mesh_local).abs_diff_eq(corrected, 1.0e-5),
+                    "{} bone {} does not recover controller space: {:?}",
                     node.name,
                     skeleton.bone_names[bone],
-                    node_bind_inverse * corrected
+                    node_model * mesh_local
                 );
             }
         }

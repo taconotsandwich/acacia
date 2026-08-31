@@ -173,17 +173,47 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
 }
 
 #[test]
+fn sampled_zero_morph_weight_is_retained_as_an_override() {
+    let clip_id = AssetId::new();
+    let mut clip = make_translation_clip(clip_id, 0.0);
+    clip.morph_tracks.push(MorphTrack {
+        target_name: "borelo".to_string(),
+        weights: AnimationCurve::new(
+            vec![keyframe(0.0, 0.0_f32), keyframe(1.0, 0.0_f32)],
+            InterpolationMode::Linear,
+        ),
+    });
+    let server = server_with_clips(&[clip]);
+    let mut weights = MorphWeights::default();
+
+    apply_sampled_clip_morph_tracks(
+        Some(&mut weights),
+        &[SampledClipRange {
+            clip_id,
+            previous_cursor: 0.0,
+            cursor: 0.5,
+            weight: 1.0,
+        }],
+        Some(&server),
+    );
+
+    assert_eq!(weights.weights, vec![("borelo".to_string(), 0.0)]);
+}
+
+#[test]
 fn test_accumulate_morph_deltas_uses_named_weights() {
     let morphs = MorphTargetData {
         vertex_count: 2,
         targets: vec![
             MorphTarget {
                 name: "Smile".to_string(),
+                default_weight: 0.0,
                 position_deltas: vec![[1.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
                 normal_deltas: vec![[0.0, 0.5, 0.0], [0.0, 0.0, 0.5]],
             },
             MorphTarget {
                 name: "Blink".to_string(),
+                default_weight: 0.0,
                 position_deltas: vec![[0.0, 0.0, 4.0], [0.0, 0.0, 8.0]],
                 normal_deltas: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
             },

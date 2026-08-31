@@ -45,6 +45,7 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
         }],
         morphs: vec![ModelMorph {
             name: "Shape".to_string(),
+            default_weight: 0.0,
             position_deltas: vec![[0.0, 0.0, 0.1]; 3],
             normal_deltas: Vec::new(),
         }],

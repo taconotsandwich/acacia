@@ -180,6 +180,56 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
+#[cfg(all(feature = "mesh", feature = "animation"))]
+#[test]
+fn default_blend_shape_weight_is_emitted_on_the_mesh_node() {
+    use acacia_api_desc::{DescriptorKey, FieldId};
+
+    let Imported { result, _cache, .. } = import_fixture("default_morph.fbx");
+    let file = node_file(by_subasset(&result, "node.acacia"));
+    let body = find_node(&file, "Body");
+    let component_key = DescriptorKey::new("acacia.animation.MorphWeights").unwrap();
+    let component = body
+        .components
+        .get(&component_key.descriptor_id().to_string())
+        .and_then(acacia_binary::Value::as_table)
+        .expect("Body should carry MorphWeights");
+    let fields = component
+        .get(acacia_node::file::COMPONENT_FIELDS_FIELD)
+        .and_then(acacia_binary::Value::as_table)
+        .expect("MorphWeights should carry component fields");
+    let weights_field = FieldId::from_component_field(&component_key, "Weights").to_string();
+    let weights = fields
+        .get(&weights_field)
+        .and_then(acacia_binary::Value::as_array)
+        .expect("MorphWeights.Weights should be an array");
+
+    assert_eq!(weights.len(), 1);
+    let weight = weights[0]
+        .as_table()
+        .expect("weight entry should be a table");
+    assert_eq!(
+        weight.get("Name").and_then(acacia_binary::Value::as_str),
+        Some("borelo")
+    );
+    assert_eq!(
+        weight
+            .get("Weight")
+            .and_then(acacia_binary::Value::as_float),
+        Some(1.0)
+    );
+
+    let morph_output = by_subasset(&result, "morph/0.acaciadata");
+    let morph_bytes = fs::read(&morph_output.output_path).unwrap();
+    let morphs = acacia_animation3d::asset_codec::decode::<acacia_animation3d::MorphTargetData>(
+        &morph_bytes,
+    )
+    .expect("decode morph target data");
+    assert_eq!(morphs.targets.len(), 1);
+    assert_eq!(morphs.targets[0].name, "borelo");
+    assert_eq!(morphs.targets[0].default_weight, 1.0);
+}
+
 // -- cube: simple mesh + PBR material + non-identity 2-node hierarchy --------
 
 #[test]
@@ -419,8 +469,8 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
     assert!((scalar(&tables[0], "specular") - 0.6).abs() < EPS);
     assert_close(&floats(&tables[0], "specular_color"), &[0.9, 0.8, 0.7]);
     assert_close(&floats(&tables[0], "tiling"), &[0.5, 0.5]);
-    assert_close(&floats(&tables[0], "offset"), &[-0.23325318, -0.15400635]);
-    assert!((scalar(&tables[0], "uv_rotation") + std::f32::consts::FRAC_PI_6).abs() < EPS);
+    assert_close(&floats(&tables[0], "offset"), &[0.01674682, 0.72099364]);
+    assert!((scalar(&tables[0], "uv_rotation") - std::f32::consts::FRAC_PI_6).abs() < EPS);
 }
 
 /// The external texture an FBX references is registered as an import input, and

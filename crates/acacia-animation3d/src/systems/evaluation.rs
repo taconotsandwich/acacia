@@ -501,7 +501,7 @@ fn apply_sampled_clip_morph_tracks(
         let time = clip.wrap_time(range.cursor);
         for track in &clip.morph_tracks {
             let weight = track.weights.sample(time) * range.weight;
-            if weight.is_finite() && weight.abs() > f32::EPSILON {
+            if weight.is_finite() {
                 *combined.entry(track.target_name.clone()).or_default() += weight;
             }
         }
@@ -509,6 +509,6 @@ fn apply_sampled_clip_morph_tracks(
 
     morph_weights.weights = combined
         .into_iter()
-        .filter(|(_, weight)| weight.is_finite() && weight.abs() > f32::EPSILON)
+        .filter(|(_, weight)| weight.is_finite())
         .collect();
 }

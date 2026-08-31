@@ -132,7 +132,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             matcap_mask = textureSample(matcap_mask_texture, matcap_mask_sampler, uv).r;
         }
         let matcap = textureSample(matcap_texture, matcap_sampler, matcap_uv(normal)).rgb;
-        color = mix(color, color * matcap, clamp(material.matcap_strength * matcap_mask, 0.0, 1.0));
+        let matcap_weight = clamp(material.matcap_strength * matcap_mask, 0.0, 1.0);
+        color = color + matcap * matcap_weight;
     }
 
     let fresnel = pow(clamp(1.0 - max(dot(normal, view_dir), 0.0), 0.0, 1.0), max(material.rim_width, 0.001));

@@ -20,6 +20,8 @@ pub fn parse_scoped_morph_target_name(name: &str) -> Option<(u16, &str)> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MorphTarget {
     pub name: String,
+    /// Weight authored on the source target before animation is applied.
+    pub default_weight: f32,
     pub position_deltas: Vec<[f32; 3]>,
     pub normal_deltas: Vec<[f32; 3]>,
 }
@@ -70,7 +72,8 @@ pub struct MorphTrack {
 }
 
 /// ECS component holding active morph target weights for an entity.
-/// Stores only non-zero weights as `(target_name, weight)` pairs.
+/// Manual values are sparse; animation may retain an explicit zero so a track
+/// can override a non-zero [`MorphTarget::default_weight`].
 #[derive(Debug, Clone, Component, Serialize, Deserialize, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.MorphWeights",

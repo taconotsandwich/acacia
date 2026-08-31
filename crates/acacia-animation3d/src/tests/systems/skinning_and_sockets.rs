@@ -126,6 +126,38 @@ fn scoped_morph_weights_do_not_cross_animate_same_named_mesh_targets() {
 }
 
 #[test]
+fn controller_morph_weights_overlay_authored_defaults() {
+    let morphs = MorphTargetData {
+        vertex_count: 0,
+        targets: vec![MorphTarget {
+            name: "borelo".to_string(),
+            default_weight: 1.0,
+            position_deltas: Vec::new(),
+            normal_deltas: Vec::new(),
+        }],
+    };
+
+    assert_eq!(
+        resolve_morph_weights(Some(&morphs), &[], None),
+        vec![("borelo".to_string(), 1.0)]
+    );
+    assert!(resolve_morph_weights(
+        Some(&morphs),
+        &[("borelo".to_string(), 0.0)],
+        None,
+    )
+    .is_empty());
+    assert_eq!(
+        resolve_morph_weights(
+            Some(&morphs),
+            &[("borelo".to_string(), 0.25)],
+            None,
+        ),
+        vec![("borelo".to_string(), 0.25)]
+    );
+}
+
+#[test]
 fn test_update_socket_attachments_writes_bone_global_transform() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");

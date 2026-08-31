@@ -144,10 +144,12 @@ impl<'a> Builder<'a> {
                 for uv_set in &mesh.uv_sets {
                     if uv_set.vertex_uv.exists {
                         let uv = uv_set.vertex_uv[corner];
+                        // ufbx keeps FBX/OBJ V-up; Acacia texture rows are V-down.
+                        let canonical_v = 1.0 - uv.y as f32;
                         let v = if settings.flip_uv_v {
-                            1.0 - uv.y as f32
+                            1.0 - canonical_v
                         } else {
-                            uv.y as f32
+                            canonical_v
                         };
                         uvs.push([uv.x as f32, v]);
                     } else {

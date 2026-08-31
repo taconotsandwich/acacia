@@ -16,3 +16,10 @@ fn shader_preprocesses_successfully() {
     assert!(source.contains("fs_main"));
     assert!(source.contains("srgb_to_linear"));
 }
+
+#[test]
+#[cfg(feature = "shader-authoring")]
+fn black_matcap_texels_preserve_the_stylized_base_color() {
+    let source = StylizedMaterial::shader_source();
+    assert!(source.contains("color = color + matcap * matcap_weight;"));
+}

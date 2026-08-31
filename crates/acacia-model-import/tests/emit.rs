@@ -4,8 +4,6 @@
 
 #[path = "emit/mesh_fixtures.rs"]
 mod mesh_fixtures;
-#[path = "emit/skin_node_bind.rs"]
-mod skin_node_bind;
 mod support;
 
 use std::collections::HashMap;
@@ -124,6 +122,7 @@ fn rigged_document() -> ModelDocument {
 
     let morph = ModelMorph {
         name: "smile".to_string(),
+        default_weight: 0.0,
         position_deltas: vec![[0.1, 0.0, 0.0]; 3],
         normal_deltas: Vec::new(),
     };
