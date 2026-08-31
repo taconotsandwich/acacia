@@ -40,18 +40,11 @@ const GENERATED_ROOTS: [&str; 2] = [
 // shrink both fail so the debt can only be paid down, never expanded or
 // forgotten. Reducing a function under the ceiling and deleting its entry is
 // the sole exit path. Keep sorted by path and then function name.
-const LEGACY_OVER_CEILING: &[(&str, &str, usize)] = &[
-    (
-        "crates/acacia-animation3d/src/graph/descriptor/decode.rs",
-        "read_node_descriptor",
-        135,
-    ),
-    (
-        "crates/acacia-shader/src/graph_compiler/emit.rs",
-        "EmitCtx::emit_node",
-        210,
-    ),
-];
+const LEGACY_OVER_CEILING: &[(&str, &str, usize)] = &[(
+    "crates/acacia-shader/src/graph_compiler/emit.rs",
+    "EmitCtx::emit_node",
+    210,
+)];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct FunctionMeasurement {

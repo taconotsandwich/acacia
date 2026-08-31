@@ -217,6 +217,61 @@ fn read_node_descriptor(
             b: read_node_id(reader)?,
             alpha_parameter: read_parameter_id(reader)?,
         },
+        2 | 3 => read_blend_space_node(reader, id, kind)?,
+        4 => AnimationNodeDescriptor::AdditiveBlend {
+            id,
+            base: read_node_id(reader)?,
+            additive: read_node_id(reader)?,
+            alpha_parameter: read_parameter_id(reader)?,
+        },
+        5 => AnimationNodeDescriptor::LayerBlend {
+            id,
+            base: read_node_id(reader)?,
+            overlay: read_node_id(reader)?,
+            alpha_parameter: read_parameter_id(reader)?,
+            mask: read_bone_mask(reader)?,
+        },
+        6 | 7 => read_state_control_node(reader, id, kind)?,
+        8 => AnimationNodeDescriptor::Mirror {
+            id,
+            input: read_node_id(reader)?,
+            mirror_map_id: reader.read_asset_id()?,
+        },
+        9 => AnimationNodeDescriptor::Inertialize {
+            id,
+            input: read_node_id(reader)?,
+            duration: reader.read_f32()?,
+        },
+        10..=14 => read_pose_constraint_node(reader, id, kind)?,
+        15 => AnimationNodeDescriptor::MotionMatch {
+            id,
+            database_id: reader.read_asset_id()?,
+            config: MotionMatchConfig {
+                pose_weight: reader.read_f32()?,
+                trajectory_weight: reader.read_f32()?,
+                query_rate: reader.read_u8()?,
+                inertialize_duration: reader.read_f32()?,
+                change_threshold: reader.read_f32()?,
+                async_queries: false,
+            },
+        },
+        16 => AnimationNodeDescriptor::MontageSlot {
+            id,
+            slot: AnimationSlotId(reader.read_u32()?),
+            source: read_node_id(reader)?,
+            mask: read_bone_mask(reader)?,
+        },
+        17 => AnimationNodeDescriptor::RestPose { id },
+        value => return Err(AnimationGraphDecodeError::UnknownNodeKind(value)),
+    })
+}
+
+fn read_blend_space_node(
+    reader: &mut GraphReader<'_>,
+    id: AnimationNodeId,
+    kind: u8,
+) -> Result<AnimationNodeDescriptor, AnimationGraphDecodeError> {
+    Ok(match kind {
         2 => {
             let parameter = read_parameter_id(reader)?;
             let entry_count = reader.read_u32()?;
@@ -251,19 +306,16 @@ fn read_node_descriptor(
                 entries,
             }
         }
-        4 => AnimationNodeDescriptor::AdditiveBlend {
-            id,
-            base: read_node_id(reader)?,
-            additive: read_node_id(reader)?,
-            alpha_parameter: read_parameter_id(reader)?,
-        },
-        5 => AnimationNodeDescriptor::LayerBlend {
-            id,
-            base: read_node_id(reader)?,
-            overlay: read_node_id(reader)?,
-            alpha_parameter: read_parameter_id(reader)?,
-            mask: read_bone_mask(reader)?,
-        },
+        value => return Err(AnimationGraphDecodeError::UnknownNodeKind(value)),
+    })
+}
+
+fn read_state_control_node(
+    reader: &mut GraphReader<'_>,
+    id: AnimationNodeId,
+    kind: u8,
+) -> Result<AnimationNodeDescriptor, AnimationGraphDecodeError> {
+    Ok(match kind {
         6 => {
             let state_count = reader.read_u32()?;
             let mut states = Vec::with_capacity(state_count as usize);
@@ -303,16 +355,16 @@ fn read_node_descriptor(
                 branches,
             }
         }
-        8 => AnimationNodeDescriptor::Mirror {
-            id,
-            input: read_node_id(reader)?,
-            mirror_map_id: reader.read_asset_id()?,
-        },
-        9 => AnimationNodeDescriptor::Inertialize {
-            id,
-            input: read_node_id(reader)?,
-            duration: reader.read_f32()?,
-        },
+        value => return Err(AnimationGraphDecodeError::UnknownNodeKind(value)),
+    })
+}
+
+fn read_pose_constraint_node(
+    reader: &mut GraphReader<'_>,
+    id: AnimationNodeId,
+    kind: u8,
+) -> Result<AnimationNodeDescriptor, AnimationGraphDecodeError> {
+    Ok(match kind {
         10 => AnimationNodeDescriptor::IKTwoBone {
             id,
             input: read_node_id(reader)?,
@@ -438,25 +490,6 @@ fn read_node_descriptor(
                 },
             }
         }
-        15 => AnimationNodeDescriptor::MotionMatch {
-            id,
-            database_id: reader.read_asset_id()?,
-            config: MotionMatchConfig {
-                pose_weight: reader.read_f32()?,
-                trajectory_weight: reader.read_f32()?,
-                query_rate: reader.read_u8()?,
-                inertialize_duration: reader.read_f32()?,
-                change_threshold: reader.read_f32()?,
-                async_queries: false,
-            },
-        },
-        16 => AnimationNodeDescriptor::MontageSlot {
-            id,
-            slot: AnimationSlotId(reader.read_u32()?),
-            source: read_node_id(reader)?,
-            mask: read_bone_mask(reader)?,
-        },
-        17 => AnimationNodeDescriptor::RestPose { id },
         value => return Err(AnimationGraphDecodeError::UnknownNodeKind(value)),
     })
 }
