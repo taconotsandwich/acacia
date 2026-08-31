@@ -271,7 +271,7 @@ enum MaterialTextureSignature {
     Unlit([TextureBindingSignature; 1]),
     Lit([TextureBindingSignature; 1]),
     Pbr([TextureBindingSignature; PBR_TEXTURE_SLOT_COUNT]),
-    Stylized([TextureBindingSignature; 6]),
+    Stylized([TextureBindingSignature; 8]),
 }
 
 impl MaterialTextureSignature {

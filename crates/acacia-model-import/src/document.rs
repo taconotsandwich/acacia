@@ -270,6 +270,8 @@ pub struct MaterialTextures {
     pub shade_mask: Option<TextureBinding>,
     pub matcap: Option<TextureBinding>,
     pub matcap_mask: Option<TextureBinding>,
+    pub rim_mask: Option<TextureBinding>,
+    pub outline_mask: Option<TextureBinding>,
 }
 
 /// Extension and optional parameters. Every field is written only when set,

@@ -185,6 +185,8 @@ fn material_texture_handles(material: &dyn Material) -> Vec<Option<&Handle<Textu
             textures.shade_mask.asset,
             textures.matcap.asset,
             textures.matcap_mask.asset,
+            textures.rim_mask.asset,
+            textures.outline_mask.asset,
         ],
     }
 }

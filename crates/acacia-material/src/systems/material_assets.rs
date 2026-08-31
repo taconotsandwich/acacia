@@ -125,6 +125,12 @@ fn bind_stylized_material_dependencies(server: &AssetServer, material: &mut Styl
     if let Some(handle) = material.matcap_mask_texture.as_ref() {
         material.matcap_mask_texture = Some(canonical_image_handle(server, handle));
     }
+    if let Some(handle) = material.rim_mask_texture.as_ref() {
+        material.rim_mask_texture = Some(canonical_image_handle(server, handle));
+    }
+    if let Some(handle) = material.outline_mask_texture.as_ref() {
+        material.outline_mask_texture = Some(canonical_image_handle(server, handle));
+    }
 }
 
 fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMaterial) {

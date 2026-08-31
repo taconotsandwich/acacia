@@ -41,6 +41,8 @@ pub struct ResolvedMaterialOverride {
     pub shade_mask_texture: Option<AssetId>,
     pub matcap_texture: Option<AssetId>,
     pub matcap_mask_texture: Option<AssetId>,
+    pub rim_mask_texture: Option<AssetId>,
+    pub outline_mask_texture: Option<AssetId>,
     pub metallic_roughness_texture: Option<AssetId>,
     pub occlusion_texture: Option<AssetId>,
     pub emissive_texture: Option<AssetId>,
@@ -136,6 +138,12 @@ fn resolve_material(
             request,
             name,
             material.matcap_mask_texture.as_deref(),
+        )?,
+        rim_mask_texture: resolve_optional(request, name, material.rim_mask_texture.as_deref())?,
+        outline_mask_texture: resolve_optional(
+            request,
+            name,
+            material.outline_mask_texture.as_deref(),
         )?,
         metallic_roughness_texture: resolve_optional(
             request,

@@ -12,6 +12,8 @@ const TEX_SHADE: u32 = 1u << 2u;
 const TEX_SHADE_MASK: u32 = 1u << 3u;
 const TEX_MATCAP: u32 = 1u << 4u;
 const TEX_MATCAP_MASK: u32 = 1u << 5u;
+const TEX_RIM_MASK: u32 = 1u << 6u;
+const TEX_OUTLINE_MASK: u32 = 1u << 7u;
 
 struct StylizedMaterialUniforms {
     base_color:       vec4<f32>,
@@ -46,6 +48,10 @@ struct StylizedMaterialUniforms {
 @group(3) @binding(10) var shade_mask_sampler: sampler;
 @group(3) @binding(11) var matcap_mask_texture: texture_2d<f32>;
 @group(3) @binding(12) var matcap_mask_sampler: sampler;
+@group(3) @binding(13) var rim_mask_texture: texture_2d<f32>;
+@group(3) @binding(14) var rim_mask_sampler: sampler;
+@group(3) @binding(15) var outline_mask_texture: texture_2d<f32>;
+@group(3) @binding(16) var outline_mask_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags & flag) != 0u;
@@ -137,11 +143,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     let fresnel = pow(clamp(1.0 - max(dot(normal, view_dir), 0.0), 0.0, 1.0), max(material.rim_width, 0.001));
-    color = color + material.rim_color.rgb * material.rim_strength * fresnel * material.rim_color.a;
+    var rim_mask = 1.0;
+    if (has_texture(TEX_RIM_MASK)) {
+        rim_mask = textureSample(rim_mask_texture, rim_mask_sampler, uv).r;
+    }
+    color = color + material.rim_color.rgb * material.rim_strength * fresnel * material.rim_color.a * rim_mask;
 
     if (material.outline_width > 0.0) {
+        var outline_mask = 1.0;
+        if (has_texture(TEX_OUTLINE_MASK)) {
+            outline_mask = textureSample(outline_mask_texture, outline_mask_sampler, uv).r;
+        }
         let edge = smoothstep(1.0 - material.outline_width, 1.0, fresnel);
-        color = mix(color, material.outline_color.rgb, edge * material.outline_color.a);
+        color = mix(color, material.outline_color.rgb, edge * material.outline_color.a * outline_mask);
     }
 
     // Convert display-referred output into the scene-referred HDR working space.

@@ -66,6 +66,8 @@ fn stylized_descriptor_mirrors_loader() {
             "shade_mask_texture",
             "matcap_texture",
             "matcap_mask_texture",
+            "rim_mask_texture",
+            "outline_mask_texture",
             "tiling",
             "offset",
             "shadow_strength",

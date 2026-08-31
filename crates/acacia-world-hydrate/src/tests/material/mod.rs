@@ -38,6 +38,15 @@ fn pbr_material_with_anisotropy(texture_id: AssetId) -> Vec<u8> {
     ))
 }
 
+fn stylized_material_with_effect_masks(rim_mask_id: AssetId, outline_mask_id: AssetId) -> Vec<u8> {
+    material_artifact(&format!(
+        "type = \"acacia.material.stylizedmaterial\"\n\n\
+         base_color = [1.0, 1.0, 1.0, 1.0]\n\
+         rim_mask_texture = \"{rim_mask_id}\"\n\
+         outline_mask_texture = \"{outline_mask_id}\"\n"
+    ))
+}
+
 fn atex_1x1(pixel: [u8; 4]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ATEX");
@@ -150,6 +159,38 @@ fn hydrates_an_extension_texture_handle() {
         .get()
         .expect("the extension texture handle should be hydrated");
     assert_eq!(image.data, vec![10, 20, 30, 255]);
+}
+
+#[test]
+fn hydrates_stylized_effect_mask_handles() {
+    let material_id = AssetId::new();
+    let rim_mask_id = AssetId::new();
+    let outline_mask_id = AssetId::new();
+    let material_bytes = stylized_material_with_effect_masks(rim_mask_id, outline_mask_id);
+    let rim_mask_bytes = atex_1x1([64, 0, 0, 255]);
+    let outline_mask_bytes = atex_1x1([192, 0, 0, 255]);
+    let mut world = world_with_material_renderer(material_id);
+
+    let loaded = hydrate_material_assets(
+        &mut world,
+        |id| (id == material_id).then(|| material_bytes.clone()),
+        |id| match id {
+            id if id == rim_mask_id => Some(rim_mask_bytes.clone()),
+            id if id == outline_mask_id => Some(outline_mask_bytes.clone()),
+            _ => None,
+        },
+    );
+
+    assert_eq!(loaded, 1);
+    let store = world.get_resource::<MaterialStore>().unwrap();
+    let material = store.material(MaterialId(material_id)).unwrap();
+    let MaterialTextureSources::Stylized(textures) = material.texture_sources() else {
+        panic!("expected a stylized material");
+    };
+    let rim_mask = textures.rim_mask.asset.unwrap().get().unwrap();
+    let outline_mask = textures.outline_mask.asset.unwrap().get().unwrap();
+    assert_eq!(rim_mask.data, vec![64, 0, 0, 255]);
+    assert_eq!(outline_mask.data, vec![192, 0, 0, 255]);
 }
 
 #[test]

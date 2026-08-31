@@ -10,6 +10,7 @@ using Acacia.Engine.Particles3D;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.UI;
 
 using Xunit;
@@ -18,6 +19,18 @@ namespace Acacia.Engine.Tests;
 
 public class RenderingApiValidationTests
 {
+    [Fact]
+    public void StylizedMaterial_ExposesTypedEffectMaskTextures()
+    {
+        Type textureReference = typeof(AssetRef<TextureAsset>);
+        Assert.Equal(
+            textureReference,
+            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.RimMaskTextureAsset))!.PropertyType);
+        Assert.Equal(
+            textureReference,
+            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.OutlineMaskTextureAsset))!.PropertyType);
+    }
+
     [Fact]
     public void RenderTexture_RejectsInvalidFormatBeforeNativeCall()
     {

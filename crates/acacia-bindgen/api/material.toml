@@ -233,7 +233,7 @@ params = [
     { name = "slot", type = "u8" },
     { name = "out_asset_id", type = "*mut u8" },
 ]
-doc = "Read a stylized material texture slot. Slot 0=Normal, 1=Shade, 2=ShadeMask, 3=Matcap, 4=MatcapMask."
+doc = "Read a stylized material texture slot. Slot 0=Normal, 1=Shade, 2=ShadeMask, 3=Matcap, 4=MatcapMask, 5=RimMask, 6=OutlineMask."
 
 [[functions]]
 name = "acacia_material_set_stylized_texture"

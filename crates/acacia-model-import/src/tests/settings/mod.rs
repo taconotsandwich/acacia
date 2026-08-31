@@ -27,6 +27,8 @@ fn asset_references_include_texture_and_material_slots_without_empty_defaults() 
             shade_mask_texture: None,
             matcap_texture: None,
             matcap_mask_texture: None,
+            rim_mask_texture: None,
+            outline_mask_texture: None,
             metallic_roughness_texture: None,
             occlusion_texture: None,
             emissive_texture: Some(String::new()),

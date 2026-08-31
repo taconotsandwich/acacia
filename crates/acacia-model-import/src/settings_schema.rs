@@ -99,6 +99,8 @@ fn material_fields() -> BTreeMap<String, ImporterSettingType> {
         "shade_mask_texture",
         "matcap_texture",
         "matcap_mask_texture",
+        "rim_mask_texture",
+        "outline_mask_texture",
         "metallic_roughness_texture",
         "occlusion_texture",
         "emissive_texture",

@@ -157,6 +157,8 @@ shade_texture = "550e8400-e29b-41d4-a716-446655440002"
 shade_mask_texture = "550e8400-e29b-41d4-a716-446655440003"
 matcap_texture = "550e8400-e29b-41d4-a716-446655440004"
 matcap_mask_texture = "550e8400-e29b-41d4-a716-446655440005"
+rim_mask_texture = "550e8400-e29b-41d4-a716-446655440006"
+outline_mask_texture = "550e8400-e29b-41d4-a716-446655440007"
 shadow_strength = 0.7
 shadow_threshold = 0.45
 shadow_softness = 0.12
@@ -180,13 +182,15 @@ double_sided = false
     assert_eq!(mat.rim_width, 2.5);
     assert_eq!(mat.outline_width, 0.1);
     assert!(!mat.double_sided);
-    assert_eq!(ctx.dependencies.len(), 6);
+    assert_eq!(ctx.dependencies.len(), 8);
     assert!(mat.albedo_texture.is_some());
     assert!(mat.normal_texture.is_some());
     assert!(mat.shade_texture.is_some());
     assert!(mat.shade_mask_texture.is_some());
     assert!(mat.matcap_texture.is_some());
     assert!(mat.matcap_mask_texture.is_some());
+    assert!(mat.rim_mask_texture.is_some());
+    assert!(mat.outline_mask_texture.is_some());
 }
 
 #[test]

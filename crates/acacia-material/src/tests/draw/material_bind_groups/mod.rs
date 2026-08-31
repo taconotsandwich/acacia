@@ -300,7 +300,10 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
 
     let stylized =
         texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
-    assert_eq!(stylized, &[srgb, linear, srgb, linear, srgb, linear]);
+    assert_eq!(
+        stylized,
+        &[srgb, linear, srgb, linear, srgb, linear, linear, linear]
+    );
     assert_eq!(
         texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Unlit),
         &[srgb]

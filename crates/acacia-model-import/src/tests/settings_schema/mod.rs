@@ -118,6 +118,14 @@ fn decoder_requires_and_consumes_complete_material_objects() {
                     ImporterSettingValue::String(String::new()),
                 ),
                 (
+                    "rim_mask_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
+                    "outline_mask_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
                     "metallic_roughness_texture",
                     ImporterSettingValue::String(String::new()),
                 ),

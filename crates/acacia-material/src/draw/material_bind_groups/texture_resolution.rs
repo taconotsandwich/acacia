@@ -25,12 +25,14 @@ const PBR_TEXTURE_COLOR_SPACES: [UploadColorSpace; 15] = [
     UploadColorSpace::Linear,
     UploadColorSpace::Linear,
 ];
-const STYLIZED_TEXTURE_COLOR_SPACES: [UploadColorSpace; 6] = [
+const STYLIZED_TEXTURE_COLOR_SPACES: [UploadColorSpace; 8] = [
     UploadColorSpace::Srgb,
     UploadColorSpace::Linear,
     UploadColorSpace::Srgb,
     UploadColorSpace::Linear,
     UploadColorSpace::Srgb,
+    UploadColorSpace::Linear,
+    UploadColorSpace::Linear,
     UploadColorSpace::Linear,
 ];
 
@@ -136,6 +138,8 @@ impl MaterialBindGroupStore {
                     shade_mask: resolve(sources.shade_mask, color_spaces[3]),
                     matcap: resolve(sources.matcap, color_spaces[4]),
                     matcap_mask: resolve(sources.matcap_mask, color_spaces[5]),
+                    rim_mask: resolve(sources.rim_mask, color_spaces[6]),
+                    outline_mask: resolve(sources.outline_mask, color_spaces[7]),
                 })
             }
         }
@@ -308,6 +312,8 @@ fn visit_asset_sources(
             visit(sources.shade_mask.asset, UploadColorSpace::Linear);
             visit(sources.matcap.asset, UploadColorSpace::Srgb);
             visit(sources.matcap_mask.asset, UploadColorSpace::Linear);
+            visit(sources.rim_mask.asset, UploadColorSpace::Linear);
+            visit(sources.outline_mask.asset, UploadColorSpace::Linear);
         }
     }
 }

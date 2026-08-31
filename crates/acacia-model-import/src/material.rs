@@ -205,6 +205,20 @@ fn write_texture_slots(
                 &textures.matcap_mask,
                 "matcap_mask_texture",
             );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.rim_mask,
+                "rim_mask_texture",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.outline_mask,
+                "outline_mask_texture",
+            );
         }
     }
 }

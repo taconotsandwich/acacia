@@ -37,6 +37,8 @@ pub struct StylizedMaterial {
     pub shade_mask_texture: Option<Handle<Texture>>,
     pub matcap_texture: Option<Handle<Texture>>,
     pub matcap_mask_texture: Option<Handle<Texture>>,
+    pub rim_mask_texture: Option<Handle<Texture>>,
+    pub outline_mask_texture: Option<Handle<Texture>>,
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
@@ -103,6 +105,14 @@ impl Material for StylizedMaterial {
                 asset: self.matcap_mask_texture.as_ref(),
                 sampler: Default::default(),
             },
+            rim_mask: AssetTextureSource {
+                asset: self.rim_mask_texture.as_ref(),
+                sampler: Default::default(),
+            },
+            outline_mask: AssetTextureSource {
+                asset: self.outline_mask_texture.as_ref(),
+                sampler: Default::default(),
+            },
         })
     }
 
@@ -164,6 +174,8 @@ impl Material for StylizedMaterial {
             Some(texture_bindings.shade.texture),
             Some(texture_bindings.shade_mask.texture),
             Some(texture_bindings.matcap_mask.texture),
+            Some(texture_bindings.rim_mask.texture),
+            Some(texture_bindings.outline_mask.texture),
         ))
     }
 }
@@ -182,6 +194,8 @@ impl Default for StylizedMaterial {
             shade_mask_texture: None,
             matcap_texture: None,
             matcap_mask_texture: None,
+            rim_mask_texture: None,
+            outline_mask_texture: None,
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
@@ -297,6 +311,10 @@ impl StylizedMaterial {
                     sampler_entry(10),
                     texture_entry(11),
                     sampler_entry(12),
+                    texture_entry(13),
+                    sampler_entry(14),
+                    texture_entry(15),
+                    sampler_entry(16),
                 ],
             },
         )
@@ -330,6 +348,8 @@ impl StylizedMaterial {
             None,
             None,
             None,
+            None,
+            None,
         )
     }
 
@@ -349,6 +369,8 @@ impl StylizedMaterial {
         shade_texture: Option<TextureHandle>,
         shade_mask_texture: Option<TextureHandle>,
         matcap_mask_texture: Option<TextureHandle>,
+        rim_mask_texture: Option<TextureHandle>,
+        outline_mask_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
         let buffer = buffers.create_init(
@@ -362,6 +384,8 @@ impl StylizedMaterial {
         let shade_tex = shade_texture.unwrap_or(albedo_texture);
         let shade_mask_tex = shade_mask_texture.unwrap_or(albedo_texture);
         let matcap_mask_tex = matcap_mask_texture.unwrap_or(albedo_texture);
+        let rim_mask_tex = rim_mask_texture.unwrap_or(albedo_texture);
+        let outline_mask_tex = outline_mask_texture.unwrap_or(albedo_texture);
 
         let bind_group = bind_groups
             .create_group(
@@ -418,6 +442,22 @@ impl StylizedMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 12,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 13,
+                        handle: rim_mask_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 14,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 15,
+                        handle: outline_mask_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 16,
                         handle: sampler_handle,
                     },
                 ],

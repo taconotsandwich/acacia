@@ -258,6 +258,14 @@ impl<'a> Builder<'a> {
                     .as_ref()
                     .and_then(|o| o.matcap_mask_texture)
                     .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
+                textures.rim_mask = over
+                    .as_ref()
+                    .and_then(|o| o.rim_mask_texture)
+                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
+                textures.outline_mask = over
+                    .as_ref()
+                    .and_then(|o| o.outline_mask_texture)
+                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
             }
         }
 

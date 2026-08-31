@@ -237,6 +237,8 @@ pub(super) enum StylizedTextureSlot {
     ShadeMask,
     Matcap,
     MatcapMask,
+    RimMask,
+    OutlineMask,
 }
 
 pub(super) fn stylized_texture_slot_from_u8(value: u8) -> Option<StylizedTextureSlot> {
@@ -246,6 +248,8 @@ pub(super) fn stylized_texture_slot_from_u8(value: u8) -> Option<StylizedTexture
         2 => Some(StylizedTextureSlot::ShadeMask),
         3 => Some(StylizedTextureSlot::Matcap),
         4 => Some(StylizedTextureSlot::MatcapMask),
+        5 => Some(StylizedTextureSlot::RimMask),
+        6 => Some(StylizedTextureSlot::OutlineMask),
         _ => None,
     }
 }
@@ -262,6 +266,8 @@ pub(super) fn stylized_texture_slot(
         StylizedTextureSlot::ShadeMask => mat.shade_mask_texture.as_ref().map(Handle::id),
         StylizedTextureSlot::Matcap => mat.matcap_texture.as_ref().map(Handle::id),
         StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture.as_ref().map(Handle::id),
+        StylizedTextureSlot::RimMask => mat.rim_mask_texture.as_ref().map(Handle::id),
+        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture.as_ref().map(Handle::id),
     }
 }
 
@@ -281,6 +287,8 @@ pub(super) fn set_stylized_texture_slot(
         StylizedTextureSlot::ShadeMask => mat.shade_mask_texture = texture,
         StylizedTextureSlot::Matcap => mat.matcap_texture = texture,
         StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture = texture,
+        StylizedTextureSlot::RimMask => mat.rim_mask_texture = texture,
+        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture = texture,
     }
     true
 }

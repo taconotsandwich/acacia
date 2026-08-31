@@ -180,6 +180,8 @@ struct StylizedMaterialDef {
     shade_mask_texture: Option<String>,
     matcap_texture: Option<String>,
     matcap_mask_texture: Option<String>,
+    rim_mask_texture: Option<String>,
+    outline_mask_texture: Option<String>,
     #[serde(default = "default_tiling")]
     tiling: [f32; 2],
     #[serde(default = "default_offset")]
@@ -596,6 +598,8 @@ impl AssetLoader for StylizedMaterialLoader {
             shade_mask_texture: parse_texture_handle(def.shade_mask_texture.as_deref(), ctx)?,
             matcap_texture: parse_texture_handle(def.matcap_texture.as_deref(), ctx)?,
             matcap_mask_texture: parse_texture_handle(def.matcap_mask_texture.as_deref(), ctx)?,
+            rim_mask_texture: parse_texture_handle(def.rim_mask_texture.as_deref(), ctx)?,
+            outline_mask_texture: parse_texture_handle(def.outline_mask_texture.as_deref(), ctx)?,
             alpha_mode: parse_alpha_mode(&def.alpha_mode)?,
             tiling: def.tiling,
             offset: def.offset,

@@ -77,6 +77,18 @@ public sealed class StylizedMaterial : Material
         set => WriteTextureAsset(StylizedTextureSlot.MatcapMask, value);
     }
 
+    public AssetRef<TextureAsset> RimMaskTextureAsset
+    {
+        get => ReadTextureAsset(StylizedTextureSlot.RimMask);
+        set => WriteTextureAsset(StylizedTextureSlot.RimMask, value);
+    }
+
+    public AssetRef<TextureAsset> OutlineMaskTextureAsset
+    {
+        get => ReadTextureAsset(StylizedTextureSlot.OutlineMask);
+        set => WriteTextureAsset(StylizedTextureSlot.OutlineMask, value);
+    }
+
     public float ShadowStrength
     {
         get => ReadScalar(StylizedScalarSlot.ShadowStrength);
@@ -146,6 +158,8 @@ public sealed class StylizedMaterial : Material
         ShadeMask = 2,
         Matcap = 3,
         MatcapMask = 4,
+        RimMask = 5,
+        OutlineMask = 6,
     }
 
     private enum StylizedColorSlot : byte

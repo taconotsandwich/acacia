@@ -113,6 +113,8 @@ fn stylized_fields() -> Vec<MaterialFieldDescriptor> {
         texture_field("shade_mask_texture", "Shade Mask Texture"),
         texture_field("matcap_texture", "Matcap Texture"),
         texture_field("matcap_mask_texture", "Matcap Mask Texture"),
+        texture_field("rim_mask_texture", "Rim Mask Texture"),
+        texture_field("outline_mask_texture", "Outline Mask Texture"),
         MaterialFieldDescriptor::new("tiling", "Tiling", FieldType::Vec2),
         MaterialFieldDescriptor::new("offset", "Offset", FieldType::Vec2),
         MaterialFieldDescriptor::new("shadow_strength", "Shadow Strength", FieldType::F32),

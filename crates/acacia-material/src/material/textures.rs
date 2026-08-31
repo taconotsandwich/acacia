@@ -139,6 +139,8 @@ pub struct StylizedTextureSources<'a> {
     pub shade_mask: AssetTextureSource<'a>,
     pub matcap: AssetTextureSource<'a>,
     pub matcap_mask: AssetTextureSource<'a>,
+    pub rim_mask: AssetTextureSource<'a>,
+    pub outline_mask: AssetTextureSource<'a>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -247,10 +249,12 @@ pub struct StylizedTextureBindings {
     pub shade_mask: ResolvedTextureBinding,
     pub matcap: ResolvedTextureBinding,
     pub matcap_mask: ResolvedTextureBinding,
+    pub rim_mask: ResolvedTextureBinding,
+    pub outline_mask: ResolvedTextureBinding,
 }
 
 impl StylizedTextureBindings {
-    pub fn slots(self) -> [ResolvedTextureBinding; 6] {
+    pub fn slots(self) -> [ResolvedTextureBinding; 8] {
         [
             self.base,
             self.normal,
@@ -258,6 +262,8 @@ impl StylizedTextureBindings {
             self.shade_mask,
             self.matcap,
             self.matcap_mask,
+            self.rim_mask,
+            self.outline_mask,
         ]
     }
 

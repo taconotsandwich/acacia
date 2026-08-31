@@ -165,6 +165,38 @@ fn pbr_texture_slots_round_trip_and_clear() {
 }
 
 #[test]
+fn stylized_effect_mask_slots_round_trip() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let uuid = uuid::Uuid::new_v4();
+    let lo = uuid.as_u128() as u64;
+    let hi = (uuid.as_u128() >> 64) as u64;
+    assert_eq!(
+        unsafe { acacia_material_create_stylized(lo, hi, 1.0, 1.0, 1.0, 1.0) },
+        StatusCode::Ok
+    );
+
+    for slot in [5, 6] {
+        let texture = uuid::Uuid::new_v4();
+        assert_eq!(
+            unsafe {
+                acacia_material_set_stylized_texture(lo, hi, slot, texture.as_bytes().as_ptr())
+            },
+            StatusCode::Ok
+        );
+        let mut out = [0u8; 16];
+        assert_eq!(
+            unsafe { acacia_material_get_stylized_texture(lo, hi, slot, out.as_mut_ptr()) },
+            StatusCode::Ok
+        );
+        assert_eq!(out, *texture.as_bytes());
+    }
+
+    clear_world_ptr();
+}
+
+#[test]
 fn pbr_scalar_texture_factors_round_trip() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);

@@ -120,6 +120,8 @@ fn decode_material_settings(
         shade_mask_texture: read_optional_reference(values, "shade_mask_texture")?,
         matcap_texture: read_optional_reference(values, "matcap_texture")?,
         matcap_mask_texture: read_optional_reference(values, "matcap_mask_texture")?,
+        rim_mask_texture: read_optional_reference(values, "rim_mask_texture")?,
+        outline_mask_texture: read_optional_reference(values, "outline_mask_texture")?,
         metallic_roughness_texture: read_optional_reference(values, "metallic_roughness_texture")?,
         occlusion_texture: read_optional_reference(values, "occlusion_texture")?,
         emissive_texture: read_optional_reference(values, "emissive_texture")?,
