@@ -10,6 +10,10 @@ fn minimal_cli_commands_parse_without_optional_features() {
         .expect("merge-tool should remain available without optional features");
     assert!(matches!(merge.command, Commands::MergeTool { .. }));
 
+    let validate = Cli::try_parse_from(["acacia", "validate-node", "world.acacia"])
+        .expect("validate-node should remain available without optional features");
+    assert!(matches!(validate.command, Commands::ValidateNode { .. }));
+
     let packages = Cli::try_parse_from(["acacia", "pkg", "list"])
         .expect("pkg should remain available without optional features");
     assert!(matches!(

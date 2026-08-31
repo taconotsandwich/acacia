@@ -5,12 +5,9 @@ if ! command -v acacia >/dev/null 2>&1; then
     exit 1
 fi
 
-exit_code=0
-for file in $(git diff --cached --name-only --diff-filter=ACM | grep '\.acacia$'); do
-    if ! acacia merge-tool "$file" "$file" "$file" 2>/dev/null; then
-        echo "error: node file failed validation: $file"
-        exit_code=1
-    fi
-done
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.acacia') || exit 1
+[ -z "$files" ] && exit 0
 
-exit $exit_code
+printf '%s\n' "$files" | while IFS= read -r file; do
+    git show ":$file" | acacia validate-node - --path-label "$file" || exit 1
+done

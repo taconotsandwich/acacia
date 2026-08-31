@@ -15,6 +15,7 @@ use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
+use acacia_cli::validate_node::cmd_validate_node;
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{cmd_editor, EditorAction};
 #[cfg(feature = "import")]
@@ -147,6 +148,17 @@ enum Commands {
         theirs: PathBuf,
 
         /// Path label for diagnostics.
+        #[arg(long)]
+        path_label: Option<String>,
+    },
+
+    /// Validate an .acacia node file without modifying it.
+    ValidateNode {
+        /// Node file to validate, or - to read the staged contents from stdin.
+        #[arg(default_value = "-")]
+        path: PathBuf,
+
+        /// Path label used in validation diagnostics.
         #[arg(long)]
         path_label: Option<String>,
     },
@@ -481,6 +493,10 @@ fn main() {
             theirs,
             path_label,
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+
+        Commands::ValidateNode { path, path_label } => {
+            cmd_validate_node(&path, path_label.as_deref())
+        }
 
         #[cfg(feature = "import")]
         Commands::Import {

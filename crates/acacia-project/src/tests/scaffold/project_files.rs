@@ -278,6 +278,19 @@ fn pre_commit_is_executable() {
 }
 
 #[test]
+fn pre_commit_validates_the_staged_node_without_using_the_merge_driver() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("hook-test");
+
+    create_project(&project_path, "hook-test", ScaffoldOptions::default()).unwrap();
+
+    let content = std::fs::read_to_string(project_path.join("hooks/pre-commit")).unwrap();
+    assert!(content.contains("git show \":$file\""));
+    assert!(content.contains("acacia validate-node - --path-label \"$file\""));
+    assert!(!content.contains("acacia merge-tool"));
+}
+
+#[test]
 fn gitattributes_has_merge_driver() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("git-test");
