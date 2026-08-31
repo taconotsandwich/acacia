@@ -84,6 +84,12 @@ fn clip_node() -> AnimationNodeDescriptor {
     }
 }
 
+fn rest_pose_node() -> AnimationNodeDescriptor {
+    AnimationNodeDescriptor::RestPose {
+        id: AnimationNodeId(18),
+    }
+}
+
 fn blend_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::Blend {
         id: AnimationNodeId(2),
@@ -397,6 +403,7 @@ macro_rules! round_trip_node_test {
 }
 
 round_trip_node_test!(clip_round_trips, clip_node());
+round_trip_node_test!(rest_pose_round_trips, rest_pose_node());
 round_trip_node_test!(blend_round_trips, blend_node());
 round_trip_node_test!(blend_space_1d_round_trips, blend_space_1d_node());
 round_trip_node_test!(blend_space_2d_round_trips, blend_space_2d_node());
@@ -479,7 +486,7 @@ parameter_round_trip_test!(
 );
 
 #[test]
-fn all_seventeen_node_kinds_round_trip_together() {
+fn all_eighteen_node_kinds_round_trip_together() {
     assert_round_trip(vec![
         clip_node(),
         blend_node(),
@@ -503,6 +510,7 @@ fn all_seventeen_node_kinds_round_trip_together() {
         full_body_ik_node(),
         motion_match_node(),
         montage_slot_node(17, None),
+        rest_pose_node(),
     ]);
 }
 
