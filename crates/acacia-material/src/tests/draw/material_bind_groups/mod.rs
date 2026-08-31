@@ -1,5 +1,33 @@
 use super::*;
 use acacia_image::ImageFormat;
+use std::sync::Arc;
+
+#[test]
+fn loaded_texture_instance_identity_changes_only_on_reload() {
+    let image = Handle::new(AssetId::new());
+    assert!(image.set_loading());
+    assert!(image.set_loaded(Texture {
+        width: 1,
+        height: 1,
+        format: ImageFormat::Rgba8,
+        data: vec![255, 255, 255, 255],
+        mips: Vec::new(),
+    }));
+
+    let first = image.get().expect("loaded texture");
+    let second_read = image.get().expect("same loaded texture");
+    assert!(Arc::ptr_eq(&first, &second_read));
+
+    assert!(image.reload_with(Texture {
+        width: 1,
+        height: 1,
+        format: ImageFormat::Rgba8,
+        data: vec![255, 255, 255, 255],
+        mips: Vec::new(),
+    }));
+    let reloaded = image.get().expect("reloaded texture");
+    assert!(!Arc::ptr_eq(&first, &reloaded));
+}
 
 #[test]
 fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_group() {
