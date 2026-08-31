@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-# Checks that a packaged dedicated-server image becomes live, remains not ready
-# until explicitly admitted, becomes ready after admission, and handles SIGTERM
-# cleanly. Publishes both server ports and uses docker when present, otherwise
-# podman:
+# Checks that a packaged dedicated-server image's labeled payload matches its
+# contents, becomes live, remains not ready until explicitly admitted, becomes
+# ready after admission, and handles SIGTERM cleanly. Publishes both server
+# ports and uses docker when present, otherwise podman:
 #   containers/server/image-smoke-test <image-tag>
 # Exit status is the number of failed checks. The container is removed on every
 # exit path.
@@ -71,6 +71,29 @@ if ! command -v curl >/dev/null 2>&1; then
     finish
 fi
 
+# The build argument is deliberately not runtime state; its image label is the
+# durable contract between bundle classification and this finished-image audit.
+payload_class=""
+if payload_class="$(
+    "$container_engine" image inspect \
+        --format '{{ index .Config.Labels "acacia.payload-class" }}' \
+        "$image_tag" 2>/dev/null
+)"; then
+    case "$payload_class" in
+        managed | pure-rust)
+            pass payload-class "$payload_class"
+            ;;
+        "")
+            fail payload-class "image label acacia.payload-class is missing"
+            ;;
+        *)
+            fail payload-class "unrecognized acacia.payload-class label: $payload_class"
+            ;;
+    esac
+else
+    fail payload-class "could not inspect acacia.payload-class on $image_tag"
+fi
+
 container_network_port=7777
 container_http_port=8080
 
@@ -114,6 +137,37 @@ else
     fail container-start "could not start $image_tag"
     finish
 fi
+
+# Reuse the lifecycle container before SIGTERM so payload inspection needs no
+# second container or separate cleanup path.
+case "$payload_class" in
+    managed)
+        if "$container_engine" exec "$container_id" /bin/sh -c \
+            'test -f /opt/acacia/scripts/libcoreclr.so'; then
+            pass payload-closure "managed image contains scripts/libcoreclr.so"
+        else
+            fail payload-closure "managed image is missing scripts/libcoreclr.so"
+        fi
+        # Fedora's versioned SONAME links test the runtime ABI itself without
+        # making RPM tooling part of the minimal image's smoke-test contract.
+        if "$container_engine" exec "$container_id" /bin/sh -c \
+            'test -f /usr/lib64/libgssapi_krb5.so.2 &&
+                test -f /usr/lib64/libssl.so.3 &&
+                test -f /usr/lib64/libcrypto.so.3'; then
+            pass managed-libs "krb5-libs and openssl-libs runtime files are present"
+        else
+            fail managed-libs "krb5-libs or openssl-libs runtime files are missing"
+        fi
+        ;;
+    pure-rust)
+        if "$container_engine" exec "$container_id" /bin/sh -c \
+            'set -- /opt/acacia/scripts/*.so; [ ! -e "$1" ] && [ ! -L "$1" ]'; then
+            pass payload-closure "pure-rust image contains no scripts/*.so"
+        else
+            fail payload-closure "pure-rust image contains scripts/*.so"
+        fi
+        ;;
+esac
 
 http_binding="$(
     "$container_engine" port "$container_id" "${container_http_port}/tcp" 2>/dev/null

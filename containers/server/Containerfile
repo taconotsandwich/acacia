@@ -31,6 +31,11 @@ RUN case "$ACACIA_PAYLOAD_CLASS" in \
             ;; \
     esac
 
+# The acacia.* namespace marks a project-specific closure contract rather than
+# overloading a standardized OCI annotation. Persist the validated build-only
+# value so smoke tests can audit the finished image against it.
+LABEL acacia.payload-class="${ACACIA_PAYLOAD_CLASS}"
+
 RUN printf 'acacia:x:10001:10001:Acacia Server:/opt/acacia:/sbin/nologin\n' >>/etc/passwd \
     && printf 'acacia:x:10001:\n' >>/etc/group \
     && mkdir -p /opt/acacia \
