@@ -7,6 +7,8 @@ mod tests {
     };
     use acacia_model_import::{ModelImportSettings, SamplerFilter};
 
+    mod uv_coordinates;
+
     fn execute_request(source: &str) -> ImportExecuteRequest {
         let asset_id = AssetId::new();
         let asset_root = std::env::temp_dir();
@@ -215,52 +217,12 @@ mod tests {
             .any(|line| line.contains("distinct source textures")));
         assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
         assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
-        assert!((material.offset[0] - -0.23325318).abs() < 1.0e-5);
-        assert!((material.offset[1] - -0.15400635).abs() < 1.0e-5);
+        assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);
+        assert!((material.offset[1] - 0.72099364).abs() < 1.0e-5);
         assert!(
-            (material.ext.uv_rotation.expect("UV rotation") - -std::f32::consts::FRAC_PI_6).abs()
+            (material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs()
                 < 1.0e-5
         );
-    }
-
-    #[test]
-    fn ufbx_uvs_are_normalized_to_acacia_texture_row_order() {
-        let source = include_str!("../../../tests/fixtures/textured.fbx").replace(
-            "a: 0,0, 1,0, 1,1, 0,1, 0,0, 1,0, 1,1, 0,1",
-            "a: 0.125,0.25, 1,0, 1,1, 0,1, 0,0, 1,0, 1,1, 0,1",
-        );
-        let scene = ufbx::load_memory(
-            source.as_bytes(),
-            ufbx::LoadOpts {
-                generate_missing_normals: true,
-                ..Default::default()
-            },
-        )
-        .expect("load asymmetric UV fixture");
-        let ctx = execute_request("asymmetric-uv.fbx");
-        let settings =
-            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-                .expect("resolve settings");
-        let mut external = ExternalTextures::new();
-        let texture_id = scene
-            .textures
-            .iter()
-            .next()
-            .expect("fixture texture")
-            .element
-            .element_id;
-        external.insert(
-            texture_id,
-            ExternalTexture {
-                bytes: vec![1],
-                suggested_name: Some("wood.png".to_string()),
-            },
-        );
-
-        let document = build_document(&scene, &settings, "fbx-test", &external).unwrap();
-        let imported_uv = document.meshes[0].uv_sets[0][0];
-
-        assert_eq!(imported_uv, [0.125, 0.75]);
     }
 
     #[test]
@@ -305,10 +267,10 @@ mod tests {
         assert!(material.textures.normal.is_some());
         assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
         assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
-        assert!((material.offset[0] - -0.23325318).abs() < 1.0e-5);
-        assert!((material.offset[1] - -0.15400635).abs() < 1.0e-5);
+        assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);
+        assert!((material.offset[1] - 0.72099364).abs() < 1.0e-5);
         assert!(
-            (material.ext.uv_rotation.expect("UV rotation") - -std::f32::consts::FRAC_PI_6).abs()
+            (material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs()
                 < 1.0e-5
         );
     }

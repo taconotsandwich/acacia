@@ -469,8 +469,8 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
     assert!((scalar(&tables[0], "specular") - 0.6).abs() < EPS);
     assert_close(&floats(&tables[0], "specular_color"), &[0.9, 0.8, 0.7]);
     assert_close(&floats(&tables[0], "tiling"), &[0.5, 0.5]);
-    assert_close(&floats(&tables[0], "offset"), &[-0.23325318, -0.15400635]);
-    assert!((scalar(&tables[0], "uv_rotation") + std::f32::consts::FRAC_PI_6).abs() < EPS);
+    assert_close(&floats(&tables[0], "offset"), &[0.01674682, 0.72099364]);
+    assert!((scalar(&tables[0], "uv_rotation") - std::f32::consts::FRAC_PI_6).abs() < EPS);
 }
 
 /// The external texture an FBX references is registered as an import input, and
