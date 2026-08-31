@@ -244,18 +244,30 @@ pub(super) fn collect_draw_lists_for_camera(
                     continue;
                 };
                 let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, &transform);
-                let Some(vertex_bytes) = skinned_renderer.build_vertex_bytes(mesh.as_ref()) else {
-                    store.remove(entity, &mut buffers);
-                    tracing::warn!(
-                        "collect_draw_lists: skipping skinned entity {:?} because skinning data does not match the mesh",
-                        entity
-                    );
-                    continue;
-                };
-                let Some(skinned_vertex_buffer) =
-                    store.upload(entity, &vertex_bytes, &gpu, &mut buffers)
-                else {
-                    continue;
+                let skinned_vertex_buffer = if let Some(prepared) =
+                    store.get_current(entity, &mesh, skinned_renderer.geometry_revision())
+                {
+                    prepared
+                } else {
+                    let Some(vertex_bytes) = skinned_renderer.build_vertex_bytes(mesh.as_ref())
+                    else {
+                        tracing::warn!(
+                            "collect_draw_lists: skipping skinned entity {:?} because skinning data does not match the mesh",
+                            entity
+                        );
+                        continue;
+                    };
+                    let Some(uploaded) = store.upload(
+                        entity,
+                        Arc::clone(&mesh),
+                        skinned_renderer.geometry_revision(),
+                        &vertex_bytes,
+                        &gpu,
+                        &mut buffers,
+                    ) else {
+                        continue;
+                    };
+                    uploaded
                 };
                 live_skinned_entities.insert(entity);
 

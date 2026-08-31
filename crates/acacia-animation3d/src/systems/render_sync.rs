@@ -10,8 +10,7 @@ pub fn sync_skinned_mesh_renderers(
     for (skin_ref, skinning, renderer) in query.iter_mut() {
         let skin_id = skin_ref.skin.id();
         if skin_id == AssetId::NIL {
-            renderer.influences.clear();
-            renderer.skin_matrices.clear();
+            renderer.clear_skinning();
             continue;
         }
 
@@ -26,8 +25,7 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         let Some(skin) = skin_ref.skin.get() else {
-            renderer.influences.clear();
-            renderer.skin_matrices.clear();
+            renderer.clear_skinning();
             continue;
         };
         // A mesh bound at a different pose than the skeleton carries a
@@ -37,7 +35,7 @@ pub fn sync_skinned_mesh_renderers(
         // collector's model matrix supplies the node transform exactly once.
         // The length guard keeps meshes that bind like the skeleton -- and
         // assets baked before corrections existed -- on the untouched matrices.
-        renderer.skin_matrices = if skin.bind_correction.len() == skinning.matrices.len() {
+        let skin_matrices = if skin.bind_correction.len() == skinning.matrices.len() {
             skinning
                 .matrices
                 .iter()
@@ -47,7 +45,7 @@ pub fn sync_skinned_mesh_renderers(
         } else {
             skinning.matrices.clone()
         };
-        renderer.influences = skin
+        let influences = skin
             .influences
             .iter()
             .map(|influence| RenderSkinInfluence {
@@ -55,6 +53,7 @@ pub fn sync_skinned_mesh_renderers(
                 weights: influence.weights,
             })
             .collect();
+        renderer.set_skinning(skin_matrices, influences);
     }
 }
 
@@ -120,8 +119,7 @@ pub fn sync_morph_targets_to_render(
                 vertex_overrides.as_deref_mut(),
                 buffers.as_deref_mut(),
             );
-            renderer.morph_position_deltas = position_deltas;
-            renderer.morph_normal_deltas = normal_deltas;
+            renderer.set_morph_deltas(position_deltas, normal_deltas);
             continue;
         }
 
@@ -186,8 +184,7 @@ fn clear_morph_output(
     buffers: Option<&mut BufferStore>,
 ) {
     if let Some(renderer) = renderer {
-        renderer.morph_position_deltas.clear();
-        renderer.morph_normal_deltas.clear();
+        renderer.clear_morph_deltas();
     }
     destroy_morph_vertex_override(entity, overrides, buffers);
 }

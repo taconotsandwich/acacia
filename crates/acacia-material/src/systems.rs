@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};

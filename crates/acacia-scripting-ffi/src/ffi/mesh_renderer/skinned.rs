@@ -68,17 +68,11 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
         }
 
         if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
-            renderer.skin_matrices = skin_matrices;
+            renderer.set_skin_matrices(skin_matrices);
         } else {
-            world.add_component(
-                e,
-                SkinnedMeshRenderer3D {
-                    skin_matrices,
-                    influences: Vec::new(),
-                    morph_position_deltas: Vec::new(),
-                    morph_normal_deltas: Vec::new(),
-                },
-            );
+            let mut renderer = SkinnedMeshRenderer3D::default();
+            renderer.set_skin_matrices(skin_matrices);
+            world.add_component(e, renderer);
         }
         StatusCode::Ok
     }) {
@@ -108,7 +102,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
         e,
         "entity has no SkinnedMeshRenderer",
         |renderer| {
-            unsafe { *out_count = renderer.skin_matrices.len() as u32 };
+            unsafe { *out_count = renderer.skin_matrices().len() as u32 };
             StatusCode::Ok
         },
     )
@@ -144,17 +138,11 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
         }
 
         if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
-            renderer.influences = skin_influences;
+            renderer.set_influences(skin_influences);
         } else {
-            world.add_component(
-                e,
-                SkinnedMeshRenderer3D {
-                    skin_matrices: Vec::new(),
-                    influences: skin_influences,
-                    morph_position_deltas: Vec::new(),
-                    morph_normal_deltas: Vec::new(),
-                },
-            );
+            let mut renderer = SkinnedMeshRenderer3D::default();
+            renderer.set_influences(skin_influences);
+            world.add_component(e, renderer);
         }
         StatusCode::Ok
     }) {
@@ -184,7 +172,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
         e,
         "entity has no SkinnedMeshRenderer",
         |renderer| {
-            unsafe { *out_count = renderer.influences.len() as u32 };
+            unsafe { *out_count = renderer.influences().len() as u32 };
             StatusCode::Ok
         },
     )

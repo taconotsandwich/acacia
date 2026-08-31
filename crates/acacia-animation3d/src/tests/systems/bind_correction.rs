@@ -27,7 +27,7 @@ fn sync_one_skin(skin: Handle<Skin>, matrices: Vec<Mat4>) -> Vec<Mat4> {
     sync.run(&mut world);
 
     let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
-    let matrices = renderer.skin_matrices.clone();
+    let matrices = renderer.skin_matrices().to_vec();
     drop(renderer);
     matrices
 }

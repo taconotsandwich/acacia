@@ -33,22 +33,17 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
             matrices: vec![Mat4::IDENTITY],
         },
     );
-    world.add_component(
-        entity,
-        SkinnedMeshRenderer3D {
-            skin_matrices: vec![Mat4::IDENTITY],
-            influences: vec![Default::default()],
-            ..Default::default()
-        },
-    );
+    let mut renderer = SkinnedMeshRenderer3D::default();
+    renderer.set_skinning(vec![Mat4::IDENTITY], vec![Default::default()]);
+    world.add_component(entity, renderer);
 
     let mut sync = sync_skinned_mesh_renderers.into_system();
     sync.initialize(&mut world);
     sync.run(&mut world);
 
     let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
-    assert!(renderer.skin_matrices.is_empty());
-    assert!(renderer.influences.is_empty());
+    assert!(renderer.skin_matrices().is_empty());
+    assert!(renderer.influences().is_empty());
 }
 
 #[test]
@@ -80,22 +75,17 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
             lod_meshes: Vec::new(),
         },
     );
-    world.add_component(
-        entity,
-        SkinnedMeshRenderer3D {
-            morph_position_deltas: vec![[1.0, 0.0, 0.0]],
-            morph_normal_deltas: vec![[0.0, 1.0, 0.0]],
-            ..Default::default()
-        },
-    );
+    let mut renderer = SkinnedMeshRenderer3D::default();
+    renderer.set_morph_deltas(vec![[1.0, 0.0, 0.0]], vec![[0.0, 1.0, 0.0]]);
+    world.add_component(entity, renderer);
 
     let mut sync = sync_morph_targets_to_render.into_system();
     sync.initialize(&mut world);
     sync.run(&mut world);
 
     let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
-    assert!(renderer.morph_position_deltas.is_empty());
-    assert!(renderer.morph_normal_deltas.is_empty());
+    assert!(renderer.morph_position_deltas().is_empty());
+    assert!(renderer.morph_normal_deltas().is_empty());
 }
 
 #[test]

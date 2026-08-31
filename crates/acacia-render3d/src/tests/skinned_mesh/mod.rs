@@ -25,18 +25,18 @@ fn read_f32(bytes: &[u8], offset: usize) -> f32 {
 }
 
 fn renderer() -> SkinnedMeshRenderer3D {
-    SkinnedMeshRenderer3D {
-        skin_matrices: vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        influences: vec![
+    let mut renderer = SkinnedMeshRenderer3D::default();
+    renderer.set_skinning(
+        vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
+        vec![
             SkinInfluence {
                 joints: [0, 0, 0, 0],
                 weights: [1.0, 0.0, 0.0, 0.0],
             };
             2
         ],
-        morph_position_deltas: Vec::new(),
-        morph_normal_deltas: Vec::new(),
-    }
+    );
+    renderer
 }
 
 #[test]
@@ -66,8 +66,10 @@ fn builds_vertex_bytes_from_skin_matrices() {
 #[test]
 fn applies_morph_deltas_before_skinning() {
     let mut renderer = renderer();
-    renderer.morph_position_deltas = vec![[0.25, 0.0, 0.0], [0.0, 0.5, 0.0]];
-    renderer.morph_normal_deltas = vec![[0.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+    renderer.set_morph_deltas(
+        vec![[0.25, 0.0, 0.0], [0.0, 0.5, 0.0]],
+        vec![[0.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+    );
 
     let bytes = renderer.build_vertex_bytes(&test_mesh()).unwrap();
 
@@ -81,7 +83,7 @@ fn applies_morph_deltas_before_skinning() {
 #[test]
 fn skins_tangents_with_normals_and_preserves_handedness() {
     let mut renderer = renderer();
-    renderer.skin_matrices[0] = Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    renderer.set_skin_matrices(vec![Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2)]);
     let mut mesh = test_mesh();
     mesh.tangents = vec![[1.0, 0.0, 0.0, -1.0]; 2];
 
@@ -97,14 +99,14 @@ fn skins_tangents_with_normals_and_preserves_handedness() {
 #[test]
 fn rejects_missing_vertex_influences() {
     let mut renderer = renderer();
-    renderer.influences.truncate(1);
+    renderer.set_influences(renderer.influences()[..1].to_vec());
     assert!(renderer.build_vertex_bytes(&test_mesh()).is_none());
 }
 
 #[test]
 fn rejects_zero_weight_vertices() {
     let mut renderer = renderer();
-    renderer.influences = vec![SkinInfluence::default(); 2];
+    renderer.set_influences(vec![SkinInfluence::default(); 2]);
     assert!(renderer.build_vertex_bytes(&test_mesh()).is_none());
 }
 
@@ -138,18 +140,18 @@ fn triangle_mesh(vertex_format: VertexFormat) -> Mesh {
 }
 
 fn triangle_renderer() -> SkinnedMeshRenderer3D {
-    SkinnedMeshRenderer3D {
-        skin_matrices: vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        influences: vec![
+    let mut renderer = SkinnedMeshRenderer3D::default();
+    renderer.set_skinning(
+        vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
+        vec![
             SkinInfluence {
                 joints: [0, 0, 0, 0],
                 weights: [1.0, 0.0, 0.0, 0.0],
             };
             3
         ],
-        morph_position_deltas: Vec::new(),
-        morph_normal_deltas: Vec::new(),
-    }
+    );
+    renderer
 }
 
 /// The skinned bytes replace the mesh's own vertex buffer while the draw keeps
@@ -193,4 +195,73 @@ fn position_only_meshes_take_normals_from_the_skinned_geometry() {
         assert!((read_f32(&bytes, normal + 4).abs() - 1.0).abs() < 1e-6);
         assert_eq!(read_f32(&bytes, normal + 8), 0.0);
     }
+}
+
+#[test]
+fn geometry_revision_changes_only_when_render_inputs_change() {
+    let mut renderer = renderer();
+    let initial = renderer.geometry_revision();
+    let matrices = renderer.skin_matrices().to_vec();
+    let influences = renderer.influences().to_vec();
+
+    renderer.set_skinning(matrices.clone(), influences.clone());
+    assert_eq!(renderer.geometry_revision(), initial);
+
+    renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
+    let after_skinning = renderer.geometry_revision();
+    assert_ne!(after_skinning, initial);
+
+    renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
+    renderer.set_influences(influences);
+    assert_eq!(renderer.geometry_revision(), after_skinning);
+
+    renderer.set_morph_deltas(vec![[0.1, 0.0, 0.0]; 2], Vec::new());
+    assert_ne!(renderer.geometry_revision(), after_skinning);
+}
+
+#[test]
+fn geometry_revision_ignores_matrices_unused_by_the_mesh() {
+    let mut renderer = renderer();
+    renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::IDENTITY]);
+    let initial = renderer.geometry_revision();
+
+    renderer.set_skin_matrices(vec![
+        Mat4::IDENTITY,
+        Mat4::from_translation(Vec3::new(7.0, 0.0, 0.0)),
+    ]);
+
+    assert_eq!(renderer.geometry_revision(), initial);
+    assert_eq!(
+        renderer.skin_matrices()[1],
+        Mat4::from_translation(Vec3::new(7.0, 0.0, 0.0))
+    );
+
+    renderer.set_skin_matrices(vec![
+        Mat4::from_translation(Vec3::new(1.0, 0.0, 0.0)),
+        renderer.skin_matrices()[1],
+    ]);
+    assert_ne!(renderer.geometry_revision(), initial);
+}
+
+#[test]
+fn gpu_store_reuses_only_matching_mesh_revision() {
+    let entity = Entity::new(7, 1);
+    let handle = BufferHandle::PLACEHOLDER;
+    let mesh = Arc::new(test_mesh());
+    let mut store = SkinnedMeshGpuStore::new();
+    store.buffers.insert(
+        entity,
+        SkinnedMeshGpuBuffer {
+            handle,
+            capacity: 128,
+            mesh: Arc::clone(&mesh),
+            geometry_revision: 4,
+        },
+    );
+
+    assert_eq!(store.get_current(entity, &mesh, 4), Some(handle));
+    assert_eq!(store.get_current(entity, &mesh, 5), None);
+
+    let reloaded_mesh = Arc::new(test_mesh());
+    assert_eq!(store.get_current(entity, &reloaded_mesh, 4), None);
 }

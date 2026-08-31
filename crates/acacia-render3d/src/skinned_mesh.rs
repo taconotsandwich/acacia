@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::Component;
@@ -37,13 +38,17 @@ impl Default for SkinInfluence {
 )]
 pub struct SkinnedMeshRenderer3D {
     #[node_component(skip)]
-    pub skin_matrices: Vec<Mat4>,
+    skin_matrices: Vec<Mat4>,
     #[node_component(skip)]
-    pub influences: Vec<SkinInfluence>,
+    influences: Vec<SkinInfluence>,
     #[node_component(skip)]
-    pub morph_position_deltas: Vec<[f32; 3]>,
+    used_joints: Vec<u16>,
     #[node_component(skip)]
-    pub morph_normal_deltas: Vec<[f32; 3]>,
+    morph_position_deltas: Vec<[f32; 3]>,
+    #[node_component(skip)]
+    morph_normal_deltas: Vec<[f32; 3]>,
+    #[node_component(skip)]
+    geometry_revision: u64,
 }
 
 impl Component for SkinnedMeshRenderer3D {
@@ -53,6 +58,96 @@ impl Component for SkinnedMeshRenderer3D {
 }
 
 impl SkinnedMeshRenderer3D {
+    pub fn skin_matrices(&self) -> &[Mat4] {
+        &self.skin_matrices
+    }
+
+    pub fn influences(&self) -> &[SkinInfluence] {
+        &self.influences
+    }
+
+    pub fn morph_position_deltas(&self) -> &[[f32; 3]] {
+        &self.morph_position_deltas
+    }
+
+    pub fn morph_normal_deltas(&self) -> &[[f32; 3]] {
+        &self.morph_normal_deltas
+    }
+
+    pub fn geometry_revision(&self) -> u64 {
+        self.geometry_revision
+    }
+
+    pub fn set_skinning(&mut self, skin_matrices: Vec<Mat4>, influences: Vec<SkinInfluence>) {
+        let influences_changed = self.influences != influences;
+        let output_changed = influences_changed
+            || used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
+        self.skin_matrices = skin_matrices;
+        if influences_changed {
+            self.used_joints = collect_used_joints(&influences);
+        }
+        self.influences = influences;
+        if output_changed {
+            self.advance_geometry_revision();
+        }
+    }
+
+    pub fn set_skin_matrices(&mut self, skin_matrices: Vec<Mat4>) {
+        let output_changed =
+            used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
+        self.skin_matrices = skin_matrices;
+        if output_changed {
+            self.advance_geometry_revision();
+        }
+    }
+
+    pub fn set_influences(&mut self, influences: Vec<SkinInfluence>) {
+        if self.influences == influences {
+            return;
+        }
+        self.used_joints = collect_used_joints(&influences);
+        self.influences = influences;
+        self.advance_geometry_revision();
+    }
+
+    pub fn clear_skinning(&mut self) {
+        if self.skin_matrices.is_empty() && self.influences.is_empty() {
+            return;
+        }
+        self.skin_matrices.clear();
+        self.influences.clear();
+        self.used_joints.clear();
+        self.advance_geometry_revision();
+    }
+
+    pub fn set_morph_deltas(
+        &mut self,
+        position_deltas: Vec<[f32; 3]>,
+        normal_deltas: Vec<[f32; 3]>,
+    ) {
+        if self.morph_position_deltas == position_deltas
+            && self.morph_normal_deltas == normal_deltas
+        {
+            return;
+        }
+        self.morph_position_deltas = position_deltas;
+        self.morph_normal_deltas = normal_deltas;
+        self.advance_geometry_revision();
+    }
+
+    pub fn clear_morph_deltas(&mut self) {
+        if self.morph_position_deltas.is_empty() && self.morph_normal_deltas.is_empty() {
+            return;
+        }
+        self.morph_position_deltas.clear();
+        self.morph_normal_deltas.clear();
+        self.advance_geometry_revision();
+    }
+
+    fn advance_geometry_revision(&mut self) {
+        self.geometry_revision = self.geometry_revision.wrapping_add(1);
+    }
+
     /// Skin this mesh's geometry into canonical `SurfaceVertex` bytes.
     ///
     /// The bytes feed a draw's `vertex_buffer_override`, and that draw still
@@ -124,10 +219,29 @@ impl SkinnedMeshRenderer3D {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+fn used_skin_matrices_changed(previous: &[Mat4], current: &[Mat4], used_joints: &[u16]) -> bool {
+    used_joints
+        .iter()
+        .any(|&joint| previous.get(joint as usize) != current.get(joint as usize))
+}
+
+fn collect_used_joints(influences: &[SkinInfluence]) -> Vec<u16> {
+    let mut joints = influences
+        .iter()
+        .flat_map(|influence| influence.joints.into_iter().zip(influence.weights))
+        .filter_map(|(joint, weight)| (weight.is_finite() && weight > 0.0).then_some(joint))
+        .collect::<Vec<_>>();
+    joints.sort_unstable();
+    joints.dedup();
+    joints
+}
+
+#[derive(Clone, Debug)]
 struct SkinnedMeshGpuBuffer {
     handle: BufferHandle,
     capacity: usize,
+    mesh: Arc<Mesh>,
+    geometry_revision: u64,
 }
 
 /// Per-entity GPU vertex buffers produced by skinned mesh rendering.
@@ -147,6 +261,8 @@ impl SkinnedMeshGpuStore {
     pub fn upload(
         &mut self,
         entity: Entity,
+        mesh: Arc<Mesh>,
+        geometry_revision: u64,
         vertex_bytes: &[u8],
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -174,6 +290,8 @@ impl SkinnedMeshGpuStore {
                 SkinnedMeshGpuBuffer {
                     handle,
                     capacity: vertex_bytes.len(),
+                    mesh,
+                    geometry_revision,
                 },
             );
             return Some(handle);
@@ -193,10 +311,19 @@ impl SkinnedMeshGpuStore {
                 SkinnedMeshGpuBuffer {
                     handle,
                     capacity: vertex_bytes.len(),
+                    mesh,
+                    geometry_revision,
                 },
             );
             return Some(handle);
         }
+
+        let entry = self
+            .buffers
+            .get_mut(&entity)
+            .expect("existing skinned buffer disappeared during upload");
+        entry.mesh = mesh;
+        entry.geometry_revision = geometry_revision;
 
         Some(handle)
     }
@@ -229,6 +356,18 @@ impl SkinnedMeshGpuStore {
 
     pub fn get(&self, entity: Entity) -> Option<BufferHandle> {
         self.buffers.get(&entity).map(|entry| entry.handle)
+    }
+
+    pub fn get_current(
+        &self,
+        entity: Entity,
+        mesh: &Arc<Mesh>,
+        geometry_revision: u64,
+    ) -> Option<BufferHandle> {
+        self.buffers.get(&entity).and_then(|entry| {
+            (entry.geometry_revision == geometry_revision && Arc::ptr_eq(&entry.mesh, mesh))
+                .then_some(entry.handle)
+        })
     }
 
     pub fn len(&self) -> usize {
