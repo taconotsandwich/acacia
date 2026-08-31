@@ -1,7 +1,7 @@
 # Runtime image for an Acacia dedicated server. The build context must be the
-# release, self-contained CoreCLR bundle itself, including launch.sh, native
-# libraries, resources, data, and scripts. NativeAOT and dev bundles are not
-# valid inputs.
+# release Linux bundle itself, including launch.sh, native libraries, resources,
+# data, and scripts. Self-contained CoreCLR and pure-Rust bundles are valid;
+# NativeAOT and dev bundles are not valid inputs.
 #
 # Build through containers/server/build-image, not by hand from the repository
 # root. The root .dockerignore intentionally excludes project build output.
@@ -10,12 +10,26 @@ FROM registry.fedoraproject.org/fedora-minimal:43
 
 # fedora-minimal already carries krb5-libs and openssl-libs, but a base image is
 # free to drop them and .NET cryptography links both, so name them rather than
-# inherit them. Invariant globalization keeps libicu out of this list.
-RUN microdnf install -y --setopt=install_weak_deps=0 \
-        krb5-libs \
-        openssl-libs \
-    && microdnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5 /var/cache/yum
+# inherit them for managed payloads. Invariant globalization keeps libicu out
+# of this list; pure-Rust payloads need none of these .NET dependencies.
+ARG ACACIA_PAYLOAD_CLASS
+RUN case "$ACACIA_PAYLOAD_CLASS" in \
+        managed) \
+            microdnf install -y --setopt=install_weak_deps=0 \
+                krb5-libs \
+                openssl-libs \
+            && microdnf clean all \
+            && rm -rf /var/cache/dnf /var/cache/libdnf5 /var/cache/yum \
+            ;; \
+        pure-rust) \
+            : \
+            ;; \
+        *) \
+            printf 'unsupported Acacia payload class: %s\n' \
+                "$ACACIA_PAYLOAD_CLASS" >&2; \
+            exit 1 \
+            ;; \
+    esac
 
 RUN printf 'acacia:x:10001:10001:Acacia Server:/opt/acacia:/sbin/nologin\n' >>/etc/passwd \
     && printf 'acacia:x:10001:\n' >>/etc/group \
@@ -36,7 +50,9 @@ COPY --chown=acacia:acacia . /opt/acacia/
 # at all. CoreCLR only dlopens the shim, and skips tracing when the open fails,
 # so the file is dead weight: dropping it keeps the image closure honest instead
 # of shipping a library that can never load.
-RUN rm -f /opt/acacia/scripts/libcoreclrtraceptprovider.so
+RUN if [ "$ACACIA_PAYLOAD_CLASS" = managed ]; then \
+        rm -f /opt/acacia/scripts/libcoreclrtraceptprovider.so; \
+    fi
 
 # The game port's protocol follows the transport: QUIC is UDP, WebSocket is TCP.
 # Both are documented because the product supports either. Binding stays

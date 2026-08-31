@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-# Builds a release, self-contained CoreCLR dedicated-server bundle, packages
-# that bundle as a linux/amd64 runtime image, and checks every ELF file inside
-# the finished image for unresolved shared libraries. Uses docker when present,
-# otherwise podman:
+# Builds a release dedicated-server bundle, classifies its self-contained
+# CoreCLR or pure-Rust payload from the completed bundle, packages that bundle
+# as a linux/amd64 runtime image, and checks every ELF file inside the finished
+# image for unresolved shared libraries. Uses docker when present, otherwise
+# podman:
 #   containers/server/build-image <project-dir> [image-tag]
 # The image build and the closure check run under linux/amd64, which is
 # emulated on Apple Silicon at roughly 2x native cost - a slow run is not
@@ -139,7 +140,7 @@ if (
         --target linux \
         --profile release
 ); then
-    pass acacia-build "release self-contained server build completed"
+    pass acacia-build "release server build completed"
 else
     fail acacia-build "release server build failed"
     finish
@@ -151,6 +152,22 @@ if [[ ! -d "$bundle_dir" ]]; then
     finish
 fi
 pass bundle "$bundle_dir"
+
+# scripts/libcoreclr.so is the fixed Linux runtime itself, so it proves the
+# completed bundle carries self-contained CoreCLR; acacia.toml only declares
+# intent. A non-CoreCLR scripts/*.so is NativeAOT, not pure Rust, so keep that
+# unsupported input out of the otherwise payload-free pure-Rust branch.
+if [[ -f "$bundle_dir/scripts/libcoreclr.so" ]]; then
+    payload_class=managed
+else
+    nativeaot_payloads=("$bundle_dir"/scripts/*.so)
+    if [[ -f "${nativeaot_payloads[0]}" ]]; then
+        fail payload-class "NativeAOT bundles are not valid inputs: ${nativeaot_payloads[0]}"
+        finish
+    fi
+    payload_class=pure-rust
+fi
+pass payload-class "$payload_class"
 
 # Podman qualifies an unregistried local tag with a `localhost/` prefix while
 # docker leaves it bare, and containerd inside a Kind node resolves a bare name
@@ -165,6 +182,7 @@ if (
         --platform linux/amd64 \
         -f containers/server/Containerfile \
         --build-arg "ACACIA_SERVER_BINARY=${project_name}Server" \
+        --build-arg "ACACIA_PAYLOAD_CLASS=$payload_class" \
         -t "$image_tag" \
         "$bundle_dir"
 ); then
