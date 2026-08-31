@@ -1,6 +1,6 @@
 use super::*;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc as StdArc;
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 #[test]
 fn get_returns_a_clone_and_holds_no_lock() {
@@ -48,13 +48,13 @@ fn get_or_insert_with_does_not_run_make_when_occupied() {
 fn concurrent_claims_elect_a_single_inserter() {
     // The property `load` depends on: whichever thread wins, exactly one is
     // told it inserted, so `start_load` runs once per asset.
-    let map: StdArc<AssetMap<u32, usize>> = StdArc::new(AssetMap::new());
-    let inserters = StdArc::new(AtomicUsize::new(0));
+    let map: Arc<AssetMap<u32, usize>> = Arc::new(AssetMap::new());
+    let inserters = Arc::new(AtomicUsize::new(0));
 
     let threads: Vec<_> = (0..8)
         .map(|i| {
-            let map = StdArc::clone(&map);
-            let inserters = StdArc::clone(&inserters);
+            let map = Arc::clone(&map);
+            let inserters = Arc::clone(&inserters);
             std::thread::spawn(move || {
                 let (_, inserted) = map.get_or_insert_with(1, || i);
                 if inserted {

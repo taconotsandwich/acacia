@@ -15,12 +15,12 @@
 fn concurrent_loads_of_one_id_produce_a_single_handle() {
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
-    let server = std::sync::Arc::new(server);
+    let server = Arc::new(server);
 
     let id = AssetId::new();
     let threads: Vec<_> = (0..8)
         .map(|_| {
-            let server = std::sync::Arc::clone(&server);
+            let server = Arc::clone(&server);
             std::thread::spawn(move || server.load_from_bytes::<TextAsset>(id, b"hello").id())
         })
         .collect();
@@ -35,13 +35,13 @@ fn concurrent_loads_of_one_id_produce_a_single_handle() {
 fn concurrent_loads_of_distinct_ids_all_land() {
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
-    let server = std::sync::Arc::new(server);
+    let server = Arc::new(server);
 
     let ids: Vec<AssetId> = (0..32).map(|_| AssetId::new()).collect();
     let threads: Vec<_> = ids
         .chunks(4)
         .map(|chunk| {
-            let server = std::sync::Arc::clone(&server);
+            let server = Arc::clone(&server);
             let chunk = chunk.to_vec();
             std::thread::spawn(move || {
                 for id in chunk {
@@ -68,7 +68,7 @@ fn the_eviction_walk_runs_against_concurrent_loads_and_priority_writes() {
     // the two maps deadlocks here.
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
-    let server = std::sync::Arc::new(server);
+    let server = Arc::new(server);
 
     let ids: Vec<AssetId> = (0..16).map(|_| AssetId::new()).collect();
     for id in &ids {
@@ -76,7 +76,7 @@ fn the_eviction_walk_runs_against_concurrent_loads_and_priority_writes() {
     }
 
     let loader = {
-        let server = std::sync::Arc::clone(&server);
+        let server = Arc::clone(&server);
         std::thread::spawn(move || {
             for _ in 0..64 {
                 server.load_from_bytes::<TextAsset>(AssetId::new(), b"hello");
@@ -84,7 +84,7 @@ fn the_eviction_walk_runs_against_concurrent_loads_and_priority_writes() {
         })
     };
     let prioritizer = {
-        let server = std::sync::Arc::clone(&server);
+        let server = Arc::clone(&server);
         let ids = ids.clone();
         std::thread::spawn(move || {
             for _ in 0..64 {
@@ -96,7 +96,7 @@ fn the_eviction_walk_runs_against_concurrent_loads_and_priority_writes() {
         })
     };
     let walker = {
-        let server = std::sync::Arc::clone(&server);
+        let server = Arc::clone(&server);
         std::thread::spawn(move || {
             for _ in 0..64 {
                 server.update_eviction_pool();
@@ -118,11 +118,11 @@ fn the_eviction_walk_runs_against_concurrent_loads_and_priority_writes() {
 fn events_from_concurrent_loads_all_reach_one_drain() {
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
-    let server = std::sync::Arc::new(server);
+    let server = Arc::new(server);
 
     let threads: Vec<_> = (0..4)
         .map(|_| {
-            let server = std::sync::Arc::clone(&server);
+            let server = Arc::clone(&server);
             std::thread::spawn(move || {
                 for _ in 0..16 {
                     server.load_from_bytes::<TextAsset>(AssetId::new(), b"hello");
