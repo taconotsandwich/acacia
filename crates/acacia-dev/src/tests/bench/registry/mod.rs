@@ -14,7 +14,7 @@ fn registry_accepts_manifest_defined_set_extensions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
     let extended = text
-        .replacen("expected_count = 110", "expected_count = 111", 1)
+        .replacen("expected_count = 116", "expected_count = 117", 1)
         .replacen(
             "\"tilemap\", \"terrain\", \"build\"]",
             "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
@@ -25,7 +25,7 @@ fn registry_accepts_manifest_defined_set_extensions() {
         );
     let registry = BenchmarkRegistry::parse(&extended).unwrap();
     assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-    assert_eq!(registry.select("all").unwrap().case_count(), 111);
+    assert_eq!(registry.select("all").unwrap().case_count(), 117);
 }
 
 #[test]

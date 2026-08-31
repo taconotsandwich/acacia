@@ -43,11 +43,18 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-ecs"
 bench = "schedule_bench"
+features = ["parallel"]
 samples = ["core"]
 cases = [
   "ecs.phase-executor.declared.1",
   "ecs.phase-executor.declared.4",
   "ecs.phase-executor.declared.16",
+  "ecs.phase-executor.schedule-thread.1",
+  "ecs.phase-executor.schedule-thread.4",
+  "ecs.phase-executor.schedule-thread.16",
+  "ecs.phase-executor.serialized.1",
+  "ecs.phase-executor.serialized.4",
+  "ecs.phase-executor.serialized.16",
   "ecs.phase-executor.barriers.1",
   "ecs.phase-executor.barriers.4",
   "ecs.phase-executor.barriers.16",
@@ -266,12 +273,12 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 110
+expected_count = 116
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 49
+expected_count = 55
 targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "package-resolver"]
 
 [[sets]]

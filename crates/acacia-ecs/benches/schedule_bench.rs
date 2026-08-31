@@ -45,6 +45,22 @@ fn add_declared_system(executor: &mut PhaseExecutor) {
     executor.add_system(Box::new(declared_work.into_system()));
 }
 
+fn add_schedule_thread_system(executor: &mut PhaseExecutor) {
+    executor.add_schedule_thread_system(Box::new(declared_work.into_system()));
+}
+
+fn add_serialized_declared_systems(executor: &mut PhaseExecutor, declared_systems: usize) {
+    let mut previous_set = None;
+    for system_index in 0..declared_systems {
+        let set = format!("serialized-{system_index}");
+        executor.add_system_to_set(&set, Box::new(declared_work.into_system()));
+        if let Some(previous_set) = previous_set.as_deref() {
+            executor.configure_set_order(previous_set, &set);
+        }
+        previous_set = Some(set);
+    }
+}
+
 fn add_world_barrier(executor: &mut PhaseExecutor) {
     executor.add_exclusive_system(Box::new(|world: &mut World| {
         exercise_workload(&world.resource::<ScheduleWorkload>());
@@ -101,6 +117,46 @@ fn bench_declared_systems_without_barriers(c: &mut Criterion, sample_bias: u32) 
     group.finish();
 }
 
+fn bench_schedule_thread_systems(c: &mut Criterion, sample_bias: u32) {
+    let mut group = c.benchmark_group("phase_executor_schedule_thread_systems");
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.phase-executor.schedule-thread.1", 1_usize),
+            ("ecs.phase-executor.schedule-thread.4", 4_usize),
+            ("ecs.phase-executor.schedule-thread.16", 16_usize),
+        ],
+        |b, &declared_systems| {
+            let (mut executor, mut world) = initialized_executor(sample_bias, |executor| {
+                for _ in 0..declared_systems {
+                    add_schedule_thread_system(executor);
+                }
+            });
+            b.iter(|| executor.run(&mut world));
+        },
+    );
+    group.finish();
+}
+
+fn bench_serialized_declared_systems(c: &mut Criterion, sample_bias: u32) {
+    let mut group = c.benchmark_group("phase_executor_serialized_declared_systems");
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.phase-executor.serialized.1", 1_usize),
+            ("ecs.phase-executor.serialized.4", 4_usize),
+            ("ecs.phase-executor.serialized.16", 16_usize),
+        ],
+        |b, &declared_systems| {
+            let (mut executor, mut world) = initialized_executor(sample_bias, |executor| {
+                add_serialized_declared_systems(executor, declared_systems);
+            });
+            b.iter(|| executor.run(&mut world));
+        },
+    );
+    group.finish();
+}
+
 fn bench_world_barriers(c: &mut Criterion, sample_bias: u32) {
     let mut group = c.benchmark_group("phase_executor_world_barriers");
     criterion_parameterized_cases!(
@@ -138,6 +194,8 @@ fn benchmark_suite(c: &mut Criterion) {
         .expect("core sample must be valid before ECS schedule benchmarks run");
     let sample_bias = u32::try_from(samples.workload_seed("core").unwrap() % 997).unwrap();
     bench_declared_systems_without_barriers(c, sample_bias);
+    bench_schedule_thread_systems(c, sample_bias);
+    bench_serialized_declared_systems(c, sample_bias);
     bench_world_barriers(c, sample_bias);
     bench_world_exclusive_only(c, sample_bias);
 }
