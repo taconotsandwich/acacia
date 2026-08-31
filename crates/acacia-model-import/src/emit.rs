@@ -236,7 +236,7 @@ pub fn emit_model(
             )?);
         }
 
-        let graph_id = if let Some(clip_id) = first_clip_id {
+        if let Some(clip_id) = first_clip_id {
             let fragment = "animation/graph.acaciadata".to_string();
             let graph_id = ctx.subasset_id(&fragment)?;
             let bytes = encode_clip_graph_descriptor(skeleton_id, clip_id);
@@ -248,10 +248,7 @@ pub fn emit_model(
                 &bytes,
                 vec![skeleton_id, clip_id],
             )?);
-            Some(graph_id)
-        } else {
-            None
-        };
+        }
 
         animation_binding = Some(AnimationNodeBinding {
             skeleton_id,
