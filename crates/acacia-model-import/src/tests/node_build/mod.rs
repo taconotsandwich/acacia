@@ -10,7 +10,6 @@ fn skinned_mesh_import_uses_registered_renderer_key() {
         AssetId::new(),
         AnimationNodeBinding {
             skeleton_id: AssetId::new(),
-            graph_id: None,
             bone_count: 1,
         },
     )
@@ -26,6 +25,34 @@ fn skinned_mesh_import_uses_registered_renderer_key() {
         components.contains_key(&acacia_node::file::component_storage_key(
             descriptor.descriptor.id
         ))
+    );
+}
+
+#[test]
+fn imported_animator_does_not_auto_assign_generated_graph() {
+    let mut components = acacia_binary::Table::new();
+    add_animation_controller_components(
+        &mut components,
+        AnimationNodeBinding {
+            skeleton_id: AssetId::new(),
+            bone_count: 1,
+        },
+    )
+    .expect("animation controller components");
+
+    let key = DescriptorKey::new("acacia.animation.Animator3D").expect("animator key");
+    let payload = components
+        .get(&key.descriptor_id().to_string())
+        .expect("animator payload");
+    let fields = payload
+        .get(acacia_node::file::COMPONENT_FIELDS_FIELD)
+        .and_then(acacia_binary::Value::as_table)
+        .expect("animator fields");
+    let graph = FieldId::from_component_field(&key, "Graph").to_string();
+
+    assert_eq!(
+        fields.get(&graph),
+        Some(&acacia_binary::Value::String(AssetId::NIL.to_string()))
     );
 }
 

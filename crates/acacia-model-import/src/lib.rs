@@ -46,7 +46,7 @@
 //! lod/{j}.acaciadata            # generated LOD levels, namespaced under their owning mesh's id
 //! skeleton.acaciadata           # the shared skeleton (typed payload envelope)
 //! animation/{i}.acaciadata      # one clip per FBX take / glTF animation
-//! animation/graph.acaciadata    # a play-clip-0 graph wiring skeleton + clip 0
+//! animation/graph.acaciadata    # a play-clip-0 graph available for explicit assignment
 //! skin/{i}.acaciadata           # per-mesh skin influences (top-4, renormalized)
 //! morph/{i}.acaciadata          # per-mesh morph-target set
 //! material/{i}.acaciadata       # each PBR/unlit/stylized material envelope
@@ -108,9 +108,9 @@
 //!   `cubic_spline = "keyframes"` policy instead keeps native value keys (tangents
 //!   dropped). The IR carries one interpolation per bone track, so mixed
 //!   interpolations resample.
-//! * **Multi-clip graph wiring** -- every take/animation becomes its own clip,
-//!   but only clip 0 is wired into the generated `animation/graph.acaciadata`;
-//!   additional clips are emitted and left for the author to reference.
+//! * **Multi-clip graph generation** -- every take/animation becomes its own clip,
+//!   while the generated `animation/graph.acaciadata` samples clip 0. Imported
+//!   nodes remain in the rest pose until an author explicitly assigns a graph.
 //! * Divergent per-slot `KHR_texture_transform`, extra UV sets beyond UV0, and
 //!   vertex colors are preserved where possible and otherwise diagnosed.
 
@@ -120,7 +120,7 @@
 #[macro_export]
 macro_rules! model_import_algorithm {
     () => {
-        "emit9"
+        "emit10"
     };
 }
 

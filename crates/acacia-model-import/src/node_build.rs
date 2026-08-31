@@ -17,11 +17,10 @@ use uuid::Uuid;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, ModelTransform, NodeAttachment};
 
-/// The skeleton/graph wiring shared across every skinned mesh node.
+/// The skeleton runtime wiring shared across every skinned mesh node.
 #[derive(Clone, Copy)]
 pub(crate) struct AnimationNodeBinding {
     pub(crate) skeleton_id: AssetId,
-    pub(crate) graph_id: Option<AssetId>,
     pub(crate) bone_count: u16,
 }
 
@@ -424,11 +423,13 @@ fn add_animation_controller_components(
     )?;
     components.insert(skeleton_component, skeleton_payload);
 
-    let graph_id = animation.graph_id.unwrap_or(AssetId::NIL);
     let (animator_component, animator_payload) = stable_component_payload(
         "acacia.animation.Animator3D",
         &[
-            ("Graph", acacia_binary::Value::String(graph_id.to_string())),
+            (
+                "Graph",
+                acacia_binary::Value::String(AssetId::NIL.to_string()),
+            ),
             ("Speed", acacia_binary::Value::Float(1.0)),
             ("Enabled", acacia_binary::Value::Boolean(true)),
             ("LodLevel", acacia_binary::Value::Integer(0)),

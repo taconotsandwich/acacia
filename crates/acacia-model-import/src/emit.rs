@@ -255,7 +255,6 @@ pub fn emit_model(
 
         animation_binding = Some(AnimationNodeBinding {
             skeleton_id,
-            graph_id,
             bone_count,
         });
 
