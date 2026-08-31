@@ -9,6 +9,7 @@ use crate::sync::SyncGroupConfig;
 
 pub const STATE_MACHINE_STATE_BYTES: u32 = 16;
 pub const STATE_MACHINE_NO_TARGET: u16 = u16::MAX;
+pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
 
 // ---------------------------------------------------------------------------
 // GraphNode – the core compiled graph node
@@ -103,6 +104,7 @@ pub enum GraphNode {
     LookAt {
         input: u8,
         config: LookAtConfig,
+        state_offset: u32,
         out: u8,
     },
     FootPlacement {

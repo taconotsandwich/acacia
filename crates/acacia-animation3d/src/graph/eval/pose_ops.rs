@@ -2,6 +2,7 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::graph::node::{
     FootPlacementConfig, LookAtConfig, MirrorAxis, MirrorMapping, MotionMatchConfig,
+    LOOK_AT_BONE_STATE_BYTES,
 };
 #[cfg(feature = "physics")]
 use crate::ik;
@@ -9,6 +10,7 @@ use crate::motion_matching::database::{MotionDatabase, PoseFeature, TrajectoryFe
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 
+use super::state_blob::{read_f32, write_f32};
 use super::EvalContext;
 
 fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4> {
@@ -226,17 +228,17 @@ pub(super) fn apply_look_at(
     config: &LookAtConfig,
     target: Vec3,
     delta_time: f32,
+    state: &mut [u8],
+    state_offset: u32,
 ) {
     if config.bone_chain.is_empty() {
         return;
     }
 
-    let max_angle = config
-        .clamp_horizontal
-        .max(config.clamp_vertical)
-        .to_radians()
-        .max(0.0);
-    let base_alpha = (config.speed * delta_time).clamp(0.0, 1.0);
+    let horizontal_limit = config.clamp_horizontal.max(0.0).to_radians();
+    let vertical_limit = config.clamp_vertical.max(0.0).to_radians();
+    let response = config.speed.max(0.0);
+    let response_alpha = (1.0 - (-response * delta_time.max(0.0)).exp()).clamp(0.0, 1.0);
 
     for (chain_index, &bone) in config.bone_chain.iter().enumerate() {
         let bone_index = bone as usize;
@@ -248,31 +250,62 @@ pub(super) fn apply_look_at(
         let bone_model = model_space[bone_index];
         let position = position_from_mat4(&bone_model);
         let to_target = (target - position).normalize_or_zero();
-        if to_target.length_squared() < 1e-8 {
-            continue;
-        }
-
         let model_rotation = rotation_from_model_mat4(&bone_model);
-        let forward = (model_rotation * Vec3::Z).normalize_or_zero();
-        if forward.length_squared() < 1e-8 {
-            continue;
-        }
-
-        let axis = forward.cross(to_target).normalize_or_zero();
-        if axis.length_squared() < 1e-8 {
-            continue;
-        }
-
-        let angle = forward.angle_between(to_target).min(max_angle);
         let weight = config
             .chain_weights
             .get(chain_index)
             .copied()
             .unwrap_or(1.0)
             .clamp(0.0, 1.0);
-        let desired = Quat::from_axis_angle(axis, angle) * model_rotation;
-        let blended = model_rotation.slerp(desired, base_alpha * weight);
-        set_bone_model_rotation(skeleton, pose, bone_index, &model_space, blended);
+        let desired_correction = if to_target.length_squared() < 1e-8 {
+            Quat::IDENTITY
+        } else {
+            let local_target = model_rotation.conjugate() * to_target;
+            let horizontal_length = local_target.x.hypot(local_target.z);
+            let yaw = local_target
+                .x
+                .atan2(local_target.z)
+                .clamp(-horizontal_limit, horizontal_limit);
+            let pitch = (-local_target.y)
+                .atan2(horizontal_length)
+                .clamp(-vertical_limit, vertical_limit);
+            let correction = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
+            Quat::IDENTITY.slerp(correction, weight)
+        };
+        let correction_offset = state_offset + chain_index as u32 * LOOK_AT_BONE_STATE_BYTES;
+        let previous_correction = read_look_at_correction(state, correction_offset);
+        let correction = previous_correction
+            .slerp(desired_correction, response_alpha)
+            .normalize();
+        write_look_at_correction(state, correction_offset, correction);
+        set_bone_model_rotation(
+            skeleton,
+            pose,
+            bone_index,
+            &model_space,
+            model_rotation * correction,
+        );
+    }
+}
+
+fn read_look_at_correction(state: &[u8], offset: u32) -> Quat {
+    let rotation = Quat::from_array([
+        read_f32(state, offset),
+        read_f32(state, offset + 4),
+        read_f32(state, offset + 8),
+        read_f32(state, offset + 12),
+    ]);
+    let length_squared = rotation.length_squared();
+    if length_squared.is_finite() && length_squared > 1e-8 {
+        rotation.normalize()
+    } else {
+        Quat::IDENTITY
+    }
+}
+
+fn write_look_at_correction(state: &mut [u8], offset: u32, rotation: Quat) {
+    for (component, component_offset) in rotation.to_array().into_iter().zip([0, 4, 8, 12]) {
+        write_f32(state, offset + component_offset, component);
     }
 }
 
