@@ -113,7 +113,11 @@ impl Mesh {
                 .map(|index| self.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
                 .collect(),
         };
-        let generated_tangents = generate_tangents(positions, &normals, &uvs, &self.indices);
+        let generated_tangents = if self.tangents.len() == vertex_count {
+            Vec::new()
+        } else {
+            generate_tangents(positions, &normals, &uvs, &self.indices)
+        };
 
         (0..vertex_count)
             .map(|index| {
