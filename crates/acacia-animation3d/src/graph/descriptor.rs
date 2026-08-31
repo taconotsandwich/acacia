@@ -71,6 +71,9 @@ pub enum AnimationNodeDescriptor {
         clip_id: AssetId,
         speed_parameter: Option<AnimationParameterId>,
     },
+    RestPose {
+        id: AnimationNodeId,
+    },
     Blend {
         id: AnimationNodeId,
         a: AnimationNodeId,
@@ -165,6 +168,7 @@ impl AnimationNodeDescriptor {
     pub fn id(&self) -> AnimationNodeId {
         match self {
             Self::Clip { id, .. }
+            | Self::RestPose { id }
             | Self::Blend { id, .. }
             | Self::BlendSpace1D { id, .. }
             | Self::BlendSpace2D { id, .. }
@@ -187,6 +191,7 @@ impl AnimationNodeDescriptor {
     fn kind_name(&self) -> &'static str {
         match self {
             Self::Clip { .. } => "Clip",
+            Self::RestPose { .. } => "RestPose",
             Self::Blend { .. } => "Blend",
             Self::BlendSpace1D { .. } => "BlendSpace1D",
             Self::BlendSpace2D { .. } => "BlendSpace2D",

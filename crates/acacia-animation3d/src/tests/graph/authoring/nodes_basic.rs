@@ -11,6 +11,25 @@ use crate::pose::BoneMask;
 use super::builders::*;
 
 #[test]
+fn rest_pose_round_trips() {
+    let mut builder = GraphBuilder::new(asset("skeleton"));
+    let rest_pose = builder.node(
+        Keys::NODE_REST_POSE,
+        Some(Keys::PORT_REST_POSE_POSE),
+        &[],
+        props([]),
+    );
+    builder.output(&rest_pose);
+
+    assert_eq!(
+        compile_decode(&builder.graph).nodes,
+        vec![AnimationNodeDescriptor::RestPose {
+            id: AnimationNodeId(1),
+        }]
+    );
+}
+
+#[test]
 fn play_clip_round_trips() {
     let skeleton = asset("skeleton");
     let clip = asset("clip");

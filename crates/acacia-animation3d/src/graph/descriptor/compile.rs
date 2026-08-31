@@ -229,9 +229,9 @@ fn topological_sort(
 
 fn node_dependencies(node: &AnimationNodeDescriptor) -> Vec<AnimationNodeId> {
     match node {
-        AnimationNodeDescriptor::Clip { .. } | AnimationNodeDescriptor::MotionMatch { .. } => {
-            Vec::new()
-        }
+        AnimationNodeDescriptor::Clip { .. }
+        | AnimationNodeDescriptor::RestPose { .. }
+        | AnimationNodeDescriptor::MotionMatch { .. } => Vec::new(),
         AnimationNodeDescriptor::Blend { a, b, .. } => vec![*a, *b],
         AnimationNodeDescriptor::BlendSpace1D { .. }
         | AnimationNodeDescriptor::BlendSpace2D { .. } => Vec::new(),

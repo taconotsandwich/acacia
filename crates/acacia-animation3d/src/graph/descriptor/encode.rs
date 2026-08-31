@@ -349,6 +349,9 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             write_node_id(writer, *source);
             write_bone_mask(writer, mask.as_ref());
         }
+        AnimationNodeDescriptor::RestPose { id } => {
+            write_node_header(writer, 17, *id);
+        }
     }
 }
 

@@ -571,3 +571,23 @@ fn test_evaluate_sample_clip_rest_pose_fallback_is_explicit() {
     assert_eq!(output, Some(0));
     assert_eq!(arena.slot(0).transforms, skel.rest_pose);
 }
+
+#[test]
+fn test_evaluate_rest_pose_writes_skeleton_rest_pose_without_clip_state() {
+    let mut skel = make_skeleton(2);
+    skel.rest_pose[0].translation = Vec3::new(1.0, 2.0, 3.0);
+    skel.rest_pose[1].translation = Vec3::new(4.0, 5.0, 6.0);
+    let ctx = make_ctx(&skel);
+    let layout = ParameterLayout::default();
+    let params = AnimationParameters::new(&layout);
+    let mut arena = PoseArena::new(1, 2);
+    let nodes = vec![
+        GraphNode::RestPose { out: 0 },
+        GraphNode::Output { input: 0 },
+    ];
+
+    let output = evaluate(&nodes, &mut [], &params, &mut arena, &ctx);
+
+    assert_eq!(output, Some(0));
+    assert_eq!(arena.slot(0).transforms, skel.rest_pose);
+}

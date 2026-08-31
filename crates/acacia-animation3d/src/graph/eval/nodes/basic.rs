@@ -13,6 +13,11 @@ impl Evaluation<'_, '_, '_, '_> {
             ..
         } = self;
         match node {
+            GraphNode::RestPose { out } => {
+                copy_rest_pose(ctx.skeleton, arena, *out);
+                set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
+                set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
+            }
             GraphNode::SampleClip {
                 clip_id,
                 cursor_offset,
