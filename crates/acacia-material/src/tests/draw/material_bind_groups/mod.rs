@@ -121,7 +121,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
 }
 
 #[test]
-fn cleanup_stale_uses_all_current_material_image_signatures() {
+fn cleanup_stale_tracks_current_material_texture_instances() {
     let missing_texture_id = AssetId::new();
     let changed_texture_id = AssetId::new();
     let changed_image = Handle::new(changed_texture_id);
@@ -133,14 +133,14 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         data: vec![255, 255, 255, 255],
         mips: Vec::new(),
     }));
-    let current_signature = texture_signature(&changed_image.get().unwrap()).unwrap();
+    let current_image = changed_image.get().expect("loaded texture");
     let material_id = MaterialId(AssetId::new());
     let mut materials = MaterialStore::new();
     materials.insert(
         material_id,
         crate::pbr::PbrMaterial {
             albedo_texture: Some(Handle::new(missing_texture_id)),
-            normal_texture: Some(changed_image),
+            normal_texture: Some(changed_image.clone()),
             ..Default::default()
         },
     );
@@ -150,12 +150,13 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         MaterialTextureKey::new(missing_texture_id, UploadColorSpace::Srgb),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
-            signature: MaterialTextureSignature {
+            source: Arc::new(Texture {
                 width: 1,
                 height: 1,
-                format: 0,
-                data_hash: 1,
-            },
+                format: ImageFormat::Rgba8,
+                data: vec![255, 255, 255, 255],
+                mips: Vec::new(),
+            }),
             version: 1,
         },
     );
@@ -163,10 +164,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
-            signature: MaterialTextureSignature {
-                data_hash: current_signature.data_hash.wrapping_add(1),
-                ..current_signature
-            },
+            source: Arc::new((*current_image).clone()),
             version: 2,
         },
     );
@@ -185,7 +183,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
-            signature: current_signature,
+            source: Arc::clone(&current_image),
             version: 3,
         },
     );
@@ -200,43 +198,22 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
         changed_texture_id,
         UploadColorSpace::Linear,
     )));
-}
 
-#[test]
-fn texture_signature_includes_mip_data() {
-    let mut image = Texture {
-        width: 2,
-        height: 2,
+    assert!(changed_image.reload_with(Texture {
+        width: 1,
+        height: 1,
         format: ImageFormat::Rgba8,
-        data: vec![255; 16],
-        mips: vec![acacia_image::ImageMip {
-            width: 1,
-            height: 1,
-            data: vec![128; 4],
-        }],
-    };
-
-    let first = texture_signature(&image).expect("valid image");
-    image.mips[0].data[0] = 64;
-    let second = texture_signature(&image).expect("valid image");
-    assert_ne!(first.data_hash, second.data_hash);
-}
-
-#[test]
-fn texture_signature_rejects_incomplete_mip_data() {
-    let image = Texture {
-        width: 4,
-        height: 4,
-        format: ImageFormat::Bc7,
-        data: vec![0; 16],
-        mips: vec![acacia_image::ImageMip {
-            width: 2,
-            height: 2,
-            data: vec![0; 15],
-        }],
-    };
-
-    assert!(texture_signature(&image).is_none());
+        data: vec![255, 255, 255, 255],
+        mips: Vec::new(),
+    }));
+    store.cleanup_stale(
+        &HashSet::new(),
+        Some(&materials),
+        &mut BufferStore::new(),
+        &mut BindGroupStore::new(),
+        &mut TextureStore::new(),
+    );
+    assert!(store.textures.is_empty());
 }
 
 #[test]
@@ -341,18 +318,19 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
     let linear_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Linear);
     let srgb_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
     let linear_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
-    let signature = MaterialTextureSignature {
+    let source = Arc::new(Texture {
         width: 1,
         height: 1,
-        format: 0,
-        data_hash: 1,
-    };
+        format: ImageFormat::Rgba8,
+        data: vec![255, 255, 255, 255],
+        mips: Vec::new(),
+    });
     let mut store = MaterialBindGroupStore::new();
     store.textures.insert(
         srgb_key,
         MaterialTextureEntry {
             texture: srgb_texture,
-            signature,
+            source: Arc::clone(&source),
             version: 1,
         },
     );
@@ -360,7 +338,7 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
         linear_key,
         MaterialTextureEntry {
             texture: linear_texture,
-            signature,
+            source,
             version: 2,
         },
     );

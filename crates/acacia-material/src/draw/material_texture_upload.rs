@@ -1,6 +1,3 @@
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
-
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 
@@ -8,49 +5,6 @@ use acacia_image::{ImageFormat, Texture};
 pub(crate) enum UploadColorSpace {
     Srgb,
     Linear,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct MaterialTextureSignature {
-    pub(super) width: u32,
-    pub(super) height: u32,
-    pub(super) format: u8,
-    pub(super) data_hash: u64,
-}
-
-pub(super) fn texture_signature(image: &Texture) -> Option<MaterialTextureSignature> {
-    if !image.is_data_complete() {
-        return None;
-    }
-
-    let mut hasher = DefaultHasher::new();
-    image.width.hash(&mut hasher);
-    image.height.hash(&mut hasher);
-    image_format_key(image.format).hash(&mut hasher);
-    image.mip_count().hash(&mut hasher);
-    image.data.hash(&mut hasher);
-    for level in 1..image.mip_count() {
-        let mip = image.mip_level(level)?;
-        mip.width.hash(&mut hasher);
-        mip.height.hash(&mut hasher);
-        mip.data.hash(&mut hasher);
-    }
-
-    Some(MaterialTextureSignature {
-        width: image.width,
-        height: image.height,
-        format: image_format_key(image.format),
-        data_hash: hasher.finish(),
-    })
-}
-
-fn image_format_key(format: ImageFormat) -> u8 {
-    match format {
-        ImageFormat::Rgba8 => 0,
-        ImageFormat::Bc7 => 1,
-        ImageFormat::Astc4x4 => 2,
-        ImageFormat::Etc2 => 3,
-    }
 }
 
 pub(super) fn upload_image_texture(

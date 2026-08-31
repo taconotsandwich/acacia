@@ -1,6 +1,6 @@
-use super::material_texture_upload::{
-    texture_signature, upload_image_texture, MaterialTextureSignature,
-};
+use std::sync::Arc;
+
+use super::material_texture_upload::upload_image_texture;
 use super::*;
 
 /// Default material bind groups created during GPU pipeline initialization.
@@ -48,10 +48,10 @@ impl DefaultMaterialBindGroups {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct MaterialTextureEntry {
     texture: TextureHandle,
-    signature: MaterialTextureSignature,
+    source: Arc<Texture>,
     version: u64,
 }
 
@@ -472,18 +472,21 @@ impl MaterialBindGroupStore {
                     let Some(image) = handle.get() else {
                         continue;
                     };
-                    let Some(signature) = texture_signature(&image) else {
+                    if !image.is_data_complete() {
                         continue;
-                    };
+                    }
                     let key = MaterialTextureKey::new(handle.id(), color_spaces[slot]);
-                    live_textures.insert(key, signature);
+                    live_textures.insert(key, image);
                 }
             }
             let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
                 .iter()
                 .filter_map(|(key, entry)| {
-                    (live_textures.get(key) != Some(&entry.signature)).then_some(*key)
+                    live_textures
+                        .get(key)
+                        .is_none_or(|source| !Arc::ptr_eq(source, &entry.source))
+                        .then_some(*key)
                 })
                 .collect();
             for key in stale_textures {
@@ -502,10 +505,12 @@ impl MaterialBindGroupStore {
     /// array with the exact same texture the legacy group-3 bind group samples.
     pub fn cached_base_texture(&self, albedo: &Handle<Texture>) -> Option<TextureHandle> {
         let image = albedo.get()?;
-        let signature = texture_signature(&image)?;
+        if !image.is_data_complete() {
+            return None;
+        }
         let key = MaterialTextureKey::new(albedo.id(), UploadColorSpace::Srgb);
         let entry = self.textures.get(&key)?;
-        (entry.signature == signature).then_some(entry.texture)
+        Arc::ptr_eq(&entry.source, &image).then_some(entry.texture)
     }
 
     fn texture_for_asset_material(
@@ -522,13 +527,13 @@ impl MaterialBindGroupStore {
         let Some(image) = base_texture.get() else {
             return (white_texture, false, 0);
         };
-        let Some(signature) = texture_signature(&image) else {
+        if !image.is_data_complete() {
             return (white_texture, false, 0);
-        };
+        }
 
         let key = MaterialTextureKey::new(base_texture.id(), color_space);
         if let Some(entry) = self.textures.get(&key) {
-            if entry.signature == signature {
+            if Arc::ptr_eq(&entry.source, &image) {
                 return (entry.texture, true, entry.version);
             }
         }
@@ -546,7 +551,7 @@ impl MaterialBindGroupStore {
             key,
             MaterialTextureEntry {
                 texture,
-                signature,
+                source: image,
                 version,
             },
         );
