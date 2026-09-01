@@ -1,5 +1,5 @@
 use acacia_ecs::Resource;
-use cosmic_text::SwashCache;
+use cosmic_text::{SwashCache, SwashContent, SwashImage};
 use hashbrown::HashMap;
 
 use crate::error::TextError;
@@ -35,6 +35,78 @@ pub struct AtlasRegion {
     pub height: u16,
     pub left: i32,
     pub top: i32,
+    pub fallback: Option<GlyphFallback>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlyphFallback {
+    FontNotdef,
+    Synthetic,
+}
+
+struct RasterizedGlyph {
+    data: Vec<u8>,
+    width: u32,
+    height: u32,
+    left: i32,
+    top: i32,
+    fallback: Option<GlyphFallback>,
+}
+
+fn normalize_image(image: SwashImage, fallback: Option<GlyphFallback>) -> Option<RasterizedGlyph> {
+    let width = image.placement.width;
+    let height = image.placement.height;
+    let pixels = (width as usize).checked_mul(height as usize)?;
+    let data = match image.content {
+        SwashContent::Mask => image.data.get(..pixels)?.to_vec(),
+        SwashContent::Color => image
+            .data
+            .get(..pixels.checked_mul(4)?)?
+            .chunks_exact(4)
+            .map(|rgba| rgba[3])
+            .collect(),
+        SwashContent::SubpixelMask => image
+            .data
+            .get(..pixels.checked_mul(4)?)?
+            .chunks_exact(4)
+            .map(|rgb| rgb[0].max(rgb[1]).max(rgb[2]))
+            .collect(),
+    };
+    Some(RasterizedGlyph {
+        data,
+        width,
+        height,
+        left: image.placement.left,
+        top: image.placement.top,
+        fallback,
+    })
+}
+
+fn synthetic_missing_glyph(cache_key: cosmic_text::CacheKey) -> RasterizedGlyph {
+    let requested_size = f32::from_bits(cache_key.font_size_bits);
+    let height = if requested_size.is_finite() {
+        requested_size.round().clamp(4.0, 256.0) as u32
+    } else {
+        16
+    };
+    let width = ((height as f32 * 0.6).round() as u32).max(4);
+    let thickness = (height / 16).clamp(1, 3);
+    let mut data = vec![0; (width * height) as usize];
+    for y in 0..height {
+        for x in 0..width {
+            if x < thickness || x >= width - thickness || y < thickness || y >= height - thickness {
+                data[(y * width + x) as usize] = u8::MAX;
+            }
+        }
+    }
+    RasterizedGlyph {
+        data,
+        width,
+        height,
+        left: 0,
+        top: (height * 4 / 5) as i32,
+        fallback: Some(GlyphFallback::Synthetic),
+    }
 }
 
 pub struct GlyphAtlas {
@@ -42,6 +114,7 @@ pub struct GlyphAtlas {
     height: u32,
     data: Vec<u8>,
     cache: HashMap<GlyphKey, AtlasRegion>,
+    failures: HashMap<GlyphKey, TextError>,
     packer: ShelfPacker,
     swash_cache: SwashCache,
     dirty: bool,
@@ -58,6 +131,7 @@ impl GlyphAtlas {
             height,
             data: vec![0u8; (width * height) as usize],
             cache: HashMap::new(),
+            failures: HashMap::new(),
             packer: ShelfPacker::new(width, height),
             swash_cache: SwashCache::new(),
             dirty: false,
@@ -73,19 +147,28 @@ impl GlyphAtlas {
         if let Some(&region) = self.cache.get(&key) {
             return Ok(region);
         }
+        if let Some(error) = self.failures.get(&key) {
+            return Err(error.clone());
+        }
 
-        // Use get_image_uncached to get an owned SwashImage, avoiding a
-        // borrow conflict with the later &mut self calls (try_grow, blit).
-        let image = self
-            .swash_cache
-            .get_image_uncached(font_system.inner_mut(), cache_key)
-            .ok_or(TextError::RasterizeFailed {
-                glyph_id: key.glyph_id,
-                font_id: key.font_id,
-            })?;
+        let result = self.insert_uncached(font_system, key, cache_key);
+        if let Err(error) = &result {
+            tracing::error!(%error, "glyph atlas insertion failed");
+            self.failures.insert(key, error.clone());
+        }
+        result
+    }
 
-        let glyph_w = image.placement.width;
-        let glyph_h = image.placement.height;
+    fn insert_uncached(
+        &mut self,
+        font_system: &mut FontSystem,
+        key: GlyphKey,
+        cache_key: cosmic_text::CacheKey,
+    ) -> Result<AtlasRegion, TextError> {
+        let image = self.rasterize_or_fallback(font_system, key, cache_key);
+
+        let glyph_w = image.width;
+        let glyph_h = image.height;
 
         if glyph_w == 0 || glyph_h == 0 {
             let region = AtlasRegion {
@@ -95,6 +178,7 @@ impl GlyphAtlas {
                 height: 0,
                 left: 0,
                 top: 0,
+                fallback: image.fallback,
             };
             self.cache.insert(key, region);
             return Ok(region);
@@ -123,13 +207,56 @@ impl GlyphAtlas {
             y: packed.y as u16,
             width: glyph_w as u16,
             height: glyph_h as u16,
-            left: image.placement.left,
-            top: image.placement.top,
+            left: image.left,
+            top: image.top,
+            fallback: image.fallback,
         };
         self.cache.insert(key, region);
         self.dirty = true;
 
         Ok(region)
+    }
+
+    fn rasterize_or_fallback(
+        &mut self,
+        font_system: &mut FontSystem,
+        key: GlyphKey,
+        cache_key: cosmic_text::CacheKey,
+    ) -> RasterizedGlyph {
+        if let Some(image) = self
+            .swash_cache
+            .get_image_uncached(font_system.inner_mut(), cache_key)
+            .and_then(|image| normalize_image(image, None))
+        {
+            return image;
+        }
+
+        let failure = TextError::RasterizeFailed {
+            glyph_id: key.glyph_id,
+            font_id: key.font_id,
+        };
+        if cache_key.glyph_id != 0 {
+            let mut notdef_key = cache_key;
+            notdef_key.glyph_id = 0;
+            if let Some(image) = self
+                .swash_cache
+                .get_image_uncached(font_system.inner_mut(), notdef_key)
+                .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
+                .filter(|image| image.width > 0 && image.height > 0)
+            {
+                tracing::warn!(
+                    %failure,
+                    "rendering the font's missing-glyph symbol instead"
+                );
+                return image;
+            }
+        }
+
+        tracing::warn!(
+            %failure,
+            "font missing-glyph rasterization also failed; rendering the built-in missing-glyph box"
+        );
+        synthetic_missing_glyph(cache_key)
     }
 
     fn blit_glyph(&mut self, src: &[u8], src_w: u32, src_h: u32, dst_x: u32, dst_y: u32) {
@@ -198,6 +325,7 @@ impl GlyphAtlas {
                     height: region.height,
                     left: region.left,
                     top: region.top,
+                    fallback: region.fallback,
                 },
             );
         }

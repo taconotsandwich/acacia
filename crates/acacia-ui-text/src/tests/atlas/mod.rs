@@ -42,6 +42,7 @@ fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
         height,
         data: vec![0u8; (width * height) as usize],
         cache: HashMap::new(),
+        failures: HashMap::new(),
         packer: ShelfPacker::new(width, height),
         swash_cache: SwashCache::new(),
         dirty: false,
@@ -84,6 +85,7 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
         height: 2,
         left: -1,
         top: 8,
+        fallback: None,
     };
     let region_b = AtlasRegion {
         x: 1,
@@ -92,6 +94,7 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
         height: 1,
         left: 0,
         top: 6,
+        fallback: None,
     };
     let pixels_a = [1, 2, 3, 4];
     let pixels_b = [5, 6, 7];
@@ -127,6 +130,7 @@ fn atlas_growth_drops_uncached_pixels() {
         height: 2,
         left: 0,
         top: 8,
+        fallback: None,
     };
     let mut atlas = test_atlas(8, 8);
     atlas.cache.insert(key, region);
@@ -213,4 +217,79 @@ fn atlas_caches_repeated_lookups() {
             assert_eq!(a, b);
         }
     }
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn atlas_uses_font_notdef_when_requested_glyph_cannot_rasterize() {
+    let mut font_system = FontSystem::new();
+    let mut atlas = GlyphAtlas::new();
+    let (_, mut cache_key) = shape_glyphs(&mut font_system, "A", 16.0, 20.0)
+        .into_iter()
+        .next()
+        .expect("embedded font should shape A");
+    cache_key.glyph_id = u16::MAX;
+    let key = GlyphKey::new(cache_key.font_id, cache_key.glyph_id, 16.0);
+
+    let region = atlas
+        .get_or_insert(&mut font_system, key, cache_key)
+        .expect("font .notdef should remain renderable");
+    assert_eq!(region.fallback, Some(GlyphFallback::FontNotdef));
+    assert!(region.width > 0 && region.height > 0);
+}
+
+#[test]
+fn atlas_renders_synthetic_box_when_font_and_notdef_are_unavailable() {
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let key = GlyphKey::new(font_id, 77, 16.0);
+    let (cache_key, _, _) = cosmic_text::CacheKey::new(
+        font_id,
+        77,
+        16.0,
+        (0.0, 0.0),
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::empty(),
+    );
+    let mut font_system = FontSystem::new();
+    let mut atlas = GlyphAtlas::new();
+
+    let region = atlas
+        .get_or_insert(&mut font_system, key, cache_key)
+        .expect("synthetic fallback should remain renderable");
+    assert_eq!(region.fallback, Some(GlyphFallback::Synthetic));
+    assert!(region.width > 0 && region.height > 0);
+    assert!(read_region(&atlas, region).contains(&u8::MAX));
+}
+
+#[test]
+fn color_and_subpixel_images_normalize_to_alpha_masks() {
+    let placement = cosmic_text::Placement {
+        left: 0,
+        top: 2,
+        width: 2,
+        height: 1,
+    };
+    let color = normalize_image(
+        cosmic_text::SwashImage {
+            content: cosmic_text::SwashContent::Color,
+            placement,
+            data: vec![1, 2, 3, 4, 5, 6, 7, 8],
+            ..Default::default()
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(color.data, vec![4, 8]);
+
+    let subpixel = normalize_image(
+        cosmic_text::SwashImage {
+            content: cosmic_text::SwashContent::SubpixelMask,
+            placement,
+            data: vec![1, 9, 3, 255, 7, 2, 4, 255],
+            ..Default::default()
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(subpixel.data, vec![9, 7]);
 }

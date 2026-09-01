@@ -99,6 +99,25 @@ fn rich_shaping_preserves_span_metadata() {
     assert!(metadata.contains(&9));
 }
 
+#[cfg(feature = "embedded-font")]
+#[test]
+fn shaping_reports_exhausted_font_fallback_once_per_cluster() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+
+    let text = "\u{10ffff}";
+    let first = shaper.shape(&mut fs, text, None, None, 500.0);
+    assert!(first
+        .lines
+        .iter()
+        .flat_map(|line| &line.glyphs)
+        .any(|glyph| glyph.glyph_id == 0));
+    assert_eq!(fs.reported_missing_glyph_count(), 1);
+
+    let _ = shaper.shape(&mut fs, text, None, None, 500.0);
+    assert_eq!(fs.reported_missing_glyph_count(), 1);
+}
+
 #[cfg(not(feature = "embedded-font"))]
 #[test]
 fn shaping_without_faces_degrades_gracefully() {
@@ -112,4 +131,19 @@ fn shaping_without_faces_degrades_gracefully() {
     assert!(shaped.lines.is_empty());
     assert_eq!(shaped.width, 0.0);
     assert_eq!(shaped.height, 0.0);
+}
+
+#[cfg(not(feature = "embedded-font"))]
+#[test]
+fn shaper_created_without_faces_activates_after_font_registration() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    shaper.set_metrics(&mut fs, 18.0, 22.0);
+    assert!(
+        fs.register_font_data(include_bytes!("../../../fonts/JetBrainsMono-Regular.ttf").to_vec())
+    );
+
+    let shaped = shaper.shape(&mut fs, "ready", None, None, 500.0);
+    assert!(!shaped.lines.is_empty());
+    assert!(shaped.height > 0.0);
 }

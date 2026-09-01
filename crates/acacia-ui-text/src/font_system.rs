@@ -1,10 +1,13 @@
 use acacia_ecs::Resource;
+use hashbrown::HashSet;
 
 #[cfg(feature = "embedded-font")]
 const JETBRAINS_MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
+const MAX_MISSING_GLYPH_DIAGNOSTICS: usize = 128;
 
 pub struct FontSystem {
     inner: cosmic_text::FontSystem,
+    reported_missing_glyphs: HashSet<(cosmic_text::fontdb::ID, String)>,
 }
 
 impl Resource for FontSystem {}
@@ -26,6 +29,7 @@ impl FontSystem {
         let locale = String::from("en-US");
         Self {
             inner: cosmic_text::FontSystem::new_with_locale_and_db(locale, db),
+            reported_missing_glyphs: HashSet::new(),
         }
     }
 
@@ -40,7 +44,11 @@ impl FontSystem {
     pub fn register_font_data(&mut self, data: Vec<u8>) -> bool {
         let before = self.face_count();
         self.inner.db_mut().load_font_data(data);
-        self.face_count() > before
+        let added = self.face_count() > before;
+        if added {
+            self.reported_missing_glyphs.clear();
+        }
+        added
     }
 
     pub fn resolve_family_name(&self, css_family: &str) -> Option<String> {
@@ -61,6 +69,32 @@ impl FontSystem {
     /// `embedded-font` feature is off and no game font has been registered yet.
     pub fn face_count(&self) -> usize {
         self.inner.db().faces().count()
+    }
+
+    pub(crate) fn report_missing_glyph(&mut self, font_id: cosmic_text::fontdb::ID, cluster: &str) {
+        let key = (font_id, cluster.to_owned());
+        if self.reported_missing_glyphs.contains(&key)
+            || self.reported_missing_glyphs.len() >= MAX_MISSING_GLYPH_DIAGNOSTICS
+        {
+            return;
+        }
+        if self.reported_missing_glyphs.insert(key) {
+            let codepoints = cluster
+                .chars()
+                .map(|character| format!("U+{:04X}", character as u32))
+                .collect::<Vec<_>>()
+                .join(" ");
+            tracing::warn!(
+                ?font_id,
+                codepoints,
+                "font fallback exhausted; rendering the font's missing-glyph symbol"
+            );
+        }
+    }
+
+    #[cfg(all(test, feature = "embedded-font"))]
+    pub(crate) fn reported_missing_glyph_count(&self) -> usize {
+        self.reported_missing_glyphs.len()
     }
 
     fn match_family_name(&self, requested: &str) -> Option<String> {

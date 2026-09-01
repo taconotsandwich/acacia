@@ -99,6 +99,29 @@ fn text_child_idx() -> u32 {
 }
 
 #[test]
+fn whitespace_keeps_advance_but_emits_no_raster_quad() {
+    let (mut world, entity) = world_with_text_in_container(200.0, "a a");
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let shaped = store
+        .get(entity)
+        .unwrap()
+        .shaped_text
+        .get(&text_child_idx())
+        .unwrap();
+    let space = shaped
+        .lines
+        .iter()
+        .flat_map(|line| &line.glyphs)
+        .find(|glyph| glyph.cluster_start == 1 && glyph.cluster_end == 2)
+        .expect("space should retain a shaping cluster");
+    assert!(space.advance_width > 0.0);
+    assert_eq!((space.width, space.height), (0.0, 0.0));
+}
+
+#[test]
 fn canvas_sync_reuses_entity_scratch_capacity() {
     let (mut world, _) = world_with_text_in_container(100.0, "scratch");
     let mut scratch = UiCanvasSyncScratch::default();

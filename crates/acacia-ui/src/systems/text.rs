@@ -153,7 +153,12 @@ fn populate_glyph_uvs(
     for line in &shaped.lines {
         for glyph in &line.glyphs {
             let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
-            let _ = atlas.get_or_insert(font_system, key, glyph.cache_key);
+            if atlas
+                .get_or_insert(font_system, key, glyph.cache_key)
+                .is_err()
+            {
+                continue;
+            }
         }
     }
 
@@ -163,9 +168,13 @@ fn populate_glyph_uvs(
         for glyph in &mut line.glyphs {
             let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
             let Some(region) = atlas.lookup(&key).copied() else {
+                glyph.width = 0.0;
+                glyph.height = 0.0;
                 continue;
             };
             if region.width == 0 || region.height == 0 {
+                glyph.width = 0.0;
+                glyph.height = 0.0;
                 continue;
             }
             glyph.uv_min = [

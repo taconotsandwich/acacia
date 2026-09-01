@@ -30,14 +30,16 @@ fn warn_missing_faces_once() {
 }
 
 pub struct TextShaper {
-    buffer: Buffer,
+    buffer: Option<Buffer>,
+    metrics: Metrics,
 }
 
 impl TextShaper {
     pub fn new(font_system: &mut FontSystem, font_size: f32, line_height: f32) -> Self {
         let metrics = Metrics::new(font_size, line_height);
-        let buffer = Buffer::new(font_system.inner_mut(), metrics);
-        Self { buffer }
+        let buffer = faces_available_without_warning(font_system)
+            .then(|| Buffer::new(font_system.inner_mut(), metrics));
+        Self { buffer, metrics }
     }
 
     pub fn shape(
@@ -61,12 +63,14 @@ impl TextShaper {
             attrs = attrs.weight(Weight(w));
         }
 
-        self.buffer.set_size(Some(max_width), None);
-        self.buffer.set_text(text, &attrs, Shaping::Advanced, None);
-        self.buffer
-            .shape_until_scroll(font_system.inner_mut(), false);
+        let buffer = self
+            .buffer
+            .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
+        buffer.set_size(Some(max_width), None);
+        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        buffer.shape_until_scroll(font_system.inner_mut(), false);
 
-        collect_shape(&self.buffer)
+        collect_shape(buffer, font_system)
     }
 
     pub fn shape_rich(
@@ -97,32 +101,40 @@ impl TextShaper {
             (span.text, attrs)
         });
         let default = Attrs::new();
-        self.buffer.set_size(Some(max_width), None);
-        self.buffer
-            .set_rich_text(rich_spans, &default, Shaping::Advanced, None);
-        self.buffer
-            .shape_until_scroll(font_system.inner_mut(), false);
+        let buffer = self
+            .buffer
+            .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
+        buffer.set_size(Some(max_width), None);
+        buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
+        buffer.shape_until_scroll(font_system.inner_mut(), false);
 
-        collect_shape(&self.buffer)
+        collect_shape(buffer, font_system)
     }
 
     pub fn set_metrics(&mut self, font_system: &mut FontSystem, font_size: f32, line_height: f32) {
         let metrics = Metrics::new(font_size, line_height);
-        self.buffer.set_metrics(metrics);
+        self.metrics = metrics;
+        let Some(buffer) = self.buffer.as_mut() else {
+            return;
+        };
+        buffer.set_metrics(metrics);
         // 0.12's `Buffer::set_metrics` relaid out eagerly; 0.19 only marks the
         // buffer dirty, so reshape here to keep `layout_runs` valid without a
         // follow-up `shape` call.
-        self.buffer
-            .shape_until_scroll(font_system.inner_mut(), false);
+        buffer.shape_until_scroll(font_system.inner_mut(), false);
     }
 }
 
 fn faces_available(font_system: &FontSystem) -> bool {
-    if font_system.face_count() == 0 {
+    if !faces_available_without_warning(font_system) {
         warn_missing_faces_once();
         return false;
     }
     true
+}
+
+fn faces_available_without_warning(font_system: &FontSystem) -> bool {
+    font_system.face_count() > 0
 }
 
 fn empty_shape() -> ShapedText {
@@ -133,7 +145,7 @@ fn empty_shape() -> ShapedText {
     }
 }
 
-fn collect_shape(buffer: &Buffer) -> ShapedText {
+fn collect_shape(buffer: &Buffer, font_system: &mut FontSystem) -> ShapedText {
     let mut lines = Vec::new();
     let mut total_width: f32 = 0.0;
     let mut total_height: f32 = 0.0;
@@ -145,6 +157,10 @@ fn collect_shape(buffer: &Buffer) -> ShapedText {
         let mut glyphs = Vec::new();
 
         for glyph in run.glyphs.iter() {
+            if glyph.glyph_id == 0 {
+                let cluster = run.text.get(glyph.start..glyph.end).unwrap_or_default();
+                font_system.report_missing_glyph(glyph.font_id, cluster);
+            }
             let physical = glyph.physical((0.0, 0.0), 1.0);
             let shaped = ShapedGlyph {
                 glyph_id: glyph.glyph_id,
