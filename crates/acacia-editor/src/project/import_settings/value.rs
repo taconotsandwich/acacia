@@ -33,14 +33,17 @@ pub(super) fn setting_type_at_pointer<'a>(
         .ok_or_else(|| format!("unknown importer setting pointer '{pointer}'"))?;
 
     for segment in nested {
-        let ImporterSettingType::Object { fields } = setting_type.value_type() else {
-            return Err(format!(
-                "importer setting pointer '{pointer}' traverses a non-object setting"
-            ));
+        setting_type = match setting_type.value_type() {
+            ImporterSettingType::Object { fields } => fields
+                .get(segment)
+                .ok_or_else(|| format!("unknown importer setting pointer '{pointer}'"))?,
+            ImporterSettingType::Map { value } => value,
+            _ => {
+                return Err(format!(
+                    "importer setting pointer '{pointer}' traverses a non-container setting"
+                ));
+            }
         };
-        setting_type = fields
-            .get(segment)
-            .ok_or_else(|| format!("unknown importer setting pointer '{pointer}'"))?;
     }
     Ok(setting_type)
 }

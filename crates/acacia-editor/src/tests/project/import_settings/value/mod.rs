@@ -47,6 +47,41 @@ fn schema_lookup_traverses_only_declared_objects() {
 }
 
 #[test]
+fn schema_lookup_traverses_arbitrary_map_keys_into_declared_values() {
+    let material_type = ImporterSettingType::Object {
+        fields: BTreeMap::from([(
+            "rim_mask_texture".to_string(),
+            ImporterSettingType::Optional {
+                value: Box::new(ImporterSettingType::String),
+                default: ImporterSettingValue::String(String::new()),
+            },
+        )]),
+    };
+    let schema = acacia_asset::ImporterSettingsSchema::new([(
+        "materials",
+        ImporterSettingField::new(
+            ImporterSettingType::Map {
+                value: Box::new(material_type),
+            },
+            ImporterSettingValue::Table(BTreeMap::new()),
+        )
+        .unwrap(),
+    )])
+    .unwrap();
+
+    assert!(matches!(
+        setting_type_at_pointer(&schema, "/materials/LapBody/rim_mask_texture").unwrap(),
+        ImporterSettingType::Optional { .. }
+    ));
+    assert!(matches!(
+        setting_type_at_pointer(&schema, "/materials/Lap~1Body/rim_mask_texture").unwrap(),
+        ImporterSettingType::Optional { .. }
+    ));
+    assert!(setting_type_at_pointer(&schema, "/materials/LapBody/missing").is_err());
+    assert!(setting_type_at_pointer(&schema, "/materials/LapBody/rim_mask_texture/value").is_err());
+}
+
+#[test]
 fn editor_values_are_parsed_and_validated_by_the_declared_type() {
     let choice = ImporterSettingType::Choice {
         values: vec!["nearest".to_string(), "linear".to_string()],
