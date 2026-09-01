@@ -165,7 +165,12 @@ struct StaticProvider {
 }
 
 impl acacia_input::InputProvider for StaticProvider {
-    fn poll(&mut self, _events: &mut Vec<RawInputEvent>) {}
+    fn poll(
+        &mut self,
+        _events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<acacia_input::raw::TextInputEvent>,
+    ) {
+    }
 
     fn devices(&self) -> &[acacia_input::provider::DeviceInfo] {
         &self.devices
