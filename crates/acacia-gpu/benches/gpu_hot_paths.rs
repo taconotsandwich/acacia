@@ -13,10 +13,14 @@ use criterion::{criterion_group, criterion_main, Criterion};
 
 const BUFFER_COUNT: usize = 500;
 const BUFFER_SIZES: [u64; 6] = [64, 256, 1_024, 4_096, 16_384, 65_536];
+const SMALL_WRITE_COUNT: usize = 32;
+const SMALL_WRITE_SIZE: usize = 64;
 const GPU_UNAVAILABLE: &str = "ACACIA_BENCH_UNAVAILABLE:gpu";
 
 struct FrameFixture {
     transfer_buffer: Buffer,
+    small_write_buffers: Vec<Buffer>,
+    small_write_payload: [u8; SMALL_WRITE_SIZE],
     _color_texture: Texture,
     color_view: TextureView,
     clear_color: Color,
@@ -31,6 +35,20 @@ impl FrameFixture {
                 usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             })
             .expect("create benchmark transfer buffer");
+        let small_write_buffers = (0..SMALL_WRITE_COUNT)
+            .map(|_| {
+                gpu.create_buffer(&DeviceBufferDescriptor {
+                    label: Some("benchmark frame small write"),
+                    size: SMALL_WRITE_SIZE as u64,
+                    usage: BufferUsages::COPY_DST | BufferUsages::UNIFORM,
+                })
+                .expect("create benchmark small-write buffer")
+            })
+            .collect();
+        let mut small_write_payload = [0_u8; SMALL_WRITE_SIZE];
+        for (index, value) in small_write_payload.iter_mut().enumerate() {
+            *value = sample_seed.wrapping_add(index as u64) as u8;
+        }
         let color_texture = gpu
             .create_texture(&DeviceTextureDescriptor {
                 label: Some("benchmark clear target"),
@@ -56,6 +74,8 @@ impl FrameFixture {
         };
         Self {
             transfer_buffer,
+            small_write_buffers,
+            small_write_payload,
             _color_texture: color_texture,
             color_view,
             clear_color,
@@ -99,6 +119,14 @@ impl FrameFixture {
         gpu.submit_ordered([first.finish(), second.finish()])
             .expect("submit benchmark ordered transfer");
         gpu.poll_wait().expect("wait for benchmark transfer");
+    }
+
+    fn submit_small_frame_writes(&self, gpu: &GpuDevice) {
+        for buffer in &self.small_write_buffers {
+            gpu.write_buffer(buffer, 0, &self.small_write_payload)
+                .expect("submit benchmark small write");
+        }
+        gpu.poll_wait().expect("wait for benchmark small writes");
     }
 }
 
@@ -178,6 +206,9 @@ fn benchmark_suite(c: &mut Criterion) {
     });
     criterion_case!(group, "gpu.ordered-transfer-loop", |bencher| {
         bencher.iter(|| frames.submit_ordered_transfer(&gpu));
+    });
+    criterion_case!(group, "gpu.frame-small-writes.32", |bencher| {
+        bencher.iter(|| frames.submit_small_frame_writes(&gpu));
     });
     criterion_case!(group, "gpu.buffer-workload.unpooled", |bencher| {
         bencher.iter(|| {

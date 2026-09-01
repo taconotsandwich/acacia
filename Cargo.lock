@@ -1817,6 +1817,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -1829,6 +1830,7 @@ dependencies = [
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
+ "criterion",
  "glam 0.33.5",
  "proptest",
  "serde",

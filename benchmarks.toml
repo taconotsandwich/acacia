@@ -104,8 +104,22 @@ capabilities = ["gpu"]
 cases = [
   "gpu.render-clear-loop",
   "gpu.ordered-transfer-loop",
+  "gpu.frame-small-writes.32",
   "gpu.buffer-workload.unpooled",
   "gpu.buffer-workload.pooled",
+]
+
+[[targets]]
+id = "render3d-frame-preparation"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-render3d"
+bench = "frame_preparation"
+samples = ["3d-minimal"]
+cases = [
+  "render3d.skinning.static-inputs.16384",
+  "render3d.skinning.cpu-deform.16384",
+  "render3d.morph.cpu-deform.16384",
 ]
 
 [[targets]]
@@ -273,13 +287,13 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 116
+expected_count = 120
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 55
-targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "package-resolver"]
+expected_count = 59
+targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render3d-frame-preparation", "package-resolver"]
 
 [[sets]]
 id = "network"

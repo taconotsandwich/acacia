@@ -14,7 +14,7 @@ fn registry_accepts_manifest_defined_set_extensions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
     let extended = text
-        .replacen("expected_count = 116", "expected_count = 117", 1)
+        .replacen("expected_count = 120", "expected_count = 121", 1)
         .replacen(
             "\"tilemap\", \"terrain\", \"build\"]",
             "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
@@ -25,7 +25,7 @@ fn registry_accepts_manifest_defined_set_extensions() {
         );
     let registry = BenchmarkRegistry::parse(&extended).unwrap();
     assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-    assert_eq!(registry.select("all").unwrap().case_count(), 117);
+    assert_eq!(registry.select("all").unwrap().case_count(), 121);
 }
 
 #[test]
@@ -66,6 +66,7 @@ fn committed_targets_use_the_canonical_sample_contract() {
         ("network-replication", vec!["core"]),
         ("network-replication-delta", vec!["core"]),
         ("package-resolver", vec!["core"]),
+        ("render3d-frame-preparation", vec!["3d-minimal"]),
         ("scripting-cs-managed", vec!["core"]),
         ("scripting-rs-command-queue", vec!["core"]),
         ("scripting-rs-dispatch", vec!["core"]),
