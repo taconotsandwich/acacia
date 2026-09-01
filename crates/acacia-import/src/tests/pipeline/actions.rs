@@ -274,9 +274,11 @@ fn pipeline_canonicalizes_a_relative_project_root_before_import() {
         .expect("current directory")
         .canonicalize()
         .expect("canonical current directory");
-    let project_root = current_dir
-        .join("target")
-        .join(format!("acacia-relative-project-{}", AssetId::new()));
+    let project = tempfile::Builder::new()
+        .prefix("acacia-relative-project-")
+        .tempdir_in(&current_dir)
+        .expect("create relative project");
+    let project_root = project.path();
     let asset_dir = project_root.join("assets");
     fs::create_dir_all(&asset_dir).expect("create relative project");
     let source = asset_dir.join("relative.txt");
@@ -294,8 +296,6 @@ fn pipeline_canonicalizes_a_relative_project_root_before_import() {
             .executed
     );
     assert!(pipeline.asset_dir.is_absolute());
-
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[cfg(unix)]
