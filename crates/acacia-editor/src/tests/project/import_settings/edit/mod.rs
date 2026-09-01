@@ -45,3 +45,27 @@ fn nested_replacement_preserves_complete_settings() {
         Some(&ImporterSettingValue::Boolean(true))
     );
 }
+
+#[test]
+fn nested_replacement_inserts_an_absent_optional_leaf() {
+    let current =
+        ImporterSettings::new([("material", ImporterSettingValue::Table(BTreeMap::new()))])
+            .unwrap();
+
+    let replaced = replace_setting(
+        &current,
+        &["material".to_string(), "mask_texture".to_string()],
+        ImporterSettingValue::String("project://textures/mask.png".to_string()),
+        "/material/mask_texture",
+    )
+    .unwrap();
+
+    assert_eq!(
+        replaced
+            .get("material")
+            .and_then(ImporterSettingValue::as_table)
+            .and_then(|material| material.get("mask_texture"))
+            .and_then(ImporterSettingValue::as_str),
+        Some("project://textures/mask.png")
+    );
+}

@@ -106,7 +106,13 @@ fn material_fields() -> BTreeMap<String, ImporterSettingType> {
         "emissive_texture",
         "alpha_texture",
     ] {
-        fields.insert(name.to_string(), ImporterSettingType::String);
+        fields.insert(
+            name.to_string(),
+            ImporterSettingType::Optional {
+                value: Box::new(ImporterSettingType::String),
+                default: ImporterSettingValue::String(String::new()),
+            },
+        );
     }
     fields.insert("shade_color".to_string(), nonnegative_float_array());
     fields.insert("rim_color".to_string(), nonnegative_float_array());

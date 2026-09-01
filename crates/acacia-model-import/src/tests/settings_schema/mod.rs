@@ -72,7 +72,7 @@ fn decoder_consumes_selected_catalog_settings() {
 }
 
 #[test]
-fn decoder_requires_and_consumes_complete_material_objects() {
+fn decoder_accepts_absent_optional_material_references() {
     let capabilities = ModelImportCapabilities::full();
     let mut values = model_import_settings_schema(capabilities)
         .defaults()
@@ -115,14 +115,6 @@ fn decoder_requires_and_consumes_complete_material_objects() {
                 ),
                 (
                     "matcap_mask_texture",
-                    ImporterSettingValue::String(String::new()),
-                ),
-                (
-                    "rim_mask_texture",
-                    ImporterSettingValue::String(String::new()),
-                ),
-                (
-                    "outline_mask_texture",
                     ImporterSettingValue::String(String::new()),
                 ),
                 (

@@ -33,7 +33,7 @@ pub(super) fn setting_type_at_pointer<'a>(
         .ok_or_else(|| format!("unknown importer setting pointer '{pointer}'"))?;
 
     for segment in nested {
-        let ImporterSettingType::Object { fields } = setting_type else {
+        let ImporterSettingType::Object { fields } = setting_type.value_type() else {
             return Err(format!(
                 "importer setting pointer '{pointer}' traverses a non-object setting"
             ));
@@ -49,6 +49,9 @@ pub(super) fn parse_editor_value(
     setting_type: &ImporterSettingType,
     raw: &str,
 ) -> Result<ImporterSettingValue, String> {
+    if let ImporterSettingType::Optional { value, .. } = setting_type {
+        return parse_editor_value(value, raw);
+    }
     let value = match setting_type {
         ImporterSettingType::Boolean => match raw {
             "true" => ImporterSettingValue::Boolean(true),
@@ -87,6 +90,7 @@ pub(super) fn parse_editor_value(
         ImporterSettingType::Object { .. } => {
             return Err("object settings are edited through their leaf fields".to_string());
         }
+        ImporterSettingType::Optional { .. } => unreachable!("optional types return above"),
     };
 
     ImporterSettingField::new(setting_type.clone(), value.clone())
@@ -98,6 +102,13 @@ pub(super) fn format_editor_value(
     setting_type: &ImporterSettingType,
     value: &ImporterSettingValue,
 ) -> Result<String, String> {
+    if let ImporterSettingType::Optional {
+        value: setting_type,
+        ..
+    } = setting_type
+    {
+        return format_editor_value(setting_type, value);
+    }
     match (setting_type, value) {
         (ImporterSettingType::Boolean, ImporterSettingValue::Boolean(value)) => {
             Ok(value.to_string())

@@ -145,13 +145,13 @@ fn replace_setting_value(
     let (segment, rest) = segments
         .split_first()
         .ok_or_else(|| "setting pointer cannot name the root".to_string())?;
+    if rest.is_empty() {
+        values.insert(segment.clone(), replacement);
+        return Ok(());
+    }
     let slot = values
         .get_mut(segment)
         .ok_or_else(|| format!("setting segment '{segment}' does not exist"))?;
-    if rest.is_empty() {
-        *slot = replacement;
-        return Ok(());
-    }
     let table = slot
         .as_table_mut()
         .ok_or_else(|| format!("setting segment '{segment}' is not an object"))?;

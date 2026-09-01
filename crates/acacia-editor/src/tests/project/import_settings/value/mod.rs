@@ -66,4 +66,13 @@ fn editor_values_are_parsed_and_validated_by_the_declared_type() {
     assert!(parse_editor_value(&array, "[0,2,4]").is_ok());
     assert!(parse_editor_value(&array, "[0,-1]").is_err());
     assert!(parse_editor_value(&array, "0,2,4").is_err());
+
+    let optional_string = ImporterSettingType::Optional {
+        value: Box::new(ImporterSettingType::String),
+        default: ImporterSettingValue::String(String::new()),
+    };
+    assert_eq!(
+        parse_editor_value(&optional_string, "project://mask.png").unwrap(),
+        ImporterSettingValue::String("project://mask.png".to_string())
+    );
 }

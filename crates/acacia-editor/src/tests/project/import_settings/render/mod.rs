@@ -161,3 +161,36 @@ fn renderer_rejects_incomplete_settings_instead_of_merging_defaults() {
 
     assert!(render_import_settings(&binding).is_err());
 }
+
+#[test]
+fn renderer_exposes_an_absent_optional_leaf_with_its_declared_default() {
+    let schema = ImporterSettingsSchema::new([(
+        "material",
+        ImporterSettingField::new(
+            ImporterSettingType::Object {
+                fields: BTreeMap::from([(
+                    "mask_texture".to_string(),
+                    ImporterSettingType::Optional {
+                        value: Box::new(ImporterSettingType::String),
+                        default: ImporterSettingValue::String(String::new()),
+                    },
+                )]),
+            },
+            ImporterSettingValue::Table(BTreeMap::new()),
+        )
+        .unwrap(),
+    )])
+    .unwrap();
+    let settings = schema.defaults();
+    let binding = ResolvedImportSettings {
+        importer_id: "test",
+        schema: &schema,
+        settings: &settings,
+    };
+
+    let rows = render_import_settings(&binding).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].field_key, "/material/mask_texture");
+    assert_eq!(rows[0].value, "");
+    assert!(rows[0].editable);
+}

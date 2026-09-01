@@ -101,6 +101,28 @@ pub enum ImporterSettingType {
     Map {
         value: Box<ImporterSettingType>,
     },
+    Optional {
+        value: Box<ImporterSettingType>,
+        default: ImporterSettingValue,
+    },
+}
+
+impl ImporterSettingType {
+    #[must_use]
+    pub fn optional_default(&self) -> Option<&ImporterSettingValue> {
+        match self {
+            Self::Optional { default, .. } => Some(default),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn value_type(&self) -> &Self {
+        match self {
+            Self::Optional { value, .. } => value.value_type(),
+            _ => self,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -195,10 +217,12 @@ impl ImporterSettingsSchema {
         }
         for (key, field) in &self.fields {
             let path = field_path("$", key);
-            let value = settings
-                .values()
-                .get(key)
-                .ok_or_else(|| ImporterSettingsError::MissingField { path: path.clone() })?;
+            let Some(value) = settings.values().get(key) else {
+                if field.setting_type.optional_default().is_some() {
+                    continue;
+                }
+                return Err(ImporterSettingsError::MissingField { path });
+            };
             validate_value(value, &field.setting_type, &path)?;
         }
         Ok(())
@@ -328,6 +352,16 @@ fn validate_type_schema(
         ImporterSettingType::Map { value } => {
             validate_type_schema(value, &field_path(path, "<key>"))?;
         }
+        ImporterSettingType::Optional { value, default } => {
+            if matches!(value.as_ref(), ImporterSettingType::Optional { .. }) {
+                return Err(ImporterSettingsError::InvalidSchema {
+                    path: path.to_owned(),
+                    reason: "optional setting types cannot be nested".to_owned(),
+                });
+            }
+            validate_type_schema(value, path)?;
+            validate_value(default, value, path)?;
+        }
         ImporterSettingType::Boolean | ImporterSettingType::String => {}
     }
     Ok(())
@@ -387,6 +421,13 @@ fn validate_value(
             }
             Ok(())
         }
+        (
+            value,
+            ImporterSettingType::Optional {
+                value: setting_type,
+                ..
+            },
+        ) => validate_value(value, setting_type, path),
         (value, setting_type) => Err(ImporterSettingsError::TypeMismatch {
             path: path.to_owned(),
             expected: setting_type_name(setting_type),
@@ -409,11 +450,12 @@ fn validate_object(
     }
     for (key, setting_type) in fields {
         let field_path = field_path(path, key);
-        let value = values
-            .get(key)
-            .ok_or_else(|| ImporterSettingsError::MissingField {
-                path: field_path.clone(),
-            })?;
+        let Some(value) = values.get(key) else {
+            if setting_type.optional_default().is_some() {
+                continue;
+            }
+            return Err(ImporterSettingsError::MissingField { path: field_path });
+        };
         validate_value(value, setting_type, &field_path)?;
     }
     Ok(())
@@ -455,6 +497,7 @@ fn setting_type_name(setting_type: &ImporterSettingType) -> &'static str {
         ImporterSettingType::Array { .. } => "an array",
         ImporterSettingType::Object { .. } => "an object",
         ImporterSettingType::Map { .. } => "a string-keyed map",
+        ImporterSettingType::Optional { value, .. } => setting_type_name(value),
     }
 }
 

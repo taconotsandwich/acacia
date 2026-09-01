@@ -321,7 +321,13 @@ fn read_optional_reference(
     values: &BTreeMap<String, ImporterSettingValue>,
     key: &str,
 ) -> Result<Option<String>, AssetRegistryError> {
-    let value = read_string(values, key)?.trim();
+    let Some(value) = values.get(key) else {
+        return Ok(None);
+    };
+    let value = value
+        .as_str()
+        .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected string"))?
+        .trim();
     Ok((!value.is_empty()).then(|| value.to_owned()))
 }
 

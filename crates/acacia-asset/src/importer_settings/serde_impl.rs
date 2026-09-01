@@ -107,6 +107,11 @@ fn setting_type_to_value(setting_type: &ImporterSettingType) -> Value {
             fields.insert("value".to_owned(), setting_type_to_value(value));
             "map"
         }
+        ImporterSettingType::Optional { value, default } => {
+            fields.insert("value".to_owned(), setting_type_to_value(value));
+            fields.insert("default".to_owned(), default.clone());
+            "optional"
+        }
     };
     fields.insert("type".to_owned(), Value::String(name.to_owned()));
     Value::Table(fields)
@@ -162,6 +167,13 @@ fn setting_type_from_value(value: Value) -> Result<ImporterSettingType, Importer
                 &mut fields,
                 "value",
             )?)?),
+        },
+        "optional" => ImporterSettingType::Optional {
+            value: Box::new(setting_type_from_value(take_required(
+                &mut fields,
+                "value",
+            )?)?),
+            default: take_required(&mut fields, "default")?,
         },
         name => {
             return Err(schema_error(format!(

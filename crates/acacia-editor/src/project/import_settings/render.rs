@@ -30,6 +30,7 @@ fn render_schema(
     for (key, field) in schema.fields() {
         let value = settings
             .get(key)
+            .or_else(|| field.setting_type().optional_default())
             .ok_or_else(|| format!("complete importer settings are missing '/{key}'"))?;
         let path = vec![key.as_str()];
         render_setting(
@@ -50,6 +51,13 @@ fn render_setting(
     setting_type: &ImporterSettingType,
     value: &ImporterSettingValue,
 ) -> Result<(), String> {
+    if let ImporterSettingType::Optional {
+        value: setting_type,
+        ..
+    } = setting_type
+    {
+        return render_setting(rows, label_path, pointer, setting_type, value);
+    }
     if let ImporterSettingType::Object { fields } = setting_type {
         let ImporterSettingValue::Table(values) = value else {
             return Err(format!(
@@ -57,9 +65,12 @@ fn render_setting(
             ));
         };
         for (key, nested_type) in fields {
-            let nested_value = values.get(key).ok_or_else(|| {
-                format!("complete importer settings are missing '{pointer}/{key}'")
-            })?;
+            let nested_value = values
+                .get(key)
+                .or_else(|| nested_type.optional_default())
+                .ok_or_else(|| {
+                    format!("complete importer settings are missing '{pointer}/{key}'")
+                })?;
             let mut nested_label_path = label_path.to_vec();
             nested_label_path.push(key);
             let nested_pointer = format!("{pointer}/{}", escape_pointer_segment(key));
@@ -93,6 +104,9 @@ fn render_setting(
 }
 
 fn editor_contract(setting_type: &ImporterSettingType) -> (&'static str, Vec<String>) {
+    if let ImporterSettingType::Optional { value, .. } = setting_type {
+        return editor_contract(value);
+    }
     match setting_type {
         ImporterSettingType::Boolean => ("bool", Vec::new()),
         ImporterSettingType::Choice { values } => ("enum", values.clone()),
@@ -106,6 +120,7 @@ fn editor_contract(setting_type: &ImporterSettingType) -> (&'static str, Vec<Str
         | ImporterSettingType::Array { .. }
         | ImporterSettingType::Map { .. }
         | ImporterSettingType::Object { .. } => ("text", Vec::new()),
+        ImporterSettingType::Optional { .. } => unreachable!("optional types return above"),
     }
 }
 

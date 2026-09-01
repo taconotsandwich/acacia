@@ -117,6 +117,80 @@ fn schema_defaults_are_complete_and_valid() {
 }
 
 #[test]
+fn optional_object_fields_accept_absence_and_validate_present_values() {
+    let schema = ImporterSettingsSchema::new([(
+        "material",
+        field(
+            ImporterSettingType::Object {
+                fields: BTreeMap::from([
+                    ("enabled".to_owned(), ImporterSettingType::Boolean),
+                    (
+                        "mask".to_owned(),
+                        ImporterSettingType::Optional {
+                            value: Box::new(ImporterSettingType::String),
+                            default: Value::String(String::new()),
+                        },
+                    ),
+                ]),
+            },
+            Value::Table(BTreeMap::from([(
+                "enabled".to_owned(),
+                Value::Boolean(true),
+            )])),
+        ),
+    )])
+    .expect("valid optional field schema");
+
+    schema
+        .validate(&schema.defaults())
+        .expect("absence is valid");
+
+    let present = ImporterSettings::new([(
+        "material",
+        Value::Table(BTreeMap::from([
+            ("enabled".to_owned(), Value::Boolean(true)),
+            ("mask".to_owned(), Value::String("mask.png".to_owned())),
+        ])),
+    )])
+    .expect("canonical settings");
+    schema.validate(&present).expect("present value is valid");
+
+    let invalid = ImporterSettings::new([(
+        "material",
+        Value::Table(BTreeMap::from([
+            ("enabled".to_owned(), Value::Boolean(true)),
+            ("mask".to_owned(), Value::Boolean(false)),
+        ])),
+    )])
+    .expect("canonical settings");
+    assert!(matches!(
+        schema.validate(&invalid),
+        Err(ImporterSettingsError::TypeMismatch { ref path, .. })
+            if path == "$.material.mask"
+    ));
+
+    let encoded = serde_json::to_vec(&schema).expect("serialize optional schema");
+    let decoded: ImporterSettingsSchema =
+        serde_json::from_slice(&encoded).expect("deserialize optional schema");
+    assert_eq!(decoded, schema);
+
+    let root_schema = ImporterSettingsSchema::new([(
+        "mask",
+        field(
+            ImporterSettingType::Optional {
+                value: Box::new(ImporterSettingType::String),
+                default: Value::String(String::new()),
+            },
+            Value::String(String::new()),
+        ),
+    )])
+    .expect("valid root optional field schema");
+    root_schema
+        .validate(&ImporterSettings::empty())
+        .expect("root optional field may be absent");
+}
+
+#[test]
 fn schema_rejects_missing_unknown_and_invalid_values() {
     let schema = schema();
     let missing = ImporterSettings::new([
