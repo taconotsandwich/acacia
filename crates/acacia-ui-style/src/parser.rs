@@ -10,7 +10,7 @@ use crate::property::*;
 use crate::selector::{AcaciaSelector, SelectorParser};
 
 mod advanced;
-mod shorthand;
+pub(crate) mod shorthand;
 mod values;
 
 use advanced::*;
@@ -173,7 +173,7 @@ pub fn parse_inline_style_with_diagnostics(style: &str) -> (Vec<Declaration>, Ve
     let mut diagnostics = Vec::new();
     for result in iter {
         match result {
-            Ok(decl) => declarations.push(decl),
+            Ok(expanded) => declarations.extend(expanded),
             Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
         }
     }
@@ -232,15 +232,23 @@ fn tidy_snippet(raw: &str) -> String {
     }
 }
 
-pub fn parse_inline_declaration(name: &str, value: &str) -> Option<Declaration> {
+/// Parse one `name: value` declaration into canonical longhands. A shorthand
+/// expands into every longhand it sets, in the order the cascade must apply
+/// them; an unknown name or unparseable value yields no declarations.
+pub fn parse_inline_declaration(name: &str, value: &str) -> Vec<Declaration> {
     let mut input = ParserInput::new(value);
     let mut parser = Parser::new(&mut input);
-    let property = parse_property(name, &mut parser).ok()?;
+    let Ok(properties) = parse_property(name, &mut parser) else {
+        return Vec::new();
+    };
     let important = parser.try_parse(cssparser::parse_important).is_ok();
-    Some(Declaration {
-        property,
-        important,
-    })
+    properties
+        .into_iter()
+        .map(|property| Declaration {
+            property,
+            important,
+        })
+        .collect()
 }
 
 /// Classification the property parser returns so a dropped declaration can be
@@ -304,7 +312,7 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
         let iter = cssparser::RuleBodyParser::new(input, &mut decl_parser);
         for result in iter {
             match result {
-                Ok(decl) => declarations.push(decl),
+                Ok(expanded) => declarations.extend(expanded),
                 Err((err, slice)) => self.diagnostics.push(diagnostic_from(err, slice)),
             }
         }
@@ -333,18 +341,18 @@ struct PropertyParser;
 
 impl<'i> AtRuleParser<'i> for PropertyParser {
     type Prelude = ();
-    type AtRule = Declaration;
+    type AtRule = Vec<Declaration>;
     type Error = DropPayload;
 }
 
 impl<'i> QualifiedRuleParser<'i> for PropertyParser {
     type Prelude = ();
-    type QualifiedRule = Declaration;
+    type QualifiedRule = Vec<Declaration>;
     type Error = DropPayload;
 }
 
 impl<'i> DeclarationParser<'i> for PropertyParser {
-    type Declaration = Declaration;
+    type Declaration = Vec<Declaration>;
     type Error = DropPayload;
 
     fn parse_value<'t>(
@@ -353,7 +361,7 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
         input: &mut Parser<'i, 't>,
         _declaration_start: &cssparser::ParserState,
     ) -> Result<Self::Declaration, CssParseError<'i>> {
-        let property = parse_property(&name, input).map_err(|e| {
+        let properties = parse_property(&name, input).map_err(|e| {
             let payload = match e {
                 PropertyError::Unknown => DropPayload::UnknownProperty(name.as_ref().to_owned()),
                 PropertyError::UnsupportedValue => {
@@ -366,14 +374,17 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
             }
         })?;
         let important = input.try_parse(cssparser::parse_important).is_ok();
-        Ok(Declaration {
-            property,
-            important,
-        })
+        Ok(properties
+            .into_iter()
+            .map(|property| Declaration {
+                property,
+                important,
+            })
+            .collect())
     }
 }
 
-impl<'i> RuleBodyItemParser<'i, Declaration, DropPayload> for PropertyParser {
+impl<'i> RuleBodyItemParser<'i, Vec<Declaration>, DropPayload> for PropertyParser {
     fn parse_qualified(&self) -> bool {
         false
     }
@@ -382,10 +393,18 @@ impl<'i> RuleBodyItemParser<'i, Declaration, DropPayload> for PropertyParser {
     }
 }
 
+/// Parse one declaration into the canonical longhands it sets.
+///
+/// A shorthand is expanded here, before the cascade: it produces every
+/// longhand it writes, in the order the cascade must apply them, and never
+/// survives as a value of its own.
 fn parse_property<'i, 't>(
     name: &str,
     input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, PropertyError> {
+) -> Result<Vec<CssProperty>, PropertyError> {
+    if let Some(expand) = shorthand::shorthand_expander(name) {
+        return expand(input).map_err(|()| PropertyError::UnsupportedValue);
+    }
     // Known-property value parsing keeps the unit error type; the caller
     // classifies unknown names vs unparseable values.
     let parsed: Result<CssProperty, ()> = match name {
@@ -394,7 +413,6 @@ fn parse_property<'i, 't>(
         "justify-content" => parse_justify_content(input).map(CssProperty::JustifyContent),
         "align-items" => parse_align_items(input).map(CssProperty::AlignItems),
         "align-self" => parse_align_self(input).map(CssProperty::AlignSelf),
-        "flex" => parse_flex_shorthand(input),
         "flex-grow" => parse_number(input).map(CssProperty::FlexGrow),
         "flex-shrink" => parse_number(input).map(CssProperty::FlexShrink),
         "flex-basis" => parse_length_percentage_auto(input).map(CssProperty::FlexBasis),
@@ -408,19 +426,16 @@ fn parse_property<'i, 't>(
         "min-height" => parse_length_percentage_auto(input).map(CssProperty::MinHeight),
         "max-height" => parse_length_percentage_auto(input).map(CssProperty::MaxHeight),
 
-        "margin" => parse_margin_shorthand(input),
         "margin-top" => parse_length_percentage_auto(input).map(CssProperty::MarginTop),
         "margin-right" => parse_length_percentage_auto(input).map(CssProperty::MarginRight),
         "margin-bottom" => parse_length_percentage_auto(input).map(CssProperty::MarginBottom),
         "margin-left" => parse_length_percentage_auto(input).map(CssProperty::MarginLeft),
 
-        "padding" => parse_padding_shorthand(input),
         "padding-top" => parse_length_percentage(input).map(CssProperty::PaddingTop),
         "padding-right" => parse_length_percentage(input).map(CssProperty::PaddingRight),
         "padding-bottom" => parse_length_percentage(input).map(CssProperty::PaddingBottom),
         "padding-left" => parse_length_percentage(input).map(CssProperty::PaddingLeft),
 
-        "border-width" => parse_border_width_shorthand(input),
         "border-top-width" => parse_length_percentage(input).map(CssProperty::BorderTopWidth),
         "border-right-width" => parse_length_percentage(input).map(CssProperty::BorderRightWidth),
         "border-bottom-width" => parse_length_percentage(input).map(CssProperty::BorderBottomWidth),
@@ -429,13 +444,11 @@ fn parse_property<'i, 't>(
         "color" => parse_color(input).map(CssProperty::Color),
         "background-color" => parse_color(input).map(CssProperty::BackgroundColor),
 
-        "border-color" => parse_border_color_shorthand(input),
         "border-top-color" => parse_color(input).map(CssProperty::BorderTopColor),
         "border-right-color" => parse_color(input).map(CssProperty::BorderRightColor),
         "border-bottom-color" => parse_color(input).map(CssProperty::BorderBottomColor),
         "border-left-color" => parse_color(input).map(CssProperty::BorderLeftColor),
 
-        "border-radius" => parse_border_radius_shorthand(input),
         "border-top-left-radius" => {
             parse_length_percentage(input).map(CssProperty::BorderTopLeftRadius)
         }
@@ -481,7 +494,6 @@ fn parse_property<'i, 't>(
         "background-repeat" => parse_background_repeat(input).map(CssProperty::BackgroundRepeat),
         "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
 
-        "border-image" => parse_border_image_shorthand(input).map(CssProperty::BorderImage),
         "border-image-source" => parse_background_image(input).map(CssProperty::BorderImageSource),
         "border-image-slice" => {
             parse_border_image_slice(input).map(|(s, f)| CssProperty::BorderImageSlice(s, f))
@@ -493,7 +505,9 @@ fn parse_property<'i, 't>(
 
         _ => return Err(PropertyError::Unknown),
     };
-    parsed.map_err(|()| PropertyError::UnsupportedValue)
+    parsed
+        .map(|property| vec![property])
+        .map_err(|()| PropertyError::UnsupportedValue)
 }
 
 #[cfg(test)]

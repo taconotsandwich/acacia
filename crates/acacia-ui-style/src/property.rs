@@ -1,3 +1,5 @@
+pub mod id;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LengthPercentageAuto {
     Px(f32),
@@ -378,7 +380,6 @@ pub enum CssProperty {
     JustifyContent(JustifyContent),
     AlignItems(AlignItems),
     AlignSelf(Option<AlignItems>),
-    Flex(f32, f32, LengthPercentageAuto),
     FlexGrow(f32),
     FlexShrink(f32),
     FlexBasis(LengthPercentageAuto),
@@ -396,37 +397,16 @@ pub enum CssProperty {
     MarginRight(LengthPercentageAuto),
     MarginBottom(LengthPercentageAuto),
     MarginLeft(LengthPercentageAuto),
-    /// Shorthand: top, right, bottom, left.
-    Margin(
-        LengthPercentageAuto,
-        LengthPercentageAuto,
-        LengthPercentageAuto,
-        LengthPercentageAuto,
-    ),
 
     PaddingTop(LengthPercentage),
     PaddingRight(LengthPercentage),
     PaddingBottom(LengthPercentage),
     PaddingLeft(LengthPercentage),
-    /// Shorthand: top, right, bottom, left.
-    Padding(
-        LengthPercentage,
-        LengthPercentage,
-        LengthPercentage,
-        LengthPercentage,
-    ),
 
     BorderTopWidth(LengthPercentage),
     BorderRightWidth(LengthPercentage),
     BorderBottomWidth(LengthPercentage),
     BorderLeftWidth(LengthPercentage),
-    /// Shorthand: top, right, bottom, left.
-    BorderWidth(
-        LengthPercentage,
-        LengthPercentage,
-        LengthPercentage,
-        LengthPercentage,
-    ),
 
     Color(Color),
     BackgroundColor(Color),
@@ -435,20 +415,11 @@ pub enum CssProperty {
     BorderRightColor(Color),
     BorderBottomColor(Color),
     BorderLeftColor(Color),
-    /// Shorthand: top, right, bottom, left.
-    BorderColor(Color, Color, Color, Color),
 
     BorderTopLeftRadius(LengthPercentage),
     BorderTopRightRadius(LengthPercentage),
     BorderBottomRightRadius(LengthPercentage),
     BorderBottomLeftRadius(LengthPercentage),
-    /// Shorthand: top-left, top-right, bottom-right, bottom-left.
-    BorderRadius(
-        LengthPercentage,
-        LengthPercentage,
-        LengthPercentage,
-        LengthPercentage,
-    ),
 
     Opacity(f32),
 
@@ -488,6 +459,4 @@ pub enum CssProperty {
     BorderImageWidth(Sides<BorderImageWidthValue>),
     /// V1's supported `border-image-repeat` value, `stretch`.
     BorderImageRepeat,
-    /// The `border-image` shorthand, resolved to the full struct.
-    BorderImage(BorderImage),
 }

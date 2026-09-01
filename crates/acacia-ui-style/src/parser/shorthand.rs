@@ -1,40 +1,82 @@
 use super::*;
 
-pub(super) fn parse_margin_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, ()> {
-    let values = parse_shorthand_lpa(input)?;
-    let (t, r, b, l) = expand_four(values)?;
-    Ok(CssProperty::Margin(t, r, b, l))
+/// Expands one shorthand declaration into the canonical longhands it sets.
+pub(crate) type ShorthandExpander =
+    for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()>;
+
+/// Every shorthand this runtime parses, with the expansion that replaces it.
+///
+/// This is the only list of shorthand names. A shorthand is expanded before the
+/// cascade, so it has no stable identifier and is never a runtime mutation
+/// target.
+pub(crate) const SHORTHANDS: &[(&str, ShorthandExpander)] = &[
+    ("flex", expand_flex),
+    ("margin", expand_margin),
+    ("padding", expand_padding),
+    ("border-width", expand_border_width),
+    ("border-color", expand_border_color),
+    ("border-radius", expand_border_radius),
+    ("border-image", expand_border_image),
+];
+
+/// The expansion for `name`, when `name` is a shorthand.
+pub(crate) fn shorthand_expander(name: &str) -> Option<ShorthandExpander> {
+    SHORTHANDS
+        .iter()
+        .find(|(candidate, _)| *candidate == name)
+        .map(|(_, expand)| *expand)
 }
 
-pub(super) fn parse_padding_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, ()> {
-    let values = parse_shorthand_lp(input)?;
-    let (t, r, b, l) = expand_four(values)?;
-    Ok(CssProperty::Padding(t, r, b, l))
+fn expand_flex<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let (grow, shrink, basis) = parse_flex_components(input)?;
+    Ok(vec![
+        CssProperty::FlexGrow(grow),
+        CssProperty::FlexShrink(shrink),
+        CssProperty::FlexBasis(basis),
+    ])
 }
 
-pub(super) fn parse_border_width_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, ()> {
-    let values = parse_shorthand_lp(input)?;
-    let (t, r, b, l) = expand_four(values)?;
-    Ok(CssProperty::BorderWidth(t, r, b, l))
+fn expand_margin<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let (t, r, b, l) = expand_four(parse_shorthand_lpa(input)?)?;
+    Ok(vec![
+        CssProperty::MarginTop(t),
+        CssProperty::MarginRight(r),
+        CssProperty::MarginBottom(b),
+        CssProperty::MarginLeft(l),
+    ])
 }
 
-pub(super) fn parse_border_radius_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, ()> {
-    let values = parse_shorthand_lp(input)?;
-    let (t, r, b, l) = expand_four(values)?;
-    Ok(CssProperty::BorderRadius(t, r, b, l))
+fn expand_padding<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let (t, r, b, l) = expand_four(parse_shorthand_lp(input)?)?;
+    Ok(vec![
+        CssProperty::PaddingTop(t),
+        CssProperty::PaddingRight(r),
+        CssProperty::PaddingBottom(b),
+        CssProperty::PaddingLeft(l),
+    ])
 }
 
-pub(super) fn parse_border_color_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, ()> {
+fn expand_border_width<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let (t, r, b, l) = expand_four(parse_shorthand_lp(input)?)?;
+    Ok(vec![
+        CssProperty::BorderTopWidth(t),
+        CssProperty::BorderRightWidth(r),
+        CssProperty::BorderBottomWidth(b),
+        CssProperty::BorderLeftWidth(l),
+    ])
+}
+
+fn expand_border_radius<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let (tl, tr, br, bl) = expand_four(parse_shorthand_lp(input)?)?;
+    Ok(vec![
+        CssProperty::BorderTopLeftRadius(tl),
+        CssProperty::BorderTopRightRadius(tr),
+        CssProperty::BorderBottomRightRadius(br),
+        CssProperty::BorderBottomLeftRadius(bl),
+    ])
+}
+
+fn expand_border_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
         match input.try_parse(parse_color) {
@@ -46,7 +88,12 @@ pub(super) fn parse_border_color_shorthand<'i, 't>(
         return Err(());
     }
     let (t, r, b, l) = expand_four(values)?;
-    Ok(CssProperty::BorderColor(t, r, b, l))
+    Ok(vec![
+        CssProperty::BorderTopColor(t),
+        CssProperty::BorderRightColor(r),
+        CssProperty::BorderBottomColor(b),
+        CssProperty::BorderLeftColor(l),
+    ])
 }
 
 // ---------------------------------------------------------------------------
@@ -188,10 +235,9 @@ pub(super) fn parse_border_image_slice_group<'i, 't>(
 
 /// `border-image` shorthand: `<source> || <slice> [ / <width> [ / <outset> ] ] ||
 /// <repeat>`, components in any order. Unspecified sub-properties reset to their
-/// initial values, per CSS shorthand semantics.
-pub(super) fn parse_border_image_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<BorderImage, ()> {
+/// initial values, per CSS shorthand semantics, so the expansion always writes
+/// every border-image longhand.
+fn expand_border_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
     let mut source: Option<String> = None;
     let mut slice: Option<(Sides<BorderImageSliceValue>, bool)> = None;
     let mut width: Option<Sides<BorderImageWidthValue>> = None;
@@ -227,18 +273,14 @@ pub(super) fn parse_border_image_shorthand<'i, 't>(
         return Err(());
     }
 
-    let mut bi = BorderImage::default();
-    if let Some(s) = source {
-        bi.source = s;
-    }
-    if let Some((sl, fill)) = slice {
-        bi.slice = sl;
-        bi.fill = fill;
-    }
-    if let Some(w) = width {
-        bi.width = w;
-    }
-    Ok(bi)
+    let initial = BorderImage::default();
+    let (slice_sides, fill) = slice.unwrap_or((initial.slice, initial.fill));
+    Ok(vec![
+        CssProperty::BorderImageSource(source.unwrap_or(initial.source)),
+        CssProperty::BorderImageSlice(slice_sides, fill),
+        CssProperty::BorderImageWidth(width.unwrap_or(initial.width)),
+        CssProperty::BorderImageRepeat,
+    ])
 }
 
 /// Expand 1-4 values to (top, right, bottom, left) per CSS shorthand rules.

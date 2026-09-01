@@ -1,69 +1,18 @@
-use acacia_ui_api::UiActionId;
+use acacia_ui_api::{UiActionId, UiPropertyId};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::longhand_css_name;
 
 use crate::{DomTree, UICanvasState};
 
+/// Why a presentation mutation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum UiPresentationStyleProperty {
-    Display = 0,
-    Opacity = 1,
-    PointerEvents = 2,
-    Left = 3,
-    Top = 4,
-    Width = 5,
-    Height = 6,
-    MinHeight = 7,
-    BackgroundColor = 8,
-    Position = 9,
-    MarginLeft = 10,
-    MarginTop = 11,
-    BackgroundImage = 12,
-    Color = 13,
-    ZIndex = 14,
-}
-
-impl UiPresentationStyleProperty {
-    pub fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            0 => Some(Self::Display),
-            1 => Some(Self::Opacity),
-            2 => Some(Self::PointerEvents),
-            3 => Some(Self::Left),
-            4 => Some(Self::Top),
-            5 => Some(Self::Width),
-            6 => Some(Self::Height),
-            7 => Some(Self::MinHeight),
-            8 => Some(Self::BackgroundColor),
-            9 => Some(Self::Position),
-            10 => Some(Self::MarginLeft),
-            11 => Some(Self::MarginTop),
-            12 => Some(Self::BackgroundImage),
-            13 => Some(Self::Color),
-            14 => Some(Self::ZIndex),
-            _ => None,
-        }
-    }
-
-    fn css_name(self) -> &'static str {
-        match self {
-            Self::Display => "display",
-            Self::Opacity => "opacity",
-            Self::PointerEvents => "pointer-events",
-            Self::Left => "left",
-            Self::Top => "top",
-            Self::Width => "width",
-            Self::Height => "height",
-            Self::MinHeight => "min-height",
-            Self::BackgroundColor => "background-color",
-            Self::Position => "position",
-            Self::MarginLeft => "margin-left",
-            Self::MarginTop => "margin-top",
-            Self::BackgroundImage => "background-image",
-            Self::Color => "color",
-            Self::ZIndex => "z-index",
-        }
-    }
+pub enum UiPresentationRefusal {
+    /// No mounted node carries the authored element id.
+    UnknownElement,
+    /// The identifier names no canonical longhand. Shorthands are expanded
+    /// before the cascade, so they never receive an identifier and can never be
+    /// a runtime mutation target.
+    NotALonghand,
 }
 
 pub fn set_presentation_text(
@@ -86,14 +35,22 @@ pub fn set_presentation_text(
     Some(changed)
 }
 
+/// Write one canonical longhand onto an authored element, as if the author had
+/// written it inline. `value` is re-parsed by the cascade, so anything the
+/// stylesheet parser accepts for that longhand is accepted here; an empty value
+/// clears the runtime override.
+///
+/// Returns whether the mutation changed anything.
 pub fn set_presentation_style(
     state: &mut UICanvasState,
     authored_id: &str,
-    property: UiPresentationStyleProperty,
+    property: UiPropertyId,
     value: &str,
-) -> Option<bool> {
-    let index = find_authored_node(&state.dom, authored_id)?;
-    let attribute = format!("style:{}", property.css_name());
+) -> Result<bool, UiPresentationRefusal> {
+    let css_name = longhand_css_name(property).ok_or(UiPresentationRefusal::NotALonghand)?;
+    let index =
+        find_authored_node(&state.dom, authored_id).ok_or(UiPresentationRefusal::UnknownElement)?;
+    let attribute = format!("style:{css_name}");
     let node = &mut state.dom.nodes[index as usize];
     let existing = node
         .attributes
@@ -121,7 +78,7 @@ pub fn set_presentation_style(
             DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
         );
     }
-    Some(changed)
+    Ok(changed)
 }
 
 pub fn set_presentation_class(

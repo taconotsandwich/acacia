@@ -19474,12 +19474,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Set an approved runtime presentation style on a stable authored UI element id.</summary>
+    /// <summary>Set one canonical style longhand, by property id, on a stable authored UI element id.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_set_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_presentation_set_style_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, byte property, IntPtr value_ptr, int value_len);
+    private static partial StatusCode acacia_ui_presentation_set_style_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property, IntPtr value_ptr, int value_len);
 
-    internal static StatusCode acacia_ui_presentation_set_style(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, byte property, IntPtr value_ptr, int value_len)
+    internal static StatusCode acacia_ui_presentation_set_style(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property, IntPtr value_ptr, int value_len)
     {
         if (!FfiCallProfiler.Enabled)
         {

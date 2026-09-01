@@ -48,13 +48,8 @@ fn presentation_updates_authored_state_without_structural_mutation() {
         Some(false)
     );
     assert_eq!(
-        set_presentation_style(
-            &mut state,
-            "panel",
-            UiPresentationStyleProperty::Display,
-            "none"
-        ),
-        Some(true)
+        set_presentation_style(&mut state, "panel", longhand("display"), "none"),
+        Ok(true)
     );
     assert_eq!(
         set_presentation_class(&mut state, "panel", "active", true),
@@ -73,6 +68,71 @@ fn presentation_updates_authored_state_without_structural_mutation() {
         .iter()
         .any(|class| class == "active"));
     assert_eq!(state.dom.nodes.len(), node_count);
+}
+
+/// The identifier of one canonical longhand, by CSS name.
+fn longhand(css_name: &str) -> UiPropertyId {
+    acacia_ui_style::longhand_id(css_name).expect("test names a canonical longhand")
+}
+
+#[test]
+fn runtime_style_writes_reach_any_canonical_longhand() {
+    let mut state = state();
+    // Nothing gates which longhand a script may write: the cascade re-parses
+    // the value under the longhand's own name.
+    assert_eq!(
+        set_presentation_style(&mut state, "panel", longhand("border-top-width"), "2px"),
+        Ok(true)
+    );
+    assert_eq!(
+        set_presentation_style(&mut state, "panel", longhand("grid-column"), "1 / 3"),
+        Ok(true)
+    );
+    let panel = find_authored_node(&state.dom, "panel").unwrap();
+    assert_eq!(
+        state.dom.nodes[panel as usize].attribute("style:border-top-width"),
+        Some("2px")
+    );
+    assert_eq!(
+        state.dom.nodes[panel as usize].attribute("style:grid-column"),
+        Some("1 / 3")
+    );
+}
+
+#[test]
+fn a_shorthand_is_never_a_runtime_mutation_target() {
+    // A shorthand is expanded before the cascade, so it carries no identifier
+    // at all and a caller has nothing to name it with.
+    for name in acacia_ui_style::shorthand_css_names() {
+        assert_eq!(acacia_ui_style::longhand_id(name), None, "{name}");
+    }
+
+    // An identifier naming no longhand is refused, not written through.
+    let mut state = state();
+    assert_eq!(
+        set_presentation_style(&mut state, "panel", UiPropertyId::ZERO, "4px"),
+        Err(UiPresentationRefusal::NotALonghand)
+    );
+    assert_eq!(
+        set_presentation_style(&mut state, "panel", UiPropertyId::new(u32::MAX), "4px"),
+        Err(UiPresentationRefusal::NotALonghand)
+    );
+    assert!(
+        state.dom.nodes.iter().all(|node| node
+            .attributes
+            .iter()
+            .all(|(name, _)| !name.starts_with("style:"))),
+        "a refused mutation must write nothing"
+    );
+}
+
+#[test]
+fn an_unknown_element_is_refused_separately_from_an_unknown_property() {
+    let mut state = state();
+    assert_eq!(
+        set_presentation_style(&mut state, "absent", longhand("display"), "none"),
+        Err(UiPresentationRefusal::UnknownElement)
+    );
 }
 
 #[test]

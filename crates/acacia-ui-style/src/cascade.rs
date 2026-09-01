@@ -90,7 +90,7 @@ impl StyleResolver {
             if value.trim().is_empty() {
                 continue;
             }
-            if let Some(decl) = parse_inline_declaration(&property, &value) {
+            for decl in parse_inline_declaration(&property, &value) {
                 matched.push(MatchedDeclaration {
                     property: decl.property,
                     important: decl.important,
@@ -152,6 +152,11 @@ impl StyleResolver {
     }
 }
 
+/// Apply one canonical longhand to the computed style.
+///
+/// Shorthands are expanded during parsing, so the cascade only ever sees
+/// longhands and every declaration writes exactly the fields its own
+/// [`UiPropertyId`](acacia_ui_api::UiPropertyId) names.
 fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
     match prop {
         CssProperty::Display(v) => style.display = *v,
@@ -159,11 +164,6 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::JustifyContent(v) => style.justify_content = *v,
         CssProperty::AlignItems(v) => style.align_items = *v,
         CssProperty::AlignSelf(v) => style.align_self = *v,
-        CssProperty::Flex(grow, shrink, basis) => {
-            style.flex_grow = *grow;
-            style.flex_shrink = *shrink;
-            style.flex_basis = *basis;
-        }
         CssProperty::FlexGrow(v) => style.flex_grow = *v,
         CssProperty::FlexShrink(v) => style.flex_shrink = *v,
         CssProperty::FlexBasis(v) => style.flex_basis = *v,
@@ -181,34 +181,16 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::MarginRight(v) => style.margin.right = *v,
         CssProperty::MarginBottom(v) => style.margin.bottom = *v,
         CssProperty::MarginLeft(v) => style.margin.left = *v,
-        CssProperty::Margin(t, r, b, l) => {
-            style.margin.top = *t;
-            style.margin.right = *r;
-            style.margin.bottom = *b;
-            style.margin.left = *l;
-        }
 
         CssProperty::PaddingTop(v) => style.padding.top = *v,
         CssProperty::PaddingRight(v) => style.padding.right = *v,
         CssProperty::PaddingBottom(v) => style.padding.bottom = *v,
         CssProperty::PaddingLeft(v) => style.padding.left = *v,
-        CssProperty::Padding(t, r, b, l) => {
-            style.padding.top = *t;
-            style.padding.right = *r;
-            style.padding.bottom = *b;
-            style.padding.left = *l;
-        }
 
         CssProperty::BorderTopWidth(v) => style.border_width.top = *v,
         CssProperty::BorderRightWidth(v) => style.border_width.right = *v,
         CssProperty::BorderBottomWidth(v) => style.border_width.bottom = *v,
         CssProperty::BorderLeftWidth(v) => style.border_width.left = *v,
-        CssProperty::BorderWidth(t, r, b, l) => {
-            style.border_width.top = *t;
-            style.border_width.right = *r;
-            style.border_width.bottom = *b;
-            style.border_width.left = *l;
-        }
 
         CssProperty::Color(v) => style.color = *v,
         CssProperty::BackgroundColor(v) => style.background_color = *v,
@@ -217,23 +199,11 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::BorderRightColor(v) => style.border_color.right = *v,
         CssProperty::BorderBottomColor(v) => style.border_color.bottom = *v,
         CssProperty::BorderLeftColor(v) => style.border_color.left = *v,
-        CssProperty::BorderColor(t, r, b, l) => {
-            style.border_color.top = *t;
-            style.border_color.right = *r;
-            style.border_color.bottom = *b;
-            style.border_color.left = *l;
-        }
 
         CssProperty::BorderTopLeftRadius(v) => style.border_radius.top_left = *v,
         CssProperty::BorderTopRightRadius(v) => style.border_radius.top_right = *v,
         CssProperty::BorderBottomRightRadius(v) => style.border_radius.bottom_right = *v,
         CssProperty::BorderBottomLeftRadius(v) => style.border_radius.bottom_left = *v,
-        CssProperty::BorderRadius(tl, tr, br, bl) => {
-            style.border_radius.top_left = *tl;
-            style.border_radius.top_right = *tr;
-            style.border_radius.bottom_right = *br;
-            style.border_radius.bottom_left = *bl;
-        }
 
         CssProperty::Opacity(v) => style.opacity = *v,
 
@@ -280,7 +250,6 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::BorderImageWidth(sides) => style.border_image.width = sides.clone(),
         // `stretch` is V1's only repeat mode and the computed-style default.
         CssProperty::BorderImageRepeat => {}
-        CssProperty::BorderImage(v) => style.border_image = v.clone(),
     }
 }
 

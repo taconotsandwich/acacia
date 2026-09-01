@@ -134,11 +134,11 @@ params = [
     { name = "canvas_entity", type = "Entity" },
     { name = "element_id_ptr", type = "*const u8" },
     { name = "element_id_len", type = "i32" },
-    { name = "property", type = "u8" },
+    { name = "property", type = "u32" },
     { name = "value_ptr", type = "*const u8" },
     { name = "value_len", type = "i32" },
 ]
-doc = "Set an approved runtime presentation style on a stable authored UI element id."
+doc = "Set one canonical style longhand, by property id, on a stable authored UI element id."
 
 [[functions]]
 name = "acacia_ui_presentation_set_class"

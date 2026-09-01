@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::selector::DomAccess;
 
@@ -323,4 +322,29 @@ fn runtime_inline_style_property_overrides_style_attribute() {
         (style.color.r - 1.0).abs() < 0.01,
         "other inline style properties should remain active"
     );
+}
+
+#[test]
+fn shorthand_expands_before_the_cascade_so_a_later_longhand_wins() {
+    let sheet = parse_stylesheet(".x { margin: 4px; margin-left: 10px; }").unwrap();
+    let dom = TestDom::single("div").with_class("x");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
+    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
+}
+
+#[test]
+fn runtime_longhand_overrides_a_shorthand_from_the_style_attribute() {
+    // Authors write shorthands; the runtime only ever mutates longhands. The
+    // shorthand is expanded first, so the longhand overrides just its own side.
+    let dom = TestDom::single("div")
+        .with_inline_style("margin: 4px;")
+        .with_inline_style_property("margin-left", "10px");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
+    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
 }

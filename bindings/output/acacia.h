@@ -1743,7 +1743,7 @@ acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_u
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
 uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t property, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint32_t property, const uint8_t* value_ptr, int32_t value_len);
 acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
 acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint32_t* out_action_id);

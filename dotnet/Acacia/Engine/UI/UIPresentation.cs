@@ -3,23 +3,94 @@ using System.Text;
 
 namespace Acacia.Engine.UI;
 
-public enum UiPresentationStyleProperty : byte
+/// <summary>
+/// Stable identifier of one canonical style longhand. The numbers are the
+/// engine's own property ids and never change; shorthands are expanded before
+/// the cascade, so they have no identifier and cannot be set at runtime.
+/// </summary>
+public enum UiPropertyId : uint
 {
-    Display = 0,
-    Opacity = 1,
-    PointerEvents = 2,
-    Left = 3,
-    Top = 4,
-    Width = 5,
-    Height = 6,
-    MinHeight = 7,
-    BackgroundColor = 8,
-    Position = 9,
-    MarginLeft = 10,
-    MarginTop = 11,
-    BackgroundImage = 12,
-    Color = 13,
-    ZIndex = 14,
+    Display = 1,
+    Position = 2,
+    Overflow = 3,
+    Visibility = 4,
+    PointerEvents = 5,
+    Cursor = 6,
+    ZIndex = 7,
+
+    FlexDirection = 20,
+    FlexWrap = 21,
+    JustifyContent = 22,
+    AlignItems = 23,
+    AlignSelf = 24,
+    FlexGrow = 25,
+    FlexShrink = 26,
+    FlexBasis = 27,
+    Gap = 28,
+
+    GridTemplateColumns = 40,
+    GridTemplateRows = 41,
+    GridColumn = 42,
+    GridRow = 43,
+
+    Width = 60,
+    Height = 61,
+    MinWidth = 62,
+    MinHeight = 63,
+    MaxWidth = 64,
+    MaxHeight = 65,
+
+    Top = 80,
+    Right = 81,
+    Bottom = 82,
+    Left = 83,
+
+    MarginTop = 90,
+    MarginRight = 91,
+    MarginBottom = 92,
+    MarginLeft = 93,
+
+    PaddingTop = 100,
+    PaddingRight = 101,
+    PaddingBottom = 102,
+    PaddingLeft = 103,
+
+    BorderTopWidth = 110,
+    BorderRightWidth = 111,
+    BorderBottomWidth = 112,
+    BorderLeftWidth = 113,
+
+    BorderTopColor = 120,
+    BorderRightColor = 121,
+    BorderBottomColor = 122,
+    BorderLeftColor = 123,
+
+    BorderTopLeftRadius = 130,
+    BorderTopRightRadius = 131,
+    BorderBottomRightRadius = 132,
+    BorderBottomLeftRadius = 133,
+
+    BorderImageSource = 140,
+    BorderImageSlice = 141,
+    BorderImageWidth = 142,
+    BorderImageRepeat = 143,
+
+    BackgroundColor = 150,
+    BackgroundImage = 151,
+    BackgroundSize = 152,
+    BackgroundPosition = 153,
+    BackgroundRepeat = 154,
+
+    Color = 170,
+    FontFamily = 171,
+    FontSize = 172,
+    FontWeight = 173,
+    LineHeight = 174,
+    TextAlign = 175,
+
+    Opacity = 190,
+    BoxShadow = 191,
+    Transition = 192,
 }
 
 public readonly record struct UiActionId(uint Value)
@@ -95,7 +166,7 @@ public sealed class UiPresentation
 
     public unsafe bool TrySetStyle(
         string elementId,
-        UiPresentationStyleProperty property,
+        UiPropertyId property,
         string value)
     {
         EnumGuards.ThrowIfUndefined(property, nameof(property));
@@ -110,7 +181,7 @@ public sealed class UiPresentation
                 _canvas.Inner,
                 (nint)idPtr,
                 idBytes.Length,
-                (byte)property,
+                (uint)property,
                 (nint)valuePtr,
                 valueBytes.Length);
             return HandleMutationStatus(status, "Failed to set UI presentation style");

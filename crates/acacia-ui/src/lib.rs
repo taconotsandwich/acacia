@@ -9,12 +9,13 @@ pub mod plugin;
 pub mod presentation;
 pub mod systems;
 
-pub use acacia_ui_api::{UiActionId, UiActionKind};
+pub use acacia_ui_api::{UiActionId, UiActionKind, UiPropertyId};
 pub use acacia_ui_core::{css_loader, document, document_loader, dom, html_parser, transition};
 pub use acacia_ui_core::{
     parse_html, parse_ui_document, CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree,
     PseudoState, UIDocument, UIDocumentLoader,
 };
+pub use acacia_ui_style::longhand_id;
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{
@@ -24,7 +25,7 @@ pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, U
 pub use plugin::UiPlugin;
 pub use presentation::{
     action_id_for_node, set_presentation_class, set_presentation_style, set_presentation_text,
-    UiPresentationStyleProperty,
+    UiPresentationRefusal,
 };
 pub use systems::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 

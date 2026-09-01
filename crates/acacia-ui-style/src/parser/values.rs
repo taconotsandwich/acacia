@@ -97,27 +97,28 @@ pub(super) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Re
     (value >= 0.0).then_some(value).ok_or(())
 }
 
-pub(super) fn parse_flex_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+/// The `flex` shorthand's components: `(grow, shrink, basis)`. The caller
+/// expands them into the three longhands; `flex` itself never survives
+/// parsing.
+pub(super) fn parse_flex_components<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<(f32, f32, LengthPercentageAuto), ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
-        return Ok(CssProperty::Flex(0.0, 0.0, LengthPercentageAuto::Auto));
+        return Ok((0.0, 0.0, LengthPercentageAuto::Auto));
     }
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
-        return Ok(CssProperty::Flex(1.0, 1.0, LengthPercentageAuto::Auto));
+        return Ok((1.0, 1.0, LengthPercentageAuto::Auto));
     }
     if input
         .try_parse(|i| i.expect_ident_matching("initial"))
         .is_ok()
     {
-        return Ok(CssProperty::Flex(0.0, 1.0, LengthPercentageAuto::Auto));
+        return Ok((0.0, 1.0, LengthPercentageAuto::Auto));
     }
 
     if let Ok(grow) = input.try_parse(parse_nonnegative_number) {
         if input.is_exhausted() {
-            return Ok(CssProperty::Flex(
-                grow,
-                1.0,
-                LengthPercentageAuto::Percent(0.0),
-            ));
+            return Ok((grow, 1.0, LengthPercentageAuto::Percent(0.0)));
         }
         if let Ok(shrink) = input.try_parse(parse_nonnegative_number) {
             let basis = if input.is_exhausted() {
@@ -125,14 +126,14 @@ pub(super) fn parse_flex_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result
             } else {
                 parse_length_percentage_auto(input)?
             };
-            return Ok(CssProperty::Flex(grow, shrink, basis));
+            return Ok((grow, shrink, basis));
         }
         let basis = parse_length_percentage_auto(input)?;
-        return Ok(CssProperty::Flex(grow, 1.0, basis));
+        return Ok((grow, 1.0, basis));
     }
 
     let basis = parse_length_percentage_auto(input)?;
-    Ok(CssProperty::Flex(1.0, 1.0, basis))
+    Ok((1.0, 1.0, basis))
 }
 
 pub(super) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LineHeight, ()> {

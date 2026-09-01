@@ -15,6 +15,28 @@ public class UIPresentationApiValidationTests
         Assert.True(UiActionId.None.IsNone);
     }
 
+    [Fact]
+    public void PropertyIdsPinTheEngineNumbering()
+    {
+        // These numbers are the engine's own property ids. They are written
+        // down on both sides and never derived from declaration order, so a
+        // new longhand inserted anywhere renumbers nothing.
+        Assert.Equal(1u, (uint)UiPropertyId.Display);
+        Assert.Equal(7u, (uint)UiPropertyId.ZIndex);
+        Assert.Equal(60u, (uint)UiPropertyId.Width);
+        Assert.Equal(93u, (uint)UiPropertyId.MarginLeft);
+        Assert.Equal(150u, (uint)UiPropertyId.BackgroundColor);
+        Assert.Equal(192u, (uint)UiPropertyId.Transition);
+    }
+
+    [Fact]
+    public void PropertyIdsAreUniqueAndNeverZero()
+    {
+        uint[] ids = Enum.GetValues<UiPropertyId>().Select(id => (uint)id).ToArray();
+        Assert.Equal(ids.Length, ids.Distinct().Count());
+        Assert.DoesNotContain(0u, ids);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

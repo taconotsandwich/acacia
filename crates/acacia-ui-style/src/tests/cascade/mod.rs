@@ -12,9 +12,11 @@ fn browserquest_layout_and_stacking_properties_reach_computed_style() {
         &mut style,
         &CssProperty::AlignSelf(Some(crate::AlignItems::Center)),
     );
+    apply_property(&mut style, &CssProperty::FlexGrow(1.0));
+    apply_property(&mut style, &CssProperty::FlexShrink(1.0));
     apply_property(
         &mut style,
-        &CssProperty::Flex(1.0, 1.0, LengthPercentageAuto::Percent(0.0)),
+        &CssProperty::FlexBasis(LengthPercentageAuto::Percent(0.0)),
     );
     apply_property(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
 
@@ -54,24 +56,48 @@ fn border_image_longhands_flow_into_computed_style() {
     );
 }
 
-#[test]
-fn border_image_shorthand_replaces_whole_struct() {
+/// Apply every longhand the first rule of `css` declares, in cascade order.
+fn cascade_rule(css: &str) -> ComputedStyle {
+    let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
     let mut style = ComputedStyle::default();
-    // A prior longhand that the shorthand should reset.
+    for declaration in &sheet.rules[0].declarations {
+        apply_property(&mut style, &declaration.property);
+    }
+    style
+}
+
+#[test]
+fn border_image_shorthand_expansion_resets_unspecified_longhands() {
+    let mut style = ComputedStyle::default();
+    // A prior longhand that the shorthand's expansion must reset.
     apply_property(
         &mut style,
         &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(99.0))),
     );
-    let bi = crate::property::BorderImage {
-        source: "ui/frame.png".to_string(),
-        slice: Sides::all(BorderImageSliceValue::Number(8.0)),
-        ..Default::default()
-    };
-    apply_property(&mut style, &CssProperty::BorderImage(bi));
+
+    let sheet = crate::parser::parse_stylesheet(".x { border-image: url(\"ui/frame.png\") 8; }")
+        .expect("test css must parse");
+    for declaration in &sheet.rules[0].declarations {
+        apply_property(&mut style, &declaration.property);
+    }
 
     assert_eq!(style.border_image.source, "ui/frame.png");
-    // width reset back to initial `auto`, not the earlier 99px.
+    assert_eq!(
+        style.border_image.slice.top,
+        BorderImageSliceValue::Number(8.0)
+    );
+    // width unspecified in the shorthand -> reset to initial `auto`, not 99px.
     assert_eq!(style.border_image.width.top, BorderImageWidthValue::Auto);
+}
+
+#[test]
+fn a_longhand_after_a_shorthand_wins_and_one_before_it_loses() {
+    let style = cascade_rule(".x { margin: 4px; margin-left: 10px; }");
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
+    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
+
+    let style = cascade_rule(".x { margin-left: 10px; margin: 4px; }");
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(4.0));
 }
 
 #[test]

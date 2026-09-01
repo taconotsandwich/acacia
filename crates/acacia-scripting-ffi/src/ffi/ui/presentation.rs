@@ -123,7 +123,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
     canvas_entity: FfiEntity,
     element_id_ptr: *const u8,
     element_id_len: i32,
-    property: u8,
+    property: u32,
     value_ptr: *const u8,
     value_len: i32,
 ) -> StatusCode {
@@ -131,10 +131,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
         Ok(value) => value,
         Err(status) => return status,
     };
-    let Some(property) = acacia_ui::UiPresentationStyleProperty::from_u8(property) else {
-        set_last_error("invalid UI presentation style property");
-        return StatusCode::InvalidArgument;
-    };
+    let property = acacia_ui::UiPropertyId::new(property);
     let value = match unsafe { read_utf8(value_ptr, value_len, "UI style value") } {
         Ok(value) => value,
         Err(status) => return status,
@@ -146,8 +143,15 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
             Err(status) => return status,
         };
         match acacia_ui::set_presentation_style(state, &element_id, property, &value) {
-            Some(_) => StatusCode::Ok,
-            None => missing_element(&element_id),
+            Ok(_) => StatusCode::Ok,
+            Err(acacia_ui::UiPresentationRefusal::UnknownElement) => missing_element(&element_id),
+            Err(acacia_ui::UiPresentationRefusal::NotALonghand) => {
+                set_last_error(&format!(
+                    "`{}` is not a canonical style longhand identifier",
+                    property.get()
+                ));
+                StatusCode::InvalidArgument
+            }
         }
     })
     .unwrap_or_else(|| {
