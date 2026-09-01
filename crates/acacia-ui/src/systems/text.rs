@@ -82,14 +82,28 @@ fn asset_extension(key: &str) -> Option<&str> {
         .map(|(_, extension)| extension)
 }
 
+/// Invalidate every shaped result after the font database gained faces.
+///
+/// The measure cache is keyed by text and font *style*, not by which faces are
+/// registered, so it has to be dropped too: otherwise the shapes produced
+/// before the font arrived -- empty ones, when no face was available at all --
+/// would be reused for the rest of the process.
+///
+/// Controls whose display text is derived rather than stored as a text child
+/// (an IME preedit, or an empty field's placeholder) are marked alongside the
+/// document's text nodes, so their shape is rebuilt instead of lost.
 fn mark_all_text_dirty(store: &mut UiDocumentStore) {
     for (_entity, state) in store.iter_mut() {
         state.shaped_text.clear();
         state.shaped_text_keys.clear();
         state.shaped_text_atlas_keys.clear();
+        state.measure_cache.clear();
         state.geometry_cache.clear();
-        for node in &mut state.dom.nodes {
-            if node.is_text() {
+        for i in 0..state.dom.nodes.len() {
+            let derives_text = !state.dom.nodes[i].is_text()
+                && crate::systems::controls::control_display_text(state, i as u32).is_some();
+            let node = &mut state.dom.nodes[i];
+            if node.is_text() || derives_text {
                 node.dirty.insert(DirtyFlags::PAINT_DIRTY);
                 node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
             }
@@ -118,11 +132,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
         for i in 0..node_count {
             let idx = i as u32;
             let node = &state.dom.nodes[i];
-            let is_composition = state
-                .text_composition
-                .as_ref()
-                .is_some_and(|composition| composition.control == idx);
-            if (!node.is_text() && !is_composition)
+            // An element carries a shape only when it derived its own display
+            // text (a control's IME preedit or placeholder); those glyphs need
+            // atlas regions exactly like a document text node's do.
+            let derived_shape = state.shaped_text.contains_key(&idx);
+            if (!node.is_text() && !derived_shape)
                 || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY)
             {
                 continue;

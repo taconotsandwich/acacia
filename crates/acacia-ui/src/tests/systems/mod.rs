@@ -6,5 +6,6 @@ include!("paint_and_css.rs");
 include!("native_controls.rs");
 include!("controls_and_nine_slice.rs");
 include!("text_input_unicode.rs");
+include!("text_input_placeholder.rs");
 include!("scrolling.rs");
 include!("inline_layout.rs");

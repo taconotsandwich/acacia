@@ -16,4 +16,4 @@ pub use slider::{
     fraction_from_pointer, fraction_of_value, step_value, value_at_fraction, value_from_pointer,
     StepOp,
 };
-pub use text::{apply_text_edit, clamp_grapheme_boundary, TextEditKeys};
+pub use text::{apply_text_edit, clamp_grapheme_boundary, placeholder_display, TextEditKeys};

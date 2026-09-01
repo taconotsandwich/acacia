@@ -127,3 +127,25 @@ fn text_edit_clamps_invalid_caret_to_a_grapheme_boundary() {
         ("ze\u{301}x".to_owned(), 1)
     );
 }
+
+#[test]
+fn placeholder_shows_only_while_value_and_preedit_are_empty() {
+    assert_eq!(
+        placeholder_display("姓名 / NAME / 🎸", "", ""),
+        Some("姓名 / NAME / 🎸")
+    );
+    assert_eq!(placeholder_display("姓名", "Ada", ""), None);
+    assert_eq!(placeholder_display("姓名", "", "ni"), None);
+    assert_eq!(placeholder_display("姓名", "Ada", "ni"), None);
+}
+
+#[test]
+fn placeholder_is_absent_when_nothing_was_authored() {
+    assert_eq!(placeholder_display("", "", ""), None);
+}
+
+#[test]
+fn placeholder_returns_the_authored_text_unedited() {
+    let authored = "  spaced  hint  ";
+    assert_eq!(placeholder_display(authored, "", ""), Some(authored));
+}

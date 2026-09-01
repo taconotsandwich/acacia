@@ -69,16 +69,20 @@ pub fn ui_layout_system(world: &mut World) {
                 compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
             }
             reshape_text_at_final_widths(state, font_system);
-            reshape_text_input_composition(state, font_system);
+            reshape_control_display_text(state, font_system);
         }
 
         state.geometry_cache.clear();
         // When the font system was unavailable, text leaves only got a
-        // placeholder size. Keep those text nodes LAYOUT_DIRTY so layout +
-        // measure rerun once the font resource arrives; everything else clears.
+        // fallback size and controls derived no display shape at all. Keep
+        // those nodes LAYOUT_DIRTY so layout + measure rerun once the font
+        // resource arrives; everything else clears.
         let font_missing = font_system.is_none();
-        for node in &mut state.dom.nodes {
-            let keep_dirty = font_missing && node.is_text();
+        for i in 0..state.dom.nodes.len() {
+            let keep_dirty = font_missing
+                && (state.dom.nodes[i].is_text()
+                    || crate::systems::controls::control_display_text(state, i as u32).is_some());
+            let node = &mut state.dom.nodes[i];
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
@@ -269,34 +273,47 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
     }
 }
 
-fn reshape_text_input_composition(state: &mut UICanvasState, font_system: &mut FontSystem) {
-    let Some(composition) = state.text_composition.clone() else {
-        return;
-    };
-    let control = composition.control;
-    let node = &state.dom.nodes[control as usize];
-    let Some(taffy_id) = node.taffy_node else {
-        return;
-    };
-    let committed = state.dom.direct_text_content(control).unwrap_or_default();
-    let display = composition.display_text(&committed);
-    let final_width = state.layout_tree.layout(taffy_id).width;
-    let key = text_measure_key(
-        control,
-        width_bucket(final_width),
-        &display,
-        &node.computed_style,
-    );
-    if state.shaped_text_keys.get(&control) == Some(&key) {
-        return;
+/// Shape the display text a text input derives instead of storing in the DOM:
+/// the IME composition while composing, otherwise the placeholder of an empty
+/// field. The shape is stored under the control's own node index -- the slot the
+/// paint path already reads for a control -- so derived text stays out of the
+/// document, the control value, and the text a script reads back.
+///
+/// A control that derives nothing this frame drops any shape left over from the
+/// state it was in before, which is what makes a placeholder disappear the
+/// moment a value or a preedit takes the field's display.
+fn reshape_control_display_text(state: &mut UICanvasState, font_system: &mut FontSystem) {
+    for i in 0..state.dom.nodes.len() {
+        if !crate::systems::controls::is_text_input(&state.dom.nodes[i]) {
+            continue;
+        }
+        let control = i as u32;
+        let Some(display) = crate::systems::controls::control_display_text(state, control) else {
+            crate::systems::controls::remove_control_display_shape(state, control);
+            continue;
+        };
+        let node = &state.dom.nodes[i];
+        let Some(taffy_id) = node.taffy_node else {
+            continue;
+        };
+        let final_width = state.layout_tree.layout(taffy_id).width;
+        let key = text_measure_key(
+            control,
+            width_bucket(final_width),
+            &display,
+            &node.computed_style,
+        );
+        if state.shaped_text_keys.get(&control) == Some(&key) {
+            continue;
+        }
+        let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
+            shape_node_text(font_system, &node.computed_style, &display, final_width)
+        });
+        state.measure_cache.insert(key.clone(), shaped.clone());
+        state.shaped_text_keys.insert(control, key);
+        state.shaped_text_atlas_keys.remove(&control);
+        state.shaped_text.insert(control, shaped);
     }
-    let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-        shape_node_text(font_system, &node.computed_style, &display, final_width)
-    });
-    state.measure_cache.insert(key.clone(), shaped.clone());
-    state.shaped_text_keys.insert(control, key);
-    state.shaped_text_atlas_keys.remove(&control);
-    state.shaped_text.insert(control, shaped);
 }
 
 fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {

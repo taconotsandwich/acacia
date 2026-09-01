@@ -16,10 +16,10 @@
 
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::TextAlign;
+use acacia_ui_style::{Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText};
 
-use crate::canvas_state::UICanvasState;
+use crate::canvas_state::{UICanvasState, UiTextComposition};
 use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::NodeGeometry;
 
@@ -30,6 +30,9 @@ const CONTROL_ACCENT: [f32; 4] = [0.184, 0.435, 0.929, 1.0];
 const CONTROL_KNOB: [f32; 4] = [0.95, 0.95, 0.97, 1.0];
 /// Rendered caret thickness in layout pixels.
 const CARET_WIDTH: f32 = 1.5;
+/// Alpha multiplier applied to a text input's own colour when it paints a
+/// derived placeholder, so the hint reads as muted next to committed text.
+const PLACEHOLDER_ALPHA: f32 = 0.5;
 
 #[derive(Clone)]
 pub(super) struct TextInputPaintState<'a> {
@@ -180,6 +183,80 @@ pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usi
         return 0.0;
     };
     line.caret_offset_x(text, caret)
+}
+
+// ---------------------------------------------------------------------------
+// Derived control display text
+// ---------------------------------------------------------------------------
+
+/// Whether this node is a text input, the only control with display text that
+/// is derived rather than stored as an ordered text child.
+pub(super) fn is_text_input(node: &DomNode) -> bool {
+    control_kind(node) == Some(ControlKind::TextInput)
+}
+
+/// The placeholder a text input displays right now, or `None` when it holds a
+/// committed value, carries an IME preedit, or authored no `placeholder`.
+///
+/// This is derived per frame from state that already exists -- the ordered text
+/// children that hold the committed value, and the uncommitted composition --
+/// so the hint never enters the document, the control value, or the text a
+/// script reads back through `direct_text_content`.
+pub(super) fn placeholder_display_text<'a>(
+    dom: &'a DomTree,
+    composition: Option<&UiTextComposition>,
+    idx: u32,
+) -> Option<&'a str> {
+    let node = &dom.nodes[idx as usize];
+    if !is_text_input(node) {
+        return None;
+    }
+    let preedit = composition
+        .filter(|active| active.control == idx)
+        .map_or("", |active| active.preedit.as_str());
+    let value = dom.direct_text_content(idx).unwrap_or_default();
+    acacia_ui_controls::placeholder_display(
+        node.attribute("placeholder").unwrap_or_default(),
+        &value,
+        preedit,
+    )
+}
+
+/// The display text a text input derives instead of storing in the DOM: the IME
+/// composition while composing, otherwise the placeholder of an empty field.
+/// `None` means the control paints its committed text children as authored.
+pub(super) fn control_display_text(state: &UICanvasState, idx: u32) -> Option<String> {
+    if !is_text_input(&state.dom.nodes[idx as usize]) {
+        return None;
+    }
+    if let Some(composition) = state
+        .text_composition
+        .as_ref()
+        .filter(|active| active.control == idx)
+    {
+        let committed = state.dom.direct_text_content(idx).unwrap_or_default();
+        return Some(composition.display_text(&committed));
+    }
+    placeholder_display_text(&state.dom, None, idx).map(str::to_owned)
+}
+
+/// Drop the derived shape stored under a control's own node index. Called when
+/// the derived text disappears -- a composition commits or cancels, or a value
+/// arrives and takes the field's display back from its placeholder.
+pub(super) fn remove_control_display_shape(state: &mut UICanvasState, control: u32) {
+    state.shaped_text.remove(&control);
+    state.shaped_text_keys.remove(&control);
+    state.shaped_text_atlas_keys.remove(&control);
+}
+
+/// The muted colour a derived placeholder paints with: the field's own text
+/// colour at reduced alpha, so the hint follows the authored palette without a
+/// second colour model.
+pub(super) fn placeholder_color(style: &ComputedStyle) -> Color {
+    Color {
+        a: style.color.a * PLACEHOLDER_ALPHA,
+        ..style.color
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -6,10 +6,14 @@ pub(super) fn clear_text_composition(state: &mut UICanvasState) {
     let Some(composition) = state.text_composition.take() else {
         return;
     };
-    remove_composition_shape(state, composition.control);
-    state
-        .dom
-        .mark_dirty(composition.control, DirtyFlags::PAINT_DIRTY);
+    controls::remove_control_display_shape(state, composition.control);
+    // LAYOUT_DIRTY, not just PAINT_DIRTY: dropping the preedit hands the field's
+    // display back to its derived state, and that has to be re-shaped by the
+    // layout pass before it can be painted.
+    state.dom.mark_dirty(
+        composition.control,
+        DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
+    );
 }
 
 pub(super) fn apply_text_input_frame(
@@ -91,19 +95,13 @@ fn sync_text_composition(state: &mut UICanvasState, focused: u32, composition: &
     }
 
     if let Some(previous) = state.text_composition.replace(next) {
-        remove_composition_shape(state, previous.control);
+        controls::remove_control_display_shape(state, previous.control);
         state
             .dom
             .mark_dirty(previous.control, DirtyFlags::PAINT_DIRTY);
     }
-    remove_composition_shape(state, focused);
+    controls::remove_control_display_shape(state, focused);
     state
         .dom
         .mark_dirty(focused, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-}
-
-fn remove_composition_shape(state: &mut UICanvasState, control: u32) {
-    state.shaped_text.remove(&control);
-    state.shaped_text_keys.remove(&control);
-    state.shaped_text_atlas_keys.remove(&control);
 }

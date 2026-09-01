@@ -11,12 +11,17 @@ pub(super) enum TextPositioning {
 /// Used by compositor layer promotion to emit geometry at opacity=1.0 so the
 /// cache stores opacity-neutral instances that can be cheaply adjusted each
 /// frame.
+///
+/// `text_color` overrides the computed `color` for this node's glyphs only. It
+/// carries the muted colour of a control's derived placeholder, which paints
+/// through this one text path rather than a parallel one.
 pub(super) fn emit_node_geometry_with_opacity(
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
     shaped: Option<&ShapedText>,
     opacity: f32,
     text_positioning: TextPositioning,
+    text_color: Option<Color>,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
     // Per-corner radii (px), resolved and constrained by the CSS border-radius
@@ -126,12 +131,21 @@ pub(super) fn emit_node_geometry_with_opacity(
     }
 
     if let Some(shaped) = shaped {
-        append_shaped_text(&mut geo, style, layout, shaped, opacity, text_positioning);
+        append_shaped_text(
+            &mut geo,
+            style,
+            layout,
+            shaped,
+            opacity,
+            text_positioning,
+            text_color.unwrap_or(style.color),
+        );
     }
 
     geo
 }
 
+#[allow(clippy::too_many_arguments)]
 fn append_shaped_text(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
@@ -139,8 +153,8 @@ fn append_shaped_text(
     shaped: &ShapedText,
     opacity: f32,
     positioning: TextPositioning,
+    color: Color,
 ) {
-    let color = style.color;
     for line in &shaped.lines {
         let text_offset_x = match positioning {
             TextPositioning::Flow => {

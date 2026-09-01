@@ -65,6 +65,27 @@ pub fn apply_text_edit(
     (text, caret)
 }
 
+/// The hint a field displays in place of content it does not have yet.
+///
+/// A field shows its placeholder only while both the committed value and the
+/// IME preedit are empty; either one takes the field's display over. An empty
+/// authored placeholder shows nothing.
+///
+/// The result is display-only. Callers paint it and never write it into the
+/// document, the control value, or the text a script reads back -- which is why
+/// this borrows `placeholder` and returns it unchanged rather than producing an
+/// edited value.
+pub fn placeholder_display<'a>(
+    placeholder: &'a str,
+    value: &str,
+    preedit: &str,
+) -> Option<&'a str> {
+    if placeholder.is_empty() || !value.is_empty() || !preedit.is_empty() {
+        return None;
+    }
+    Some(placeholder)
+}
+
 /// Clamp an arbitrary byte position to the preceding extended-grapheme
 /// boundary in `text`.
 pub fn clamp_grapheme_boundary(text: &str, byte: usize) -> usize {

@@ -10,7 +10,7 @@ use acacia_ui_paint::{
 };
 use acacia_ui_style::{
     BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue,
-    BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle, Display,
+    BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color, ComputedStyle, Display,
     LengthPercentage, Overflow, TextAlign, Visibility,
 };
 use acacia_ui_text::ShapedText;

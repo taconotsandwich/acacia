@@ -7,6 +7,7 @@ fn emit_cached_node_geometry(
     idx: u32,
     absolute_layout: &acacia_ui_layout::LayoutResult,
     opacity: f32,
+    text_color: Option<Color>,
 ) -> NodeGeometry {
     let node = &dom.nodes[idx as usize];
     let positioned = if inline_layout.manages(idx) && node.is_text() {
@@ -30,6 +31,7 @@ fn emit_cached_node_geometry(
                 None,
                 opacity,
                 TextPositioning::Flow,
+                None,
             ));
         }
         geometry
@@ -40,6 +42,7 @@ fn emit_cached_node_geometry(
             shaped_text.get(&idx),
             opacity,
             positioned,
+            text_color,
         )
     }
 }
@@ -75,6 +78,11 @@ pub(super) fn paint_node_cached(
     }
     let style = &node.computed_style;
     let direct_text = dom.direct_text_nodes(idx).next();
+    // A placeholder is derived display text shaped under the control's own node
+    // index, so the node's shape paints muted while the hint is showing.
+    let placeholder_color =
+        crate::systems::controls::placeholder_display_text(dom, composition, idx)
+            .map(|_| crate::systems::controls::placeholder_color(style));
     let active_composition = composition.filter(|active| active.control == idx);
     let control_shape_node = active_composition.map_or(direct_text, |_| Some(idx));
     let control_shaped = control_shape_node.and_then(|text_node| shaped_text.get(&text_node));
@@ -141,6 +149,7 @@ pub(super) fn paint_node_cached(
                 idx,
                 &absolute_layout,
                 1.0,
+                placeholder_color,
             );
             crate::systems::controls::append_control_parts(
                 &mut geo,
@@ -159,6 +168,7 @@ pub(super) fn paint_node_cached(
                 idx,
                 &absolute_layout,
                 style.opacity,
+                placeholder_color,
             );
             crate::systems::controls::append_control_parts(
                 &mut geo,
