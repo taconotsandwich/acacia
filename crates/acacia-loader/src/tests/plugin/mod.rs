@@ -1,5 +1,5 @@
 use super::*;
-use acacia_app::App;
+use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
 use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
 use acacia_core::{Asset, AssetId, Resource};
 
@@ -36,6 +36,27 @@ fn plugin_inserts_asset_server() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     assert!(app.world.get_resource::<AssetServer>().is_some());
+}
+
+#[test]
+fn plugin_connects_asset_completion_to_frame_demand() {
+    let mut app = App::new();
+    let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
+    app.add_resource(demand.clone());
+    app.add_plugin(AssetLoaderPlugin);
+    let _ = demand.take_work();
+
+    app.world
+        .resource::<AssetServer>()
+        .load_from_bytes::<RuntimeTextAsset>(AssetId::new(), b"frame demand");
+
+    assert_eq!(
+        demand.take_work(),
+        FrameWork {
+            update: true,
+            render: true,
+        }
+    );
 }
 
 #[test]

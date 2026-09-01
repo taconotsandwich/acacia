@@ -34,6 +34,12 @@ keys = ["project://assets/test.txt"]
     provider.insert(id, b"async".to_vec());
 
     let mut server = AssetServer::new();
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    server.set_frame_demand(demand.clone());
+    let _ = demand.take_work();
     server.register_loader(TextLoader);
     server.add_catalog(catalog);
     server.add_provider(provider);
@@ -50,6 +56,13 @@ keys = ["project://assets/test.txt"]
     }
 
     assert_eq!(handle.get().unwrap().content, "async");
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true,
+        }
+    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use acacia_app::Plugin;
+use acacia_app::{FrameDemand, PlayerConfig, Plugin};
 use acacia_ecs::{Command, Commands, Phase, Res, ResMut, Resource, World};
 
 use crate::eviction::{AssetMemoryConfig, MemoryPressureEvent};
@@ -27,6 +27,20 @@ impl Default for RefCountCleanupTick {
 
 impl Plugin for AssetLoaderPlugin {
     fn build(&self, app: &mut acacia_app::App) {
+        let frame_demand = app
+            .world
+            .get_resource::<FrameDemand>()
+            .map(|demand| demand.clone())
+            .unwrap_or_else(|| {
+                let config = app
+                    .world
+                    .get_resource::<PlayerConfig>()
+                    .map(|config| config.clone())
+                    .unwrap_or_default();
+                let demand = FrameDemand::new(config.frame_update_mode, config.frame_render_mode);
+                app.add_resource(demand.clone());
+                demand
+            });
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
@@ -38,6 +52,7 @@ impl Plugin for AssetLoaderPlugin {
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
+            server.set_frame_demand(frame_demand);
             server.register_loader(BytesLoader);
             server.register_loader(TextLoader);
         }

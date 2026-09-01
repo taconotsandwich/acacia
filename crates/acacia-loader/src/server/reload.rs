@@ -155,6 +155,8 @@ impl AssetServer {
     fn push_event_sync(&self, event: AssetEvent) {
         let mut events = self.pending_events.lock().expect("events lock poisoned");
         events.push(event);
+        drop(events);
+        self.frame_demand.request_frame();
     }
 
     fn resolve_catalog_key(&self, key: &str) -> Option<&crate::catalog::CatalogEntry> {

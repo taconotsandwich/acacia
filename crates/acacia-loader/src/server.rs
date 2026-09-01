@@ -1,7 +1,9 @@
 use alloc::sync::Arc;
 use core::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
+use std::sync::{PoisonError, RwLock};
 
+use acacia_app::FrameDemand;
 use acacia_core::{Asset, AssetId, AssetTypeId};
 use acacia_ecs::Resource;
 
@@ -103,6 +105,34 @@ struct PendingLoad {
     completion: PendingCompletion,
 }
 
+#[derive(Clone)]
+struct AssetFrameDemand {
+    demand: Arc<RwLock<FrameDemand>>,
+}
+
+impl AssetFrameDemand {
+    fn new() -> Self {
+        Self {
+            demand: Arc::new(RwLock::new(FrameDemand::default())),
+        }
+    }
+
+    fn set(&self, demand: FrameDemand) {
+        *self.demand.write().unwrap_or_else(PoisonError::into_inner) = demand;
+    }
+
+    fn get(&self) -> FrameDemand {
+        self.demand
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn request_frame(&self) {
+        self.get().request_frame();
+    }
+}
+
 // SAFETY: Box<dyn Any + Send + Sync> is Send, UntypedHandle is Send+Sync.
 unsafe impl Send for PendingLoad {}
 
@@ -133,6 +163,7 @@ pub struct AssetServer {
     runtime: tokio::runtime::Runtime,
     event_tx: QueueSender<AssetEvent>,
     event_rx: QueueReceiver<AssetEvent>,
+    frame_demand: AssetFrameDemand,
     pending_events: std::sync::Mutex<Vec<AssetEvent>>,
     #[cfg(feature = "hot-reload")]
     reload_requests: std::sync::Mutex<Vec<crate::hot_reload::HotReloadRequest>>,

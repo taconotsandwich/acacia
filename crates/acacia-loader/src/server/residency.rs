@@ -42,6 +42,8 @@ impl AssetServer {
             asset_id,
             new_bytes,
         });
+        drop(reloads);
+        self.frame_demand.request_frame();
     }
 
     /// Drain pending reload requests (called by hot_reload_system).

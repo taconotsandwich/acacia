@@ -53,6 +53,7 @@ impl AssetServer {
         let handle_clone = handle.clone();
         let tx = self.event_tx.clone();
         let ptx = self.pending_tx.clone();
+        let frame_demand = self.frame_demand.clone();
         let catalog_dependencies = entry.dependencies.clone();
         let ctx_extension = catalog_entry_extension(&entry);
         let fetch_entry = entry.clone();
@@ -76,12 +77,14 @@ impl AssetServer {
                                     id,
                                     type_id: AssetTypeId::of::<T>(),
                                 });
+                                frame_demand.request_frame();
                             } else {
                                 let err = Arc::new(AssetError::Deserialize(
                                     "type mismatch after loading".to_string(),
                                 ));
                                 handle_clone.set_failed(Arc::clone(&err));
                                 tx.send(AssetEvent::Failed { id, error: err });
+                                frame_demand.request_frame();
                             }
                         } else {
                             let untyped = UntypedHandle::from_typed(&handle_clone);
@@ -93,12 +96,14 @@ impl AssetServer {
                                 asset_type_id: AssetTypeId::of::<T>(),
                                 completion: PendingCompletion::Load,
                             });
+                            frame_demand.request_frame();
                         }
                     }
                     Err(err) => {
                         let err = Arc::new(err);
                         handle_clone.set_failed(Arc::clone(&err));
                         tx.send(AssetEvent::Failed { id, error: err });
+                        frame_demand.request_frame();
                     }
                 }
             }
@@ -106,6 +111,7 @@ impl AssetServer {
                 let err = Arc::new(err);
                 handle_clone.set_failed(Arc::clone(&err));
                 tx.send(AssetEvent::Failed { id, error: err });
+                frame_demand.request_frame();
             }
         };
 

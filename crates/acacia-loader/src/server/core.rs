@@ -20,6 +20,7 @@ impl AssetServer {
             runtime,
             event_tx,
             event_rx,
+            frame_demand: AssetFrameDemand::new(),
             pending_events: std::sync::Mutex::new(Vec::new()),
             #[cfg(feature = "hot-reload")]
             reload_requests: std::sync::Mutex::new(Vec::new()),
@@ -30,6 +31,10 @@ impl AssetServer {
             eviction_pool: std::sync::Mutex::new(LruPool::new()),
             priorities: AssetMap::new(),
         }
+    }
+
+    pub(crate) fn set_frame_demand(&self, demand: acacia_app::FrameDemand) {
+        self.frame_demand.set(demand);
     }
 
     /// Register a typed asset loader.

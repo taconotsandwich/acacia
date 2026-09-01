@@ -149,12 +149,19 @@ fn prepare_app(app: &mut App) -> (Arc<Mutex<Vec<RawInputEvent>>>, bool) {
     if app.world.get_resource::<CursorState>().is_none() {
         app.add_resource(CursorState::new());
     }
-    if app.world.get_resource::<FrameDemand>().is_none() {
-        let config = app
-            .world
-            .get_resource::<PlayerConfig>()
-            .map(|config| config.clone())
-            .unwrap_or_default();
+    let config = app
+        .world
+        .get_resource::<PlayerConfig>()
+        .map(|config| config.clone())
+        .unwrap_or_default();
+    let frame_demand = app
+        .world
+        .get_resource::<FrameDemand>()
+        .map(|demand| demand.clone());
+    if let Some(demand) = frame_demand {
+        demand.set_update_mode(config.frame_update_mode);
+        demand.set_render_mode(config.frame_render_mode);
+    } else {
         app.add_resource(FrameDemand::new(
             config.frame_update_mode,
             config.frame_render_mode,

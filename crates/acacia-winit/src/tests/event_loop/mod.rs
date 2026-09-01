@@ -38,6 +38,8 @@ fn frame_work_maps_to_independent_schedule_execution() {
 #[test]
 fn app_preparation_uses_the_authored_frame_policy() {
     let mut app = App::new();
+    let demand = FrameDemand::default();
+    app.add_resource(demand.clone());
     app.add_resource(PlayerConfig {
         frame_update_mode: acacia_app::FrameUpdateMode::OnDemand,
         frame_render_mode: acacia_app::FrameRenderMode::OnDemand,
@@ -46,7 +48,6 @@ fn app_preparation_uses_the_authored_frame_policy() {
 
     let _ = prepare_app(&mut app);
 
-    let demand = app.world.resource::<FrameDemand>();
     assert_eq!(demand.update_mode(), acacia_app::FrameUpdateMode::OnDemand);
     assert_eq!(demand.render_mode(), acacia_app::FrameRenderMode::OnDemand);
 }
