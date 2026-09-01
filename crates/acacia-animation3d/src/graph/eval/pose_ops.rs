@@ -13,6 +13,8 @@ use crate::skeleton::{BoneTransform, Skeleton};
 use super::state_blob::{read_f32, write_f32};
 use super::EvalContext;
 
+const LOOK_AT_SETTLE_ROTATION_DISTANCE_SQUARED: f32 = 1e-8;
+
 fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4> {
     let count = skeleton.bone_count as usize;
     let mut model = Vec::with_capacity(count);
@@ -274,9 +276,17 @@ pub(super) fn apply_look_at(
         };
         let correction_offset = state_offset + chain_index as u32 * LOOK_AT_BONE_STATE_BYTES;
         let previous_correction = read_look_at_correction(state, correction_offset);
-        let correction = previous_correction
+        let interpolated = previous_correction
             .slerp(desired_correction, response_alpha)
             .normalize();
+        let correction = if response_alpha > 0.0
+            && rotation_distance_squared(interpolated, desired_correction)
+                <= LOOK_AT_SETTLE_ROTATION_DISTANCE_SQUARED
+        {
+            desired_correction
+        } else {
+            interpolated
+        };
         write_look_at_correction(state, correction_offset, correction);
         set_bone_model_rotation(
             skeleton,
@@ -286,6 +296,10 @@ pub(super) fn apply_look_at(
             model_rotation * correction,
         );
     }
+}
+
+fn rotation_distance_squared(a: Quat, b: Quat) -> f32 {
+    (a - b).length_squared().min((a + b).length_squared())
 }
 
 fn read_look_at_correction(state: &[u8], offset: u32) -> Quat {

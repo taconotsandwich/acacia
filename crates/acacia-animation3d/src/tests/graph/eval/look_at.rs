@@ -89,6 +89,47 @@ fn look_at_response_is_frame_rate_independent() {
 }
 
 #[test]
+fn look_at_response_settles_to_stable_state() {
+    let skeleton = make_skeleton(1);
+    let mut ctx = make_ctx(&skeleton);
+    ctx.delta_time = 1.0 / 60.0;
+    let params = parameters_with_target(Vec3::new(1.0, 0.0, 1.0));
+    let nodes = look_at_nodes(config(1.0, 10.0, 90.0, 90.0));
+    let mut state = vec![0; 16];
+    let mut arena = PoseArena::new(2, 1);
+
+    for _ in 0..60 {
+        evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
+    }
+    let settled_state = state.clone();
+    let settled_yaw = evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
+
+    assert_eq!(state, settled_state);
+    assert!((settled_yaw.to_degrees() - 45.0).abs() < 0.01);
+}
+
+#[test]
+fn settled_look_at_resumes_when_target_changes() {
+    let skeleton = make_skeleton(1);
+    let mut ctx = make_ctx(&skeleton);
+    ctx.delta_time = 1.0 / 60.0;
+    let mut params = parameters_with_target(Vec3::new(1.0, 0.0, 1.0));
+    let nodes = look_at_nodes(config(1.0, 10.0, 90.0, 90.0));
+    let mut state = vec![0; 16];
+    let mut arena = PoseArena::new(2, 1);
+
+    for _ in 0..60 {
+        evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
+    }
+    let settled_state = state.clone();
+    params.vec3s[0] = Vec3::new(-1.0, 0.0, 1.0);
+    let yaw = evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
+
+    assert_ne!(state, settled_state);
+    assert!(yaw < 45.0_f32.to_radians());
+}
+
+#[test]
 fn look_at_clamps_yaw_and_pitch_independently() {
     let skeleton = make_skeleton(1);
     let mut ctx = make_ctx(&skeleton);
