@@ -114,7 +114,8 @@ impl UiPipelineRes {
                     },
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX
+                            | acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Buffer {
                             ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                             has_dynamic_offset: false,
