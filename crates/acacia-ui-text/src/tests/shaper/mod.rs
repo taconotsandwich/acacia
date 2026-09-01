@@ -41,6 +41,64 @@ fn reshaping_different_text_produces_different_result() {
     );
 }
 
+#[cfg(feature = "embedded-font")]
+#[test]
+fn shaping_preserves_utf8_clusters_and_bidirectional_levels() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+
+    let accented = shaper.shape(&mut fs, "é", None, None, 500.0);
+    let glyph = accented.lines[0]
+        .glyphs
+        .first()
+        .expect("accented character should shape");
+    assert_eq!((glyph.cluster_start, glyph.cluster_end), (0, "é".len()));
+    assert!(!glyph.is_rtl());
+
+    let rtl = shaper.shape(&mut fs, "אב", None, None, 500.0);
+    assert!(rtl.lines[0].rtl);
+    assert_eq!(rtl.lines[0].source_line, 0);
+    assert!(rtl.lines[0].glyphs.iter().all(ShapedGlyph::is_rtl));
+    assert!(rtl.lines[0]
+        .glyphs
+        .iter()
+        .all(|glyph| glyph.cluster_start < glyph.cluster_end));
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn rich_shaping_preserves_span_metadata() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let spans = [
+        ShapingSpan {
+            text: "left",
+            family: None,
+            font_size: 16.0,
+            line_height: 20.0,
+            weight: 400,
+            metadata: 7,
+        },
+        ShapingSpan {
+            text: "right",
+            family: None,
+            font_size: 16.0,
+            line_height: 20.0,
+            weight: 700,
+            metadata: 9,
+        },
+    ];
+
+    let shaped = shaper.shape_rich(&mut fs, &spans, 500.0);
+    let metadata: Vec<usize> = shaped
+        .lines
+        .iter()
+        .flat_map(|line| line.glyphs.iter().map(|glyph| glyph.metadata))
+        .collect();
+    assert!(metadata.contains(&7));
+    assert!(metadata.contains(&9));
+}
+
 #[cfg(not(feature = "embedded-font"))]
 #[test]
 fn shaping_without_faces_degrades_gracefully() {

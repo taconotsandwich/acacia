@@ -33,6 +33,8 @@ struct PlacedGlyph {
     node: u32,
     owners: Vec<u32>,
     line: usize,
+    source_line: usize,
+    line_rtl: bool,
     baseline: f32,
     glyph: ShapedGlyph,
 }
@@ -41,6 +43,13 @@ struct PlacedBox {
     node: u32,
     line: usize,
     rect: LayoutResult,
+}
+
+struct NodeShapeLine {
+    baseline: f32,
+    source_line: usize,
+    rtl: bool,
+    glyphs: Vec<ShapedGlyph>,
 }
 
 #[derive(Clone, Copy)]
@@ -268,6 +277,8 @@ impl Formatter<'_> {
                 .max(shaped_line.line_height.max(self.default_line_height));
             let line_top = self.current_line().y;
             let baseline = line_top + shaped_line.y - shaped_line.top;
+            let source_line = shaped_line.source_line;
+            let line_rtl = shaped_line.rtl;
             for mut glyph in shaped_line.glyphs {
                 let node = glyph.metadata as u32;
                 glyph.x += base_x;
@@ -276,6 +287,8 @@ impl Formatter<'_> {
                     node,
                     owners: owners_for(items, node),
                     line,
+                    source_line,
+                    line_rtl,
                     baseline,
                     glyph,
                 });
@@ -426,23 +439,32 @@ impl Formatter<'_> {
             })
             .collect();
 
-        let mut shape_lines: HashMap<(u32, usize), (f32, Vec<ShapedGlyph>)> = HashMap::new();
+        let mut shape_lines: HashMap<(u32, usize), NodeShapeLine> = HashMap::new();
         for placed in self.glyphs {
             let entry = shape_lines
                 .entry((placed.node, placed.line))
-                .or_insert_with(|| (placed.baseline, Vec::new()));
-            entry.1.push(placed.glyph);
+                .or_insert_with(|| NodeShapeLine {
+                    baseline: placed.baseline,
+                    source_line: placed.source_line,
+                    rtl: placed.line_rtl,
+                    glyphs: Vec::new(),
+                });
+            entry.glyphs.push(placed.glyph);
         }
         let mut per_node: HashMap<u32, Vec<(usize, ShapedLine)>> = HashMap::new();
-        for ((node, line), (baseline, mut glyphs)) in shape_lines {
-            glyphs.sort_by(|left, right| left.x.total_cmp(&right.x));
+        for ((node, line), mut shape_line) in shape_lines {
+            shape_line
+                .glyphs
+                .sort_by(|left, right| left.x.total_cmp(&right.x));
             let line_box = self.lines[line];
             per_node.entry(node).or_default().push((
                 line,
                 ShapedLine {
-                    glyphs,
+                    glyphs: shape_line.glyphs,
+                    source_line: shape_line.source_line,
+                    rtl: shape_line.rtl,
                     top: line_box.y,
-                    y: baseline,
+                    y: shape_line.baseline,
                     line_height: line_box.height,
                 },
             ));

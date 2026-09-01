@@ -151,6 +151,9 @@ fn collect_shape(buffer: &Buffer) -> ShapedText {
                 font_id: glyph.font_id,
                 cache_key: physical.cache_key,
                 metadata: glyph.metadata,
+                cluster_start: glyph.start,
+                cluster_end: glyph.end,
+                bidi_level: glyph.level.number(),
                 x: physical.x as f32,
                 y: line_y + physical.y as f32,
                 width: glyph.w,
@@ -166,6 +169,8 @@ fn collect_shape(buffer: &Buffer) -> ShapedText {
 
         lines.push(ShapedLine {
             glyphs,
+            source_line: run.line_i,
+            rtl: run.rtl,
             top: line_top,
             y: line_y,
             line_height,
