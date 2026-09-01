@@ -19,7 +19,7 @@ pub use property::{
     TextAlign, TimingFunction, TrackSize, Transition, Visibility, ZIndex,
 };
 pub use pseudo::PseudoState;
-pub use selector::DomAccess;
+pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

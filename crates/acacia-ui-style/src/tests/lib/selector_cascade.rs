@@ -26,6 +26,7 @@ impl TestDomBuilder {
             tag: tag.to_owned(),
             id: id.map(str::to_owned),
             classes: classes.iter().map(|c| (*c).to_owned()).collect(),
+            attributes: Vec::new(),
             inline_style: None,
             inline_style_properties: Vec::new(),
             pseudo_state: PseudoState::empty(),
@@ -52,6 +53,35 @@ impl TestDomBuilder {
     fn build(self) -> TestDom {
         TestDom { nodes: self.nodes }
     }
+}
+
+#[test]
+fn canonical_text_matcher_supports_all_attribute_operations() {
+    let dom = TestDom::single("button")
+        .with_attribute("data-role", "primary action")
+        .with_attribute("lang", "en-US")
+        .with_attribute("data-code", "prefix-middle-suffix");
+
+    for selector in [
+        "[data-role]",
+        "[data-role='primary action']",
+        "[data-role~='action']",
+        "[lang|='en']",
+        "[data-code^='prefix']",
+        "[data-code*='middle']",
+        "[data-code$='suffix']",
+    ] {
+        assert_eq!(
+            match_selector_text(&dom, 0, selector),
+            Ok(Some(SelectorMatch {
+                specificity: 1 << 10
+            })),
+            "selector {selector}"
+        );
+    }
+
+    assert_eq!(match_selector_text(&dom, 0, "[data-role~='missing']"), Ok(None));
+    assert!(match_selector_text(&dom, 0, "button:unsupported").is_err());
 }
 
 // -----------------------------------------------------------------------

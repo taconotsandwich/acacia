@@ -612,6 +612,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
+ "acacia-ui-style",
  "acacia-video",
  "dirs",
  "glam 0.33.5",

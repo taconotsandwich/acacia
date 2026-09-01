@@ -10,10 +10,7 @@ mod css_spans;
 mod selectors;
 
 use css_spans::{css_rule_spans, find_matching_css_close_brace};
-use selectors::{
-    element_path, escape_css_identifier, selector_matches_path, selector_specificity,
-    split_selector_list,
-};
+use selectors::{escape_css_identifier, StyleMatchTree};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiStylesheetRule {
@@ -92,26 +89,18 @@ pub fn resolve_element_style_properties(
     element_id: &str,
     stylesheets: &[UiStylesheetSource<'_>],
 ) -> Result<Vec<UiResolvedStyleProperty>, UiDocumentError> {
-    let path = element_path(root, element_id)
+    let match_tree = StyleMatchTree::for_element(root, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
     let mut order = 0usize;
     let mut candidates: HashMap<String, StyleCandidate> = HashMap::new();
 
     for source in stylesheets {
         for rule in stylesheet_rules(source.css) {
-            let mut matched_selector = None;
-            let mut matched_specificity = 0usize;
-            for selector in split_selector_list(&rule.selector) {
-                let selector = selector.trim();
-                if selector.is_empty() {
-                    continue;
-                }
-                if selector_matches_path(selector, &path) {
-                    matched_specificity = matched_specificity.max(selector_specificity(selector));
-                    matched_selector = Some(selector.to_string());
-                }
-            }
-            let Some(selector) = matched_selector else {
+            let Ok(Some(selector_match)) = acacia_ui_style::match_selector_text(
+                &match_tree,
+                match_tree.target(),
+                &rule.selector,
+            ) else {
                 order = order.saturating_add(1);
                 continue;
             };
@@ -122,11 +111,11 @@ pub fn resolve_element_style_properties(
                     value: strip_important(&value).trim().to_string(),
                     source_kind: source.kind,
                     source_key: source.key.to_string(),
-                    selector: selector.clone(),
+                    selector: rule.selector.clone(),
                     rule_index: Some(rule.index),
                     declaration_index: Some(declaration.index),
                     important: declaration.important,
-                    specificity: matched_specificity,
+                    specificity: selector_match.specificity,
                     order,
                 };
                 set_style_candidate(&mut candidates, declaration.property, candidate);
@@ -135,10 +124,7 @@ pub fn resolve_element_style_properties(
         }
     }
 
-    if let Some(inline_style) = path
-        .last()
-        .and_then(|element| element.inline_style.as_deref())
-    {
+    if let Some(inline_style) = match_tree.target_inline_style() {
         for (index, declaration) in inline_style_declarations(inline_style)
             .into_iter()
             .enumerate()
@@ -151,7 +137,7 @@ pub fn resolve_element_style_properties(
                 rule_index: None,
                 declaration_index: Some(index),
                 important: css_value_is_important(&declaration.value),
-                specificity: 10_000,
+                specificity: u32::MAX,
                 order: usize::MAX,
             };
             set_style_candidate(&mut candidates, declaration.property, candidate);
@@ -354,7 +340,7 @@ struct StyleCandidate {
     rule_index: Option<usize>,
     declaration_index: Option<usize>,
     important: bool,
-    specificity: usize,
+    specificity: u32,
     order: usize,
 }
 

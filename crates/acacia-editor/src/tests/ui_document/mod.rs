@@ -325,6 +325,53 @@ fn resolves_selected_element_style_properties_by_specificity_and_order() {
 }
 
 #[test]
+fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
+    let root = parse_ui_document(
+        r#"<html><body>
+              <div id="lead" data-acacia-id="lead"></div>
+              <button id="target" data-acacia-id="target" data-role="primary-action" disabled="true">Play</button>
+            </body></html>"#,
+    )
+    .unwrap();
+    let css = r#"
+          [data-role] { width: 40px; }
+          [data-role^="primary"] { width: 50px; }
+          #lead + button:last-child[data-role$="action"]:disabled { width: 60px; }
+          #lead ~ button { color: red; }
+          button:hover { height: 99px; }
+          button:unsupported { width: 999px; }
+        "#;
+    let source = UiStylesheetSource {
+        kind: UiStyleSourceKind::EmbeddedStyle,
+        key: "style:0",
+        css,
+    };
+
+    let resolved = resolve_element_style_properties(&root, "target", &[source]).unwrap();
+    let width = resolved
+        .iter()
+        .find(|property| property.property == "width")
+        .expect("resolved width");
+    let color = resolved
+        .iter()
+        .find(|property| property.property == "color")
+        .expect("resolved color");
+
+    assert_eq!(width.value, "60px");
+    assert_eq!(
+        width.selector,
+        "#lead + button:last-child[data-role$=\"action\"]:disabled"
+    );
+    assert_eq!(color.value, "red");
+    assert!(
+        resolved
+            .iter()
+            .all(|property| property.property != "height"),
+        "inactive runtime pseudo-state must not be reported as a match"
+    );
+}
+
+#[test]
 fn sets_stylesheet_property_by_selector() {
     let css = "#hud {\n  width: 320px;\n}\n";
     let edited = set_stylesheet_property(css, "#hud", "width", "480px").unwrap();

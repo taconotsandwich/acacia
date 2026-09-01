@@ -204,6 +204,10 @@ impl DomAccess for DomTree {
         &self.nodes[idx as usize].children
     }
 
+    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        self.nodes[idx as usize].attribute(name)
+    }
+
     fn inline_style(&self, idx: u32) -> Option<&str> {
         self.nodes[idx as usize]
             .attributes

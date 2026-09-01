@@ -10,6 +10,7 @@ struct TestDomNode {
     tag: String,
     id: Option<String>,
     classes: Vec<String>,
+    attributes: Vec<(String, String)>,
     inline_style: Option<String>,
     inline_style_properties: Vec<(String, String)>,
     pseudo_state: PseudoState,
@@ -26,6 +27,7 @@ impl TestDom {
                 tag: tag.to_owned(),
                 id: None,
                 classes: Vec::new(),
+                attributes: Vec::new(),
                 inline_style: None,
                 inline_style_properties: Vec::new(),
                 pseudo_state: PseudoState::empty(),
@@ -44,6 +46,13 @@ impl TestDom {
 
     fn with_class(mut self, class: &str) -> Self {
         self.nodes[0].classes.push(class.to_owned());
+        self
+    }
+
+    fn with_attribute(mut self, name: &str, value: &str) -> Self {
+        self.nodes[0]
+            .attributes
+            .push((name.to_owned(), value.to_owned()));
         self
     }
 
@@ -88,6 +97,13 @@ impl DomAccess for TestDom {
     }
     fn children(&self, idx: u32) -> &[u32] {
         &self.nodes[idx as usize].children
+    }
+    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        self.nodes[idx as usize]
+            .attributes
+            .iter()
+            .find(|(attribute_name, _)| attribute_name == name)
+            .map(|(_, value)| value.as_str())
     }
     fn inline_style(&self, idx: u32) -> Option<&str> {
         self.nodes[idx as usize].inline_style.as_deref()

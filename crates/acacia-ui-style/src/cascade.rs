@@ -1,15 +1,11 @@
 use std::sync::LazyLock;
 
-use selectors::context::{
-    MatchingContext, MatchingForInvalidation, MatchingMode, NeedsSelectorFlags, QuirksMode,
-    SelectorCaches,
-};
-use selectors::matching::matches_selector;
+use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
 use crate::parser::{parse_inline_declaration, parse_inline_style, Stylesheet};
 use crate::property::*;
-use crate::selector::{DomAccess, UiElement};
+use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
@@ -136,17 +132,7 @@ impl StyleResolver {
     ) {
         for rule in &stylesheet.rules {
             for selector in rule.selectors.slice() {
-                let mut context = MatchingContext::new(
-                    MatchingMode::Normal,
-                    None,
-                    caches,
-                    QuirksMode::NoQuirks,
-                    NeedsSelectorFlags::No,
-                    MatchingForInvalidation::No,
-                );
-
-                if matches_selector(selector, 0, None, element, &mut context) {
-                    let spec = selector.specificity();
+                if let Some(spec) = selector_specificity_if_matches(selector, element, caches) {
                     for decl in &rule.declarations {
                         matched.push(MatchedDeclaration {
                             property: decl.property.clone(),

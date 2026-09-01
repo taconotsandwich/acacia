@@ -1,12 +1,16 @@
 use std::fmt;
 
-use cssparser::ToCss;
+use cssparser::{Parser, ParserInput, ToCss};
 use precomputed_hash::PrecomputedHash;
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
-use selectors::context::MatchingContext;
-use selectors::matching::ElementSelectorFlags;
-use selectors::parser::{self, NonTSPseudoClass, SelectorImpl};
+use selectors::context::{
+    MatchingContext, MatchingForInvalidation, MatchingMode, NeedsSelectorFlags, QuirksMode,
+    SelectorCaches,
+};
+use selectors::matching::{matches_selector, ElementSelectorFlags};
+use selectors::parser::{self, NonTSPseudoClass, ParseRelative, SelectorImpl};
 use selectors::Element;
+use selectors::SelectorList;
 
 use crate::pseudo::PseudoState;
 
@@ -22,6 +26,10 @@ pub trait DomAccess {
     fn pseudo_state(&self, idx: u32) -> PseudoState;
     fn parent_idx(&self, idx: u32) -> Option<u32>;
     fn children(&self, idx: u32) -> &[u32];
+
+    fn attribute(&self, _idx: u32, _name: &str) -> Option<&str> {
+        None
+    }
 
     fn inline_style(&self, _idx: u32) -> Option<&str> {
         None
@@ -234,6 +242,67 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectorMatch {
+    pub specificity: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unsupported selector `{selector}`")]
+pub struct SelectorMatchError {
+    selector: String,
+}
+
+/// Parse and match one authored selector list with the same parser and matcher
+/// used by the runtime cascade. When more than one selector in the list
+/// matches, the highest matching specificity is returned, matching cascade
+/// behavior.
+pub fn match_selector_text(
+    dom: &dyn DomAccess,
+    node_index: u32,
+    selector_text: &str,
+) -> Result<Option<SelectorMatch>, SelectorMatchError> {
+    let mut input = ParserInput::new(selector_text);
+    let mut parser = Parser::new(&mut input);
+    let selectors =
+        SelectorList::parse(&SelectorParser, &mut parser, ParseRelative::No).map_err(|_| {
+            SelectorMatchError {
+                selector: selector_text.to_owned(),
+            }
+        })?;
+    parser.expect_exhausted().map_err(|_| SelectorMatchError {
+        selector: selector_text.to_owned(),
+    })?;
+
+    let element = UiElement {
+        dom,
+        index: node_index,
+    };
+    let mut caches = SelectorCaches::default();
+    Ok(selectors
+        .slice()
+        .iter()
+        .filter_map(|selector| selector_specificity_if_matches(selector, &element, &mut caches))
+        .max()
+        .map(|specificity| SelectorMatch { specificity }))
+}
+
+pub(crate) fn selector_specificity_if_matches(
+    selector: &parser::Selector<AcaciaSelector>,
+    element: &UiElement<'_>,
+    caches: &mut SelectorCaches,
+) -> Option<u32> {
+    let mut context = MatchingContext::new(
+        MatchingMode::Normal,
+        None,
+        caches,
+        QuirksMode::NoQuirks,
+        NeedsSelectorFlags::No,
+        MatchingForInvalidation::No,
+    );
+    matches_selector(selector, 0, None, element, &mut context).then(|| selector.specificity())
+}
+
 #[derive(Clone, Copy)]
 pub struct UiElement<'a> {
     pub dom: &'a dyn DomAccess,
@@ -339,10 +408,12 @@ impl<'a> Element for UiElement<'a> {
     fn attr_matches(
         &self,
         _ns: &NamespaceConstraint<&<Self::Impl as SelectorImpl>::NamespaceUrl>,
-        _local_name: &<Self::Impl as SelectorImpl>::LocalName,
-        _operation: &AttrSelectorOperation<&<Self::Impl as SelectorImpl>::AttrValue>,
+        local_name: &<Self::Impl as SelectorImpl>::LocalName,
+        operation: &AttrSelectorOperation<&<Self::Impl as SelectorImpl>::AttrValue>,
     ) -> bool {
-        false
+        self.dom
+            .attribute(self.index, local_name.as_str())
+            .is_some_and(|value| operation.eval_str(value))
     }
 
     fn match_non_ts_pseudo_class(
