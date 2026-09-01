@@ -13,8 +13,13 @@ type Completion = std::thread::Result<usize>;
 pub(super) struct ParallelExecutionScratch {
     remaining: Vec<usize>,
     scheduled: Vec<u8>,
+    ready: Vec<usize>,
     sender: SyncSender<Completion>,
     receiver: Receiver<Completion>,
+    #[cfg(test)]
+    last_local_worker_runs: usize,
+    #[cfg(test)]
+    last_dispatched_worker_runs: usize,
 }
 
 impl ParallelExecutionScratch {
@@ -23,13 +28,21 @@ impl ParallelExecutionScratch {
         Self {
             remaining: Vec::with_capacity(node_count),
             scheduled: Vec::with_capacity(node_count),
+            ready: Vec::with_capacity(node_count),
             sender,
             receiver,
+            #[cfg(test)]
+            last_local_worker_runs: 0,
+            #[cfg(test)]
+            last_dispatched_worker_runs: 0,
         }
     }
 
     pub(super) fn resize(&mut self, node_count: usize) {
-        if self.remaining.capacity() < node_count || self.scheduled.capacity() < node_count {
+        if self.remaining.capacity() < node_count
+            || self.scheduled.capacity() < node_count
+            || self.ready.capacity() < node_count
+        {
             *self = Self::new(node_count);
         }
     }
@@ -40,11 +53,29 @@ impl ParallelExecutionScratch {
             .extend((0..graph.len()).map(|index| graph.in_degree(index)));
         self.scheduled.clear();
         self.scheduled.resize(graph.len(), 0);
+        self.ready.clear();
+        #[cfg(test)]
+        {
+            self.last_local_worker_runs = 0;
+            self.last_dispatched_worker_runs = 0;
+        }
     }
 
     #[cfg(test)]
-    pub(super) fn allocation_ptrs(&self) -> (*const usize, *const u8) {
-        (self.remaining.as_ptr(), self.scheduled.as_ptr())
+    pub(super) fn allocation_ptrs(&self) -> (*const usize, *const u8, *const usize) {
+        (
+            self.remaining.as_ptr(),
+            self.scheduled.as_ptr(),
+            self.ready.as_ptr(),
+        )
+    }
+
+    #[cfg(test)]
+    pub(super) fn last_worker_run_counts(&self) -> (usize, usize) {
+        (
+            self.last_local_worker_runs,
+            self.last_dispatched_worker_runs,
+        )
     }
 }
 
@@ -67,8 +98,13 @@ impl PhaseExecutor {
         let ParallelExecutionScratch {
             remaining,
             scheduled,
+            ready,
             sender,
             receiver,
+            #[cfg(test)]
+            last_local_worker_runs,
+            #[cfg(test)]
+            last_dispatched_worker_runs,
         } = scratch;
         let mut completed_count = 0;
         let mut active_workers = 0;
@@ -80,7 +116,8 @@ impl PhaseExecutor {
 
                 rayon::in_place_scope(|scope| {
                     while completed_count < node_count {
-                        let mut schedule_thread_progress = false;
+                        let mut local_node = None;
+                        ready.clear();
 
                         for index in 0..node_count {
                             if scheduled[index] != 0 || remaining[index] != 0 {
@@ -89,17 +126,10 @@ impl PhaseExecutor {
 
                             match (nodes[index].access_mode, nodes[index].placement) {
                                 (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
-                                    scheduled[index] = 1;
-                                    active_workers += 1;
-                                    spawn_parallel_node(scope, index, nodes, cell, sender.clone());
+                                    ready.push(index);
                                 }
                                 (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
-                                    scheduled[index] = 1;
-                                    run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-                                    complete_node(index, graph, remaining);
-                                    completed_count += 1;
-                                    schedule_thread_progress = true;
-                                    break;
+                                    local_node.get_or_insert((index, false));
                                 }
                                 (
                                     AccessMode::WorldExclusive,
@@ -120,7 +150,31 @@ impl PhaseExecutor {
                             }
                         }
 
-                        if schedule_thread_progress {
+                        if local_node.is_none() {
+                            local_node = ready.pop().map(|index| (index, true));
+                        }
+
+                        for index in ready.drain(..) {
+                            scheduled[index] = 1;
+                            active_workers += 1;
+                            #[cfg(test)]
+                            {
+                                *last_dispatched_worker_runs += 1;
+                            }
+                            spawn_parallel_node(scope, index, nodes, cell, sender.clone());
+                        }
+
+                        if let Some((index, is_worker)) = local_node {
+                            scheduled[index] = 1;
+                            if is_worker {
+                                #[cfg(test)]
+                                {
+                                    *last_local_worker_runs += 1;
+                                }
+                            }
+                            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
+                            complete_node(index, graph, remaining);
+                            completed_count += 1;
                             continue;
                         }
                         if active_workers == 0 {

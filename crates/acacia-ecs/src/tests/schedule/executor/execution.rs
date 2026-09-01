@@ -54,6 +54,33 @@ fn schedule_thread_node_stays_on_caller_and_overlaps_compatible_worker() {
     assert_ne!(*worker_thread.lock().unwrap(), Some(schedule_thread));
 }
 
+#[cfg(feature = "parallel")]
+#[test]
+fn parallel_frontier_keeps_one_worker_system_on_the_schedule_thread() {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+
+    for _ in 0..2 {
+        let runs = runs.clone();
+        executor.add_system(Box::new(
+            (move || {
+                runs.fetch_add(1, Ordering::SeqCst);
+            })
+            .into_system(),
+        ));
+    }
+    executor.initialize(&mut world);
+
+    executor.run(&mut world);
+
+    assert_eq!(runs.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        executor.parallel_scratch.get_mut().last_worker_run_counts(),
+        (1, 1)
+    );
+}
+
 #[derive(Clone, Copy)]
 enum TestRunMode {
     Parallel,
