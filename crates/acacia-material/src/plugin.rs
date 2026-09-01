@@ -201,12 +201,11 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
-        // ExtractInstanceBuffer runs in RenderPlugin3D's PreRender wave;
-        // PrepareInstanceBuffer must observe its CPU-side output before any
-        // render pass executes.
+        // CollectDrawLists rebuilds the final sorted instance records after
+        // RenderPlugin3D's extraction pass. Upload only that final layout.
         app.schedule.configure_set_order(
             Phase::PreRender,
-            "ExtractInstanceBuffer",
+            "CollectDrawLists",
             "PrepareInstanceBuffer",
         );
     }

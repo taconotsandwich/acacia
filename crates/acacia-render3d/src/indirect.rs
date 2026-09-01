@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{Buffer, RenderPass};
-use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
+use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice};
 use bytemuck::{Pod, Zeroable};
 
 use acacia_render::config::settings::{setting_bool, setting_u32_at_least};
@@ -11,7 +11,7 @@ use acacia_render::graph::RenderGraph;
 
 /// Mirrors wgpu's `DrawIndexedIndirectArgs` layout for indirect draw calls.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Pod, Zeroable)]
 pub struct DrawIndexedIndirectArgs {
     pub index_count: u32,
     pub instance_count: u32,
@@ -163,7 +163,7 @@ pub struct IndirectDrawBuffer {
     entity_offsets: HashMap<u32, u64>,
     gpu_buffer: Option<BufferHandle>,
     gpu_capacity_bytes: u64,
-    dirty: bool,
+    uploaded_args: Vec<DrawIndexedIndirectArgs>,
     config: IndirectDrawConfig,
 }
 
@@ -181,7 +181,7 @@ impl IndirectDrawBuffer {
             entity_offsets: HashMap::new(),
             gpu_buffer: None,
             gpu_capacity_bytes: 0,
-            dirty: false,
+            uploaded_args: Vec::new(),
             config,
         }
     }
@@ -190,7 +190,6 @@ impl IndirectDrawBuffer {
         self.args.clear();
         self.batches.clear();
         self.entity_offsets.clear();
-        self.dirty = true;
     }
 
     pub fn push_batch(&mut self, batch: IndirectDrawBatch, args: DrawIndexedIndirectArgs) {
@@ -199,7 +198,6 @@ impl IndirectDrawBuffer {
         }
         self.args.push(args);
         self.batches.push(batch);
-        self.dirty = true;
     }
 
     pub fn push_draw(&mut self, entity_index: u32, args: DrawIndexedIndirectArgs) -> Option<u64> {
@@ -215,7 +213,6 @@ impl IndirectDrawBuffer {
             mesh_id: 0,
         });
         self.entity_offsets.insert(entity_index, offset);
-        self.dirty = true;
         Some(offset)
     }
 
@@ -254,7 +251,16 @@ impl IndirectDrawBuffer {
         self.gpu_buffer
     }
 
-    pub fn upload(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore) -> Option<BufferHandle> {
+    fn needs_upload(&self) -> bool {
+        self.uploaded_args != self.args
+    }
+
+    pub fn upload(
+        &mut self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        uploads: &mut FrameUploadBatch,
+    ) -> Option<BufferHandle> {
         if self.args.is_empty() {
             return None;
         }
@@ -276,15 +282,18 @@ impl IndirectDrawBuffer {
                 },
             ));
             self.gpu_capacity_bytes = capacity;
-            self.dirty = true;
+            self.uploaded_args.clear();
         }
 
         let handle = self.gpu_buffer?;
-        if self.dirty {
-            if buffers.write(gpu, handle, 0, self.args_as_bytes()).is_err() {
+        if self.needs_upload() {
+            if uploads
+                .write(buffers, handle, 0, self.args_as_bytes())
+                .is_err()
+            {
                 return None;
             }
-            self.dirty = false;
+            self.uploaded_args.clone_from(&self.args);
         }
         Some(handle)
     }

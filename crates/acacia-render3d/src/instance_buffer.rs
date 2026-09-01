@@ -1,7 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{GlobalTransform3D, Resource};
-use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 
@@ -42,7 +41,7 @@ const _: () = assert!(
     "InstanceData must be exactly 112 bytes"
 );
 
-/// ECS resource managing the GPU instance buffer.
+/// ECS resource staging instance records for render preparation.
 ///
 /// Each frame, visible entities are packed into this buffer.
 /// The GPU culling pass reads it to produce indirect draw arguments.
@@ -57,11 +56,8 @@ pub struct InstanceBuffer {
     data: Vec<InstanceData>,
     /// Number of trailing records with non-zero `crossfade_factor`.
     crossfade_count: u32,
-    /// Maximum number of instances the GPU buffer can hold.
+    /// Maximum number of instances this staging buffer accepts.
     capacity: u32,
-    gpu_buffer: Option<BufferHandle>,
-    gpu_capacity_bytes: u64,
-    dirty: bool,
 }
 
 impl Resource for InstanceBuffer {}
@@ -72,9 +68,6 @@ impl InstanceBuffer {
             data: Vec::new(),
             crossfade_count: 0,
             capacity: DEFAULT_CAPACITY,
-            gpu_buffer: None,
-            gpu_capacity_bytes: 0,
-            dirty: false,
         }
     }
 
@@ -83,16 +76,12 @@ impl InstanceBuffer {
             data: Vec::with_capacity(capacity as usize),
             crossfade_count: 0,
             capacity,
-            gpu_buffer: None,
-            gpu_capacity_bytes: 0,
-            dirty: false,
         }
     }
 
     pub fn clear(&mut self) {
         self.data.clear();
         self.crossfade_count = 0;
-        self.dirty = true;
     }
 
     /// Append an instance, automatically maintaining the
@@ -108,7 +97,6 @@ impl InstanceBuffer {
             let boundary = self.non_crossfade_count() as usize;
             self.data.insert(boundary, instance);
         }
-        self.dirty = true;
     }
 
     pub fn try_push(&mut self, instance: InstanceData) -> bool {
@@ -139,10 +127,6 @@ impl InstanceBuffer {
         self.capacity
     }
 
-    pub fn gpu_buffer(&self) -> Option<BufferHandle> {
-        self.gpu_buffer
-    }
-
     /// Number of trailing records whose `crossfade_factor != 0.0`.
     pub fn crossfade_count(&self) -> u32 {
         self.crossfade_count
@@ -151,38 +135,6 @@ impl InstanceBuffer {
     /// Number of leading records whose `crossfade_factor == 0.0`.
     pub fn non_crossfade_count(&self) -> u32 {
         (self.data.len() as u32).saturating_sub(self.crossfade_count)
-    }
-
-    pub fn upload(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore) -> Option<BufferHandle> {
-        if self.data.is_empty() {
-            return None;
-        }
-
-        let required_bytes = self.as_bytes().len() as u64;
-        if self.gpu_buffer.is_none() || self.gpu_capacity_bytes < required_bytes {
-            if let Some(old) = self.gpu_buffer.take() {
-                let _ = buffers.destroy(old);
-            }
-            self.gpu_buffer = Some(buffers.create(
-                gpu,
-                &BufferDescriptor {
-                    label: "instance_data",
-                    size: required_bytes.max(1),
-                    usage: acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_DST,
-                },
-            ));
-            self.gpu_capacity_bytes = required_bytes.max(1);
-            self.dirty = true;
-        }
-
-        let handle = self.gpu_buffer?;
-        if self.dirty {
-            if buffers.write(gpu, handle, 0, self.as_bytes()).is_err() {
-                return None;
-            }
-            self.dirty = false;
-        }
-        Some(handle)
     }
 
     /// Rewrite the `material_id` of any instance whose `entity_index` is present
@@ -205,7 +157,6 @@ impl InstanceBuffer {
                 instance.material_id = slot;
             }
         }
-        self.dirty = true;
     }
 }
 

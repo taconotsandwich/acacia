@@ -19,9 +19,11 @@ use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor,
-    BufferHandle, BufferStore, GpuDevice, SamplerCache, TextureStore,
+    BufferHandle, BufferStore, FrameUploadBatch, GpuDevice, GpuError, SamplerCache, TextureStore,
 };
 use acacia_render3d::{InstanceBuffer, InstanceData};
+
+use crate::upload_snapshot::UploadSnapshot;
 
 /// Default starting capacity (in instances) for the GPU instance buffer.
 /// Mirrors `acacia_render3d::InstanceBuffer`'s `DEFAULT_CAPACITY` so a fresh
@@ -47,6 +49,7 @@ pub struct InstanceGpuBuffer {
     pub capacity: u32,
     /// Number of `InstanceData` records uploaded last frame.
     pub len: u32,
+    upload_snapshot: UploadSnapshot,
 }
 
 impl Resource for InstanceGpuBuffer {}
@@ -85,6 +88,7 @@ impl InstanceGpuBuffer {
             bind_group_layout,
             capacity,
             len: 0,
+            upload_snapshot: UploadSnapshot::default(),
         }
     }
 
@@ -185,9 +189,10 @@ impl InstanceGpuBuffer {
         &mut self,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
+        uploads: &mut FrameUploadBatch,
         bind_groups: &mut BindGroupStore,
         cpu_buffer: &InstanceBuffer,
-    ) {
+    ) -> Result<bool, GpuError> {
         let needed = cpu_buffer.len() as u32;
         self.len = needed;
 
@@ -217,12 +222,14 @@ impl InstanceGpuBuffer {
                 self.buffer,
             );
             self.capacity = new_capacity;
+            self.upload_snapshot = UploadSnapshot::default();
         }
 
-        if needed == 0 {
+        let zero;
+        let data = if needed == 0 {
             // Keep the buffer allocated but zero out the first record so the
             // shader's `instances[0]` access reads sane values.
-            let zero = InstanceData {
+            zero = InstanceData {
                 model_matrix: [[0.0; 4]; 4],
                 bounds_center: [0.0; 3],
                 bounds_radius: 0.0,
@@ -233,11 +240,13 @@ impl InstanceGpuBuffer {
                 crossfade_factor: 0.0,
                 _padding: [0.0; 3],
             };
-            let _ = buffers.write(gpu, self.buffer, 0, bytemuck::bytes_of(&zero));
-            return;
-        }
+            bytemuck::bytes_of(&zero)
+        } else {
+            cpu_buffer.as_bytes()
+        };
 
-        let _ = buffers.write(gpu, self.buffer, 0, cpu_buffer.as_bytes());
+        self.upload_snapshot
+            .queue_if_changed(uploads, buffers, self.buffer, 0, data)
     }
 }
 
@@ -247,21 +256,33 @@ impl InstanceGpuBuffer {
 pub fn prepare_instance_buffer(
     gpu: Option<Res<GpuDevice>>,
     mut buffers: Option<ResMut<BufferStore>>,
+    mut uploads: Option<ResMut<FrameUploadBatch>>,
     mut bind_groups: Option<ResMut<BindGroupStore>>,
     cpu_buffer: Option<Res<InstanceBuffer>>,
     mut gpu_buffer: Option<ResMut<InstanceGpuBuffer>>,
 ) {
-    let (Some(gpu), Some(buffers), Some(bind_groups), Some(cpu_buffer), Some(gpu_buffer)) = (
+    let (
+        Some(gpu),
+        Some(buffers),
+        Some(uploads),
+        Some(bind_groups),
+        Some(cpu_buffer),
+        Some(gpu_buffer),
+    ) = (
         gpu.as_deref(),
         buffers.as_deref_mut(),
+        uploads.as_deref_mut(),
         bind_groups.as_deref_mut(),
         cpu_buffer.as_deref(),
         gpu_buffer.as_deref_mut(),
-    ) else {
+    )
+    else {
         return;
     };
 
-    gpu_buffer.upload(gpu, buffers, bind_groups, cpu_buffer);
+    gpu_buffer
+        .upload(gpu, buffers, uploads, bind_groups, cpu_buffer)
+        .expect("failed to queue instance buffer upload");
 }
 
 #[cfg(test)]

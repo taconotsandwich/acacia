@@ -89,6 +89,37 @@ fn push_draw_records_entity_offsets() {
 }
 
 #[test]
+fn identical_rebuild_does_not_require_another_upload() {
+    let args = DrawIndexedIndirectArgs {
+        index_count: 6,
+        instance_count: 1,
+        first_index: 0,
+        base_vertex: 0,
+        first_instance: 0,
+    };
+    let mut buffer = IndirectDrawBuffer::new();
+    buffer.push_draw(42, args).unwrap();
+    assert!(buffer.needs_upload());
+
+    buffer.uploaded_args.clone_from(&buffer.args);
+    buffer.clear();
+    buffer.push_draw(42, args).unwrap();
+    assert!(!buffer.needs_upload());
+
+    buffer.clear();
+    buffer
+        .push_draw(
+            42,
+            DrawIndexedIndirectArgs {
+                instance_count: 2,
+                ..args
+            },
+        )
+        .unwrap();
+    assert!(buffer.needs_upload());
+}
+
+#[test]
 fn indirect_feature_declares_args_buffer() {
     let feature = IndirectDrawFeature::with_config(IndirectDrawConfig {
         max_draws: 8,

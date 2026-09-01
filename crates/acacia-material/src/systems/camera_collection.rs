@@ -454,12 +454,11 @@ pub(super) fn collect_draw_lists_for_camera(
         {
             instances.remap_material_ids(&slots.0);
         }
-        let _ = instances.upload(&gpu, &mut buffers);
     }
     if let Some(indirect) = indirect_draws.as_mut() {
         if gpu.supports_multi_draw_indirect() {
             draw_lists.rebuild_indirect_draws(indirect);
-            let _ = indirect.upload(&gpu, &mut buffers);
+            let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
         }
     }
 

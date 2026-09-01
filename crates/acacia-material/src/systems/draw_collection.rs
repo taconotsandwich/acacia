@@ -390,7 +390,6 @@ pub fn collect_draw_lists(
     draw_lists.sort();
     if let Some(mut instance_buffer) = instance_buffer {
         draw_lists.rebuild_instance_buffer(&mut instance_buffer);
-        let _ = instance_buffer.upload(&gpu, &mut buffers);
     }
     // The indirect args buffer is allocated with INDIRECT usage, which requires
     // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
@@ -399,7 +398,7 @@ pub fn collect_draw_lists(
     if let Some(mut indirect_draws) = indirect_draws {
         if gpu.supports_multi_draw_indirect() {
             draw_lists.rebuild_indirect_draws(&mut indirect_draws);
-            let _ = indirect_draws.upload(&gpu, &mut buffers);
+            let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);
         }
     }
 }

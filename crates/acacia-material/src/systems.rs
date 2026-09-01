@@ -26,6 +26,7 @@ use crate::draw::{
     DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
     MaterialPassBindGroups, ModelBindGroupStore,
 };
+use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
 use crate::sort_key::SortKey;
 use crate::unlit::UnlitPipelineRes;
