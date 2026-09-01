@@ -55,6 +55,14 @@ pub use stylized::*;
 mod emissive;
 pub use emissive::{acacia_material_get_emissive, acacia_material_set_emissive};
 
+#[path = "material/project.rs"]
+mod project;
+pub use project::{
+    acacia_project_material_clear_overrides, acacia_project_material_get_texture,
+    acacia_project_material_get_uniform, acacia_project_material_set_texture,
+    acacia_project_material_set_uniform,
+};
+
 #[cfg(test)]
 #[path = "../tests/ffi/material/mod.rs"]
 mod tests;

@@ -1,4 +1,66 @@
 [[functions]]
+name = "acacia_project_material_set_uniform"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "binding_signature", type = "u64" },
+    { name = "property_key", type = "u64" },
+    { name = "kind", type = "u8" },
+    { name = "words", type = "*const u32" },
+    { name = "word_count", type = "usize" },
+]
+doc = "Set a typed uniform override on an authored project material."
+
+[[functions]]
+name = "acacia_project_material_get_uniform"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "binding_signature", type = "u64" },
+    { name = "property_key", type = "u64" },
+    { name = "kind", type = "u8" },
+    { name = "out_words", type = "*mut u32" },
+    { name = "word_count", type = "usize" },
+]
+doc = "Read a typed uniform value from an authored project material."
+
+[[functions]]
+name = "acacia_project_material_set_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "binding_signature", type = "u64" },
+    { name = "property_key", type = "u64" },
+    { name = "asset_id", type = "*const u8" },
+]
+doc = "Set a texture override on an authored project material."
+
+[[functions]]
+name = "acacia_project_material_get_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "binding_signature", type = "u64" },
+    { name = "property_key", type = "u64" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read a texture value from an authored project material."
+
+[[functions]]
+name = "acacia_project_material_clear_overrides"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "binding_signature", type = "u64" },
+]
+doc = "Clear all runtime overrides from an authored project material."
+
+[[functions]]
 name = "acacia_material_create_unlit"
 returns = "StatusCode"
 params = [

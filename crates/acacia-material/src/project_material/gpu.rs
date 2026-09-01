@@ -60,6 +60,7 @@ struct TextureSignature {
 struct InstanceGpuSignature {
     shader_descriptor_digest: [u8; 32],
     value_digest: [u8; 32],
+    runtime_revision: u64,
     textures: Vec<TextureSignature>,
 }
 
@@ -139,6 +140,7 @@ impl AuthoredMaterialGpuStore {
         let signature = InstanceGpuSignature {
             shader_descriptor_digest: asset.instance.shader_descriptor_digest,
             value_digest: asset.instance.value_digest,
+            runtime_revision: asset.runtime_revision(),
             textures: resolved
                 .iter()
                 .map(|binding| TextureSignature {
@@ -159,7 +161,7 @@ impl AuthoredMaterialGpuStore {
         }
 
         self.destroy_material(material_id, buffers, bind_groups);
-        let uniform_bytes = bytemuck::cast_slice(asset.instance.uniform_words.as_slice());
+        let uniform_bytes = bytemuck::cast_slice(asset.uniform_words.as_slice());
         if uniform_bytes.len() != asset.shader.uniform_size as usize {
             return Err(format!(
                 "material uniform payload is {} bytes, shader requires {}",

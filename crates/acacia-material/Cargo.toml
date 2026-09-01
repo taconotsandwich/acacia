@@ -33,6 +33,7 @@ tracing.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
+xxhash-rust.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

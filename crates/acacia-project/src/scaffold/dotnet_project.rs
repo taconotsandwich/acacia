@@ -179,6 +179,13 @@ pub fn generate_directory_build_props(
     let cache_dir = acacia_paths::project_cache_dir(project_dir);
     let script_bin_path = xml_escape(&cache_dir.join("scripts/bin").to_string_lossy());
     let script_obj_path = xml_escape(&cache_dir.join("scripts/obj").to_string_lossy());
+    let project_asset_glob = xml_escape(
+        &project_dir
+            .join("assets")
+            .join("**")
+            .join("*.acaciadata")
+            .to_string_lossy(),
+    );
     let analyzer_section = match &paths.source_generator_dll {
         Some(p) => format!(
             "\n    <Analyzer Include=\"{}\" />",
@@ -417,6 +424,7 @@ pub fn generate_directory_build_props(
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
+    <AdditionalFiles Include="{project_asset_glob}" />
     <Using Include="System.Numerics" />
   </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}
 </Project>

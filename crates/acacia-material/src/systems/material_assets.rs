@@ -10,7 +10,10 @@ use acacia_shader::Shader;
 
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
-use crate::project_material::{AuthoredMaterialAsset, AuthoredMaterialStore};
+use crate::project_material::{
+    AuthoredMaterialAsset, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore,
+    AuthoredMaterialStore,
+};
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 use crate::{MaterialInstance, MaterialShader};
@@ -21,6 +24,7 @@ pub fn sync_referenced_material_assets(
     server: Option<Res<'_, AssetServer>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
     mut authored_store: Option<ResMut<'_, AuthoredMaterialStore>>,
+    authored_overrides: Option<Res<'_, AuthoredMaterialOverrideStore>>,
 ) {
     let (Some(server), Some(material_store)) = (server, material_store.as_deref_mut()) else {
         return;
@@ -36,7 +40,15 @@ pub fn sync_referenced_material_assets(
         if is_authored_material_asset(&server, material_id) {
             live_authored.insert(renderer.material);
             if let Some(authored_store) = authored_store.as_deref_mut() {
-                sync_authored_material(&server, renderer.material, material_id, authored_store);
+                sync_authored_material(
+                    &server,
+                    renderer.material,
+                    material_id,
+                    authored_store,
+                    authored_overrides
+                        .as_deref()
+                        .and_then(|overrides| overrides.get(renderer.material)),
+                );
             }
             continue;
         }
@@ -196,6 +208,7 @@ fn sync_authored_material(
     material_id: MaterialId,
     asset_id: AssetId,
     store: &mut AuthoredMaterialStore,
+    overrides: Option<&AuthoredMaterialOverrideSet>,
 ) {
     let instance_handle = server
         .get_handle::<MaterialInstance>(asset_id)
@@ -229,15 +242,34 @@ fn sync_authored_material(
             })
         })
         .collect();
-    store.insert(
+    let source_changed = store.insert(
         material_id,
-        AuthoredMaterialAsset {
-            instance,
-            shader,
-            shader_asset,
-            textures,
-        },
+        AuthoredMaterialAsset::new(instance, shader, shader_asset, textures),
     );
+    let Some(asset) = store.get_mut(material_id) else {
+        return;
+    };
+    let overrides_changed = match asset.apply_overrides(overrides) {
+        Ok(changed) => changed,
+        Err(error) => {
+            tracing::warn!("authored material {asset_id} ignored runtime overrides: {error}");
+            true
+        }
+    };
+    if source_changed || overrides_changed {
+        asset.textures = asset
+            .texture_refs
+            .iter()
+            .map(|texture| {
+                (!texture.is_nil()).then(|| {
+                    let id = texture.id();
+                    server
+                        .get_handle::<acacia_image::Texture>(id)
+                        .unwrap_or_else(|| server.load::<acacia_image::Texture>(id))
+                })
+            })
+            .collect();
+    }
 }
 
 #[cfg(test)]

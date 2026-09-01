@@ -54,7 +54,7 @@ namespace Acacia.SourceGenerator
             foreach (string line in toml.Split('\n'))
             {
                 string trimmed = line.Trim();
-                if (TryReadStringAssignment(trimmed, "type", out string? value))
+                if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? value))
                 {
                     typeName = value;
                     break;
@@ -142,11 +142,11 @@ namespace Acacia.SourceGenerator
 
                 if (currentAction != null && currentMap != null)
                 {
-                    if (TryReadStringAssignment(trimmed, "type", out string? actionType))
+                    if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? actionType))
                     {
                         currentActionType = actionType;
                     }
-                    else if (TryReadStringAssignment(trimmed, "value", out string? valueType))
+                    else if (GeneratorToml.TryReadStringAssignment(trimmed, "value", out string? valueType))
                     {
                         currentActionValue = valueType;
                     }
@@ -166,31 +166,6 @@ namespace Acacia.SourceGenerator
 
             if (actionMaps.Count == 0) return null;
             return new InputActionMapInfo(actionMaps, valueTypes.Values.ToList());
-        }
-
-        private static bool TryReadStringAssignment(string line, string key, out string? value)
-        {
-            value = null;
-            if (!line.StartsWith(key) || !line.Contains("=") || !line.Contains("\""))
-            {
-                return false;
-            }
-
-            string beforeEquals = line.Substring(0, line.IndexOf('=')).Trim();
-            if (beforeEquals != key)
-            {
-                return false;
-            }
-
-            int q1 = line.IndexOf('"');
-            int q2 = line.LastIndexOf('"');
-            if (q1 < 0 || q2 <= q1)
-            {
-                return false;
-            }
-
-            value = line.Substring(q1 + 1, q2 - q1 - 1);
-            return true;
         }
 
         private static IEnumerable<InputValueFieldInfo> ParseInlineFields(string line)

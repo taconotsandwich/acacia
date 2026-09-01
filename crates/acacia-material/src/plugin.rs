@@ -31,7 +31,8 @@ use crate::pbr_features::{
     DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
 };
 use crate::project_material::{
-    prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialStore,
+    prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore,
+    AuthoredMaterialStore,
 };
 use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadows, ShadowFeature};
@@ -50,6 +51,7 @@ impl Plugin for UnlitPlugin {
         // Register shared resources (infrastructure from 6g)
         app.add_resource(MaterialStore::new());
         app.add_resource(AuthoredMaterialStore::new());
+        app.add_resource(AuthoredMaterialOverrideStore::new());
         app.add_resource(AuthoredMaterialGpuStore::new());
         app.add_resource(MeshGpuStore::new());
         app.add_resource(ModelBindGroupStore::new());

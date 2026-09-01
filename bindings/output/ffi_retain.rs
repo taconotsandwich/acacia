@@ -1202,6 +1202,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_polygon_collider_2d_set();
         fn acacia_profiler_begin_scope();
         fn acacia_profiler_end_scope();
+        fn acacia_project_material_clear_overrides();
+        fn acacia_project_material_get_texture();
+        fn acacia_project_material_get_uniform();
+        fn acacia_project_material_set_texture();
+        fn acacia_project_material_set_uniform();
         fn acacia_query_begin();
         fn acacia_query_end();
         fn acacia_query_next_archetype();
@@ -2865,6 +2870,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_polygon_collider_2d_set as *const () as usize);
     black_box(acacia_profiler_begin_scope as *const () as usize);
     black_box(acacia_profiler_end_scope as *const () as usize);
+    black_box(acacia_project_material_clear_overrides as *const () as usize);
+    black_box(acacia_project_material_get_texture as *const () as usize);
+    black_box(acacia_project_material_get_uniform as *const () as usize);
+    black_box(acacia_project_material_set_texture as *const () as usize);
+    black_box(acacia_project_material_set_uniform as *const () as usize);
     black_box(acacia_query_begin as *const () as usize);
     black_box(acacia_query_end as *const () as usize);
     black_box(acacia_query_next_archetype as *const () as usize);

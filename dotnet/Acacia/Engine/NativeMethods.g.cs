@@ -9504,6 +9504,116 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Set a typed uniform override on an authored project material.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_set_uniform")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_project_material_set_uniform_native(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, byte kind, IntPtr words, UIntPtr word_count);
+
+    internal static StatusCode acacia_project_material_set_uniform(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, byte kind, IntPtr words, UIntPtr word_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_project_material_set_uniform_native(id_lo, id_hi, binding_signature, property_key, kind, words, word_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_project_material_set_uniform_native(id_lo, id_hi, binding_signature, property_key, kind, words, word_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_project_material_set_uniform", __ffiStart);
+        }
+    }
+
+    /// <summary>Read a typed uniform value from an authored project material.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_get_uniform")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_project_material_get_uniform_native(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, byte kind, IntPtr out_words, UIntPtr word_count);
+
+    internal static StatusCode acacia_project_material_get_uniform(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, byte kind, IntPtr out_words, UIntPtr word_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_project_material_get_uniform_native(id_lo, id_hi, binding_signature, property_key, kind, out_words, word_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_project_material_get_uniform_native(id_lo, id_hi, binding_signature, property_key, kind, out_words, word_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_project_material_get_uniform", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a texture override on an authored project material.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_set_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_project_material_set_texture_native(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, IntPtr asset_id);
+
+    internal static StatusCode acacia_project_material_set_texture(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, IntPtr asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_project_material_set_texture_native(id_lo, id_hi, binding_signature, property_key, asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_project_material_set_texture_native(id_lo, id_hi, binding_signature, property_key, asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_project_material_set_texture", __ffiStart);
+        }
+    }
+
+    /// <summary>Read a texture value from an authored project material.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_get_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_project_material_get_texture_native(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_project_material_get_texture(ulong id_lo, ulong id_hi, ulong binding_signature, ulong property_key, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_project_material_get_texture_native(id_lo, id_hi, binding_signature, property_key, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_project_material_get_texture_native(id_lo, id_hi, binding_signature, property_key, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_project_material_get_texture", __ffiStart);
+        }
+    }
+
+    /// <summary>Clear all runtime overrides from an authored project material.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_clear_overrides")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_project_material_clear_overrides_native(ulong id_lo, ulong id_hi, ulong binding_signature);
+
+    internal static StatusCode acacia_project_material_clear_overrides(ulong id_lo, ulong id_hi, ulong binding_signature)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_project_material_clear_overrides_native(id_lo, id_hi, binding_signature);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_project_material_clear_overrides_native(id_lo, id_hi, binding_signature);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_project_material_clear_overrides", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Insert an unlit material into the MaterialStore with the given UUID and base color.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_unlit")]

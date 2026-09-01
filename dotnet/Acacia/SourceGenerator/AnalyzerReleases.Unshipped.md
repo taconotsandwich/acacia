@@ -29,3 +29,5 @@ ACACIA106 | Acacia.Networking | Error | [NetMessage] struct must implement INetM
 ACACIA201 | Acacia.Behavior | Error | Behavior leaf method has an invalid signature
 ACACIA202 | Acacia.Behavior | Error | Duplicate behavior leaf name
 ACACIA203 | Acacia.Behavior | Error | Behavior leaf class must be partial
+ACACIA301 | Acacia.Materials | Error | Invalid project material binding descriptor
+ACACIA302 | Acacia.Materials | Error | Duplicate project material managed type

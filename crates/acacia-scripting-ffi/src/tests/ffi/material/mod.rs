@@ -9,6 +9,8 @@ fn setup_world() -> World {
     world
 }
 
+mod project;
+
 #[test]
 fn create_and_get_color() {
     let mut world = setup_world();

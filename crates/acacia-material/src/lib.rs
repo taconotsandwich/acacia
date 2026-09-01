@@ -78,10 +78,11 @@ pub use material_instance::{
     MaterialPropertyValue, MATERIAL_INSTANCE_SCHEMA,
 };
 pub use material_shader::{
-    MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass,
-    MaterialPassDescriptor, MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor,
-    MaterialSampler, MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor,
-    MaterialTextureColorSpace, MATERIAL_SHADER_SCHEMA,
+    material_binding_signature, material_property_key, MaterialBlendMode, MaterialCullMode,
+    MaterialDepthCompare, MaterialFrontFace, MaterialPass, MaterialPassDescriptor,
+    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler,
+    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureColorSpace,
+    MATERIAL_SHADER_SCHEMA,
 };
 pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
 pub use pbr_features::{
@@ -91,7 +92,8 @@ pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
     AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
-    AuthoredMaterialPipelines, AuthoredMaterialStore,
+    AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore, AuthoredMaterialPipelines,
+    AuthoredMaterialPropertyKind, AuthoredMaterialStore,
 };
 pub use scene_color::{
     prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,

@@ -7,6 +7,22 @@ use serde::{Deserialize, Serialize};
 use crate::TextureSampler;
 
 pub const MATERIAL_SHADER_SCHEMA: u32 = 1;
+const PROJECT_MATERIAL_BINDING_DOMAIN: &[u8] = b"Acacia.ProjectMaterial:v1\0";
+
+pub fn material_property_key(name: &str) -> u64 {
+    xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)
+}
+
+pub fn material_binding_signature(properties: &[MaterialProperty]) -> u64 {
+    let mut schema = Vec::from(PROJECT_MATERIAL_BINDING_DOMAIN);
+    for property in properties {
+        schema.extend_from_slice(property.kind_name().as_bytes());
+        schema.push(b':');
+        schema.extend_from_slice(property.name().as_bytes());
+        schema.push(0);
+    }
+    xxhash_rust::xxh64::xxh64(&schema, 0)
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialShaderDescriptor {
@@ -264,6 +280,20 @@ impl MaterialProperty {
             | Self::Uint { name, .. }
             | Self::Bool { name, .. }
             | Self::Texture2d { name, .. } => name,
+        }
+    }
+
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            Self::Float { .. } => "float",
+            Self::Vec2 { .. } => "vec2",
+            Self::Vec3 { .. } => "vec3",
+            Self::Vec4 { .. } => "vec4",
+            Self::Color { .. } => "color",
+            Self::Sint { .. } => "sint",
+            Self::Uint { .. } => "uint",
+            Self::Bool { .. } => "bool",
+            Self::Texture2d { .. } => "texture2d",
         }
     }
 }
