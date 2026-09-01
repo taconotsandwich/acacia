@@ -69,32 +69,20 @@ impl AcaciaApp {
     }
 
     fn has_frame_work(&self) -> bool {
-        self.app
-            .world
-            .get_resource::<FrameDemand>()
-            .map(|demand| demand.has_update_work() || demand.has_render_work())
-            .unwrap_or(true)
+        let demand = self.app.world.resource::<FrameDemand>();
+        demand.has_update_work() || demand.has_render_work()
     }
 
     fn has_render_work(&self) -> bool {
-        self.app
-            .world
-            .get_resource::<FrameDemand>()
-            .map(|demand| demand.has_render_work())
-            .unwrap_or(true)
+        self.app.world.resource::<FrameDemand>().has_render_work()
     }
 
     fn take_frame_execution(&self) -> Option<FrameExecution> {
-        let Some(demand) = self.app.world.get_resource::<FrameDemand>() else {
-            return Some(FrameExecution::UpdateAndRender);
-        };
-        execution_for_work(demand.take_work())
+        execution_for_work(self.app.world.resource::<FrameDemand>().take_work())
     }
 
     fn request_frame(&self) {
-        if let Some(demand) = self.app.world.get_resource::<FrameDemand>() {
-            demand.request_frame();
-        }
+        self.app.world.resource::<FrameDemand>().request_frame();
     }
 
     #[cfg(not(target_arch = "wasm32"))]

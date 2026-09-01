@@ -19,6 +19,7 @@ impl Event for MyEvent {}
 fn app_new_is_valid() {
     let app = App::new();
     assert_eq!(app.world.alive_count(), 0);
+    assert!(app.world.get_resource::<crate::FrameDemand>().is_some());
 }
 
 #[test]

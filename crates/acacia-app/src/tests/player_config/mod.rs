@@ -201,3 +201,25 @@ fn frame_modes_reject_unknown_ffi_values() {
     assert_eq!(FrameRenderMode::from_u8(1), Some(FrameRenderMode::OnDemand));
     assert_eq!(FrameRenderMode::from_u8(2), None);
 }
+
+#[test]
+fn applying_player_settings_updates_the_existing_frame_demand() {
+    let mut world = acacia_ecs::World::new();
+    let demand = FrameDemand::default();
+    world.insert_resource(demand.clone());
+    let config = PlayerConfig {
+        frame_update_mode: FrameUpdateMode::OnDemand,
+        frame_render_mode: FrameRenderMode::OnDemand,
+        ..PlayerConfig::default()
+    };
+
+    let apply = config.prepare_apply(&world).unwrap();
+    apply(&mut world);
+
+    assert_eq!(demand.update_mode(), FrameUpdateMode::OnDemand);
+    assert_eq!(demand.render_mode(), FrameRenderMode::OnDemand);
+    assert_eq!(
+        world.resource::<PlayerConfig>().frame_update_mode,
+        FrameUpdateMode::OnDemand
+    );
+}

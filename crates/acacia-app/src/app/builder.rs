@@ -2,13 +2,16 @@ use super::App;
 
 use acacia_ecs::{Event, IntoSystem, Phase, Resource, Schedule, World};
 
+use crate::frame_demand::FrameDemand;
 use crate::plugin::{Plugin, PluginGroup};
 use crate::settings::{SettingsProvider, SettingsRegistry};
 
 impl App {
     pub fn new() -> Self {
+        let mut world = World::new();
+        world.insert_resource(FrameDemand::default());
         Self {
-            world: World::new(),
+            world,
             schedule: Schedule::new(),
         }
     }

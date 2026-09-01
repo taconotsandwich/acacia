@@ -16,7 +16,8 @@ use crate::settings::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
     SettingsSection,
 };
-use crate::settings::{SettingsError, SettingsProvider};
+use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use crate::FrameDemand;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
@@ -166,6 +167,26 @@ impl SettingsProvider for PlayerConfig {
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let config: Self = from_value(Value::Table(table.clone()))?;
         config.validate_web_scaling()
+    }
+
+    fn prepare_apply(
+        self,
+        world: &acacia_ecs::World,
+    ) -> Result<PreparedSettingsApply, SettingsError> {
+        let demand = world
+            .get_resource::<FrameDemand>()
+            .map(|demand| demand.clone());
+        let update_mode = self.frame_update_mode;
+        let render_mode = self.frame_render_mode;
+        Ok(alloc::boxed::Box::new(move |world| {
+            if let Some(demand) = demand {
+                demand.set_update_mode(update_mode);
+                demand.set_render_mode(render_mode);
+            } else {
+                world.insert_resource(FrameDemand::new(update_mode, render_mode));
+            }
+            world.insert_resource(self);
+        }))
     }
 }
 
