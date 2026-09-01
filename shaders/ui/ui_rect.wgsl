@@ -87,20 +87,25 @@ fn radius_for_point(centered: vec2<f32>, radii: vec4<f32>) -> f32 {
 
 // Signed distance to a rounded rect of `size` with per-corner radii, evaluated
 // at local point `p` (0..size); negative inside.
+//
+// The `min(max(q.x, q.y), 0.0)` term carries the interior distance. Without it
+// the function returns `-r` everywhere inside, which is a constant `0.0` for a
+// square-cornered rect: `fwidth` then vanishes on fully-interior quads and the
+// edge `smoothstep` degenerates to an undefined `edge0 == edge1` evaluation.
 fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
-    let half = size * 0.5;
+    let half = max(size * 0.5, vec2<f32>(0.0));
     let centered = p - half;
     var r = radius_for_point(centered, radii);
-    r = min(r, min(half.x, half.y));
+    r = clamp(r, 0.0, min(half.x, half.y));
     let q = abs(centered) - half + vec2<f32>(r);
-    return length(max(q, vec2<f32>(0.0))) - r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let p = in.uv * in.size;
     let d_outer = sdf_rounded_rect(p, in.size, in.corner_radii);
-    let px = fwidth(d_outer);
+    let px = max(fwidth(d_outer), 0.0001);
     var alpha = 1.0 - smoothstep(-px, px, d_outer);
 
     let bw = in.border_widths; // [top, right, bottom, left]
