@@ -373,6 +373,20 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
 /// input/window resources native controls need, then resolve styles, lay out,
 /// and shape text so hit-testing and control geometry are ready.
 pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
+    input_canvas_scaled(html, width, height, 1.0)
+}
+
+/// [`input_canvas`] on a window with a display scale factor: `width`/`height`
+/// are physical pixels, so the canvas lays out across `width / scale_factor` by
+/// `height / scale_factor` logical pixels.
+pub(super) fn input_canvas_scaled(
+    html: &str,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+) -> (World, acacia_core::Entity) {
+    let logical_width = width as f32 / scale_factor as f32;
+    let logical_height = height as f32 / scale_factor as f32;
     let doc = crate::parse_ui_document(html);
     let state = build_canvas_state_from_doc(
         &doc,
@@ -384,7 +398,7 @@ pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acaci
             sort_order: 0,
             target_camera: None,
             world_placement: None,
-            reference_resolution: [width as f32, height as f32],
+            reference_resolution: [logical_width, logical_height],
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
@@ -398,7 +412,7 @@ pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acaci
     world.insert_resource(WindowState {
         width,
         height,
-        scale_factor: 1.0,
+        scale_factor,
         ..WindowState::default()
     });
     world.insert_resource(acacia_window::WindowCommands::default());
