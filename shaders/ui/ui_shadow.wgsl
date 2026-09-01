@@ -67,11 +67,14 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     return out;
 }
 
+// Negative inside. The `min(max(p.x, p.y), 0.0)` term carries the interior
+// distance; without it the result is a constant `-r`, which is `0.0` for a
+// square-cornered shadow and leaves the sharp-edge `fwidth` below degenerate.
 fn sdf_rounded_rect(uv: vec2<f32>, size: vec2<f32>, radius: f32) -> f32 {
-    let half = size * 0.5;
-    let r = min(radius, min(half.x, half.y));
+    let half = max(size * 0.5, vec2<f32>(0.0));
+    let r = clamp(radius, 0.0, min(half.x, half.y));
     let p = abs(uv * size - half) - half + vec2<f32>(r);
-    return length(max(p, vec2<f32>(0.0))) - r;
+    return min(max(p.x, p.y), 0.0) + length(max(p, vec2<f32>(0.0))) - r;
 }
 
 @fragment
@@ -79,7 +82,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let d = sdf_rounded_rect(in.uv, in.size, in.corner_radius);
 
     // sigma controls the blur falloff; when blur_radius is 0 use sharp edge
-    let sigma = select(fwidth(d), in.blur_radius * 0.5, in.blur_radius > 0.0);
+    let sigma = max(
+        select(fwidth(d), in.blur_radius * 0.5, in.blur_radius > 0.0),
+        0.0001,
+    );
 
     // Outset: opaque inside SDF, fading out. Inset: transparent inside, opaque outside.
     let outset_alpha = 1.0 - smoothstep(-sigma, sigma, d);
