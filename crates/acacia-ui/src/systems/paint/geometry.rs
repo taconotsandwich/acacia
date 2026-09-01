@@ -125,31 +125,41 @@ pub(super) fn emit_node_geometry_with_opacity(
         });
     }
 
-    // Text
     if let Some(shaped) = shaped {
-        let c = style.color;
-        for line in &shaped.lines {
-            let text_offset_x = match text_positioning {
-                TextPositioning::Flow => {
-                    line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
-                }
-                TextPositioning::Positioned => 0.0,
-            };
-            for glyph in &line.glyphs {
-                if glyph.width > 0.0 && glyph.height > 0.0 {
-                    geo.text.push(UiTextInstance {
-                        position: [layout.x + text_offset_x + glyph.x, layout.y + glyph.y],
-                        size: [glyph.width, glyph.height],
-                        uv_min: glyph.uv_min,
-                        uv_max: glyph.uv_max,
-                        color: [c.r, c.g, c.b, c.a * opacity],
-                    });
-                }
-            }
-        }
+        append_shaped_text(&mut geo, style, layout, shaped, opacity, text_positioning);
     }
 
     geo
+}
+
+fn append_shaped_text(
+    geo: &mut NodeGeometry,
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    shaped: &ShapedText,
+    opacity: f32,
+    positioning: TextPositioning,
+) {
+    let color = style.color;
+    for line in &shaped.lines {
+        let text_offset_x = match positioning {
+            TextPositioning::Flow => {
+                line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
+            }
+            TextPositioning::Positioned => 0.0,
+        };
+        for glyph in &line.glyphs {
+            if glyph.width > 0.0 && glyph.height > 0.0 {
+                geo.text.push(UiTextInstance {
+                    position: [layout.x + text_offset_x + glyph.x, layout.y + glyph.y],
+                    size: [glyph.width, glyph.height],
+                    uv_min: glyph.uv_min,
+                    uv_max: glyph.uv_max,
+                    color: [color.r, color.g, color.b, color.a * opacity],
+                });
+            }
+        }
+    }
 }
 
 fn ui_image_length(value: LengthPercentage) -> UiImageLength {
@@ -212,7 +222,7 @@ fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout 
 pub(super) fn shaped_line_width(line: &acacia_ui_text::ShapedLine) -> f32 {
     line.glyphs
         .iter()
-        .map(|glyph| glyph.x + glyph.width)
+        .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0f32, f32::max)
 }
 

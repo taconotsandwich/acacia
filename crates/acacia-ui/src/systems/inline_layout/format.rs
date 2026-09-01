@@ -281,6 +281,7 @@ impl Formatter<'_> {
             let line_rtl = shaped_line.rtl;
             for mut glyph in shaped_line.glyphs {
                 let node = glyph.metadata as u32;
+                glyph.layout_x += base_x;
                 glyph.x += base_x;
                 glyph.y = line_top + glyph.y - shaped_line.top;
                 self.glyphs.push(PlacedGlyph {
@@ -383,6 +384,7 @@ impl Formatter<'_> {
                 .iter_mut()
                 .filter(|glyph| glyph.line == line_index)
             {
+                glyph.glyph.layout_x += offset;
                 glyph.glyph.x += offset;
             }
             for placed in self
@@ -401,9 +403,9 @@ impl Formatter<'_> {
         for glyph in &self.glyphs {
             let line = self.lines[glyph.line];
             let rect = LayoutResult {
-                x: glyph.glyph.x,
+                x: glyph.glyph.layout_x,
                 y: line.y,
-                width: glyph.glyph.width,
+                width: glyph.glyph.advance_width,
                 height: line.height,
             };
             extend_bound(&mut bounds, (glyph.node, glyph.line), rect);
@@ -620,6 +622,6 @@ fn max_item_line_height(state: &UICanvasState, items: &[InlineItem]) -> f32 {
 fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
-        .map(|glyph| glyph.x + glyph.width)
+        .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0, f32::max)
 }

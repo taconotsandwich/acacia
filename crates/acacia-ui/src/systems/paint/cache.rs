@@ -57,8 +57,10 @@ pub(super) fn paint_node_cached(
     layout_tree: &LayoutTree,
     inline_layout: &crate::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
+    shaped_text_keys: &HashMap<u32, TextMeasureKey>,
     cache: &mut GeometryCache,
     compositor_opacity: &HashMap<u32, f32>,
+    composition: Option<&UiTextComposition>,
     focused_node: Option<u32>,
     caret: usize,
     idx: u32,
@@ -68,11 +70,26 @@ pub(super) fn paint_node_cached(
     builder: &mut DrawListBuilder,
 ) {
     let node = &dom.nodes[idx as usize];
+    if composition.is_some_and(|active| node.is_text() && node.parent == Some(active.control)) {
+        return;
+    }
     let style = &node.computed_style;
-    let control_shaped = dom
-        .direct_text_nodes(idx)
-        .next()
-        .and_then(|text_node| shaped_text.get(&text_node));
+    let direct_text = dom.direct_text_nodes(idx).next();
+    let active_composition = composition.filter(|active| active.control == idx);
+    let control_shape_node = active_composition.map_or(direct_text, |_| Some(idx));
+    let control_shaped = control_shape_node.and_then(|text_node| shaped_text.get(&text_node));
+    let control_text = control_shape_node
+        .and_then(|text_node| shaped_text_keys.get(&text_node))
+        .map_or("", |key| key.text.as_str());
+    let control_caret = active_composition.map_or(caret, UiTextComposition::display_caret);
+    let composition_range = active_composition.map(UiTextComposition::display_range);
+    let text_input_paint = crate::systems::controls::TextInputPaintState {
+        shaped: control_shaped,
+        text: control_text,
+        focused: focused_node == Some(idx),
+        caret: control_caret,
+        composition_range,
+    };
 
     if style.display == Display::None {
         return;
@@ -129,9 +146,7 @@ pub(super) fn paint_node_cached(
                 &mut geo,
                 node,
                 &absolute_layout,
-                control_shaped,
-                focused_node == Some(idx),
-                caret,
+                text_input_paint.clone(),
                 1.0,
             );
             replay_geometry_with_opacity(&geo, builder, opacity);
@@ -149,9 +164,7 @@ pub(super) fn paint_node_cached(
                 &mut geo,
                 node,
                 &absolute_layout,
-                control_shaped,
-                focused_node == Some(idx),
-                caret,
+                text_input_paint,
                 style.opacity,
             );
             replay_geometry(&geo, builder);
@@ -176,8 +189,10 @@ pub(super) fn paint_node_cached(
             layout_tree,
             inline_layout,
             shaped_text,
+            shaped_text_keys,
             cache,
             compositor_opacity,
+            composition,
             focused_node,
             caret,
             child_idx,

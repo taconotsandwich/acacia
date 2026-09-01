@@ -69,6 +69,7 @@ pub fn ui_layout_system(world: &mut World) {
                 compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
             }
             reshape_text_at_final_widths(state, font_system);
+            reshape_text_input_composition(state, font_system);
         }
 
         state.geometry_cache.clear();
@@ -266,6 +267,36 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         state.shaped_text_atlas_keys.remove(&idx);
         state.shaped_text.insert(idx, shaped);
     }
+}
+
+fn reshape_text_input_composition(state: &mut UICanvasState, font_system: &mut FontSystem) {
+    let Some(composition) = state.text_composition.clone() else {
+        return;
+    };
+    let control = composition.control;
+    let node = &state.dom.nodes[control as usize];
+    let Some(taffy_id) = node.taffy_node else {
+        return;
+    };
+    let committed = state.dom.direct_text_content(control).unwrap_or_default();
+    let display = composition.display_text(&committed);
+    let final_width = state.layout_tree.layout(taffy_id).width;
+    let key = text_measure_key(
+        control,
+        width_bucket(final_width),
+        &display,
+        &node.computed_style,
+    );
+    if state.shaped_text_keys.get(&control) == Some(&key) {
+        return;
+    }
+    let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
+        shape_node_text(font_system, &node.computed_style, &display, final_width)
+    });
+    state.measure_cache.insert(key.clone(), shaped.clone());
+    state.shaped_text_keys.insert(control, key);
+    state.shaped_text_atlas_keys.remove(&control);
+    state.shaped_text.insert(control, shaped);
 }
 
 fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {

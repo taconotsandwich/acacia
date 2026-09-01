@@ -118,7 +118,13 @@ pub fn ui_text_shaping_system(world: &mut World) {
         for i in 0..node_count {
             let idx = i as u32;
             let node = &state.dom.nodes[i];
-            if !node.is_text() || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+            let is_composition = state
+                .text_composition
+                .as_ref()
+                .is_some_and(|composition| composition.control == idx);
+            if (!node.is_text() && !is_composition)
+                || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY)
+            {
                 continue;
             }
             let font_size = node.computed_style.font_size;

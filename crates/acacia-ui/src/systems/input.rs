@@ -9,7 +9,9 @@ use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
 use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
 
-use crate::canvas_state::{UICanvasState, UiDocumentStore, UiEventQueue, UiEventType};
+use crate::canvas_state::{
+    UICanvasState, UiDocumentStore, UiEventQueue, UiEventType, UiTextComposition,
+};
 use crate::dom::DomTree;
 
 use acacia_ui_controls::{StepOp, TextEditKeys};
@@ -24,6 +26,7 @@ use super::{
 
 mod dispatch;
 mod hit_test;
+mod text_edit;
 
 pub use dispatch::ui_input_system;
 pub(super) use hit_test::canvas_pointer_position;

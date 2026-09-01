@@ -17,7 +17,8 @@ pub fn ui_input_system(world: &mut World) {
         pointer_down,
         pointer_up,
         scroll_delta,
-        typed_text,
+        text_events,
+        text_composition,
         edit_keys,
         slider_step,
     ) = {
@@ -46,7 +47,8 @@ pub fn ui_input_system(world: &mut World) {
         // Native text-editing facts, reused from the shared keyboard routing
         // (not the C#-facing event queue): committed printable text plus the
         // edit keys that fired this frame.
-        let typed_text = input.raw_state.keyboard.text_this_frame().to_owned();
+        let text_events = input.raw_state.keyboard.text_events_this_frame().to_vec();
+        let text_composition = input.raw_state.keyboard.composition().clone();
         let key_down = |path: &str| {
             input
                 .interner
@@ -91,7 +93,8 @@ pub fn ui_input_system(world: &mut World) {
             pointer_down,
             pointer_up,
             scroll,
-            typed_text,
+            text_events,
+            text_composition,
             edit_keys,
             slider_step,
         )
@@ -135,6 +138,7 @@ pub fn ui_input_system(world: &mut World) {
             }
             if let Some(focused) = state.focused_node {
                 if is_within_disabled_control(&state.dom, focused) {
+                    text_edit::clear_text_composition(state);
                     state.focused_node = None;
                     state.caret = 0;
                     state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
@@ -217,6 +221,7 @@ pub fn ui_input_system(world: &mut World) {
                         )
                     });
                 if state.focused_node != focus_target {
+                    text_edit::clear_text_composition(state);
                     if let Some(previous) = state.focused_node {
                         state.dom.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
                     }
@@ -230,7 +235,7 @@ pub fn ui_input_system(world: &mut World) {
                                 .dom
                                 .direct_text_content(next)
                                 .as_deref()
-                                .map(|text| text.chars().count())
+                                .map(|text| text.len())
                                 .unwrap_or(0)
                         } else {
                             0
@@ -311,35 +316,20 @@ pub fn ui_input_system(world: &mut World) {
                 state.pressed_node = None;
             }
 
-            // Native text editing: apply this frame's typed characters and edit
-            // keys to the focused input's runtime text/caret. Text changes trigger a
-            // reshape (LAYOUT_DIRTY); a bare caret move only repaints (PAINT_DIRTY).
+            // Native text editing: apply committed text exactly once, keep IME
+            // preedit outside the DOM value, and edit by grapheme boundaries.
             if let Some(focused) = state.focused_node {
                 let is_editable = control_kind(&state.dom.nodes[focused as usize])
                     == Some(ControlKind::TextInput)
                     && !state.dom.nodes[focused as usize].is_disabled();
-                if is_editable && (!typed_text.is_empty() || edit_keys.any()) {
-                    let text = state.dom.direct_text_content(focused).unwrap_or_default();
-                    let (new_text, new_caret) = acacia_ui_controls::apply_text_edit(
-                        &text,
-                        state.caret,
-                        &typed_text,
+                if is_editable {
+                    text_edit::apply_text_input_frame(
+                        state,
+                        focused,
+                        &text_events,
+                        &text_composition,
                         edit_keys,
                     );
-                    if new_text != text {
-                        let text_node = state.dom.set_text_content(focused, new_text);
-                        state.caret = new_caret;
-                        state.dom.mark_dirty(
-                            text_node,
-                            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-                        );
-                        state.dom.nodes[focused as usize]
-                            .dirty
-                            .insert(DirtyFlags::PAINT_DIRTY);
-                    } else if new_caret != state.caret {
-                        state.caret = new_caret;
-                        state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
-                    }
                 }
             }
 

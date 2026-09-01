@@ -78,6 +78,7 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
         pressed_node: None,
         focused_node: None,
         caret: 0,
+        text_composition: None,
         compositor_opacity: HashMap::new(),
     };
 

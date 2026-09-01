@@ -16,7 +16,7 @@ use acacia_ui_style::{
 use acacia_ui_text::ShapedText;
 
 use crate::canvas::CanvasScaleMode;
-use crate::canvas_state::{UiDebugHighlight, UiDocumentStore};
+use crate::canvas_state::{TextMeasureKey, UiDebugHighlight, UiDocumentStore, UiTextComposition};
 use crate::dom::DomTree;
 use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};
 

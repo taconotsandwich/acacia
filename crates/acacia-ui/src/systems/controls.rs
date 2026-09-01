@@ -31,6 +31,15 @@ const CONTROL_KNOB: [f32; 4] = [0.95, 0.95, 0.97, 1.0];
 /// Rendered caret thickness in layout pixels.
 const CARET_WIDTH: f32 = 1.5;
 
+#[derive(Clone)]
+pub(super) struct TextInputPaintState<'a> {
+    pub(super) shaped: Option<&'a ShapedText>,
+    pub(super) text: &'a str,
+    pub(super) focused: bool,
+    pub(super) caret: usize,
+    pub(super) composition_range: Option<std::ops::Range<usize>>,
+}
+
 /// The interactive control kinds recognised by the native input path. The tag
 /// vocabulary matches the authoring templates (`toggle`/`slider`/`input`) and
 /// the runtime `<button>` element.
@@ -165,22 +174,12 @@ pub(super) fn step_slider_value(
 // Text editing
 // ---------------------------------------------------------------------------
 
-/// The caret's x offset from the text origin, given the shaped input text and a
-/// char-index caret. Caret at 0 (or empty text) sits at the origin; a caret
-/// past the last glyph sits at the run's trailing edge. Glyph index is treated
-/// as char index, which holds for the simple Latin text v1 targets.
-pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, caret: usize) -> f32 {
+/// The caret's x offset from the text origin for a UTF-8 byte position.
+pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> f32 {
     let Some(line) = shaped.and_then(|shaped| shaped.lines.first()) else {
         return 0.0;
     };
-    if caret == 0 || line.glyphs.is_empty() {
-        return 0.0;
-    }
-    if caret >= line.glyphs.len() {
-        let last = line.glyphs.last().expect("glyphs non-empty checked above");
-        return last.x + last.width;
-    }
-    line.glyphs[caret].x
+    line.caret_offset_x(text, caret)
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +193,7 @@ fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UiRect
 fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
-        .map(|glyph| glyph.x + glyph.width)
+        .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0f32, f32::max)
 }
 
@@ -216,9 +215,7 @@ pub(super) fn append_control_parts(
     geo: &mut NodeGeometry,
     node: &DomNode,
     layout: &LayoutResult,
-    shaped: Option<&ShapedText>,
-    focused: bool,
-    caret: usize,
+    text_input: TextInputPaintState<'_>,
     opacity: f32,
 ) {
     match control_kind(node) {
@@ -257,14 +254,16 @@ pub(super) fn append_control_parts(
                 scale_alpha(CONTROL_KNOB, opacity),
             ));
         }
-        Some(ControlKind::TextInput) if focused => {
+        Some(ControlKind::TextInput) if text_input.focused => {
+            let shaped = text_input.shaped;
             let line_width = shaped
                 .and_then(|shaped| shaped.lines.first())
                 .map(shaped_line_width)
                 .unwrap_or(0.0);
             let offset =
                 text_align_offset_x(node.computed_style.text_align, layout.width, line_width);
-            let caret_x = layout.x + offset + caret_offset_x(shaped, caret);
+            let caret_x =
+                layout.x + offset + caret_offset_x(shaped, text_input.text, text_input.caret);
             let (caret_y, caret_h) = match shaped.and_then(|shaped| shaped.lines.first()) {
                 Some(line) => (layout.y + line.y, line.line_height.max(1.0)),
                 None => {
@@ -274,6 +273,21 @@ pub(super) fn append_control_parts(
             };
             let color = node.computed_style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
+            if let (Some(line), Some(range)) = (
+                shaped.and_then(|shaped| shaped.lines.first()),
+                text_input.composition_range,
+            ) {
+                let start = caret_offset_x(shaped, text_input.text, range.start);
+                let end = caret_offset_x(shaped, text_input.text, range.end);
+                let underline_y = layout.y + line.y + line.line_height.max(1.0) - 2.0;
+                geo.control_rects.push(fill_rect(
+                    layout.x + offset + start.min(end),
+                    underline_y,
+                    (end - start).abs().max(CARET_WIDTH),
+                    1.0,
+                    scale_alpha([color.r, color.g, color.b, alpha * 0.65], opacity),
+                ));
+            }
             geo.control_rects.push(fill_rect(
                 caret_x,
                 caret_y,

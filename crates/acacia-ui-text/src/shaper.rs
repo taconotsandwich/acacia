@@ -154,6 +154,8 @@ fn collect_shape(buffer: &Buffer) -> ShapedText {
                 cluster_start: glyph.start,
                 cluster_end: glyph.end,
                 bidi_level: glyph.level.number(),
+                layout_x: glyph.x,
+                advance_width: glyph.w,
                 x: physical.x as f32,
                 y: line_y + physical.y as f32,
                 width: glyph.w,

@@ -141,6 +141,30 @@ impl Default for UiFontAssets {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct UiTextComposition {
+    pub(crate) control: u32,
+    pub(crate) anchor: usize,
+    pub(crate) preedit: String,
+    pub(crate) selection: Option<(usize, usize)>,
+}
+
+impl UiTextComposition {
+    pub(crate) fn display_text(&self, committed: &str) -> String {
+        let mut display = committed.to_owned();
+        display.insert_str(self.anchor, &self.preedit);
+        display
+    }
+
+    pub(crate) fn display_caret(&self) -> usize {
+        self.anchor + self.selection.map_or(self.preedit.len(), |(_, end)| end)
+    }
+
+    pub(crate) fn display_range(&self) -> std::ops::Range<usize> {
+        self.anchor..self.anchor + self.preedit.len()
+    }
+}
+
 pub struct UICanvasState {
     pub dom: DomTree,
     pub layout_tree: LayoutTree,
@@ -220,10 +244,13 @@ pub struct UICanvasState {
     /// a canvas reload rebuilds the DOM from the authored document, resetting
     /// focus to none.
     pub focused_node: Option<u32>,
-    /// Caret position within the focused input's text, as a char index in
-    /// `0..=text.chars().count()`. Only meaningful while `focused_node` is
-    /// `Some`. Runtime-only, reset on reload.
+    /// Caret position within the focused input's text as a UTF-8 byte position.
+    /// It always rests on an extended-grapheme boundary. Only meaningful while
+    /// `focused_node` is `Some`. Runtime-only, reset on reload.
     pub caret: usize,
+    /// Uncommitted IME display state for the focused text input. This is kept
+    /// outside the DOM so preedit text never becomes the input's value.
+    pub(crate) text_composition: Option<UiTextComposition>,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     ///
     /// When a node has an active opacity transition it is promoted to a

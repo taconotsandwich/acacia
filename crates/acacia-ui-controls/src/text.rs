@@ -1,5 +1,7 @@
+use unicode_segmentation::UnicodeSegmentation;
+
 /// Which editing keys fired this frame. Printable characters arrive separately
-/// as committed text (winit's `TextInput`), never through these flags.
+/// as committed text, never through these flags.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct TextEditKeys {
     pub backspace: bool,
@@ -20,46 +22,78 @@ impl TextEditKeys {
 /// Apply this frame's caret navigation, deletions, and inserted text to
 /// `(text, caret)`, returning the new `(text, caret)`. Navigation and deletion
 /// are applied first, then printable characters are inserted at the caret.
-/// `caret` is a char index in `0..=text.chars().count()`; control characters in
-/// `typed` are ignored (IME/composition is out of scope for v1).
+/// `caret` is a UTF-8 byte position. Navigation and deletion stop at extended
+/// grapheme-cluster boundaries, so combining marks and emoji sequences remain
+/// intact. Control characters in `typed` are ignored.
 pub fn apply_text_edit(
     text: &str,
     caret: usize,
     typed: &str,
     keys: TextEditKeys,
 ) -> (String, usize) {
-    let mut chars: Vec<char> = text.chars().collect();
-    let mut caret = caret.min(chars.len());
+    let mut text = text.to_owned();
+    let mut caret = clamp_grapheme_boundary(&text, caret);
 
     if keys.home {
         caret = 0;
     }
     if keys.end {
-        caret = chars.len();
+        caret = text.len();
     }
     if keys.left {
-        caret = caret.saturating_sub(1);
+        caret = previous_grapheme_boundary(&text, caret);
     }
-    if keys.right && caret < chars.len() {
-        caret += 1;
+    if keys.right {
+        caret = next_grapheme_boundary(&text, caret);
     }
     if keys.backspace && caret > 0 {
-        chars.remove(caret - 1);
-        caret -= 1;
+        let previous = previous_grapheme_boundary(&text, caret);
+        text.replace_range(previous..caret, "");
+        caret = previous;
     }
-    if keys.delete && caret < chars.len() {
-        chars.remove(caret);
-    }
-
-    for ch in typed.chars() {
-        if ch.is_control() {
-            continue;
-        }
-        chars.insert(caret, ch);
-        caret += 1;
+    if keys.delete && caret < text.len() {
+        let next = next_grapheme_boundary(&text, caret);
+        text.replace_range(caret..next, "");
     }
 
-    (chars.into_iter().collect(), caret)
+    let committed: String = typed.chars().filter(|ch| !ch.is_control()).collect();
+    if !committed.is_empty() {
+        text.insert_str(caret, &committed);
+        caret += committed.len();
+    }
+
+    (text, caret)
+}
+
+/// Clamp an arbitrary byte position to the preceding extended-grapheme
+/// boundary in `text`.
+pub fn clamp_grapheme_boundary(text: &str, byte: usize) -> usize {
+    let byte = byte.min(text.len());
+    if byte == text.len() {
+        return byte;
+    }
+    text.grapheme_indices(true)
+        .map(|(index, _)| index)
+        .take_while(|&index| index <= byte)
+        .last()
+        .unwrap_or(0)
+}
+
+fn previous_grapheme_boundary(text: &str, byte: usize) -> usize {
+    let byte = clamp_grapheme_boundary(text, byte);
+    text.grapheme_indices(true)
+        .map(|(index, _)| index)
+        .take_while(|&index| index < byte)
+        .last()
+        .unwrap_or(0)
+}
+
+fn next_grapheme_boundary(text: &str, byte: usize) -> usize {
+    let byte = clamp_grapheme_boundary(text, byte);
+    text.grapheme_indices(true)
+        .map(|(index, grapheme)| index + grapheme.len())
+        .find(|&end| end > byte)
+        .unwrap_or(text.len())
 }
 
 #[cfg(test)]

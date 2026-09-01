@@ -362,6 +362,7 @@ pub fn build_canvas_state_from_doc(
         // above already reset to their authored values.
         focused_node: None,
         caret: 0,
+        text_composition: None,
         compositor_opacity: HashMap::new(),
     }
 }

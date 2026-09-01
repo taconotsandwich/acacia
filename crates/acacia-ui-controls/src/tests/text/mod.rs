@@ -74,3 +74,56 @@ fn text_edit_navigation_clamps_at_bounds() {
     };
     assert_eq!(apply_text_edit("abc", 3, "", right).1, 3);
 }
+
+#[test]
+fn text_edit_treats_combining_sequence_as_one_grapheme() {
+    let combined = "e\u{301}x";
+    let left = TextEditKeys {
+        left: true,
+        ..Default::default()
+    };
+    assert_eq!(apply_text_edit(combined, combined.len(), "", left).1, 3);
+
+    let backspace = TextEditKeys {
+        backspace: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        apply_text_edit(combined, 3, "", backspace),
+        ("x".to_owned(), 0)
+    );
+}
+
+#[test]
+fn text_edit_treats_emoji_zwj_sequence_as_one_grapheme() {
+    let family = "👨‍👩‍👧‍👦";
+    let text = format!("{family}!");
+    let delete = TextEditKeys {
+        delete: true,
+        ..Default::default()
+    };
+    assert_eq!(apply_text_edit(&text, 0, "", delete), ("!".to_owned(), 0));
+
+    let right = TextEditKeys {
+        right: true,
+        ..Default::default()
+    };
+    assert_eq!(apply_text_edit(&text, 0, "", right).1, family.len());
+}
+
+#[test]
+fn text_edit_uses_utf8_byte_caret_positions() {
+    let (text, caret) = apply_text_edit("é", "é".len(), "你", TextEditKeys::default());
+    assert_eq!(text, "é你");
+    assert_eq!(caret, "é你".len());
+}
+
+#[test]
+fn text_edit_clamps_invalid_caret_to_a_grapheme_boundary() {
+    let text = "e\u{301}x";
+    assert_eq!(clamp_grapheme_boundary(text, 2), 0);
+    assert_eq!(
+        apply_text_edit(text, 2, "z", TextEditKeys::default()),
+        ("ze\u{301}x".to_owned(), 1)
+    );
+}

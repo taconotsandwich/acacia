@@ -93,6 +93,6 @@ fn slider_math_stays_finite_when_f32_range_span_overflows() {
 
 #[test]
 fn caret_offset_x_is_zero_without_glyphs() {
-    assert_eq!(caret_offset_x(None, 0), 0.0);
-    assert_eq!(caret_offset_x(None, 5), 0.0);
+    assert_eq!(caret_offset_x(None, "", 0), 0.0);
+    assert_eq!(caret_offset_x(None, "hello", 5), 0.0);
 }

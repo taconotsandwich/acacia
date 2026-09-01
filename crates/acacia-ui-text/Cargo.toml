@@ -20,3 +20,4 @@ cosmic-text.workspace  = true
 thiserror.workspace    = true
 tracing.workspace      = true
 hashbrown.workspace    = true
+unicode-segmentation.workspace = true

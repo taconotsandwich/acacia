@@ -107,6 +107,7 @@ pub(super) fn translate_shape(shape: &mut ShapedText, x: f32, y: f32) {
         line.top += y;
         line.y += y;
         for glyph in &mut line.glyphs {
+            glyph.layout_x += x;
             glyph.x += x;
             glyph.y += y;
         }
