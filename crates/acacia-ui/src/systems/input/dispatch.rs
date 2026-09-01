@@ -170,7 +170,7 @@ pub fn ui_input_system(world: &mut World) {
                 if let Some(previous) = state.hovered_node {
                     push_ui_event(
                         event_queue.as_deref_mut(),
-                        UiEventType::PointerExit,
+                        UiActionKind::PointerExit,
                         entity,
                         previous,
                         event_position,
@@ -181,7 +181,7 @@ pub fn ui_input_system(world: &mut World) {
                 if let Some(current) = hovered_node {
                     push_ui_event(
                         event_queue.as_deref_mut(),
-                        UiEventType::PointerEnter,
+                        UiActionKind::PointerEnter,
                         entity,
                         current,
                         event_position,
@@ -197,7 +197,7 @@ pub fn ui_input_system(world: &mut World) {
                     state.pressed_node = Some(target);
                     push_ui_event(
                         event_queue.as_deref_mut(),
-                        UiEventType::PointerDown,
+                        UiActionKind::PointerDown,
                         entity,
                         target,
                         event_position,
@@ -271,7 +271,7 @@ pub fn ui_input_system(world: &mut World) {
                     if !is_within_disabled_control(&state.dom, target) {
                         push_ui_event(
                             event_queue.as_deref_mut(),
-                            UiEventType::PointerUp,
+                            UiActionKind::PointerUp,
                             entity,
                             target,
                             event_position,
@@ -281,7 +281,7 @@ pub fn ui_input_system(world: &mut World) {
                         if hovered_node == Some(target) {
                             push_ui_event(
                                 event_queue.as_deref_mut(),
-                                UiEventType::Click,
+                                UiActionKind::Click,
                                 entity,
                                 target,
                                 event_position,
@@ -375,7 +375,7 @@ pub fn ui_input_system(world: &mut World) {
                         apply_scroll(state, target_idx, scroll_delta);
                         push_ui_event(
                             event_queue.as_deref_mut(),
-                            UiEventType::Scroll,
+                            UiActionKind::Scroll,
                             entity,
                             target_idx,
                             event_position,

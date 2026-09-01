@@ -22,19 +22,7 @@ public enum UiPresentationStyleProperty : byte
     ZIndex = 14,
 }
 
-public enum UiPresentationEventType : byte
-{
-    Mounted = 0,
-    Unmounted = 1,
-    PointerEnter = 2,
-    PointerExit = 3,
-    PointerDown = 4,
-    PointerUp = 5,
-    Click = 6,
-    Scroll = 7,
-}
-
-public readonly record struct UiActionId(ulong Value)
+public readonly record struct UiActionId(uint Value)
 {
     public static UiActionId None => default;
 
@@ -42,11 +30,11 @@ public readonly record struct UiActionId(ulong Value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         byte[] bytes = Encoding.UTF8.GetBytes(action);
-        ulong hash = 0xcbf29ce484222325UL;
+        uint hash = 0x811c9dc5u;
         foreach (byte value in bytes)
         {
             hash ^= value;
-            hash *= 0x100000001b3UL;
+            hash *= 0x01000193u;
         }
         return new UiActionId(hash == 0 ? 1 : hash);
     }
@@ -56,7 +44,7 @@ public readonly record struct UiActionId(ulong Value)
 
 public readonly record struct UiPresentationActionEvent(
     UiActionId Action,
-    UiPresentationEventType Type,
+    UiActionKind Kind,
     Vector2 Position,
     Vector2 Delta,
     byte Button);
@@ -167,11 +155,11 @@ public sealed class UiPresentation
                 throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI presentation actions", StatusCode.InternalError));
             for (int index = 0; index < count; index++)
             {
-                UiPresentationEventType type = (UiPresentationEventType)native[index].EventType;
-                EnumGuards.ThrowIfUndefined(type, nameof(UiPresentationEventType));
+                UiActionKind kind = (UiActionKind)native[index].Kind;
+                EnumGuards.ThrowIfUndefined(kind, nameof(UiActionKind));
                 destination[index] = new UiPresentationActionEvent(
                     new UiActionId(native[index].ActionId),
-                    type,
+                    kind,
                     new Vector2(native[index].X, native[index].Y),
                     new Vector2(native[index].Dx, native[index].Dy),
                     native[index].Button);
@@ -186,7 +174,7 @@ public sealed class UiPresentation
             throw new ArgumentOutOfRangeException(nameof(logicalWindowPosition), "UI hit-test position must be finite.");
         EntityGuards.EnsureAlive(_canvas.Inner);
         byte hit;
-        ulong actionId;
+        uint actionId;
         StatusCode status = NativeMethods.acacia_ui_presentation_hit_test_window(
             _canvas.Inner,
             logicalWindowPosition.X,

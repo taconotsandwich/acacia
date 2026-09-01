@@ -235,8 +235,8 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
             }
             unsafe {
                 *out_events.add(written) = FfiUiActionEvent {
-                    action_id,
-                    event_type: event.event_type as u8,
+                    action_id: action_id.get(),
+                    kind: event.kind.to_u32(),
                     x: event.position[0],
                     y: event.position[1],
                     dx: event.delta[0],
@@ -263,7 +263,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_hit_test_window(
     x: f32,
     y: f32,
     out_hit: *mut u8,
-    out_action_id: *mut u64,
+    out_action_id: *mut u32,
 ) -> StatusCode {
     if out_hit.is_null() || out_action_id.is_null() || !x.is_finite() || !y.is_finite() {
         set_last_error("invalid UI hit-test arguments");
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_hit_test_window(
         let hit = acacia_ui::hit_test_canvas_from_window(world, &state, [x, y]);
         let action_id = hit
             .and_then(|node| acacia_ui::action_id_for_node(&state.dom, node))
-            .unwrap_or(0);
+            .map_or(0, |action| action.get());
         unsafe {
             *out_hit = u8::from(hit.is_some());
             *out_action_id = action_id;

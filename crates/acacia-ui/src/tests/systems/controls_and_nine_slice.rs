@@ -105,8 +105,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .attribute("value")
         .expect("stepping should write a value")
         .to_owned();
-    value
-        .to_string()
+    value.to_string()
 }
 
 #[test]
@@ -287,9 +286,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     pointer_frame(&mut world, [40.0, 16.0], &["Left"]);
     pointer_frame(&mut world, [40.0, 16.0], &[]);
-    let clicked = world.resource::<UiEventQueue>().events.iter().any(|event| {
-        event.event_type == crate::canvas_state::UiEventType::Click && event.dom_index == b
-    });
+    let clicked = world
+        .resource::<UiEventQueue>()
+        .events
+        .iter()
+        .any(|event| event.kind == UiActionKind::Click && event.dom_index == b);
     assert!(
         clicked,
         "a native button click should dispatch a Click event"

@@ -106,6 +106,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-tween",
     "acacia-ufbx",
     "acacia-ui",
+    "acacia-ui-api",
     "acacia-ui-controls",
     "acacia-ui-core",
     "acacia-ui-layout",

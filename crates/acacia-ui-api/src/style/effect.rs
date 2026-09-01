@@ -1,0 +1,149 @@
+//! Transform, filter, and timing payloads. Each list preserves authored order.
+
+use crate::abi::{AbiError, AbiPayload4};
+use crate::arena::UiSliceRef;
+
+use super::units::{UiLengthPercentage, UiPosition2};
+
+crate::abi_record! {
+    /// Per-axis scale factors.
+    pub struct UiTransformScale {
+        /// Horizontal factor.
+        pub x: f32,
+        /// Vertical factor.
+        pub y: f32,
+    }
+}
+
+crate::abi_union! {
+    /// One transform operation.
+    pub struct UiTransformOp {
+        /// Which transform operation is active.
+        kind: UiTransformOpKind,
+        /// Decoded transform operation.
+        data: UiTransformOpData,
+        payload: AbiPayload4<16>,
+        variants {
+            /// Translation along both axes.
+            Translate = 0 (offset: UiPosition2),
+            /// Scale along both axes.
+            Scale = 1 (factors: UiTransformScale),
+            /// Rotation in radians.
+            Rotate = 2 (radians: f32),
+        }
+    }
+}
+
+crate::abi_record! {
+    /// An ordered list of transform operations, applied left to right.
+    pub struct UiTransformList {
+        /// Operations in the owning message arena.
+        pub operations: UiSliceRef<UiTransformOp>,
+    }
+}
+
+crate::abi_union! {
+    /// One filter function.
+    pub struct UiFilterItem {
+        /// Which filter function is active.
+        kind: UiFilterItemKind,
+        /// Decoded filter function.
+        data: UiFilterItemData,
+        payload: AbiPayload4<8>,
+        variants {
+            /// Gaussian blur with an explicit radius.
+            Blur = 0 (radius: UiLengthPercentage),
+            /// Brightness multiplier.
+            Brightness = 1 (amount: f32),
+            /// Contrast multiplier.
+            Contrast = 2 (amount: f32),
+            /// Grayscale amount.
+            Grayscale = 3 (amount: f32),
+            /// Opacity multiplier.
+            Opacity = 4 (amount: f32),
+            /// Saturation multiplier.
+            Saturate = 5 (amount: f32),
+        }
+    }
+}
+
+crate::abi_record! {
+    /// An ordered list of filter functions, applied in authored order.
+    pub struct UiFilterList {
+        /// Filter functions in the owning message arena.
+        pub items: UiSliceRef<UiFilterItem>,
+    }
+}
+
+crate::abi_enum! {
+    /// Where a stepped timing function jumps.
+    pub enum UiStepPosition {
+        /// Jump at the start of each interval; authored `start` normalizes here.
+        JumpStart = 0,
+        /// Jump at the end of each interval; authored `end` normalizes here.
+        JumpEnd = 1,
+        /// Jump at neither end.
+        JumpNone = 2,
+        /// Jump at both ends.
+        JumpBoth = 3,
+    }
+}
+
+crate::abi_record! {
+    /// A cubic Bezier easing curve's two control points.
+    pub struct UiCubicBezier {
+        /// First control point, horizontal.
+        pub x1: f32,
+        /// First control point, vertical.
+        pub y1: f32,
+        /// Second control point, horizontal.
+        pub x2: f32,
+        /// Second control point, vertical.
+        pub y2: f32,
+    }
+}
+
+crate::abi_record! {
+    /// A stepped easing curve.
+    pub struct UiSteps {
+        /// Number of steps; always at least one.
+        pub count: u32,
+        /// Where each step jumps.
+        pub position: UiStepPosition,
+    }
+    validate(this) {
+        if this.count == 0 {
+            return Err(AbiError::OutOfRange {
+                record: "UiSteps",
+                field: "count",
+            });
+        }
+    }
+}
+
+crate::abi_union! {
+    /// One easing curve.
+    pub struct UiTimingFunction {
+        /// Which easing curve is active.
+        kind: UiTimingFunctionKind,
+        /// Decoded easing curve.
+        data: UiTimingFunctionData,
+        payload: AbiPayload4<16>,
+        variants {
+            /// Constant rate.
+            Linear = 0,
+            /// The `ease` keyword curve.
+            Ease = 1,
+            /// The `ease-in` keyword curve.
+            EaseIn = 2,
+            /// The `ease-out` keyword curve.
+            EaseOut = 3,
+            /// The `ease-in-out` keyword curve.
+            EaseInOut = 4,
+            /// An explicit cubic Bezier curve.
+            CubicBezier = 5 (curve: UiCubicBezier),
+            /// A stepped curve.
+            Steps = 6 (steps: UiSteps),
+        }
+    }
+}

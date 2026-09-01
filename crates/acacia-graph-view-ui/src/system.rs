@@ -10,7 +10,7 @@ use acacia_graph_view::{
 };
 use acacia_loader::AssetServer;
 use acacia_ui::{
-    systems::replace_canvas_state_document, UICanvas, UiDocumentStore, UiEventQueue, UiEventType,
+    systems::replace_canvas_state_document, UICanvas, UiActionKind, UiDocumentStore, UiEventQueue,
 };
 
 use crate::{project_graph_view, register_graph_view_descriptor, GraphViewUi};
@@ -90,7 +90,7 @@ pub fn graph_view_ui_system(world: &mut World) {
 
 #[derive(Clone, Copy)]
 struct Interaction {
-    event_type: UiEventType,
+    kind: UiActionKind,
     target: InteractionTarget,
     delta: [f32; 2],
 }
@@ -111,11 +111,11 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
     let mut interactions = HashMap::<Entity, Vec<Interaction>>::new();
     for event in &queue.events {
         if !matches!(
-            event.event_type,
-            UiEventType::PointerEnter
-                | UiEventType::PointerExit
-                | UiEventType::Click
-                | UiEventType::Scroll
+            event.kind,
+            UiActionKind::PointerEnter
+                | UiActionKind::PointerExit
+                | UiActionKind::Click
+                | UiActionKind::Scroll
         ) {
             continue;
         }
@@ -129,7 +129,7 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
             .entry(event.canvas)
             .or_default()
             .push(Interaction {
-                event_type: event.event_type,
+                kind: event.kind,
                 target,
                 delta: event.delta,
             });
@@ -187,21 +187,21 @@ fn parse_element_id(kind: &str, id: &str) -> Option<GraphViewElementId> {
 
 fn apply_interactions(graph: &mut GraphViewer, asset: &GraphView, events: &[Interaction]) {
     for event in events {
-        match (event.event_type, event.target) {
-            (UiEventType::PointerEnter, InteractionTarget::Element(element)) => {
+        match (event.kind, event.target) {
+            (UiActionKind::PointerEnter, InteractionTarget::Element(element)) => {
                 let _ = graph.state_mut().set_hovered(asset, Some(element));
             }
-            (UiEventType::PointerExit, InteractionTarget::Element(element)) => {
+            (UiActionKind::PointerExit, InteractionTarget::Element(element)) => {
                 if graph.state().hovered() == Some(element) {
                     let _ = graph.state_mut().set_hovered(asset, None);
                 }
             }
-            (UiEventType::Click, InteractionTarget::Element(element)) => {
+            (UiActionKind::Click, InteractionTarget::Element(element)) => {
                 let _ = graph
                     .state_mut()
                     .select(asset, element, GraphViewSelectionMode::Replace);
             }
-            (UiEventType::Scroll, _) => {
+            (UiActionKind::Scroll, _) => {
                 let current_zoom = graph.state().zoom();
                 let zoom_factor = (-event.delta[1] * 0.001).exp().clamp(0.5, 2.0);
                 let next_zoom = (current_zoom * zoom_factor).clamp(MIN_ZOOM, MAX_ZOOM);

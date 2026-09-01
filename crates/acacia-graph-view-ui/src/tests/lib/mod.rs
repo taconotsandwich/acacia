@@ -11,8 +11,8 @@ use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
     document_loader::parse_ui_document_with_diagnostics, systems::ui_canvas_sync_system,
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore, UiEvent,
-    UiEventQueue, UiEventType,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiDocumentStore,
+    UiEvent, UiEventQueue,
 };
 use uuid::Uuid;
 
@@ -125,7 +125,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             .expect("node is visible in mounted DOM")
     };
     world.resource_mut::<UiEventQueue>().push(UiEvent {
-        event_type: UiEventType::Click,
+        kind: UiActionKind::Click,
         canvas: entity,
         dom_index: node_dom_index,
         position: [1.0, 1.0],
@@ -133,7 +133,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
         button: 0,
     });
     world.resource_mut::<UiEventQueue>().push(UiEvent {
-        event_type: UiEventType::Scroll,
+        kind: UiActionKind::Scroll,
         canvas: entity,
         dom_index: node_dom_index,
         position: [1.0, 1.0],

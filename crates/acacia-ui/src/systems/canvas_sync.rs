@@ -2,14 +2,13 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
+use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_window::WindowId;
 
 use crate::canvas::UICanvas;
-use crate::canvas_state::{
-    UICanvasState, UiDocumentAssets, UiDocumentStore, UiEventQueue, UiEventType,
-};
+use crate::canvas_state::{UICanvasState, UiDocumentAssets, UiDocumentStore, UiEventQueue};
 use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::GeometryCache;
 
@@ -206,7 +205,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             );
             push_ui_event(
                 event_queue.as_deref_mut(),
-                UiEventType::Mounted,
+                UiActionKind::Mounted,
                 entity,
                 state.dom.root,
                 [0.0, 0.0],
@@ -227,7 +226,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         if let Some(state) = store.remove(entity) {
             push_ui_event(
                 event_queue.as_deref_mut(),
-                UiEventType::Unmounted,
+                UiActionKind::Unmounted,
                 entity,
                 state.dom.root,
                 [0.0, 0.0],

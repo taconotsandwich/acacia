@@ -403,9 +403,8 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleEmitter" => Some("acacia-particles"),
         "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
-        "FfiRenderMode" | "FfiCanvasScaleMode" | "FfiCanvasScreenMatchMode" | "FfiUiCanvas" => {
-            Some("acacia-ui")
-        }
+        "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
+        "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "UiActionKind" => Some("acacia-ui"),
         "FfiVideoEvent" => Some("acacia-video"),
         "HandleState"
         | "Entity"

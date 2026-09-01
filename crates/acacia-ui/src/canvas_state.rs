@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::{Bytes, Handle};
+use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::ShapedText;
@@ -33,22 +34,9 @@ pub struct TextMeasureKey {
     pub line_height_bits: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum UiEventType {
-    Mounted = 0,
-    Unmounted = 1,
-    PointerEnter = 2,
-    PointerExit = 3,
-    PointerDown = 4,
-    PointerUp = 5,
-    Click = 6,
-    Scroll = 7,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiEvent {
-    pub event_type: UiEventType,
+    pub kind: UiActionKind,
     pub canvas: Entity,
     pub dom_index: u32,
     pub position: [f32; 2],

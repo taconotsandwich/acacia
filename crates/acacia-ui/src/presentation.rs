@@ -1,3 +1,4 @@
+use acacia_ui_api::UiActionId;
 use acacia_ui_layout::DirtyFlags;
 
 use crate::{DomTree, UICanvasState};
@@ -152,30 +153,13 @@ pub fn set_presentation_class(
     Some(changed)
 }
 
-pub fn ui_action_id(value: &str) -> u64 {
-    if value.is_empty() {
-        return 0;
-    }
-
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in value.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    if hash == 0 {
-        1
-    } else {
-        hash
-    }
-}
-
-pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<u64> {
+pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<UiActionId> {
     let mut current = Some(node_index);
     while let Some(index) = current {
         let node = dom.nodes.get(index as usize)?;
         if let Some(action) = node.attribute("data-action") {
-            let id = ui_action_id(action);
-            if id != 0 {
+            let id = UiActionId::from_name(action);
+            if !id.is_zero() {
                 return Some(id);
             }
         }

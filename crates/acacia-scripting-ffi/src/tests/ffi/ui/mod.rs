@@ -272,7 +272,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     world
         .resource_mut::<acacia_ui::UiEventQueue>()
         .push(acacia_ui::UiEvent {
-            event_type: acacia_ui::UiEventType::Click,
+            kind: acacia_ui::UiActionKind::Click,
             canvas,
             dom_index: child,
             position: [12.0, 24.0],
@@ -289,8 +289,11 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         )
     };
     assert_eq!(count, 1);
-    assert_eq!(events[0].action_id, acacia_ui::ui_action_id("play"));
-    assert_eq!(events[0].event_type, acacia_ui::UiEventType::Click as u8);
+    assert_eq!(
+        events[0].action_id,
+        acacia_ui::UiActionId::from_name("play").get()
+    );
+    assert_eq!(events[0].kind, acacia_ui::UiActionKind::Click.to_u32());
     assert_eq!(events[0].x, 12.0);
     assert_eq!(events[0].y, 24.0);
     clear_world_ptr();

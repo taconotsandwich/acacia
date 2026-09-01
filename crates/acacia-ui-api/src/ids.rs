@@ -1,0 +1,129 @@
+//! Stable identities shared by every UI language surface.
+//!
+//! Each identifier fixes one explicit integer width. Identifiers are opaque
+//! numbers: no surface derives meaning from their ordering, and none of them
+//! carries a pointer or a platform-sized integer.
+
+crate::abi_id! {
+    /// Stable identifier of one canonical style longhand.
+    pub struct UiPropertyId(u32);
+}
+
+crate::abi_id! {
+    /// Stable identifier of one property-specific style keyword.
+    pub struct UiKeywordId(u32);
+}
+
+crate::abi_id! {
+    /// Stable identifier of one authored semantic action name.
+    pub struct UiActionId(u32);
+}
+
+crate::abi_id! {
+    /// Stable identifier of one interned custom presentation state.
+    pub struct UiStateId(u32);
+}
+
+crate::abi_id! {
+    /// Stable identifier of one compiled binding slot.
+    pub struct UiBindingId(u32);
+}
+
+crate::abi_id! {
+    /// Stable identifier of one authored collection.
+    pub struct UiCollectionId(u32);
+}
+
+crate::abi_id! {
+    /// Stable identifier of one field within a collection record.
+    pub struct UiCollectionFieldId(u32);
+}
+
+crate::abi_id! {
+    /// Identifier of one mounted document instance.
+    pub struct UiDocumentInstanceId(u64);
+}
+
+crate::abi_id! {
+    /// Identifier of one physical or logical pointer.
+    pub struct UiPointerId(u64);
+}
+
+crate::abi_id! {
+    /// Identifier of one queued presentation command.
+    pub struct UiCommandId(u64);
+}
+
+crate::abi_id! {
+    /// Position in the retained semantic action stream.
+    pub struct UiActionCursor(u64);
+}
+
+impl UiActionId {
+    /// Derive the identifier of an authored action name.
+    ///
+    /// This is the 32-bit FNV-1a hash of the name's UTF-8 bytes, with zero
+    /// reserved for "no action" so an empty name never collides with a real
+    /// one. Every language surface computes the same number from the same
+    /// name without consulting a running engine.
+    pub const fn from_name(name: &str) -> Self {
+        if name.is_empty() {
+            return Self::ZERO;
+        }
+
+        let bytes = name.as_bytes();
+        let mut hash = 0x811c9dc5_u32;
+        let mut index = 0;
+        while index < bytes.len() {
+            hash ^= bytes[index] as u32;
+            hash = hash.wrapping_mul(0x01000193);
+            index += 1;
+        }
+        if hash == 0 {
+            Self::new(1)
+        } else {
+            Self::new(hash)
+        }
+    }
+}
+
+crate::abi_record! {
+    /// Identity of one mounted element.
+    ///
+    /// `slot` indexes the mounted identity table whose internal key is the
+    /// full collision-free authored tuple: document instance, component
+    /// instance path, and authored identifier. `generation` distinguishes
+    /// successive occupants of the same slot, so a stale handle is rejected
+    /// instead of addressing an unrelated element.
+    pub struct UiElementId {
+        /// Index into the mounted identity table.
+        pub slot: u64,
+        /// Mount generation of the occupant this identity refers to.
+        pub generation: u32,
+        /// Reserved; always zero.
+        pub reserved: crate::abi::UiReserved32,
+    }
+}
+
+impl UiElementId {
+    /// The identity no mounted element ever has.
+    pub const NONE: Self = Self {
+        slot: 0,
+        generation: 0,
+        reserved: crate::abi::UiReserved32::ZERO,
+    };
+
+    /// Identity of the occupant of `slot` at `generation`.
+    pub const fn new(slot: u64, generation: u32) -> Self {
+        Self {
+            slot,
+            generation,
+            reserved: crate::abi::UiReserved32::ZERO,
+        }
+    }
+
+    /// Whether this is the reserved empty identity.
+    pub const fn is_none(self) -> bool {
+        self.slot == 0 && self.generation == 0
+    }
+}

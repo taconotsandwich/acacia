@@ -6,7 +6,7 @@ use acacia_ui::systems::{
 };
 use acacia_ui::{
     parse_ui_document, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasState,
-    UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
+    UiActionKind, UiDocumentStore, UiEvent, UiEventQueue,
 };
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
@@ -101,7 +101,7 @@ impl HeadlessCanvas {
         Ok(self
             .events()?
             .iter()
-            .filter(|event| event.event_type == UiEventType::Click)
+            .filter(|event| event.kind == UiActionKind::Click)
             .map(|event| event.dom_index)
             .collect())
     }

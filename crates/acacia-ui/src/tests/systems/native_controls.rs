@@ -28,10 +28,9 @@ pub(super) fn canvas(
     world: &World,
     entity: acacia_core::Entity,
 ) -> acacia_ecs::Borrow<'_, UICanvasState> {
-    acacia_ecs::Borrow::map(
-        world.get_resource::<UiDocumentStore>().unwrap(),
-        |store| store.get(entity).unwrap(),
-    )
+    acacia_ecs::Borrow::map(world.get_resource::<UiDocumentStore>().unwrap(), |store| {
+        store.get(entity).unwrap()
+    })
 }
 
 const TOGGLE_DOC: &str = r#"<html><head><style>
@@ -139,8 +138,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .events
             .iter()
             .all(|event| !matches!(
-                event.event_type,
-                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+                event.kind,
+                UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
             )),
         "a disabled toggle must not dispatch activation pointer events"
     );
@@ -176,8 +175,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .events
             .iter()
             .all(|event| !matches!(
-                event.event_type,
-                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+                event.kind,
+                UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
             )),
         "a disabled subtree must not dispatch activation pointer events"
     );

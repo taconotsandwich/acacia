@@ -151,7 +151,7 @@ fn ui_event_queue_begin_frame_prevents_cross_frame_accumulation() {
     for _ in 0..4 {
         ui_event_queue_begin_frame_system(&mut world);
         world.resource_mut::<UiEventQueue>().push(UiEvent {
-            event_type: UiEventType::Click,
+            kind: UiActionKind::Click,
             canvas,
             dom_index: 0,
             position: [0.0, 0.0],
@@ -321,9 +321,7 @@ fn measure_cache_reuses_shape_for_same_width() {
         let key = text_measure_key(
             text_child_idx(),
             bucket,
-            state.dom.nodes[text_child_idx() as usize]
-                .text()
-                .unwrap(),
+            state.dom.nodes[text_child_idx() as usize].text().unwrap(),
             &state.dom.nodes[text_child_idx() as usize].computed_style,
         );
         assert!(

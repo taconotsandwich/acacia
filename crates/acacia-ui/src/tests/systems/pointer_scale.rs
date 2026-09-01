@@ -43,25 +43,25 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
     );
 
     let queue = world.resource::<UiEventQueue>();
-    for event_type in [
-        UiEventType::PointerEnter,
-        UiEventType::PointerDown,
-        UiEventType::PointerUp,
-        UiEventType::Click,
+    for kind in [
+        UiActionKind::PointerEnter,
+        UiActionKind::PointerDown,
+        UiActionKind::PointerUp,
+        UiActionKind::Click,
     ] {
         let event = queue
             .events
             .iter()
-            .find(|event| event.event_type == event_type)
-            .unwrap_or_else(|| panic!("{event_type:?} should reach the event queue"));
+            .find(|event| event.kind == kind)
+            .unwrap_or_else(|| panic!("{kind:?} should reach the event queue"));
         assert_eq!(
             event.dom_index, near,
-            "{event_type:?} must target the element under logical [10, 10]"
+            "{kind:?} must target the element under logical [10, 10]"
         );
         assert_eq!(
             event.position,
             [10.0, 10.0],
-            "{event_type:?} must carry logical canvas coordinates, not the physical [20, 20]"
+            "{kind:?} must carry logical canvas coordinates, not the physical [20, 20]"
         );
     }
     drop(queue);
@@ -108,7 +108,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
     let down = queue
         .events
         .iter()
-        .find(|event| event.event_type == UiEventType::PointerDown)
+        .find(|event| event.kind == UiActionKind::PointerDown)
         .expect("pointer press should reach the event queue");
     assert_eq!(down.dom_index, far);
     assert_eq!(down.position, [20.0, 20.0]);

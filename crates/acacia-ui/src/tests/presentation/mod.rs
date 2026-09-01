@@ -81,8 +81,8 @@ fn semantic_actions_resolve_from_descendants() {
     let child = find_authored_node(&state.dom, "child").unwrap();
     assert_eq!(
         action_id_for_node(&state.dom, child),
-        Some(ui_action_id("play"))
+        Some(UiActionId::from_name("play"))
     );
-    assert_ne!(ui_action_id("play"), ui_action_id("load"));
-    assert_eq!(ui_action_id(""), 0);
+    assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
+    assert!(UiActionId::from_name("").is_zero());
 }

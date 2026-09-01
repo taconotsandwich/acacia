@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
+use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_ui_style::{Display, Overflow, Visibility};
@@ -9,9 +10,7 @@ use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
 use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
 
-use crate::canvas_state::{
-    UICanvasState, UiDocumentStore, UiEventQueue, UiEventType, UiTextComposition,
-};
+use crate::canvas_state::{UICanvasState, UiDocumentStore, UiEventQueue, UiTextComposition};
 use crate::dom::DomTree;
 
 use acacia_ui_controls::{StepOp, TextEditKeys};

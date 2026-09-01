@@ -41,6 +41,25 @@ fn api_desc_has_no_first_party_dependencies() {
 }
 
 #[test]
+fn ui_api_has_no_first_party_dependencies() {
+    let metadata = metadata();
+    let nodes = node_index(metadata);
+    let names = name_index(metadata);
+    let root = workspace_member(metadata, "acacia-ui-api");
+    let closure = non_dev_closure(&root, &nodes, &names);
+    let offenders: BTreeMap<String, Vec<String>> = closure
+        .into_iter()
+        .filter(|(name, _)| is_first_party(name))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "acacia-ui-api describes the language boundary and must stay free of \
+         first-party dependencies, found: {}",
+        describe(&offenders)
+    );
+}
+
+#[test]
 fn ui_controls_depends_only_on_grapheme_segmentation() {
     let metadata = metadata();
     let nodes = node_index(metadata);

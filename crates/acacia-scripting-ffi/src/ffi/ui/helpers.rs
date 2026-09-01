@@ -34,8 +34,8 @@ pub struct FfiUiCanvas {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FfiUiActionEvent {
-    pub action_id: u64,
-    pub event_type: u8,
+    pub action_id: u32,
+    pub kind: u32,
     pub x: f32,
     pub y: f32,
     pub dx: f32,

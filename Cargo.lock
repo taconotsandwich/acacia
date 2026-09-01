@@ -2324,6 +2324,7 @@ dependencies = [
  "acacia-node",
  "acacia-render",
  "acacia-shader",
+ "acacia-ui-api",
  "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-layout",
@@ -2335,6 +2336,13 @@ dependencies = [
  "taffy 0.14.0",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-ui-api"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.20",
 ]
 
 [[package]]

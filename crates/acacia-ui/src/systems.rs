@@ -2,10 +2,11 @@ use std::collections::HashMap;
 use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
+use acacia_ui_api::UiActionKind;
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::canvas_state::{UiEvent, UiEventQueue, UiEventType};
+use crate::canvas_state::{UiEvent, UiEventQueue};
 use crate::dom::DomTree;
 
 mod canvas_sync;
@@ -191,7 +192,7 @@ pub(super) fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameCont
 
 pub(super) fn push_ui_event(
     event_queue: Option<&mut UiEventQueue>,
-    event_type: UiEventType,
+    kind: UiActionKind,
     canvas: acacia_core::Entity,
     dom_index: u32,
     position: [f32; 2],
@@ -202,7 +203,7 @@ pub(super) fn push_ui_event(
         return;
     };
     event_queue.push(UiEvent {
-        event_type,
+        kind,
         canvas,
         dom_index,
         position,
