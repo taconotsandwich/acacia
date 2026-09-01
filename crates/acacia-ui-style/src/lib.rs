@@ -1,3 +1,4 @@
+pub mod animation;
 pub mod cascade;
 pub mod computed;
 pub mod parser;
@@ -6,6 +7,7 @@ pub mod pseudo;
 pub mod selector;
 
 pub use acacia_ui_api::UiPropertyId;
+pub use animation::{interpolate, AnimatableValue};
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use parser::{
@@ -13,8 +15,10 @@ pub use parser::{
     parse_stylesheet, parse_stylesheet_with_diagnostics, CssDiagnostic, CssDropReason, CssLocation,
     Declaration, StyleParseError, StyleRule, Stylesheet,
 };
-pub use property::id::{
-    is_shorthand, longhand_css_name, longhand_id, shorthand_css_names, LONGHANDS,
+pub use property::registry::{
+    damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
+    longhand_id, longhands, shorthand_css_names, shorthand_longhands, UiDamage, UiEditorControl,
+    UiInterpolation, UiPropertyDescriptor,
 };
 pub use property::{
     AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
@@ -22,7 +26,7 @@ pub use property::{
     BorderImageWidthValue, BoxShadow, Color, Corners, CssProperty, Cursor, Display, FlexDirection,
     FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
     Overflow, PointerEvents, Position, Sides, TextAlign, TimingFunction, TrackSize, Transition,
-    Visibility, ZIndex,
+    TransitionProperty, Visibility, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};

@@ -1,4 +1,6 @@
-pub mod id;
+pub mod registry;
+
+use acacia_ui_api::UiPropertyId;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LengthPercentageAuto {
@@ -278,10 +280,33 @@ pub enum TimingFunction {
     EaseInOut,
 }
 
+/// What one `transition` entry animates.
+///
+/// Authored names are resolved to canonical longhand identifiers while parsing,
+/// so nothing downstream matches property names as strings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TransitionProperty {
+    /// `all`: every longhand that interpolates.
+    All,
+    /// The longhands one authored name covers: itself when it names a longhand,
+    /// every longhand it writes when it names a shorthand.
+    Longhands(Vec<UiPropertyId>),
+}
+
+impl TransitionProperty {
+    /// Whether this entry animates the longhand `id`.
+    pub fn matches(&self, id: UiPropertyId) -> bool {
+        match self {
+            Self::All => true,
+            Self::Longhands(ids) => ids.contains(&id),
+        }
+    }
+}
+
 /// A single `transition` entry: which property, how long, and what easing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Transition {
-    pub property: String,
+    pub property: TransitionProperty,
     pub duration_secs: f32,
     pub timing_function: TimingFunction,
 }

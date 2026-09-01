@@ -1,19 +1,17 @@
 use std::collections::HashMap;
 
-use acacia_ui_style::property::{Color, LengthPercentage, LengthPercentageAuto, TimingFunction};
-use acacia_ui_style::ComputedStyle;
+use acacia_ui_style::property::registry;
+use acacia_ui_style::property::TimingFunction;
+use acacia_ui_style::{ComputedStyle, UiPropertyId};
 
-/// Value types that can be interpolated during CSS transitions.
-#[derive(Debug, Clone, PartialEq)]
-pub enum AnimatableValue {
-    Float(f32),
-    Color(Color),
-}
+pub use acacia_ui_style::animation::{interpolate, AnimatableValue};
 
 /// State of an active CSS transition for a single property on a single node.
 #[derive(Debug, Clone)]
 pub struct TransitionState {
-    pub property: String,
+    /// The longhand being animated. Which properties interpolate, and how, is
+    /// stated once on the property registry's rows.
+    pub property: UiPropertyId,
     pub start_value: AnimatableValue,
     pub end_value: AnimatableValue,
     pub start_time_secs: f64,
@@ -96,148 +94,44 @@ pub fn apply_easing(timing: TimingFunction, t: f32) -> f32 {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Interpolation
-// ---------------------------------------------------------------------------
-
-/// Linearly interpolate between two animatable values at progress `t`.
-pub fn interpolate(start: &AnimatableValue, end: &AnimatableValue, t: f32) -> AnimatableValue {
-    match (start, end) {
-        (AnimatableValue::Float(a), AnimatableValue::Float(b)) => {
-            AnimatableValue::Float(a + (b - a) * t)
-        }
-        (AnimatableValue::Color(a), AnimatableValue::Color(b)) => AnimatableValue::Color(Color {
-            r: a.r + (b.r - a.r) * t,
-            g: a.g + (b.g - a.g) * t,
-            b: a.b + (b.b - a.b) * t,
-            a: a.a + (b.a - a.a) * t,
-        }),
-        _ => end.clone(),
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Extract / apply animatable values from/to ComputedStyle
-// ---------------------------------------------------------------------------
-
-fn lpa_to_float(v: &LengthPercentageAuto) -> Option<f32> {
-    match v {
-        LengthPercentageAuto::Px(px) => Some(*px),
-        _ => None,
-    }
-}
-
-fn lp_to_float(v: &LengthPercentage) -> Option<f32> {
-    match v {
-        LengthPercentage::Px(px) => Some(*px),
-        _ => None,
-    }
-}
-
-/// Extract the current value of a named animatable CSS property from a computed style.
-pub fn extract_animatable(style: &ComputedStyle, property: &str) -> Option<AnimatableValue> {
-    match property {
-        "opacity" => Some(AnimatableValue::Float(style.opacity)),
-        "color" => Some(AnimatableValue::Color(style.color)),
-        "background-color" => Some(AnimatableValue::Color(style.background_color)),
-        "border-color" => Some(AnimatableValue::Color(style.border_color.top)),
-        "font-size" => Some(AnimatableValue::Float(style.font_size)),
-        "width" => lpa_to_float(&style.width).map(AnimatableValue::Float),
-        "height" => lpa_to_float(&style.height).map(AnimatableValue::Float),
-        "border-radius" => lp_to_float(&style.border_radius.top_left).map(AnimatableValue::Float),
-        _ => None,
-    }
-}
-
-/// Apply an interpolated animatable value back to a computed style for the given property.
-pub fn apply_animatable(style: &mut ComputedStyle, property: &str, value: &AnimatableValue) {
-    match (property, value) {
-        ("opacity", AnimatableValue::Float(v)) => style.opacity = *v,
-        ("color", AnimatableValue::Color(c)) => style.color = *c,
-        ("background-color", AnimatableValue::Color(c)) => style.background_color = *c,
-        ("border-color", AnimatableValue::Color(c)) => {
-            style.border_color.top = *c;
-            style.border_color.right = *c;
-            style.border_color.bottom = *c;
-            style.border_color.left = *c;
-        }
-        ("font-size", AnimatableValue::Float(v)) => style.font_size = *v,
-        ("width", AnimatableValue::Float(v)) => style.width = LengthPercentageAuto::Px(*v),
-        ("height", AnimatableValue::Float(v)) => style.height = LengthPercentageAuto::Px(*v),
-        ("border-radius", AnimatableValue::Float(v)) => {
-            let lp = LengthPercentage::Px(*v);
-            style.border_radius.top_left = lp;
-            style.border_radius.top_right = lp;
-            style.border_radius.bottom_right = lp;
-            style.border_radius.bottom_left = lp;
-        }
-        _ => {}
-    }
-}
-
-/// Returns `true` if the property affects layout (as opposed to paint-only).
-pub fn is_layout_affecting(property: &str) -> bool {
-    matches!(property, "width" | "height" | "font-size" | "border-radius")
-}
-
-/// Returns `true` if transitioning this property qualifies for compositor layer
-/// promotion. Promoted properties can be animated without re-emitting geometry;
-/// only the cached instances' alpha channel needs adjustment.
-pub fn is_compositor_promoted(property: &str) -> bool {
-    property == "opacity"
-}
-
-/// Animatable property names that we support.
-const ANIMATABLE_PROPERTIES: &[&str] = &[
-    "opacity",
-    "color",
-    "background-color",
-    "border-color",
-    "font-size",
-    "width",
-    "height",
-    "border-radius",
-];
-
-/// Given old and new styles, detect which animatable properties changed and
-/// start transitions for any that have a matching `transition` entry in the
-/// new style.
+/// Given old and new styles, start a transition for every interpolating
+/// longhand that changed and that the new style declares a transition for.
+///
+/// Which longhands interpolate, and what value each one moves, comes from the
+/// property registry; this function only decides when a move begins.
 pub fn detect_transitions(
     old_style: &ComputedStyle,
     new_style: &ComputedStyle,
     existing: &mut Vec<TransitionState>,
     time_secs: f64,
 ) {
-    for &prop_name in ANIMATABLE_PROPERTIES {
-        let old_val = match extract_animatable(old_style, prop_name) {
-            Some(v) => v,
-            None => continue,
+    for row in registry::longhands() {
+        let (Some(old_value), Some(new_value)) = (
+            row.animatable_value(old_style),
+            row.animatable_value(new_style),
+        ) else {
+            continue;
         };
-        let new_val = match extract_animatable(new_style, prop_name) {
-            Some(v) => v,
-            None => continue,
-        };
-        if old_val == new_val {
+        if old_value == new_value {
             continue;
         }
 
-        // Check if the new style declares a transition for this property.
-        let transition_entry = new_style
+        // Only animate what the new style asked to animate.
+        let Some(declared) = new_style
             .transition
             .iter()
-            .find(|t| t.property == prop_name || t.property == "all");
-        let transition_entry = match transition_entry {
-            Some(t) => t,
-            None => continue,
+            .find(|entry| entry.property.matches(row.id()))
+        else {
+            continue;
         };
-        if transition_entry.duration_secs <= 0.0 {
+        if declared.duration_secs <= 0.0 {
             continue;
         }
 
         // If there's already an active transition for this property, use its
         // current interpolated value as the new start so the animation
         // reverses smoothly.
-        let start_value = if let Some(pos) = existing.iter().position(|ts| ts.property == prop_name)
+        let start_value = if let Some(pos) = existing.iter().position(|ts| ts.property == row.id())
         {
             let prev = existing.remove(pos);
             let elapsed = (time_secs - prev.start_time_secs) as f32;
@@ -245,16 +139,16 @@ pub fn detect_transitions(
             let eased = apply_easing(prev.timing_function, raw_t);
             interpolate(&prev.start_value, &prev.end_value, eased)
         } else {
-            old_val
+            old_value
         };
 
         existing.push(TransitionState {
-            property: prop_name.to_string(),
+            property: row.id(),
             start_value,
-            end_value: new_val,
+            end_value: new_value,
             start_time_secs: time_secs,
-            duration_secs: transition_entry.duration_secs,
-            timing_function: transition_entry.timing_function,
+            duration_secs: declared.duration_secs,
+            timing_function: declared.timing_function,
         });
     }
 }

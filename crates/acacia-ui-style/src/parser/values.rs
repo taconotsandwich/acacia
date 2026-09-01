@@ -1,10 +1,10 @@
 use super::*;
 
-pub(super) fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     input.expect_number().map_err(|_| ())
 }
 
-pub(super) fn parse_length_percentage_auto<'i, 't>(
+pub(crate) fn parse_length_percentage_auto<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<LengthPercentageAuto, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
@@ -16,7 +16,7 @@ pub(super) fn parse_length_percentage_auto<'i, 't>(
     }
 }
 
-pub(super) fn parse_length_percentage<'i, 't>(
+pub(crate) fn parse_length_percentage<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<LengthPercentage, ()> {
     if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
@@ -32,67 +32,7 @@ pub(super) fn parse_length_percentage<'i, 't>(
     }
 }
 
-pub(super) fn parse_display<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Display, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "flex" => Ok(Display::Flex),
-        "grid" => Ok(Display::Grid),
-        "block" => Ok(Display::Block),
-        "none" => Ok(Display::None),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_flex_direction<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<FlexDirection, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "row" => Ok(FlexDirection::Row),
-        "column" => Ok(FlexDirection::Column),
-        "row-reverse" => Ok(FlexDirection::RowReverse),
-        "column-reverse" => Ok(FlexDirection::ColumnReverse),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_justify_content<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<JustifyContent, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "flex-start" => Ok(JustifyContent::FlexStart),
-        "flex-end" => Ok(JustifyContent::FlexEnd),
-        "center" => Ok(JustifyContent::Center),
-        "space-between" => Ok(JustifyContent::SpaceBetween),
-        "space-around" => Ok(JustifyContent::SpaceAround),
-        "space-evenly" => Ok(JustifyContent::SpaceEvenly),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_align_items<'i, 't>(input: &mut Parser<'i, 't>) -> Result<AlignItems, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "flex-start" => Ok(AlignItems::FlexStart),
-        "flex-end" => Ok(AlignItems::FlexEnd),
-        "center" => Ok(AlignItems::Center),
-        "stretch" => Ok(AlignItems::Stretch),
-        "baseline" => Ok(AlignItems::Baseline),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_align_self<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Option<AlignItems>, ()> {
-    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
-        return Ok(None);
-    }
-    parse_align_items(input).map(Some)
-}
-
-pub(super) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     let value = parse_number(input)?;
     (value >= 0.0).then_some(value).ok_or(())
 }
@@ -100,7 +40,7 @@ pub(super) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Re
 /// The `flex` shorthand's components: `(grow, shrink, basis)`. The caller
 /// expands them into the three longhands; `flex` itself never survives
 /// parsing.
-pub(super) fn parse_flex_components<'i, 't>(
+pub(crate) fn parse_flex_components<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<(f32, f32, LengthPercentageAuto), ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
@@ -136,7 +76,7 @@ pub(super) fn parse_flex_components<'i, 't>(
     Ok((1.0, 1.0, basis))
 }
 
-pub(super) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LineHeight, ()> {
+pub(crate) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LineHeight, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("normal"))
         .is_ok()
@@ -153,89 +93,14 @@ pub(super) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Li
     }
 }
 
-pub(super) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
+pub(crate) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ZIndex::Auto);
     }
     input.expect_integer().map(ZIndex::Integer).map_err(|_| ())
 }
 
-pub(super) fn parse_flex_wrap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FlexWrap, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "nowrap" => Ok(FlexWrap::NoWrap),
-        "wrap" => Ok(FlexWrap::Wrap),
-        "wrap-reverse" => Ok(FlexWrap::WrapReverse),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_text_align<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TextAlign, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "left" => Ok(TextAlign::Left),
-        "center" => Ok(TextAlign::Center),
-        "right" => Ok(TextAlign::Right),
-        "justify" => Ok(TextAlign::Justify),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overflow, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "visible" => Ok(Overflow::Visible),
-        "hidden" => Ok(Overflow::Hidden),
-        "scroll" => Ok(Overflow::Scroll),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_pointer_events<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<PointerEvents, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "auto" => Ok(PointerEvents::Auto),
-        "none" => Ok(PointerEvents::None),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_visibility<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Visibility, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "visible" => Ok(Visibility::Visible),
-        "hidden" => Ok(Visibility::Hidden),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_cursor<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Cursor, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "default" => Ok(Cursor::Default),
-        "pointer" => Ok(Cursor::Pointer),
-        "text" => Ok(Cursor::Text),
-        "grab" => Ok(Cursor::Grab),
-        "grabbing" => Ok(Cursor::Grabbing),
-        "not-allowed" => Ok(Cursor::NotAllowed),
-        "none" => Ok(Cursor::CursorNone),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Position, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "static" => Ok(Position::Static),
-        "relative" => Ok(Position::Relative),
-        "absolute" => Ok(Position::Absolute),
-        _ => Err(()),
-    }
-}
-
-pub(super) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, ()> {
+pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, ()> {
     let token = input.next().map_err(|_| ())?;
     match token {
         Token::Hash(ref value) | Token::IDHash(ref value) => {
@@ -319,7 +184,7 @@ pub(super) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
 /// * `l` - lightness as a unit value (0.0-1.0, from `expect_percentage`)
 ///
 /// Returns (r, g, b) each in 0.0-1.0.
-pub(super) fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
+pub(crate) fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
     let h = ((h % 360.0) + 360.0) % 360.0;
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
@@ -342,7 +207,7 @@ pub(super) fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
     (r1 + m, g1 + m, b1 + m)
 }
 
-pub(super) fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(crate) fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
     let mut families = Vec::new();
 
     loop {
@@ -359,7 +224,7 @@ pub(super) fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<St
     }
 }
 
-pub(super) fn parse_single_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(crate) fn parse_single_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
     if let Ok(s) = input.try_parse(|i| i.expect_string_cloned()) {
         return Ok(s.as_ref().to_owned());
     }
@@ -372,7 +237,7 @@ pub(super) fn parse_single_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Re
     Ok(parts.join(" "))
 }
 
-pub(super) fn parse_font_weight<'i, 't>(input: &mut Parser<'i, 't>) -> Result<u16, ()> {
+pub(crate) fn parse_font_weight<'i, 't>(input: &mut Parser<'i, 't>) -> Result<u16, ()> {
     if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
         return match ident.as_ref() {
             "normal" => Ok(400),

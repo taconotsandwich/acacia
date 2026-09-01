@@ -8,7 +8,7 @@ use crate::parser::parse_inline_declaration;
 ///
 /// Adding a longhand adds one row here and changes no other row. If a future
 /// edit renumbers an existing property, this list stops matching.
-const PINNED: &[(u32, &str, &str)] = &[
+pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (1, "display", "flex"),
     (2, "position", "absolute"),
     (3, "overflow", "hidden"),
@@ -81,9 +81,9 @@ const PINNED: &[(u32, &str, &str)] = &[
 
 #[test]
 fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
-    let declared: Vec<(u32, &str)> = LONGHANDS
+    let declared: Vec<(u32, &str)> = longhands()
         .iter()
-        .map(|(id, name)| (id.get(), *name))
+        .map(|descriptor| (descriptor.id().get(), descriptor.name()))
         .collect();
     let pinned: Vec<(u32, &str)> = PINNED.iter().map(|(id, name, _)| (*id, *name)).collect();
     assert_eq!(declared, pinned);
@@ -91,12 +91,12 @@ fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
 
 #[test]
 fn longhand_ids_and_names_are_unique_and_never_zero() {
-    let ids: BTreeSet<u32> = LONGHANDS.iter().map(|(id, _)| id.get()).collect();
-    let names: BTreeSet<&str> = LONGHANDS.iter().map(|(_, name)| *name).collect();
-    assert_eq!(ids.len(), LONGHANDS.len(), "duplicate property id");
-    assert_eq!(names.len(), LONGHANDS.len(), "duplicate property name");
+    let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().get()).collect();
+    let names: BTreeSet<&str> = longhands().iter().map(|d| d.name()).collect();
+    assert_eq!(ids.len(), longhands().len(), "duplicate property id");
+    assert_eq!(names.len(), longhands().len(), "duplicate property name");
     assert!(
-        LONGHANDS.iter().all(|(id, _)| !id.is_zero()),
+        longhands().iter().all(|d| !d.id().is_zero()),
         "zero is reserved for 'no property'"
     );
 }
@@ -105,17 +105,31 @@ fn longhand_ids_and_names_are_unique_and_never_zero() {
 fn longhand_ids_are_explicit_not_declaration_positions() {
     // Reserved ranges keep spare numbers in every group, so an identifier can
     // never coincide with its position in the table for the whole list.
-    let positional = LONGHANDS
+    let positional = longhands()
         .iter()
         .enumerate()
-        .all(|(index, (id, _))| id.get() as usize == index || id.get() as usize == index + 1);
+        .all(|(index, d)| d.id().get() as usize == index || d.id().get() as usize == index + 1);
     assert!(!positional, "identifiers must not follow declaration order");
 
-    let highest = LONGHANDS.last().expect("table is not empty").0.get() as usize;
+    let highest = longhands().last().expect("table is not empty").id().get() as usize;
     assert!(
-        highest > LONGHANDS.len(),
+        highest > longhands().len(),
         "reserved ranges must leave room for future longhands"
     );
+}
+
+#[test]
+fn descriptors_are_ordered_by_id_so_lookup_can_binary_search() {
+    assert!(
+        longhands()
+            .windows(2)
+            .all(|w| w[0].id().get() < w[1].id().get()),
+        "the table must be sorted by identifier"
+    );
+    for row in longhands() {
+        let found = descriptor(row.id()).expect("every row is findable by its own id");
+        assert_eq!(found.name(), row.name());
+    }
 }
 
 #[test]
@@ -134,6 +148,11 @@ fn every_longhand_name_parses_back_to_its_own_identifier() {
         );
         assert_eq!(longhand_id(name), Some(UiPropertyId::new(*id)));
         assert_eq!(longhand_css_name(UiPropertyId::new(*id)), Some(*name));
+        assert_eq!(
+            descriptor_of(&declarations[0].property).id().get(),
+            *id,
+            "`{name}` resolved to the wrong descriptor"
+        );
     }
 }
 
@@ -147,10 +166,46 @@ fn shorthands_have_no_identifier_and_are_not_longhands() {
             "shorthand `{name}` must not receive an identifier"
         );
     }
-    for (_, name) in LONGHANDS {
+    for row in longhands() {
+        let name = row.name();
         assert!(
             !is_shorthand(name),
             "longhand `{name}` must not also be a shorthand"
+        );
+        assert!(
+            shorthand_longhands(name).is_empty(),
+            "longhand `{name}` expands into nothing"
+        );
+    }
+}
+
+/// The longhand list a shorthand declares is what its expansion actually
+/// writes, so `transition: margin 1s` animates exactly what `margin: 0` sets.
+#[test]
+fn every_shorthand_declares_the_longhands_its_expansion_writes() {
+    let sample = [
+        ("flex", "1 1 auto"),
+        ("margin", "1px"),
+        ("padding", "2px"),
+        ("border-width", "3px"),
+        ("border-color", "red"),
+        ("border-radius", "4px"),
+        ("border-image", "url(\"panel.png\") 10 fill"),
+    ];
+    let names: Vec<&str> = shorthand_css_names().collect();
+    let sampled: Vec<&str> = sample.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, sampled, "every shorthand must be exercised here");
+
+    for (name, value) in sample {
+        let written: Vec<UiPropertyId> = parse_inline_declaration(name, value)
+            .iter()
+            .map(|declaration| declaration.property.id())
+            .collect();
+        assert!(!written.is_empty(), "`{name}: {value}` must expand");
+        assert_eq!(
+            written,
+            shorthand_longhands(name),
+            "`{name}` declares longhands its expansion does not write"
         );
     }
 }
@@ -161,4 +216,6 @@ fn unknown_names_have_no_identifier() {
     assert!(!is_shorthand("wiggle"));
     assert_eq!(longhand_css_name(UiPropertyId::ZERO), None);
     assert_eq!(longhand_css_name(UiPropertyId::new(u32::MAX)), None);
+    assert!(descriptor_by_name("wiggle").is_none());
+    assert!(descriptor(UiPropertyId::new(u32::MAX)).is_none());
 }

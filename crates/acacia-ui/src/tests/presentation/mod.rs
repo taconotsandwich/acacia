@@ -126,6 +126,33 @@ fn a_shorthand_is_never_a_runtime_mutation_target() {
     );
 }
 
+/// Every canonical longhand is a runtime mutation target, and the value a
+/// script writes is checked against that longhand's own grammar rather than
+/// stored and quietly dropped by the cascade.
+#[test]
+fn the_writable_set_is_every_canonical_longhand_and_only_values_they_accept() {
+    let mut state = state();
+    let panel = find_authored_node(&state.dom, "panel").unwrap();
+    for row in acacia_ui_style::longhands() {
+        let name = row.name();
+        assert_eq!(
+            set_presentation_style(&mut state, "panel", row.id(), row.initial()),
+            Ok(true),
+            "`{name}` must accept its own initial value"
+        );
+        assert_eq!(
+            set_presentation_style(&mut state, "panel", row.id(), "!"),
+            Err(UiPresentationRefusal::UnsupportedValue),
+            "`{name}` must refuse a value its grammar rejects"
+        );
+        assert_eq!(
+            state.dom.nodes[panel as usize].attribute(&format!("style:{name}")),
+            Some(row.initial()),
+            "a refused value must not overwrite the stored one"
+        );
+    }
+}
+
 #[test]
 fn an_unknown_element_is_refused_separately_from_an_unknown_property() {
     let mut state = state();

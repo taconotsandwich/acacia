@@ -459,16 +459,16 @@ fn strip_important(value: &str) -> &str {
         .unwrap_or(trimmed)
 }
 
+/// The editor authors only properties the engine implements. Which names exist,
+/// longhand or shorthand, is stated once by the style property registry; the
+/// editor keeps no list of its own.
 fn validate_stylesheet_property(property: &str) -> Result<&str, UiDocumentError> {
     let property = property.trim();
     if property.is_empty() {
         return Err(UiDocumentError::EmptyStylesheetProperty);
     }
-    if !property
-        .bytes()
-        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        || property.starts_with('-')
-        || property.ends_with('-')
+    if acacia_ui_style::descriptor_by_name(property).is_none()
+        && !acacia_ui_style::is_shorthand(property)
     {
         return Err(UiDocumentError::UnsupportedStylesheetField(
             property.to_string(),

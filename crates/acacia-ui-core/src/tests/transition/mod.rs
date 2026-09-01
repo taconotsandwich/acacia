@@ -1,4 +1,32 @@
+use acacia_ui_style::{Color, CssProperty, LengthPercentageAuto, Sides, Transition};
+
 use super::*;
+
+/// The `transition` list an author would have written.
+fn declared(value: &str) -> Vec<Transition> {
+    let declarations = acacia_ui_style::parse_inline_declaration("transition", value);
+    let [declaration] = declarations.as_slice() else {
+        panic!("`transition: {value}` must parse into one declaration");
+    };
+    match &declaration.property {
+        CssProperty::Transition(entries) => entries.clone(),
+        other => panic!("`transition: {value}` parsed into {other:?}"),
+    }
+}
+
+/// The identifier of one canonical longhand, by CSS name.
+fn longhand(css_name: &str) -> UiPropertyId {
+    acacia_ui_style::longhand_id(css_name).expect("test names a canonical longhand")
+}
+
+fn red() -> Color {
+    Color {
+        r: 1.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    }
+}
 
 // -- Easing tests -------------------------------------------------------
 
@@ -98,113 +126,137 @@ fn interpolate_color() {
     }
 }
 
-// -- Extract / apply roundtrip ------------------------------------------
+// -- Starting transitions -----------------------------------------------
 
 #[test]
-fn extract_apply_roundtrip_opacity() {
-    let style = ComputedStyle {
-        opacity: 0.42,
+fn a_declared_transition_starts_when_its_own_property_changes() {
+    let old = ComputedStyle::default();
+    let new = ComputedStyle {
+        opacity: 0.5,
+        transition: declared("opacity 0.2s"),
         ..Default::default()
     };
-    let val = extract_animatable(&style, "opacity").unwrap();
-    assert_eq!(val, AnimatableValue::Float(0.42));
+    let mut active = Vec::new();
+    detect_transitions(&old, &new, &mut active, 1.0);
 
-    let mut style2 = ComputedStyle::default();
-    apply_animatable(&mut style2, "opacity", &val);
-    assert!((style2.opacity - 0.42).abs() < 1e-6);
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].property, longhand("opacity"));
+    assert_eq!(active[0].start_value, AnimatableValue::Float(1.0));
+    assert_eq!(active[0].end_value, AnimatableValue::Float(0.5));
+    assert_eq!(active[0].duration_secs, 0.2);
+    assert_eq!(active[0].start_time_secs, 1.0);
 }
 
 #[test]
-fn extract_apply_roundtrip_color() {
-    let mut style = ComputedStyle::default();
-    let red = Color {
-        r: 1.0,
-        g: 0.0,
-        b: 0.0,
-        a: 1.0,
-    };
-    style.color = red;
-    let val = extract_animatable(&style, "color").unwrap();
-    assert_eq!(val, AnimatableValue::Color(red));
-
-    let mut style2 = ComputedStyle::default();
-    apply_animatable(&mut style2, "color", &val);
-    assert_eq!(style2.color, red);
-}
-
-#[test]
-fn extract_apply_roundtrip_background_color() {
-    let mut style = ComputedStyle::default();
-    let green = Color {
-        r: 0.0,
-        g: 1.0,
-        b: 0.0,
-        a: 0.8,
-    };
-    style.background_color = green;
-    let val = extract_animatable(&style, "background-color").unwrap();
-    assert_eq!(val, AnimatableValue::Color(green));
-
-    let mut style2 = ComputedStyle::default();
-    apply_animatable(&mut style2, "background-color", &val);
-    assert_eq!(style2.background_color, green);
-}
-
-#[test]
-fn extract_apply_roundtrip_font_size() {
-    let style = ComputedStyle {
-        font_size: 24.0,
+fn a_change_nothing_declared_a_transition_for_starts_nothing() {
+    let old = ComputedStyle::default();
+    let undeclared = ComputedStyle {
+        opacity: 0.5,
         ..Default::default()
     };
-    let val = extract_animatable(&style, "font-size").unwrap();
-    assert_eq!(val, AnimatableValue::Float(24.0));
-
-    let mut style2 = ComputedStyle::default();
-    apply_animatable(&mut style2, "font-size", &val);
-    assert!((style2.font_size - 24.0).abs() < 1e-6);
-}
-
-#[test]
-fn extract_returns_none_for_unknown() {
-    let style = ComputedStyle::default();
-    assert!(extract_animatable(&style, "z-index").is_none());
-}
-
-#[test]
-fn extract_width_auto_returns_none() {
-    let style = ComputedStyle::default();
-    // Default width is Auto which can't be interpolated
-    assert!(extract_animatable(&style, "width").is_none());
-}
-
-#[test]
-fn extract_width_px_returns_float() {
-    let style = ComputedStyle {
-        width: LengthPercentageAuto::Px(200.0),
+    let other_property = ComputedStyle {
+        opacity: 0.5,
+        transition: declared("color 0.2s"),
         ..Default::default()
     };
-    let val = extract_animatable(&style, "width").unwrap();
-    assert_eq!(val, AnimatableValue::Float(200.0));
+    let no_duration = ComputedStyle {
+        opacity: 0.5,
+        transition: declared("opacity 0s"),
+        ..Default::default()
+    };
+    let none = ComputedStyle {
+        opacity: 0.5,
+        transition: declared("none"),
+        ..Default::default()
+    };
+    for new in [undeclared, other_property, no_duration, none] {
+        let mut active = Vec::new();
+        detect_transitions(&old, &new, &mut active, 0.0);
+        assert!(active.is_empty(), "nothing asked for this transition");
+    }
+}
+
+/// A shorthand names every longhand it writes, so `transition: border-color`
+/// animates all four edges.
+#[test]
+fn a_shorthand_transitions_every_longhand_it_writes() {
+    let old = ComputedStyle::default();
+    let new = ComputedStyle {
+        border_color: Sides::all(red()),
+        transition: declared("border-color 0.2s"),
+        ..Default::default()
+    };
+    let mut active = Vec::new();
+    detect_transitions(&old, &new, &mut active, 0.0);
+
+    let animated: Vec<UiPropertyId> = active.iter().map(|ts| ts.property).collect();
+    assert_eq!(
+        animated,
+        acacia_ui_style::shorthand_longhands("border-color")
+    );
 }
 
 #[test]
-fn is_layout_affecting_classification() {
-    assert!(is_layout_affecting("width"));
-    assert!(is_layout_affecting("height"));
-    assert!(is_layout_affecting("font-size"));
-    assert!(!is_layout_affecting("opacity"));
-    assert!(!is_layout_affecting("color"));
-    assert!(!is_layout_affecting("background-color"));
+fn all_transitions_every_interpolating_property_that_changed() {
+    let old = ComputedStyle::default();
+    let new = ComputedStyle {
+        opacity: 0.5,
+        color: red(),
+        transition: declared("all 0.2s"),
+        ..Default::default()
+    };
+    let mut active = Vec::new();
+    detect_transitions(&old, &new, &mut active, 0.0);
+
+    let animated: Vec<UiPropertyId> = active.iter().map(|ts| ts.property).collect();
+    assert_eq!(animated, [longhand("color"), longhand("opacity")]);
+}
+
+/// `auto` has no pixel value this frame, so there is nothing to move from.
+#[test]
+fn a_value_with_no_pixel_form_starts_no_transition() {
+    let old = ComputedStyle::default();
+    let new = ComputedStyle {
+        width: LengthPercentageAuto::Px(100.0),
+        transition: declared("width 1s"),
+        ..Default::default()
+    };
+    let mut active = Vec::new();
+    detect_transitions(&old, &new, &mut active, 0.0);
+    assert!(active.is_empty(), "`auto` cannot be interpolated");
+
+    let sized = ComputedStyle {
+        width: LengthPercentageAuto::Px(50.0),
+        ..Default::default()
+    };
+    detect_transitions(&sized, &new, &mut active, 0.0);
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].start_value, AnimatableValue::Float(50.0));
+    assert_eq!(active[0].end_value, AnimatableValue::Float(100.0));
 }
 
 #[test]
-fn compositor_promoted_classification() {
-    assert!(is_compositor_promoted("opacity"));
-    assert!(!is_compositor_promoted("color"));
-    assert!(!is_compositor_promoted("background-color"));
-    assert!(!is_compositor_promoted("width"));
-    assert!(!is_compositor_promoted("height"));
-    assert!(!is_compositor_promoted("font-size"));
-    assert!(!is_compositor_promoted("border-color"));
-    assert!(!is_compositor_promoted("border-radius"));
+fn reversing_a_transition_starts_from_the_value_on_screen() {
+    let mut active = vec![TransitionState {
+        property: longhand("opacity"),
+        start_value: AnimatableValue::Float(0.0),
+        end_value: AnimatableValue::Float(1.0),
+        start_time_secs: 0.0,
+        duration_secs: 1.0,
+        timing_function: TimingFunction::Linear,
+    }];
+    let old = ComputedStyle::default();
+    let new = ComputedStyle {
+        opacity: 0.0,
+        transition: declared("opacity 1s linear"),
+        ..Default::default()
+    };
+
+    // Half a second into a linear fade in, the value on screen is 0.5.
+    detect_transitions(&old, &new, &mut active, 0.5);
+
+    assert_eq!(active.len(), 1, "the reversed transition replaces the old");
+    assert_eq!(active[0].start_value, AnimatableValue::Float(0.5));
+    assert_eq!(active[0].end_value, AnimatableValue::Float(0.0));
+    assert_eq!(active[0].start_time_secs, 0.5);
 }

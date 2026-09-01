@@ -1,6 +1,11 @@
 use super::*;
 
-pub(super) fn parse_track_list<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<TrackSize>, ()> {
+/// `none | <track-size>+`. `none` is the initial value and leaves the box a
+/// non-grid container, which is one empty track list.
+pub(crate) fn parse_track_list<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<TrackSize>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(Vec::new());
+    }
     let mut tracks = Vec::new();
     loop {
         let result = input.try_parse(|i| {
@@ -39,7 +44,7 @@ pub(super) fn parse_track_list<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     }
 }
 
-pub(super) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
+pub(crate) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
     let start = parse_grid_line_value(input)?;
     let end = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
         parse_grid_line_value(input)?
@@ -49,12 +54,12 @@ pub(super) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Grid
     Ok(GridLine { start, end })
 }
 
-pub(super) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i16, ()> {
+pub(crate) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i16, ()> {
     let n = input.expect_number().map_err(|_| ())?;
     Ok(n as i16)
 }
 
-pub(super) fn parse_timing_function<'i, 't>(
+pub(crate) fn parse_timing_function<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<TimingFunction, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
@@ -68,10 +73,35 @@ pub(super) fn parse_timing_function<'i, 't>(
     }
 }
 
-pub(super) fn parse_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<Transition>, ()> {
+/// One authored transition target: `all`, a longhand name, or a shorthand name
+/// standing for every longhand it writes.
+///
+/// A name this runtime does not implement is rejected here rather than stored
+/// and silently never animated.
+fn parse_transition_property<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TransitionProperty, ()> {
+    let name = input.expect_ident().map_err(|_| ())?.as_ref().to_owned();
+    if name.eq_ignore_ascii_case("all") {
+        return Ok(TransitionProperty::All);
+    }
+    if let Some(id) = crate::property::registry::longhand_id(&name) {
+        return Ok(TransitionProperty::Longhands(vec![id]));
+    }
+    let longhands = crate::property::registry::shorthand_longhands(&name);
+    if longhands.is_empty() {
+        return Err(());
+    }
+    Ok(TransitionProperty::Longhands(longhands))
+}
+
+/// `none | [ <property> <duration> <easing>? ]#`. `none` is the initial value
+/// and declares no transitions at all.
+pub(crate) fn parse_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<Transition>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(Vec::new());
+    }
     let mut transitions = Vec::new();
     loop {
-        let property = input.expect_ident().map_err(|_| ())?.as_ref().to_owned();
+        let property = parse_transition_property(input)?;
         let duration_secs = parse_duration(input)?;
         let timing_function = input
             .try_parse(parse_timing_function)
@@ -92,7 +122,7 @@ pub(super) fn parse_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     }
 }
 
-pub(super) fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension {
@@ -110,7 +140,7 @@ pub(super) fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, 
     }
 }
 
-pub(super) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(crate) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(String::new());
     }
@@ -128,7 +158,7 @@ pub(super) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Resu
         .map_err(|_: ParseError<'i, ()>| ())
 }
 
-pub(super) fn parse_background_size<'i, 't>(
+pub(crate) fn parse_background_size<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundSize, ()> {
     let size = if input
@@ -184,7 +214,7 @@ impl BackgroundPositionToken {
     }
 }
 
-pub(super) fn parse_background_position<'i, 't>(
+pub(crate) fn parse_background_position<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundPosition, ()> {
     let mut tokens = Vec::with_capacity(4);
@@ -356,7 +386,7 @@ fn parse_edge_offset_background_position(
     })
 }
 
-pub(super) fn parse_background_repeat<'i, 't>(
+pub(crate) fn parse_background_repeat<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundRepeat, ()> {
     let repeat = if input
@@ -407,7 +437,7 @@ fn background_value_complete<'i, 't>(input: &mut Parser<'i, 't>) -> bool {
     only_important
 }
 
-pub(super) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<BoxShadow>, ()> {
+pub(crate) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<BoxShadow>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
@@ -422,7 +452,7 @@ pub(super) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     Ok(shadows)
 }
 
-pub(super) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BoxShadow, ()> {
+pub(crate) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BoxShadow, ()> {
     let inset = input
         .try_parse(|i| i.expect_ident_matching("inset"))
         .is_ok();
@@ -443,7 +473,7 @@ pub(super) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Res
     })
 }
 
-pub(super) fn parse_px_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_px_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension {

@@ -4,21 +4,21 @@ use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
 #[test]
 fn browserquest_layout_and_stacking_properties_reach_computed_style() {
     let mut style = ComputedStyle::default();
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::LineHeight(crate::LineHeight::Px(24.0)),
     );
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::AlignSelf(Some(crate::AlignItems::Center)),
     );
-    apply_property(&mut style, &CssProperty::FlexGrow(1.0));
-    apply_property(&mut style, &CssProperty::FlexShrink(1.0));
-    apply_property(
+    registry::apply(&mut style, &CssProperty::FlexGrow(1.0));
+    registry::apply(&mut style, &CssProperty::FlexShrink(1.0));
+    registry::apply(
         &mut style,
         &CssProperty::FlexBasis(LengthPercentageAuto::Percent(0.0)),
     );
-    apply_property(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
+    registry::apply(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
 
     assert_eq!(style.line_height.resolve(style.font_size), 24.0);
     assert_eq!(style.align_self, Some(crate::AlignItems::Center));
@@ -31,15 +31,15 @@ fn browserquest_layout_and_stacking_properties_reach_computed_style() {
 #[test]
 fn border_image_longhands_flow_into_computed_style() {
     let mut style = ComputedStyle::default();
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageSource("ui/panel.png".to_string()),
     );
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageSlice(Sides::all(BorderImageSliceValue::Number(16.0)), true),
     );
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(12.0))),
     );
@@ -61,7 +61,7 @@ fn cascade_rule(css: &str) -> ComputedStyle {
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
     let mut style = ComputedStyle::default();
     for declaration in &sheet.rules[0].declarations {
-        apply_property(&mut style, &declaration.property);
+        registry::apply(&mut style, &declaration.property);
     }
     style
 }
@@ -70,7 +70,7 @@ fn cascade_rule(css: &str) -> ComputedStyle {
 fn border_image_shorthand_expansion_resets_unspecified_longhands() {
     let mut style = ComputedStyle::default();
     // A prior longhand that the shorthand's expansion must reset.
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(99.0))),
     );
@@ -78,7 +78,7 @@ fn border_image_shorthand_expansion_resets_unspecified_longhands() {
     let sheet = crate::parser::parse_stylesheet(".x { border-image: url(\"ui/frame.png\") 8; }")
         .expect("test css must parse");
     for declaration in &sheet.rules[0].declarations {
-        apply_property(&mut style, &declaration.property);
+        registry::apply(&mut style, &declaration.property);
     }
 
     assert_eq!(style.border_image.source, "ui/frame.png");
@@ -113,9 +113,9 @@ fn background_fitting_longhands_reach_computed_style() {
         y: BackgroundRepeatStyle::Round,
     };
 
-    apply_property(&mut style, &CssProperty::BackgroundSize(size));
-    apply_property(&mut style, &CssProperty::BackgroundPosition(position));
-    apply_property(&mut style, &CssProperty::BackgroundRepeat(repeat));
+    registry::apply(&mut style, &CssProperty::BackgroundSize(size));
+    registry::apply(&mut style, &CssProperty::BackgroundPosition(position));
+    registry::apply(&mut style, &CssProperty::BackgroundRepeat(repeat));
 
     assert_eq!(style.background_size, size);
     assert_eq!(style.background_position, position);

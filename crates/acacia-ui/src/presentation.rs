@@ -1,6 +1,6 @@
 use acacia_ui_api::{UiActionId, UiPropertyId};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::longhand_css_name;
+use acacia_ui_style::descriptor;
 
 use crate::{DomTree, UICanvasState};
 
@@ -13,6 +13,10 @@ pub enum UiPresentationRefusal {
     /// before the cascade, so they never receive an identifier and can never be
     /// a runtime mutation target.
     NotALonghand,
+    /// The longhand's own grammar rejects the value. A refused value is never
+    /// stored, so a script is told rather than left waiting for a change that
+    /// the cascade would silently drop.
+    UnsupportedValue,
 }
 
 pub fn set_presentation_text(
@@ -36,8 +40,9 @@ pub fn set_presentation_text(
 }
 
 /// Write one canonical longhand onto an authored element, as if the author had
-/// written it inline. `value` is re-parsed by the cascade, so anything the
-/// stylesheet parser accepts for that longhand is accepted here; an empty value
+/// written it inline. `value` is checked against that longhand's own grammar —
+/// the one the cascade parses with — so a value this runtime cannot honor is
+/// refused here instead of being stored and dropped later. An empty value
 /// clears the runtime override.
 ///
 /// Returns whether the mutation changed anything.
@@ -47,10 +52,13 @@ pub fn set_presentation_style(
     property: UiPropertyId,
     value: &str,
 ) -> Result<bool, UiPresentationRefusal> {
-    let css_name = longhand_css_name(property).ok_or(UiPresentationRefusal::NotALonghand)?;
+    let longhand = descriptor(property).ok_or(UiPresentationRefusal::NotALonghand)?;
+    if !value.is_empty() && longhand.parse_value(value).is_err() {
+        return Err(UiPresentationRefusal::UnsupportedValue);
+    }
     let index =
         find_authored_node(&state.dom, authored_id).ok_or(UiPresentationRefusal::UnknownElement)?;
-    let attribute = format!("style:{css_name}");
+    let attribute = format!("style:{}", longhand.name());
     let node = &mut state.dom.nodes[index as usize];
     let existing = node
         .attributes
@@ -73,10 +81,9 @@ pub fn set_presentation_style(
         }
     };
     if changed {
-        state.dom.mark_dirty(
-            index,
-            DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
+        // Restyling computes what this override actually costs from the
+        // longhand's own damage; nothing here decides that.
+        state.dom.mark_dirty(index, DirtyFlags::STYLE_DIRTY);
     }
     Ok(changed)
 }
@@ -102,10 +109,8 @@ pub fn set_presentation_class(
         _ => false,
     };
     if changed {
-        state.dom.mark_dirty(
-            index,
-            DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
+        // Restyling computes what the rules this class matches actually cost.
+        state.dom.mark_dirty(index, DirtyFlags::STYLE_DIRTY);
     }
     Some(changed)
 }

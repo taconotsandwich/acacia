@@ -2,7 +2,7 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
-use acacia_ui_style::StyleResolver;
+use acacia_ui_style::{damage_between, descriptor, StyleResolver, UiDamage};
 
 use crate::canvas_state::{UICanvasState, UiDocumentStore};
 use crate::css_loader::CascadingStyleSheets;
@@ -193,11 +193,12 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
             transition::detect_transitions(&old_style, &computed, existing, time_secs);
         }
 
+        // Rebuild only what the change actually costs: every longhand states
+        // its own damage on its registry row.
+        let damage = damage_between(&old_style, &computed);
         state.dom.nodes[i].computed_style = computed;
         state.dom.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
-        state.dom.nodes[i]
-            .dirty
-            .insert(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        state.dom.nodes[i].dirty.insert(DirtyFlags::from(damage));
 
         let taffy_style = computed_to_taffy(&state.dom.nodes[i].computed_style);
         if let Some(taffy_id) = state.dom.nodes[i].taffy_node {
@@ -251,14 +252,17 @@ pub(super) fn tick_transitions_for_canvas(
         let mut compositor_opacity_completed = false;
 
         transitions.retain(|ts| {
+            let Some(row) = descriptor(ts.property) else {
+                return false;
+            };
             let elapsed = (time_secs - ts.start_time_secs) as f32;
             let raw_t = (elapsed / ts.duration_secs).clamp(0.0, 1.0);
             let eased_t = transition::apply_easing(ts.timing_function, raw_t);
             let value = transition::interpolate(&ts.start_value, &ts.end_value, eased_t);
 
-            // Compositor layer promotion: opacity transitions update a
+            // Compositor layer promotion: a promoted property updates a
             // separate multiplier instead of dirtying the paint cache.
-            if transition::is_compositor_promoted(&ts.property) {
+            if row.damage().contains(UiDamage::COMPOSITE) {
                 if let transition::AnimatableValue::Float(v) = &value {
                     if raw_t < 1.0 {
                         // Mid-transition: store the interpolated opacity
@@ -266,28 +270,24 @@ pub(super) fn tick_transitions_for_canvas(
                         state.compositor_opacity.insert(node_idx, *v);
                         // Still apply to computed_style so reads reflect
                         // the current value, but do NOT mark paint dirty.
-                        transition::apply_animatable(
-                            &mut node.computed_style,
-                            &ts.property,
-                            &value,
-                        );
+                        row.set_animatable_value(&mut node.computed_style, &value);
                         return true; // keep transition alive
                     }
                     // Transition complete: apply final value and schedule
                     // a repaint so the geometry cache bakes the final
                     // opacity into the instances.
-                    transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
+                    row.set_animatable_value(&mut node.computed_style, &value);
                     compositor_opacity_completed = true;
                     return false; // remove transition
                 }
             }
 
-            transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
+            row.set_animatable_value(&mut node.computed_style, &value);
 
-            if transition::is_layout_affecting(&ts.property) {
-                any_layout = true;
-            }
-            any_paint = true;
+            // An interpolated value costs exactly what its own row declares;
+            // a layout rebuild repaints on its own.
+            any_layout |= row.damage().contains(UiDamage::LAYOUT);
+            any_paint |= row.damage().contains(UiDamage::PAINT);
 
             // Keep the transition if not yet complete.
             raw_t < 1.0

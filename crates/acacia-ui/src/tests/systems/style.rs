@@ -341,7 +341,7 @@ fn transition_system_reuses_empty_node_scratch() {
     state.transitions.insert(
         0,
         vec![transition::TransitionState {
-            property: "opacity".to_string(),
+            property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
             start_value: transition::AnimatableValue::Float(0.0),
             end_value: transition::AnimatableValue::Float(1.0),
             start_time_secs: -1.0,
@@ -352,7 +352,7 @@ fn transition_system_reuses_empty_node_scratch() {
     state.transitions.insert(
         99,
         vec![transition::TransitionState {
-            property: "opacity".to_string(),
+            property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
             start_value: transition::AnimatableValue::Float(0.0),
             end_value: transition::AnimatableValue::Float(1.0),
             start_time_secs: -1.0,

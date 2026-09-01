@@ -295,6 +295,22 @@ fn presentation_style_writes_longhands_and_refuses_every_other_identifier() {
     assert_eq!(set_style(element, 0), StatusCode::InvalidArgument);
     assert_eq!(set_style(element, u32::MAX), StatusCode::InvalidArgument);
     assert_eq!(set_style(missing, display), StatusCode::InvalidHandle);
+    // A value the longhand's own grammar rejects is refused here, not stored
+    // and dropped later by the cascade.
+    let refused = b"wiggle";
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_set_style(
+                canvas,
+                element.as_ptr(),
+                element.len() as i32,
+                display,
+                refused.as_ptr(),
+                refused.len() as i32,
+            )
+        },
+        StatusCode::InvalidArgument
+    );
 
     let store = world.resource::<acacia_ui::UiDocumentStore>();
     let state = store.get(acacia_core::Entity::from(canvas)).unwrap();

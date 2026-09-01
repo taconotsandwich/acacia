@@ -9,12 +9,11 @@ use selectors::SelectorList;
 use crate::property::*;
 use crate::selector::{AcaciaSelector, SelectorParser};
 
-mod advanced;
+pub(crate) mod advanced;
 pub(crate) mod shorthand;
-mod values;
+pub(crate) mod values;
 
 use advanced::*;
-use shorthand::*;
 use values::*;
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -405,107 +404,9 @@ fn parse_property<'i, 't>(
     if let Some(expand) = shorthand::shorthand_expander(name) {
         return expand(input).map_err(|()| PropertyError::UnsupportedValue);
     }
-    // Known-property value parsing keeps the unit error type; the caller
-    // classifies unknown names vs unparseable values.
-    let parsed: Result<CssProperty, ()> = match name {
-        "display" => parse_display(input).map(CssProperty::Display),
-        "flex-direction" => parse_flex_direction(input).map(CssProperty::FlexDirection),
-        "justify-content" => parse_justify_content(input).map(CssProperty::JustifyContent),
-        "align-items" => parse_align_items(input).map(CssProperty::AlignItems),
-        "align-self" => parse_align_self(input).map(CssProperty::AlignSelf),
-        "flex-grow" => parse_number(input).map(CssProperty::FlexGrow),
-        "flex-shrink" => parse_number(input).map(CssProperty::FlexShrink),
-        "flex-basis" => parse_length_percentage_auto(input).map(CssProperty::FlexBasis),
-        "flex-wrap" => parse_flex_wrap(input).map(CssProperty::FlexWrap),
-        "gap" => parse_length_percentage(input).map(CssProperty::Gap),
-
-        "width" => parse_length_percentage_auto(input).map(CssProperty::Width),
-        "height" => parse_length_percentage_auto(input).map(CssProperty::Height),
-        "min-width" => parse_length_percentage_auto(input).map(CssProperty::MinWidth),
-        "max-width" => parse_length_percentage_auto(input).map(CssProperty::MaxWidth),
-        "min-height" => parse_length_percentage_auto(input).map(CssProperty::MinHeight),
-        "max-height" => parse_length_percentage_auto(input).map(CssProperty::MaxHeight),
-
-        "margin-top" => parse_length_percentage_auto(input).map(CssProperty::MarginTop),
-        "margin-right" => parse_length_percentage_auto(input).map(CssProperty::MarginRight),
-        "margin-bottom" => parse_length_percentage_auto(input).map(CssProperty::MarginBottom),
-        "margin-left" => parse_length_percentage_auto(input).map(CssProperty::MarginLeft),
-
-        "padding-top" => parse_length_percentage(input).map(CssProperty::PaddingTop),
-        "padding-right" => parse_length_percentage(input).map(CssProperty::PaddingRight),
-        "padding-bottom" => parse_length_percentage(input).map(CssProperty::PaddingBottom),
-        "padding-left" => parse_length_percentage(input).map(CssProperty::PaddingLeft),
-
-        "border-top-width" => parse_length_percentage(input).map(CssProperty::BorderTopWidth),
-        "border-right-width" => parse_length_percentage(input).map(CssProperty::BorderRightWidth),
-        "border-bottom-width" => parse_length_percentage(input).map(CssProperty::BorderBottomWidth),
-        "border-left-width" => parse_length_percentage(input).map(CssProperty::BorderLeftWidth),
-
-        "color" => parse_color(input).map(CssProperty::Color),
-        "background-color" => parse_color(input).map(CssProperty::BackgroundColor),
-
-        "border-top-color" => parse_color(input).map(CssProperty::BorderTopColor),
-        "border-right-color" => parse_color(input).map(CssProperty::BorderRightColor),
-        "border-bottom-color" => parse_color(input).map(CssProperty::BorderBottomColor),
-        "border-left-color" => parse_color(input).map(CssProperty::BorderLeftColor),
-
-        "border-top-left-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderTopLeftRadius)
-        }
-        "border-top-right-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderTopRightRadius)
-        }
-        "border-bottom-right-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderBottomRightRadius)
-        }
-        "border-bottom-left-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderBottomLeftRadius)
-        }
-
-        "opacity" => parse_number(input).map(CssProperty::Opacity),
-        "font-family" => parse_font_family(input).map(CssProperty::FontFamily),
-        "font-size" => parse_length_percentage(input).map(CssProperty::FontSize),
-        "font-weight" => parse_font_weight(input).map(CssProperty::FontWeight),
-        "line-height" => parse_line_height(input).map(CssProperty::LineHeight),
-        "text-align" => parse_text_align(input).map(CssProperty::TextAlign),
-        "overflow" => parse_overflow(input).map(CssProperty::Overflow),
-        "pointer-events" => parse_pointer_events(input).map(CssProperty::PointerEvents),
-        "visibility" => parse_visibility(input).map(CssProperty::Visibility),
-        "cursor" => parse_cursor(input).map(CssProperty::Cursor),
-
-        "grid-template-columns" => parse_track_list(input).map(CssProperty::GridTemplateColumns),
-        "grid-template-rows" => parse_track_list(input).map(CssProperty::GridTemplateRows),
-        "grid-column" => parse_grid_line(input).map(CssProperty::GridColumn),
-        "grid-row" => parse_grid_line(input).map(CssProperty::GridRow),
-
-        "position" => parse_position(input).map(CssProperty::Position),
-        "z-index" => parse_z_index(input).map(CssProperty::ZIndex),
-        "top" => parse_length_percentage_auto(input).map(CssProperty::Top),
-        "right" => parse_length_percentage_auto(input).map(CssProperty::Right),
-        "bottom" => parse_length_percentage_auto(input).map(CssProperty::Bottom),
-        "left" => parse_length_percentage_auto(input).map(CssProperty::Left),
-
-        "transition" => parse_transition(input).map(CssProperty::Transition),
-        "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
-        "background-size" => parse_background_size(input).map(CssProperty::BackgroundSize),
-        "background-position" => {
-            parse_background_position(input).map(CssProperty::BackgroundPosition)
-        }
-        "background-repeat" => parse_background_repeat(input).map(CssProperty::BackgroundRepeat),
-        "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
-
-        "border-image-source" => parse_background_image(input).map(CssProperty::BorderImageSource),
-        "border-image-slice" => {
-            parse_border_image_slice(input).map(|(s, f)| CssProperty::BorderImageSlice(s, f))
-        }
-        "border-image-width" => parse_border_image_width(input).map(CssProperty::BorderImageWidth),
-        "border-image-repeat" => {
-            parse_border_image_repeat(input).map(|()| CssProperty::BorderImageRepeat)
-        }
-
-        _ => return Err(PropertyError::Unknown),
-    };
-    parsed
+    let descriptor = registry::descriptor_by_name(name).ok_or(PropertyError::Unknown)?;
+    descriptor
+        .parse(input)
         .map(|property| vec![property])
         .map_err(|()| PropertyError::UnsupportedValue)
 }

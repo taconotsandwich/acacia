@@ -423,6 +423,25 @@ fn sets_stylesheet_property_by_selector() {
     assert!(edited.contains("#panel {\n  display: flex;\n}\n"));
 }
 
+/// The editor writes what the engine implements: the property registry decides
+/// which names exist, so a name no longhand or shorthand claims is refused
+/// instead of being authored into a document the runtime would drop.
+#[test]
+fn refuses_a_property_the_style_registry_does_not_define() {
+    let css = "#hud {\n  width: 320px;\n}\n";
+
+    // A canonical longhand and a shorthand are both writable.
+    assert!(set_stylesheet_property(css, "#hud", "z-index", "3").is_ok());
+    assert!(set_stylesheet_property(css, "#hud", "margin", "4px").is_ok());
+
+    for property in ["", "  ", "wiggle", "-width", "float", "Width"] {
+        assert!(
+            set_stylesheet_property(css, "#hud", property, "1px").is_err(),
+            "`{property}` is not a property this engine implements"
+        );
+    }
+}
+
 #[test]
 fn inserts_video_template_with_tag_class_and_css() {
     let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "video").unwrap();

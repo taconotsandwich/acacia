@@ -118,7 +118,7 @@ impl StyleResolver {
             .unwrap_or_default();
 
         for m in &matched {
-            apply_property(&mut style, &m.property);
+            registry::apply(&mut style, &m.property);
         }
 
         style
@@ -149,107 +149,6 @@ impl StyleResolver {
                 }
             }
         }
-    }
-}
-
-/// Apply one canonical longhand to the computed style.
-///
-/// Shorthands are expanded during parsing, so the cascade only ever sees
-/// longhands and every declaration writes exactly the fields its own
-/// [`UiPropertyId`](acacia_ui_api::UiPropertyId) names.
-fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
-    match prop {
-        CssProperty::Display(v) => style.display = *v,
-        CssProperty::FlexDirection(v) => style.flex_direction = *v,
-        CssProperty::JustifyContent(v) => style.justify_content = *v,
-        CssProperty::AlignItems(v) => style.align_items = *v,
-        CssProperty::AlignSelf(v) => style.align_self = *v,
-        CssProperty::FlexGrow(v) => style.flex_grow = *v,
-        CssProperty::FlexShrink(v) => style.flex_shrink = *v,
-        CssProperty::FlexBasis(v) => style.flex_basis = *v,
-        CssProperty::FlexWrap(v) => style.flex_wrap = *v,
-        CssProperty::Gap(v) => style.gap = *v,
-
-        CssProperty::Width(v) => style.width = *v,
-        CssProperty::Height(v) => style.height = *v,
-        CssProperty::MinWidth(v) => style.min_width = *v,
-        CssProperty::MaxWidth(v) => style.max_width = *v,
-        CssProperty::MinHeight(v) => style.min_height = *v,
-        CssProperty::MaxHeight(v) => style.max_height = *v,
-
-        CssProperty::MarginTop(v) => style.margin.top = *v,
-        CssProperty::MarginRight(v) => style.margin.right = *v,
-        CssProperty::MarginBottom(v) => style.margin.bottom = *v,
-        CssProperty::MarginLeft(v) => style.margin.left = *v,
-
-        CssProperty::PaddingTop(v) => style.padding.top = *v,
-        CssProperty::PaddingRight(v) => style.padding.right = *v,
-        CssProperty::PaddingBottom(v) => style.padding.bottom = *v,
-        CssProperty::PaddingLeft(v) => style.padding.left = *v,
-
-        CssProperty::BorderTopWidth(v) => style.border_width.top = *v,
-        CssProperty::BorderRightWidth(v) => style.border_width.right = *v,
-        CssProperty::BorderBottomWidth(v) => style.border_width.bottom = *v,
-        CssProperty::BorderLeftWidth(v) => style.border_width.left = *v,
-
-        CssProperty::Color(v) => style.color = *v,
-        CssProperty::BackgroundColor(v) => style.background_color = *v,
-
-        CssProperty::BorderTopColor(v) => style.border_color.top = *v,
-        CssProperty::BorderRightColor(v) => style.border_color.right = *v,
-        CssProperty::BorderBottomColor(v) => style.border_color.bottom = *v,
-        CssProperty::BorderLeftColor(v) => style.border_color.left = *v,
-
-        CssProperty::BorderTopLeftRadius(v) => style.border_radius.top_left = *v,
-        CssProperty::BorderTopRightRadius(v) => style.border_radius.top_right = *v,
-        CssProperty::BorderBottomRightRadius(v) => style.border_radius.bottom_right = *v,
-        CssProperty::BorderBottomLeftRadius(v) => style.border_radius.bottom_left = *v,
-
-        CssProperty::Opacity(v) => style.opacity = *v,
-
-        CssProperty::FontFamily(v) => style.font_family = v.clone(),
-        CssProperty::FontSize(v) => {
-            style.font_size = match *v {
-                LengthPercentage::Px(px) => px,
-                LengthPercentage::Percent(pct) => style.font_size * pct / 100.0,
-            };
-        }
-        CssProperty::FontWeight(v) => style.font_weight = *v,
-        CssProperty::LineHeight(v) => style.line_height = *v,
-
-        CssProperty::TextAlign(v) => style.text_align = *v,
-        CssProperty::Overflow(v) => style.overflow = *v,
-        CssProperty::PointerEvents(v) => style.pointer_events = *v,
-        CssProperty::Visibility(v) => style.visibility = *v,
-        CssProperty::Cursor(v) => style.cursor = *v,
-
-        CssProperty::GridTemplateColumns(v) => style.grid_template_columns = v.clone(),
-        CssProperty::GridTemplateRows(v) => style.grid_template_rows = v.clone(),
-        CssProperty::GridColumn(v) => style.grid_column = *v,
-        CssProperty::GridRow(v) => style.grid_row = *v,
-
-        CssProperty::Position(v) => style.position = *v,
-        CssProperty::ZIndex(v) => style.z_index = *v,
-        CssProperty::Top(v) => style.inset.top = *v,
-        CssProperty::Right(v) => style.inset.right = *v,
-        CssProperty::Bottom(v) => style.inset.bottom = *v,
-        CssProperty::Left(v) => style.inset.left = *v,
-
-        CssProperty::Transition(v) => style.transition = v.clone(),
-        CssProperty::BackgroundImage(v) => style.background_image = v.clone(),
-        CssProperty::BackgroundSize(v) => style.background_size = *v,
-        CssProperty::BackgroundPosition(v) => style.background_position = *v,
-        CssProperty::BackgroundRepeat(v) => style.background_repeat = *v,
-        CssProperty::BoxShadow(v) => style.box_shadow = v.clone(),
-
-        CssProperty::BorderImageSource(v) => style.border_image.source = v.clone(),
-        CssProperty::BorderImageSlice(sides, fill) => {
-            style.border_image.slice = sides.clone();
-            style.border_image.fill = *fill;
-        }
-        CssProperty::BorderImageWidth(sides) => style.border_image.width = sides.clone(),
-        // `stretch` is V1's only repeat mode and the computed-style default.
-        CssProperty::BorderImageRepeat => {}
     }
 }
 

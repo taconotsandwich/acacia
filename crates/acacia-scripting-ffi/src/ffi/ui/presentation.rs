@@ -152,6 +152,13 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
                 ));
                 StatusCode::InvalidArgument
             }
+            Err(acacia_ui::UiPresentationRefusal::UnsupportedValue) => {
+                set_last_error(&format!(
+                    "`{value}` is not a value style longhand `{}` accepts",
+                    property.get()
+                ));
+                StatusCode::InvalidArgument
+            }
         }
     })
     .unwrap_or_else(|| {
