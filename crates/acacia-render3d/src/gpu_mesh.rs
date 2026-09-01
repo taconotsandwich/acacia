@@ -64,7 +64,9 @@ impl MeshGpuStore {
             gpu,
             "mesh_vertex",
             &vertex_data,
-            acacia_gpu::BufferUsages::VERTEX | acacia_gpu::BufferUsages::COPY_SRC,
+            acacia_gpu::BufferUsages::VERTEX
+                | acacia_gpu::BufferUsages::STORAGE
+                | acacia_gpu::BufferUsages::COPY_SRC,
         );
 
         let index_buffer = buffers.create_init(

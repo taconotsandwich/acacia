@@ -1,4 +1,8 @@
 use super::*;
+use std::sync::Arc;
+
+use acacia_core::Entity;
+use acacia_gpu::BufferHandle;
 use acacia_mesh::{BoundingBox, SURFACE_VERTEX_STRIDE};
 
 fn test_mesh() -> Mesh {
@@ -201,15 +205,21 @@ fn position_only_meshes_take_normals_from_the_skinned_geometry() {
 fn geometry_revision_changes_only_when_render_inputs_change() {
     let mut renderer = renderer();
     let initial = renderer.geometry_revision();
+    let initial_matrix_input = renderer.skin_matrices_revision();
+    let initial_influence_input = renderer.influences_revision();
+    let initial_morph_input = renderer.morph_revision();
     let matrices = renderer.skin_matrices().to_vec();
     let influences = renderer.influences().to_vec();
 
     renderer.set_skinning(matrices.clone(), influences.clone());
     assert_eq!(renderer.geometry_revision(), initial);
+    assert_eq!(renderer.skin_matrices_revision(), initial_matrix_input);
+    assert_eq!(renderer.influences_revision(), initial_influence_input);
 
     renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
     let after_skinning = renderer.geometry_revision();
     assert_ne!(after_skinning, initial);
+    assert_ne!(renderer.skin_matrices_revision(), initial_matrix_input);
 
     renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
     renderer.set_influences(influences);
@@ -217,6 +227,7 @@ fn geometry_revision_changes_only_when_render_inputs_change() {
 
     renderer.set_morph_deltas(vec![[0.1, 0.0, 0.0]; 2], Vec::new());
     assert_ne!(renderer.geometry_revision(), after_skinning);
+    assert_ne!(renderer.morph_revision(), initial_morph_input);
 }
 
 #[test]
@@ -251,11 +262,20 @@ fn gpu_store_reuses_only_matching_mesh_revision() {
     let mut store = SkinnedMeshGpuStore::new();
     store.buffers.insert(
         entity,
-        SkinnedMeshGpuBuffer {
-            handle,
-            capacity: 128,
+        gpu::SkinnedMeshGpuBuffer {
+            output: handle,
+            output_capacity: 128,
+            deformation_inputs: handle,
+            deformation_capacity: 256,
+            base_vertices: handle,
+            layout: gpu::DeformationInputLayout::new(2, 1),
+            vertex_count: 2,
+            matrix_count: 1,
             mesh: Arc::clone(&mesh),
             geometry_revision: 4,
+            skin_matrices_revision: 1,
+            influences_revision: 1,
+            morph_revision: 0,
         },
     );
 

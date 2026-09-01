@@ -296,6 +296,12 @@ pub fn collect_draw_lists(
                 continue;
             };
             let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
+            let Some(gpu_mesh) = mesh_gpu_store
+                .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
+                .cloned()
+            else {
+                continue;
+            };
             let skinned_vertex_buffer = if let Some(prepared) =
                 skinned_gpu_store.get_current(entity, &mesh, skinned_renderer.geometry_revision())
             {
@@ -312,23 +318,18 @@ pub fn collect_draw_lists(
                 let Some(uploaded) = skinned_gpu_store.upload(
                     entity,
                     Arc::clone(&mesh),
-                    skinned_renderer.geometry_revision(),
+                    skinned_renderer,
+                    gpu_mesh.vertex_buffer,
                     &vertex_bytes,
                     &gpu,
                     &mut buffers,
+                    &mut uploads,
                 ) else {
                     continue;
                 };
                 uploaded
             };
             live_skinned_entities.insert(entity);
-
-            let Some(gpu_mesh) = mesh_gpu_store
-                .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
-                .cloned()
-            else {
-                continue;
-            };
             let model_matrix = Mat4::from_scale_rotation_translation(
                 transform.scale,
                 transform.rotation,
