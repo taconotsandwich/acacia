@@ -159,6 +159,72 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
 }
 
 #[test]
+fn pack_resolves_public_surface_shader_abi() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "surface-shader-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-rendering"]
+"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    ensure_import_target(project_dir, &test_target());
+
+    let id = AssetId::new();
+    let source = format!(
+        r#"#import "{}"
+
+@vertex
+fn vs_main(
+    input: AcaciaSurfaceVertexInput,
+    @builtin(instance_index) instance_index: u32,
+) -> AcaciaSurfaceVertexOutput {{
+    return acacia_surface_vertex(input, instance_index);
+}}
+
+@fragment
+fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
+    return input.color;
+}}
+"#,
+        acacia_shader_aot::SURFACE_SHADER_IMPORT
+    );
+    write_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        "surface.shader-source",
+        source.as_bytes(),
+    );
+    let registry_toml = write_registry_toml(&[(id, "shaders/surface.wgsl")]);
+    write_project_registry(project_dir, &registry_toml);
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = build_and_pack_content_groups(&ctx).unwrap();
+    let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
+    let asset = acacia_shader::Shader::decode(&payload).unwrap();
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
+    )
+    .unwrap();
+    let package = library.package(asset.key()).unwrap();
+    let entry_names = package
+        .entries()
+        .iter()
+        .map(|entry| entry.name.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(entry_names, std::collections::BTreeSet::from(["fs_main", "vs_main"]));
+}
+
+#[test]
 fn pack_rejects_compute_wgsl_without_compute_package() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

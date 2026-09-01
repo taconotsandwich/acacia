@@ -11,7 +11,7 @@
 //!   failures (it does not stop at the first broken set).
 //! * [`validate_wgsl_source`] — pack-time validation of a project's `.wgsl`
 //!   assets, with `#import` resolution against the project's other packed
-//!   shader assets and diagnostics rewritten to original source spans.
+//!   shader assets and the public `@acacia/` ABI modules.
 //! * [`compose_particle_sim_variant`] / [`compose_particle_effect_variant`] —
 //!   pack-time composition of the one content-driven variant family in the
 //!   engine: the vfx `particle_sim` kernel, whose `MOD_*` define subset is
@@ -46,7 +46,8 @@ pub use package::{
 };
 pub use project::{
     compose_particle_effect_variant, compose_particle_sim_variant, compose_project_shader,
-    validate_wgsl_source, ProjectShaderSource,
+    project_shader_abi_digest, validate_wgsl_source, ProjectShaderSource, LIGHTING_SHADER_IMPORT,
+    PUBLIC_SHADER_IMPORT_PREFIX, SURFACE_SHADER_IMPORT,
 };
 pub use selection::player_shader_registries;
 

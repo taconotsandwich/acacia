@@ -141,6 +141,49 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 #[test]
+fn public_surface_abi_is_composed_into_aot_artifact() {
+    let project = [ProjectShaderSource {
+        library_key: "project://surface".to_string(),
+        virtual_path: "assets/shaders/surface.wgsl".to_string(),
+        source: format!(
+            r#"#import "{}"
+
+@vertex
+fn vs_main(
+    input: AcaciaSurfaceVertexInput,
+    @builtin(instance_index) instance_index: u32,
+) -> AcaciaSurfaceVertexOutput {{
+    return acacia_surface_vertex(input, instance_index);
+}}
+
+@fragment
+fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
+    return input.color;
+}}
+"#,
+            crate::SURFACE_SHADER_IMPORT
+        ),
+    }];
+    let (library, built) =
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu]).unwrap();
+    let asset = built[0]
+        .asset
+        .as_ref()
+        .expect("entry-point shader must have a runtime asset");
+    let descriptor = library
+        .package(asset.key())
+        .unwrap()
+        .artifact(BackendId::WGPU)
+        .unwrap();
+    let wgsl = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
+
+    assert!(!wgsl.contains("#import"));
+    assert!(wgsl.contains("struct AcaciaSurfaceVertexInput"));
+    assert!(wgsl.contains("fn acacia_surface_vertex_at"));
+    assert_ne!(descriptor.package_digest, [0; 32]);
+}
+
+#[test]
 fn project_shader_paths_and_library_keys_must_be_unique() {
     let duplicate_key = [
         ProjectShaderSource {

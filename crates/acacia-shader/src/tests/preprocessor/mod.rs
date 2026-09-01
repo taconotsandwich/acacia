@@ -252,6 +252,13 @@ fn resolve_import_path_relative() {
 }
 
 #[test]
+fn namespaced_import_path_is_absolute() {
+    let resolved =
+        resolve_import_path("assets/shaders/lapwing.wgsl", "@acacia/render/surface.wgsl");
+    assert_eq!(resolved, "@acacia/render/surface.wgsl");
+}
+
+#[test]
 fn word_boundary_define_no_partial_match() {
     // EPSILON should not match inside MY_EPSILON
     let source = "#define EPSILON 0.001\nlet a = MY_EPSILON + EPSILON;\n";

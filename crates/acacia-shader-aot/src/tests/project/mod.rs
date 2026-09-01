@@ -93,6 +93,132 @@ fn unresolved_import_is_a_clear_error() {
 }
 
 #[test]
+fn public_surface_and_lighting_modules_compose_into_project_shader() {
+    let source = format!(
+        r#"#import "{SURFACE_SHADER_IMPORT}"
+#import "{LIGHTING_SHADER_IMPORT}"
+
+@vertex
+fn vs_main(
+    input: AcaciaSurfaceVertexInput,
+    @builtin(instance_index) instance_index: u32,
+) -> AcaciaSurfaceVertexOutput {{
+    return acacia_surface_vertex(input, instance_index);
+}}
+
+@fragment
+fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
+    let light = acacia_primary_directional_light();
+    let diffuse = max(dot(input.world_normal, light.direction), 0.0);
+    let lighting = mix(vec3<f32>(1.0), light.color * light.intensity * diffuse, light.weight);
+    return vec4<f32>(input.color.rgb * lighting, input.color.a);
+}}
+"#
+    );
+    let composed = compose_project_shader(
+        &ProjectShaderSource {
+            library_key: "project://surface".to_string(),
+            virtual_path: "assets/shaders/surface.wgsl".to_string(),
+            source,
+        },
+        &no_imports(),
+    )
+    .expect("public ABI modules should compose");
+
+    assert!(!composed.wgsl.contains("#import"));
+    assert!(composed.wgsl.contains("struct AcaciaCameraUniforms"));
+    assert!(composed.wgsl.contains("struct AcaciaLightBuffer"));
+    assert!(composed.wgsl.contains("fn acacia_surface_vertex_at"));
+}
+
+#[test]
+fn public_shader_struct_layouts_match_runtime_buffers() {
+    let source =
+        format!("#import \"{SURFACE_SHADER_IMPORT}\"\n#import \"{LIGHTING_SHADER_IMPORT}\"\n");
+    let composed = compose_project_shader(
+        &ProjectShaderSource {
+            library_key: "project://layout".to_string(),
+            virtual_path: "assets/shaders/layout.wgsl".to_string(),
+            source,
+        },
+        &no_imports(),
+    )
+    .expect("public ABI modules should compose");
+    let module = naga::front::wgsl::parse_str(&composed.wgsl).unwrap();
+    let mut layouter = naga::proc::Layouter::default();
+    layouter.update(module.to_ctx()).unwrap();
+    let reflected_size = |name: &str| {
+        let (handle, _) = module
+            .types
+            .iter()
+            .find(|(_, ty)| ty.name.as_deref() == Some(name))
+            .unwrap_or_else(|| panic!("missing public ABI type {name}"));
+        layouter[handle].size
+    };
+
+    assert_eq!(
+        reflected_size("AcaciaCameraUniforms"),
+        std::mem::size_of::<acacia_material::CameraUniforms>() as u32
+    );
+    assert_eq!(
+        reflected_size("AcaciaInstanceData"),
+        std::mem::size_of::<acacia_render3d::InstanceData>() as u32
+    );
+    assert_eq!(
+        reflected_size("AcaciaGpuLight"),
+        std::mem::size_of::<acacia_material::GpuLight3D>() as u32
+    );
+    assert_eq!(
+        reflected_size("AcaciaLightBuffer"),
+        16 + (acacia_material::MAX_LIGHTS_3D as u32)
+            * std::mem::size_of::<acacia_material::GpuLight3D>() as u32
+    );
+}
+
+#[test]
+fn public_shader_namespace_is_reserved_for_engine_modules() {
+    let mut imports = BTreeMap::new();
+    imports.insert(
+        SURFACE_SHADER_IMPORT.to_string(),
+        "fn project_override() {}".to_string(),
+    );
+    let error = validate_wgsl_source(
+        "assets/shaders/root.wgsl",
+        &format!("#import \"{SURFACE_SHADER_IMPORT}\"\n"),
+        &imports,
+    )
+    .expect_err("project source must not override the engine namespace");
+    assert!(error.contains("reserved '@acacia/' namespace"), "{error}");
+
+    let error = validate_wgsl_source(
+        "@acacia/render/project.wgsl",
+        "fn project_source() {}\n",
+        &no_imports(),
+    )
+    .expect_err("project root must not claim the engine namespace");
+    assert!(error.contains("reserved '@acacia/' namespace"), "{error}");
+}
+
+#[test]
+fn unknown_public_module_has_specific_diagnostic() {
+    let error = validate_wgsl_source(
+        "assets/shaders/root.wgsl",
+        "#import \"@acacia/render/missing.wgsl\"\n",
+        &no_imports(),
+    )
+    .expect_err("unknown public module must fail");
+    assert!(
+        error.contains("does not name a public Acacia shader module"),
+        "{error}"
+    );
+}
+
+#[test]
+fn public_shader_abi_digest_is_nonzero() {
+    assert_ne!(project_shader_abi_digest(), [0; 32]);
+}
+
+#[test]
 fn particle_sim_base_and_universe_variants_validate() {
     compose_particle_sim_variant(&BTreeSet::new()).expect("base variant");
 

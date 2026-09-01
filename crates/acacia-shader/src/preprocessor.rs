@@ -246,8 +246,13 @@ fn is_word_char(c: char) -> bool {
 }
 
 /// Resolve an import path relative to the importing file's directory.
-/// Uses simple string-based path normalization (no filesystem access).
+/// Names beginning with `@` are absolute module paths. Resolution uses simple
+/// string-based path normalization and never accesses the filesystem.
 pub fn resolve_import_path(importing_file: &str, import_path: &str) -> String {
+    if import_path.starts_with('@') {
+        return normalize_path(import_path);
+    }
+
     let dir = match importing_file.rfind('/') {
         Some(pos) => &importing_file[..pos],
         None => "",
