@@ -1,0 +1,59 @@
+use acacia_ui_layout::{LayoutResult, LayoutTree};
+
+use crate::dom::DomTree;
+
+/// Canvas-space geometry for one laid-out DOM node.
+///
+/// A node's own border box is positioned in its parent's child-content space.
+/// Its scroll offset applies only to the coordinate space handed to children,
+/// so the node and its overflow clip remain stationary while descendants move.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct NodeCoordinates {
+    pub(super) border_box: LayoutResult,
+    pub(super) child_origin: [f32; 2],
+}
+
+pub(super) fn node_coordinates(
+    dom: &DomTree,
+    layout_tree: &LayoutTree,
+    idx: u32,
+    parent_child_origin: [f32; 2],
+) -> Option<NodeCoordinates> {
+    let node = &dom.nodes[idx as usize];
+    let layout = layout_tree.layout(node.taffy_node?);
+    let border_box = LayoutResult {
+        x: parent_child_origin[0] + layout.x,
+        y: parent_child_origin[1] + layout.y,
+        width: layout.width,
+        height: layout.height,
+    };
+    Some(NodeCoordinates {
+        child_origin: [
+            border_box.x - node.scroll_offset[0],
+            border_box.y - node.scroll_offset[1],
+        ],
+        border_box,
+    })
+}
+
+pub(super) fn absolute_layout_rect(
+    dom: &DomTree,
+    layout_tree: &LayoutTree,
+    idx: u32,
+) -> Option<LayoutResult> {
+    let mut chain = Vec::new();
+    let mut current = Some(idx);
+    while let Some(node_idx) = current {
+        chain.push(node_idx);
+        current = dom.nodes[node_idx as usize].parent;
+    }
+
+    let mut parent_child_origin = [0.0, 0.0];
+    let mut result = None;
+    for node_idx in chain.into_iter().rev() {
+        let coordinates = node_coordinates(dom, layout_tree, node_idx, parent_child_origin)?;
+        parent_child_origin = coordinates.child_origin;
+        result = Some(coordinates.border_box);
+    }
+    result
+}

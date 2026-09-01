@@ -3,3 +3,4 @@ include!("pointer_and_style.rs");
 include!("paint_and_css.rs");
 include!("native_controls.rs");
 include!("controls_and_nine_slice.rs");
+include!("scrolling.rs");

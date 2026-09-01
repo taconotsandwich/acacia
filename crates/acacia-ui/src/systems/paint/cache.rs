@@ -28,21 +28,16 @@ pub(super) fn paint_node_cached(
     if style.display == Display::None {
         return;
     }
-    let taffy_id = match node.taffy_node {
-        Some(id) => id,
-        None => return,
+    let Some(coordinates) =
+        crate::systems::coordinates::node_coordinates(dom, layout_tree, idx, [origin_x, origin_y])
+    else {
+        return;
     };
-    let layout = layout_tree.layout(taffy_id);
-    let absolute_layout = acacia_ui_layout::LayoutResult {
-        x: origin_x + layout.x,
-        y: origin_y + layout.y,
-        width: layout.width,
-        height: layout.height,
-    };
+    let absolute_layout = coordinates.border_box;
 
     // Clip management always runs regardless of dirty state so that the
     // scissor stack remains correct for child nodes.
-    let clip_pushed = style.overflow == Overflow::Hidden;
+    let clip_pushed = style.overflow != Overflow::Visible;
     if clip_pushed {
         painter.push_clip(
             absolute_layout.x,
@@ -123,8 +118,8 @@ pub(super) fn paint_node_cached(
             focused_node,
             caret,
             child_idx,
-            absolute_layout.x,
-            absolute_layout.y,
+            coordinates.child_origin[0],
+            coordinates.child_origin[1],
             painter,
             builder,
         );

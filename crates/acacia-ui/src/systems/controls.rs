@@ -85,33 +85,10 @@ pub(super) fn is_within_disabled_control(dom: &DomTree, start: u32) -> bool {
     false
 }
 
-/// Absolute layout rect of a node in canvas space, accumulated from the root by
-/// summing each ancestor's relative layout offset -- the same origin threading
-/// the paint and hit-test paths use (scroll offsets excluded, matching them).
+/// Absolute layout rect of a node in canvas space, including every ancestor's
+/// child scroll offset through the shared paint/hit-test coordinate path.
 pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<LayoutResult> {
-    let mut chain = Vec::new();
-    let mut current = Some(idx);
-    while let Some(i) = current {
-        chain.push(i);
-        current = state.dom.nodes[i as usize].parent;
-    }
-
-    let mut x = 0.0;
-    let mut y = 0.0;
-    let mut result = None;
-    for &i in chain.iter().rev() {
-        let taffy = state.dom.nodes[i as usize].taffy_node?;
-        let layout = state.layout_tree.layout(taffy);
-        x += layout.x;
-        y += layout.y;
-        result = Some(LayoutResult {
-            x,
-            y,
-            width: layout.width,
-            height: layout.height,
-        });
-    }
-    result
+    crate::systems::coordinates::absolute_layout_rect(&state.dom, &state.layout_tree, idx)
 }
 
 // ---------------------------------------------------------------------------

@@ -49,15 +49,19 @@ fn hit_test_node(
         return;
     }
 
-    let (node_origin, node_rect) = if let Some(taffy_id) = node.taffy_node {
-        let layout = context.layout_tree.layout(taffy_id);
-        let x = walk_state.origin[0] + layout.x;
-        let y = walk_state.origin[1] + layout.y;
+    let (node_origin, node_rect) = if let Some(coordinates) =
+        crate::systems::coordinates::node_coordinates(
+            context.dom,
+            context.layout_tree,
+            idx,
+            walk_state.origin,
+        ) {
+        let layout = coordinates.border_box;
         let rect = HitTestRect {
-            left: x,
-            top: y,
-            right: x + layout.width,
-            bottom: y + layout.height,
+            left: layout.x,
+            top: layout.y,
+            right: layout.x + layout.width,
+            bottom: layout.y + layout.height,
         };
         // `visibility: hidden` elements are not hit-testable, matching CSS.
         // Because visibility inherits, a hidden subtree is non-interactive by
@@ -73,7 +77,7 @@ fn hit_test_node(
         {
             *hovered_node = Some(idx);
         }
-        ([x, y], Some(rect))
+        (coordinates.child_origin, Some(rect))
     } else {
         (walk_state.origin, None)
     };

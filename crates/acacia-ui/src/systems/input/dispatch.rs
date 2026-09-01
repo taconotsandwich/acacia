@@ -492,13 +492,22 @@ fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
     let max_scroll_y = (content_h - container_h).max(0.0);
 
     let scroll_speed = 20.0;
-    let node = &mut state.dom.nodes[node_idx as usize];
-    node.scroll_offset[0] =
-        (node.scroll_offset[0] + delta[0] * scroll_speed).clamp(0.0, max_scroll_x);
-    node.scroll_offset[1] =
-        (node.scroll_offset[1] + delta[1] * scroll_speed).clamp(0.0, max_scroll_y);
+    let old_offset = state.dom.nodes[node_idx as usize].scroll_offset;
+    let new_offset = [
+        (old_offset[0] + delta[0] * scroll_speed).clamp(0.0, max_scroll_x),
+        (old_offset[1] + delta[1] * scroll_speed).clamp(0.0, max_scroll_y),
+    ];
+    if new_offset == old_offset {
+        return;
+    }
+    state.dom.nodes[node_idx as usize].scroll_offset = new_offset;
 
-    state
-        .dom
-        .mark_dirty(node_idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+    // Cached geometry is stored in canvas coordinates. Scrolling moves the
+    // descendants without changing layout, so repaint exactly this subtree.
+    let mut stack = vec![node_idx];
+    while let Some(idx) = stack.pop() {
+        let node = &mut state.dom.nodes[idx as usize];
+        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+        stack.extend_from_slice(&node.children);
+    }
 }
