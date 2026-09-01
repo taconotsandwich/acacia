@@ -4,6 +4,20 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
+/// <summary>Controls when gameplay update phases execute.</summary>
+public enum FrameUpdateMode : byte
+{
+    Continuous = 0,
+    OnDemand = 1,
+}
+
+/// <summary>Controls when rendering phases execute and a frame is presented.</summary>
+public enum FrameRenderMode : byte
+{
+    Continuous = 0,
+    OnDemand = 1,
+}
+
 /// <summary>Provides global application state and lifecycle control.</summary>
 public static class Application
 {
@@ -14,6 +28,57 @@ public static class Application
 
     /// <summary>Whether the engine is currently in play mode.</summary>
     public static bool IsPlaying => Time.TimeScale > 0f;
+
+    /// <summary>Whether gameplay update phases run continuously or on demand.</summary>
+    public static FrameUpdateMode UpdateMode
+    {
+        get
+        {
+            var mode = (FrameUpdateMode)NativeMethods.acacia_application_get_frame_update_mode();
+            EnumGuards.ThrowIfUndefined(mode, nameof(UpdateMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFrameRequestFailed(
+                NativeMethods.acacia_application_set_frame_update_mode((byte)value),
+                "Failed to set frame update mode");
+        }
+    }
+
+    /// <summary>Whether rendering runs continuously or on demand.</summary>
+    public static FrameRenderMode RenderMode
+    {
+        get
+        {
+            var mode = (FrameRenderMode)NativeMethods.acacia_application_get_frame_render_mode();
+            EnumGuards.ThrowIfUndefined(mode, nameof(RenderMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFrameRequestFailed(
+                NativeMethods.acacia_application_set_frame_render_mode((byte)value),
+                "Failed to set frame render mode");
+        }
+    }
+
+    /// <summary>Request one gameplay update when updates are on demand.</summary>
+    public static void RequestUpdate() => ThrowIfFrameRequestFailed(
+        NativeMethods.acacia_application_request_update(),
+        "Failed to request an application update");
+
+    /// <summary>Request one rendered frame when rendering is on demand.</summary>
+    public static void RequestRender() => ThrowIfFrameRequestFailed(
+        NativeMethods.acacia_application_request_render(),
+        "Failed to request application rendering");
+
+    /// <summary>Request one gameplay update and one rendered frame.</summary>
+    public static void RequestFrame() => ThrowIfFrameRequestFailed(
+        NativeMethods.acacia_application_request_frame(),
+        "Failed to request an application frame");
 
     /// <summary>The native library payload directory for the current player or editor-play session.</summary>
     /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
@@ -130,6 +195,12 @@ public static class Application
         };
         info.ArgumentList.Add(url.ToString());
         return info;
+    }
+
+    private static void ThrowIfFrameRequestFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
     internal static unsafe string ReadNativeDirectory(Func<IntPtr, int, int> read)

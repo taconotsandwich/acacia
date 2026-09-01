@@ -13,7 +13,8 @@ use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{
-    App, ApplicationFocus, CursorLockMode, FullscreenMode, PlayerConfig, ShutdownFailure, Time,
+    App, ApplicationFocus, CursorLockMode, FrameDemand, FrameExecution, FrameWork, FullscreenMode,
+    PlayerConfig, ShutdownFailure, Time,
 };
 use acacia_ecs::{FixedTimestep, World};
 use acacia_gpu::api::{
@@ -98,6 +99,15 @@ fn drain_window_commands_into_scratch(
 ) {
     scratch.clear();
     scratch.append(&mut commands.queue);
+}
+
+fn execution_for_work(work: FrameWork) -> Option<FrameExecution> {
+    match (work.update, work.render) {
+        (true, true) => Some(FrameExecution::UpdateAndRender),
+        (true, false) => Some(FrameExecution::UpdateOnly),
+        (false, true) => Some(FrameExecution::RenderOnly),
+        (false, false) => None,
+    }
 }
 
 #[cfg(any(not(target_os = "ios"), test))]

@@ -133,9 +133,7 @@ pub fn prepare_android_assets(android_app: &AndroidApp) -> Option<std::path::Pat
 fn prepare_app(app: &mut App) -> (Arc<Mutex<Vec<RawInputEvent>>>, bool) {
     let input_queue = Arc::new(Mutex::new(Vec::<RawInputEvent>::new()));
 
-    let input_enabled = if let Some(pending) = app
-        .world
-        .get_resource_mut::<PendingInputProviders>()
+    let input_enabled = if let Some(pending) = app.world.get_resource_mut::<PendingInputProviders>()
     {
         // Add — don't replace — so the gamepad provider that `InputPlugin`
         // registered (gilrs, on by default) survives. `set_provider` clears the
@@ -151,6 +149,17 @@ fn prepare_app(app: &mut App) -> (Arc<Mutex<Vec<RawInputEvent>>>, bool) {
     if app.world.get_resource::<CursorState>().is_none() {
         app.add_resource(CursorState::new());
     }
+    if app.world.get_resource::<FrameDemand>().is_none() {
+        let config = app
+            .world
+            .get_resource::<PlayerConfig>()
+            .map(|config| config.clone())
+            .unwrap_or_default();
+        app.add_resource(FrameDemand::new(
+            config.frame_update_mode,
+            config.frame_render_mode,
+        ));
+    }
 
     app.schedule.initialize(&mut app.world);
 
@@ -164,6 +173,12 @@ fn run_with_event_loop(
 ) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
+    if let Some(demand) = app.world.get_resource::<FrameDemand>() {
+        let wake_proxy = event_proxy.clone();
+        demand.set_waker(move || {
+            let _ = wake_proxy.send_event(AcaciaEvent::Redraw);
+        });
+    }
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
 
     let mut acacia_app = AcaciaApp::new(app, input_queue, input_enabled, event_proxy);

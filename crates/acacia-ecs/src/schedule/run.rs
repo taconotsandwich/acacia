@@ -3,7 +3,7 @@ use alloc::{string::String, vec::Vec};
 
 use crate::world::World;
 
-use super::{panic_cleanup, FixedTimestep, Phase, PhaseExecutor, Schedule};
+use super::{panic_cleanup, FixedTimestep, FrameExecution, Phase, PhaseExecutor, Schedule};
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 use super::{FrameTimingData, SystemTimingEntry, FRAME_TIMINGS, PROFILING_ENABLED};
 
@@ -28,40 +28,57 @@ impl Schedule {
     /// When profiling is enabled via [`super::enable_profiling`], phase durations are
     /// recorded and can be retrieved with [`super::take_frame_timings`].
     pub fn run_once(&mut self, world: &mut World) {
-        let result = catch_unwind(AssertUnwindSafe(|| self.run_once_inner(world)));
+        self.run_frame(world, FrameExecution::UpdateAndRender);
+    }
+
+    /// Run only the update phases, render phases, or both for one frame.
+    pub fn run_frame(&mut self, world: &mut World, execution: FrameExecution) {
+        let result = catch_unwind(AssertUnwindSafe(|| self.run_frame_inner(world, execution)));
         if let Err(payload) = result {
             panic_cleanup::run(world);
             resume_unwind(payload);
         }
     }
 
-    fn run_once_inner(&mut self, world: &mut World) {
+    fn run_frame_inner(&mut self, world: &mut World, execution: FrameExecution) {
         if !self.initialized {
             self.initialize(world);
         }
 
-        world.swap_events();
-        let frame_delta = world
-            .get_resource::<FixedTimestep>()
-            .map(|fixed| fixed.delta_secs)
-            .unwrap_or(0.0);
+        let frame_delta = if execution.updates() {
+            world.swap_events();
+            world
+                .get_resource::<FixedTimestep>()
+                .map(|fixed| fixed.delta_secs)
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
 
         #[cfg(any(feature = "profiler", all(test, feature = "std")))]
         if PROFILING_ENABLED.with(|enabled| *enabled.borrow()) {
-            self.run_profiled_frame(world, frame_delta);
+            self.run_profiled_frame(world, frame_delta, execution);
             return;
         }
 
-        self.run_unprofiled_frame(world, frame_delta);
+        self.run_unprofiled_frame(world, frame_delta, execution);
     }
 
     #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-    fn run_profiled_frame(&mut self, world: &mut World, frame_delta: f32) {
+    fn run_profiled_frame(
+        &mut self,
+        world: &mut World,
+        frame_delta: f32,
+        execution: FrameExecution,
+    ) {
         let frame_start = std::time::Instant::now();
         let mut timings = [0.0f64; 7];
         let mut system_timings = Vec::new();
 
         for (index, phase) in Phase::all_in_order().iter().enumerate() {
+            if !execution.includes(*phase) {
+                continue;
+            }
             if *phase == Phase::Update {
                 world.tick_delayed_destroys(frame_delta);
             }
@@ -88,8 +105,16 @@ impl Schedule {
         });
     }
 
-    fn run_unprofiled_frame(&mut self, world: &mut World, frame_delta: f32) {
+    fn run_unprofiled_frame(
+        &mut self,
+        world: &mut World,
+        frame_delta: f32,
+        execution: FrameExecution,
+    ) {
         for phase in Phase::all_in_order() {
+            if !execution.includes(*phase) {
+                continue;
+            }
             if *phase == Phase::Update {
                 world.tick_delayed_destroys(frame_delta);
             }

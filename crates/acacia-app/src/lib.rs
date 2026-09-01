@@ -13,6 +13,7 @@ extern crate std;
 pub mod app;
 #[cfg(feature = "console")]
 pub mod console_plugin;
+pub mod frame_demand;
 pub mod layer_settings;
 pub mod player_config;
 pub mod plugin;
@@ -22,6 +23,7 @@ pub mod profiler_plugin;
 pub mod settings;
 pub mod time;
 
+pub use acacia_ecs::FrameExecution;
 use acacia_ecs::{FixedTimestep, Phase, Res, ResMut};
 
 #[cfg(feature = "std")]
@@ -32,10 +34,11 @@ pub use app::{
 };
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
+pub use frame_demand::{FrameDemand, FrameWork};
 pub use layer_settings::LayerSettings;
 pub use player_config::{
-    ColorSpace, CursorLockMode, FullscreenMode, PlayerConfig, WebCanvasResizePolicy,
-    WebRenderScaleMode,
+    ColorSpace, CursorLockMode, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig,
+    WebCanvasResizePolicy, WebRenderScaleMode,
 };
 pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]

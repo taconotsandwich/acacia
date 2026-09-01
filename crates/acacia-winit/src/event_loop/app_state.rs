@@ -68,6 +68,35 @@ impl AcaciaApp {
             .unwrap_or_default()
     }
 
+    fn has_frame_work(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<FrameDemand>()
+            .map(|demand| demand.has_update_work() || demand.has_render_work())
+            .unwrap_or(true)
+    }
+
+    fn has_render_work(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<FrameDemand>()
+            .map(|demand| demand.has_render_work())
+            .unwrap_or(true)
+    }
+
+    fn take_frame_execution(&self) -> Option<FrameExecution> {
+        let Some(demand) = self.app.world.get_resource::<FrameDemand>() else {
+            return Some(FrameExecution::UpdateAndRender);
+        };
+        execution_for_work(demand.take_work())
+    }
+
+    fn request_frame(&self) {
+        if let Some(demand) = self.app.world.get_resource::<FrameDemand>() {
+            demand.request_frame();
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn native_frame_interval(&self) -> Option<Duration> {
         let config = self.player_config();
@@ -130,6 +159,7 @@ impl AcaciaApp {
         if !self.input_enabled {
             return;
         }
+        self.request_frame();
         let event = RawInputEvent {
             device_id: DeviceId(0),
             control_path,
@@ -221,6 +251,7 @@ impl AcaciaApp {
 
     fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
         self.ensure_window_resources();
+        self.request_frame();
         if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
             events.push(id, kind);
         }

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-use acacia_app::AppExit;
+use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
@@ -98,6 +98,71 @@ pub extern "C" fn acacia_application_quit(exit_code: i32) -> StatusCode {
         Ok(()) => StatusCode::Ok,
         Err(status) => {
             set_last_error("application exit resource is unavailable");
+            status
+        }
+    }
+}
+
+const FFI_ERROR_ENUM: u8 = u8::MAX;
+
+#[no_mangle]
+pub extern "C" fn acacia_application_get_frame_update_mode() -> u8 {
+    access::read_resource::<FrameDemand, _>(|demand| demand.update_mode() as u8).unwrap_or_else(
+        |_| {
+            set_last_error("application frame demand resource is unavailable");
+            FFI_ERROR_ENUM
+        },
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_application_set_frame_update_mode(mode: u8) -> StatusCode {
+    let Some(mode) = FrameUpdateMode::from_u8(mode) else {
+        set_last_error("frame update mode must be 0 or 1");
+        return StatusCode::InvalidArgument;
+    };
+    frame_demand_status(|demand| demand.set_update_mode(mode))
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_application_get_frame_render_mode() -> u8 {
+    access::read_resource::<FrameDemand, _>(|demand| demand.render_mode() as u8).unwrap_or_else(
+        |_| {
+            set_last_error("application frame demand resource is unavailable");
+            FFI_ERROR_ENUM
+        },
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_application_set_frame_render_mode(mode: u8) -> StatusCode {
+    let Some(mode) = FrameRenderMode::from_u8(mode) else {
+        set_last_error("frame render mode must be 0 or 1");
+        return StatusCode::InvalidArgument;
+    };
+    frame_demand_status(|demand| demand.set_render_mode(mode))
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_application_request_update() -> StatusCode {
+    frame_demand_status(FrameDemand::request_update)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_application_request_render() -> StatusCode {
+    frame_demand_status(FrameDemand::request_render)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_application_request_frame() -> StatusCode {
+    frame_demand_status(FrameDemand::request_frame)
+}
+
+fn frame_demand_status(request: impl FnOnce(&FrameDemand)) -> StatusCode {
+    match access::read_resource::<FrameDemand, _>(request) {
+        Ok(()) => StatusCode::Ok,
+        Err(status) => {
+            set_last_error("application frame demand resource is unavailable");
             status
         }
     }

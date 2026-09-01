@@ -7,7 +7,7 @@ pub mod set;
 
 pub use executor::{ExecutionPlacement, PhaseExecutor, ScheduleNodeKey};
 pub use panic_cleanup::SchedulePanicCleanup;
-pub use phase::Phase;
+pub use phase::{FrameExecution, Phase};
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
 use acacia_core::__private::collections::{HashMap, HashSet};

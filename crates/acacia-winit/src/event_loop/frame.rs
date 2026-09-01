@@ -2,10 +2,9 @@ impl AcaciaApp {
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if !self.native_frame_due() {
+            if self.primary_window_minimized() || !self.native_frame_due() {
                 return;
             }
-            self.last_frame_start = Some(Instant::now());
         }
 
         // On web the frame pump arms `web_frame_gate` once per animation frame and
@@ -19,9 +18,20 @@ impl AcaciaApp {
             }
         }
 
-        let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
-            time.update_before_schedule();
-            Some(time.delta_secs())
+        let Some(execution) = self.take_frame_execution() else {
+            return;
+        };
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.last_frame_start = Some(Instant::now());
+        }
+
+        let frame_delta = if execution.updates() {
+            self.app.world.get_resource_mut::<Time>().map(|time| {
+                time.update_before_schedule();
+                time.delta_secs()
+            })
         } else {
             None
         };
@@ -32,12 +42,14 @@ impl AcaciaApp {
             fs.delta_secs = dt;
         }
 
-        if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
-            ws.resized = false;
-        }
-        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
-            for state in windows.states.values_mut() {
-                state.resized = false;
+        if execution.updates() {
+            if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
+                ws.resized = false;
+            }
+            if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+                for state in windows.states.values_mut() {
+                    state.resized = false;
+                }
             }
         }
 
@@ -47,64 +59,68 @@ impl AcaciaApp {
         #[cfg(target_arch = "wasm32")]
         self.sync_primary_canvas_backing_size();
 
-        let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
-            match surface.acquire() {
-                Ok(frame) => {
-                    let size = self.frame_target_size();
-                    let width = size.width.max(1);
-                    let height = size.height.max(1);
-                    if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
-                        let texture_handle = textures.import_external(
-                            &frame.texture,
-                            surface.format(),
-                            Extent3d {
+        let acquired_frame = if execution.renders() {
+            if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
+                match surface.acquire() {
+                    Ok(frame) => {
+                        let size = self.frame_target_size();
+                        let width = size.width.max(1);
+                        let height = size.height.max(1);
+                        if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
+                            let texture_handle = textures.import_external(
+                                &frame.texture,
+                                surface.format(),
+                                Extent3d {
+                                    width,
+                                    height,
+                                    depth_or_array_layers: 1,
+                                },
+                                1,
+                            );
+                            self.app.world.insert_resource(FrameTarget::imported(
+                                FrameTargetKind::Swapchain,
+                                texture_handle,
                                 width,
                                 height,
-                                depth_or_array_layers: 1,
-                            },
-                            1,
-                        );
-                        self.app.world.insert_resource(FrameTarget::imported(
-                            FrameTargetKind::Swapchain,
-                            texture_handle,
-                            width,
-                            height,
-                            surface.format(),
-                        ));
-                        self.app
-                            .world
-                            .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
-                        #[cfg(not(all(
-                            not(target_arch = "wasm32"),
-                            feature = "frame-capture"
-                        )))]
-                        frame.schedule_present_with_submission();
-                        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-                        if self.capture.is_none() {
+                                surface.format(),
+                            ));
+                            self.app
+                                .world
+                                .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+                            #[cfg(not(all(
+                                not(target_arch = "wasm32"),
+                                feature = "frame-capture"
+                            )))]
                             frame.schedule_present_with_submission();
+                            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+                            if self.capture.is_none() {
+                                frame.schedule_present_with_submission();
+                            }
+                            Some((texture_handle, frame))
+                        } else {
+                            if let Err(err) = Surface::present(frame) {
+                                eprintln!("failed to present surface frame: {err}");
+                            }
+                            None
                         }
-                        Some((texture_handle, frame))
-                    } else {
-                        if let Err(err) = Surface::present(frame) {
-                            eprintln!("failed to present surface frame: {err}");
-                        }
+                    }
+                    Err(err) => {
+                        eprintln!("failed to acquire surface frame: {err}");
                         None
                     }
                 }
-                Err(err) => {
-                    eprintln!("failed to acquire surface frame: {err}");
-                    None
-                }
+            } else {
+                None
             }
         } else {
             None
         };
 
         #[cfg(not(target_arch = "wasm32"))]
-        self.app.update();
+        self.app.run_frame(execution);
 
         #[cfg(target_arch = "wasm32")]
-        let update_failed = if let Err(err) = self.app.update_guarded() {
+        let update_failed = if let Err(err) = self.app.run_frame_guarded(execution) {
             set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
             true
         } else {
@@ -155,8 +171,10 @@ impl AcaciaApp {
             event_loop.exit();
         } else {
             #[cfg(target_arch = "wasm32")]
-            if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
-                window.request_redraw();
+            if self.has_frame_work() {
+                if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+                    window.request_redraw();
+                }
             }
         }
     }
@@ -221,7 +239,10 @@ impl AcaciaApp {
                     if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
                         if let Some(surface) = self.surfaces.get_mut(&id) {
                             if let Err(err) = surface.set_present_mode(&gpu, vsync) {
-                                eprintln!("failed to update present mode for window {}: {err}", id.0);
+                                eprintln!(
+                                    "failed to update present mode for window {}: {err}",
+                                    id.0
+                                );
                             }
                         }
                     }
@@ -314,9 +335,7 @@ impl AcaciaApp {
             }
         };
         frame.schedule_present_with_submission();
-        let view = frame
-            .texture
-            .create_view(&TextureViewDescriptor::default());
+        let view = frame.texture.create_view(&TextureViewDescriptor::default());
         let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
             label: Some("acacia_secondary_window_clear"),
         });

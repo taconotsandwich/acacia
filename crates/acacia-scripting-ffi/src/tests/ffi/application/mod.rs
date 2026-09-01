@@ -42,6 +42,82 @@ fn quit_without_exit_resource_returns_internal_error() {
 }
 
 #[test]
+fn frame_modes_and_requests_share_typed_demand_state() {
+    let mut world = World::new();
+    let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
+    demand.take_work();
+    world.insert_resource(demand.clone());
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(acacia_application_get_frame_update_mode(), 1);
+    assert_eq!(acacia_application_get_frame_render_mode(), 1);
+    assert_eq!(acacia_application_request_update(), StatusCode::Ok);
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: false
+        }
+    );
+    assert_eq!(acacia_application_request_render(), StatusCode::Ok);
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: false,
+            render: true
+        }
+    );
+    assert_eq!(acacia_application_request_frame(), StatusCode::Ok);
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true
+        }
+    );
+
+    assert_eq!(acacia_application_set_frame_update_mode(0), StatusCode::Ok);
+    assert_eq!(acacia_application_set_frame_render_mode(0), StatusCode::Ok);
+    assert_eq!(demand.update_mode(), FrameUpdateMode::Continuous);
+    assert_eq!(demand.render_mode(), FrameRenderMode::Continuous);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn frame_mode_setters_reject_unknown_values() {
+    let mut world = World::new();
+    world.insert_resource(FrameDemand::default());
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(
+        acacia_application_set_frame_update_mode(2),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_application_set_frame_render_mode(u8::MAX),
+        StatusCode::InvalidArgument
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn frame_requests_report_missing_demand() {
+    let mut world = World::new();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(acacia_application_get_frame_update_mode(), u8::MAX);
+    assert_eq!(acacia_application_get_frame_render_mode(), u8::MAX);
+    assert_eq!(
+        acacia_application_request_frame(),
+        StatusCode::InternalError
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
 fn packaged_macos_paths_follow_the_application_bundle() {
     let paths = packaged_native_payload_paths(
         std::path::Path::new("/Applications/Alias.app/Contents/MacOS/Alias"),

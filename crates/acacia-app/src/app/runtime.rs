@@ -1,4 +1,5 @@
 use super::App;
+use acacia_ecs::FrameExecution;
 
 #[cfg(feature = "std")]
 use alloc::{
@@ -13,9 +14,16 @@ use core::panic::AssertUnwindSafe;
 impl App {
     /// Run one frame: initialize (if needed) + execute schedule.
     pub fn update(&mut self) {
+        self.run_frame(FrameExecution::UpdateAndRender);
+    }
+
+    /// Execute the requested update and rendering halves of one frame.
+    pub fn run_frame(&mut self, execution: FrameExecution) {
         #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
-        self.process_lib_reloads();
-        self.schedule.run_once(&mut self.world);
+        if execution.updates() {
+            self.process_lib_reloads();
+        }
+        self.schedule.run_frame(&mut self.world, execution);
     }
 
     /// Run one frame like [`update`](Self::update), but catch a panic from any
@@ -27,9 +35,17 @@ impl App {
     /// queues during the unwind, so the deferred-command state stays consistent.
     #[cfg(feature = "std")]
     pub fn update_guarded(&mut self) -> Result<(), TickPanic> {
-        std::panic::catch_unwind(AssertUnwindSafe(|| self.update())).map_err(|payload| TickPanic {
-            message: panic_message(payload),
-        })
+        self.run_frame_guarded(FrameExecution::UpdateAndRender)
+    }
+
+    /// Run selected frame phases while converting a system panic into an error.
+    #[cfg(feature = "std")]
+    pub fn run_frame_guarded(&mut self, execution: FrameExecution) -> Result<(), TickPanic> {
+        std::panic::catch_unwind(AssertUnwindSafe(|| self.run_frame(execution))).map_err(
+            |payload| TickPanic {
+                message: panic_message(payload),
+            },
+        )
     }
 
     /// Initialize the schedule and run exactly one frame.

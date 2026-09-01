@@ -6,3 +6,45 @@ returns = "StatusCode"
 params = [
     { name = "exit_code", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_application_get_frame_update_mode"
+returns = "u8"
+params = []
+doc = "Get the frame update mode. 0 = Continuous, 1 = OnDemand."
+
+[[functions]]
+name = "acacia_application_set_frame_update_mode"
+returns = "StatusCode"
+params = [{ name = "mode", type = "u8" }]
+doc = "Set the frame update mode. 0 = Continuous, 1 = OnDemand."
+
+[[functions]]
+name = "acacia_application_get_frame_render_mode"
+returns = "u8"
+params = []
+doc = "Get the frame render mode. 0 = Continuous, 1 = OnDemand."
+
+[[functions]]
+name = "acacia_application_set_frame_render_mode"
+returns = "StatusCode"
+params = [{ name = "mode", type = "u8" }]
+doc = "Set the frame render mode. 0 = Continuous, 1 = OnDemand."
+
+[[functions]]
+name = "acacia_application_request_update"
+returns = "StatusCode"
+params = []
+doc = "Request one gameplay update when updates are on demand."
+
+[[functions]]
+name = "acacia_application_request_render"
+returns = "StatusCode"
+params = []
+doc = "Request one rendered frame when rendering is on demand."
+
+[[functions]]
+name = "acacia_application_request_frame"
+returns = "StatusCode"
+params = []
+doc = "Request one gameplay update and one rendered frame."

@@ -913,6 +913,160 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Get the frame update mode. 0 = Continuous, 1 = OnDemand.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_get_frame_update_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_application_get_frame_update_mode_native();
+
+    internal static byte acacia_application_get_frame_update_mode()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_get_frame_update_mode_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_get_frame_update_mode_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_get_frame_update_mode", __ffiStart);
+        }
+    }
+
+    /// <summary>Set the frame update mode. 0 = Continuous, 1 = OnDemand.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_set_frame_update_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_set_frame_update_mode_native(byte mode);
+
+    internal static StatusCode acacia_application_set_frame_update_mode(byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_set_frame_update_mode_native(mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_set_frame_update_mode_native(mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_set_frame_update_mode", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the frame render mode. 0 = Continuous, 1 = OnDemand.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_get_frame_render_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_application_get_frame_render_mode_native();
+
+    internal static byte acacia_application_get_frame_render_mode()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_get_frame_render_mode_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_get_frame_render_mode_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_get_frame_render_mode", __ffiStart);
+        }
+    }
+
+    /// <summary>Set the frame render mode. 0 = Continuous, 1 = OnDemand.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_set_frame_render_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_set_frame_render_mode_native(byte mode);
+
+    internal static StatusCode acacia_application_set_frame_render_mode(byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_set_frame_render_mode_native(mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_set_frame_render_mode_native(mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_set_frame_render_mode", __ffiStart);
+        }
+    }
+
+    /// <summary>Request one gameplay update when updates are on demand.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_request_update")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_request_update_native();
+
+    internal static StatusCode acacia_application_request_update()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_request_update_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_request_update_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_request_update", __ffiStart);
+        }
+    }
+
+    /// <summary>Request one rendered frame when rendering is on demand.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_request_render")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_request_render_native();
+
+    internal static StatusCode acacia_application_request_render()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_request_render_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_request_render_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_request_render", __ffiStart);
+        }
+    }
+
+    /// <summary>Request one gameplay update and one rendered frame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_request_frame")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_request_frame_native();
+
+    internal static StatusCode acacia_application_request_frame()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_request_frame_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_request_frame_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_request_frame", __ffiStart);
+        }
+    }
+
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -4,7 +4,7 @@ use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::{Health, Position, Velocity};
 use acacia_ecs::query::state::QueryState;
 use acacia_ecs::resource::Resource;
-use acacia_ecs::schedule::{Phase, Schedule};
+use acacia_ecs::schedule::{FrameExecution, Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
 use acacia_ecs::world_access::WorldAccess;
@@ -68,6 +68,54 @@ struct Log {
 }
 
 impl Resource for Log {}
+
+#[test]
+fn frame_execution_selects_update_and_render_phases_independently() {
+    let _test_context = crate::test_context();
+    fn early(mut log: ResMut<Log>) {
+        log.entries.push("early".to_string());
+    }
+    fn update(mut log: ResMut<Log>) {
+        log.entries.push("update".to_string());
+    }
+    fn pre_render(mut log: ResMut<Log>) {
+        log.entries.push("pre_render".to_string());
+    }
+    fn render(mut log: ResMut<Log>) {
+        log.entries.push("render".to_string());
+    }
+    fn post_render(mut log: ResMut<Log>) {
+        log.entries.push("post_render".to_string());
+    }
+
+    let mut world = World::new();
+    world.insert_resource(Log {
+        entries: Vec::new(),
+    });
+    let mut schedule = Schedule::new();
+    schedule.add_system(Phase::EarlyUpdate, early);
+    schedule.add_system(Phase::Update, update);
+    schedule.add_system(Phase::PreRender, pre_render);
+    schedule.add_system(Phase::Render, render);
+    schedule.add_system(Phase::PostRender, post_render);
+
+    schedule.run_frame(&mut world, FrameExecution::UpdateOnly);
+    assert_eq!(world.resource::<Log>().entries, ["early", "update"]);
+
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_frame(&mut world, FrameExecution::RenderOnly);
+    assert_eq!(
+        world.resource::<Log>().entries,
+        ["pre_render", "render", "post_render"]
+    );
+
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_once(&mut world);
+    assert_eq!(
+        world.resource::<Log>().entries,
+        ["early", "update", "pre_render", "render", "post_render"]
+    );
+}
 
 #[test]
 fn phase_executor_ordering_snapshot() {

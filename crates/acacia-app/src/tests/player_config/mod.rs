@@ -14,6 +14,8 @@ fn default_values() {
     assert!(!config.always_on_top);
     assert!(config.vsync);
     assert_eq!(config.target_frame_rate, -1);
+    assert_eq!(config.frame_update_mode, FrameUpdateMode::Continuous);
+    assert_eq!(config.frame_render_mode, FrameRenderMode::Continuous);
     assert!(config.run_in_background);
     assert_eq!(config.color_space, ColorSpace::Linear);
     assert!(config.default_cursor_visible);
@@ -82,6 +84,8 @@ fn settings_provider_from_value_table_full() {
         always_on_top: true,
         vsync: false,
         target_frame_rate: 60,
+        frame_update_mode: FrameUpdateMode::OnDemand,
+        frame_render_mode: FrameRenderMode::OnDemand,
         run_in_background: false,
         color_space: ColorSpace::Gamma,
         default_cursor_visible: false,
@@ -111,6 +115,8 @@ fn settings_provider_from_value_table_partial() {
     assert_eq!(config.fullscreen_mode, FullscreenMode::Windowed);
     assert!(config.resizable);
     assert_eq!(config.target_frame_rate, -1);
+    assert_eq!(config.frame_update_mode, FrameUpdateMode::Continuous);
+    assert_eq!(config.frame_render_mode, FrameRenderMode::Continuous);
     assert_eq!(
         config.web_canvas_resize_policy,
         WebCanvasResizePolicy::Browser
@@ -138,6 +144,8 @@ fn settings_provider_round_trip() {
         always_on_top: true,
         vsync: true,
         target_frame_rate: 144,
+        frame_update_mode: FrameUpdateMode::OnDemand,
+        frame_render_mode: FrameRenderMode::Continuous,
         run_in_background: false,
         color_space: ColorSpace::Gamma,
         default_cursor_visible: false,
@@ -165,6 +173,8 @@ fn enum_serde_lowercase() {
         default_cursor_lock_mode: CursorLockMode::Locked,
         web_canvas_resize_policy: WebCanvasResizePolicy::Project,
         web_render_scale_mode: WebRenderScaleMode::DevicePixelRatio,
+        frame_update_mode: FrameUpdateMode::OnDemand,
+        frame_render_mode: FrameRenderMode::OnDemand,
         ..Default::default()
     };
     let serialized = toml::to_string(&config).unwrap();
@@ -173,4 +183,21 @@ fn enum_serde_lowercase() {
     assert!(serialized.contains("\"locked\""));
     assert!(serialized.contains("\"project\""));
     assert!(serialized.contains("\"device_pixel_ratio\""));
+    assert!(serialized.contains("\"on_demand\""));
+}
+
+#[test]
+fn frame_modes_reject_unknown_ffi_values() {
+    assert_eq!(
+        FrameUpdateMode::from_u8(0),
+        Some(FrameUpdateMode::Continuous)
+    );
+    assert_eq!(FrameUpdateMode::from_u8(1), Some(FrameUpdateMode::OnDemand));
+    assert_eq!(FrameUpdateMode::from_u8(2), None);
+    assert_eq!(
+        FrameRenderMode::from_u8(0),
+        Some(FrameRenderMode::Continuous)
+    );
+    assert_eq!(FrameRenderMode::from_u8(1), Some(FrameRenderMode::OnDemand));
+    assert_eq!(FrameRenderMode::from_u8(2), None);
 }

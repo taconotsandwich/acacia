@@ -7,6 +7,37 @@ namespace Acacia.Engine.Tests;
 
 public class ApplicationApiTests
 {
+    [Fact]
+    public void FramePolicyApi_IsTypedAndStatic()
+    {
+        PropertyInfo? updateMode = typeof(Application).GetProperty(nameof(Application.UpdateMode));
+        PropertyInfo? renderMode = typeof(Application).GetProperty(nameof(Application.RenderMode));
+
+        Assert.NotNull(updateMode);
+        Assert.Equal(typeof(FrameUpdateMode), updateMode!.PropertyType);
+        Assert.True(updateMode.CanRead);
+        Assert.True(updateMode.CanWrite);
+        Assert.NotNull(renderMode);
+        Assert.Equal(typeof(FrameRenderMode), renderMode!.PropertyType);
+        Assert.True(renderMode.CanRead);
+        Assert.True(renderMode.CanWrite);
+
+        foreach (string methodName in new[]
+                 {
+                     nameof(Application.RequestUpdate),
+                     nameof(Application.RequestRender),
+                     nameof(Application.RequestFrame),
+                 })
+        {
+            MethodInfo? method = typeof(Application).GetMethod(
+                methodName,
+                BindingFlags.Public | BindingFlags.Static);
+            Assert.NotNull(method);
+            Assert.Equal(typeof(void), method!.ReturnType);
+            Assert.Empty(method.GetParameters());
+        }
+    }
+
     [Theory]
     [InlineData(nameof(Application.NativeLibraryDirectory))]
     [InlineData(nameof(Application.NativeResourceDirectory))]

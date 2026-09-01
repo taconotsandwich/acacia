@@ -825,6 +825,13 @@ acacia_status_code acacia_animator2d_set_speed(acacia_entity entity, float speed
 acacia_status_code acacia_animator2d_just_finished(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator2d_current_frame(acacia_entity entity, int32_t* out);
 acacia_status_code acacia_application_quit(int32_t exit_code);
+uint8_t acacia_application_get_frame_update_mode(void);
+acacia_status_code acacia_application_set_frame_update_mode(uint8_t mode);
+uint8_t acacia_application_get_frame_render_mode(void);
+acacia_status_code acacia_application_set_frame_render_mode(uint8_t mode);
+acacia_status_code acacia_application_request_update(void);
+acacia_status_code acacia_application_request_render(void);
+acacia_status_code acacia_application_request_frame(void);
 acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
 int32_t acacia_asset_type_name_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);

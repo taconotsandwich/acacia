@@ -11,6 +11,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 state.focused = true;
                 state.resized = true;
             });
+            self.request_frame();
             if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
                 window.request_redraw();
             }
@@ -43,6 +44,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         self.ensure_window_state_from_descriptor(PRIMARY_WINDOW_ID, &descriptor);
         if !self.create_native_window(event_loop, PRIMARY_WINDOW_ID, &descriptor) {
             event_loop.exit();
+        } else {
+            self.request_frame();
         }
 
         // Install the browser input bridge and rAF frame pump against the
@@ -334,6 +337,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if !self.has_frame_work() {
+            _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+            return;
+        }
+
         #[cfg(not(target_arch = "wasm32"))]
         {
             if self.primary_window_minimized() {
@@ -356,9 +364,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 _event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
             }
         }
-
-        for window in self.windows.values() {
+        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
             window.request_redraw();
+        }
+        if self.has_render_work() {
+            for (id, window) in &self.windows {
+                if *id != PRIMARY_WINDOW_ID {
+                    window.request_redraw();
+                }
+            }
         }
     }
 

@@ -42,6 +42,12 @@ public class PlayerSettings : AcaciaData
     /// <summary>Target frame rate. -1 means unlimited.</summary>
     public int target_frame_rate = -1;
 
+    /// <summary>Whether gameplay update phases run continuously or on demand.</summary>
+    public FrameUpdateMode frame_update_mode = FrameUpdateMode.Continuous;
+
+    /// <summary>Whether rendering runs continuously or on demand.</summary>
+    public FrameRenderMode frame_render_mode = FrameRenderMode.Continuous;
+
     /// <summary>Whether the application continues running when the window loses focus.</summary>
     public bool run_in_background = true;
 #endif

@@ -71,7 +71,14 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_set_vec3();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_stop_montage();
+        fn acacia_application_get_frame_render_mode();
+        fn acacia_application_get_frame_update_mode();
         fn acacia_application_quit();
+        fn acacia_application_request_frame();
+        fn acacia_application_request_render();
+        fn acacia_application_request_update();
+        fn acacia_application_set_frame_render_mode();
+        fn acacia_application_set_frame_update_mode();
         fn acacia_asset_add_catalog();
         fn acacia_asset_dependency_count_ref();
         fn acacia_asset_dependency_ref();
@@ -1727,7 +1734,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_set_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_stop_montage as *const () as usize);
+    black_box(acacia_application_get_frame_render_mode as *const () as usize);
+    black_box(acacia_application_get_frame_update_mode as *const () as usize);
     black_box(acacia_application_quit as *const () as usize);
+    black_box(acacia_application_request_frame as *const () as usize);
+    black_box(acacia_application_request_render as *const () as usize);
+    black_box(acacia_application_request_update as *const () as usize);
+    black_box(acacia_application_set_frame_render_mode as *const () as usize);
+    black_box(acacia_application_set_frame_update_mode as *const () as usize);
     black_box(acacia_asset_add_catalog as *const () as usize);
     black_box(acacia_asset_dependency_count_ref as *const () as usize);
     black_box(acacia_asset_dependency_ref as *const () as usize);

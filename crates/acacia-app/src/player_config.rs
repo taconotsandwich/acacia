@@ -62,6 +62,46 @@ pub enum WebRenderScaleMode {
     Capped,
 }
 
+/// Controls when gameplay update phases execute.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(rename_all = "snake_case")]
+pub enum FrameUpdateMode {
+    Continuous = 0,
+    OnDemand = 1,
+}
+
+impl FrameUpdateMode {
+    pub fn from_u8(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Continuous),
+            1 => Some(Self::OnDemand),
+            _ => None,
+        }
+    }
+}
+
+/// Controls when rendering phases execute and a frame is presented.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(rename_all = "snake_case")]
+pub enum FrameRenderMode {
+    Continuous = 0,
+    OnDemand = 1,
+}
+
+impl FrameRenderMode {
+    pub fn from_u8(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Continuous),
+            1 => Some(Self::OnDemand),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default)]
@@ -77,6 +117,8 @@ pub struct PlayerConfig {
     pub always_on_top: bool,
     pub vsync: bool,
     pub target_frame_rate: i32,
+    pub frame_update_mode: FrameUpdateMode,
+    pub frame_render_mode: FrameRenderMode,
     pub run_in_background: bool,
     pub color_space: ColorSpace,
     pub default_cursor_visible: bool,
@@ -101,6 +143,8 @@ impl Default for PlayerConfig {
             always_on_top: false,
             vsync: true,
             target_frame_rate: -1,
+            frame_update_mode: FrameUpdateMode::Continuous,
+            frame_render_mode: FrameRenderMode::Continuous,
             run_in_background: true,
             color_space: ColorSpace::Linear,
             default_cursor_visible: true,
@@ -244,6 +288,33 @@ impl AuthoringSettingsProvider for PlayerConfig {
                             ),
                             range: None,
                             variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "frame_update_mode".to_string(),
+                            label: "Update Mode".to_string(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "Run gameplay updates continuously or only when requested"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: Some(vec![
+                                "continuous".to_string(),
+                                "on_demand".to_string(),
+                            ]),
+                        },
+                        SettingsFieldDef {
+                            key: "frame_render_mode".to_string(),
+                            label: "Render Mode".to_string(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "Render continuously or only when a frame is requested".to_string(),
+                            ),
+                            range: None,
+                            variants: Some(vec![
+                                "continuous".to_string(),
+                                "on_demand".to_string(),
+                            ]),
                         },
                         SettingsFieldDef {
                             key: "color_space".to_string(),

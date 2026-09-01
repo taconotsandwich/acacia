@@ -10,6 +10,33 @@ pub enum Phase {
     PostRender,
 }
 
+/// Which half of a frame schedule should execute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameExecution {
+    UpdateAndRender,
+    UpdateOnly,
+    RenderOnly,
+}
+
+impl FrameExecution {
+    pub const fn updates(self) -> bool {
+        matches!(self, Self::UpdateAndRender | Self::UpdateOnly)
+    }
+
+    pub const fn renders(self) -> bool {
+        matches!(self, Self::UpdateAndRender | Self::RenderOnly)
+    }
+
+    pub(crate) const fn includes(self, phase: Phase) -> bool {
+        match phase {
+            Phase::EarlyUpdate | Phase::FixedUpdate | Phase::Update | Phase::LateUpdate => {
+                self.updates()
+            }
+            Phase::PreRender | Phase::Render | Phase::PostRender => self.renders(),
+        }
+    }
+}
+
 impl Phase {
     pub fn all_in_order() -> &'static [Phase] {
         &[

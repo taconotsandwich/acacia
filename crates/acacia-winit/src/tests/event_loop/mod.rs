@@ -3,6 +3,54 @@ use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{DeviceInfo, InputProvider};
 
+#[test]
+fn frame_work_maps_to_independent_schedule_execution() {
+    assert_eq!(
+        execution_for_work(FrameWork {
+            update: true,
+            render: true,
+        }),
+        Some(FrameExecution::UpdateAndRender)
+    );
+    assert_eq!(
+        execution_for_work(FrameWork {
+            update: true,
+            render: false,
+        }),
+        Some(FrameExecution::UpdateOnly)
+    );
+    assert_eq!(
+        execution_for_work(FrameWork {
+            update: false,
+            render: true,
+        }),
+        Some(FrameExecution::RenderOnly)
+    );
+    assert_eq!(
+        execution_for_work(FrameWork {
+            update: false,
+            render: false,
+        }),
+        None
+    );
+}
+
+#[test]
+fn app_preparation_uses_the_authored_frame_policy() {
+    let mut app = App::new();
+    app.add_resource(PlayerConfig {
+        frame_update_mode: acacia_app::FrameUpdateMode::OnDemand,
+        frame_render_mode: acacia_app::FrameRenderMode::OnDemand,
+        ..PlayerConfig::default()
+    });
+
+    let _ = prepare_app(&mut app);
+
+    let demand = app.world.resource::<FrameDemand>();
+    assert_eq!(demand.update_mode(), acacia_app::FrameUpdateMode::OnDemand);
+    assert_eq!(demand.render_mode(), acacia_app::FrameRenderMode::OnDemand);
+}
+
 /// Focus a window that `Windows` already holds, the way `WindowEvent::Focused`
 /// does, and re-derive the application-level aggregate from it.
 fn set_window_focus(world: &mut World, id: acacia_window::WindowId, focused: bool) {
