@@ -48,3 +48,53 @@ fn unknown_key_is_not_down_held_or_up() {
     assert!(!kb.is_held(key(99)));
     assert!(!kb.is_up(key(99)));
 }
+
+#[test]
+fn composition_state_persists_while_frame_events_clear() {
+    let mut keyboard = KeyboardState::new();
+    keyboard.push_text_event(TextInputEvent::CompositionEnabled);
+    keyboard.push_text_event(TextInputEvent::Preedit {
+        text: "ni".to_owned(),
+        selection: Some((2, 2)),
+    });
+
+    assert_eq!(keyboard.composition().preedit, "ni");
+    assert_eq!(keyboard.composition().selection, Some((2, 2)));
+    assert_eq!(keyboard.text_events_this_frame().len(), 2);
+
+    keyboard.begin_frame();
+
+    assert!(keyboard.text_events_this_frame().is_empty());
+    assert_eq!(keyboard.composition().preedit, "ni");
+    assert!(keyboard.composition().enabled);
+}
+
+#[test]
+fn composition_commit_and_disable_clear_preedit_state() {
+    let mut keyboard = KeyboardState::new();
+    keyboard.push_text_event(TextInputEvent::Preedit {
+        text: "ni".to_owned(),
+        selection: Some((2, 2)),
+    });
+    keyboard.push_text_event(TextInputEvent::Commit("你".to_owned()));
+
+    assert_eq!(keyboard.text_this_frame(), "你");
+    assert!(keyboard.composition().preedit.is_empty());
+    assert_eq!(keyboard.composition().selection, None);
+    assert!(keyboard.composition().enabled);
+
+    keyboard.push_text_event(TextInputEvent::CompositionDisabled);
+    assert_eq!(keyboard.composition(), &TextComposition::default());
+}
+
+#[test]
+fn pushed_text_is_exposed_as_a_commit_event() {
+    let mut keyboard = KeyboardState::new();
+    keyboard.push_text("é");
+
+    assert_eq!(keyboard.text_this_frame(), "é");
+    assert_eq!(
+        keyboard.text_events_this_frame(),
+        &[TextInputEvent::Commit("é".to_owned())]
+    );
+}

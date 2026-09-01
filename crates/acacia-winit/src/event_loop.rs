@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
@@ -29,6 +29,7 @@ use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorSta
 use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
+use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
@@ -89,7 +90,7 @@ use frame_timing::{native_frame_due, native_frame_interval};
 pub use input::WinitInputProvider;
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use input::{allocate_touch_slot, emit_touch_control_events, TouchKind};
-use input::{is_text_input, keycode_to_control_name};
+use input::{is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue};
 #[cfg(target_arch = "wasm32")]
 use web::{set_web_runtime_error, sync_canvas_backing_metrics, WebFramePump, WebInputBridge};
 
@@ -184,7 +185,7 @@ struct AcaciaApp {
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
-    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    input_queue: SharedInputQueue,
     input_enabled: bool,
     window_command_scratch: Vec<WindowCommand>,
     #[cfg(not(target_arch = "wasm32"))]

@@ -36,6 +36,29 @@ fn frame_work_maps_to_independent_schedule_execution() {
 }
 
 #[test]
+fn winit_input_provider_drains_composition_events_separately() {
+    let queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
+    queue.lock().unwrap().push_text(TextInputEvent::Preedit {
+        text: "ni".to_owned(),
+        selection: Some((2, 2)),
+    });
+    let mut provider = WinitInputProvider::new(queue);
+    let mut controls = Vec::new();
+    let mut text_events = Vec::new();
+
+    provider.poll(&mut controls, &mut text_events);
+
+    assert!(controls.is_empty());
+    assert_eq!(
+        text_events,
+        vec![TextInputEvent::Preedit {
+            text: "ni".to_owned(),
+            selection: Some((2, 2)),
+        }]
+    );
+}
+
+#[test]
 fn app_preparation_uses_the_authored_frame_policy() {
     let mut app = App::new();
     let demand = app.world.resource::<FrameDemand>().clone();
@@ -517,12 +540,13 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     };
     registry.add(Box::new(MockProvider::with_devices(vec![pad])));
 
-    let queue = Arc::new(Mutex::new(Vec::new()));
+    let queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
     registry.add(Box::new(WinitInputProvider::new(queue)));
 
     // `poll` refreshes the aggregated device list across providers.
     let mut events = Vec::new();
-    registry.poll(&mut events);
+    let mut text_events = Vec::new();
+    registry.poll(&mut events, &mut text_events);
     let types: Vec<&str> = registry.devices().iter().map(|d| d.device_type).collect();
     assert!(types.contains(&"Gamepad"), "gamepad provider was dropped");
     assert!(types.contains(&"Keyboard"));

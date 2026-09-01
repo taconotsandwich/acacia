@@ -8,8 +8,10 @@ use crate::types::{custom_value_type_id, ActionValue, ActionValueType, ControlBi
 fn null_provider_poll_returns_empty() {
     let mut provider = NullProvider;
     let mut events: Vec<RawInputEvent> = Vec::new();
-    provider.poll(&mut events);
+    let mut text_events = Vec::new();
+    provider.poll(&mut events, &mut text_events);
     assert!(events.is_empty());
+    assert!(text_events.is_empty());
 }
 
 #[test]
@@ -33,13 +35,14 @@ fn mock_provider_enqueue_and_poll_drains() {
     });
 
     let mut events: Vec<RawInputEvent> = Vec::new();
-    provider.poll(&mut events);
+    let mut text_events = Vec::new();
+    provider.poll(&mut events, &mut text_events);
     assert_eq!(events.len(), 2);
     assert_eq!(events[0].control_path, "Keyboard/Space");
     assert_eq!(events[1].control_path, "Keyboard/Enter");
 
     let mut second_drain: Vec<RawInputEvent> = Vec::new();
-    provider.poll(&mut second_drain);
+    provider.poll(&mut second_drain, &mut text_events);
     assert!(second_drain.is_empty());
 }
 
@@ -57,7 +60,8 @@ fn mock_provider_poll_appends_to_existing_vec() {
         control_path: "Mouse/LeftButton".to_string(),
         value: ActionValue::Bool(false),
     }];
-    provider.poll(&mut events);
+    let mut text_events = Vec::new();
+    provider.poll(&mut events, &mut text_events);
     assert_eq!(events.len(), 2);
 }
 
@@ -113,7 +117,11 @@ impl ChangingDeviceProvider {
 }
 
 impl InputProvider for ChangingDeviceProvider {
-    fn poll(&mut self, _events: &mut Vec<RawInputEvent>) {
+    fn poll(
+        &mut self,
+        _events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<crate::raw::TextInputEvent>,
+    ) {
         if self.changed {
             return;
         }
@@ -142,7 +150,8 @@ fn registry_refreshes_when_provider_descriptors_change() {
     assert_eq!(registry.devices().len(), 1);
 
     let mut events = Vec::new();
-    registry.poll(&mut events);
+    let mut text_events = Vec::new();
+    registry.poll(&mut events, &mut text_events);
 
     assert_eq!(registry.devices().len(), 2);
     assert_eq!(registry.devices()[1].device_type, "Mouse");
@@ -206,7 +215,8 @@ fn mock_provider_polled_events_match_declared_controls() {
 
     let devices = provider.devices().to_vec();
     let mut events = Vec::new();
-    provider.poll(&mut events);
+    let mut text_events = Vec::new();
+    provider.poll(&mut events, &mut text_events);
 
     conformance::assert_events_match_descriptors(&devices, &events, None);
 }

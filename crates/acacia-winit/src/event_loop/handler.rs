@@ -233,8 +233,24 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 }
             }
 
-            WindowEvent::Ime(Ime::Commit(text)) => {
-                self.push_committed_text_input(id, &text);
+            WindowEvent::Ime(ime) => {
+                if id == PRIMARY_WINDOW_ID {
+                    match ime {
+                        Ime::Enabled if self.window_text_input_enabled(id) => {
+                            self.push_text_input_event(TextInputEvent::CompositionEnabled);
+                        }
+                        Ime::Preedit(text, selection) if self.window_text_input_enabled(id) => {
+                            self.push_text_input_event(TextInputEvent::Preedit { text, selection });
+                        }
+                        Ime::Commit(text) => {
+                            self.push_committed_text_input(id, &text);
+                        }
+                        Ime::Disabled => {
+                            self.push_text_input_event(TextInputEvent::CompositionDisabled);
+                        }
+                        Ime::Enabled | Ime::Preedit(_, _) => {}
+                    }
+                }
             }
 
             WindowEvent::MouseInput { button, state, .. } => {

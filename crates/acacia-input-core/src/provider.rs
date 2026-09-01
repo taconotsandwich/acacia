@@ -1,4 +1,5 @@
 use crate::control_path::DeviceId;
+use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ActionValueType, ControlBindingKind};
 use acacia_ecs::Resource;
 
@@ -46,7 +47,7 @@ pub struct DeviceInfo {
 }
 
 pub trait InputProvider: Send + Sync {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>);
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>);
     fn devices(&self) -> &[DeviceInfo];
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32);
     fn stop_haptics(&mut self, device_id: DeviceId);
@@ -137,9 +138,9 @@ impl Default for InputProviderRegistry {
 }
 
 impl InputProvider for InputProviderRegistry {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
         for provider in &mut self.providers {
-            provider.poll(events);
+            provider.poll(events, text_events);
         }
         self.refresh_devices();
     }
@@ -178,7 +179,7 @@ impl InputProvider for InputProviderRegistry {
 pub struct NullProvider;
 
 impl InputProvider for NullProvider {
-    fn poll(&mut self, _events: &mut Vec<RawInputEvent>) {}
+    fn poll(&mut self, _events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {}
 
     fn devices(&self) -> &[DeviceInfo] {
         &[]
@@ -191,6 +192,7 @@ impl InputProvider for NullProvider {
 
 pub struct MockProvider {
     queue: Vec<RawInputEvent>,
+    text_queue: Vec<TextInputEvent>,
     devices: Vec<DeviceInfo>,
 }
 
@@ -198,6 +200,7 @@ impl MockProvider {
     pub fn new() -> Self {
         Self {
             queue: Vec::new(),
+            text_queue: Vec::new(),
             devices: Vec::new(),
         }
     }
@@ -205,12 +208,17 @@ impl MockProvider {
     pub fn with_devices(devices: Vec<DeviceInfo>) -> Self {
         Self {
             queue: Vec::new(),
+            text_queue: Vec::new(),
             devices,
         }
     }
 
     pub fn enqueue(&mut self, event: RawInputEvent) {
         self.queue.push(event);
+    }
+
+    pub fn enqueue_text(&mut self, event: TextInputEvent) {
+        self.text_queue.push(event);
     }
 
     pub fn with_keyboard_and_mouse() -> Self {
@@ -244,6 +252,7 @@ impl MockProvider {
 
         Self {
             queue: Vec::new(),
+            text_queue: Vec::new(),
             devices: vec![keyboard, mouse],
         }
     }
@@ -256,8 +265,9 @@ impl Default for MockProvider {
 }
 
 impl InputProvider for MockProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
         events.append(&mut self.queue);
+        text_events.append(&mut self.text_queue);
     }
 
     fn devices(&self) -> &[DeviceInfo] {

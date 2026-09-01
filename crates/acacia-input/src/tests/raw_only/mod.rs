@@ -7,7 +7,8 @@
 //! would ship untested.
 
 use crate::plugin::InputResource;
-use crate::provider::{DeviceInfo, InputProvider, RawInputEvent};
+use crate::provider::{DeviceInfo, InputProvider, MockProvider, RawInputEvent};
+use crate::raw::TextInputEvent;
 use crate::types::ActionValue;
 use crate::{ControlId, DeviceId};
 
@@ -32,7 +33,7 @@ impl ScriptedProvider {
 }
 
 impl InputProvider for ScriptedProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {
         if self.batches.is_empty() {
             return;
         }
@@ -69,6 +70,26 @@ fn poll_tick_carries_a_provider_event_into_raw_state() {
     let space = ControlId(input.interner.intern("Keyboard/Space"));
     assert!(input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
+}
+
+#[test]
+fn poll_tick_carries_text_composition_lifecycle() {
+    let mut provider = MockProvider::new();
+    provider.enqueue_text(TextInputEvent::CompositionEnabled);
+    provider.enqueue_text(TextInputEvent::Preedit {
+        text: "ni".to_owned(),
+        selection: Some((2, 2)),
+    });
+    provider.enqueue_text(TextInputEvent::Commit("你".to_owned()));
+
+    let mut input = InputResource::new();
+    input.add_provider(Box::new(provider));
+    input.poll_tick().expect("raw poll never rejects");
+
+    assert_eq!(input.raw_state.keyboard.text_this_frame(), "你");
+    assert_eq!(input.raw_state.keyboard.text_events_this_frame().len(), 3);
+    assert!(input.raw_state.keyboard.composition().preedit.is_empty());
+    assert!(input.raw_state.keyboard.composition().enabled);
 }
 
 #[test]

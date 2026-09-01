@@ -2,7 +2,7 @@ impl AcaciaApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn new(
         app: AppOwner,
-        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        input_queue: SharedInputQueue,
         input_enabled: bool,
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
@@ -37,7 +37,7 @@ impl AcaciaApp {
     #[cfg(target_arch = "wasm32")]
     fn new_with_canvas(
         app: AppOwner,
-        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        input_queue: SharedInputQueue,
         input_enabled: bool,
         canvas: web_sys::HtmlCanvasElement,
         primary_surface: Surface,
@@ -156,14 +156,25 @@ impl AcaciaApp {
         self.input_queue
             .lock()
             .expect("input queue lock poisoned")
-            .push(event);
+            .push_control(event);
     }
 
     fn push_committed_text_input(&self, id: AcaciaWindowId, text: &str) {
         if id != PRIMARY_WINDOW_ID || !self.window_text_input_enabled(id) || !is_text_input(text) {
             return;
         }
-        self.push_input(format!("TextInput/{text}"), ActionValue::None);
+        self.push_text_input_event(TextInputEvent::Commit(text.to_owned()));
+    }
+
+    fn push_text_input_event(&self, event: TextInputEvent) {
+        if !self.input_enabled {
+            return;
+        }
+        self.request_frame();
+        self.input_queue
+            .lock()
+            .expect("input queue lock poisoned")
+            .push_text(event);
     }
 
     fn window_text_input_enabled(&self, id: AcaciaWindowId) -> bool {

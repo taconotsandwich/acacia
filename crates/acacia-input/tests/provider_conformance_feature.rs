@@ -37,7 +37,8 @@ fn provider_conformance_feature_is_publicly_usable() {
     });
 
     let mut events = Vec::new();
-    provider.poll(&mut events);
+    let mut text_events = Vec::new();
+    provider.poll(&mut events, &mut text_events);
     assert_events_match_descriptors(&devices, &events, None);
 
     let wrong_kind = [RawInputEvent {

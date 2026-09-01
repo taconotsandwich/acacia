@@ -4,6 +4,7 @@ use crate::hash::HashMap;
 
 use crate::control_path::DeviceId;
 use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ControlBindingKind};
 
 pub struct GilrsProvider {
@@ -69,7 +70,7 @@ enum DeferredDeviceOp {
 }
 
 impl InputProvider for GilrsProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {
         let gilrs = self.gilrs.get_mut().unwrap();
 
         // Collect raw gilrs events into a local buffer so we release the

@@ -28,7 +28,9 @@ impl InputResource {
 
         // 2. Poll and validate provider events before advancing any frame state.
         self.scratch.events.clear();
-        self.providers.poll(&mut self.scratch.events);
+        self.scratch.text_events.clear();
+        self.providers
+            .poll(&mut self.scratch.events, &mut self.scratch.text_events);
         // Only action maps carry the custom-value schemas a value is checked
         // against, so without them there is nothing to validate here.
         #[cfg(feature = "action-maps")]
@@ -45,6 +47,9 @@ impl InputResource {
             self.pending_action_events.clear();
         }
         self.raw_state.begin_frame();
+        for event in self.scratch.text_events.drain(..) {
+            self.raw_state.keyboard.push_text_event(event);
+        }
 
         // 4. Normalize valid provider events.
         #[cfg(feature = "action-maps")]

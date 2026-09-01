@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
-use acacia_input_core::raw::touch::MAX_FINGERS;
+use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 use winit::keyboard::KeyCode;
 
@@ -92,12 +92,44 @@ const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
 
 /// An InputProvider backed by a shared queue that the winit event loop pushes into.
 pub struct WinitInputProvider {
-    queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    queue: SharedInputQueue,
     devices: Vec<DeviceInfo>,
 }
 
+#[derive(Default)]
+pub(super) struct WinitInputQueue {
+    control_events: Vec<RawInputEvent>,
+    text_events: Vec<TextInputEvent>,
+}
+
+pub(super) type SharedInputQueue = Arc<Mutex<WinitInputQueue>>;
+
+impl WinitInputQueue {
+    pub(super) fn push_control(&mut self, event: RawInputEvent) {
+        self.control_events.push(event);
+    }
+
+    pub(super) fn push_text(&mut self, event: TextInputEvent) {
+        self.text_events.push(event);
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.control_events.is_empty() && self.text_events.is_empty()
+    }
+
+    fn drain_into(
+        &mut self,
+        control_events: &mut Vec<RawInputEvent>,
+        text_events: &mut Vec<TextInputEvent>,
+    ) {
+        control_events.append(&mut self.control_events);
+        text_events.append(&mut self.text_events);
+    }
+}
+
 impl WinitInputProvider {
-    pub(super) fn new(queue: Arc<Mutex<Vec<RawInputEvent>>>) -> Self {
+    pub(super) fn new(queue: SharedInputQueue) -> Self {
         let devices = vec![
             DeviceInfo {
                 id: DeviceId(0),
@@ -134,9 +166,9 @@ fn keyboard_controls() -> Vec<ControlInfo> {
 }
 
 impl InputProvider for WinitInputProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
-        events.append(&mut queue);
+        queue.drain_into(events, text_events);
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -166,14 +198,14 @@ pub(super) fn dom_key_code_to_control_name(code: &str) -> Option<&'static str> {
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn queue_input(
-    input_queue: &Arc<Mutex<Vec<RawInputEvent>>>,
+    input_queue: &SharedInputQueue,
     control_path: String,
     value: ActionValue,
 ) {
     input_queue
         .lock()
         .expect("input queue lock poisoned")
-        .push(RawInputEvent {
+        .push_control(RawInputEvent {
             device_id: DeviceId(0),
             control_path,
             value,

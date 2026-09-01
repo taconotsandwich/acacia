@@ -130,8 +130,8 @@ pub fn prepare_android_assets(android_app: &AndroidApp) -> Option<std::path::Pat
     Some(data_dir)
 }
 
-fn prepare_app(app: &mut App) -> (Arc<Mutex<Vec<RawInputEvent>>>, bool) {
-    let input_queue = Arc::new(Mutex::new(Vec::<RawInputEvent>::new()));
+fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
+    let input_queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
 
     let input_enabled = if let Some(pending) = app.world.get_resource_mut::<PendingInputProviders>()
     {

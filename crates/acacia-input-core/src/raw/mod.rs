@@ -9,7 +9,7 @@ use crate::control_path::ControlId;
 use crate::types::ActionValue;
 
 pub use gamepad::GamepadState;
-pub use keyboard::KeyboardState;
+pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
 pub use mouse::MouseState;
 pub use touch::TouchState;
 

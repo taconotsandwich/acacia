@@ -191,6 +191,7 @@ impl Resource for InputResource {}
 #[derive(Default)]
 struct InputScratch {
     events: Vec<RawInputEvent>,
+    text_events: Vec<crate::raw::TextInputEvent>,
     #[cfg(feature = "action-maps")]
     synthetic_events: Vec<RawInputEvent>,
     current_device_ids: HashSet<DeviceId>,

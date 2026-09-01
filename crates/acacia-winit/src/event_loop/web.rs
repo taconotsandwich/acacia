@@ -2,7 +2,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::BTreeSet,
     rc::Rc,
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
@@ -126,7 +126,7 @@ type HeldControls = Rc<RefCell<BTreeSet<&'static str>>>;
 impl WebInputBridge {
     pub(super) fn install(
         canvas: &web_sys::HtmlCanvasElement,
-        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        input_queue: SharedInputQueue,
         window: Arc<Window>,
     ) -> Self {
         let mut listeners = Vec::new();
@@ -233,7 +233,7 @@ fn install_pointer_listener(
     canvas: &web_sys::HtmlCanvasElement,
     event_name: &'static str,
     dispatch: PointerDispatch,
-    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    input_queue: SharedInputQueue,
     window: Arc<Window>,
     touch_slots: TouchSlots,
     touch_positions: TouchPositions,
@@ -346,7 +346,7 @@ fn install_keyboard_listener(
     canvas: &web_sys::HtmlCanvasElement,
     event_name: &'static str,
     pressed: bool,
-    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    input_queue: SharedInputQueue,
     window: Arc<Window>,
     pressed_keys: HeldControls,
     listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
@@ -404,7 +404,7 @@ fn install_prevent_default_listener(
 #[allow(clippy::too_many_arguments)]
 fn install_blur_listener(
     canvas: &web_sys::HtmlCanvasElement,
-    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    input_queue: SharedInputQueue,
     render_window: Arc<Window>,
     touch_slots: TouchSlots,
     touch_positions: TouchPositions,
