@@ -57,7 +57,7 @@ fn test_bundle_macos() {
     let dir = tempfile::tempdir().unwrap();
     let exe = dir.path().join("test_exe");
     std::fs::write(&exe, "fake").unwrap();
-    bundle_macos(dir.path(), "TestGame", &exe).unwrap();
+    bundle_macos(dir.path(), "TestGame", &exe, None).unwrap();
     assert!(dir
         .path()
         .join("TestGame.app/Contents/MacOS/TestGame")
@@ -346,7 +346,7 @@ fn test_bundle_macos_missing_executable() {
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last-good").unwrap();
     let exe = dir.path().join("nonexistent");
-    let result = bundle_macos(dir.path(), "TestGame", &exe);
+    let result = bundle_macos(dir.path(), "TestGame", &exe, None);
     assert!(result.is_err());
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }

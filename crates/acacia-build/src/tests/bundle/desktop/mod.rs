@@ -70,6 +70,111 @@ fn detects_macho_magics() {
     assert!(!is_macho_magic([b'M', b'Z', 0x90, 0x00]));
 }
 
+fn read_entitlement_dictionary(path: &Path) -> plist::Dictionary {
+    plist::Value::from_file(path)
+        .unwrap()
+        .as_dictionary()
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn coreclr_generates_required_entitlements_without_project_declarations() {
+    let merged = macos::merge_coreclr_entitlements(None).unwrap();
+    let dictionary = read_entitlement_dictionary(merged.path());
+
+    for key in acacia_scripting_build::macos::CORECLR_HARDENED_RUNTIME_ENTITLEMENTS {
+        assert_eq!(dictionary.get(key), Some(&plist::Value::Boolean(true)));
+    }
+}
+
+#[test]
+fn coreclr_merges_project_entitlements_without_losing_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let declared = temp.path().join("Alias.entitlements");
+    std::fs::write(
+        &declared,
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.device.camera</key>
+    <true/>
+</dict>
+</plist>
+"#,
+    )
+    .unwrap();
+
+    let merged = macos::merge_coreclr_entitlements(Some(&declared)).unwrap();
+    let dictionary = read_entitlement_dictionary(merged.path());
+
+    assert_eq!(
+        dictionary.get("com.apple.security.device.camera"),
+        Some(&plist::Value::Boolean(true))
+    );
+    for key in acacia_scripting_build::macos::CORECLR_HARDENED_RUNTIME_ENTITLEMENTS {
+        assert_eq!(dictionary.get(key), Some(&plist::Value::Boolean(true)));
+    }
+}
+
+#[test]
+fn coreclr_rejects_a_disabled_required_entitlement() {
+    let temp = tempfile::tempdir().unwrap();
+    let declared = temp.path().join("App.entitlements");
+    std::fs::write(
+        &declared,
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <false/>
+</dict>
+</plist>
+"#,
+    )
+    .unwrap();
+
+    let error = macos::merge_coreclr_entitlements(Some(&declared)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidInput);
+    assert_eq!(
+        error.to_string(),
+        "macOS entitlement 'com.apple.security.cs.allow-jit' is required by CoreCLR and cannot be false"
+    );
+}
+
+#[test]
+fn nativeaot_does_not_apply_coreclr_entitlement_requirements() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(
+        temp.path().join("App.entitlements"),
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <false/>
+</dict>
+</plist>
+"#,
+    )
+    .unwrap();
+    write_bundle_manifest(
+        temp.path(),
+        r#"
+[bundle.macos]
+entitlements = "App.entitlements"
+"#,
+    );
+    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
+
+    bundle_macos(
+        &temp.path().join("bundle"),
+        "TestGame",
+        &executable,
+        Some(ManagedHostMode::NativeAot),
+    )
+    .unwrap();
+}
+
 #[test]
 fn declared_native_library_lands_in_macos_frameworks() {
     let temp = tempfile::tempdir().unwrap();
@@ -91,7 +196,7 @@ platforms = ["windows"]
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable).unwrap();
+    bundle_macos(&output, "TestGame", &executable, None).unwrap();
 
     let frameworks = output.join("TestGame.app/Contents/Frameworks");
     assert_eq!(
@@ -120,7 +225,7 @@ destination = "Models/yolo/face.mlmodelc"
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable).unwrap();
+    bundle_macos(&output, "TestGame", &executable, None).unwrap();
 
     let staged = output.join("TestGame.app/Contents/Resources/Models/yolo/face.mlmodelc");
     assert!(staged.is_dir());
@@ -149,7 +254,7 @@ CFBundleExecutable = "WrongExecutable"
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable).unwrap();
+    bundle_macos(&output, "TestGame", &executable, None).unwrap();
 
     let plist = std::fs::read_to_string(output.join("TestGame.app/Contents/Info.plist")).unwrap();
     assert!(plist.contains(
@@ -175,7 +280,7 @@ platforms = ["macos"]
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    let error = bundle_macos(&output, "TestGame", &executable).unwrap_err();
+    let error = bundle_macos(&output, "TestGame", &executable, None).unwrap_err();
 
     assert_eq!(error.kind(), ErrorKind::NotFound);
     assert_eq!(
@@ -192,7 +297,7 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
 
     let macos_output = temp.path().join("macos-bundle");
-    bundle_macos(&macos_output, "TestGame", &executable).unwrap();
+    bundle_macos(&macos_output, "TestGame", &executable, None).unwrap();
     let app = macos_output.join("TestGame.app");
     assert_eq!(
         relative_tree(&app),
@@ -347,7 +452,13 @@ entitlements = "App.entitlements"
     std::fs::write(linked.join("data/catalog.bin"), "catalog").unwrap();
 
     let output = temp.path().join("bundle");
-    bundle_macos(&output, "TestGame", &linked.join("TestGame")).unwrap();
+    bundle_macos(
+        &output,
+        "TestGame",
+        &linked.join("TestGame"),
+        Some(ManagedHostMode::CoreClr),
+    )
+    .unwrap();
     let app = output.join("TestGame.app");
     let verify = std::process::Command::new("codesign")
         .args(["--verify", "--deep", "--strict"])
@@ -367,4 +478,15 @@ entitlements = "App.entitlements"
         "codesign verification failed: {}",
         String::from_utf8_lossy(&verify.stderr)
     );
+
+    let display = std::process::Command::new("codesign")
+        .args(["--display", "--entitlements", "-"])
+        .arg(app.join("Contents/MacOS/TestGame"))
+        .output()
+        .unwrap();
+    assert!(display.status.success());
+    let entitlements = String::from_utf8_lossy(&display.stdout);
+    assert!(entitlements.contains("com.apple.security.cs.allow-jit"));
+    assert!(entitlements.contains("com.apple.security.cs.allow-unsigned-executable-memory"));
+    assert!(entitlements.contains("com.apple.security.cs.disable-library-validation"));
 }

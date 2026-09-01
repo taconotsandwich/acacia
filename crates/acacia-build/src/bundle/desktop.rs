@@ -9,6 +9,7 @@ use acacia_project::bundle_staging::{
 use acacia_project::manifest::{BundleSection, ProjectManifest};
 
 use super::{executable_parent_payload, replace_bundle_dir};
+use crate::platform::ManagedHostMode;
 
 mod macos;
 #[cfg(test)]
@@ -25,11 +26,19 @@ pub fn bundle_macos(
     output_dir: &Path,
     app_name: &str,
     executable: &Path,
+    managed_host_mode: Option<ManagedHostMode>,
 ) -> Result<(), std::io::Error> {
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
     let bundle = &declarations.manifest.bundle;
-    let entitlements = declared_entitlements(project_dir, bundle)?;
+    let declared_entitlements = declared_entitlements(project_dir, bundle)?;
+    let merged_entitlements = (managed_host_mode == Some(ManagedHostMode::CoreClr))
+        .then(|| macos::merge_coreclr_entitlements(declared_entitlements.as_deref()))
+        .transpose()?;
+    let entitlements = merged_entitlements
+        .as_ref()
+        .map(tempfile::NamedTempFile::path)
+        .or(declared_entitlements.as_deref());
     let bundle_name = format!("{}.app", app_name);
 
     replace_bundle_dir(output_dir, &bundle_name, |app_dir| {
@@ -65,7 +74,7 @@ pub fn bundle_macos(
 
         let plist = build_info_plist(app_name, &bundle.macos.info_plist)?;
         std::fs::write(contents.join("Info.plist"), plist)?;
-        sign_macos_bundle(app_dir, &executable_destination, entitlements.as_deref())?;
+        sign_macos_bundle(app_dir, &executable_destination, entitlements)?;
 
         Ok(())
     })

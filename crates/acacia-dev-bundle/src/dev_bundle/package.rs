@@ -36,26 +36,6 @@ impl MacosPackageOptions<'_> {
     }
 }
 
-/// The `.NET` runtime the engine hosts uses a JIT and loads managed assemblies
-/// (and native runtime dylibs) that are not individually Developer-ID signed.
-/// Under the hardened runtime — which notarization requires — a process cannot
-/// do either without these entitlements, so a signed engine would crash on
-/// launch without them. They are the minimal set required for the engine to run
-/// when signed, applied to every hosted executable.
-const ENGINE_ENTITLEMENTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>com.apple.security.cs.allow-jit</key>
-	<true/>
-	<key>com.apple.security.cs.allow-unsigned-executable-memory</key>
-	<true/>
-	<key>com.apple.security.cs.disable-library-validation</key>
-	<true/>
-</dict>
-</plist>
-"#;
-
 fn package_root(root: &Path) -> PathBuf {
     root.join("target/dev-package")
 }
@@ -94,7 +74,10 @@ pub(super) fn package_macos_app(
     // Sign inside-out: every Mach-O first, then the nested editor helper, then
     // the outer bundle, so each container seals already-valid nested code.
     let entitlements = package_root(root).join("engine.entitlements");
-    write_text_file(&entitlements, ENGINE_ENTITLEMENTS)?;
+    write_text_file(
+        &entitlements,
+        &acacia_scripting_build::macos::coreclr_hardened_runtime_entitlements_xml(),
+    )?;
     let mut machos = Vec::new();
     collect_macho_files(&signed_app, &mut machos)?;
     // Deepest paths first keeps any nested code signed before its container.

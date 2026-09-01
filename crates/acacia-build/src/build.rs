@@ -268,7 +268,7 @@ pub fn cmd_build_with_options(
     progress.run(BuildStage::GenerateAudioBuses, || {
         step_generate_project_audio_buses(&ctx)
     })?;
-    let scripts_dir = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
+    let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
     let shaders = progress.run(BuildStage::CompileShaders, || {
         step_build_shader_library(&ctx)
     })?;
@@ -299,9 +299,11 @@ pub fn cmd_build_with_options(
     })?;
     progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
     let linked_dir = progress.run(BuildStage::StagePlayer, || {
-        step_link(&ctx, &runtime_dir, &scripts_dir)
+        step_link(&ctx, &runtime_dir, &managed.scripts_dir)
     })?;
-    let bundle_dir = progress.run(BuildStage::BundlePlayer, || step_bundle(&ctx, &linked_dir))?;
+    let bundle_dir = progress.run(BuildStage::BundlePlayer, || {
+        step_bundle(&ctx, &linked_dir, managed.host_mode)
+    })?;
 
     eprintln!("build output: {}", ctx.build_dir.display());
     if let Some(size_options) = options.size_report.as_ref() {

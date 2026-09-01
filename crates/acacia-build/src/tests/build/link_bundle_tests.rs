@@ -402,7 +402,7 @@ enabled = []
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
 
-    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
     assert!(bundle_dir.exists());
     assert!(bundle_dir
         .join("my-game.app/Contents/MacOS/my-game")
@@ -434,7 +434,7 @@ enabled = []
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
 
-    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
     assert!(bundle_dir.join("my-game/my-game").exists());
     assert!(bundle_dir.join("my-game/launch.sh").exists());
 }
@@ -464,7 +464,7 @@ enabled = []
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-gameServer"), "fake-executable").unwrap();
 
-    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
     assert!(bundle_dir.join("my-gameServer/my-gameServer").exists());
     assert!(bundle_dir.join("my-gameServer/launch.sh").exists());
     assert!(!bundle_dir.join("my-game").exists());
@@ -495,7 +495,7 @@ enabled = []
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
 
-    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
     assert!(bundle_dir.join("my-game-android/settings.gradle").exists());
     assert!(bundle_dir
         .join("my-game-android/app/src/main/AndroidManifest.xml")
@@ -529,7 +529,7 @@ enabled = []
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
 
-    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
     assert!(bundle_dir
         .join("my-game-ios/Libraries/libacacia_runtime.a")
         .exists());

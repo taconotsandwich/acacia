@@ -1,9 +1,13 @@
 use std::path::{Path, PathBuf};
 
 use super::{web_bundle, BuildContext, CliError};
-use crate::platform::TargetPlatform;
+use crate::platform::{ManagedHostMode, TargetPlatform};
 
-pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
+pub(super) fn step_bundle(
+    ctx: &BuildContext,
+    linked_dir: &Path,
+    managed_host_mode: Option<ManagedHostMode>,
+) -> Result<PathBuf, CliError> {
     eprintln!("  target: {}", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("bundle");
@@ -18,7 +22,12 @@ pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathB
 
     match ctx.target {
         TargetPlatform::MacOS => {
-            crate::bundle::bundle_macos(&output_dir, &product_name, &executable)?;
+            crate::bundle::bundle_macos(
+                &output_dir,
+                &product_name,
+                &executable,
+                managed_host_mode,
+            )?;
             eprintln!("  bundled macOS .app to {}", output_dir.display());
         }
         TargetPlatform::Windows => {

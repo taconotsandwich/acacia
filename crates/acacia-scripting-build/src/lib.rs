@@ -1,4 +1,5 @@
 mod dotnet_sdk;
+pub mod macos;
 pub mod manifest;
 pub mod nativeaot;
 

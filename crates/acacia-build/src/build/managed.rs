@@ -20,6 +20,11 @@ use crate::platform::{
 };
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 
+pub(super) struct ManagedBuildOutput {
+    pub(super) scripts_dir: PathBuf,
+    pub(super) host_mode: Option<ManagedHostMode>,
+}
+
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
     let mut defines =
         managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.is_server());
@@ -47,7 +52,7 @@ pub(super) fn managed_tooling_package_defines(ctx: &BuildContext) -> String {
     acacia_engine_packages::managed_engine_package_defines(&ctx.engine_packages)
 }
 
-pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
+pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, CliError> {
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
     } else {
@@ -111,7 +116,10 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
             eprintln!("  no .csproj found in assets/scripts/, skipping");
             reset_empty_script_output(&output_dir)?;
         }
-        return Ok(output_dir);
+        return Ok(ManagedBuildOutput {
+            scripts_dir: output_dir,
+            host_mode: None,
+        });
     }
 
     let Some(csproj) = csproj else {
@@ -123,7 +131,10 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         }
         eprintln!("  no .csproj found in assets/scripts/, skipping");
         reset_empty_script_output(&output_dir)?;
-        return Ok(output_dir);
+        return Ok(ManagedBuildOutput {
+            scripts_dir: output_dir,
+            host_mode: None,
+        });
     };
 
     reset_empty_script_output(&output_dir)?;
@@ -246,7 +257,10 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         &output_dir,
     )?;
 
-    Ok(output_dir)
+    Ok(ManagedBuildOutput {
+        scripts_dir: output_dir,
+        host_mode: Some(host_mode),
+    })
 }
 
 pub(super) fn managed_dotnet_rid(target: TargetPlatform) -> Result<&'static str, CliError> {

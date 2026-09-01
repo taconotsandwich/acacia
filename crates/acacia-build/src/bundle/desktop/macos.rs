@@ -16,6 +16,55 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 4] = [
 #[cfg(target_os = "macos")]
 const CODESIGN_IDENTITY_ENV: &str = "ACACIA_CODESIGN_IDENTITY";
 
+pub(super) fn merge_coreclr_entitlements(
+    declared: Option<&Path>,
+) -> Result<tempfile::NamedTempFile, std::io::Error> {
+    let mut value = match declared {
+        Some(path) => plist::Value::from_file(path).map_err(|error| {
+            Error::new(
+                ErrorKind::InvalidData,
+                format!(
+                    "failed to read macOS entitlements from {}: {error}",
+                    path.display()
+                ),
+            )
+        })?,
+        None => plist::Value::Dictionary(plist::Dictionary::new()),
+    };
+    let dictionary = value.as_dictionary_mut().ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidData,
+            "macOS entitlements must contain a property-list dictionary",
+        )
+    })?;
+    for key in acacia_scripting_build::macos::CORECLR_HARDENED_RUNTIME_ENTITLEMENTS {
+        match dictionary.get(key) {
+            Some(plist::Value::Boolean(true)) => {}
+            Some(plist::Value::Boolean(false)) => {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("macOS entitlement '{key}' is required by CoreCLR and cannot be false"),
+                ));
+            }
+            Some(_) => {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    format!("macOS entitlement '{key}' must be a boolean"),
+                ));
+            }
+            None => {
+                dictionary.insert(key.to_string(), plist::Value::Boolean(true));
+            }
+        }
+    }
+
+    let mut merged = tempfile::NamedTempFile::new()?;
+    value
+        .to_writer_xml(merged.as_file_mut())
+        .map_err(|error| Error::other(format!("write merged macOS entitlements: {error}")))?;
+    Ok(merged)
+}
+
 pub(super) fn build_info_plist(
     app_name: &str,
     declared: &std::collections::HashMap<String, toml::Value>,

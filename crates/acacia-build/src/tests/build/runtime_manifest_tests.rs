@@ -308,7 +308,7 @@ enabled = []
     let stale_dir = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&stale_dir).unwrap();
     std::fs::write(stale_dir.join("field_map.bin"), b"stale").unwrap();
-    let scripts_dir = step_compile_csharp(&ctx).unwrap();
+    let scripts_dir = step_compile_csharp(&ctx).unwrap().scripts_dir;
     assert!(scripts_dir.exists());
     assert!(
         !scripts_dir.join("field_map.bin").exists(),
