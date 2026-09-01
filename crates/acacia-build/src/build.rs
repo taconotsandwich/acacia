@@ -63,6 +63,8 @@ mod node_capabilities;
 mod package_dependencies;
 #[path = "build/packages.rs"]
 mod packages;
+#[path = "build/progress.rs"]
+mod progress;
 #[path = "build/release_profile.rs"]
 mod release_profile;
 #[path = "build/runtime.rs"]
@@ -115,6 +117,7 @@ use managed_source_generator::{
 };
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
+use progress::{BuildProgress, BuildStage};
 use release_profile::validate_release_build_config;
 use runtime::step_compile_runtime;
 #[cfg(test)]
@@ -235,6 +238,13 @@ pub fn cmd_build_with_options(
             ctx.profile.cargo_profile().to_string()
         },
     );
+    eprintln!(
+        "engine components ({}):",
+        ctx.engine_packages.enabled().len()
+    );
+    for component in ctx.engine_packages.enabled() {
+        eprintln!("  {component}");
+    }
 
     // Reconcile the `acacia-script-cs` package against the presence of C# sources
     // before any expensive step: a package-off build with a `.csproj` is a hard
@@ -242,34 +252,63 @@ pub fn cmd_build_with_options(
     // no sources gets a one-time strippable hint. The other two combos are inert.
     validate_scripting_package_for_build(&ctx)?;
 
-    step_resolve_packages(&mut ctx)?;
-    reset_build_data_dir(&ctx)?;
-    let import_service = project_import_service_for_build(&ctx)?;
-    step_import(&ctx, &import_service)?;
-    step_merge_package_assets(&ctx, &import_service)?;
-    step_generate_project_audio_buses(&ctx)?;
-    let scripts_dir = step_compile_csharp(&ctx)?;
-    let shaders = step_build_shader_library(&ctx)?;
-    step_build_native_plugins(&mut ctx)?;
-    step_write_runtime_manifest(&ctx)?;
-    step_copy_project_settings(&ctx)?;
+    let mut progress = BuildProgress::stderr(options.size_report.is_some());
+    progress.run(BuildStage::ResolvePackages, || {
+        step_resolve_packages(&mut ctx)
+    })?;
+    let import_service = progress.run(BuildStage::ImportAssets, || {
+        reset_build_data_dir(&ctx)?;
+        let import_service = project_import_service_for_build(&ctx)?;
+        step_import(&ctx, &import_service)?;
+        Ok(import_service)
+    })?;
+    progress.run(BuildStage::MergePackageAssets, || {
+        step_merge_package_assets(&ctx, &import_service)
+    })?;
+    progress.run(BuildStage::GenerateAudioBuses, || {
+        step_generate_project_audio_buses(&ctx)
+    })?;
+    let scripts_dir = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
+    let shaders = progress.run(BuildStage::CompileShaders, || {
+        step_build_shader_library(&ctx)
+    })?;
+    progress.run(BuildStage::BuildNativePlugins, || {
+        step_build_native_plugins(&mut ctx)
+    })?;
+    progress.run(BuildStage::WriteRuntimeManifest, || {
+        step_write_runtime_manifest(&ctx)
+    })?;
+    progress.run(BuildStage::StageProjectSettings, || {
+        step_copy_project_settings(&ctx)
+    })?;
     // Packing runs ahead of the runtime compile so the runtime's node
     // capabilities can be derived from the bytes that ship rather than declared.
-    let node_capabilities = step_pack_nodes(&ctx, &import_service)?;
+    let node_capabilities = progress.run(BuildStage::PackNodes, || {
+        step_pack_nodes(&ctx, &import_service)
+    })?;
     drop(import_service);
-    let runtime_dir = step_compile_runtime(
-        &mut ctx,
-        shaders.library_path.as_deref(),
-        &node_capabilities,
-    )?;
-    step_pack_content_groups(&ctx, &shaders.project_assets)?;
-    step_generate_catalog(&ctx)?;
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
-    let bundle_dir = step_bundle(&ctx, &linked_dir)?;
+    let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
+        step_compile_runtime(
+            &mut ctx,
+            shaders.library_path.as_deref(),
+            &node_capabilities,
+        )
+    })?;
+    progress.run(BuildStage::PackContentGroups, || {
+        step_pack_content_groups(&ctx, &shaders.project_assets)
+    })?;
+    progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
+    let linked_dir = progress.run(BuildStage::StagePlayer, || {
+        step_link(&ctx, &runtime_dir, &scripts_dir)
+    })?;
+    let bundle_dir = progress.run(BuildStage::BundlePlayer, || step_bundle(&ctx, &linked_dir))?;
 
     eprintln!("build output: {}", ctx.build_dir.display());
     if let Some(size_options) = options.size_report.as_ref() {
-        step_size_report(&ctx, &bundle_dir, size_options);
+        progress.run(BuildStage::MeasureBundle, || {
+            step_size_report(&ctx, &bundle_dir, size_options);
+            Ok(())
+        })?;
     }
     Ok(())
 }

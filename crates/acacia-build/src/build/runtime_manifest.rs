@@ -21,8 +21,6 @@ use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 7/14: writing runtime metadata...");
-
     let data_dir = ctx.build_dir.join("data");
     std::fs::create_dir_all(&data_dir)?;
     let startup_world = ctx.manifest.build.startup_world.clone();
@@ -405,8 +403,6 @@ fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<Str
 /// Stage runtime-authoritative project and player settings into the build data
 /// directory so the runtime can apply them at boot. User scope is editor-only.
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 8/14: staging project settings...");
-
     let mut count = 0;
     for scope in SettingsScope::RUNTIME {
         let src_dir = scope.directory(&ctx.project_dir);

@@ -93,7 +93,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     let engine_registries =
         acacia_shader_aot::player_shader_registries(ctx.engine_packages.enabled());
 
-    eprintln!("building baked shader library for {}...", backend.name());
+    eprintln!("  backend: {}", backend.name());
     let (library, built_project) = acacia_shader_aot::build_player_shader_library(
         &engine_registries,
         &inputs.sources,

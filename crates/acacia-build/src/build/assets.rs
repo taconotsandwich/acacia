@@ -29,11 +29,10 @@ pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
 pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
     let config_path = ctx.project_dir.join("settings/project/audio_mixer.toml");
     if !config_path.exists() {
-        eprintln!("step 4/14: generating project audio buses... no audio_mixer.toml, skipping");
+        eprintln!("  no audio_mixer.toml, skipping");
         return Ok(());
     }
 
-    eprintln!("step 4/14: generating project audio buses...");
     let namespace = acacia_project::scaffold::csharp_project_namespace(&ctx.manifest.project.name);
     let output_path =
         acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
@@ -63,8 +62,6 @@ pub(super) fn step_import(
     ctx: &BuildContext,
     import_service: &ProjectImportService,
 ) -> Result<(), CliError> {
-    eprintln!("step 2/14: importing assets...");
-
     if !ctx.asset_dir.exists() {
         import_service.begin()?.commit()?;
         eprintln!("  no assets/ directory, committed an empty target manifest");
@@ -93,7 +90,6 @@ pub(super) fn step_merge_package_assets(
     import_service: &ProjectImportService,
 ) -> Result<(), CliError> {
     if ctx.package_dirs.is_empty() {
-        eprintln!("step 3/14: merging package assets...");
         eprintln!("  no packages, skipping");
         return Ok(());
     }
@@ -105,8 +101,6 @@ pub(super) fn step_merge_package_assets_with_catalog(
     ctx: &BuildContext,
     importer_catalog: &acacia_asset::ImporterCatalog,
 ) -> Result<(), CliError> {
-    eprintln!("step 3/14: merging package assets...");
-
     if ctx.package_dirs.is_empty() {
         eprintln!("  no packages, skipping");
         return Ok(());
@@ -210,8 +204,6 @@ pub(super) fn step_pack_nodes_with_catalog(
     ctx: &BuildContext,
     importer_catalog: &acacia_asset::ImporterCatalog,
 ) -> Result<PackedNodeCapabilities, CliError> {
-    eprintln!("step 9/14: packing nodes...");
-
     let field_map = load_build_field_map(ctx)?;
     let mut script_references = ctx.script_reference_fields.clone();
     if let Some(field_map) = field_map.as_ref() {

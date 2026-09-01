@@ -20,10 +20,7 @@ pub(super) fn step_link(
     runtime_dir: &Path,
     scripts_dir: &Path,
 ) -> Result<PathBuf, CliError> {
-    eprintln!(
-        "step 13/14: staging runtime + scripts for {}...",
-        ctx.target.as_str()
-    );
+    eprintln!("  target: {}", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("linked");
     let product_name = ctx.product_name();

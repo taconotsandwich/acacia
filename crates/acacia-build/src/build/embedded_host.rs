@@ -96,8 +96,8 @@ pub(super) fn compile_embedded_host_runtime(
     }
     let target_triple = ctx.rust_target();
     eprintln!(
-        "step 10/14: compiling Rust runtime for {} (embedded plugin '{}')...",
-        target_triple, plugin.key
+        "  target: {target_triple} (embedded plugin '{}')",
+        plugin.key
     );
 
     let host_dir = ctx.build_dir.join("runtime-host");
@@ -202,17 +202,13 @@ pub(super) fn compile_embedded_host_runtime(
         );
     }
 
-    let output = command
-        .output()
+    let status = command
+        .status()
         .map_err(|e| CliError::Other(format!("failed to run embedded host cargo build: {e}")))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+    if !status.success() {
         return Err(super::native_plugins::explain_engine_checkout(
             &plugin.crate_dir,
-            CliError::Other(format!(
-                "embedded host cargo build failed: {}",
-                stderr.trim()
-            )),
+            CliError::Other(format!("embedded host cargo build failed ({status})")),
         ));
     }
 

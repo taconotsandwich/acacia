@@ -165,7 +165,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         features,
     };
 
-    eprintln!("step 10/14: compiling no_std Rust runtime for {triple}...");
+    eprintln!("  target: {triple} (no_std)");
     let host_dir = ctx.build_dir.join("runtime-host");
     generate_no_std_host_crate(&spec, &host_dir)?;
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
@@ -240,14 +240,11 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         );
     }
 
-    let output = command.output().map_err(|error| {
+    let status = command.status().map_err(|error| {
         CliError::Other(format!("failed to run no_std host cargo build: {error}"))
     })?;
-    if !output.status.success() {
-        let error = CliError::Other(format!(
-            "no_std host cargo build failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+    if !status.success() {
+        let error = CliError::Other(format!("no_std host cargo build failed ({status})"));
         return Err(match spec.plugin.as_ref() {
             Some(plugin) => {
                 super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error)

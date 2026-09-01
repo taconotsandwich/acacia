@@ -48,8 +48,6 @@ pub(super) fn managed_tooling_package_defines(ctx: &BuildContext) -> String {
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
-    eprintln!("step 5/14: compiling C#...");
-
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
     } else {

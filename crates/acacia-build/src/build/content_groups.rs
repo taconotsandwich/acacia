@@ -67,8 +67,6 @@ pub(super) fn step_pack_content_groups(
     ctx: &BuildContext,
     project_shaders: &ProjectShaders,
 ) -> Result<(), CliError> {
-    eprintln!("step 11/14: packing content groups...");
-
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
 
@@ -332,8 +330,6 @@ struct CatalogStaging {
 }
 
 pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 12/14: generating catalog...");
-
     let data_dir = ctx.build_dir.join("data");
     let staging_path = data_dir.join(".catalog_staging/staging.toml");
 

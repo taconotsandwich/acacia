@@ -4,7 +4,7 @@ use super::{web_bundle, BuildContext, CliError};
 use crate::platform::TargetPlatform;
 
 pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
-    eprintln!("step 14/14: bundling for {}...", ctx.target.as_str());
+    eprintln!("  target: {}", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("bundle");
     std::fs::create_dir_all(&output_dir)?;

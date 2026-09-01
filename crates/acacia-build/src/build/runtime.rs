@@ -61,7 +61,7 @@ pub(super) fn step_compile_runtime(
 
     let target_triple = ctx.rust_target().to_string();
     eprintln!(
-        "step 10/14: compiling Rust runtime for {}{}...",
+        "  target: {}{}",
         target_triple,
         if ctx.is_server() { " (server)" } else { "" }
     );
@@ -180,16 +180,12 @@ pub(super) fn step_compile_runtime(
         );
     }
 
-    let output = command
-        .output()
+    let status = command
+        .status()
         .map_err(|e| CliError::Other(format!("failed to run cargo build: {e}")))?;
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "cargo build failed: {}",
-            stderr.trim()
-        )));
+    if !status.success() {
+        return Err(CliError::Other(format!("cargo build failed ({status})")));
     }
 
     let artifact_dir = if is_host {

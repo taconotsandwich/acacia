@@ -13,8 +13,6 @@ use super::package_dependencies::{convert_raw_deps, parse_engine_version};
 use super::{BuildContext, CliError};
 
 pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 1/14: resolving packages...");
-
     if ctx.manifest.packages.is_empty() {
         eprintln!("  no packages declared, skipping");
         return Ok(());

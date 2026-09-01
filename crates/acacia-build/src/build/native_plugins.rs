@@ -19,7 +19,6 @@ use super::{
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 6/14: building native plugins...");
     ctx.script_reference_fields = ScriptReferenceFieldRegistry::new();
     ctx.native_plugin_outputs.clear();
     ctx.embedded_native_plugins.clear();
@@ -149,15 +148,14 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
                 command.current_dir(crate_dir);
                 configure_runtime_build_env(metadata_target, &metadata_triple, &mut command)?;
-                let output = command.output().map_err(|error| {
+                let status = command.status().map_err(|error| {
                     CliError::Other(format!(
                         "native plugin '{key}': failed to run metadata artifact build: {error}"
                     ))
                 })?;
-                if !output.status.success() {
+                if !status.success() {
                     return Err(CliError::Other(format!(
-                        "native plugin '{key}' metadata artifact failed to build:\n{}",
-                        String::from_utf8_lossy(&output.stderr)
+                        "native plugin '{key}' metadata artifact failed to build ({status})"
                     )));
                 }
                 let dylib = native_plugin_dylib_output_path(
@@ -198,13 +196,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         super::cargo_jobs::append_explicit_jobs(&mut command);
         configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
         configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
-        let output = command.output().map_err(|e| {
+        let status = command.status().map_err(|e| {
             CliError::Other(format!("native plugin '{key}': failed to run cargo: {e}"))
         })?;
-        if !output.status.success() {
+        if !status.success() {
             return Err(CliError::Other(format!(
-                "native plugin '{key}' failed to build:\n{}",
-                String::from_utf8_lossy(&output.stderr)
+                "native plugin '{key}' failed to build ({status})"
             )));
         }
 
