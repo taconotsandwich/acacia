@@ -415,7 +415,7 @@ fn deformation_params(
     }
 }
 
-fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer3D) -> bool {
+pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer3D) -> bool {
     let matrix_count = renderer.skin_matrices().len();
     !mesh.positions.is_empty()
         && matrix_count > 0
@@ -516,38 +516,5 @@ fn queue_words(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn packed_layout_is_tightly_partitioned() {
-        let layout = DeformationInputLayout::new(2, 3);
-        assert_eq!(layout.influence_words, 0);
-        assert_eq!(layout.morph_position_words, 12);
-        assert_eq!(layout.morph_normal_words, 18);
-        assert_eq!(layout.matrix_words, 24);
-        assert_eq!(layout.total_words, 72);
-    }
-
-    #[test]
-    fn influence_packing_preserves_joint_and_weight_bits() {
-        let influence = SkinInfluence {
-            joints: [1, 2, 65_534, 65_535],
-            weights: [0.1, 0.2, 0.3, 0.4],
-        };
-        let words = pack_influences(&[influence]);
-        assert_eq!(words[0], 1 | (2 << 16));
-        assert_eq!(words[1], 65_534 | (65_535 << 16));
-        assert_eq!(&words[2..], &influence.weights.map(f32::to_bits));
-    }
-
-    #[test]
-    fn short_morph_inputs_are_zero_padded() {
-        let words = pack_deltas(&[[1.0, 2.0, 3.0]], 2);
-        assert_eq!(
-            &words[..3],
-            &[1.0f32.to_bits(), 2.0f32.to_bits(), 3.0f32.to_bits()]
-        );
-        assert_eq!(&words[3..], &[0, 0, 0]);
-    }
-}
+#[path = "../tests/skinned_mesh/gpu.rs"]
+mod tests;

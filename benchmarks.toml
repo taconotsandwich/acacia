@@ -119,8 +119,8 @@ bench = "frame_preparation"
 samples = ["3d-minimal"]
 cases = [
   "render3d.skinning.static-inputs.16384",
-  "render3d.skinning.cpu-deform.16384",
-  "render3d.morph.cpu-deform.16384",
+  "render3d.skinning.input-update.16384",
+  "render3d.morph.aggregate-update.16384",
 ]
 
 [[targets]]
