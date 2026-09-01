@@ -219,6 +219,39 @@ fn single_node_parallel_phase_flushes_deferred_commands() {
     assert_eq!(world.alive_count(), 1);
 }
 
+#[cfg(feature = "parallel")]
+#[test]
+fn serialized_worker_nodes_stay_on_the_schedule_thread() {
+    let schedule_thread = std::thread::current().id();
+    let threads = Arc::new(Mutex::new(Vec::new()));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+
+    for index in 0..4 {
+        let threads = threads.clone();
+        let set = format!("serial-{index}");
+        executor.add_system_to_set(
+            &set,
+            Box::new(
+                (move || {
+                    threads.lock().unwrap().push(std::thread::current().id());
+                })
+                .into_system(),
+            ),
+        );
+        if index > 0 {
+            executor.configure_set_order(&format!("serial-{}", index - 1), &set);
+        }
+    }
+    executor.initialize(&mut world);
+
+    executor.run(&mut world);
+
+    let threads = threads.lock().unwrap();
+    assert_eq!(threads.len(), 4);
+    assert!(threads.iter().all(|thread| *thread == schedule_thread));
+}
+
 #[test]
 fn worker_panic_does_not_release_dependent_nodes() {
     let dependent_runs = Arc::new(AtomicUsize::new(0));

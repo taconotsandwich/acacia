@@ -13,12 +13,8 @@ impl PhaseExecutor {
             return;
         }
 
-        let node_count = self
-            .graph
-            .as_ref()
-            .expect("phase executor not initialized")
-            .len();
-        if node_count == 1 {
+        let graph = self.graph.as_ref().expect("phase executor not initialized");
+        if graph.is_serial() {
             let _ = self.run_sequential_graph::<false>(world);
             return;
         }

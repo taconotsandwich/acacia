@@ -16,6 +16,7 @@ fn no_conflict_no_edges() {
     assert_eq!(graph.in_degree(1), 0);
     assert!(graph.dependencies(0).is_empty());
     assert!(graph.dependencies(1).is_empty());
+    assert!(!graph.is_serial());
 }
 
 #[test]
@@ -29,6 +30,7 @@ fn extra_edge_creates_dependency_without_access_conflict() {
     assert_eq!(graph.in_degree(1), 1);
     assert_eq!(graph.dependencies(1), &[0]);
     assert_eq!(graph.dependents(0), &[1]);
+    assert!(graph.is_serial());
 }
 
 #[test]
@@ -156,6 +158,7 @@ fn chain_of_conflicts() {
 fn empty_graph() {
     let graph = SystemGraph::build(&[], &[]);
     assert_eq!(graph.len(), 0);
+    assert!(graph.is_serial());
 }
 
 #[test]
@@ -164,4 +167,5 @@ fn single_system() {
     let graph = SystemGraph::build(&[&a], &[false]);
     assert_eq!(graph.len(), 1);
     assert_eq!(graph.in_degree(0), 0);
+    assert!(graph.is_serial());
 }

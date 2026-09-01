@@ -11,6 +11,15 @@ fn graph_orders_dependencies_deterministically() {
 }
 
 #[test]
+fn unique_order_distinguishes_serial_and_parallel_frontiers() {
+    let serial = DependencyGraph::new(4, [(0, 1), (1, 2), (2, 3)]).unwrap();
+    let parallel = DependencyGraph::new(4, [(0, 2), (1, 2), (2, 3)]).unwrap();
+
+    assert!(serial.has_unique_topological_order().unwrap());
+    assert!(!parallel.has_unique_topological_order().unwrap());
+}
+
+#[test]
 fn graph_reports_out_of_bounds_edges() {
     assert_eq!(
         DependencyGraph::new(2, [(2, 0)]),
@@ -32,6 +41,12 @@ fn graph_reports_unresolved_cycle_nodes() {
             unresolved_nodes: vec![1, 2, 3],
         })
     );
+    assert_eq!(
+        graph.has_unique_topological_order(),
+        Err(DependencyGraphError::Cycle {
+            unresolved_nodes: vec![1, 2, 3],
+        })
+    );
 }
 
 #[test]
@@ -40,4 +55,5 @@ fn empty_graph_has_an_empty_order() {
 
     assert!(graph.is_empty());
     assert_eq!(graph.topological_order().unwrap(), Vec::<usize>::new());
+    assert!(graph.has_unique_topological_order().unwrap());
 }

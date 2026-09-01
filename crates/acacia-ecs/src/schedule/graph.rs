@@ -13,6 +13,7 @@ use acacia_core::DependencyGraph;
 /// and all subsequent systems depend on them.
 pub struct SystemGraph {
     graph: DependencyGraph,
+    serial: bool,
 }
 
 impl SystemGraph {
@@ -58,7 +59,10 @@ impl SystemGraph {
         graph
             .topological_order()
             .expect("system dependency graph must be acyclic before execution");
-        Self { graph }
+        let serial = graph
+            .has_unique_topological_order()
+            .expect("validated system dependency graph must remain acyclic");
+        Self { graph, serial }
     }
 
     /// Returns the list of system indices that must complete before `index` runs.
@@ -84,6 +88,11 @@ impl SystemGraph {
     /// Returns true if the graph contains no systems.
     pub fn is_empty(&self) -> bool {
         self.graph.is_empty()
+    }
+
+    /// Returns true when dependency ordering admits no parallel frontier.
+    pub fn is_serial(&self) -> bool {
+        self.serial
     }
 
     /// Returns a clone of the full in-degree vector, useful for initializing

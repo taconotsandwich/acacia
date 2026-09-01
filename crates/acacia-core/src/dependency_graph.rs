@@ -124,6 +124,45 @@ impl DependencyGraph {
         Err(DependencyGraphError::Cycle { unresolved_nodes })
     }
 
+    /// Returns whether the graph has exactly one valid topological ordering.
+    ///
+    /// A unique order means every execution frontier contains exactly one ready
+    /// node, so a scheduler cannot extract parallel work from this graph.
+    pub fn has_unique_topological_order(&self) -> Result<bool, DependencyGraphError> {
+        let mut remaining = self.initial_in_degrees();
+        let mut ready: BTreeSet<usize> = remaining
+            .iter()
+            .enumerate()
+            .filter_map(|(index, count)| (*count == 0).then_some(index))
+            .collect();
+        let mut completed = 0;
+        let mut unique = true;
+
+        while let Some(index) = ready.iter().next().copied() {
+            unique &= ready.len() == 1;
+            ready.remove(&index);
+            completed += 1;
+
+            for &dependent in self.dependents(index) {
+                remaining[dependent] -= 1;
+                if remaining[dependent] == 0 {
+                    ready.insert(dependent);
+                }
+            }
+        }
+
+        if completed == self.len() {
+            return Ok(unique);
+        }
+
+        let unresolved_nodes = remaining
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, count)| (count != 0).then_some(index))
+            .collect();
+        Err(DependencyGraphError::Cycle { unresolved_nodes })
+    }
+
     pub fn len(&self) -> usize {
         self.dependencies.len()
     }
