@@ -7,7 +7,8 @@ use crate::systems::{
     animation_evaluate, animation_transform_propagate, apply_transform_animation_targets,
     collect_animation_controller_outputs, collect_socket_attachment_sources, root_motion_apply,
     sync_morph_targets_to_render, sync_skinned_mesh_renderers, update_socket_attachments,
-    AnimationControllerOutputCache, AnimationGraphSkeletonMismatchReports,
+    AnimationControllerOutputCache, AnimationEvaluationCache,
+    AnimationGraphSkeletonMismatchReports,
 };
 
 pub struct AnimationPlugin3D;
@@ -31,6 +32,13 @@ impl Plugin for AnimationPlugin3D {
             .is_none()
         {
             app.add_resource(AnimationGraphSkeletonMismatchReports::default());
+        }
+        if app
+            .world
+            .get_resource::<AnimationEvaluationCache>()
+            .is_none()
+        {
+            app.add_resource(AnimationEvaluationCache::default());
         }
 
         // Scripts write animator parameters through LateUpdate; animation then

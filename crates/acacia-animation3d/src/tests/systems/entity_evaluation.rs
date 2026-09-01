@@ -518,6 +518,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     let mut skinning = SkinningData {
         matrices: Vec::new(),
     };
+    let mut evaluation_scratch = AnimationEntityEvaluationScratch::default();
 
     evaluate_single_entity_with_runtime(
         &skeleton,
@@ -542,6 +543,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             motion_match_lod_config: Some(&lod_config),
             motion_match_async_queries: None,
         },
+        &mut evaluation_scratch,
     );
 
     let query_counter = u16::from_le_bytes([

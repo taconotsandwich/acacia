@@ -19,9 +19,11 @@ pub fn animation_evaluate(
     motion_async_queries: Res<MotionMatchAsyncQueries>,
     mut tag_events: EventWriter<AnimationTagEvent>,
     mut mismatch_reports: ResMut<AnimationGraphSkeletonMismatchReports>,
+    mut evaluation_cache: ResMut<AnimationEvaluationCache>,
 ) {
     let dt = time.delta_secs();
     let physics_world = physics_world.as_deref();
+    let evaluation_frame = evaluation_cache.begin_frame();
 
     for (
         entity,
@@ -59,9 +61,10 @@ pub fn animation_evaluate(
             continue;
         };
         let skeleton: &Skeleton = &skeleton_arc;
+        let scratch = evaluation_cache.get(entity, evaluation_frame);
 
         let Some(graph) = resolve_graph_asset(&server, animator) else {
-            write_rest_pose(skeleton, pose_output, skinning);
+            write_rest_pose(skeleton, pose_output, skinning, scratch);
             if animator.graph_instance.graph_id() != AssetId::NIL
                 && matches!(
                     animator.graph_instance.graph.state(),
@@ -80,7 +83,7 @@ pub fn animation_evaluate(
             && skeleton_id != AssetId::NIL
             && graph.skeleton_id != skeleton_id
         {
-            write_rest_pose(skeleton, pose_output, skinning);
+            write_rest_pose(skeleton, pose_output, skinning, scratch);
             clear_root_motion(&mut root_motion);
             let graph_id = animator.graph_instance.graph_id();
             if mismatch_reports.should_report(graph_id, skeleton_id) {
@@ -116,8 +119,10 @@ pub fn animation_evaluate(
                 motion_match_lod_config: Some(&motion_lod),
                 motion_match_async_queries: Some(&motion_async_queries),
             },
+            scratch,
         );
     }
+    evaluation_cache.finish_frame(evaluation_frame);
 }
 
 pub fn collect_animation_controller_outputs(

@@ -32,7 +32,9 @@ use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::pose::PoseArena;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
 use crate::skeleton::{BoneTransform, Skeleton};
-use crate::skinning::{compute_model_space_bone, compute_skinning_matrices, Skin, SkinningData};
+use crate::skinning::{
+    compute_model_space_bone, compute_skinning_matrices_into, Skin, SkinningData,
+};
 use crate::socket::{SocketAttachmentCache, SocketAttachmentSource};
 use crate::tags::{AnimationTagEvent, AnimationTagSample};
 

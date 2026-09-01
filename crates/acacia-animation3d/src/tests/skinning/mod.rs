@@ -76,6 +76,25 @@ fn test_skinning_with_parent() {
 }
 
 #[test]
+fn retained_skinning_vectors_reuse_their_allocations() {
+    let skeleton = make_identity_skeleton(3, vec![-1, 0, 1]);
+    let mut locals = vec![BoneTransform::IDENTITY; 3];
+    let mut model_space = Vec::new();
+    let mut output = Vec::new();
+
+    compute_skinning_matrices_into(&skeleton, &locals, &mut model_space, &mut output);
+    let model_space_allocation = model_space.as_ptr();
+    let output_allocation = output.as_ptr();
+
+    locals[0].translation = Vec3::X;
+    compute_skinning_matrices_into(&skeleton, &locals, &mut model_space, &mut output);
+
+    assert_eq!(model_space.as_ptr(), model_space_allocation);
+    assert_eq!(output.as_ptr(), output_allocation);
+    assert!(approx_eq_mat4(&output[2], &Mat4::from_translation(Vec3::X)));
+}
+
+#[test]
 fn test_model_space_single_bone() {
     // compute_model_space_bone should match the model-space portion of the
     // full skinning computation (before inverse bind multiply).

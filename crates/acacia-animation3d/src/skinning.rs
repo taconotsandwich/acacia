@@ -83,8 +83,25 @@ pub fn compute_skinning_matrices(
     skeleton: &Skeleton,
     local_transforms: &[BoneTransform],
 ) -> Vec<Mat4> {
+    let mut model_space = Vec::new();
+    let mut output = Vec::new();
+    compute_skinning_matrices_into(skeleton, local_transforms, &mut model_space, &mut output);
+    output
+}
+
+/// Compute skinning matrices into retained vectors.
+///
+/// `model_space` is temporary hierarchy scratch and `output` receives the
+/// final skinning palette. Both vectors retain their allocations across calls.
+pub fn compute_skinning_matrices_into(
+    skeleton: &Skeleton,
+    local_transforms: &[BoneTransform],
+    model_space: &mut Vec<Mat4>,
+    output: &mut Vec<Mat4>,
+) {
     let bone_count = skeleton.bone_count as usize;
-    let mut model_space = vec![Mat4::IDENTITY; bone_count];
+    model_space.clear();
+    model_space.resize(bone_count, Mat4::IDENTITY);
 
     // Indexing required: each bone reads model_space[parent] where parent < i.
     #[allow(clippy::needless_range_loop)]
@@ -98,11 +115,13 @@ pub fn compute_skinning_matrices(
         }
     }
 
-    model_space
-        .iter()
-        .zip(skeleton.inverse_bind_matrices.iter())
-        .map(|(ms, ibm)| *ms * *ibm)
-        .collect()
+    output.clear();
+    output.extend(
+        model_space
+            .iter()
+            .zip(skeleton.inverse_bind_matrices.iter())
+            .map(|(model, inverse_bind)| *model * *inverse_bind),
+    );
 }
 
 /// Compute model-space transform for a single bone (for socket attachments).

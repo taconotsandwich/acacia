@@ -78,6 +78,56 @@ impl AnimationGraphSkeletonMismatchReports {
 
 impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
 
+struct AnimationEntityEvaluationScratch {
+    arena: PoseArena,
+    model_space: Vec<Mat4>,
+    active_montages: HashMap<String, ActiveMontageSample>,
+    finished_montage_slots: Vec<String>,
+    sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
+    combined_morph_weights: HashMap<String, f32>,
+    last_seen_frame: u64,
+}
+
+impl Default for AnimationEntityEvaluationScratch {
+    fn default() -> Self {
+        Self {
+            arena: PoseArena::new(0, 0),
+            model_space: Vec::new(),
+            active_montages: HashMap::new(),
+            finished_montage_slots: Vec::new(),
+            sampled_assets: Vec::new(),
+            combined_morph_weights: HashMap::new(),
+            last_seen_frame: 0,
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct AnimationEvaluationCache {
+    entries: HashMap<Entity, AnimationEntityEvaluationScratch>,
+    frame: u64,
+}
+
+impl AnimationEvaluationCache {
+    fn begin_frame(&mut self) -> u64 {
+        self.frame = self.frame.wrapping_add(1).max(1);
+        self.frame
+    }
+
+    fn get(&mut self, entity: Entity, frame: u64) -> &mut AnimationEntityEvaluationScratch {
+        let scratch = self.entries.entry(entity).or_default();
+        scratch.last_seen_frame = frame;
+        scratch
+    }
+
+    fn finish_frame(&mut self, frame: u64) {
+        self.entries
+            .retain(|_, scratch| scratch.last_seen_frame == frame);
+    }
+}
+
+impl acacia_core::Resource for AnimationEvaluationCache {}
+
 type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator3D,
@@ -193,6 +243,7 @@ pub fn evaluate_single_entity_with_outputs(
     options: AnimationEvalOptions<'_>,
     entity: Entity,
 ) {
+    let mut scratch = AnimationEntityEvaluationScratch::default();
     evaluate_single_entity_with_runtime(
         skeleton,
         graph,
@@ -208,6 +259,7 @@ pub fn evaluate_single_entity_with_outputs(
             motion_match_lod_config: None,
             motion_match_async_queries: None,
         },
+        &mut scratch,
     );
 }
 
@@ -219,6 +271,7 @@ fn evaluate_single_entity_with_runtime(
     options: AnimationEvalOptions<'_>,
     entity: Entity,
     runtime: AnimationRuntimeInputs<'_, '_>,
+    scratch: &mut AnimationEntityEvaluationScratch,
 ) {
     let AnimationRuntimeInputs {
         physics_world,
@@ -235,12 +288,18 @@ fn evaluate_single_entity_with_runtime(
         DEFAULT_ARENA_SLOTS
     };
 
-    // Allocate a per-evaluation pose arena.
-    let mut arena = PoseArena::new(max_slots, bone_count);
+    scratch
+        .arena
+        .ensure_capacity_and_reset(max_slots, bone_count);
 
     let effective_dt = options.dt * animator.speed;
-    let active_montages =
-        collect_active_montage_samples(animator, options.asset_server, effective_dt);
+    collect_active_montage_samples(
+        animator,
+        options.asset_server,
+        effective_dt,
+        &mut scratch.active_montages,
+        &mut scratch.finished_montage_slots,
+    );
 
     let ctx = EvalContext {
         delta_time: effective_dt,
@@ -248,7 +307,7 @@ fn evaluate_single_entity_with_runtime(
         asset_server: options.asset_server,
         physics_world,
         entity_global,
-        active_montages: Some(&active_montages),
+        active_montages: Some(&scratch.active_montages),
         motion_match_lod_config,
         motion_match_lod_level,
         motion_match_async_queries,
@@ -261,7 +320,7 @@ fn evaluate_single_entity_with_runtime(
         &graph.nodes,
         &mut animator.graph_instance,
         &animator.parameters,
-        &mut arena,
+        &mut scratch.arena,
         &ctx,
     );
 
@@ -271,11 +330,13 @@ fn evaluate_single_entity_with_runtime(
         &eval_result.sampled_clips,
         options.asset_server,
         tag_events,
+        &mut scratch.sampled_assets,
     );
     apply_sampled_clip_morph_tracks(
         targets.morph_weights,
         &eval_result.sampled_clips,
         options.asset_server,
+        &mut scratch.combined_morph_weights,
     );
 
     if let Some(root_motion) = targets.root_motion {
@@ -284,7 +345,7 @@ fn evaluate_single_entity_with_runtime(
 
     // Copy the output pose to PoseOutput.
     if let Some(slot_idx) = eval_result.output_slot {
-        let result = arena.slot(slot_idx);
+        let result = scratch.arena.slot(slot_idx);
         let len = targets
             .pose_output
             .local_transforms
@@ -302,20 +363,34 @@ fn evaluate_single_entity_with_runtime(
     }
 
     // Compute skinning matrices from the resulting local-space poses.
-    targets.skinning.matrices =
-        compute_skinning_matrices(skeleton, &targets.pose_output.local_transforms);
+    compute_skinning_matrices_into(
+        skeleton,
+        &targets.pose_output.local_transforms,
+        &mut scratch.model_space,
+        &mut targets.skinning.matrices,
+    );
 
     // Reset triggers so they only fire for one evaluation frame.
     animator.parameters.reset_triggers();
 }
 
-fn write_rest_pose(skeleton: &Skeleton, pose_output: &mut PoseOutput, skinning: &mut SkinningData) {
+fn write_rest_pose(
+    skeleton: &Skeleton,
+    pose_output: &mut PoseOutput,
+    skinning: &mut SkinningData,
+    scratch: &mut AnimationEntityEvaluationScratch,
+) {
     let len = pose_output
         .local_transforms
         .len()
         .min(skeleton.rest_pose.len());
     pose_output.local_transforms[..len].copy_from_slice(&skeleton.rest_pose[..len]);
-    skinning.matrices = compute_skinning_matrices(skeleton, &pose_output.local_transforms);
+    compute_skinning_matrices_into(
+        skeleton,
+        &pose_output.local_transforms,
+        &mut scratch.model_space,
+        &mut skinning.matrices,
+    );
 }
 
 fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {
@@ -355,12 +430,14 @@ fn collect_active_montage_samples(
     animator: &mut Animator3D,
     asset_server: Option<&AssetServer>,
     dt: f32,
-) -> HashMap<String, ActiveMontageSample> {
-    let mut samples = HashMap::new();
+    samples: &mut HashMap<String, ActiveMontageSample>,
+    finished_slots: &mut Vec<String>,
+) {
+    samples.clear();
+    finished_slots.clear();
     let Some(server) = asset_server else {
-        return samples;
+        return;
     };
-    let mut finished_slots = Vec::new();
 
     for (slot, instance) in animator.montage_instances_mut() {
         let Some(montage) = resolve_montage_asset(server, instance.montage_id) else {
@@ -393,11 +470,9 @@ fn collect_active_montage_samples(
         );
     }
 
-    for slot in finished_slots {
+    for slot in finished_slots.drain(..) {
         animator.montage_instances_mut().remove(&slot);
     }
-
-    samples
 }
 
 fn resolve_montage_asset(server: &AssetServer, montage_id: AssetId) -> Option<Arc<Montage>> {
@@ -435,12 +510,13 @@ fn emit_sampled_clip_tag_events(
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
     tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
+    sampled_assets: &mut Vec<(Arc<AnimationClip3D>, f32, f32)>,
 ) {
+    sampled_assets.clear();
     let Some(server) = asset_server else {
         return;
     };
 
-    let mut sampled_assets = Vec::new();
     for range in sampled_clips {
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
@@ -480,7 +556,9 @@ fn apply_sampled_clip_morph_tracks(
     morph_weights: Option<&mut MorphWeights>,
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
+    combined: &mut HashMap<String, f32>,
 ) {
+    combined.clear();
     let Some(morph_weights) = morph_weights else {
         return;
     };
@@ -490,7 +568,6 @@ fn apply_sampled_clip_morph_tracks(
         return;
     };
 
-    let mut combined = BTreeMap::<String, f32>::new();
     for range in sampled_clips {
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
@@ -507,8 +584,12 @@ fn apply_sampled_clip_morph_tracks(
         }
     }
 
-    morph_weights.weights = combined
-        .into_iter()
-        .filter(|(_, weight)| weight.is_finite())
-        .collect();
+    morph_weights.weights.extend(
+        combined
+            .drain()
+            .filter(|(_, weight)| weight.is_finite()),
+    );
+    morph_weights
+        .weights
+        .sort_unstable_by(|left, right| left.0.cmp(&right.0));
 }
