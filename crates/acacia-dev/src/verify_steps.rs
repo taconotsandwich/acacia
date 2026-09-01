@@ -82,6 +82,9 @@ include!("verify_steps/acceptance.rs");
 include!("verify_steps/breadth.rs");
 include!("verify_steps/coreclr.rs");
 include!("verify_steps/editor.rs");
+#[path = "verify_steps/feature_coverage.rs"]
+mod feature_coverage;
+use feature_coverage::feature_coverage_steps;
 include!("verify_steps/managed_tests.rs");
 include!("verify_steps/package_tests.rs");
 include!("verify_steps/gpu_inventory.rs");

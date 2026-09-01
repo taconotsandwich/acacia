@@ -6,6 +6,7 @@ use super::{Step, StepKind};
 pub(crate) enum StepResource {
     CoreClr,
     DotnetOutput,
+    FeatureCoverage,
     Gpu,
     NoStdHost,
     RuntimeWasm,
@@ -18,6 +19,7 @@ impl StepResource {
         match self {
             Self::CoreClr => "coreclr",
             Self::DotnetOutput => "dotnet-output",
+            Self::FeatureCoverage => "feature-coverage",
             Self::Gpu => "gpu",
             Self::NoStdHost => "nostd-host",
             Self::RuntimeWasm => "runtime-wasm",

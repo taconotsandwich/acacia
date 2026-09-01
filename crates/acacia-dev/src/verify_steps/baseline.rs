@@ -34,6 +34,7 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
     steps.extend(breadth_steps());
+    steps.extend(feature_coverage_steps());
     steps.extend(release_steps());
     dedup_steps(steps)
 }
