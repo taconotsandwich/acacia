@@ -400,15 +400,21 @@ fn native_frame_interval_positive_target_wins() {
 }
 
 #[test]
-fn native_frame_interval_does_not_manual_limit_vsync() {
-    assert_eq!(native_frame_interval(-1, true, Some(144_000)), None);
-    assert_eq!(native_frame_interval(0, true, Some(120_000)), None);
+fn native_frame_interval_follows_vsync_refresh_rate() {
+    for refresh_rate in [60_u32, 120, 144] {
+        assert_eq!(
+            native_frame_interval(-1, true, Some(refresh_rate * 1_000)),
+            Some(Duration::from_secs_f64(1.0 / f64::from(refresh_rate)))
+        );
+    }
 }
 
 #[test]
-fn native_frame_interval_does_not_fallback_limit_vsync() {
-    assert_eq!(native_frame_interval(-1, true, None), None);
-    assert_eq!(native_frame_interval(0, true, None), None);
+fn native_frame_interval_uses_safe_vsync_fallback_without_monitor_rate() {
+    let fallback = Some(Duration::from_secs_f64(1.0 / 60.0));
+    assert_eq!(native_frame_interval(-1, true, None), fallback);
+    assert_eq!(native_frame_interval(0, true, None), fallback);
+    assert_eq!(native_frame_interval(0, true, Some(0)), fallback);
 }
 
 #[test]
