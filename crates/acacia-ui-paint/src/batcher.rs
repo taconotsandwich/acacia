@@ -65,7 +65,10 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             image_start = image_end;
             image_key = Some(&image.key);
         }
-        draw_list.image_instances.push(image.instance);
+        draw_list.image_instances.push(crate::UiImageDrawInstance {
+            instance: image.instance,
+            background: image.background,
+        });
     }
 
     if let Some(key) = image_key {

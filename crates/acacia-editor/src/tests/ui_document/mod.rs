@@ -212,6 +212,15 @@ fn inserts_image_template_with_background_image_css() {
         .expect("inserted image row");
     assert_eq!(inserted.tag, "div");
     assert_eq!(inserted.label, "div.acacia-ui-image");
+
+    let diagnostics: Vec<_> = embedded_style_blocks(&edited)
+        .into_iter()
+        .flat_map(|block| acacia_ui_style::parse_stylesheet_with_diagnostics(&block.css).1)
+        .collect();
+    assert!(
+        diagnostics.is_empty(),
+        "built-in image template emitted unsupported runtime CSS: {diagnostics:?}"
+    );
 }
 
 #[test]

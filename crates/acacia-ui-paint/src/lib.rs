@@ -21,7 +21,11 @@ pub use feature::{
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers, UiSurfaceRgbaUpload};
-pub use instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+pub use instance::{
+    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
+    UiBackgroundSizeValue, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
+    UiRectInstance, UiShadowInstance, UiTextInstance,
+};
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
 pub use pipeline::UiPipelineRes;

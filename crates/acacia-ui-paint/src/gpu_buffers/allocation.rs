@@ -134,7 +134,7 @@ impl UiGpuBuffers {
             let capacity = needed_image.next_power_of_two();
             self.image_buffer = Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                 label: Some("ui_image_buffer"),
-                size: (capacity * INSTANCE_SIZE) as u64,
+                size: (capacity * IMAGE_INSTANCE_SIZE) as u64,
                 usage: acacia_gpu::api::BufferUsages::STORAGE
                     | acacia_gpu::api::BufferUsages::COPY_DST,
             })?);

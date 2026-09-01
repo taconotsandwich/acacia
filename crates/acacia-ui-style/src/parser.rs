@@ -474,6 +474,11 @@ fn parse_property<'i, 't>(
 
         "transition" => parse_transition(input).map(CssProperty::Transition),
         "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
+        "background-size" => parse_background_size(input).map(CssProperty::BackgroundSize),
+        "background-position" => {
+            parse_background_position(input).map(CssProperty::BackgroundPosition)
+        }
+        "background-repeat" => parse_background_repeat(input).map(CssProperty::BackgroundRepeat),
         "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
 
         "border-image" => parse_border_image_shorthand(input).map(CssProperty::BorderImage),

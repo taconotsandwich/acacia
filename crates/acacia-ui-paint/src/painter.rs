@@ -155,6 +155,7 @@ impl UiPainter {
                 uv_max,
                 color,
             },
+            background: None,
         });
     }
 

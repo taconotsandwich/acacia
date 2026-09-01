@@ -73,3 +73,25 @@ fn border_image_shorthand_replaces_whole_struct() {
     // width reset back to initial `auto`, not the earlier 99px.
     assert_eq!(style.border_image.width.top, BorderImageWidthValue::Auto);
 }
+
+#[test]
+fn background_fitting_longhands_reach_computed_style() {
+    let mut style = ComputedStyle::default();
+    let size = BackgroundSize::Contain;
+    let position = BackgroundPosition {
+        x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+        y: BackgroundPositionAxis::End(LengthPercentage::Px(8.0)),
+    };
+    let repeat = BackgroundRepeat {
+        x: BackgroundRepeatStyle::NoRepeat,
+        y: BackgroundRepeatStyle::Round,
+    };
+
+    apply_property(&mut style, &CssProperty::BackgroundSize(size));
+    apply_property(&mut style, &CssProperty::BackgroundPosition(position));
+    apply_property(&mut style, &CssProperty::BackgroundRepeat(repeat));
+
+    assert_eq!(style.background_size, size);
+    assert_eq!(style.background_position, position);
+    assert_eq!(style.background_repeat, repeat);
+}

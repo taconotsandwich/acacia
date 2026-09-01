@@ -81,10 +81,100 @@ pub struct UiTextInstance {
     pub color: [f32; 4],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum UiImageLength {
+    Px(f32),
+    Percent(f32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum UiBackgroundSizeValue {
+    Auto,
+    Length(UiImageLength),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum UiBackgroundSize {
+    Explicit {
+        width: UiBackgroundSizeValue,
+        height: UiBackgroundSizeValue,
+    },
+    Cover,
+    Contain,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum UiBackgroundPositionAxis {
+    Offset(UiImageLength),
+    Start(UiImageLength),
+    End(UiImageLength),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiBackgroundRepeatStyle {
+    Repeat,
+    NoRepeat,
+    Space,
+    Round,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UiBackgroundImageLayout {
+    pub size: UiBackgroundSize,
+    pub position: [UiBackgroundPositionAxis; 2],
+    pub repeat: [UiBackgroundRepeatStyle; 2],
+}
+
 #[derive(Clone, Debug)]
 pub struct UiImageInstance {
     pub key: String,
     pub instance: UiTextInstance,
+    /// Present for CSS background images whose geometry depends on the
+    /// source's natural size. `None` keeps the supplied quad and UVs exactly as
+    /// authored (used by direct images and nine-slice rendering).
+    pub background: Option<UiBackgroundImageLayout>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct UiImageDrawInstance {
+    pub instance: UiTextInstance,
+    pub background: Option<UiBackgroundImageLayout>,
+}
+
+/// GPU-ready image instance. Background fitting is resolved on the CPU once
+/// the source image's natural size is known; the shader only clips and maps a
+/// pixel to the resolved tile grid.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiImageGpuInstance {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    pub uv_min: [f32; 2],
+    pub uv_max: [f32; 2],
+    pub color: [f32; 4],
+    /// First tile origin relative to the image quad.
+    pub tile_origin: [f32; 2],
+    pub tile_size: [f32; 2],
+    /// Gap following each tile. Zero for `repeat`, `round`, and `no-repeat`.
+    pub tile_spacing: [f32; 2],
+    /// Per-axis shader mode: 0 = no-repeat, 1 = repeating tile grid.
+    pub repeat_mode: [u32; 2],
+}
+
+impl UiImageGpuInstance {
+    pub fn direct(instance: UiTextInstance) -> Self {
+        Self {
+            position: instance.position,
+            size: instance.size,
+            uv_min: instance.uv_min,
+            uv_max: instance.uv_max,
+            color: instance.color,
+            tile_origin: [0.0, 0.0],
+            tile_size: instance.size,
+            tile_spacing: [0.0, 0.0],
+            repeat_mode: [0, 0],
+        }
+    }
 }
 
 #[repr(C)]

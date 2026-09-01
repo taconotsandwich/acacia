@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use acacia_ecs::Resource;
 use acacia_image::{ImageFormat, Texture};
 
-use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{UiImageGpuInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 use crate::pipeline::UiPipelineRes;
 
 mod allocation;
@@ -12,6 +12,7 @@ mod images;
 mod uploads;
 
 const INSTANCE_SIZE: usize = 48;
+const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
 /// Rect instances carry per-corner radii and per-side border widths, so they
 /// are wider than the shared 48-byte text/shadow/image instance stride.
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();

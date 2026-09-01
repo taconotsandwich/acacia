@@ -57,7 +57,12 @@ impl DrawListBuilder {
 
     pub(super) fn push_image(&mut self, image: UiImageInstance) {
         self.ensure_image_batch(&image.key);
-        self.draw_list.image_instances.push(image.instance);
+        self.draw_list
+            .image_instances
+            .push(acacia_ui_paint::UiImageDrawInstance {
+                instance: image.instance,
+                background: image.background,
+            });
     }
 
     /// Push a nine-slice group as its own dedicated image batch (never coalesced
@@ -77,7 +82,12 @@ impl DrawListBuilder {
         self.current_image_key = Some(key.to_owned());
         self.image_batch_start = self.draw_list.image_instances.len() as u32;
         for q in quads {
-            self.draw_list.image_instances.push(*q);
+            self.draw_list
+                .image_instances
+                .push(acacia_ui_paint::UiImageDrawInstance {
+                    instance: *q,
+                    background: None,
+                });
         }
         let batch_index = self.draw_list.batches.len();
         self.draw_list.nine_slice.insert(batch_index, source);

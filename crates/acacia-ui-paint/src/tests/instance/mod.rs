@@ -13,6 +13,20 @@ fn text_instance_size() {
 }
 
 #[test]
+fn image_gpu_instance_matches_shader_storage_layout() {
+    assert_eq!(std::mem::size_of::<UiImageGpuInstance>(), 80);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, position), 0);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, size), 8);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, uv_min), 16);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, uv_max), 24);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, color), 32);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, tile_origin), 48);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, tile_size), 56);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, tile_spacing), 64);
+    assert_eq!(std::mem::offset_of!(UiImageGpuInstance, repeat_mode), 72);
+}
+
+#[test]
 fn rect_instance_zeroed() {
     let inst = UiRectInstance::zeroed();
     assert_eq!(inst.position, [0.0, 0.0]);

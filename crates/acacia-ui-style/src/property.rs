@@ -12,6 +12,82 @@ pub enum LengthPercentage {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BackgroundSizeValue {
+    Auto,
+    Length(LengthPercentage),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BackgroundSize {
+    Explicit {
+        width: BackgroundSizeValue,
+        height: BackgroundSizeValue,
+    },
+    Cover,
+    Contain,
+}
+
+impl Default for BackgroundSize {
+    fn default() -> Self {
+        Self::Explicit {
+            width: BackgroundSizeValue::Auto,
+            height: BackgroundSizeValue::Auto,
+        }
+    }
+}
+
+/// A single axis of `background-position`.
+///
+/// `Offset` follows the CSS percentage rule and resolves percentages against
+/// the space left after sizing the image. `Start` and `End` represent explicit
+/// edge-offset syntax such as `left 12px` and `bottom 10%`; their percentages
+/// resolve against the background positioning area.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BackgroundPositionAxis {
+    Offset(LengthPercentage),
+    Start(LengthPercentage),
+    End(LengthPercentage),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BackgroundPosition {
+    pub x: BackgroundPositionAxis,
+    pub y: BackgroundPositionAxis,
+}
+
+impl Default for BackgroundPosition {
+    fn default() -> Self {
+        Self {
+            x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+            y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackgroundRepeatStyle {
+    Repeat,
+    NoRepeat,
+    Space,
+    Round,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BackgroundRepeat {
+    pub x: BackgroundRepeatStyle,
+    pub y: BackgroundRepeatStyle,
+}
+
+impl Default for BackgroundRepeat {
+    fn default() -> Self {
+        Self {
+            x: BackgroundRepeatStyle::Repeat,
+            y: BackgroundRepeatStyle::Repeat,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
     pub r: f32,
     pub g: f32,
@@ -401,6 +477,9 @@ pub enum CssProperty {
 
     Transition(Vec<Transition>),
     BackgroundImage(String),
+    BackgroundSize(BackgroundSize),
+    BackgroundPosition(BackgroundPosition),
+    BackgroundRepeat(BackgroundRepeat),
     BoxShadow(Vec<BoxShadow>),
 
     BorderImageSource(String),

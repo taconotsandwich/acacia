@@ -63,6 +63,7 @@ fn images_split_batches_by_key() {
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
+        background: None,
     });
     list.images.push(UiImageInstance {
         key: "ui/b.png".to_string(),
@@ -73,6 +74,7 @@ fn images_split_batches_by_key() {
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
+        background: None,
     });
 
     let painter = UiPainter::new();

@@ -271,7 +271,7 @@ impl UiGpuBuffers {
     pub fn upload_image_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiTextInstance],
+        instances: &[UiImageGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         let Some(buf) = &self.image_buffer else {
             return Ok(());

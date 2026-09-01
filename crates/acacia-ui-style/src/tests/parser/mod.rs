@@ -253,6 +253,159 @@ fn invalid_visibility_value_reported() {
 }
 
 #[test]
+fn parses_background_image_fitting_properties() {
+    let css = ".x { background-size: contain; background-position: center; background-repeat: no-repeat; }";
+    let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(css);
+
+    assert!(diagnostics.is_empty(), "diagnostics: {diagnostics:?}");
+    assert_eq!(
+        sheet.rules[0].declarations[0].property,
+        CssProperty::BackgroundSize(BackgroundSize::Contain)
+    );
+    assert_eq!(
+        sheet.rules[0].declarations[1].property,
+        CssProperty::BackgroundPosition(BackgroundPosition {
+            x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+            y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+        })
+    );
+    assert_eq!(
+        sheet.rules[0].declarations[2].property,
+        CssProperty::BackgroundRepeat(BackgroundRepeat {
+            x: BackgroundRepeatStyle::NoRepeat,
+            y: BackgroundRepeatStyle::NoRepeat,
+        })
+    );
+}
+
+#[test]
+fn parses_explicit_background_sizes() {
+    for (value, expected) in [
+        (
+            "auto",
+            BackgroundSize::Explicit {
+                width: BackgroundSizeValue::Auto,
+                height: BackgroundSizeValue::Auto,
+            },
+        ),
+        (
+            "24px",
+            BackgroundSize::Explicit {
+                width: BackgroundSizeValue::Length(LengthPercentage::Px(24.0)),
+                height: BackgroundSizeValue::Auto,
+            },
+        ),
+        (
+            "50% 25%",
+            BackgroundSize::Explicit {
+                width: BackgroundSizeValue::Length(LengthPercentage::Percent(50.0)),
+                height: BackgroundSizeValue::Length(LengthPercentage::Percent(25.0)),
+            },
+        ),
+        ("cover", BackgroundSize::Cover),
+    ] {
+        let declaration = parse_inline_declaration("background-size", value).unwrap();
+        assert_eq!(declaration.property, CssProperty::BackgroundSize(expected));
+    }
+}
+
+#[test]
+fn parses_background_position_axes_and_edge_offsets() {
+    for (value, expected) in [
+        (
+            "right bottom",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(100.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(100.0)),
+            },
+        ),
+        (
+            "top left",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+            },
+        ),
+        (
+            "25% 12px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Px(12.0)),
+            },
+        ),
+        (
+            "right 10px bottom 20%",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Percent(20.0)),
+            },
+        ),
+    ] {
+        let declaration = parse_inline_declaration("background-position", value).unwrap();
+        assert_eq!(
+            declaration.property,
+            CssProperty::BackgroundPosition(expected),
+            "value: {value}"
+        );
+    }
+}
+
+#[test]
+fn parses_background_repeat_axis_forms() {
+    for (value, expected) in [
+        (
+            "repeat-x",
+            BackgroundRepeat {
+                x: BackgroundRepeatStyle::Repeat,
+                y: BackgroundRepeatStyle::NoRepeat,
+            },
+        ),
+        (
+            "repeat-y",
+            BackgroundRepeat {
+                x: BackgroundRepeatStyle::NoRepeat,
+                y: BackgroundRepeatStyle::Repeat,
+            },
+        ),
+        (
+            "space round",
+            BackgroundRepeat {
+                x: BackgroundRepeatStyle::Space,
+                y: BackgroundRepeatStyle::Round,
+            },
+        ),
+    ] {
+        let declaration = parse_inline_declaration("background-repeat", value).unwrap();
+        assert_eq!(
+            declaration.property,
+            CssProperty::BackgroundRepeat(expected)
+        );
+    }
+
+    let important = parse_stylesheet(".x { background-repeat: no-repeat !important; }").unwrap();
+    assert!(important.rules[0].declarations[0].important);
+}
+
+#[test]
+fn rejects_background_values_without_supported_semantics() {
+    for css in [
+        ".x { background-size: -1px; }",
+        ".x { background-size: 10em; }",
+        ".x { background-repeat: repeat banana; }",
+        ".x { background-position: left right top; }",
+    ] {
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(css);
+        assert!(sheet.rules[0].declarations.is_empty(), "css: {css}");
+        assert_eq!(diagnostics.len(), 1, "css: {css}");
+        assert_eq!(
+            diagnostics[0].reason,
+            CssDropReason::UnsupportedValue,
+            "css: {css}"
+        );
+    }
+}
+
+#[test]
 fn checked_and_disabled_pseudo_classes_are_supported_selectors() {
     // These parse cleanly and produce a rule with no diagnostics.
     for css in [

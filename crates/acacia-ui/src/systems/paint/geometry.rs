@@ -74,6 +74,7 @@ pub(super) fn emit_node_geometry_with_opacity(
                 uv_max: [1.0, 1.0],
                 color: [1.0, 1.0, 1.0, opacity],
             },
+            background: Some(ui_background_image_layout(style)),
         });
     }
 
@@ -148,6 +149,63 @@ pub(super) fn emit_node_geometry_with_opacity(
     }
 
     geo
+}
+
+fn ui_image_length(value: LengthPercentage) -> UiImageLength {
+    match value {
+        LengthPercentage::Px(value) => UiImageLength::Px(value),
+        LengthPercentage::Percent(value) => UiImageLength::Percent(value),
+    }
+}
+
+fn ui_background_size_value(value: BackgroundSizeValue) -> UiBackgroundSizeValue {
+    match value {
+        BackgroundSizeValue::Auto => UiBackgroundSizeValue::Auto,
+        BackgroundSizeValue::Length(value) => UiBackgroundSizeValue::Length(ui_image_length(value)),
+    }
+}
+
+fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPositionAxis {
+    match value {
+        BackgroundPositionAxis::Offset(value) => {
+            UiBackgroundPositionAxis::Offset(ui_image_length(value))
+        }
+        BackgroundPositionAxis::Start(value) => {
+            UiBackgroundPositionAxis::Start(ui_image_length(value))
+        }
+        BackgroundPositionAxis::End(value) => UiBackgroundPositionAxis::End(ui_image_length(value)),
+    }
+}
+
+fn ui_background_repeat_style(value: BackgroundRepeatStyle) -> UiBackgroundRepeatStyle {
+    match value {
+        BackgroundRepeatStyle::Repeat => UiBackgroundRepeatStyle::Repeat,
+        BackgroundRepeatStyle::NoRepeat => UiBackgroundRepeatStyle::NoRepeat,
+        BackgroundRepeatStyle::Space => UiBackgroundRepeatStyle::Space,
+        BackgroundRepeatStyle::Round => UiBackgroundRepeatStyle::Round,
+    }
+}
+
+fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+    let size = match style.background_size {
+        BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
+            width: ui_background_size_value(width),
+            height: ui_background_size_value(height),
+        },
+        BackgroundSize::Cover => UiBackgroundSize::Cover,
+        BackgroundSize::Contain => UiBackgroundSize::Contain,
+    };
+    UiBackgroundImageLayout {
+        size,
+        position: [
+            ui_background_position_axis(style.background_position.x),
+            ui_background_position_axis(style.background_position.y),
+        ],
+        repeat: [
+            ui_background_repeat_style(style.background_repeat.x),
+            ui_background_repeat_style(style.background_repeat.y),
+        ],
+    }
 }
 
 pub(super) fn shaped_line_width(line: &acacia_ui_text::ShapedLine) -> f32 {

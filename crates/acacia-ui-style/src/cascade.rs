@@ -280,6 +280,9 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
 
         CssProperty::Transition(v) => style.transition = v.clone(),
         CssProperty::BackgroundImage(v) => style.background_image = v.clone(),
+        CssProperty::BackgroundSize(v) => style.background_size = *v,
+        CssProperty::BackgroundPosition(v) => style.background_position = *v,
+        CssProperty::BackgroundRepeat(v) => style.background_repeat = *v,
         CssProperty::BoxShadow(v) => style.box_shadow = v.clone(),
 
         CssProperty::BorderImageSource(v) => style.border_image.source = v.clone(),

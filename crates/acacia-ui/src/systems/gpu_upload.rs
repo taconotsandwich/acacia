@@ -5,8 +5,8 @@ use acacia_ecs::{Resource, World};
 use acacia_image::Texture;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    BatchKind, NineSliceSource, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
-    UiPipelineRes, UiScreenCameraDrawList, UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageGpuInstance,
+    UiOverlayDrawList, UiPipelineRes, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::GlyphAtlas;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -15,13 +15,17 @@ use crate::integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver
 
 use super::ui_frame_context;
 
+mod image_layout;
+
+use image_layout::resolve_background_image_layout;
+
 #[derive(Default)]
 struct UiGpuUploadScratch {
     image_keys: Vec<String>,
     image_key_seen: HashSet<String>,
     resolved_image_uvs: HashMap<String, ResolvedUiImage>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
-    resolved_image_instances: Vec<UiTextInstance>,
+    resolved_image_instances: Vec<UiImageGpuInstance>,
 }
 
 impl Resource for UiGpuUploadScratch {}
@@ -178,16 +182,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             },
             &mut upload_scratch.resolved_image_uvs,
         )?;
-        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
-            &draw_list.image_instances
-        } else {
-            resolved_ui_image_instances_into(
-                draw_list,
-                &upload_scratch.resolved_image_uvs,
-                &mut upload_scratch.resolved_image_instances,
-            );
-            &upload_scratch.resolved_image_instances
-        };
+        resolved_ui_image_instances_into(
+            draw_list,
+            &upload_scratch.resolved_image_uvs,
+            &mut upload_scratch.resolved_image_instances,
+        );
+        let image_instances = &upload_scratch.resolved_image_instances;
         gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
@@ -311,16 +311,12 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             },
             &mut upload_scratch.resolved_image_uvs,
         )?;
-        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
-            &draw_list.image_instances
-        } else {
-            resolved_ui_image_instances_into(
-                draw_list,
-                &upload_scratch.resolved_image_uvs,
-                &mut upload_scratch.resolved_image_instances,
-            );
-            &upload_scratch.resolved_image_instances
-        };
+        resolved_ui_image_instances_into(
+            draw_list,
+            &upload_scratch.resolved_image_uvs,
+            &mut upload_scratch.resolved_image_instances,
+        );
+        let image_instances = &upload_scratch.resolved_image_instances;
         gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
@@ -463,17 +459,22 @@ pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUiImage {
 pub(super) fn resolved_ui_image_instances_into(
     draw_list: &UiDrawList,
     sprite_uvs: &HashMap<String, ResolvedUiImage>,
-    output: &mut Vec<UiTextInstance>,
+    output: &mut Vec<UiImageGpuInstance>,
 ) {
     output.clear();
-    output.extend_from_slice(&draw_list.image_instances);
+    output.extend(
+        draw_list
+            .image_instances
+            .iter()
+            .map(|image| UiImageGpuInstance::direct(image.instance)),
+    );
     resolve_ui_image_instances_in_place(draw_list, sprite_uvs, output);
 }
 
 fn resolve_ui_image_instances_in_place(
     draw_list: &UiDrawList,
     sprite_uvs: &HashMap<String, ResolvedUiImage>,
-    instances: &mut [UiTextInstance],
+    instances: &mut [UiImageGpuInstance],
 ) {
     for (idx, batch) in draw_list.batches.iter().enumerate() {
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
@@ -482,9 +483,7 @@ fn resolve_ui_image_instances_in_place(
         let Some(key) = batch.image_key.as_deref() else {
             continue;
         };
-        let Some(resolved) = sprite_uvs.get(key) else {
-            continue;
-        };
+        let resolved = sprite_uvs.get(key).copied();
         let start = batch.instance_start as usize;
         let end = start
             .saturating_add(batch.instance_count as usize)
@@ -493,9 +492,9 @@ fn resolve_ui_image_instances_in_place(
         // Nine-slice batches carry exactly nine instances; map each to its
         // source sub-rect. Anything else (a plain full-image quad) takes the
         // resolved atlas rect directly.
-        if let Some(source) = draw_list.nine_slice.get(&idx) {
+        if let (Some(source), Some(resolved)) = (draw_list.nine_slice.get(&idx), resolved) {
             if end - start == 9 {
-                let uvs = nine_slice_instance_uvs(*resolved, source);
+                let uvs = nine_slice_instance_uvs(resolved, source);
                 for (instance, (uv_min, uv_max)) in instances[start..end].iter_mut().zip(uvs.iter())
                 {
                     instance.uv_min = *uv_min;
@@ -505,9 +504,20 @@ fn resolve_ui_image_instances_in_place(
             }
         }
 
-        for instance in &mut instances[start..end] {
-            instance.uv_min = resolved.uv_min;
-            instance.uv_max = resolved.uv_max;
+        for (draw_instance, instance) in draw_list.image_instances[start..end]
+            .iter()
+            .zip(&mut instances[start..end])
+        {
+            if let Some(resolved) = resolved {
+                instance.uv_min = resolved.uv_min;
+                instance.uv_max = resolved.uv_max;
+            }
+            if let Some(layout) = draw_instance.background {
+                let natural_size = resolved
+                    .map(|image| image.size_px)
+                    .unwrap_or(draw_instance.instance.size);
+                resolve_background_image_layout(instance, layout, natural_size);
+            }
         }
     }
 }

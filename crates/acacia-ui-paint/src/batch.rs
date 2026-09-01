@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::Resource;
 
-use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{UiImageDrawInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
@@ -48,7 +48,7 @@ pub struct UiDrawList {
     pub rect_instances: Vec<UiRectInstance>,
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
-    pub image_instances: Vec<UiTextInstance>,
+    pub image_instances: Vec<UiImageDrawInstance>,
     /// Nine-slice source descriptors, keyed by the index into `batches` of the
     /// owning `Image` batch. Only nine-slice batches appear here; plain image
     /// batches (a single full-image quad) are absent and use the resolved atlas
