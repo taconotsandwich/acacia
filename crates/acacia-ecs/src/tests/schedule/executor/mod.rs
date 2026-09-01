@@ -144,6 +144,24 @@ fn keyed_upsert_replaces_in_place_and_remove_reconciles() {
     );
 }
 
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+#[test]
+fn parallel_runs_reuse_dependency_scratch_allocations() {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.add_system(Box::new(LoggingSystem::new("first", log.clone())));
+    executor.add_system(Box::new(LoggingSystem::new("second", log)));
+    executor.initialize(&mut world);
+
+    executor.run(&mut world);
+    let first_allocations = executor.parallel_scratch.get_mut().allocation_ptrs();
+    executor.run(&mut world);
+    let second_allocations = executor.parallel_scratch.get_mut().allocation_ptrs();
+
+    assert_eq!(first_allocations, second_allocations);
+}
+
 #[cfg(feature = "std")]
 mod execution;
 mod ordering;

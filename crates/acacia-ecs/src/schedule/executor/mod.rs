@@ -11,6 +11,8 @@ use super::graph::SystemGraph;
 
 #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 mod parallel;
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+use parallel::ParallelExecutionScratch;
 mod registry;
 mod run;
 
@@ -120,6 +122,8 @@ pub struct PhaseExecutor {
     next_registration_order: usize,
     /// Dependency graph built from system access during `initialize()`.
     graph: Option<SystemGraph>,
+    #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+    parallel_scratch: Mutex<ParallelExecutionScratch>,
     #[cfg(test)]
     // The native std run reads parallel under test.
     #[cfg_attr(
@@ -144,6 +148,8 @@ impl PhaseExecutor {
             ordering_constraints: Vec::new(),
             next_registration_order: 0,
             graph: None,
+            #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+            parallel_scratch: Mutex::new(ParallelExecutionScratch::new(0)),
             #[cfg(test)]
             parallel: !cfg!(target_arch = "wasm32"),
         }
@@ -237,6 +243,8 @@ impl PhaseExecutor {
             &exclusive_flags,
             &ordering_edges,
         ));
+        #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+        self.parallel_scratch.get_mut().resize(self.nodes.len());
     }
 }
 

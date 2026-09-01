@@ -1,6 +1,6 @@
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
-use alloc::{vec, vec::Vec};
-use std::sync::mpsc;
+use alloc::vec::Vec;
+use std::sync::mpsc::{self, Receiver, SyncSender};
 
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -8,45 +8,95 @@ use crate::world_access::WorldAccess;
 use super::run::{flush_commands_range, run_native_node, run_world_node};
 use super::*;
 
+type Completion = std::thread::Result<usize>;
+
+pub(super) struct ParallelExecutionScratch {
+    remaining: Vec<usize>,
+    scheduled: Vec<u8>,
+    sender: SyncSender<Completion>,
+    receiver: Receiver<Completion>,
+}
+
+impl ParallelExecutionScratch {
+    pub(super) fn new(node_count: usize) -> Self {
+        let (sender, receiver) = mpsc::sync_channel(node_count.max(1));
+        Self {
+            remaining: Vec::with_capacity(node_count),
+            scheduled: Vec::with_capacity(node_count),
+            sender,
+            receiver,
+        }
+    }
+
+    pub(super) fn resize(&mut self, node_count: usize) {
+        if self.remaining.capacity() < node_count || self.scheduled.capacity() < node_count {
+            *self = Self::new(node_count);
+        }
+    }
+
+    fn reset(&mut self, graph: &SystemGraph) {
+        self.remaining.clear();
+        self.remaining
+            .extend((0..graph.len()).map(|index| graph.in_degree(index)));
+        self.scheduled.clear();
+        self.scheduled.resize(graph.len(), 0);
+    }
+
+    #[cfg(test)]
+    pub(super) fn allocation_ptrs(&self) -> (*const usize, *const u8) {
+        (self.remaining.as_ptr(), self.scheduled.as_ptr())
+    }
+}
+
 impl PhaseExecutor {
     pub(super) fn run_parallel_graph(&mut self, world: &mut World) {
-        let graph = self.graph.as_ref().expect("phase executor not initialized");
+        let PhaseExecutor {
+            nodes,
+            graph,
+            parallel_scratch,
+            ..
+        } = self;
+        let graph = graph.as_ref().expect("phase executor not initialized");
         let node_count = graph.len();
         if node_count == 0 {
             return;
         }
 
-        let mut remaining = graph.initial_in_degrees();
-        let mut scheduled = vec![false; node_count];
+        let scratch = parallel_scratch.get_mut();
+        scratch.reset(graph);
+        let ParallelExecutionScratch {
+            remaining,
+            scheduled,
+            sender,
+            receiver,
+        } = scratch;
         let mut completed_count = 0;
         let mut active_workers = 0;
         let mut flush_start = 0;
-        let nodes = &self.nodes;
 
         while completed_count < node_count {
             let barrier = {
                 let cell = WorldAccess::from_world(&mut *world);
-                let (sender, receiver) = mpsc::channel();
 
                 rayon::in_place_scope(|scope| {
                     while completed_count < node_count {
                         let mut schedule_thread_progress = false;
 
                         for index in 0..node_count {
-                            if scheduled[index] || remaining[index] != 0 {
+                            if scheduled[index] != 0 || remaining[index] != 0 {
                                 continue;
                             }
 
                             match (nodes[index].access_mode, nodes[index].placement) {
                                 (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
-                                    scheduled[index] = true;
+                                    scheduled[index] = 1;
                                     active_workers += 1;
                                     spawn_parallel_node(scope, index, nodes, cell, sender.clone());
                                 }
                                 (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
-                                    scheduled[index] = true;
+                                    scheduled[index] = 1;
                                     run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-                                    complete_node(index, graph, &mut remaining);
+                                    complete_node(index, graph, remaining);
                                     completed_count += 1;
                                     schedule_thread_progress = true;
                                     break;
@@ -59,7 +109,7 @@ impl PhaseExecutor {
                                         active_workers, 0,
                                         "world barrier became ready while worker systems were active"
                                     );
-                                    scheduled[index] = true;
+                                    scheduled[index] = 1;
                                     return Some(index);
                                 }
                                 (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
@@ -85,7 +135,7 @@ impl PhaseExecutor {
                             Ok(index) => index,
                             Err(payload) => resume_unwind(payload),
                         };
-                        complete_node(completed, graph, &mut remaining);
+                        complete_node(completed, graph, remaining);
                         completed_count += 1;
                     }
                     None
@@ -98,7 +148,7 @@ impl PhaseExecutor {
             flush_commands_range(nodes, world, flush_start, index);
             run_world_node::<false>(&nodes[index], world, &mut Vec::new());
             flush_start = index + 1;
-            complete_node(index, graph, &mut remaining);
+            complete_node(index, graph, remaining);
             completed_count += 1;
         }
 
@@ -119,7 +169,7 @@ fn spawn_parallel_node<'scope>(
     index: usize,
     nodes: &'scope [ExecutionNode],
     cell: WorldAccess<'scope>,
-    sender: mpsc::Sender<std::thread::Result<usize>>,
+    sender: SyncSender<Completion>,
 ) {
     scope.spawn(move |_| {
         let result = catch_unwind(AssertUnwindSafe(|| {
