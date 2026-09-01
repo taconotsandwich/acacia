@@ -1,6 +1,5 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-#[cfg(feature = "compute")]
 use acacia_ecs::system::param::Res;
 use acacia_ecs::system::param::ResMut;
 use acacia_ecs::Phase;
@@ -16,6 +15,7 @@ use crate::compute_shader::{
 };
 use crate::device::GpuDevice;
 use crate::error::GpuError;
+use crate::frame_upload_batch::FrameUploadBatch;
 use crate::pipeline_cache::PipelineCache;
 #[cfg(feature = "compute")]
 use crate::readback::ReadbackRegistry;
@@ -61,6 +61,7 @@ impl GpuPlugin {
 
     fn insert_gpu_stores(app: &mut App) {
         app.add_resource(BufferStore::new());
+        app.add_resource(FrameUploadBatch::new());
         app.add_resource(BufferPool::new());
         app.add_resource(TextureStore::new());
         app.add_resource(TexturePool::new());
@@ -72,6 +73,11 @@ impl GpuPlugin {
         app.add_resource(RenderTextureRegistry::new());
         app.add_system(Phase::PreRender, texture_pool_evict_system);
         app.add_system(Phase::PreRender, buffer_pool_evict_system);
+        app.schedule.add_system_to_set(
+            Phase::Render,
+            "FlushFrameUploads",
+            flush_frame_uploads_system,
+        );
     }
 }
 
@@ -130,6 +136,12 @@ fn texture_pool_evict_system(mut pool: ResMut<TexturePool>, mut textures: ResMut
 
 fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<BufferStore>) {
     pool.evict_stale(&mut buffers, 3);
+}
+
+fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUploadBatch>) {
+    uploads
+        .submit(&gpu)
+        .expect("validated frame buffer uploads");
 }
 
 #[cfg(feature = "compute")]

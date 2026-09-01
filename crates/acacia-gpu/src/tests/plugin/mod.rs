@@ -12,6 +12,7 @@ fn plugin_inserts_only_rendering_resources() {
     let _ = app.world.resource::<GpuDevice>();
     let _ = app.world.resource::<GraphicsRuntimeInfo>();
     let _ = app.world.resource::<BufferStore>();
+    let _ = app.world.resource::<FrameUploadBatch>();
     let _ = app.world.resource::<BufferPool>();
     let _ = app.world.resource::<TextureStore>();
     let _ = app.world.resource::<TexturePool>();

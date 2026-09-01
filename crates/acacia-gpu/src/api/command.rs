@@ -348,11 +348,15 @@ impl CommandEncoder {
     }
 
     pub fn write_buffer(&mut self, buffer: &Buffer, offset: u64, data: &[u8]) {
+        self.write_buffer_owned(buffer, offset, data.to_vec());
+    }
+
+    pub(crate) fn write_buffer_owned(&mut self, buffer: &Buffer, offset: u64, data: Vec<u8>) {
         self.resources.retain_buffer(buffer);
         self.transfer(acacia_rhi::TransferCommand::WriteBuffer {
             buffer: buffer.raw(),
             offset,
-            data: data.to_vec(),
+            data,
         });
     }
 

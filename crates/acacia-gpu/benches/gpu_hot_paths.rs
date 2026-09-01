@@ -6,8 +6,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{
     BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Color, Extent3d,
-    GpuDevice, GpuError, LoadOp, Operations, StoreOp, TextureDimension, TextureFormat,
-    TextureUsages,
+    FrameUploadBatch, GpuDevice, GpuError, LoadOp, Operations, StoreOp, TextureDimension,
+    TextureFormat, TextureUsages,
 };
 use criterion::{criterion_group, criterion_main, Criterion};
 
@@ -128,6 +128,14 @@ impl FrameFixture {
         }
         gpu.poll_wait().expect("wait for benchmark small writes");
     }
+
+    fn submit_batched_small_frame_writes(&self, gpu: &GpuDevice, uploads: &mut FrameUploadBatch) {
+        for buffer in &self.small_write_buffers {
+            uploads.write_buffer(buffer, 0, &self.small_write_payload);
+        }
+        assert!(uploads.submit(gpu).expect("submit benchmark upload batch"));
+        gpu.poll_wait().expect("wait for benchmark upload batch");
+    }
 }
 
 fn gpu_or_exit() -> GpuDevice {
@@ -185,6 +193,7 @@ fn benchmark_suite(c: &mut Criterion) {
     let sample_rotation = sample_seed as usize % BUFFER_SIZES.len();
     let gpu = gpu_or_exit();
     let frames = FrameFixture::new(&gpu, sample_seed);
+    let mut frame_uploads = FrameUploadBatch::new();
     let mut unpooled_store = BufferStore::new();
     let mut pooled_store = BufferStore::new();
     let mut buffer_pool = BufferPool::new();
@@ -209,6 +218,9 @@ fn benchmark_suite(c: &mut Criterion) {
     });
     criterion_case!(group, "gpu.frame-small-writes.32", |bencher| {
         bencher.iter(|| frames.submit_small_frame_writes(&gpu));
+    });
+    criterion_case!(group, "gpu.frame-batched-writes.32", |bencher| {
+        bencher.iter(|| frames.submit_batched_small_frame_writes(&gpu, &mut frame_uploads));
     });
     criterion_case!(group, "gpu.buffer-workload.unpooled", |bencher| {
         bencher.iter(|| {

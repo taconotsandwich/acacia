@@ -105,6 +105,7 @@ cases = [
   "gpu.render-clear-loop",
   "gpu.ordered-transfer-loop",
   "gpu.frame-small-writes.32",
+  "gpu.frame-batched-writes.32",
   "gpu.buffer-workload.unpooled",
   "gpu.buffer-workload.pooled",
 ]
@@ -287,12 +288,12 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 120
+expected_count = 121
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 59
+expected_count = 60
 targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render3d-frame-preparation", "package-resolver"]
 
 [[sets]]
