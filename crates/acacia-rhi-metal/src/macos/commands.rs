@@ -71,7 +71,7 @@ impl MetalDevice {
             submissions.inflight.push_back(InflightSubmission {
                 id,
                 command_buffer,
-                _staging: staging,
+                staging,
             });
             id
         };

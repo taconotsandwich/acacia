@@ -13,6 +13,10 @@ use objc2_metal::{
 
 use super::{device::MetalDevice, resources::NativeBuffer, transfer_layout::*};
 
+const STAGING_ALIGNMENT: usize = acacia_rhi::COPY_BUFFER_ALIGNMENT as usize;
+const MAX_REUSABLE_STAGING_BUFFERS: usize = 16;
+const MAX_REUSABLE_STAGING_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
+
 impl MetalDevice {
     pub(crate) fn encode_transfer(
         &self,
@@ -20,6 +24,13 @@ impl MetalDevice {
         packet: &TransferPacket,
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
+        let packed_buffer_size = packed_buffer_upload_size(&packet.commands)?;
+        let packed_buffer = (packed_buffer_size != 0)
+            .then(|| {
+                self.acquire_staging_buffer(packed_buffer_size, "RHI packed write-buffer staging")
+            })
+            .transpose()?;
+        let mut packed_buffer_offset = 0;
         let encoder = command_buffer
             .blitCommandEncoder()
             .ok_or_else(|| RhiError::DeviceLost {
@@ -29,9 +40,18 @@ impl MetalDevice {
             encoder.setLabel(Some(&NSString::from_str(label)));
         }
         for command in &packet.commands {
-            self.encode_transfer_command(&encoder, command, staging)?;
+            self.encode_transfer_command(
+                &encoder,
+                command,
+                packed_buffer.as_ref(),
+                &mut packed_buffer_offset,
+                staging,
+            )?;
         }
         encoder.endEncoding();
+        if let Some(packed_buffer) = packed_buffer {
+            staging.push(packed_buffer);
+        }
         Ok(())
     }
 
@@ -43,6 +63,8 @@ impl MetalDevice {
         &self,
         encoder: &ProtocolObject<dyn MTLBlitCommandEncoder>,
         command: &TransferCommand,
+        packed_buffer: Option<&NativeBuffer>,
+        packed_buffer_offset: &mut usize,
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
         match command {
@@ -53,17 +75,33 @@ impl MetalDevice {
             } => {
                 let destination = self.buffers.lock().get(*buffer)?.clone();
                 if !data.is_empty() {
-                    let source = self.make_staging_buffer(data, "RHI write-buffer staging")?;
+                    let source = packed_buffer.expect("non-empty writes reserve packed staging");
+                    let source_offset = align_staging_offset(*packed_buffer_offset)?;
+                    let end = source_offset.checked_add(data.len()).ok_or_else(|| {
+                        RhiError::ResourceExhausted {
+                            reason: "Metal packed staging offset overflowed".to_string(),
+                        }
+                    })?;
                     unsafe {
+                        ptr::copy_nonoverlapping(
+                            data.as_ptr(),
+                            source
+                                .value
+                                .contents()
+                                .as_ptr()
+                                .cast::<u8>()
+                                .add(source_offset),
+                            data.len(),
+                        );
                         encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
                             &source.value,
-                            0,
+                            source_offset,
                             &destination.value,
                             *offset as usize,
                             data.len(),
                         );
                     }
-                    staging.push(source);
+                    *packed_buffer_offset = end;
                 }
             }
             TransferCommand::WriteTexture {
@@ -191,30 +229,100 @@ impl MetalDevice {
                 reason: "staging data must not be empty".to_string(),
             });
         }
-        let value = self
-            .native
-            .newBufferWithLength_options(data.len(), MTLResourceOptions::StorageModeShared)
-            .ok_or_else(|| RhiError::ResourceExhausted {
-                reason: format!("Metal could not allocate {} staging bytes", data.len()),
-            })?;
+        let buffer = self.acquire_staging_buffer(data.len(), label)?;
         unsafe {
             ptr::copy_nonoverlapping(
                 data.as_ptr(),
-                value.contents().as_ptr().cast::<u8>(),
+                buffer.value.contents().as_ptr().cast::<u8>(),
                 data.len(),
             );
         }
-        value.setLabel(Some(&NSString::from_str(label)));
-        Ok(NativeBuffer {
-            value,
-            descriptor: Arc::new(acacia_rhi::BufferDescriptor {
-                label: Some(label.to_string()),
-                size: data.len() as u64,
-                usage: BufferUsages::COPY_SRC,
-                memory: MemoryIntent::CpuWriteOnce,
-            }),
-        })
+        Ok(buffer)
     }
+
+    fn acquire_staging_buffer(&self, size: usize, label: &str) -> RhiResult<NativeBuffer> {
+        let size = u64::try_from(size).map_err(|_| RhiError::ResourceExhausted {
+            reason: "Metal staging size does not fit u64".to_string(),
+        })?;
+        let reused = {
+            let mut pool = self.staging_pool.lock();
+            let candidate = pool
+                .iter()
+                .enumerate()
+                .filter(|(_, buffer)| buffer.descriptor.size >= size)
+                .min_by_key(|(_, buffer)| buffer.descriptor.size)
+                .map(|(index, _)| index);
+            candidate.map(|index| pool.swap_remove(index))
+        };
+
+        let mut buffer = if let Some(buffer) = reused {
+            buffer
+        } else {
+            let value = self
+                .native
+                .newBufferWithLength_options(size as usize, MTLResourceOptions::StorageModeShared)
+                .ok_or_else(|| RhiError::ResourceExhausted {
+                    reason: format!("Metal could not allocate {size} staging bytes"),
+                })?;
+            NativeBuffer {
+                value,
+                descriptor: Arc::new(acacia_rhi::BufferDescriptor {
+                    label: Some(label.to_string()),
+                    size,
+                    usage: BufferUsages::COPY_SRC,
+                    memory: MemoryIntent::CpuWriteOften,
+                }),
+            }
+        };
+        buffer.value.setLabel(Some(&NSString::from_str(label)));
+        buffer.descriptor = Arc::new(acacia_rhi::BufferDescriptor {
+            label: Some(label.to_string()),
+            size: buffer.descriptor.size,
+            usage: BufferUsages::COPY_SRC,
+            memory: MemoryIntent::CpuWriteOften,
+        });
+        Ok(buffer)
+    }
+
+    pub(crate) fn recycle_staging_buffers(&self, buffers: Vec<NativeBuffer>) {
+        let mut pool = self.staging_pool.lock();
+        for buffer in buffers {
+            if pool.len() == MAX_REUSABLE_STAGING_BUFFERS {
+                break;
+            }
+            if buffer.descriptor.size <= MAX_REUSABLE_STAGING_BUFFER_SIZE {
+                pool.push(buffer);
+            }
+        }
+    }
+}
+
+fn packed_buffer_upload_size(commands: &[TransferCommand]) -> RhiResult<usize> {
+    let mut size = 0_usize;
+    for command in commands {
+        let TransferCommand::WriteBuffer { data, .. } = command else {
+            continue;
+        };
+        if data.is_empty() {
+            continue;
+        }
+        size = align_staging_offset(size)?;
+        size = size
+            .checked_add(data.len())
+            .ok_or_else(|| RhiError::ResourceExhausted {
+                reason: "Metal packed staging size overflowed".to_string(),
+            })?;
+    }
+    Ok(size)
+}
+
+fn align_staging_offset(offset: usize) -> RhiResult<usize> {
+    offset
+        .checked_add(STAGING_ALIGNMENT - 1)
+        .map(|value| value / STAGING_ALIGNMENT * STAGING_ALIGNMENT)
+        .ok_or_else(|| RhiError::ResourceExhausted {
+            reason: "Metal packed staging alignment overflowed".to_string(),
+        })
 }
 
 fn encode_buffer_to_texture(
@@ -354,5 +462,35 @@ fn mtl_size(value: Extent3d) -> MTLSize {
         width: value.width as usize,
         height: value.height as usize,
         depth: value.depth_or_array_layers as usize,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_rhi::BufferHandle;
+
+    #[test]
+    fn packed_buffer_upload_size_aligns_each_write_and_ignores_other_commands() {
+        let commands = vec![
+            TransferCommand::WriteBuffer {
+                buffer: BufferHandle::PLACEHOLDER,
+                offset: 0,
+                data: vec![1; 5],
+            },
+            TransferCommand::ClearBuffer {
+                buffer: BufferHandle::PLACEHOLDER,
+                offset: 0,
+                size: Some(4),
+            },
+            TransferCommand::WriteBuffer {
+                buffer: BufferHandle::PLACEHOLDER,
+                offset: 8,
+                data: vec![2; 4],
+            },
+        ];
+
+        assert_eq!(packed_buffer_upload_size(&commands).unwrap(), 12);
+        assert_eq!(align_staging_offset(5).unwrap(), 8);
     }
 }

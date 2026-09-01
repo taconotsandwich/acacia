@@ -23,7 +23,7 @@ use super::resources::{
 pub(crate) struct InflightSubmission {
     pub(crate) id: SubmissionId,
     pub(crate) command_buffer: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
-    pub(crate) _staging: Vec<NativeBuffer>,
+    pub(crate) staging: Vec<NativeBuffer>,
 }
 
 pub(crate) struct SubmissionState {
@@ -51,6 +51,7 @@ pub(crate) struct MetalDevice {
     pub(crate) surfaces: Mutex<Table<Arc<NativeSurface>>>,
     pub(crate) surface_frames: Mutex<Table<NativeSurfaceFrame>>,
     pub(crate) submissions: Mutex<SubmissionState>,
+    pub(crate) staging_pool: Mutex<Vec<NativeBuffer>>,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) lost: Mutex<Option<String>>,
 }
@@ -92,6 +93,7 @@ impl MetalDevice {
                 latest_completed: None,
                 inflight: VecDeque::new(),
             }),
+            staging_pool: Mutex::new(Vec::new()),
             deferred: Mutex::new(Vec::new()),
             lost: Mutex::new(None),
         }

@@ -193,17 +193,19 @@ impl MetalDevice {
 
     pub(crate) fn reap_completed(&self) -> RhiResult<()> {
         let mut failure = None;
-        let completed = {
+        let (completed, recycled_staging) = {
             let mut submissions = self.submissions.lock();
+            let mut recycled_staging = Vec::new();
             loop {
                 let Some(front) = submissions.inflight.front() else {
                     break;
                 };
                 match front.command_buffer.status() {
                     MTLCommandBufferStatus::Completed => {
-                        let completed =
+                        let mut completed =
                             submissions.inflight.pop_front().expect("front was present");
                         submissions.latest_completed = Some(completed.id);
+                        recycled_staging.append(&mut completed.staging);
                     }
                     MTLCommandBufferStatus::Error => {
                         failure = Some(front.command_buffer.error().map_or_else(
@@ -215,8 +217,9 @@ impl MetalDevice {
                     _ => break,
                 }
             }
-            submissions.latest_completed
+            (submissions.latest_completed, recycled_staging)
         };
+        self.recycle_staging_buffers(recycled_staging);
         if let Some(reason) = failure {
             *self.lost.lock() = Some(reason.clone());
             return Err(RhiError::DeviceLost { reason });
