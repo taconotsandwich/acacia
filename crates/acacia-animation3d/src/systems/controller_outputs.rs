@@ -137,7 +137,7 @@ pub fn collect_animation_controller_outputs(
     local_transforms: Query<AnimationLocalTransformLookupItem<'_>>,
     mut cache: ResMut<AnimationControllerOutputCache>,
 ) {
-    cache.controllers.clear();
+    cache.seen_controllers.clear();
     cache.controller_boundaries.clear();
     cache.unready_controller_boundaries.clear();
     cache.parents.clear();
@@ -155,36 +155,93 @@ pub fn collect_animation_controller_outputs(
     for (entity, skeleton_ref, animator, pose, morph_weights, skinning) in controllers.iter() {
         cache.controller_boundaries.insert(entity);
         if !animator.enabled {
+            cache.controllers.remove(&entity);
             continue;
         }
         if skeleton_ref.skeleton.get().is_none() {
             cache.unready_controller_boundaries.insert(entity);
+            cache.controllers.remove(&entity);
             continue;
         }
-        cache.controllers.insert(
-            entity,
-            AnimationControllerSnapshot {
+        cache.seen_controllers.insert(entity);
+        if let Some(snapshot) = cache.controllers.get_mut(&entity) {
+            update_controller_snapshot(snapshot, pose, morph_weights, skinning);
+        } else {
+            cache.controllers.insert(
+                entity,
+                AnimationControllerSnapshot {
                 pose: pose.local_transforms.clone(),
-                morph_weights: morph_weights.map(|weights| weights.weights.clone()),
-                skinning_matrices: skinning.map(|data| data.matrices.clone()),
-                import_scale: 1.0,
-            },
-        );
+                    morph_weights: morph_weights.map(|weights| weights.weights.clone()),
+                    skinning_matrices: skinning.map(|data| data.matrices.clone()),
+                    import_scale: 1.0,
+                },
+            );
+        }
     }
 
-    let controller_import_scales: Vec<(Entity, f32)> = cache
-        .targets
-        .iter()
-        .filter(|(_, target)| (target.import_scale - 1.0).abs() > f32::EPSILON)
-        .filter_map(|(&entity, target)| {
-            nearest_animation_controller_entity(entity, &cache)
-                .map(|controller| (controller, target.import_scale))
-        })
-        .collect();
-    for (controller, import_scale) in controller_import_scales {
+    let seen_controllers = std::mem::take(&mut cache.seen_controllers);
+    cache
+        .controllers
+        .retain(|entity, _| seen_controllers.contains(entity));
+    cache.seen_controllers = seen_controllers;
+    for snapshot in cache.controllers.values_mut() {
+        snapshot.import_scale = 1.0;
+    }
+
+    let mut controller_import_scales = std::mem::take(&mut cache.controller_import_scales);
+    controller_import_scales.clear();
+    controller_import_scales.extend(
+        cache
+            .targets
+            .iter()
+            .filter(|(_, target)| (target.import_scale - 1.0).abs() > f32::EPSILON)
+            .filter_map(|(&entity, target)| {
+                nearest_animation_controller_entity(entity, &cache)
+                    .map(|controller| (controller, target.import_scale))
+            }),
+    );
+    for &(controller, import_scale) in &controller_import_scales {
         if let Some(snapshot) = cache.controllers.get_mut(&controller) {
-            snapshot.import_scale = import_scale;
+            if snapshot.import_scale.to_bits() != import_scale.to_bits() {
+                snapshot.import_scale = import_scale;
+            }
         }
+    }
+    cache.controller_import_scales = controller_import_scales;
+}
+
+fn update_controller_snapshot(
+    snapshot: &mut AnimationControllerSnapshot,
+    pose: &PoseOutput,
+    morph_weights: Option<&MorphWeights>,
+    skinning: Option<&SkinningData>,
+) {
+    if snapshot.pose.as_slice() != pose.local_transforms.as_slice() {
+        snapshot.pose.clone_from(&pose.local_transforms);
+    }
+    update_optional_vec(
+        &mut snapshot.morph_weights,
+        morph_weights.map(|weights| weights.weights.as_slice()),
+    );
+    update_optional_vec(
+        &mut snapshot.skinning_matrices,
+        skinning.map(|data| data.matrices.as_slice()),
+    );
+}
+
+fn update_optional_vec<T: Clone + PartialEq>(current: &mut Option<Vec<T>>, source: Option<&[T]>) {
+    match (current.as_mut(), source) {
+        (Some(current), Some(source)) if current.as_slice() != source => {
+            current.clear();
+            current.extend_from_slice(source);
+        }
+        (None, Some(source)) => {
+            *current = Some(source.to_vec());
+        }
+        (Some(_), None) => {
+            *current = None;
+        }
+        _ => {}
     }
 }
 
@@ -201,9 +258,14 @@ pub fn apply_transform_animation_targets(
         let Some(transform) = controller.pose.get(target.bone_index as usize) else {
             continue;
         };
-        local.position = transform.translation * target.import_scale;
-        local.rotation = transform.rotation;
-        local.scale = transform.scale * target.import_scale;
+        let position = transform.translation * target.import_scale;
+        let scale = transform.scale * target.import_scale;
+        if local.position != position || local.rotation != transform.rotation || local.scale != scale
+        {
+            local.position = position;
+            local.rotation = transform.rotation;
+            local.scale = scale;
+        }
     }
 
     for (entity, weights, morph_ref) in morph_consumers.iter_mut() {
@@ -219,11 +281,14 @@ pub fn apply_transform_animation_targets(
         };
         let target_bone = nearest_animation_target_bone(entity, &cache);
         let morphs = morph_ref.morphs.get();
-        weights.weights = resolve_morph_weights(
+        let resolved = resolve_morph_weights(
             morphs.as_deref(),
             controller_weights,
             target_bone,
         );
+        if weights.weights != resolved {
+            weights.weights = resolved;
+        }
     }
 
     for (entity, data, _skin_ref) in skinning_consumers.iter_mut() {
@@ -242,22 +307,37 @@ pub fn apply_transform_animation_targets(
         let Some(mesh_model) =
             controller_relative_model_matrix(entity, controller_entity, controller, &cache)
         else {
-            data.matrices.clone_from(controller_matrices);
+            clone_matrices_if_changed(&mut data.matrices, controller_matrices);
             continue;
         };
         let determinant = mesh_model.determinant();
         if !determinant.is_finite() || determinant.abs() <= f32::EPSILON {
-            data.matrices.clone_from(controller_matrices);
+            clone_matrices_if_changed(&mut data.matrices, controller_matrices);
             continue;
         }
         let import_conversion = Mat4::from_scale(Vec3::splat(controller.import_scale));
         let mesh_rebase = mesh_model.inverse() * import_conversion;
-        data.matrices.clear();
-        data.matrices.extend(
-            controller_matrices
+        if data.matrices.len() != controller_matrices.len()
+            || data
+                .matrices
                 .iter()
-                .map(|matrix| mesh_rebase * *matrix),
-        );
+                .zip(controller_matrices)
+                .any(|(current, matrix)| *current != mesh_rebase * *matrix)
+        {
+            data.matrices.clear();
+            data.matrices.extend(
+                controller_matrices
+                    .iter()
+                    .map(|matrix| mesh_rebase * *matrix),
+            );
+        }
+    }
+}
+
+fn clone_matrices_if_changed(current: &mut Vec<Mat4>, source: &[Mat4]) {
+    if current.as_slice() != source {
+        current.clear();
+        current.extend_from_slice(source);
     }
 }
 

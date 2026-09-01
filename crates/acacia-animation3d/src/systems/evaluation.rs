@@ -57,6 +57,8 @@ type TransformAnimationTargetApplyItem<'a> = (
 #[derive(Default)]
 pub struct AnimationControllerOutputCache {
     controllers: HashMap<Entity, AnimationControllerSnapshot>,
+    seen_controllers: HashSet<Entity>,
+    controller_import_scales: Vec<(Entity, f32)>,
     controller_boundaries: HashSet<Entity>,
     unready_controller_boundaries: HashSet<Entity>,
     parents: HashMap<Entity, Entity>,
@@ -65,6 +67,20 @@ pub struct AnimationControllerOutputCache {
 }
 
 impl acacia_core::Resource for AnimationControllerOutputCache {}
+
+#[derive(Default)]
+pub struct SkinnedMorphSyncCache {
+    entries: HashMap<Entity, SkinnedMorphSyncState>,
+    seen: HashSet<Entity>,
+}
+
+impl acacia_core::Resource for SkinnedMorphSyncCache {}
+
+struct SkinnedMorphSyncState {
+    morph_identity: usize,
+    weights: Vec<(String, f32)>,
+    output_revision: u64,
+}
 
 #[derive(Default)]
 pub struct AnimationGraphSkeletonMismatchReports {

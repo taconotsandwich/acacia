@@ -35,25 +35,50 @@ pub fn sync_skinned_mesh_renderers(
         // collector's model matrix supplies the node transform exactly once.
         // The length guard keeps meshes that bind like the skeleton -- and
         // assets baked before corrections existed -- on the untouched matrices.
-        let skin_matrices = if skin.bind_correction.len() == skinning.matrices.len() {
-            skinning
-                .matrices
-                .iter()
-                .zip(skin.bind_correction.iter())
-                .map(|(matrix, correction)| *matrix * *correction)
-                .collect()
+        let corrected = skin.bind_correction.len() == skinning.matrices.len();
+        let matrices_changed = if corrected {
+            renderer.skin_matrices().len() != skinning.matrices.len()
+                || renderer
+                    .skin_matrices()
+                    .iter()
+                    .zip(skinning.matrices.iter().zip(&skin.bind_correction))
+                    .any(|(current, (matrix, correction))| *current != *matrix * *correction)
         } else {
-            skinning.matrices.clone()
+            renderer.skin_matrices() != skinning.matrices.as_slice()
         };
-        let influences = skin
-            .influences
-            .iter()
-            .map(|influence| RenderSkinInfluence {
-                joints: influence.joints,
-                weights: influence.weights,
-            })
-            .collect();
-        renderer.set_skinning(skin_matrices, influences);
+        if matrices_changed {
+            let skin_matrices = if corrected {
+                skinning
+                    .matrices
+                    .iter()
+                    .zip(skin.bind_correction.iter())
+                    .map(|(matrix, correction)| *matrix * *correction)
+                    .collect()
+            } else {
+                skinning.matrices.clone()
+            };
+            renderer.set_skin_matrices(skin_matrices);
+        }
+
+        let influences_changed = renderer.influences().len() != skin.influences.len()
+            || renderer
+                .influences()
+                .iter()
+                .zip(&skin.influences)
+                .any(|(current, source)| {
+                    current.joints != source.joints || current.weights != source.weights
+                });
+        if influences_changed {
+            renderer.set_influences(
+                skin.influences
+                    .iter()
+                    .map(|influence| RenderSkinInfluence {
+                        joints: influence.joints,
+                        weights: influence.weights,
+                    })
+                    .collect(),
+            );
+        }
     }
 }
 
@@ -65,11 +90,18 @@ pub fn sync_skinned_mesh_renderers(
 pub fn sync_morph_targets_to_render(
     mut query: Query<MorphTargetSyncItem<'_>>,
     server: Res<AssetServer>,
+    mut sync_cache: ResMut<SkinnedMorphSyncCache>,
     gpu: Option<Res<GpuDevice>>,
     mut buffers: Option<ResMut<BufferStore>>,
     mut vertex_overrides: Option<ResMut<MeshVertexOverrideStore>>,
 ) {
-    for (entity, morph_ref, weights, mesh_filter, skinned_renderer) in query.iter_mut() {
+    sync_cache.seen.clear();
+    for (entity, morph_ref, weights, mesh_filter, mut skinned_renderer) in query.iter_mut() {
+        if skinned_renderer.is_some() {
+            sync_cache.seen.insert(entity);
+        } else {
+            sync_cache.entries.remove(&entity);
+        }
         let morph_id = morph_ref.morphs.id();
         if morph_id == AssetId::NIL || weights.is_empty() {
             clear_morph_output(
@@ -78,6 +110,7 @@ pub fn sync_morph_targets_to_render(
                 vertex_overrides.as_deref_mut(),
                 buffers.as_deref_mut(),
             );
+            sync_cache.entries.remove(&entity);
             continue;
         }
 
@@ -97,10 +130,44 @@ pub fn sync_morph_targets_to_render(
                 vertex_overrides.as_deref_mut(),
                 buffers.as_deref_mut(),
             );
+            sync_cache.entries.remove(&entity);
             continue;
         };
 
         let vertex_count = morphs.vertex_count as usize;
+        if let Some(renderer) = skinned_renderer.as_deref_mut() {
+            let morph_identity = Arc::as_ptr(&morphs) as usize;
+            let unchanged = sync_cache.entries.get(&entity).is_some_and(|state| {
+                state.morph_identity == morph_identity
+                    && state.weights.as_slice() == weights.weights.as_slice()
+                    && state.output_revision == renderer.morph_revision()
+            });
+            if unchanged {
+                continue;
+            }
+
+            let deltas = accumulate_morph_deltas(&morphs, weights, vertex_count);
+            destroy_morph_vertex_override(
+                entity,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
+            if let Some((position_deltas, normal_deltas)) = deltas {
+                renderer.set_morph_deltas(position_deltas, normal_deltas);
+            } else {
+                renderer.clear_morph_deltas();
+            }
+            sync_cache.entries.insert(
+                entity,
+                SkinnedMorphSyncState {
+                    morph_identity,
+                    weights: weights.weights.clone(),
+                    output_revision: renderer.morph_revision(),
+                },
+            );
+            continue;
+        }
+
         let Some((position_deltas, normal_deltas)) =
             accumulate_morph_deltas(&morphs, weights, vertex_count)
         else {
@@ -112,16 +179,6 @@ pub fn sync_morph_targets_to_render(
             );
             continue;
         };
-
-        if let Some(renderer) = skinned_renderer {
-            destroy_morph_vertex_override(
-                entity,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
-            renderer.set_morph_deltas(position_deltas, normal_deltas);
-            continue;
-        }
 
         if mesh_filter.mesh.get().is_none() {
             let mesh_id = mesh_filter.mesh.id();
@@ -175,6 +232,11 @@ pub fn sync_morph_targets_to_render(
         );
         overrides.insert(entity, handle);
     }
+    let seen = std::mem::take(&mut sync_cache.seen);
+    sync_cache
+        .entries
+        .retain(|entity, _| seen.contains(entity));
+    sync_cache.seen = seen;
 }
 
 fn clear_morph_output(

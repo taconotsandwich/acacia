@@ -96,7 +96,8 @@ impl SkinnedMeshRenderer3D {
         self.influences_revision
     }
 
-    pub(crate) fn morph_revision(&self) -> u64 {
+    /// Revision of the accumulated morph-delta input published to GPU deformation.
+    pub fn morph_revision(&self) -> u64 {
         self.morph_revision
     }
 

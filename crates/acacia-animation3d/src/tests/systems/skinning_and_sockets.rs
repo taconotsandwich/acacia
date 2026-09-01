@@ -108,6 +108,68 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
 }
 
 #[test]
+fn unchanged_controller_outputs_reuse_snapshot_allocations() {
+    let mut world = World::new();
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<Animator3D>("Animator3D");
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<MorphWeights>("MorphWeights");
+    world.register_component::<SkinningData>("SkinningData");
+    world.insert_resource(AnimationControllerOutputCache::default());
+
+    let controller = world.spawn();
+    world.add_component(
+        controller,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    world.add_component(
+        controller,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.add_component(controller, PoseOutput::new(1));
+    world.add_component(
+        controller,
+        MorphWeights {
+            weights: vec![("Smile".to_string(), 0.5)],
+        },
+    );
+    world.add_component(
+        controller,
+        SkinningData {
+            matrices: vec![Mat4::IDENTITY],
+        },
+    );
+
+    let mut collect = collect_animation_controller_outputs.into_system();
+    collect.initialize(&mut world);
+    collect.run(&mut world);
+    let first = {
+        let cache = world.resource::<AnimationControllerOutputCache>();
+        let snapshot = cache.controllers.get(&controller).unwrap();
+        (
+            snapshot.pose.as_ptr(),
+            snapshot.morph_weights.as_ref().unwrap().as_ptr(),
+            snapshot.skinning_matrices.as_ref().unwrap().as_ptr(),
+        )
+    };
+
+    collect.run(&mut world);
+    let second = {
+        let cache = world.resource::<AnimationControllerOutputCache>();
+        let snapshot = cache.controllers.get(&controller).unwrap();
+        (
+            snapshot.pose.as_ptr(),
+            snapshot.morph_weights.as_ref().unwrap().as_ptr(),
+            snapshot.skinning_matrices.as_ref().unwrap().as_ptr(),
+        )
+    };
+
+    assert_eq!(first, second);
+}
+
+#[test]
 fn scoped_morph_weights_do_not_cross_animate_same_named_mesh_targets() {
     let controller_weights = vec![
         (scoped_morph_target_name(3, "Smile"), 0.25),

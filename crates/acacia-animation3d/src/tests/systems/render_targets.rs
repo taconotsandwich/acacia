@@ -54,6 +54,7 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
+    world.insert_resource(SkinnedMorphSyncCache::default());
 
     let entity = world.spawn();
     world.add_component(
@@ -89,6 +90,78 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
 }
 
 #[test]
+fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
+    let mut world = World::new();
+    world.register_component::<MorphTargetRef>("MorphTargetRef");
+    world.register_component::<MorphWeights>("MorphWeights");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.insert_resource(AssetServer::new());
+    world.insert_resource(SkinnedMorphSyncCache::default());
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        MorphTargetRef {
+            morphs: loaded_handle(
+                AssetId::new(),
+                MorphTargetData {
+                    vertex_count: 1,
+                    targets: vec![MorphTarget {
+                        name: "Smile".to_string(),
+                        default_weight: 0.0,
+                        position_deltas: vec![[1.0, 0.0, 0.0]],
+                        normal_deltas: vec![[0.0, 1.0, 0.0]],
+                    }],
+                },
+            ),
+        },
+    );
+    world.add_component(
+        entity,
+        MorphWeights {
+            weights: vec![("Smile".to_string(), 0.5)],
+        },
+    );
+    world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh: Handle::new(AssetId::NIL),
+            lod_meshes: Vec::new(),
+        },
+    );
+    world.add_component(entity, SkinnedMeshRenderer3D::default());
+
+    let mut sync = sync_morph_targets_to_render.into_system();
+    sync.initialize(&mut world);
+    sync.run(&mut world);
+    let first = {
+        let cache = world.resource::<SkinnedMorphSyncCache>();
+        let state = cache.entries.get(&entity).unwrap();
+        let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+        (
+            state.weights.as_ptr(),
+            renderer.morph_position_deltas().as_ptr(),
+            renderer.morph_revision(),
+        )
+    };
+
+    sync.run(&mut world);
+    let second = {
+        let cache = world.resource::<SkinnedMorphSyncCache>();
+        let state = cache.entries.get(&entity).unwrap();
+        let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+        (
+            state.weights.as_ptr(),
+            renderer.morph_position_deltas().as_ptr(),
+            renderer.morph_revision(),
+        )
+    };
+
+    assert_eq!(first, second);
+}
+
+#[test]
 fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     let mut app = App::new();
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -102,6 +175,7 @@ fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world.insert_resource(AssetServer::new());
     app.world.insert_resource(MeshVertexOverrideStore::new());
+    app.world.insert_resource(SkinnedMorphSyncCache::default());
 
     let mesh = acacia_mesh::cube_mesh();
     let vertex_count = mesh.vertex_count() as usize;

@@ -60,6 +60,52 @@ fn mismatched_bind_correction_length_falls_back_to_shared_palette() {
 }
 
 #[test]
+fn unchanged_render_skinning_reuses_component_allocations() {
+    let mut world = World::new();
+    world.register_component::<SkinRef>("SkinRef");
+    world.register_component::<SkinningData>("SkinningData");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.insert_resource(AssetServer::new());
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        SkinRef {
+            skin: loaded_skin(AssetId::new(), vec![Mat4::IDENTITY]),
+        },
+    );
+    world.add_component(
+        entity,
+        SkinningData {
+            matrices: vec![Mat4::IDENTITY],
+        },
+    );
+    world.add_component(entity, SkinnedMeshRenderer3D::default());
+
+    let mut sync = sync_skinned_mesh_renderers.into_system();
+    sync.initialize(&mut world);
+    sync.run(&mut world);
+    let first = {
+        let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+        (
+            renderer.skin_matrices().as_ptr(),
+            renderer.influences().as_ptr(),
+        )
+    };
+
+    sync.run(&mut world);
+    let second = {
+        let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+        (
+            renderer.skin_matrices().as_ptr(),
+            renderer.influences().as_ptr(),
+        )
+    };
+
+    assert_eq!(first, second);
+}
+
+#[test]
 fn per_mesh_bind_correction_recovers_each_mesh_bind_pose() {
     // Two meshes skinned by one bone, bound at different scales: this is the
     // Lapwing case, where clothing binds at ~1.1177 and the body at 1.0 while
