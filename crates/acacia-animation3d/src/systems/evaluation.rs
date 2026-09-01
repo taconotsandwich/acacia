@@ -21,6 +21,7 @@ struct AnimationRuntimeInputs<'a, 'w> {
     motion_match_lod_level: u8,
     motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
     motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
+    scratch: &'a mut AnimationEntityEvaluationScratch,
 }
 
 type AnimationEvaluateItem<'a> = (
@@ -86,6 +87,14 @@ struct AnimationEntityEvaluationScratch {
     sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
     combined_morph_weights: HashMap<String, f32>,
     last_seen_frame: u64,
+    graph_identity: usize,
+    skeleton_identity: usize,
+    parameter_revision: u64,
+    speed_bits: u32,
+    lod_level: u8,
+    has_evaluated: bool,
+    settled: bool,
+    graph_is_continuous: bool,
 }
 
 impl Default for AnimationEntityEvaluationScratch {
@@ -98,8 +107,70 @@ impl Default for AnimationEntityEvaluationScratch {
             sampled_assets: Vec::new(),
             combined_morph_weights: HashMap::new(),
             last_seen_frame: 0,
+            graph_identity: 0,
+            skeleton_identity: 0,
+            parameter_revision: 0,
+            speed_bits: 0,
+            lod_level: 0,
+            has_evaluated: false,
+            settled: false,
+            graph_is_continuous: false,
         }
     }
+}
+
+impl AnimationEntityEvaluationScratch {
+    fn needs_evaluation(
+        &mut self,
+        skeleton: &Skeleton,
+        graph: &AnimationGraph,
+        animator: &Animator3D,
+    ) -> bool {
+        let graph_identity = std::ptr::from_ref(graph).addr();
+        if graph_identity != self.graph_identity {
+            self.graph_is_continuous = graph_requires_continuous_evaluation(graph);
+        }
+        !self.has_evaluated
+            || !self.settled
+            || self.graph_is_continuous
+            || !animator.montage_instances().is_empty()
+            || graph_identity != self.graph_identity
+            || std::ptr::from_ref(skeleton).addr() != self.skeleton_identity
+            || animator.parameters.revision() != self.parameter_revision
+            || animator.speed.to_bits() != self.speed_bits
+            || animator.lod_level != self.lod_level
+    }
+
+    fn finish_evaluation(
+        &mut self,
+        skeleton: &Skeleton,
+        graph: &AnimationGraph,
+        animator: &Animator3D,
+        pose_changed: bool,
+    ) {
+        self.graph_identity = std::ptr::from_ref(graph).addr();
+        self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
+        self.graph_is_continuous = graph_requires_continuous_evaluation(graph);
+        self.parameter_revision = animator.parameters.revision();
+        self.speed_bits = animator.speed.to_bits();
+        self.lod_level = animator.lod_level;
+        self.has_evaluated = true;
+        self.settled = !pose_changed;
+    }
+}
+
+fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
+    graph.nodes.iter().any(|node| {
+        matches!(
+            node,
+            crate::graph::node::GraphNode::SampleClip { .. }
+                | crate::graph::node::GraphNode::BlendSpace1D { .. }
+                | crate::graph::node::GraphNode::BlendSpace2D { .. }
+                | crate::graph::node::GraphNode::StateMachine { .. }
+                | crate::graph::node::GraphNode::MotionMatch { .. }
+                | crate::graph::node::GraphNode::FootPlacement { .. }
+        )
+    })
 }
 
 #[derive(Default)]
@@ -258,8 +329,8 @@ pub fn evaluate_single_entity_with_outputs(
             motion_match_lod_level: 0,
             motion_match_lod_config: None,
             motion_match_async_queries: None,
+            scratch: &mut scratch,
         },
-        &mut scratch,
     );
 }
 
@@ -271,7 +342,6 @@ fn evaluate_single_entity_with_runtime(
     options: AnimationEvalOptions<'_>,
     entity: Entity,
     runtime: AnimationRuntimeInputs<'_, '_>,
-    scratch: &mut AnimationEntityEvaluationScratch,
 ) {
     let AnimationRuntimeInputs {
         physics_world,
@@ -280,6 +350,7 @@ fn evaluate_single_entity_with_runtime(
         motion_match_lod_level,
         motion_match_lod_config,
         motion_match_async_queries,
+        scratch,
     } = runtime;
     let bone_count = skeleton.bone_count;
     let max_slots = if graph.max_concurrent_poses > 0 {
@@ -344,14 +415,16 @@ fn evaluate_single_entity_with_runtime(
     }
 
     // Copy the output pose to PoseOutput.
-    if let Some(slot_idx) = eval_result.output_slot {
+    let pose_changed = if let Some(slot_idx) = eval_result.output_slot {
         let result = scratch.arena.slot(slot_idx);
         let len = targets
             .pose_output
             .local_transforms
             .len()
             .min(result.transforms.len());
+        let changed = targets.pose_output.local_transforms[..len] != result.transforms[..len];
         targets.pose_output.local_transforms[..len].copy_from_slice(&result.transforms[..len]);
+        changed
     } else {
         // No output node in the graph -- fall back to the skeleton rest pose.
         let len = targets
@@ -359,19 +432,27 @@ fn evaluate_single_entity_with_runtime(
             .local_transforms
             .len()
             .min(skeleton.rest_pose.len());
+        let changed = targets.pose_output.local_transforms[..len] != skeleton.rest_pose[..len];
         targets.pose_output.local_transforms[..len].copy_from_slice(&skeleton.rest_pose[..len]);
-    }
+        changed
+    };
 
     // Compute skinning matrices from the resulting local-space poses.
-    compute_skinning_matrices_into(
-        skeleton,
-        &targets.pose_output.local_transforms,
-        &mut scratch.model_space,
-        &mut targets.skinning.matrices,
-    );
+    if pose_changed
+        || !scratch.has_evaluated
+        || targets.skinning.matrices.len() != skeleton.bone_count as usize
+    {
+        compute_skinning_matrices_into(
+            skeleton,
+            &targets.pose_output.local_transforms,
+            &mut scratch.model_space,
+            &mut targets.skinning.matrices,
+        );
+    }
 
     // Reset triggers so they only fire for one evaluation frame.
     animator.parameters.reset_triggers();
+    scratch.finish_evaluation(skeleton, graph, animator, pose_changed);
 }
 
 fn write_rest_pose(
@@ -384,13 +465,18 @@ fn write_rest_pose(
         .local_transforms
         .len()
         .min(skeleton.rest_pose.len());
-    pose_output.local_transforms[..len].copy_from_slice(&skeleton.rest_pose[..len]);
-    compute_skinning_matrices_into(
-        skeleton,
-        &pose_output.local_transforms,
-        &mut scratch.model_space,
-        &mut skinning.matrices,
-    );
+    let pose_changed = pose_output.local_transforms[..len] != skeleton.rest_pose[..len];
+    if pose_changed {
+        pose_output.local_transforms[..len].copy_from_slice(&skeleton.rest_pose[..len]);
+    }
+    if pose_changed || skinning.matrices.len() != skeleton.bone_count as usize {
+        compute_skinning_matrices_into(
+            skeleton,
+            &pose_output.local_transforms,
+            &mut scratch.model_space,
+            &mut skinning.matrices,
+        );
+    }
 }
 
 fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {

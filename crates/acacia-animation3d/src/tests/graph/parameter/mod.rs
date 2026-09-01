@@ -138,3 +138,28 @@ fn test_set_unknown_name_returns_false() {
     assert!(!params.set_trigger(&layout, "nonexistent"));
     assert!(!params.set_vec3(&layout, "nonexistent", Vec3::ONE));
 }
+
+#[test]
+fn parameter_revision_changes_only_when_a_value_changes() {
+    let layout = sample_layout();
+    let mut params = AnimationParameters::new(&layout);
+    let initial = params.revision();
+
+    assert!(params.set_float(&layout, "speed", 0.0));
+    assert!(params.set_bool(&layout, "grounded", false));
+    assert!(params.set_int(&layout, "combo", 0));
+    assert!(params.set_vec3(&layout, "aim_dir", Vec3::ZERO));
+    assert_eq!(params.revision(), initial);
+
+    assert!(params.set_float(&layout, "speed", 1.0));
+    let changed = params.revision();
+    assert_ne!(changed, initial);
+    assert!(params.set_float(&layout, "speed", 1.0));
+    assert_eq!(params.revision(), changed);
+
+    assert!(params.set_trigger(&layout, "jump"));
+    let triggered = params.revision();
+    assert_ne!(triggered, changed);
+    assert!(params.set_trigger(&layout, "jump"));
+    assert_eq!(params.revision(), triggered);
+}

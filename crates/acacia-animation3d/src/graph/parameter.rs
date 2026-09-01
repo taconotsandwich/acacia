@@ -75,11 +75,12 @@ impl ParameterLayout {
 /// lookup.
 #[derive(Debug, Clone)]
 pub struct AnimationParameters {
-    pub floats: Vec<f32>,
-    pub bools: Vec<bool>,
-    pub ints: Vec<i32>,
-    pub triggers: Vec<bool>,
-    pub vec3s: Vec<Vec3>,
+    pub(crate) floats: Vec<f32>,
+    pub(crate) bools: Vec<bool>,
+    pub(crate) ints: Vec<i32>,
+    pub(crate) triggers: Vec<bool>,
+    pub(crate) vec3s: Vec<Vec3>,
+    revision: u64,
 }
 
 impl AnimationParameters {
@@ -101,7 +102,12 @@ impl AnimationParameters {
             ints,
             triggers: vec![false; layout.trigger_count() as usize],
             vec3s,
+            revision: 1,
         }
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     // --- Index-based accessors (fast path for graph evaluation) ---------------
@@ -131,7 +137,11 @@ impl AnimationParameters {
     /// Set a float parameter by name. Returns `true` if the name was found.
     pub fn set_float(&mut self, layout: &ParameterLayout, name: &str, value: f32) -> bool {
         if let Some(idx) = layout.float_index(name) {
-            self.floats[idx as usize] = value;
+            let slot = &mut self.floats[idx as usize];
+            if slot.to_bits() != value.to_bits() {
+                *slot = value;
+                advance_revision(&mut self.revision);
+            }
             true
         } else {
             false
@@ -141,7 +151,11 @@ impl AnimationParameters {
     /// Set a bool parameter by name. Returns `true` if the name was found.
     pub fn set_bool(&mut self, layout: &ParameterLayout, name: &str, value: bool) -> bool {
         if let Some(idx) = layout.bool_index(name) {
-            self.bools[idx as usize] = value;
+            let slot = &mut self.bools[idx as usize];
+            if *slot != value {
+                *slot = value;
+                advance_revision(&mut self.revision);
+            }
             true
         } else {
             false
@@ -151,7 +165,11 @@ impl AnimationParameters {
     /// Set an int parameter by name. Returns `true` if the name was found.
     pub fn set_int(&mut self, layout: &ParameterLayout, name: &str, value: i32) -> bool {
         if let Some(idx) = layout.int_index(name) {
-            self.ints[idx as usize] = value;
+            let slot = &mut self.ints[idx as usize];
+            if *slot != value {
+                *slot = value;
+                advance_revision(&mut self.revision);
+            }
             true
         } else {
             false
@@ -162,7 +180,11 @@ impl AnimationParameters {
     /// was found.
     pub fn set_trigger(&mut self, layout: &ParameterLayout, name: &str) -> bool {
         if let Some(idx) = layout.trigger_index(name) {
-            self.triggers[idx as usize] = true;
+            let slot = &mut self.triggers[idx as usize];
+            if !*slot {
+                *slot = true;
+                advance_revision(&mut self.revision);
+            }
             true
         } else {
             false
@@ -172,7 +194,11 @@ impl AnimationParameters {
     /// Set a Vec3 parameter by name. Returns `true` if the name was found.
     pub fn set_vec3(&mut self, layout: &ParameterLayout, name: &str, value: Vec3) -> bool {
         if let Some(idx) = layout.vec3_index(name) {
-            self.vec3s[idx as usize] = value;
+            let slot = &mut self.vec3s[idx as usize];
+            if vec3_bits(*slot) != vec3_bits(value) {
+                *slot = value;
+                advance_revision(&mut self.revision);
+            }
             true
         } else {
             false
@@ -185,6 +211,15 @@ impl AnimationParameters {
             *t = false;
         }
     }
+}
+
+fn vec3_bits(value: Vec3) -> [u32; 3] {
+    let [x, y, z] = value.to_array();
+    [x.to_bits(), y.to_bits(), z.to_bits()]
+}
+
+fn advance_revision(revision: &mut u64) {
+    *revision = revision.wrapping_add(1).max(1);
 }
 
 #[cfg(test)]

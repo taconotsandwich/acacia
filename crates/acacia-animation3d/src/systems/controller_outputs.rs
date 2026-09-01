@@ -95,6 +95,11 @@ pub fn animation_evaluate(
             continue;
         }
 
+        if !scratch.needs_evaluation(skeleton, &graph, animator) {
+            clear_root_motion(&mut root_motion);
+            continue;
+        }
+
         let lod_level = animator.lod_level;
         evaluate_single_entity_with_runtime(
             skeleton,
@@ -118,8 +123,8 @@ pub fn animation_evaluate(
                 motion_match_lod_level: lod_level,
                 motion_match_lod_config: Some(&motion_lod),
                 motion_match_async_queries: Some(&motion_async_queries),
+                scratch,
             },
-            scratch,
         );
     }
     evaluation_cache.finish_frame(evaluation_frame);
