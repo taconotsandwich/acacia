@@ -158,6 +158,7 @@ fn compile_property(
             sampler_binding,
             color_space,
             default,
+            ..
         } => {
             let texture = match override_value {
                 None => *default,

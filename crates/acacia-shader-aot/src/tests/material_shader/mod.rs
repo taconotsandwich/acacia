@@ -110,6 +110,10 @@ fn compiler_bakes_uniform_offsets_bindings_and_ordered_passes() {
     let compiled = compile(&descriptor(), shader_source()).unwrap();
 
     assert_eq!(compiled.uniform_size, 32);
+    assert_eq!(
+        compiled.uniform_visibility,
+        acacia_rhi::ShaderStages::VERTEX | acacia_rhi::ShaderStages::FRAGMENT
+    );
     assert!(matches!(
         &compiled.properties[0],
         MaterialProperty::Color { offset: 0, .. }
@@ -127,10 +131,15 @@ fn compiler_bakes_uniform_offsets_bindings_and_ordered_passes() {
         MaterialProperty::Texture2d {
             binding: 1,
             sampler_binding: 2,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
             ..
         }
     ));
     assert_eq!(compiled.samplers[0].binding, 2);
+    assert_eq!(
+        compiled.samplers[0].visibility,
+        acacia_rhi::ShaderStages::FRAGMENT
+    );
     assert_eq!(
         compiled
             .passes
@@ -191,6 +200,19 @@ fn compiler_rejects_invalid_property_binding_and_pass_contracts() {
     invalid_pass.passes[0].blend = MaterialBlendMode::Opaque;
     let error = compile(&invalid_pass, shader_source()).unwrap_err();
     assert!(error.contains("must select a blend mode"), "{error}");
+}
+
+#[test]
+fn compiler_rejects_material_resources_unused_by_declared_passes() {
+    let source = shader_source().replace(
+        "let texel = textureSample(albedo_texture, main_sampler, input.uv);",
+        "let texel = vec4<f32>(1.0);",
+    );
+    let error = compile(&descriptor(), source).unwrap_err();
+    assert!(
+        error.contains("material texture 'albedo_texture' is not used"),
+        "{error}"
+    );
 }
 
 #[test]

@@ -22,6 +22,7 @@ pub mod pbr;
 pub mod pbr_features;
 pub mod pbr_plugin;
 pub mod plugin;
+pub mod project_material;
 pub mod scene_color;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
@@ -41,7 +42,7 @@ pub use bindless::{BindlessTextures, MaterialParams, BINDLESS_GROUP, DEFAULT_BIN
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use draw::{
-    create_model_bind_group, create_model_bind_group_layout, BindlessDraw,
+    create_model_bind_group, create_model_bind_group_layout, AuthoredDrawCommand, BindlessDraw,
     DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
     MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw,
 };
@@ -88,6 +89,9 @@ pub use pbr_features::{
 };
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
+pub use project_material::{
+    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialStore,
+};
 pub use scene_color::{
     prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,
     SCENE_COLOR_READY,

@@ -17,6 +17,7 @@ pub(super) fn collect_draw_lists_for_camera(
         || world.get_resource::<UnlitPipelineRes>().is_none()
         || world.get_resource::<DefaultMaterialBindGroups>().is_none()
         || world.get_resource::<MaterialStore>().is_none()
+        || world.get_resource::<AuthoredMaterialGpuStore>().is_none()
         || world.get_resource::<VisibilityBitset3D>().is_none()
     {
         return false;
@@ -49,6 +50,7 @@ pub(super) fn collect_draw_lists_for_camera(
         let unlit_pipeline = world.resource::<UnlitPipelineRes>();
         let default_materials = world.resource::<DefaultMaterialBindGroups>();
         let material_store = world.resource::<MaterialStore>();
+        let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
         let entities = world.all_entities().collect::<Vec<_>>();
         let frustum = job.camera.frustum(&job.transform);
@@ -74,42 +76,24 @@ pub(super) fn collect_draw_lists_for_camera(
                 continue;
             }
 
-            let Some(material) = material_store.material(renderer.material) else {
-                // Per-frame while the referenced material is still loading.
-                tracing::trace!(
-                    "collect_draw_lists: skipping entity {:?} with missing or unsupported material {:?}",
-                    entity,
-                    renderer.material
-                );
-                continue;
-            };
-            let material_info = material.pass_info();
-            let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
-            let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
-            if !is_transparent && !material_info.passes.contains(list.required_pass()) {
-                continue;
-            }
-            let Some(material_bind_group) = material_bind_groups.get_or_update(
+            let Some(prepared) = prepare_material_draw(
+                "mesh",
+                entity,
                 renderer.material,
-                material,
+                Some(&material_store),
+                Some(&authored_materials),
+                &mut material_bind_groups,
                 &gpu,
                 &mut buffers,
                 &mut bind_groups,
                 &mut textures,
                 &mut runtime_textures,
                 &mut samplers,
-                default_materials.layout_for_pipeline(material_info.pipeline),
-                default_materials.white_texture,
+                &default_materials,
             ) else {
-                tracing::debug!(
-                    "collect_draw_lists: skipping entity {:?} because material {:?} has no GPU binding",
-                    entity,
-                    renderer.material
-                );
                 continue;
             };
-            let material_bind_groups =
-                MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group);
+            let is_transparent = prepared.is_transparent();
 
             let lod_level = world
                 .get_component::<LodIndex>(entity)
@@ -155,36 +139,58 @@ pub(super) fn collect_draw_lists_for_camera(
                 .map(|c| c.0 != 0.0)
                 .unwrap_or(false);
             let camera_distance = transform.position.distance(job.transform.position);
-            let command = DrawCommand {
-                entity_index: entity.index(),
-                material_id: renderer.material,
-                gpu_mesh,
-                vertex_buffer_override,
-                model_matrix,
-                bounds_center,
-                bounds_radius,
-                material_bind_groups,
-                model_bind_group,
-                alpha_mode: material_info.alpha_mode,
-                pipeline_kind: material_info.pipeline,
-                material_passes: material_info.passes,
-                casts_shadows: renderer.casts_shadows,
-                indirect_args_offset: None,
-                sort_key: if is_transparent {
-                    SortKey::encode_transparent(
-                        renderer.sort_layer,
-                        renderer.sort_order,
-                        camera_distance,
-                        entity.index(),
-                    )
-                } else {
-                    SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
-                },
-                crossfade,
-                double_sided: material.double_sided(),
+            let sort_key = if is_transparent {
+                SortKey::encode_transparent(
+                    renderer.sort_layer,
+                    renderer.sort_order,
+                    camera_distance,
+                    entity.index(),
+                )
+            } else {
+                SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
             };
-
-            push_draw_command(&mut draw_lists, command, list);
+            match prepared {
+                PreparedRendererMaterial::Builtin(prepared) => {
+                    let command = DrawCommand {
+                        entity_index: entity.index(),
+                        material_id: renderer.material,
+                        gpu_mesh,
+                        vertex_buffer_override,
+                        model_matrix,
+                        bounds_center,
+                        bounds_radius,
+                        material_bind_groups: prepared.material_bind_groups,
+                        model_bind_group,
+                        alpha_mode: prepared.alpha_mode,
+                        pipeline_kind: prepared.pipeline_kind,
+                        material_passes: prepared.material_passes,
+                        casts_shadows: renderer.casts_shadows,
+                        indirect_args_offset: None,
+                        sort_key,
+                        crossfade,
+                        double_sided: prepared.double_sided,
+                    };
+                    push_draw_command(&mut draw_lists, command, prepared.list);
+                }
+                PreparedRendererMaterial::Authored(prepared) => {
+                    draw_lists.push_authored(AuthoredDrawCommand {
+                        entity_index: entity.index(),
+                        material_id: renderer.material,
+                        gpu_mesh,
+                        vertex_buffer_override,
+                        model_matrix,
+                        bounds_center,
+                        bounds_radius,
+                        material_bind_group: prepared.material_bind_group,
+                        model_bind_group,
+                        pipeline: prepared.pipeline,
+                        phase: prepared.phase,
+                        indirect_args_offset: None,
+                        sort_key,
+                        crossfade,
+                    });
+                }
+            }
         }
 
         if let Some(store) = skinned_gpu_store.as_mut() {
@@ -207,41 +213,24 @@ pub(super) fn collect_draw_lists_for_camera(
                     continue;
                 }
 
-                let Some(material) = material_store.material(renderer.material) else {
-                    tracing::debug!(
-                        "collect_draw_lists: skipping skinned entity {:?} with missing or unsupported material {:?}",
-                        entity,
-                        renderer.material
-                    );
-                    continue;
-                };
-                let material_info = material.pass_info();
-                let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
-                let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
-                if !is_transparent && !material_info.passes.contains(list.required_pass()) {
-                    continue;
-                }
-                let Some(material_bind_group) = material_bind_groups.get_or_update(
+                let Some(prepared) = prepare_material_draw(
+                    "skinned mesh",
+                    entity,
                     renderer.material,
-                    material,
+                    Some(&material_store),
+                    Some(&authored_materials),
+                    &mut material_bind_groups,
                     &gpu,
                     &mut buffers,
                     &mut bind_groups,
                     &mut textures,
                     &mut runtime_textures,
                     &mut samplers,
-                    default_materials.layout_for_pipeline(material_info.pipeline),
-                    default_materials.white_texture,
+                    &default_materials,
                 ) else {
-                    tracing::debug!(
-                        "collect_draw_lists: skipping skinned entity {:?} because material {:?} has no GPU binding",
-                        entity,
-                        renderer.material
-                    );
                     continue;
                 };
-                let material_bind_groups =
-                    MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group);
+                let is_transparent = prepared.is_transparent();
 
                 let Some(mesh) = mesh_filter.mesh.get() else {
                     continue;
@@ -294,36 +283,58 @@ pub(super) fn collect_draw_lists_for_camera(
                     .map(|c| c.0 != 0.0)
                     .unwrap_or(false);
                 let camera_distance = transform.position.distance(job.transform.position);
-                let command = DrawCommand {
-                    entity_index: entity.index(),
-                    material_id: renderer.material,
-                    gpu_mesh,
-                    vertex_buffer_override: Some(skinned_vertex_buffer),
-                    model_matrix,
-                    bounds_center,
-                    bounds_radius,
-                    material_bind_groups,
-                    model_bind_group,
-                    alpha_mode: material_info.alpha_mode,
-                    pipeline_kind: material_info.pipeline,
-                    material_passes: material_info.passes,
-                    casts_shadows: renderer.casts_shadows,
-                    indirect_args_offset: None,
-                    sort_key: if is_transparent {
-                        SortKey::encode_transparent(
-                            renderer.sort_layer,
-                            renderer.sort_order,
-                            camera_distance,
-                            entity.index(),
-                        )
-                    } else {
-                        SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
-                    },
-                    crossfade,
-                    double_sided: material.double_sided(),
+                let sort_key = if is_transparent {
+                    SortKey::encode_transparent(
+                        renderer.sort_layer,
+                        renderer.sort_order,
+                        camera_distance,
+                        entity.index(),
+                    )
+                } else {
+                    SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 };
-
-                push_draw_command(&mut draw_lists, command, list);
+                match prepared {
+                    PreparedRendererMaterial::Builtin(prepared) => {
+                        let command = DrawCommand {
+                            entity_index: entity.index(),
+                            material_id: renderer.material,
+                            gpu_mesh,
+                            vertex_buffer_override: Some(skinned_vertex_buffer),
+                            model_matrix,
+                            bounds_center,
+                            bounds_radius,
+                            material_bind_groups: prepared.material_bind_groups,
+                            model_bind_group,
+                            alpha_mode: prepared.alpha_mode,
+                            pipeline_kind: prepared.pipeline_kind,
+                            material_passes: prepared.material_passes,
+                            casts_shadows: renderer.casts_shadows,
+                            indirect_args_offset: None,
+                            sort_key,
+                            crossfade,
+                            double_sided: prepared.double_sided,
+                        };
+                        push_draw_command(&mut draw_lists, command, prepared.list);
+                    }
+                    PreparedRendererMaterial::Authored(prepared) => {
+                        draw_lists.push_authored(AuthoredDrawCommand {
+                            entity_index: entity.index(),
+                            material_id: renderer.material,
+                            gpu_mesh,
+                            vertex_buffer_override: Some(skinned_vertex_buffer),
+                            model_matrix,
+                            bounds_center,
+                            bounds_radius,
+                            material_bind_group: prepared.material_bind_group,
+                            model_bind_group,
+                            pipeline: prepared.pipeline,
+                            phase: prepared.phase,
+                            indirect_args_offset: None,
+                            sort_key,
+                            crossfade,
+                        });
+                    }
+                }
             }
             store.cleanup_stale(&live_skinned_entities, &mut buffers);
         }
@@ -356,7 +367,8 @@ pub(super) fn collect_draw_lists_for_camera(
                 "billboard",
                 entity,
                 renderer.material,
-                &material_store,
+                Some(&material_store),
+                Some(&authored_materials),
                 &mut material_bind_groups,
                 &gpu,
                 &mut buffers,
@@ -394,47 +406,73 @@ pub(super) fn collect_draw_lists_for_camera(
                 .map(|c| c.0 != 0.0)
                 .unwrap_or(false);
             let camera_distance = transform.position.distance(job.transform.position);
-            let command = DrawCommand {
-                entity_index: entity.index(),
-                material_id: renderer.material,
-                gpu_mesh,
-                vertex_buffer_override: None,
-                model_matrix,
-                bounds_center: transform.position,
-                bounds_radius: radius,
-                material_bind_groups: prepared.material_bind_groups,
-                model_bind_group,
-                alpha_mode: prepared.alpha_mode,
-                pipeline_kind: prepared.pipeline_kind,
-                material_passes: prepared.material_passes,
-                casts_shadows: false,
-                indirect_args_offset: None,
-                sort_key: if prepared.is_transparent {
-                    SortKey::encode_transparent(
-                        renderer.sort_layer,
-                        renderer.sort_order,
-                        camera_distance,
-                        entity.index(),
-                    )
-                } else {
-                    SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
-                },
-                crossfade,
-                double_sided: prepared.double_sided,
+            let sort_key = if prepared.is_transparent() {
+                SortKey::encode_transparent(
+                    renderer.sort_layer,
+                    renderer.sort_order,
+                    camera_distance,
+                    entity.index(),
+                )
+            } else {
+                SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
             };
-            push_draw_command(&mut draw_lists, command, prepared.list);
+            match prepared {
+                PreparedRendererMaterial::Builtin(prepared) => {
+                    let command = DrawCommand {
+                        entity_index: entity.index(),
+                        material_id: renderer.material,
+                        gpu_mesh,
+                        vertex_buffer_override: None,
+                        model_matrix,
+                        bounds_center: transform.position,
+                        bounds_radius: radius,
+                        material_bind_groups: prepared.material_bind_groups,
+                        model_bind_group,
+                        alpha_mode: prepared.alpha_mode,
+                        pipeline_kind: prepared.pipeline_kind,
+                        material_passes: prepared.material_passes,
+                        casts_shadows: false,
+                        indirect_args_offset: None,
+                        sort_key,
+                        crossfade,
+                        double_sided: prepared.double_sided,
+                    };
+                    push_draw_command(&mut draw_lists, command, prepared.list);
+                }
+                PreparedRendererMaterial::Authored(prepared) => {
+                    draw_lists.push_authored(AuthoredDrawCommand {
+                        entity_index: entity.index(),
+                        material_id: renderer.material,
+                        gpu_mesh,
+                        vertex_buffer_override: None,
+                        model_matrix,
+                        bounds_center: transform.position,
+                        bounds_radius: radius,
+                        material_bind_group: prepared.material_bind_group,
+                        model_bind_group,
+                        pipeline: prepared.pipeline,
+                        phase: prepared.phase,
+                        indirect_args_offset: None,
+                        sort_key,
+                        crossfade,
+                    });
+                }
+            }
         }
     }
 
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     let material_store = world.resource::<MaterialStore>();
+    let authored_store = world.resource::<AuthoredMaterialStore>();
     material_bind_groups.cleanup_stale(
         &live_materials,
         Some(&*material_store),
+        Some(&*authored_store),
         &mut buffers,
         &mut bind_groups,
         &mut textures,
     );
+    drop(authored_store);
     drop(material_store);
     draw_lists.sort();
     if let Some(instances) = instance_buffer.as_mut() {

@@ -155,6 +155,7 @@ albedo_texture = "{texture_id}"
 
     assert_eq!(material.shader.id(), shader_id);
     assert_eq!(material.uniform_size, 32);
+    assert_eq!(material.uniform_visibility.bits(), (1 << 0) | (1 << 1));
     assert!(matches!(
         &material.properties[0],
         acacia_material::MaterialProperty::Color { offset: 0, .. }
@@ -163,15 +164,18 @@ albedo_texture = "{texture_id}"
         &material.properties[1],
         acacia_material::MaterialProperty::Float { offset: 16, .. }
     ));
-    assert!(matches!(
-        &material.properties[2],
+    let texture_visibility = match &material.properties[2] {
         acacia_material::MaterialProperty::Texture2d {
             binding: 1,
             sampler_binding: 2,
+            visibility,
             ..
-        }
-    ));
+        } => *visibility,
+        property => panic!("unexpected texture property: {property:?}"),
+    };
+    assert_eq!(texture_visibility.bits(), 1 << 1);
     assert_eq!(material.samplers[0].binding, 2);
+    assert_eq!(material.samplers[0].visibility.bits(), 1 << 1);
     assert_eq!(material.passes[0].name, "surface");
     assert!(material.passes[0].depth_write);
     assert_ne!(material.abi_digest, [0; 32]);

@@ -33,7 +33,8 @@ use serde::Deserialize;
 
 use typed::{bake_typed_acaciadata, unsupported_typed_acaciadata};
 
-const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output";
+const ACACIADATA_IMPORTER_ALGORITHM: &str =
+    "binary-value-typed-payload-canonical-output-material-binding-visibility";
 const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
 const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";

@@ -1,4 +1,5 @@
 use acacia_core::AssetRef;
+use acacia_gpu::ShaderStages;
 use acacia_image::Texture;
 use acacia_shader::Shader;
 
@@ -23,10 +24,12 @@ fn material_shader_loader_declares_shader_and_default_texture_dependencies() {
         interface_digest: [2; 32],
         descriptor_digest: [3; 32],
         uniform_size: 0,
+        uniform_visibility: ShaderStages::empty(),
         properties: vec![MaterialProperty::Texture2d {
             name: "albedo".to_string(),
             binding: 1,
             sampler_binding: 2,
+            visibility: ShaderStages::FRAGMENT,
             color_space: MaterialTextureColorSpace::Srgb,
             default: AssetRef::<Texture>::new(texture_id),
         }],
@@ -79,6 +82,7 @@ fn authored_material_loaders_reject_unbuilt_payloads() {
         interface_digest: [0; 32],
         descriptor_digest: [0; 32],
         uniform_size: 0,
+        uniform_visibility: ShaderStages::empty(),
         properties: Vec::new(),
         samplers: Vec::new(),
         passes: Vec::new(),

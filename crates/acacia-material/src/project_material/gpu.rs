@@ -1,0 +1,542 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_core::{AssetId, Resource};
+use acacia_ecs::World;
+use acacia_gpu::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
+    BufferStore, GpuDevice, PipelineCache, RenderPipelineHandle, SamplerCache, ShaderModuleHandle,
+    ShaderModuleStore, TextureStore,
+};
+use acacia_render::RenderTargetSettings;
+use acacia_render3d::MaterialId;
+use acacia_shader::ShaderVariantCache;
+
+use crate::draw::{DefaultMaterialBindGroups, MaterialBindGroupStore, UploadColorSpace};
+use crate::{LitPipelineRes, MaterialPassPhase, MaterialTextureColorSpace};
+
+use super::pipeline::{create_material_layout, create_surface_pipeline, primary_surface_pass};
+use super::{AuthoredMaterialAsset, AuthoredMaterialStore};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AuthoredMaterialGpu {
+    pub pipeline: RenderPipelineHandle,
+    pub bind_group: BindGroupHandle,
+    pub phase: MaterialPassPhase,
+}
+
+#[derive(Clone, Copy)]
+struct ShaderGpuEntry {
+    descriptor_digest: [u8; 32],
+    layout: BindGroupLayoutHandle,
+    module: ShaderModuleHandle,
+    pipeline: RenderPipelineHandle,
+    phase: MaterialPassPhase,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct TextureSignature {
+    asset_id: Option<AssetId>,
+    ready: bool,
+    version: u64,
+    texture: u64,
+    sampler: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct InstanceGpuSignature {
+    shader_descriptor_digest: [u8; 32],
+    value_digest: [u8; 32],
+    textures: Vec<TextureSignature>,
+}
+
+struct InstanceGpuEntry {
+    shader_id: AssetId,
+    signature: InstanceGpuSignature,
+    buffer: Option<BufferHandle>,
+    material: AuthoredMaterialGpu,
+}
+
+pub struct AuthoredMaterialGpuStore {
+    shaders: HashMap<AssetId, ShaderGpuEntry>,
+    materials: HashMap<MaterialId, InstanceGpuEntry>,
+    warned_multi_pass: HashSet<AssetId>,
+    reported_failures: HashMap<MaterialId, String>,
+}
+
+impl Resource for AuthoredMaterialGpuStore {}
+
+impl AuthoredMaterialGpuStore {
+    pub fn new() -> Self {
+        Self {
+            shaders: HashMap::new(),
+            materials: HashMap::new(),
+            warned_multi_pass: HashSet::new(),
+            reported_failures: HashMap::new(),
+        }
+    }
+
+    pub fn get(&self, material: MaterialId) -> Option<AuthoredMaterialGpu> {
+        self.materials.get(&material).map(|entry| entry.material)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn prepare(
+        &mut self,
+        material_id: MaterialId,
+        asset: &AuthoredMaterialAsset,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &mut TextureStore,
+        material_textures: &mut MaterialBindGroupStore,
+        samplers: &mut SamplerCache,
+        shader_cache: &mut ShaderVariantCache,
+        shader_modules: &mut ShaderModuleStore,
+        pipelines: &mut PipelineCache,
+        fixed_layouts: [BindGroupLayoutHandle; 4],
+        target: RenderTargetSettings,
+        white_texture: acacia_gpu::TextureHandle,
+    ) -> Result<(), String> {
+        if asset.instance.shader_descriptor_digest != asset.shader.descriptor_digest {
+            return Err("material instance was baked against a different shader descriptor".into());
+        }
+        let shader_id = asset.shader_id();
+        let shader_gpu = self.ensure_shader(
+            shader_id,
+            asset,
+            gpu,
+            buffers,
+            bind_groups,
+            shader_cache,
+            shader_modules,
+            pipelines,
+            fixed_layouts,
+            target,
+        )?;
+
+        let resolved = resolve_textures(
+            asset,
+            gpu,
+            textures,
+            material_textures,
+            samplers,
+            white_texture,
+        )?;
+        let signature = InstanceGpuSignature {
+            shader_descriptor_digest: asset.instance.shader_descriptor_digest,
+            value_digest: asset.instance.value_digest,
+            textures: resolved
+                .iter()
+                .map(|binding| TextureSignature {
+                    asset_id: binding.asset_id,
+                    ready: binding.ready,
+                    version: binding.version,
+                    texture: binding.texture.to_bits(),
+                    sampler: binding.sampler.to_bits(),
+                })
+                .collect(),
+        };
+        if self
+            .materials
+            .get(&material_id)
+            .is_some_and(|entry| entry.signature == signature)
+        {
+            return Ok(());
+        }
+
+        self.destroy_material(material_id, buffers, bind_groups);
+        let uniform_bytes = bytemuck::cast_slice(asset.instance.uniform_words.as_slice());
+        if uniform_bytes.len() != asset.shader.uniform_size as usize {
+            return Err(format!(
+                "material uniform payload is {} bytes, shader requires {}",
+                uniform_bytes.len(),
+                asset.shader.uniform_size
+            ));
+        }
+        let buffer = (!uniform_bytes.is_empty()).then(|| {
+            buffers.create_init(
+                gpu,
+                "authored_material",
+                uniform_bytes,
+                acacia_gpu::BufferUsages::UNIFORM,
+            )
+        });
+
+        let mut entries = Vec::with_capacity(resolved.len() * 2 + usize::from(buffer.is_some()));
+        if let Some(buffer) = buffer {
+            entries.push(BindGroupEntry::Buffer {
+                binding: 0,
+                handle: buffer,
+            });
+        }
+        for (texture, resolved) in asset.instance.textures.iter().zip(&resolved) {
+            entries.push(BindGroupEntry::TextureView {
+                binding: texture.binding,
+                handle: resolved.texture,
+            });
+        }
+        for sampler in &asset.shader.samplers {
+            let resolved = asset
+                .instance
+                .textures
+                .iter()
+                .zip(&resolved)
+                .find_map(|(texture, resolved)| {
+                    (texture.sampler_binding == sampler.binding).then_some(resolved)
+                })
+                .ok_or_else(|| {
+                    format!(
+                        "material sampler '{}' has no resolved texture user",
+                        sampler.name
+                    )
+                })?;
+            entries.push(BindGroupEntry::Sampler {
+                binding: sampler.binding,
+                handle: resolved.sampler,
+            });
+        }
+        entries.sort_by_key(|entry| match entry {
+            BindGroupEntry::Buffer { binding, .. }
+            | BindGroupEntry::TextureView { binding, .. }
+            | BindGroupEntry::Sampler { binding, .. } => *binding,
+        });
+        let bind_group = match bind_groups.create_group(
+            gpu,
+            shader_gpu.layout,
+            &entries,
+            buffers,
+            textures,
+            samplers,
+        ) {
+            Ok(bind_group) => bind_group,
+            Err(error) => {
+                if let Some(buffer) = buffer {
+                    let _ = buffers.destroy(buffer);
+                }
+                return Err(error.to_string());
+            }
+        };
+        self.materials.insert(
+            material_id,
+            InstanceGpuEntry {
+                shader_id,
+                signature,
+                buffer,
+                material: AuthoredMaterialGpu {
+                    pipeline: shader_gpu.pipeline,
+                    bind_group,
+                    phase: shader_gpu.phase,
+                },
+            },
+        );
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ensure_shader(
+        &mut self,
+        shader_id: AssetId,
+        asset: &AuthoredMaterialAsset,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        shader_cache: &mut ShaderVariantCache,
+        shader_modules: &mut ShaderModuleStore,
+        pipelines: &mut PipelineCache,
+        fixed_layouts: [BindGroupLayoutHandle; 4],
+        target: RenderTargetSettings,
+    ) -> Result<ShaderGpuEntry, String> {
+        if let Some(entry) = self.shaders.get(&shader_id).copied() {
+            if entry.descriptor_digest == asset.shader.descriptor_digest
+                && shader_modules.get(entry.module).is_ok()
+                && pipelines.get_render(entry.pipeline).is_ok()
+            {
+                return Ok(entry);
+            }
+            self.invalidate_shader_entry(shader_id, buffers, pipelines, bind_groups);
+        }
+
+        let surface_pass = primary_surface_pass(&asset.shader).ok_or_else(|| {
+            "material shader has no opaque or transparent surface pass".to_string()
+        })?;
+        let surface_count = asset
+            .shader
+            .passes
+            .iter()
+            .filter(|pass| {
+                matches!(
+                    pass.phase,
+                    MaterialPassPhase::Opaque | MaterialPassPhase::Transparent
+                )
+            })
+            .count();
+        if surface_count > 1 && self.warned_multi_pass.insert(shader_id) {
+            tracing::warn!(
+                "authored material shader {shader_id} declares {surface_count} surface passes; \
+                 this runtime slice executes only the first until ordered-pass execution lands"
+            );
+        }
+        let module = shader_cache
+            .get_or_create(asset.shader_asset.key(), gpu, shader_modules)
+            .map_err(|error| error.to_string())?;
+        let layout = create_material_layout(gpu, bind_groups, &asset.shader);
+        let pipeline = match create_surface_pipeline(
+            gpu,
+            shader_modules,
+            bind_groups,
+            pipelines,
+            module,
+            fixed_layouts,
+            layout,
+            target,
+            surface_pass,
+        ) {
+            Ok(pipeline) => pipeline,
+            Err(error) => {
+                let _ = bind_groups.destroy_layout(layout);
+                return Err(error.to_string());
+            }
+        };
+        let entry = ShaderGpuEntry {
+            descriptor_digest: asset.shader.descriptor_digest,
+            layout,
+            module,
+            pipeline,
+            phase: surface_pass.phase,
+        };
+        self.shaders.insert(shader_id, entry);
+        Ok(entry)
+    }
+
+    fn invalidate_shader_entry(
+        &mut self,
+        shader_id: AssetId,
+        buffers: &mut BufferStore,
+        pipelines: &mut PipelineCache,
+        bind_groups: &mut BindGroupStore,
+    ) {
+        let Some(entry) = self.shaders.remove(&shader_id) else {
+            return;
+        };
+        let stale_materials = self
+            .materials
+            .iter()
+            .filter_map(|(id, material)| (material.shader_id == shader_id).then_some(*id))
+            .collect::<Vec<_>>();
+        for material in stale_materials {
+            self.destroy_material(material, buffers, bind_groups);
+        }
+        pipelines.invalidate_layout(&[entry.layout]);
+        let _ = bind_groups.destroy_layout(entry.layout);
+    }
+
+    fn destroy_material(
+        &mut self,
+        material_id: MaterialId,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+    ) {
+        let Some(entry) = self.materials.remove(&material_id) else {
+            return;
+        };
+        if let Some(buffer) = entry.buffer {
+            let _ = buffers.destroy(buffer);
+        }
+        let _ = bind_groups.destroy_group(entry.material.bind_group);
+    }
+
+    fn cleanup_stale(
+        &mut self,
+        live_materials: &HashSet<MaterialId>,
+        live_shaders: &HashSet<AssetId>,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        pipelines: &mut PipelineCache,
+    ) {
+        let stale_materials = self
+            .materials
+            .keys()
+            .copied()
+            .filter(|id| !live_materials.contains(id))
+            .collect::<Vec<_>>();
+        for id in stale_materials {
+            self.destroy_material(id, buffers, bind_groups);
+            self.reported_failures.remove(&id);
+        }
+        let stale_shaders = self
+            .shaders
+            .keys()
+            .copied()
+            .filter(|id| !live_shaders.contains(id))
+            .collect::<Vec<_>>();
+        for id in stale_shaders {
+            self.invalidate_shader_entry(id, buffers, pipelines, bind_groups);
+            self.warned_multi_pass.remove(&id);
+        }
+        self.reported_failures
+            .retain(|id, _| live_materials.contains(id));
+    }
+}
+
+impl Default for AuthoredMaterialGpuStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_textures(
+    asset: &AuthoredMaterialAsset,
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    material_textures: &mut MaterialBindGroupStore,
+    samplers: &mut SamplerCache,
+    white_texture: acacia_gpu::TextureHandle,
+) -> Result<Vec<crate::material::ResolvedTextureBinding>, String> {
+    asset
+        .instance
+        .textures
+        .iter()
+        .zip(&asset.textures)
+        .map(|(texture, handle)| {
+            let sampler = asset
+                .shader
+                .samplers
+                .iter()
+                .find(|sampler| sampler.binding == texture.sampler_binding)
+                .ok_or_else(|| {
+                    format!(
+                        "texture '{}' references missing sampler binding {}",
+                        texture.name, texture.sampler_binding
+                    )
+                })?;
+            Ok(material_textures.resolve_authored_texture(
+                crate::material::AssetTextureSource {
+                    asset: handle.as_ref(),
+                    sampler: sampler.state,
+                },
+                match texture.color_space {
+                    MaterialTextureColorSpace::Srgb => UploadColorSpace::Srgb,
+                    MaterialTextureColorSpace::Linear => UploadColorSpace::Linear,
+                },
+                gpu,
+                textures,
+                samplers,
+                white_texture,
+            ))
+        })
+        .collect()
+}
+
+pub fn prepare_authored_material_gpu(world: &mut World) {
+    let assets = world
+        .get_resource::<AuthoredMaterialStore>()
+        .map(|store| {
+            store
+                .iter()
+                .map(|(id, asset)| (id, asset.clone()))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if world.get_resource::<GpuDevice>().is_none()
+        || world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<BindGroupStore>().is_none()
+        || world.get_resource::<TextureStore>().is_none()
+        || world.get_resource::<MaterialBindGroupStore>().is_none()
+        || world.get_resource::<SamplerCache>().is_none()
+        || world.get_resource::<ShaderVariantCache>().is_none()
+        || world.get_resource::<ShaderModuleStore>().is_none()
+        || world.get_resource::<PipelineCache>().is_none()
+        || world.get_resource::<DefaultMaterialBindGroups>().is_none()
+        || world.get_resource::<LitPipelineRes>().is_none()
+    {
+        return;
+    }
+
+    let target = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    let fixed_layouts = {
+        let pipeline = world.resource::<LitPipelineRes>();
+        [
+            pipeline.camera_bg_layout,
+            pipeline.light_bg_layout,
+            pipeline.model_bg_layout,
+            pipeline.instance_bg_layout,
+        ]
+    };
+    let white_texture = world.resource::<DefaultMaterialBindGroups>().white_texture;
+
+    let gpu = world.remove_resource::<GpuDevice>().unwrap();
+    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+    let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
+    let mut textures = world.remove_resource::<TextureStore>().unwrap();
+    let mut material_textures = world.remove_resource::<MaterialBindGroupStore>().unwrap();
+    let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
+    let mut shader_cache = world.remove_resource::<ShaderVariantCache>().unwrap();
+    let mut shader_modules = world.remove_resource::<ShaderModuleStore>().unwrap();
+    let mut pipelines = world.remove_resource::<PipelineCache>().unwrap();
+    let mut authored_gpu = world
+        .remove_resource::<AuthoredMaterialGpuStore>()
+        .unwrap_or_default();
+    let live_materials = assets.iter().map(|(id, _)| *id).collect::<HashSet<_>>();
+    let live_shaders = assets
+        .iter()
+        .map(|(_, asset)| asset.shader_id())
+        .collect::<HashSet<_>>();
+
+    for (material_id, asset) in &assets {
+        match authored_gpu.prepare(
+            *material_id,
+            asset,
+            &gpu,
+            &mut buffers,
+            &mut bind_groups,
+            &mut textures,
+            &mut material_textures,
+            &mut samplers,
+            &mut shader_cache,
+            &mut shader_modules,
+            &mut pipelines,
+            fixed_layouts,
+            target,
+            white_texture,
+        ) {
+            Ok(()) => {
+                authored_gpu.reported_failures.remove(material_id);
+            }
+            Err(error) => {
+                let changed = authored_gpu
+                    .reported_failures
+                    .get(material_id)
+                    .is_none_or(|reported| reported != &error);
+                if changed {
+                    tracing::warn!(
+                        "authored material {} is not GPU-ready: {error}",
+                        material_id.0
+                    );
+                    authored_gpu.reported_failures.insert(*material_id, error);
+                }
+            }
+        }
+    }
+    authored_gpu.cleanup_stale(
+        &live_materials,
+        &live_shaders,
+        &mut buffers,
+        &mut bind_groups,
+        &mut pipelines,
+    );
+
+    world.insert_resource(gpu);
+    world.insert_resource(buffers);
+    world.insert_resource(bind_groups);
+    world.insert_resource(textures);
+    world.insert_resource(material_textures);
+    world.insert_resource(samplers);
+    world.insert_resource(shader_cache);
+    world.insert_resource(shader_modules);
+    world.insert_resource(pipelines);
+    world.insert_resource(authored_gpu);
+}

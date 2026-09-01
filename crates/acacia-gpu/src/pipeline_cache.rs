@@ -51,11 +51,13 @@ pub struct ComputePipelineDescriptor<'a> {
 pub struct RenderPipelineEntry {
     pub(crate) pipeline: RenderPipeline,
     pub(crate) shader_handles: Vec<ShaderModuleHandle>,
+    pub(crate) layout_handles: Vec<BindGroupLayoutHandle>,
 }
 
 pub struct ComputePipelineEntry {
     pub(crate) pipeline: ComputePipeline,
     pub(crate) shader_handle: ShaderModuleHandle,
+    pub(crate) layout_handles: Vec<BindGroupLayoutHandle>,
 }
 
 pub struct PipelineCache {
@@ -136,6 +138,7 @@ impl PipelineCache {
         let handle = self.render.insert(RenderPipelineEntry {
             pipeline,
             shader_handles,
+            layout_handles: desc.layout.to_vec(),
         });
         self.render_index.insert(hash, handle);
         Ok(handle)
@@ -175,6 +178,7 @@ impl PipelineCache {
         let handle = self.compute.insert(ComputePipelineEntry {
             pipeline,
             shader_handle: desc.shader,
+            layout_handles: desc.layout.to_vec(),
         });
         self.compute_index.insert(hash, handle);
         Ok(handle)
@@ -214,6 +218,45 @@ impl PipelineCache {
                 let entry = self.compute.get(handle).ok()?;
                 handles
                     .contains(&entry.shader_handle)
+                    .then_some((hash, handle))
+            })
+            .collect::<Vec<_>>();
+        for (hash, handle) in compute {
+            self.compute_index.remove(&hash);
+            if let Ok(entry) = self.compute.remove(handle) {
+                entry.pipeline.destroy();
+            }
+        }
+    }
+
+    pub fn invalidate_layout(&mut self, handles: &[BindGroupLayoutHandle]) {
+        let render = self
+            .render_index
+            .iter()
+            .filter_map(|(&hash, &handle)| {
+                let entry = self.render.get(handle).ok()?;
+                entry
+                    .layout_handles
+                    .iter()
+                    .any(|layout| handles.contains(layout))
+                    .then_some((hash, handle))
+            })
+            .collect::<Vec<_>>();
+        for (hash, handle) in render {
+            self.render_index.remove(&hash);
+            if let Ok(entry) = self.render.remove(handle) {
+                entry.pipeline.destroy();
+            }
+        }
+        let compute = self
+            .compute_index
+            .iter()
+            .filter_map(|(&hash, &handle)| {
+                let entry = self.compute.get(handle).ok()?;
+                entry
+                    .layout_handles
+                    .iter()
+                    .any(|layout| handles.contains(layout))
                     .then_some((hash, handle))
             })
             .collect::<Vec<_>>();

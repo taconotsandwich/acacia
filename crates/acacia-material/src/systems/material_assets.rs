@@ -1,32 +1,48 @@
+use std::collections::HashSet;
+
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
 use acacia_loader::AssetServer;
 use acacia_render3d::components::MeshRenderer3D;
+use acacia_render3d::MaterialId;
+use acacia_shader::Shader;
 
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
+use crate::project_material::{AuthoredMaterialAsset, AuthoredMaterialStore};
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
+use crate::{MaterialInstance, MaterialShader};
 
 /// Loads referenced material assets into `MaterialStore` before draw collection.
 pub fn sync_referenced_material_assets(
     renderers: Query<'_, &MeshRenderer3D, Active>,
     server: Option<Res<'_, AssetServer>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
+    mut authored_store: Option<ResMut<'_, AuthoredMaterialStore>>,
 ) {
     let (Some(server), Some(material_store)) = (server, material_store.as_deref_mut()) else {
         return;
     };
 
+    let mut live_authored = HashSet::new();
     for renderer in renderers.iter() {
-        if renderer.material.0 == acacia_core::AssetId::NIL
-            || material_store.contains(renderer.material)
-        {
+        if renderer.material.0 == acacia_core::AssetId::NIL {
             continue;
         }
 
         let material_id = renderer.material.0;
+        if is_authored_material_asset(&server, material_id) {
+            live_authored.insert(renderer.material);
+            if let Some(authored_store) = authored_store.as_deref_mut() {
+                sync_authored_material(&server, renderer.material, material_id, authored_store);
+            }
+            continue;
+        }
+        if material_store.contains(renderer.material) {
+            continue;
+        }
         if is_stylized_material_asset(&server, material_id) {
             let handle = if let Some(handle) = server.get_handle::<StylizedMaterial>(material_id) {
                 handle
@@ -87,6 +103,9 @@ pub fn sync_referenced_material_assets(
             }
             continue;
         }
+    }
+    if let Some(authored_store) = authored_store.as_deref_mut() {
+        authored_store.retain(|id| live_authored.contains(&id));
     }
 }
 
@@ -166,6 +185,59 @@ fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
 
 fn is_unlit_material_asset(server: &AssetServer, id: AssetId) -> bool {
     server.type_name_for_id(id).as_deref() == Some(<UnlitMaterial as Asset>::TYPE_NAME)
+}
+
+fn is_authored_material_asset(server: &AssetServer, id: AssetId) -> bool {
+    server.type_name_for_id(id).as_deref() == Some(<MaterialInstance as Asset>::TYPE_NAME)
+}
+
+fn sync_authored_material(
+    server: &AssetServer,
+    material_id: MaterialId,
+    asset_id: AssetId,
+    store: &mut AuthoredMaterialStore,
+) {
+    let instance_handle = server
+        .get_handle::<MaterialInstance>(asset_id)
+        .unwrap_or_else(|| server.load::<MaterialInstance>(asset_id));
+    let Some(instance) = instance_handle.get() else {
+        return;
+    };
+    let shader_id = instance.shader.id();
+    let shader_handle = server
+        .get_handle::<MaterialShader>(shader_id)
+        .unwrap_or_else(|| server.load::<MaterialShader>(shader_id));
+    let Some(shader) = shader_handle.get() else {
+        return;
+    };
+    let shader_asset_id = shader.shader.id();
+    let shader_asset_handle = server
+        .get_handle::<Shader>(shader_asset_id)
+        .unwrap_or_else(|| server.load::<Shader>(shader_asset_id));
+    let Some(shader_asset) = shader_asset_handle.get() else {
+        return;
+    };
+    let textures = instance
+        .textures
+        .iter()
+        .map(|texture| {
+            (!texture.texture.is_nil()).then(|| {
+                let id = texture.texture.id();
+                server
+                    .get_handle::<acacia_image::Texture>(id)
+                    .unwrap_or_else(|| server.load::<acacia_image::Texture>(id))
+            })
+        })
+        .collect();
+    store.insert(
+        material_id,
+        AuthoredMaterialAsset {
+            instance,
+            shader,
+            shader_asset,
+            textures,
+        },
+    );
 }
 
 #[cfg(test)]

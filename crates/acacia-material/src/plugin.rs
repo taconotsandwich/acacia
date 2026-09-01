@@ -30,6 +30,9 @@ use crate::material::MaterialStore;
 use crate::pbr_features::{
     DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
 };
+use crate::project_material::{
+    prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialStore,
+};
 use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadows, ShadowFeature};
 use crate::skybox_feature::SkyboxFeature;
@@ -46,6 +49,8 @@ impl Plugin for UnlitPlugin {
     fn build(&self, app: &mut App) {
         // Register shared resources (infrastructure from 6g)
         app.add_resource(MaterialStore::new());
+        app.add_resource(AuthoredMaterialStore::new());
+        app.add_resource(AuthoredMaterialGpuStore::new());
         app.add_resource(MeshGpuStore::new());
         app.add_resource(ModelBindGroupStore::new());
         app.add_resource(MaterialBindGroupStore::new());
@@ -155,6 +160,11 @@ impl Plugin for UnlitPlugin {
             "SyncMaterialAssets",
             sync_referenced_material_assets,
         );
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "PrepareAuthoredMaterials",
+            prepare_authored_material_gpu,
+        );
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
         // GPU upload of the InstanceBuffer happens here. The CPU buffer is
@@ -203,6 +213,11 @@ impl Plugin for UnlitPlugin {
         app.schedule.configure_set_order(
             Phase::PreRender,
             "SyncMaterialAssets",
+            "PrepareAuthoredMaterials",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "PrepareAuthoredMaterials",
             "CollectDrawLists",
         );
         app.schedule

@@ -630,6 +630,26 @@ impl RenderFeature for OpaqueUnlitFeature {
                             }
                         }
                     }
+
+                    if let (Some(light_bg), Some(pipelines)) = (
+                        lit_light_bg,
+                        world.get_resource::<acacia_gpu::PipelineCache>(),
+                    ) {
+                        for command in &draw_lists.authored_opaque {
+                            super::project_material::draw_authored_command(
+                                pass,
+                                command,
+                                &pipelines,
+                                res.buffers,
+                                res.bind_groups,
+                                camera_bg,
+                                light_bg,
+                                instance_bg,
+                                indirect_args,
+                                res.gpu.supports_multi_draw_indirect(),
+                            );
+                        }
+                    }
                 }
             });
         });

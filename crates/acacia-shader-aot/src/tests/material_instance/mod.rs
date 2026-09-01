@@ -16,6 +16,8 @@ fn shader() -> (AssetId, MaterialShader) {
             interface_digest: [2; 32],
             descriptor_digest: [3; 32],
             uniform_size: 32,
+            uniform_visibility: acacia_rhi::ShaderStages::VERTEX
+                | acacia_rhi::ShaderStages::FRAGMENT,
             properties: vec![
                 MaterialProperty::Color {
                     name: "tint".to_string(),
@@ -41,6 +43,7 @@ fn shader() -> (AssetId, MaterialShader) {
                     name: "albedo_texture".to_string(),
                     binding: 1,
                     sampler_binding: 2,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
                     color_space: MaterialTextureColorSpace::Srgb,
                     default: AssetRef::nil(),
                 },

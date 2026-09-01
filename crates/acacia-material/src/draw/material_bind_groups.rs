@@ -161,6 +161,7 @@ impl MaterialBindGroupStore {
         &mut self,
         live_materials: &HashSet<MaterialId>,
         material_store: Option<&MaterialStore>,
+        authored_store: Option<&crate::project_material::AuthoredMaterialStore>,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
         texture_store: &mut TextureStore,
@@ -179,8 +180,9 @@ impl MaterialBindGroupStore {
             }
         }
 
-        if let Some(material_store) = material_store {
-            let live_textures = Self::collect_live_pipeline_textures(material_store);
+        if material_store.is_some() || authored_store.is_some() {
+            let live_textures =
+                Self::collect_live_pipeline_textures(material_store, authored_store);
             let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
                 .iter()

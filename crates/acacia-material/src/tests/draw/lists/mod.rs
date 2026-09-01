@@ -118,3 +118,58 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
     assert_eq!(instances.data()[1].bounds_center, [4.0, 5.0, 6.0]);
     assert_eq!(instances.data()[1].bounds_radius, 2.0);
 }
+
+fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDrawCommand {
+    AuthoredDrawCommand {
+        entity_index,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh: GpuMesh {
+            vertex_buffer: BufferHandle::PLACEHOLDER,
+            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: acacia_mesh::VertexFormat::Position,
+        },
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
+        material_bind_group: BindGroupHandle::PLACEHOLDER,
+        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        pipeline: RenderPipelineHandle::PLACEHOLDER,
+        phase,
+        indirect_args_offset: None,
+        sort_key: SortKey::encode(0, entity_index as u16, 0, entity_index),
+        crossfade: false,
+    }
+}
+
+#[test]
+fn authored_draws_route_sort_and_join_the_instance_buffer() {
+    let mut lists = DrawLists::new();
+    lists.push_authored(authored_command(8, MaterialPassPhase::Opaque));
+    lists.push_authored(authored_command(5, MaterialPassPhase::Transparent));
+    lists.push_authored(authored_command(2, MaterialPassPhase::Transparent));
+    lists.sort();
+
+    assert_eq!(lists.authored_opaque[0].entity_index, 8);
+    assert_eq!(
+        lists
+            .authored_transparent
+            .iter()
+            .map(|command| command.entity_index)
+            .collect::<Vec<_>>(),
+        [2, 5]
+    );
+
+    let mut instances = InstanceBuffer::new();
+    lists.rebuild_instance_buffer(&mut instances);
+    assert_eq!(instances.len(), 3);
+    assert_eq!(instances.data()[0].entity_index, 8);
+    assert_eq!(instances.data()[1].entity_index, 2);
+    assert_eq!(instances.data()[2].entity_index, 5);
+
+    lists.clear();
+    assert!(lists.authored_opaque.is_empty());
+    assert!(lists.authored_transparent.is_empty());
+}

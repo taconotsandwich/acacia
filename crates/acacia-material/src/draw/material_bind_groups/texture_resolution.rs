@@ -47,6 +47,18 @@ pub(super) fn pipeline_texture_color_spaces(
 }
 
 impl MaterialBindGroupStore {
+    pub(crate) fn resolve_authored_texture(
+        &mut self,
+        source: AssetTextureSource<'_>,
+        color_space: UploadColorSpace,
+        gpu: &GpuDevice,
+        textures: &mut TextureStore,
+        samplers: &mut SamplerCache,
+        white_texture: TextureHandle,
+    ) -> ResolvedTextureBinding {
+        self.resolve_asset(source, color_space, gpu, textures, samplers, white_texture)
+    }
+
     pub(super) fn resolve_pipeline_textures(
         &mut self,
         material: &dyn Material,
@@ -257,23 +269,48 @@ impl MaterialBindGroupStore {
     }
 
     pub(super) fn collect_live_pipeline_textures(
-        material_store: &MaterialStore,
+        material_store: Option<&MaterialStore>,
+        authored_store: Option<&crate::project_material::AuthoredMaterialStore>,
     ) -> HashMap<MaterialTextureKey, Arc<Texture>> {
         let mut live_textures = HashMap::new();
-        for (_, material) in material_store.iter() {
-            visit_asset_sources(material.texture_sources(), |source, color_space| {
-                let Some(handle) = source else {
-                    return;
-                };
-                let Some(image) = handle.get() else {
-                    return;
-                };
-                if image.is_data_complete() {
-                    live_textures.insert(MaterialTextureKey::new(handle.id(), color_space), image);
+        if let Some(material_store) = material_store {
+            for (_, material) in material_store.iter() {
+                visit_asset_sources(material.texture_sources(), |source, color_space| {
+                    insert_live_texture(&mut live_textures, source, color_space);
+                });
+            }
+        }
+        if let Some(authored_store) = authored_store {
+            for (_, material) in authored_store.iter() {
+                for (texture, handle) in material.instance.textures.iter().zip(&material.textures) {
+                    insert_live_texture(
+                        &mut live_textures,
+                        handle.as_ref(),
+                        match texture.color_space {
+                            crate::MaterialTextureColorSpace::Srgb => UploadColorSpace::Srgb,
+                            crate::MaterialTextureColorSpace::Linear => UploadColorSpace::Linear,
+                        },
+                    );
                 }
-            });
+            }
         }
         live_textures
+    }
+}
+
+fn insert_live_texture(
+    live_textures: &mut HashMap<MaterialTextureKey, Arc<Texture>>,
+    handle: Option<&Handle<Texture>>,
+    color_space: UploadColorSpace,
+) {
+    let Some(handle) = handle else {
+        return;
+    };
+    let Some(image) = handle.get() else {
+        return;
+    };
+    if image.is_data_complete() {
+        live_textures.insert(MaterialTextureKey::new(handle.id(), color_space), image);
     }
 }
 

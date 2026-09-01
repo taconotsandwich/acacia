@@ -1,15 +1,20 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_material::{
-    MaterialBlendMode, MaterialPass, MaterialPassDescriptor, MaterialPassPhase, MaterialProperty,
-    MaterialPropertyDescriptor, MaterialSampler, MaterialShader, MaterialShaderDescriptor,
-    MATERIAL_SHADER_SCHEMA,
+    MaterialProperty, MaterialPropertyDescriptor, MaterialSampler, MaterialShader,
+    MaterialShaderDescriptor, MATERIAL_SHADER_SCHEMA,
 };
-use acacia_rhi::ShaderStage;
+use acacia_rhi::{ShaderStage, ShaderStages};
 use sha2::{Digest, Sha256};
 
 use crate::package::{prepare_variant, PreparedVariant};
 use crate::{compose_project_shader, project_shader_abi_digest, ProjectShaderSource};
+
+mod passes;
+mod visibility;
+
+use passes::compile_passes;
+use visibility::{binding_visibility, material_binding_visibilities};
 
 const MATERIAL_GROUP: u32 = 3;
 const MATERIAL_UNIFORM_BINDING: u32 = 0;
@@ -25,10 +30,17 @@ pub fn compile_material_shader_descriptor(
     validate_reserved_bindings(&prepared)?;
     validate_no_compute_entries(&prepared)?;
 
-    let (uniform_size, properties, claimed_bindings) = compile_properties(descriptor, &prepared)?;
-    let (samplers, sampler_bindings) = compile_samplers(descriptor, &prepared)?;
-    validate_material_binding_coverage(&prepared, &claimed_bindings, &sampler_bindings)?;
     let passes = compile_passes(&descriptor.passes, &prepared)?;
+    let visibility = material_binding_visibilities(&prepared, &passes);
+    let (uniform_size, uniform_visibility, properties, claimed_bindings) =
+        compile_properties(descriptor, &prepared, &visibility)?;
+    let (samplers, sampler_bindings) = compile_samplers(descriptor, &prepared, &visibility)?;
+    validate_material_binding_coverage(
+        &prepared,
+        &claimed_bindings,
+        &sampler_bindings,
+        &visibility,
+    )?;
     let abi_digest = project_shader_abi_digest();
     let descriptor_digest = descriptor_digest(descriptor, abi_digest, prepared.interface_digest)?;
 
@@ -38,6 +50,7 @@ pub fn compile_material_shader_descriptor(
         interface_digest: prepared.interface_digest,
         descriptor_digest,
         uniform_size,
+        uniform_visibility,
         properties,
         samplers,
         passes,
@@ -125,7 +138,8 @@ fn validate_no_compute_entries(prepared: &PreparedVariant) -> Result<(), String>
 fn compile_properties(
     descriptor: &MaterialShaderDescriptor,
     prepared: &PreparedVariant,
-) -> Result<(u32, Vec<MaterialProperty>, HashSet<u32>), String> {
+    visibility: &HashMap<u32, ShaderStages>,
+) -> Result<(u32, ShaderStages, Vec<MaterialProperty>, HashSet<u32>), String> {
     let mut names = HashSet::new();
     for property in &descriptor.properties {
         validate_name("material property", property.name())?;
@@ -154,9 +168,11 @@ fn compile_properties(
     let mut claimed_fields = HashSet::new();
     let mut claimed_bindings = HashSet::new();
     let mut uniform_size = 0;
+    let mut uniform_visibility = ShaderStages::empty();
     let uniform_members: HashMap<String, (u32, naga::Handle<naga::Type>)> =
         if let Some((ty, binding)) = uniform {
             claimed_bindings.insert(binding);
+            uniform_visibility = binding_visibility(visibility, binding, "material uniform")?;
             let mut layouter = naga::proc::Layouter::default();
             layouter
                 .update(prepared.module.to_ctx())
@@ -196,6 +212,11 @@ fn compile_properties(
                     name: name.clone(),
                     binding,
                     sampler_binding,
+                    visibility: binding_visibility(
+                        visibility,
+                        binding,
+                        &format!("material texture '{name}'"),
+                    )?,
                     color_space: *color_space,
                     default: *default,
                 });
@@ -222,7 +243,7 @@ fn compile_properties(
         }
     }
 
-    Ok((uniform_size, compiled, claimed_bindings))
+    Ok((uniform_size, uniform_visibility, compiled, claimed_bindings))
 }
 
 fn material_uniform(
@@ -319,6 +340,7 @@ fn validate_sampler_declared(
 fn compile_samplers(
     descriptor: &MaterialShaderDescriptor,
     prepared: &PreparedVariant,
+    visibility: &HashMap<u32, ShaderStages>,
 ) -> Result<(Vec<MaterialSampler>, HashSet<u32>), String> {
     let mut names = HashSet::new();
     let referenced = descriptor
@@ -350,6 +372,11 @@ fn compile_samplers(
         compiled.push(MaterialSampler {
             name: sampler.name.clone(),
             binding,
+            visibility: binding_visibility(
+                visibility,
+                binding,
+                &format!("material sampler '{}'", sampler.name),
+            )?,
             state: sampler.state,
         });
     }
@@ -360,6 +387,7 @@ fn validate_material_binding_coverage(
     prepared: &PreparedVariant,
     property_bindings: &HashSet<u32>,
     sampler_bindings: &HashSet<u32>,
+    visibility: &HashMap<u32, ShaderStages>,
 ) -> Result<(), String> {
     for (_, variable) in prepared.module.global_variables.iter() {
         let Some(binding) = variable.binding else {
@@ -371,101 +399,22 @@ fn validate_material_binding_coverage(
         if binding.binding == MATERIAL_UNIFORM_BINDING {
             continue;
         }
+        let name = variable.name.as_deref().unwrap_or("<unnamed>");
         if !property_bindings.contains(&binding.binding)
             && !sampler_bindings.contains(&binding.binding)
         {
-            let name = variable.name.as_deref().unwrap_or("<unnamed>");
             return Err(format!(
                 "@group(3) @binding({}) resource '{name}' has no property or sampler descriptor",
                 binding.binding
             ));
         }
+        binding_visibility(
+            visibility,
+            binding.binding,
+            &format!("material resource '{name}'"),
+        )?;
     }
     Ok(())
-}
-
-fn compile_passes(
-    descriptors: &[MaterialPassDescriptor],
-    prepared: &PreparedVariant,
-) -> Result<Vec<MaterialPass>, String> {
-    if descriptors.is_empty() {
-        return Err("material shader must declare at least one pass".to_string());
-    }
-    let entries = prepared
-        .entries
-        .iter()
-        .map(|entry| (entry.name.as_str(), entry.stage))
-        .collect::<HashMap<_, _>>();
-    let mut names = HashSet::new();
-    let mut compiled = Vec::with_capacity(descriptors.len());
-    for pass in descriptors {
-        validate_name("material pass", &pass.name)?;
-        if !names.insert(pass.name.as_str()) {
-            return Err(format!(
-                "material pass '{}' is declared more than once",
-                pass.name
-            ));
-        }
-        require_entry(&entries, &pass.vertex_entry, ShaderStage::Vertex)?;
-        if let Some(fragment) = &pass.fragment_entry {
-            require_entry(&entries, fragment, ShaderStage::Fragment)?;
-        } else if matches!(
-            pass.phase,
-            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent
-        ) {
-            return Err(format!(
-                "{:?} material pass '{}' requires a fragment entry point",
-                pass.phase, pass.name
-            ));
-        }
-        validate_pass_blend(pass)?;
-        compiled.push(MaterialPass {
-            name: pass.name.clone(),
-            phase: pass.phase,
-            vertex_entry: pass.vertex_entry.clone(),
-            fragment_entry: pass.fragment_entry.clone(),
-            cull: pass.cull,
-            front_face: pass.front_face,
-            depth_compare: pass.depth_compare,
-            depth_write: pass
-                .depth_write
-                .unwrap_or_else(|| pass.phase.default_depth_write()),
-            blend: pass.blend,
-        });
-    }
-    Ok(compiled)
-}
-
-fn require_entry(
-    entries: &HashMap<&str, ShaderStage>,
-    name: &str,
-    expected: ShaderStage,
-) -> Result<(), String> {
-    match entries.get(name) {
-        Some(stage) if *stage == expected => Ok(()),
-        Some(stage) => Err(format!(
-            "entry point '{name}' has stage {stage:?}, expected {expected:?}"
-        )),
-        None => Err(format!("shader has no entry point named '{name}'")),
-    }
-}
-
-fn validate_pass_blend(pass: &MaterialPassDescriptor) -> Result<(), String> {
-    match pass.phase {
-        MaterialPassPhase::Transparent if pass.blend == MaterialBlendMode::Opaque => Err(format!(
-            "transparent material pass '{}' must select a blend mode",
-            pass.name
-        )),
-        MaterialPassPhase::Opaque | MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly
-            if pass.blend != MaterialBlendMode::Opaque =>
-        {
-            Err(format!(
-                "{:?} material pass '{}' cannot enable color blending",
-                pass.phase, pass.name
-            ))
-        }
-        _ => Ok(()),
-    }
 }
 
 fn validate_uniform_property_type(

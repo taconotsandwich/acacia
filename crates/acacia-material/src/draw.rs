@@ -4,8 +4,8 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, FrameUploadBatch, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache,
-    SamplerHandle, Tex2DRegistry, TextureHandle, TextureStore,
+    BufferStore, FrameUploadBatch, GpuDevice, Handle as GpuHandle, RenderPipelineHandle,
+    RuntimeTexture, SamplerCache, SamplerHandle, Tex2DRegistry, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -20,6 +20,7 @@ use crate::material::{
     MaterialStore,
 };
 use crate::sort_key::SortKey;
+use crate::MaterialPassPhase;
 
 mod lists;
 mod material_bind_groups;
@@ -59,6 +60,30 @@ pub struct DrawCommand {
     /// set, the draw loop selects the cull-disabled pipeline variant so back
     /// faces are rasterized and the shader flips their shading normal.
     pub double_sided: bool,
+}
+
+pub struct AuthoredDrawCommand {
+    pub entity_index: u32,
+    pub material_id: MaterialId,
+    pub gpu_mesh: GpuMesh,
+    pub vertex_buffer_override: Option<BufferHandle>,
+    pub model_matrix: Mat4,
+    pub bounds_center: Vec3,
+    pub bounds_radius: f32,
+    pub material_bind_group: BindGroupHandle,
+    pub model_bind_group: BindGroupHandle,
+    pub pipeline: RenderPipelineHandle,
+    pub phase: MaterialPassPhase,
+    pub indirect_args_offset: Option<u64>,
+    pub sort_key: SortKey,
+    pub crossfade: bool,
+}
+
+impl AuthoredDrawCommand {
+    pub fn vertex_buffer(&self) -> BufferHandle {
+        self.vertex_buffer_override
+            .unwrap_or(self.gpu_mesh.vertex_buffer)
+    }
 }
 
 impl DrawCommand {

@@ -5,8 +5,8 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Layers};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, Tex2DRegistry,
-    TextureStore,
+    BindGroupHandle, BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache,
+    Tex2DRegistry, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 use acacia_render::scene_referred_scale;
@@ -23,13 +23,15 @@ use glam::{Mat4, Vec2, Vec3};
 
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 use crate::draw::{
-    DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
+    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
     MaterialPassBindGroups, ModelBindGroupStore,
 };
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
+use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialStore};
 use crate::sort_key::SortKey;
 use crate::unlit::UnlitPipelineRes;
+use crate::MaterialPassPhase;
 
 mod camera_collection;
 mod camera_jobs;

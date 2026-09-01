@@ -81,6 +81,8 @@ pub struct DrawLists {
     /// sample the opaque content behind them. Depth-wise these are opaque
     /// draws (depth prepass + shadow casting stay on), not transparent ones.
     pub transmissive: Vec<DrawCommand>,
+    pub authored_opaque: Vec<AuthoredDrawCommand>,
+    pub authored_transparent: Vec<AuthoredDrawCommand>,
 }
 
 impl Resource for DrawLists {}
@@ -106,6 +108,21 @@ fn instance_data_for_command(instance_index: usize, cmd: &DrawCommand) -> Instan
     }
 }
 
+fn instance_data_for_authored(instance_index: usize, cmd: &AuthoredDrawCommand) -> InstanceData {
+    let instance_key = instance_index.min(u32::MAX as usize) as u32;
+    InstanceData {
+        model_matrix: cmd.model_matrix.to_cols_array_2d(),
+        bounds_center: cmd.bounds_center.to_array(),
+        bounds_radius: cmd.bounds_radius,
+        mesh_id: instance_key,
+        material_id: material_instance_key(cmd.material_id),
+        entity_index: cmd.entity_index,
+        lod_level: 0,
+        crossfade_factor: 0.0,
+        _padding: [0.0; 3],
+    }
+}
+
 impl DrawLists {
     pub fn new() -> Self {
         Self {
@@ -116,6 +133,8 @@ impl DrawLists {
             transparent: Vec::new(),
             forward_pbr: Vec::new(),
             transmissive: Vec::new(),
+            authored_opaque: Vec::new(),
+            authored_transparent: Vec::new(),
         }
     }
 
@@ -127,6 +146,8 @@ impl DrawLists {
         self.transparent.clear();
         self.forward_pbr.clear();
         self.transmissive.clear();
+        self.authored_opaque.clear();
+        self.authored_transparent.clear();
     }
 
     /// Sort each draw list bucket by sort key.
@@ -138,6 +159,8 @@ impl DrawLists {
         self.transparent.sort_by_key(|cmd| cmd.sort_key);
         self.forward_pbr.sort_by_key(|cmd| cmd.sort_key);
         self.transmissive.sort_by_key(|cmd| cmd.sort_key);
+        self.authored_opaque.sort_by_key(|cmd| cmd.sort_key);
+        self.authored_transparent.sort_by_key(|cmd| cmd.sort_key);
     }
 
     pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
@@ -167,11 +190,28 @@ impl DrawLists {
                 },
             );
         }
+        for cmd in self
+            .authored_opaque
+            .iter_mut()
+            .chain(self.authored_transparent.iter_mut())
+        {
+            cmd.indirect_args_offset = indirect.push_draw(
+                cmd.entity_index,
+                DrawIndexedIndirectArgs {
+                    index_count: cmd.gpu_mesh.index_count,
+                    instance_count: 1,
+                    first_index: 0,
+                    base_vertex: 0,
+                    first_instance: 0,
+                },
+            );
+        }
     }
 
     pub fn rebuild_instance_buffer(&self, instances: &mut InstanceBuffer) {
         instances.clear();
-        for (instance_index, cmd) in self
+        let mut instance_index = 0;
+        for cmd in self
             .gbuffer
             .iter()
             .chain(self.unlit.iter())
@@ -180,11 +220,29 @@ impl DrawLists {
             .chain(self.transparent.iter())
             .chain(self.forward_pbr.iter())
             .chain(self.transmissive.iter())
-            .enumerate()
         {
             if !instances.try_push(instance_data_for_command(instance_index, cmd)) {
-                break;
+                return;
             }
+            instance_index += 1;
+        }
+        for cmd in self
+            .authored_opaque
+            .iter()
+            .chain(self.authored_transparent.iter())
+        {
+            if !instances.try_push(instance_data_for_authored(instance_index, cmd)) {
+                return;
+            }
+            instance_index += 1;
+        }
+    }
+
+    pub fn push_authored(&mut self, command: AuthoredDrawCommand) {
+        match command.phase {
+            MaterialPassPhase::Opaque => self.authored_opaque.push(command),
+            MaterialPassPhase::Transparent => self.authored_transparent.push(command),
+            MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly => {}
         }
     }
 }

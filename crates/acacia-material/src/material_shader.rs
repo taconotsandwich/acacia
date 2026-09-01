@@ -1,4 +1,5 @@
 use acacia_core::{Asset, AssetRef, Resource};
+use acacia_gpu::ShaderStages;
 use acacia_image::Texture;
 use acacia_shader::Shader;
 use serde::{Deserialize, Serialize};
@@ -186,6 +187,7 @@ pub struct MaterialShader {
     pub interface_digest: [u8; 32],
     pub descriptor_digest: [u8; 32],
     pub uniform_size: u32,
+    pub uniform_visibility: ShaderStages,
     pub properties: Vec<MaterialProperty>,
     pub samplers: Vec<MaterialSampler>,
     pub passes: Vec<MaterialPass>,
@@ -244,6 +246,7 @@ pub enum MaterialProperty {
         name: String,
         binding: u32,
         sampler_binding: u32,
+        visibility: ShaderStages,
         color_space: MaterialTextureColorSpace,
         default: AssetRef<Texture>,
     },
@@ -269,6 +272,7 @@ impl MaterialProperty {
 pub struct MaterialSampler {
     pub name: String,
     pub binding: u32,
+    pub visibility: ShaderStages,
     pub state: TextureSampler,
 }
 

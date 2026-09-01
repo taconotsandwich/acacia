@@ -16,6 +16,8 @@ pub(super) type CollectDrawGpuResources<'a> = (
 
 pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, MaterialStore>>,
+    Option<Res<'a, AuthoredMaterialGpuStore>>,
+    Option<Res<'a, AuthoredMaterialStore>>,
     Option<Res<'a, MeshVertexOverrideStore>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
     Option<ResMut<'a, InstanceBuffer>>,
@@ -80,12 +82,35 @@ pub(super) struct PreparedMaterialDraw {
     pub(super) double_sided: bool,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct PreparedAuthoredDraw {
+    pub(super) material_bind_group: BindGroupHandle,
+    pub(super) pipeline: acacia_gpu::RenderPipelineHandle,
+    pub(super) phase: MaterialPassPhase,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum PreparedRendererMaterial {
+    Builtin(PreparedMaterialDraw),
+    Authored(PreparedAuthoredDraw),
+}
+
+impl PreparedRendererMaterial {
+    pub(super) fn is_transparent(self) -> bool {
+        match self {
+            Self::Builtin(prepared) => prepared.is_transparent,
+            Self::Authored(prepared) => prepared.phase == MaterialPassPhase::Transparent,
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn prepare_material_draw(
     label: &str,
     entity: Entity,
     material_id: MaterialId,
-    material_store: &MaterialStore,
+    material_store: Option<&MaterialStore>,
+    authored_materials: Option<&AuthoredMaterialGpuStore>,
     material_bind_groups: &mut MaterialBindGroupStore,
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
@@ -94,7 +119,15 @@ pub(super) fn prepare_material_draw(
     runtime_textures: &mut Tex2DRegistry,
     samplers: &mut SamplerCache,
     default_materials: &DefaultMaterialBindGroups,
-) -> Option<PreparedMaterialDraw> {
+) -> Option<PreparedRendererMaterial> {
+    if let Some(material) = authored_materials.and_then(|store| store.get(material_id)) {
+        return Some(PreparedRendererMaterial::Authored(PreparedAuthoredDraw {
+            material_bind_group: material.bind_group,
+            pipeline: material.pipeline,
+            phase: material.phase,
+        }));
+    }
+    let material_store = material_store?;
     let Some(material) = material_store.material(material_id) else {
         tracing::debug!(
             "collect_draw_lists: skipping {label} entity {:?} with missing or unsupported material {:?}",
@@ -130,7 +163,7 @@ pub(super) fn prepare_material_draw(
         return None;
     };
 
-    Some(PreparedMaterialDraw {
+    Some(PreparedRendererMaterial::Builtin(PreparedMaterialDraw {
         material_bind_groups: MaterialPassBindGroups::for_passes(
             material_info.passes,
             material_bind_group,
@@ -141,7 +174,7 @@ pub(super) fn prepare_material_draw(
         list,
         is_transparent,
         double_sided: material.double_sided(),
-    })
+    }))
 }
 
 /// Resolve the GPU mesh for `mesh_filter` at the selected LOD `level`,

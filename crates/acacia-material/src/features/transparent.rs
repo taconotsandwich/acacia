@@ -133,7 +133,43 @@ impl RenderFeature for TransparentFeature {
                 // run).
                 let mut current_kind: Option<MaterialPipelineKind> = None;
                 let mut current_pipeline_ptr: Option<*const acacia_gpu::api::RenderPipeline> = None;
-                for cmd in draw_lists.transparent.iter().rev() {
+                let pipelines = world.get_resource::<acacia_gpu::PipelineCache>();
+                let mut builtin_index = draw_lists.transparent.len();
+                let mut authored_index = draw_lists.authored_transparent.len();
+                while builtin_index > 0 || authored_index > 0 {
+                    let authored_next = if authored_index == 0 {
+                        false
+                    } else if builtin_index == 0 {
+                        true
+                    } else {
+                        draw_lists.authored_transparent[authored_index - 1].sort_key
+                            >= draw_lists.transparent[builtin_index - 1].sort_key
+                    };
+                    if authored_next {
+                        authored_index -= 1;
+                        current_kind = None;
+                        current_pipeline_ptr = None;
+                        if let (Some(pipelines), Some(light_bg)) =
+                            (pipelines.as_deref(), lit_light_bg)
+                        {
+                            super::project_material::draw_authored_command(
+                                pass,
+                                &draw_lists.authored_transparent[authored_index],
+                                pipelines,
+                                res.buffers,
+                                res.bind_groups,
+                                camera_bg,
+                                light_bg,
+                                instance_bg,
+                                indirect_args,
+                                res.gpu.supports_multi_draw_indirect(),
+                            );
+                        }
+                        continue;
+                    }
+
+                    builtin_index -= 1;
+                    let cmd = &draw_lists.transparent[builtin_index];
                     if !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                         continue;
                     }
