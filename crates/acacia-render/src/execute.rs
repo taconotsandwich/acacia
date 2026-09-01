@@ -10,8 +10,9 @@ use acacia_gpu::{
 mod record;
 mod schedule;
 
-use record::{record_pass, PassJob};
-use schedule::execute_ready;
+use record::record_pass;
+pub(crate) use record::PassJob;
+pub(crate) use schedule::ReadyExecutor;
 
 impl RenderGraph {
     /// Compile, allocate resources, execute all live passes, and release resources.
@@ -167,31 +168,22 @@ impl RenderGraph {
             );
         }
 
-        let mut order_index = vec![usize::MAX; self.passes.len()];
-        for (index, pass) in compiled.pass_order.iter().enumerate() {
-            order_index[pass.0 as usize] = index;
-        }
-
         // 4. Record pass packets on the engine-owned Rayon pool. A dependent
         // pass starts immediately after its own prerequisites finish, while
         // results remain indexed by stable topological order for submission.
+        let mut recording_executor = std::mem::take(&mut self.recording_executor);
         let jobs = compiled
             .pass_order
             .iter()
             .copied()
-            .map(|pass_id| {
-                PassJob::take(
-                    self,
-                    pass_id,
-                    order_index[pass_id.0 as usize],
-                    timed_pass_count,
-                )
-            })
-            .collect::<Vec<_>>();
-        let mut command_buffers = execute_ready(
-            jobs,
-            &compiled.recording_schedule.initial_dependencies,
+            .enumerate()
+            .map(|(pass_index, pass_id)| {
+                PassJob::take(self, pass_id, pass_index, timed_pass_count)
+            });
+        recording_executor.prepare(jobs, &compiled.recording_schedule.initial_dependencies);
+        recording_executor.execute(
             &compiled.recording_schedule.dependents,
+            compiled.recording_schedule.maximum_frontier_width,
             |job| {
                 record_pass(
                     self,
@@ -210,16 +202,18 @@ impl RenderGraph {
         );
 
         // 5. Resolve profiling queries after all pass packets.
-        if let Some(timestamp_pool) = timestamp_pool {
+        let timestamp_commands = timestamp_pool.map(|timestamp_pool| {
             let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
                 label: Some("render graph timestamp resolve"),
             });
             timestamp_pool.resolve(&mut encoder, timed_pass_count * 2);
-            command_buffers.push(encoder.finish());
-        }
+            encoder.finish()
+        });
 
         // 6. Preserve stable graph order while submitting all recorded packets once.
-        let submission = gpu.submit_ordered(command_buffers);
+        let submission =
+            gpu.submit_ordered(recording_executor.take_results().chain(timestamp_commands));
+        self.recording_executor = recording_executor;
 
         // 7. Return graph-owned resources even when submission reports an error.
         allocations.release_all(pool, buffer_pool);

@@ -4,7 +4,44 @@ use std::sync::{mpsc, Arc, Barrier, Mutex};
 #[cfg(feature = "parallel")]
 use std::time::Duration;
 
-use super::execute_ready;
+use super::ReadyExecutor;
+
+fn execute_ready<J, O, F>(
+    jobs: Vec<J>,
+    initial_dependencies: &[u32],
+    dependents: &[Vec<usize>],
+    execute: F,
+) -> Vec<O>
+where
+    J: Send,
+    O: Send,
+    F: Fn(J) -> O + Sync,
+{
+    let maximum_frontier_width = jobs.len();
+    let mut executor = ReadyExecutor::default();
+    executor.prepare(jobs.into_iter(), initial_dependencies);
+    executor.execute(dependents, maximum_frontier_width, execute);
+    executor.take_results().collect()
+}
+
+#[test]
+fn consecutive_runs_reuse_scheduler_allocations() {
+    let mut executor = ReadyExecutor::default();
+    let dependencies = [0, 0];
+    let dependents = [vec![], vec![]];
+
+    executor.prepare(vec![0, 1].into_iter(), &dependencies);
+    executor.execute(&dependents, 2, |job| job);
+    assert_eq!(executor.take_results().collect::<Vec<_>>(), vec![0, 1]);
+    let first_allocations = executor.allocation_ptrs();
+
+    executor.prepare(vec![2, 3].into_iter(), &dependencies);
+    executor.execute(&dependents, 2, |job| job);
+    assert_eq!(executor.take_results().collect::<Vec<_>>(), vec![2, 3]);
+    let second_allocations = executor.allocation_ptrs();
+
+    assert_eq!(first_allocations, second_allocations);
+}
 
 #[cfg(feature = "parallel")]
 #[test]

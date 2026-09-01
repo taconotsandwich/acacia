@@ -10,6 +10,7 @@ use crate::builder::PassBuilder;
 use crate::compile::CompiledGraph;
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
+use crate::execute::{PassJob, ReadyExecutor};
 use crate::pass::{PassDescriptor, PassId, PassKind};
 use crate::resource::{VirtualResource, VirtualResourceDesc, VirtualResourceId};
 
@@ -61,6 +62,7 @@ pub struct RenderGraph {
     pub(crate) color_clear: Option<Color>,
     pub(crate) clear_depth: bool,
     pub(crate) compiled_cache: Option<CompiledGraphCache>,
+    pub(crate) recording_executor: ReadyExecutor<PassJob, acacia_gpu::api::CommandBuffer>,
 }
 
 impl Resource for RenderGraph {}
@@ -85,6 +87,7 @@ impl RenderGraph {
             color_clear: Some(Color::BLACK),
             clear_depth: true,
             compiled_cache: None,
+            recording_executor: ReadyExecutor::default(),
         }
     }
 

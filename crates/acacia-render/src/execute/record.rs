@@ -29,7 +29,7 @@ pub(super) enum PassCallbacks {
     },
 }
 
-pub(super) struct PassJob {
+pub(crate) struct PassJob {
     pass_id: PassId,
     timestamp_slot: Option<u32>,
     callbacks: PassCallbacks,

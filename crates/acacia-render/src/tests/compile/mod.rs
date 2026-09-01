@@ -103,6 +103,7 @@ fn diamond_dag() {
         compiled.recording_schedule.dependents,
         vec![vec![1, 2], vec![3], vec![3], vec![]]
     );
+    assert_eq!(compiled.recording_schedule.maximum_frontier_width, 2);
 }
 
 #[test]
@@ -144,6 +145,7 @@ fn single_pass() {
 
     let compiled = graph.compile().unwrap();
     assert_eq!(compiled.pass_order.len(), 1);
+    assert_eq!(compiled.recording_schedule.maximum_frontier_width, 1);
 }
 
 #[test]
@@ -175,6 +177,7 @@ fn multiple_independent_passes() {
         compiled.recording_schedule.dependents,
         vec![vec![2], vec![2], vec![]]
     );
+    assert_eq!(compiled.recording_schedule.maximum_frontier_width, 2);
 }
 
 #[test]

@@ -24,6 +24,7 @@ pub struct CompiledGraph {
 pub(crate) struct RecordingSchedule {
     pub(crate) initial_dependencies: Vec<u32>,
     pub(crate) dependents: Vec<Vec<usize>>,
+    pub(crate) maximum_frontier_width: usize,
 }
 
 /// The range of pass_order indices during which a resource is alive.
@@ -269,10 +270,39 @@ fn build_recording_schedule(
     for after in &mut dependents {
         after.sort_unstable();
     }
+    let maximum_frontier_width = maximum_frontier_width(&initial_dependencies, &dependents);
     RecordingSchedule {
         initial_dependencies,
         dependents,
+        maximum_frontier_width,
     }
+}
+
+fn maximum_frontier_width(initial_dependencies: &[u32], dependents: &[Vec<usize>]) -> usize {
+    let mut remaining = initial_dependencies.to_vec();
+    let mut frontier: Vec<usize> = remaining
+        .iter()
+        .enumerate()
+        .filter_map(|(index, count)| (*count == 0).then_some(index))
+        .collect();
+    let mut next = Vec::with_capacity(frontier.len());
+    let mut maximum = frontier.len();
+
+    while !frontier.is_empty() {
+        next.clear();
+        for index in frontier.drain(..) {
+            for &dependent in &dependents[index] {
+                remaining[dependent] -= 1;
+                if remaining[dependent] == 0 {
+                    next.push(dependent);
+                }
+            }
+        }
+        std::mem::swap(&mut frontier, &mut next);
+        maximum = maximum.max(frontier.len());
+    }
+
+    maximum
 }
 
 /// Kahn's algorithm: returns passes in topological order.
