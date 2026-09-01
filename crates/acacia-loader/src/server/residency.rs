@@ -37,20 +37,20 @@ impl AssetServer {
     /// Queue a hot-reload request. The hot_reload_system will process it.
     #[cfg(feature = "hot-reload")]
     pub fn request_reload(&self, asset_id: AssetId, new_bytes: Vec<u8>) {
-        let mut reloads = self.reload_requests.lock().expect("reload lock poisoned");
-        reloads.push(crate::hot_reload::HotReloadRequest {
+        self.reload_tx.send(crate::hot_reload::HotReloadRequest {
             asset_id,
             new_bytes,
         });
-        drop(reloads);
-        self.frame_demand.request_frame();
     }
 
     /// Drain pending reload requests (called by hot_reload_system).
     #[cfg(feature = "hot-reload")]
     pub fn drain_reload_requests(&self) -> Vec<crate::hot_reload::HotReloadRequest> {
-        let mut reloads = self.reload_requests.lock().expect("reload lock poisoned");
-        drain_vec_preserving_capacity(&mut reloads)
+        let mut reloads = Vec::with_capacity(self.reload_rx.len());
+        while let Some(reload) = self.reload_rx.try_recv() {
+            reloads.push(reload);
+        }
+        reloads
     }
 
     /// Set the eviction priority for an asset.

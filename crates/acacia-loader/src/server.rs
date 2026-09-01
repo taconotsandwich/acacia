@@ -1,7 +1,7 @@
 use alloc::sync::Arc;
 use core::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
-use std::sync::{PoisonError, RwLock};
+use std::sync::OnceLock;
 
 use acacia_app::FrameDemand;
 use acacia_core::{Asset, AssetId, AssetTypeId};
@@ -83,13 +83,6 @@ impl<L: AssetLoader> ErasedLoader for LoaderWrapper<L> {
     }
 }
 
-#[cfg(feature = "hot-reload")]
-fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
-    let mut drained = Vec::with_capacity(source.len());
-    drained.append(source);
-    drained
-}
-
 // ---------------------------------------------------------------------------
 // PendingLoad (dependency tracking)
 // ---------------------------------------------------------------------------
@@ -107,29 +100,52 @@ struct PendingLoad {
 
 #[derive(Clone)]
 struct AssetFrameDemand {
-    demand: Arc<RwLock<FrameDemand>>,
+    demand: Arc<OnceLock<FrameDemand>>,
 }
 
 impl AssetFrameDemand {
     fn new() -> Self {
         Self {
-            demand: Arc::new(RwLock::new(FrameDemand::default())),
+            demand: Arc::new(OnceLock::new()),
         }
     }
 
-    fn set(&self, demand: FrameDemand) {
-        *self.demand.write().unwrap_or_else(PoisonError::into_inner) = demand;
-    }
-
-    fn get(&self) -> FrameDemand {
-        self.demand
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+    fn connect(&self, demand: FrameDemand) {
+        let _ = self.demand.get_or_init(|| demand);
     }
 
     fn request_frame(&self) {
-        self.get().request_frame();
+        if let Some(demand) = self.demand.get() {
+            demand.request_frame();
+        }
+    }
+}
+
+struct AssetWorkSender<T> {
+    queue: QueueSender<T>,
+    frame_demand: AssetFrameDemand,
+}
+
+impl<T> AssetWorkSender<T> {
+    fn new(queue: QueueSender<T>, frame_demand: AssetFrameDemand) -> Self {
+        Self {
+            queue,
+            frame_demand,
+        }
+    }
+
+    fn send(&self, value: T) {
+        self.queue.send(value);
+        self.frame_demand.request_frame();
+    }
+}
+
+impl<T> Clone for AssetWorkSender<T> {
+    fn clone(&self) -> Self {
+        Self {
+            queue: self.queue.clone(),
+            frame_demand: self.frame_demand.clone(),
+        }
     }
 }
 
@@ -161,16 +177,17 @@ pub struct AssetServer {
     /// Multi-threaded Tokio runtime for async loads.
     #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
     runtime: tokio::runtime::Runtime,
-    event_tx: QueueSender<AssetEvent>,
+    event_tx: AssetWorkSender<AssetEvent>,
     event_rx: QueueReceiver<AssetEvent>,
     frame_demand: AssetFrameDemand,
-    pending_events: std::sync::Mutex<Vec<AssetEvent>>,
     #[cfg(feature = "hot-reload")]
-    reload_requests: std::sync::Mutex<Vec<crate::hot_reload::HotReloadRequest>>,
+    reload_tx: AssetWorkSender<crate::hot_reload::HotReloadRequest>,
+    #[cfg(feature = "hot-reload")]
+    reload_rx: QueueReceiver<crate::hot_reload::HotReloadRequest>,
     /// Catalog type name -> monomorphized load function for auto-loading dependencies.
     dep_starters: HashMap<String, DependencyStarter>,
     /// Channel for provider-backed loads to send assets with unresolved dependencies.
-    pending_tx: QueueSender<PendingLoad>,
+    pending_tx: AssetWorkSender<PendingLoad>,
     pending_rx: QueueReceiver<PendingLoad>,
     /// Assets waiting for their dependencies to finish loading.
     pending_completions: std::sync::Mutex<Vec<PendingLoad>>,

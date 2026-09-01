@@ -172,40 +172,49 @@ fn drain_events_clears_queue() {
 }
 
 #[test]
-fn drain_events_preserves_pending_queue_capacity() {
+fn connecting_frame_demand_reports_already_queued_work() {
     let server = AssetServer::new();
-    {
-        let mut events = server.pending_events.lock().unwrap();
-        events.reserve(8);
-    }
-    let capacity = server.pending_events.lock().unwrap().capacity();
-
     server.push_event_sync(AssetEvent::Removed { id: AssetId::new() });
-    let events = server.drain_events();
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    let _ = demand.take_work();
 
-    assert_eq!(events.len(), 1);
-    let pending = server.pending_events.lock().unwrap();
-    assert!(pending.is_empty());
-    assert_eq!(pending.capacity(), capacity);
+    server.connect_frame_demand(demand.clone());
+
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true,
+        }
+    );
 }
 
 #[test]
 #[cfg(feature = "hot-reload")]
-fn drain_reload_requests_preserves_queue_capacity() {
+fn hot_reload_queue_requests_frame_and_drains() {
     let server = AssetServer::new();
-    {
-        let mut reloads = server.reload_requests.lock().unwrap();
-        reloads.reserve(8);
-    }
-    let capacity = server.reload_requests.lock().unwrap().capacity();
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    server.connect_frame_demand(demand.clone());
+    let _ = demand.take_work();
 
     server.request_reload(AssetId::new(), b"new".to_vec());
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true,
+        }
+    );
     let reloads = server.drain_reload_requests();
 
     assert_eq!(reloads.len(), 1);
-    let pending = server.reload_requests.lock().unwrap();
-    assert!(pending.is_empty());
-    assert_eq!(pending.capacity(), capacity);
+    assert!(server.drain_reload_requests().is_empty());
 }
 
 #[test]

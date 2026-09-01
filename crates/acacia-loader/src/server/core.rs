@@ -7,8 +7,15 @@ impl AssetServer {
             .build()
             .expect("failed to create asset runtime");
 
-        let (event_tx, event_rx) = crate::registry::queue();
-        let (pending_tx, pending_rx) = crate::registry::queue();
+        let frame_demand = AssetFrameDemand::new();
+        let (event_queue, event_rx) = crate::registry::queue();
+        let event_tx = AssetWorkSender::new(event_queue, frame_demand.clone());
+        let (pending_queue, pending_rx) = crate::registry::queue();
+        let pending_tx = AssetWorkSender::new(pending_queue, frame_demand.clone());
+        #[cfg(feature = "hot-reload")]
+        let (reload_queue, reload_rx) = crate::registry::queue();
+        #[cfg(feature = "hot-reload")]
+        let reload_tx = AssetWorkSender::new(reload_queue, frame_demand.clone());
 
         AssetServer {
             catalogs: ComposableCatalog::new(),
@@ -20,10 +27,11 @@ impl AssetServer {
             runtime,
             event_tx,
             event_rx,
-            frame_demand: AssetFrameDemand::new(),
-            pending_events: std::sync::Mutex::new(Vec::new()),
+            frame_demand,
             #[cfg(feature = "hot-reload")]
-            reload_requests: std::sync::Mutex::new(Vec::new()),
+            reload_tx,
+            #[cfg(feature = "hot-reload")]
+            reload_rx,
             dep_starters: HashMap::new(),
             pending_tx,
             pending_rx,
@@ -33,8 +41,14 @@ impl AssetServer {
         }
     }
 
-    pub(crate) fn set_frame_demand(&self, demand: acacia_app::FrameDemand) {
-        self.frame_demand.set(demand);
+    pub(crate) fn connect_frame_demand(&self, demand: acacia_app::FrameDemand) {
+        self.frame_demand.connect(demand);
+        let has_pending_work = self.event_rx.len() > 0 || self.pending_rx.len() > 0;
+        #[cfg(feature = "hot-reload")]
+        let has_pending_work = has_pending_work || self.reload_rx.len() > 0;
+        if has_pending_work {
+            self.frame_demand.request_frame();
+        }
     }
 
     /// Register a typed asset loader.

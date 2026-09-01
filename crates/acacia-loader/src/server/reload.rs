@@ -143,9 +143,7 @@ impl AssetServer {
 
     /// Drain all pending events, including async completions from the channel.
     pub fn drain_events(&self) -> Vec<AssetEvent> {
-        let mut events = self.pending_events.lock().expect("events lock poisoned");
-        let mut all = Vec::with_capacity(events.len().saturating_add(self.event_rx.len()));
-        all.extend(events.drain(..));
+        let mut all = Vec::with_capacity(self.event_rx.len());
         while let Some(event) = self.event_rx.try_recv() {
             all.push(event);
         }
@@ -153,10 +151,7 @@ impl AssetServer {
     }
 
     fn push_event_sync(&self, event: AssetEvent) {
-        let mut events = self.pending_events.lock().expect("events lock poisoned");
-        events.push(event);
-        drop(events);
-        self.frame_demand.request_frame();
+        self.event_tx.send(event);
     }
 
     fn resolve_catalog_key(&self, key: &str) -> Option<&crate::catalog::CatalogEntry> {

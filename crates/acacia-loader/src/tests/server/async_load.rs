@@ -38,7 +38,7 @@ keys = ["project://assets/test.txt"]
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,
     );
-    server.set_frame_demand(demand.clone());
+    server.connect_frame_demand(demand.clone());
     let _ = demand.take_work();
     server.register_loader(TextLoader);
     server.add_catalog(catalog);
