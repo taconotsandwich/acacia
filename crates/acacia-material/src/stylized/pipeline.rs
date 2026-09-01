@@ -1,4 +1,5 @@
 use super::*;
+use crate::material::ForwardPipelineLayouts;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding stylized render pipeline variants.
@@ -18,7 +19,6 @@ pub struct StylizedPipelineRes {
     pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     pub material_bg_layout: BindGroupLayoutHandle,
     pub instance_bg_layout: BindGroupLayoutHandle,
-    pub empty_bg: acacia_gpu::api::BindGroup,
 }
 
 impl Resource for StylizedPipelineRes {}
@@ -28,9 +28,7 @@ impl StylizedPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &mut BindGroupStore,
-        camera_bg_layout: BindGroupLayoutHandle,
-        model_bg_layout: BindGroupLayoutHandle,
-        instance_bg_layout: BindGroupLayoutHandle,
+        layouts: ForwardPipelineLayouts,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let material_bg_layout = StylizedMaterial::bind_group_layout(gpu, bind_groups);
@@ -50,27 +48,18 @@ impl StylizedPipelineRes {
                 package: &crossfade_package,
             })?;
 
-        let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
-        let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
+        let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
+        let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
+        let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
-        let empty_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("stylized_empty"),
-                entries: &[],
-            })?;
-        let empty_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("stylized_empty"),
-            layout: &empty_bg_layout,
-            entries: &[],
-        })?;
+        let instance_layout = bind_groups.get_layout(layouts.instance_bg_layout).unwrap();
 
         let pipeline_layout =
             gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                 label: Some("stylized_pipeline"),
                 bind_group_layouts: &[
                     Some(camera_layout),
-                    Some(&empty_bg_layout),
+                    Some(light_layout),
                     Some(model_layout),
                     Some(material_layout),
                     Some(instance_layout),
@@ -155,8 +144,7 @@ impl StylizedPipelineRes {
                 false,
             )?,
             material_bg_layout,
-            instance_bg_layout,
-            empty_bg,
+            instance_bg_layout: layouts.instance_bg_layout,
         })
     }
 

@@ -1,6 +1,7 @@
 // stylized/forward.wgsl - Acacia stylized toon material shader
 #import "../common/uniforms.wgsl"
 #import "../common/vertex.wgsl"
+#import "../light/types.wgsl"
 
 #ifdef LOD_CROSSFADE
 #import "../common/lod_dither.wgsl"
@@ -111,9 +112,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let normal = normal_from_map(in, uv);
     let view_dir = normalize(camera.camera_position - in.world_position);
-    let light_dir = normalize(vec3<f32>(0.35, 0.75, 0.55));
-
-    let n_dot_l = dot(normal, light_dir) * 0.5 + 0.5;
+    var n_dot_l = 1.0;
+    var light_color = vec3<f32>(1.0);
+    if (light_buffer.count > 0u && light_buffer.lights[0u].direction_type.w == 0.0) {
+        let scene_light = light_buffer.lights[0u];
+        let light_dir = normalize(-scene_light.direction_type.xyz);
+        n_dot_l = dot(normal, light_dir) * 0.5 + 0.5;
+        light_color = clamp(
+            scene_light.color_intensity.xyz * scene_light.color_intensity.w,
+            vec3<f32>(0.0),
+            vec3<f32>(1.0),
+        );
+    }
     let toon = smoothstep(
         material.shadow_threshold - material.shadow_softness,
         material.shadow_threshold + material.shadow_softness,
@@ -130,7 +140,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         shade_mask = textureSample(shade_mask_texture, shade_mask_sampler, uv).r;
     }
     let shade_amount = clamp((1.0 - toon) * material.shadow_strength * shade_mask, 0.0, 1.0);
-    var color = mix(base.rgb, base.rgb * shade_color.rgb, shade_amount);
+    let lit_base = base.rgb * light_color;
+    var color = mix(lit_base, lit_base * shade_color.rgb, shade_amount);
 
     if (has_texture(TEX_MATCAP)) {
         var matcap_mask = 1.0;

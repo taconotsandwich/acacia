@@ -561,10 +561,12 @@ impl RenderFeature for OpaqueUnlitFeature {
                         }
                     }
 
-                    if let Some(stylized_pipeline) = stylized_pipeline {
+                    if let (Some(stylized_pipeline), Some(light_bg)) =
+                        (stylized_pipeline, lit_light_bg)
+                    {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
-                        pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
+                        pass.set_bind_group(1, light_bg, &[]);
                         pass.set_bind_group(4, instance_bg, &[]);
                         for cmd in &draw_lists.stylized {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {

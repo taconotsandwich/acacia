@@ -23,7 +23,7 @@ pub use textures::{
     StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
 };
 
-/// The bind-group layout handles every forward material pipeline (lit and PBR)
+/// The bind-group layout handles every forward material pipeline
 /// binds: camera (group 0), lights (group 1), model (group 2), and the
 /// per-instance buffer (group 4). Grouped so the pipeline constructors take one
 /// cohesive argument instead of four positional handles.

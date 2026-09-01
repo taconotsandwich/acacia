@@ -135,6 +135,7 @@ pub const STYLIZED_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
+        include_pair!("shaders/light/types.wgsl"),
     ],
     define_sets: &[&[], &["LOD_CROSSFADE"]],
 };

@@ -202,7 +202,9 @@ impl RenderFeature for TransparentFeature {
                             }
                         }
                         MaterialPipelineKind::Stylized => {
-                            let Some(stylized_pipeline) = stylized_pipeline.as_deref() else {
+                            let (Some(stylized_pipeline), Some(light_bg)) =
+                                (stylized_pipeline.as_deref(), lit_light_bg.as_ref())
+                            else {
                                 continue;
                             };
                             let target = stylized_pipeline
@@ -214,7 +216,7 @@ impl RenderFeature for TransparentFeature {
                             }
                             if current_kind != Some(MaterialPipelineKind::Stylized) {
                                 pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
+                                pass.set_bind_group(1, *light_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Stylized);
                             }

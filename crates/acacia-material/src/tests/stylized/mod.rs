@@ -14,7 +14,7 @@ fn uniforms_carry_texture_flags() {
 fn shader_preprocesses_successfully() {
     let source = StylizedMaterial::shader_source();
     assert!(source.contains("fs_main"));
-    assert!(source.contains("srgb_to_linear"));
+    assert!(source.contains("struct CameraUniforms"));
 }
 
 #[test]
@@ -32,4 +32,14 @@ fn rim_and_outline_masks_default_to_full_effect() {
     assert!(source.contains("var outline_mask = 1.0;"));
     assert!(source.contains("material.rim_color.a * rim_mask"));
     assert!(source.contains("material.outline_color.a * outline_mask"));
+}
+
+#[test]
+#[cfg(feature = "shader-authoring")]
+fn stylized_shading_uses_the_scene_directional_light() {
+    let source = StylizedMaterial::shader_source();
+    assert!(source.contains("light_buffer.count > 0u"));
+    assert!(source.contains("normalize(-scene_light.direction_type.xyz)"));
+    assert!(source.contains("scene_light.color_intensity.xyz * scene_light.color_intensity.w"));
+    assert!(!source.contains("vec3<f32>(0.35, 0.75, 0.55)"));
 }
