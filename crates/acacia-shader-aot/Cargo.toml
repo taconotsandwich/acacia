@@ -10,6 +10,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring", "compute"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rhi = { path = "../acacia-rhi" }

@@ -22,7 +22,10 @@ use crate::gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
 };
 use crate::instance_gpu_buffer::prepare_instance_buffer;
-use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
+use crate::loader::{
+    MaterialInstanceLoader, MaterialLoader, MaterialShaderLoader, PbrMaterialLoader,
+    StylizedMaterialLoader,
+};
 use crate::material::MaterialStore;
 use crate::pbr_features::{
     DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
@@ -80,6 +83,8 @@ impl Plugin for UnlitPlugin {
             server.register_loader(MaterialLoader);
             server.register_loader(PbrMaterialLoader);
             server.register_loader(StylizedMaterialLoader);
+            server.register_loader(MaterialShaderLoader);
+            server.register_loader(MaterialInstanceLoader);
         }
 
         // GPU pipeline resources: create CameraUniformBuffer, pipeline

@@ -10,6 +10,10 @@ use crate::pbr::PbrMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 
+mod authored;
+
+pub use authored::{MaterialInstanceLoader, MaterialShaderLoader};
+
 fn default_base_color() -> [f32; 4] {
     [1.0, 1.0, 1.0, 1.0]
 }

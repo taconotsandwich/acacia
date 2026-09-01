@@ -11,6 +11,7 @@ fn bake(source: &[u8]) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value)
 }
 
+mod authored;
 mod core;
 mod extensions;
 mod sampling;

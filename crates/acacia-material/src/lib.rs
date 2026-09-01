@@ -16,6 +16,7 @@ pub mod lit;
 pub mod lit_plugin;
 pub mod loader;
 pub mod material;
+pub mod material_instance;
 pub mod material_shader;
 pub mod pbr;
 pub mod pbr_features;
@@ -70,6 +71,10 @@ pub use material::{
     MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
     MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
     MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
+};
+pub use material_instance::{
+    MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialNumber,
+    MaterialPropertyValue, MATERIAL_INSTANCE_SCHEMA,
 };
 pub use material_shader::{
     MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass,

@@ -21,7 +21,6 @@ use acacia_asset::{
     read_acaciadata_type_header, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
     ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d", test))]
 use acacia_core::AssetId;
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
@@ -32,7 +31,11 @@ use glam::{Quat, Vec3};
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use serde::Deserialize;
 
+use typed::{bake_typed_acaciadata, unsupported_typed_acaciadata};
+
 const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output";
+const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
+const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
 const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";
 const MATERIAL_SHADER_ACTION: &str = "resolved-shader-reference";
 #[cfg(feature = "acacia-animation2d")]
@@ -362,92 +365,12 @@ impl Importer for AcaciaDataImporter {
         match read_acaciadata_type_header(source)?.as_str() {
             "acacia.animation2d.animationclip2d" => self.import_animation_clip_2d(ctx),
             "acacia.animation3d.animationclip3d" => self.import_animation_clip_3d(ctx),
-            MATERIAL_SHADER_TYPE_NAME => import_material_shader(ctx),
+            MATERIAL_INSTANCE_TYPE_NAME => materials::import_material_instance(ctx),
+            MATERIAL_SHADER_TYPE_NAME => materials::import_material_shader(ctx),
             "Graph" => self.import_graph(ctx),
             type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }
     }
-}
-
-fn bake_typed_acaciadata(
-    ctx: &ImportExecuteRequest,
-    type_name: String,
-) -> Result<ImportResult, AssetRegistryError> {
-    let source = Path::new(ctx.source_path());
-    let text = fs::read_to_string(source)?;
-    let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
-    write_typed_acaciadata(ctx, type_name, value)
-}
-
-fn import_material_shader(ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(ctx.source_path())?;
-    let mut value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
-    let reference = material_shader_reference(&value, ctx.source_path())?;
-    let shader_id = ctx.resolve_asset_reference(&reference).ok_or_else(|| {
-        AssetRegistryError::Import(format!(
-            "{} shader reference '{reference}' was not resolved during analysis",
-            ctx.source_path()
-        ))
-    })?;
-    *value
-        .get_mut("shader")
-        .expect("validated material shader reference must remain present") =
-        shader_id.to_string().into();
-    write_typed_acaciadata(ctx, MATERIAL_SHADER_TYPE_NAME.to_string(), value)
-}
-
-fn material_shader_reference(
-    value: &acacia_binary::Value,
-    source_path: &str,
-) -> Result<String, AssetRegistryError> {
-    value
-        .get("shader")
-        .and_then(acacia_binary::Value::as_str)
-        .filter(|reference| !reference.is_empty())
-        .map(str::to_string)
-        .ok_or_else(|| {
-            AssetRegistryError::Import(format!(
-                "{source_path} material shader requires a nonempty string `shader` asset reference"
-            ))
-        })
-}
-
-fn write_typed_acaciadata(
-    ctx: &ImportExecuteRequest,
-    type_name: String,
-    value: acacia_binary::Value,
-) -> Result<ImportResult, AssetRegistryError> {
-    let bytes = acacia_binary::binary_value::encode(&value);
-    let output_path_str = ctx.output_path(ctx.asset_id());
-    let output_path = Path::new(&output_path_str).to_path_buf();
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(&output_path, &bytes)?;
-    Ok(ImportResult::single(
-        ctx.asset_id(),
-        type_name,
-        output_path.to_string_lossy().to_string(),
-        ctx.asset_dependencies()
-            .iter()
-            .map(acacia_asset::ImportAssetDependency::asset_id)
-            .collect(),
-    ))
-}
-
-fn unsupported_typed_acaciadata(
-    ctx: &ImportExecuteRequest,
-    type_name: &str,
-    package: &str,
-) -> Result<ImportResult, AssetRegistryError> {
-    Err(AssetRegistryError::Import(format!(
-        "{} requires engine package {package} to import {type_name}",
-        ctx.source_path()
-    )))
 }
 
 #[cfg(feature = "acacia-animation2d")]
@@ -673,3 +596,5 @@ fn write_single_output(
 mod tests;
 
 mod analysis;
+mod materials;
+mod typed;

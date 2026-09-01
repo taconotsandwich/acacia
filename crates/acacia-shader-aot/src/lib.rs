@@ -24,6 +24,7 @@
 //! dependency graph; `tests/runtime_graph.rs` pins that invariant.
 
 mod emit;
+mod material_instance;
 mod material_shader;
 mod package;
 mod project;
@@ -41,6 +42,7 @@ pub use emit::{
     EntryPointStage, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
     TextureSampleType, TextureViewDimension, VariantReflection,
 };
+pub use material_instance::compile_material_instance_descriptor;
 pub use material_shader::compile_material_shader_descriptor;
 pub use package::{
     build_engine_shader_library, build_player_shader_library, build_shader_library,
