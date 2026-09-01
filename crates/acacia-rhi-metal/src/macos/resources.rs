@@ -156,6 +156,7 @@ pub(crate) struct NativeSurfaceFrame {
     pub(crate) surface: SurfaceHandle,
     pub(crate) texture: TextureHandle,
     pub(crate) drawable: Retained<ProtocolObject<dyn CAMetalDrawable>>,
+    pub(crate) presentation_scheduled: bool,
 }
 
 pub(crate) struct DeferredObject {

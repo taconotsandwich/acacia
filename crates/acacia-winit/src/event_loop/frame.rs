@@ -74,6 +74,15 @@ impl AcaciaApp {
                         self.app
                             .world
                             .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+                        #[cfg(not(all(
+                            not(target_arch = "wasm32"),
+                            feature = "frame-capture"
+                        )))]
+                        frame.schedule_present_with_submission();
+                        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+                        if self.capture.is_none() {
+                            frame.schedule_present_with_submission();
+                        }
                         Some((texture_handle, frame))
                     } else {
                         if let Err(err) = Surface::present(frame) {
@@ -111,6 +120,11 @@ impl AcaciaApp {
             // Headless frame capture (native only): copy the freshly rendered
             // swapchain texture back to the CPU before presenting it, then
             // exit once the requested frame has been written.
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+            if self.capture.is_some() {
+                frame.schedule_present_with_submission();
+            }
+
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
             let exit_after_capture = match (
                 self.capture.as_mut(),
@@ -299,6 +313,7 @@ impl AcaciaApp {
                 return;
             }
         };
+        frame.schedule_present_with_submission();
         let view = frame
             .texture
             .create_view(&TextureViewDescriptor::default());

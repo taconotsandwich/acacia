@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
     CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
@@ -39,13 +40,18 @@ pub struct Surface {
     raw: acacia_rhi::SurfaceHandle,
     capabilities: SurfaceCapabilities,
     configuration: SurfaceConfiguration,
+    presentation_registry: SurfacePresentationRegistry,
 }
+
+pub(crate) type SurfacePresentationRegistry =
+    Arc<Mutex<HashMap<acacia_rhi::TextureHandle, acacia_rhi::SurfaceFrameHandle>>>;
 
 pub struct SurfaceFrame {
     owner: Arc<dyn acacia_rhi::RhiDevice>,
     raw: Option<acacia_rhi::SurfaceFrame>,
     pub texture: Texture,
     pub suboptimal: bool,
+    presentation_registry: SurfacePresentationRegistry,
 }
 
 impl Surface {
@@ -126,6 +132,7 @@ impl Surface {
             raw,
             capabilities,
             configuration,
+            presentation_registry: gpu.surface_presentation_registry(),
         })
     }
 
@@ -176,6 +183,7 @@ impl Surface {
             raw: Some(frame),
             texture,
             suboptimal,
+            presentation_registry: self.presentation_registry.clone(),
         })
     }
 
@@ -184,6 +192,7 @@ impl Surface {
             .raw
             .take()
             .expect("surface frame is consumed exactly once");
+        frame.unregister_submission_presentation(&raw);
         frame.owner.present_surface_frame(raw).map_err(Into::into)
     }
 
@@ -192,6 +201,7 @@ impl Surface {
             .raw
             .take()
             .expect("surface frame is consumed exactly once");
+        frame.unregister_submission_presentation(&raw);
         frame.owner.discard_surface_frame(raw).map_err(Into::into)
     }
 
@@ -210,7 +220,30 @@ impl Drop for Surface {
 impl Drop for SurfaceFrame {
     fn drop(&mut self) {
         if let Some(frame) = self.raw.take() {
+            self.unregister_submission_presentation(&frame);
             let _ = self.owner.discard_surface_frame(frame);
+        }
+    }
+}
+
+impl SurfaceFrame {
+    /// Request that the next GPU submission referencing this frame's texture
+    /// schedule presentation as part of that native submission.
+    pub fn schedule_present_with_submission(&self) {
+        let frame = self
+            .raw
+            .as_ref()
+            .expect("surface frame is consumed exactly once");
+        self.presentation_registry
+            .lock()
+            .unwrap()
+            .insert(frame.texture, frame.token);
+    }
+
+    fn unregister_submission_presentation(&self, frame: &acacia_rhi::SurfaceFrame) {
+        let mut registry = self.presentation_registry.lock().unwrap();
+        if registry.get(&frame.texture) == Some(&frame.token) {
+            registry.remove(&frame.texture);
         }
     }
 }

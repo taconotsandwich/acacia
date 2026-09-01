@@ -168,7 +168,14 @@ impl RhiDevice for MetalDevice {
     }
 
     fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
-        self.serialized(|| self.submit_impl(submission))
+        self.serialized(|| self.submit_impl(submission, &[]))
+    }
+    fn submit_with_present(
+        &self,
+        submission: OrderedSubmission,
+        surface_frames: &[acacia_rhi::SurfaceFrameHandle],
+    ) -> RhiResult<SubmissionId> {
+        self.serialized(|| self.submit_impl(submission, surface_frames))
     }
 
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {

@@ -195,10 +195,17 @@ impl CommandResources {
     }
 
     fn retain_texture_view(&mut self, value: &TextureView) {
+        self.handles
+            .insert(acacia_rhi::ObjectHandle::Texture(value.texture_raw()));
         self.retain(
             acacia_rhi::ObjectHandle::TextureView(value.raw()),
             CommandResource::TextureView(value.clone()),
         );
+    }
+
+    pub(crate) fn references_texture(&self, texture: acacia_rhi::TextureHandle) -> bool {
+        self.handles
+            .contains(&acacia_rhi::ObjectHandle::Texture(texture))
     }
 }
 

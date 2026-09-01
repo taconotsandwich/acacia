@@ -2,7 +2,7 @@
 use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
     FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult,
-    SubmissionCatalog, SubmissionId,
+    SubmissionCatalog, SubmissionId, SurfaceFrameHandle,
 };
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
@@ -29,7 +29,11 @@ fn validate_submission<'a>(
 }
 
 impl MetalDevice {
-    pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
+    pub(crate) fn submit_impl(
+        &self,
+        submission: OrderedSubmission,
+        present_frames: &[SurfaceFrameHandle],
+    ) -> RhiResult<SubmissionId> {
         self.check_lost()?;
         self.reap_completed()?;
         validate_submission(&submission, || (&self.info.capabilities, self))?;
@@ -58,13 +62,41 @@ impl MetalDevice {
                 }
             }
         }
-        let id = {
-            let mut submissions = self.submissions.lock();
-            let id = SubmissionId::new(submissions.next_id).ok_or_else(|| {
-                RhiError::ResourceExhausted {
-                    reason: "Metal submission ID space is exhausted".to_string(),
+        let id = SubmissionId::new(self.submissions.lock().next_id).ok_or_else(|| {
+            RhiError::ResourceExhausted {
+                reason: "Metal submission ID space is exhausted".to_string(),
+            }
+        })?;
+        if !present_frames.is_empty() {
+            let mut frames = self.surface_frames.lock();
+            for (index, token) in present_frames.iter().enumerate() {
+                if present_frames[..index].contains(token) {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "surface presentation",
+                        reason: "a surface frame was scheduled more than once".to_string(),
+                    });
                 }
-            })?;
+                let frame = frames.get(*token)?;
+                if frame.presentation_scheduled {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "surface presentation",
+                        reason: "surface frame presentation was already scheduled".to_string(),
+                    });
+                }
+            }
+            for token in present_frames {
+                let frame = frames.get_mut(*token)?;
+                let drawable =
+                    objc2::runtime::ProtocolObject::<dyn objc2_metal::MTLDrawable>::from_ref(
+                        &*frame.drawable,
+                    );
+                command_buffer.presentDrawable(drawable);
+                frame.presentation_scheduled = true;
+            }
+        }
+        {
+            let mut submissions = self.submissions.lock();
+            debug_assert_eq!(SubmissionId::new(submissions.next_id), Some(id));
             submissions.next_id = submissions.next_id.checked_add(1).unwrap_or(0);
             submissions.latest_submitted = Some(id);
             command_buffer.commit();
@@ -73,8 +105,7 @@ impl MetalDevice {
                 command_buffer,
                 staging,
             });
-            id
-        };
+        }
         Ok(id)
     }
 }

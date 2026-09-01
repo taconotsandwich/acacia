@@ -20,6 +20,7 @@ pub use binding::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, BufferBinding, BufferBindingType, BufferSize, SamplerBindingType,
 };
+pub(crate) use command::CommandResources;
 pub use command::{
     CommandBuffer, CommandEncoder, CommandEncoderDescriptor, ComputePass, ComputePassDescriptor,
     ComputePassTimestampWrites, LoadOp, Operations, QuerySetDescriptor, QueryType, RenderPass,

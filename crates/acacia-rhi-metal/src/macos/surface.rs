@@ -192,6 +192,7 @@ impl MetalDevice {
             surface,
             texture,
             drawable,
+            presentation_scheduled: false,
         });
         self.textures.lock().get_mut(texture)?.surface_frame = Some(token);
         drop(state);
@@ -242,7 +243,7 @@ impl MetalDevice {
             _resource: DeferredResource::TextureView(view),
         }));
         drop(deferred);
-        if present {
+        if present && !stored.presentation_scheduled {
             let command_buffer =
                 self.queue
                     .commandBuffer()

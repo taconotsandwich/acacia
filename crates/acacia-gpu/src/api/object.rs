@@ -362,6 +362,10 @@ impl TextureView {
     pub(crate) fn raw(&self) -> acacia_rhi::TextureViewHandle {
         self.inner.raw
     }
+
+    pub(crate) fn texture_raw(&self) -> acacia_rhi::TextureHandle {
+        self.texture.raw()
+    }
 }
 
 impl std::fmt::Debug for TextureView {

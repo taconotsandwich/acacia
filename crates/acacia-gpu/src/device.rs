@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,8 +15,8 @@ use acacia_rhi::{
 use crate::api::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer,
     BufferDescriptor, BufferInitDescriptor, BufferUsages, CommandBuffer, CommandEncoder,
-    CommandEncoderDescriptor, ComputePipeline, ComputePipelineDescriptor, PipelineLayout,
-    PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
+    CommandEncoderDescriptor, CommandResources, ComputePipeline, ComputePipelineDescriptor,
+    PipelineLayout, PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
     RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor,
     TexelCopyBufferLayout, TexelCopyTextureInfo, Texture, TextureDescriptor,
 };
@@ -24,7 +24,7 @@ use crate::error::GpuError;
 use crate::selection::{
     BackendProvider, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics,
 };
-use crate::surface::{Surface, SurfaceAlpha};
+use crate::surface::{Surface, SurfaceAlpha, SurfacePresentationRegistry};
 
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
@@ -36,6 +36,7 @@ pub struct GpuDevice {
     diagnostics: Arc<SelectionDiagnostics>,
     latest_submission: Arc<Mutex<Option<SubmissionId>>>,
     device_lost: Arc<AtomicBool>,
+    surface_presentations: SurfacePresentationRegistry,
 }
 
 impl Resource for GpuDevice {}
@@ -145,6 +146,7 @@ impl GpuDevice {
             diagnostics: Arc::new(selected.diagnostics),
             latest_submission: Arc::new(Mutex::new(None)),
             device_lost: Arc::new(AtomicBool::new(false)),
+            surface_presentations: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -406,7 +408,14 @@ impl GpuDevice {
 
     pub fn submit(&self, commands: CommandBuffer) -> Result<SubmissionId, GpuError> {
         let (packet, resources) = commands.into_parts();
-        let result = self.submit_packet(packet);
+        let present_frames = self.take_surface_presentations(std::slice::from_ref(&resources));
+        let result = self.submit_submission_with_present(
+            acacia_rhi::OrderedSubmission {
+                label: packet.label.clone(),
+                packets: vec![packet],
+            },
+            &present_frames,
+        );
         drop(resources);
         result
     }
@@ -422,10 +431,14 @@ impl GpuDevice {
             packets.push(packet);
             resources.push(packet_resources);
         }
-        let result = self.submit_submission(acacia_rhi::OrderedSubmission {
-            label: Some("ordered command packets".to_string()),
-            packets,
-        });
+        let present_frames = self.take_surface_presentations(&resources);
+        let result = self.submit_submission_with_present(
+            acacia_rhi::OrderedSubmission {
+                label: Some("ordered command packets".to_string()),
+                packets,
+            },
+            &present_frames,
+        );
         drop(resources);
         result
     }
@@ -593,6 +606,31 @@ impl GpuDevice {
         &self.raw
     }
 
+    pub(crate) fn surface_presentation_registry(&self) -> SurfacePresentationRegistry {
+        self.surface_presentations.clone()
+    }
+
+    fn take_surface_presentations(
+        &self,
+        resources: &[CommandResources],
+    ) -> Vec<acacia_rhi::SurfaceFrameHandle> {
+        let mut registry = self.surface_presentations.lock().unwrap();
+        let mut matched = registry
+            .iter()
+            .filter_map(|(&texture, &frame)| {
+                resources
+                    .iter()
+                    .any(|resources| resources.references_texture(texture))
+                    .then_some((texture, frame))
+            })
+            .collect::<Vec<_>>();
+        matched.sort_unstable_by_key(|(_, frame)| frame.to_bits());
+        for (texture, _) in &matched {
+            registry.remove(texture);
+        }
+        matched.into_iter().map(|(_, frame)| frame).collect()
+    }
+
     fn submit_packet(&self, packet: acacia_rhi::CommandPacket) -> Result<SubmissionId, GpuError> {
         let label = packet.label.clone();
         self.submit_submission(acacia_rhi::OrderedSubmission {
@@ -606,6 +644,19 @@ impl GpuDevice {
         submission: acacia_rhi::OrderedSubmission,
     ) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit(submission))?;
+        let mut latest = self.latest_submission.lock().unwrap();
+        if latest.is_none_or(|current| submission > current) {
+            *latest = Some(submission);
+        }
+        Ok(submission)
+    }
+
+    fn submit_submission_with_present(
+        &self,
+        submission: acacia_rhi::OrderedSubmission,
+        surface_frames: &[acacia_rhi::SurfaceFrameHandle],
+    ) -> Result<SubmissionId, GpuError> {
+        let submission = self.checked(self.raw.submit_with_present(submission, surface_frames))?;
         let mut latest = self.latest_submission.lock().unwrap();
         if latest.is_none_or(|current| submission > current) {
             *latest = Some(submission);
