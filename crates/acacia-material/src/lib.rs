@@ -31,6 +31,7 @@ pub mod sort_key;
 pub mod stylized;
 pub mod systems;
 pub mod unlit;
+mod upload_snapshot;
 
 pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 pub use authored_features::register_authored_feature_constructors;

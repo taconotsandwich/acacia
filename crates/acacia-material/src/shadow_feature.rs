@@ -1,6 +1,8 @@
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
-use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice};
+use acacia_gpu::{
+    BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice,
+};
 use acacia_light3d::shadow::{
     compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,
     compute_point_light_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj,
@@ -22,6 +24,7 @@ use glam::{Mat4, Vec3, Vec4};
 use crate::draw::DrawLists;
 use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 use crate::material::MaterialPassMask;
+use crate::upload_snapshot::UploadSnapshot;
 
 mod pipeline;
 mod prepare;

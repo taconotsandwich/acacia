@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::{IntoSystem, System, World};
-use acacia_gpu::{BindGroupHandle, BindGroupLayoutHandle, BufferDescriptor, BufferUsages};
+use acacia_gpu::{BufferDescriptor, BufferUsages, FrameUploadBatch, GpuDevice};
 use acacia_render::RenderPipeline;
 use glam::{Quat, Vec3};
 
@@ -15,6 +15,7 @@ fn light_upload_world() -> Option<World> {
             usage: BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
         },
     );
+    let light_buffer = LightBuffer3D::from_test_buffer(buffer);
 
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
@@ -23,12 +24,8 @@ fn light_upload_world() -> Option<World> {
     world.register_component::<SpotLight3D>("SpotLight3D");
     world.insert_resource(gpu);
     world.insert_resource(buffers);
-    world.insert_resource(LightBuffer3D {
-        buffer,
-        bind_group: BindGroupHandle::PLACEHOLDER,
-        bind_group_layout: BindGroupLayoutHandle::PLACEHOLDER,
-        count: 0,
-    });
+    world.insert_resource(FrameUploadBatch::new());
+    world.insert_resource(light_buffer);
     Some(world)
 }
 
@@ -37,6 +34,13 @@ fn read_uploaded_lights(world: &mut World) -> Vec<GpuLight3D> {
     system.initialize(world);
     system.run(world);
     system.flush_commands(world);
+
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    {
+        let gpu = world.resource::<GpuDevice>();
+        uploads.submit(&gpu).expect("light uploads submit");
+    }
+    world.insert_resource(uploads);
 
     let light_buffer = world.resource::<LightBuffer3D>();
     let count = light_buffer.count as usize;
@@ -52,6 +56,34 @@ fn read_uploaded_lights(world: &mut World) -> Vec<GpuLight3D> {
         .chunks_exact(std::mem::size_of::<GpuLight3D>())
         .map(bytemuck::pod_read_unaligned::<GpuLight3D>)
         .collect()
+}
+
+#[test]
+fn prepare_lights_does_not_queue_unchanged_data_twice() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let mut system = prepare_lights.into_system();
+    system.initialize(&mut world);
+
+    system.run(&mut world);
+    assert_eq!(
+        world.resource::<FrameUploadBatch>().pending_write_count(),
+        1
+    );
+
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    {
+        let gpu = world.resource::<GpuDevice>();
+        uploads.submit(&gpu).expect("light uploads submit");
+    }
+    world.insert_resource(uploads);
+
+    system.run(&mut world);
+    assert_eq!(
+        world.resource::<FrameUploadBatch>().pending_write_count(),
+        0
+    );
 }
 
 #[test]

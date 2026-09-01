@@ -5,7 +5,8 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Layers};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, Tex2DRegistry,
+    TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 use acacia_render::scene_referred_scale;

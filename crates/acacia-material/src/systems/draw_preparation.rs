@@ -3,6 +3,7 @@ use super::*;
 pub(super) type CollectDrawGpuResources<'a> = (
     Option<Res<'a, GpuDevice>>,
     Option<ResMut<'a, BufferStore>>,
+    Option<ResMut<'a, FrameUploadBatch>>,
     Option<ResMut<'a, BindGroupStore>>,
     Option<ResMut<'a, TextureStore>>,
     Option<ResMut<'a, Tex2DRegistry>>,

@@ -1,8 +1,10 @@
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, SamplerCache, TextureStore,
+    BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
 };
+
+use crate::upload_snapshot::UploadSnapshot;
 
 /// Per-frame camera uniforms, uploaded to a GPU buffer in PreRender.
 ///
@@ -30,6 +32,7 @@ pub struct CameraUniformBuffer {
     pub buffer: BufferHandle,
     pub bind_group: BindGroupHandle,
     pub layout: BindGroupLayoutHandle,
+    upload_snapshot: UploadSnapshot,
 }
 
 impl Resource for CameraUniformBuffer {}
@@ -89,13 +92,25 @@ impl CameraUniformBuffer {
             buffer,
             bind_group,
             layout,
+            upload_snapshot: UploadSnapshot::default(),
         }
     }
 
-    pub fn upload(&self, gpu: &GpuDevice, buffers: &BufferStore, uniforms: &CameraUniforms) {
-        buffers
-            .write(gpu, self.buffer, 0, bytemuck::bytes_of(uniforms))
-            .expect("failed to upload camera uniforms");
+    pub fn queue_upload(
+        &mut self,
+        uploads: &mut FrameUploadBatch,
+        buffers: &BufferStore,
+        uniforms: &CameraUniforms,
+    ) -> bool {
+        self.upload_snapshot
+            .queue_if_changed(
+                uploads,
+                buffers,
+                self.buffer,
+                0,
+                bytemuck::bytes_of(uniforms),
+            )
+            .expect("failed to queue camera uniforms")
     }
 }
 

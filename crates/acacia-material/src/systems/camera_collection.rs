@@ -6,6 +6,7 @@ pub(super) fn collect_draw_lists_for_camera(
 ) -> bool {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<Tex2DRegistry>().is_none()
@@ -23,6 +24,7 @@ pub(super) fn collect_draw_lists_for_camera(
 
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut runtime_textures = world.remove_resource::<Tex2DRegistry>().unwrap();
@@ -137,6 +139,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 entity,
                 &gpu,
                 &mut buffers,
+                &mut uploads,
                 &mut bind_groups,
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
@@ -286,6 +289,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     entity,
                     &gpu,
                     &mut buffers,
+                    &mut uploads,
                     &mut bind_groups,
                     unlit_pipeline.model_bg_layout,
                     &model_matrix,
@@ -385,6 +389,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 entity,
                 &gpu,
                 &mut buffers,
+                &mut uploads,
                 &mut bind_groups,
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
@@ -460,6 +465,7 @@ pub(super) fn collect_draw_lists_for_camera(
 
     world.insert_resource(gpu);
     world.insert_resource(buffers);
+    world.insert_resource(uploads);
     world.insert_resource(bind_groups);
     world.insert_resource(textures);
     world.insert_resource(runtime_textures);

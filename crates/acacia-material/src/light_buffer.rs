@@ -1,8 +1,10 @@
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, SamplerCache, TextureStore,
+    BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
 };
+
+use crate::upload_snapshot::UploadSnapshot;
 
 pub const MAX_LIGHTS_3D: usize = 256;
 pub const SHADOW_SLOT_DISABLED: f32 = -1.0;
@@ -46,11 +48,23 @@ pub struct LightBuffer3D {
     pub bind_group: BindGroupHandle,
     pub bind_group_layout: BindGroupLayoutHandle,
     pub count: u32,
+    upload_snapshot: UploadSnapshot,
 }
 
 impl Resource for LightBuffer3D {}
 
 impl LightBuffer3D {
+    #[cfg(test)]
+    pub(crate) fn from_test_buffer(buffer: BufferHandle) -> Self {
+        Self {
+            buffer,
+            bind_group: BindGroupHandle::PLACEHOLDER,
+            bind_group_layout: BindGroupLayoutHandle::PLACEHOLDER,
+            count: 0,
+            upload_snapshot: UploadSnapshot::default(),
+        }
+    }
+
     pub fn new(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -105,6 +119,7 @@ impl LightBuffer3D {
             bind_group,
             bind_group_layout,
             count: 0,
+            upload_snapshot: UploadSnapshot::default(),
         }
     }
 
@@ -113,21 +128,23 @@ impl LightBuffer3D {
     /// The buffer layout is a 16-byte header (`[count, 0, 0, 0]` as `u32`s for
     /// vec4 alignment) followed by up to `MAX_LIGHTS_3D` tightly packed `GpuLight3D`
     /// structs.
-    pub fn upload_lights(&mut self, gpu: &GpuDevice, buffers: &BufferStore, lights: &[GpuLight3D]) {
+    pub fn upload_lights(
+        &mut self,
+        uploads: &mut FrameUploadBatch,
+        buffers: &BufferStore,
+        lights: &[GpuLight3D],
+    ) -> bool {
         let count = lights.len().min(MAX_LIGHTS_3D) as u32;
         self.count = count;
 
         let header: [u32; 4] = [count, 0, 0, 0];
-        let header_bytes = bytemuck::bytes_of(&header);
+        let mut data = Vec::with_capacity(16 + count as usize * std::mem::size_of::<GpuLight3D>());
+        data.extend_from_slice(bytemuck::bytes_of(&header));
+        data.extend_from_slice(bytemuck::cast_slice(&lights[..count as usize]));
 
-        if buffers.write(gpu, self.buffer, 0, header_bytes).is_err() {
-            return;
-        }
-
-        if count > 0 {
-            let light_bytes = bytemuck::cast_slice(&lights[..count as usize]);
-            let _ = buffers.write(gpu, self.buffer, 16, light_bytes);
-        }
+        self.upload_snapshot
+            .queue_if_changed(uploads, buffers, self.buffer, 0, &data)
+            .unwrap_or(false)
     }
 }
 

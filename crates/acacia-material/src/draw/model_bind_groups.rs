@@ -1,9 +1,9 @@
 use super::*;
 
-#[derive(Clone, Copy, Debug)]
 struct ModelBindGroupEntry {
     buffer: BufferHandle,
     bind_group: BindGroupHandle,
+    upload_snapshot: crate::upload_snapshot::UploadSnapshot,
 }
 
 /// Reusable per-entity model matrix GPU bindings.
@@ -25,14 +25,19 @@ impl ModelBindGroupStore {
         entity: Entity,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
+        uploads: &mut FrameUploadBatch,
         bind_groups: &mut BindGroupStore,
         layout: BindGroupLayoutHandle,
         model_matrix: &Mat4,
     ) -> BindGroupHandle {
-        if let Some(entry) = self.entries.get(&entity) {
+        if let Some(entry) = self.entries.get_mut(&entity) {
             let cols = model_matrix.to_cols_array_2d();
             let data = bytemuck::bytes_of(&cols);
-            if buffers.write(gpu, entry.buffer, 0, data).is_ok() {
+            if entry
+                .upload_snapshot
+                .queue_if_changed(uploads, buffers, entry.buffer, 0, data)
+                .is_ok()
+            {
                 return entry.bind_group;
             }
         }
@@ -44,8 +49,16 @@ impl ModelBindGroupStore {
 
         let (buffer, bind_group) =
             create_model_bind_group(gpu, buffers, bind_groups, layout, model_matrix);
-        self.entries
-            .insert(entity, ModelBindGroupEntry { buffer, bind_group });
+        let mut upload_snapshot = crate::upload_snapshot::UploadSnapshot::default();
+        upload_snapshot.update(bytemuck::bytes_of(&model_matrix.to_cols_array_2d()));
+        self.entries.insert(
+            entity,
+            ModelBindGroupEntry {
+                buffer,
+                bind_group,
+                upload_snapshot,
+            },
+        );
         bind_group
     }
 

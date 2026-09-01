@@ -65,6 +65,10 @@ pub struct ShadowDepthPipelineRes {
     pub spot_vp_stride: u64,
     /// Per-layer resolution of the spot depth array.
     pub spot_array_resolution: u32,
+    shadow_uniform_snapshot: UploadSnapshot,
+    cascade_vp_snapshot: UploadSnapshot,
+    point_cube_vp_snapshots: Vec<UploadSnapshot>,
+    spot_vp_snapshots: Vec<UploadSnapshot>,
 }
 
 impl Resource for ShadowDepthPipelineRes {}
@@ -437,6 +441,14 @@ impl ShadowDepthPipelineRes {
             spot_vp_buffer,
             spot_vp_stride,
             spot_array_resolution,
+            shadow_uniform_snapshot: UploadSnapshot::default(),
+            cascade_vp_snapshot: UploadSnapshot::default(),
+            point_cube_vp_snapshots: (0..MAX_POINT_SHADOWS)
+                .map(|_| UploadSnapshot::default())
+                .collect(),
+            spot_vp_snapshots: (0..SPOT_MULTIVIEW_WINDOWS)
+                .map(|_| UploadSnapshot::default())
+                .collect(),
         })
     }
 
@@ -461,8 +473,8 @@ impl ShadowDepthPipelineRes {
     /// array path each spot's layer is encoded in `local_uv_rects[slot].x` (the
     /// `LocalShadowData::uv_rect` carries it from `prepare_shadows`).
     pub fn upload_shadow_uniforms(
-        &self,
-        gpu: &GpuDevice,
+        &mut self,
+        uploads: &mut FrameUploadBatch,
         buffers: &BufferStore,
         state: &ShadowState,
         config: &ShadowConfig,
@@ -507,16 +519,23 @@ impl ShadowDepthPipelineRes {
             buf.local_uv_rects[i] = local_shadow.uv_rect;
         }
 
-        buffers
-            .write(gpu, self.shadow_uniform_buffer, 0, bytemuck::bytes_of(&buf))
+        self.shadow_uniform_snapshot
+            .queue_if_changed(
+                uploads,
+                buffers,
+                self.shadow_uniform_buffer,
+                0,
+                bytemuck::bytes_of(&buf),
+            )
             .expect("failed to upload shadow uniforms");
 
         // The multiview cascade pass reads its per-cascade view-projection from
         // a dedicated uniform array (group 0). Keep it in sync with the cascades.
         if use_cascade_array {
-            buffers
-                .write(
-                    gpu,
+            self.cascade_vp_snapshot
+                .queue_if_changed(
+                    uploads,
+                    buffers,
                     self.cascade_vp_buffer,
                     0,
                     bytemuck::cast_slice(&cascade_vps),
@@ -530,8 +549,8 @@ impl ShadowDepthPipelineRes {
     /// `[0, MAX_POINT_SHADOWS)`. Uses the cube-convention face VPs so the stored
     /// depth aligns with hardware cube sampling in the lit shader.
     pub fn upload_point_cube_view_projections(
-        &self,
-        gpu: &GpuDevice,
+        &mut self,
+        uploads: &mut FrameUploadBatch,
         buffers: &BufferStore,
         cube_index: u32,
         position: Vec3,
@@ -546,9 +565,10 @@ impl ShadowDepthPipelineRes {
                 compute_point_cube_face_view_proj(position, face as u32, range).to_cols_array_2d();
         }
         let offset = cube_index as u64 * self.point_cube_vp_stride;
-        buffers
-            .write(
-                gpu,
+        self.point_cube_vp_snapshots[cube_index as usize]
+            .queue_if_changed(
+                uploads,
+                buffers,
                 self.point_cube_vp_buffer,
                 offset,
                 bytemuck::cast_slice(&face_vps),
@@ -564,8 +584,8 @@ impl ShadowDepthPipelineRes {
     /// full) are filled with the first present VP so the broadcast draw writes a
     /// valid -- but never sampled -- layer for them.
     pub fn upload_spot_view_projections(
-        &self,
-        gpu: &GpuDevice,
+        &mut self,
+        uploads: &mut FrameUploadBatch,
         buffers: &BufferStore,
         window_index: u32,
         vps: &[Mat4],
@@ -579,9 +599,10 @@ impl ShadowDepthPipelineRes {
             *slot = vp.to_cols_array_2d();
         }
         let offset = window_index as u64 * self.spot_vp_stride;
-        buffers
-            .write(
-                gpu,
+        self.spot_vp_snapshots[window_index as usize]
+            .queue_if_changed(
+                uploads,
+                buffers,
                 self.spot_vp_buffer,
                 offset,
                 bytemuck::cast_slice(&window_vps),

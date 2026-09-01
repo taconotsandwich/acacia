@@ -1,13 +1,14 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Phase};
-use acacia_gpu::{BufferStore, GpuDevice};
+use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{luminous_intensity, DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
 use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};
 use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
+use crate::shadow_feature::ShadowDepthPipelineRes;
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
 /// active scene lights to the GPU light buffer each frame, plus the GPU-driven
@@ -65,11 +66,17 @@ pub fn prepare_lights(
     dir_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
     point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
     spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
-    gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
+    uploads: Option<ResMut<FrameUploadBatch>>,
     light_buf: Option<ResMut<LightBuffer3D>>,
+    shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,
 ) {
-    let (Some(gpu), Some(buffers), Some(mut light_buf)) = (gpu, buffers, light_buf) else {
+    if shadow_pipeline.is_some() {
+        return;
+    }
+
+    let (Some(buffers), Some(mut uploads), Some(mut light_buf)) = (buffers, uploads, light_buf)
+    else {
         return;
     };
 
@@ -138,7 +145,7 @@ pub fn prepare_lights(
         });
     }
 
-    light_buf.upload_lights(&gpu, &buffers, &lights);
+    light_buf.upload_lights(&mut uploads, &buffers, &lights);
 }
 
 #[cfg(test)]

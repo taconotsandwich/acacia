@@ -4,8 +4,8 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
-    Tex2DRegistry, TextureHandle, TextureStore,
+    BufferStore, FrameUploadBatch, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache,
+    SamplerHandle, Tex2DRegistry, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;

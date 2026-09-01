@@ -39,13 +39,20 @@ pub fn prepare_shadows(
     spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
-    shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,
+    shadow_pipeline: Option<ResMut<ShadowDepthPipelineRes>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
+    uploads: Option<ResMut<FrameUploadBatch>>,
     light_buffer: Option<ResMut<LightBuffer3D>>,
 ) {
-    let (Some(config), Some(mut state), Some(shadow_pipeline), Some(gpu), Some(buffers)) =
-        (config, state, shadow_pipeline, gpu, buffers)
+    let (
+        Some(config),
+        Some(mut state),
+        Some(mut shadow_pipeline),
+        Some(gpu),
+        Some(buffers),
+        Some(mut uploads),
+    ) = (config, state, shadow_pipeline, gpu, buffers, uploads)
     else {
         return;
     };
@@ -271,7 +278,7 @@ pub fn prepare_shadows(
                 // Upload this light's six cube-convention face VPs into its
                 // padded sub-range of the point-cube VP uniform buffer.
                 shadow_pipeline.upload_point_cube_view_projections(
-                    &gpu,
+                    &mut uploads,
                     &buffers,
                     cube_index,
                     position,
@@ -372,16 +379,21 @@ pub fn prepare_shadows(
             if vps.is_empty() {
                 continue;
             }
-            shadow_pipeline.upload_spot_view_projections(&gpu, &buffers, window_index as u32, vps);
+            shadow_pipeline.upload_spot_view_projections(
+                &mut uploads,
+                &buffers,
+                window_index as u32,
+                vps,
+            );
         }
     }
 
     if let Some(mut light_buffer) = light_buffer {
-        light_buffer.upload_lights(&gpu, &buffers, &gpu_lights);
+        light_buffer.upload_lights(&mut uploads, &buffers, &gpu_lights);
     }
 
     shadow_pipeline.upload_shadow_uniforms(
-        &gpu,
+        &mut uploads,
         &buffers,
         &state,
         &config,

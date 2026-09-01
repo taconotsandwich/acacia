@@ -4,11 +4,12 @@ use super::*;
 /// its view/projection matrices to the GPU uniform buffer.
 pub fn prepare_camera_uniforms(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
-    gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
+    uploads: Option<ResMut<FrameUploadBatch>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
 ) {
-    let (Some(gpu), Some(buffers), Some(camera_buf)) = (gpu, buffers, camera_buf) else {
+    let (Some(buffers), Some(mut uploads), Some(mut camera_buf)) = (buffers, uploads, camera_buf)
+    else {
         return;
     };
 
@@ -20,7 +21,7 @@ pub fn prepare_camera_uniforms(
         return;
     };
 
-    camera_buf.upload(&gpu, &buffers, &camera_uniforms(camera, transform));
+    camera_buf.queue_upload(&mut uploads, &buffers, &camera_uniforms(camera, transform));
 }
 
 /// Runs in PreRender after frustum culling. Iterates visible entities, checks
@@ -64,6 +65,7 @@ pub fn collect_draw_lists(
     let (
         gpu,
         buffers,
+        uploads,
         bind_groups,
         textures,
         runtime_textures,
@@ -78,6 +80,7 @@ pub fn collect_draw_lists(
     let (
         Some(gpu),
         Some(mut buffers),
+        Some(mut uploads),
         Some(mut bind_groups),
         Some(mut textures),
         Some(mut runtime_textures),
@@ -89,6 +92,7 @@ pub fn collect_draw_lists(
     ) = (
         gpu,
         buffers,
+        uploads,
         bind_groups,
         textures,
         runtime_textures,
@@ -189,6 +193,7 @@ pub fn collect_draw_lists(
             entity,
             &gpu,
             &mut buffers,
+            &mut uploads,
             &mut bind_groups,
             default_materials.model_layout,
             &model_matrix,
@@ -333,6 +338,7 @@ pub fn collect_draw_lists(
                 entity,
                 &gpu,
                 &mut buffers,
+                &mut uploads,
                 &mut bind_groups,
                 default_materials.model_layout,
                 &model_matrix,

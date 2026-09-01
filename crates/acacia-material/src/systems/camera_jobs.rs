@@ -175,25 +175,42 @@ pub(super) fn upload_camera_uniforms_for_job(
     world: &mut acacia_ecs::World,
     job: &CameraRenderJob,
 ) -> bool {
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<BufferStore>().is_none()
+    if world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<CameraUniformBuffer>().is_none()
     {
         return false;
     }
 
-    let camera_buf = world.remove_resource::<CameraUniformBuffer>().unwrap();
+    let mut camera_buf = world.remove_resource::<CameraUniformBuffer>().unwrap();
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     {
-        let gpu = world.resource::<GpuDevice>();
         let buffers = world.resource::<BufferStore>();
-        camera_buf.upload(
-            &gpu,
+        camera_buf.queue_upload(
+            &mut uploads,
             &buffers,
             &camera_uniforms(&job.camera, &job.transform),
         );
     }
+    world.insert_resource(uploads);
     world.insert_resource(camera_buf);
     true
+}
+
+pub(super) fn flush_camera_uploads_for_job(world: &mut acacia_ecs::World) -> bool {
+    if world.get_resource::<GpuDevice>().is_none()
+        || world.get_resource::<FrameUploadBatch>().is_none()
+    {
+        return false;
+    }
+
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    let result = {
+        let gpu = world.resource::<GpuDevice>();
+        uploads.submit(&gpu)
+    };
+    world.insert_resource(uploads);
+    result.expect("validated camera buffer uploads")
 }
 
 pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
