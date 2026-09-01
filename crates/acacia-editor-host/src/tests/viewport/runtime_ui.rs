@@ -1,7 +1,9 @@
 use super::*;
 
 #[cfg(feature = "editor-package-acacia-ui")]
-use acacia_editor::play::{PlayUiDocumentSnapshot, PlayUiNodeSnapshot, PlayUiPseudoState};
+use acacia_editor::play::{
+    PlayUiDocumentSnapshot, PlayUiNodeKind, PlayUiNodeSnapshot, PlayUiPseudoState,
+};
 
 // --- 2D sprite/tilemap picking -----------------------------------------
 
@@ -132,19 +134,28 @@ fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui::UIDocument) -> Pl
                 .dom
                 .nodes
                 .into_iter()
-                .map(|node| PlayUiNodeSnapshot {
-                    tag: node.tag,
-                    id: node.id,
-                    classes: node.classes,
-                    attributes: node.attributes,
-                    text_content: node.text_content,
-                    children: node.children,
-                    pseudo_state: PlayUiPseudoState {
-                        hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
-                        active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
-                        focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
-                    },
-                    scroll_offset: node.scroll_offset,
+                .map(|node| {
+                    let kind = if node.is_element() {
+                        PlayUiNodeKind::Element
+                    } else {
+                        PlayUiNodeKind::Text
+                    };
+                    let text_content = node.text().map(str::to_owned);
+                    PlayUiNodeSnapshot {
+                        kind,
+                        tag: node.tag,
+                        id: node.id,
+                        classes: node.classes,
+                        attributes: node.attributes,
+                        text_content,
+                        children: node.children,
+                        pseudo_state: PlayUiPseudoState {
+                            hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
+                            active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
+                            focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
+                        },
+                        scroll_offset: node.scroll_offset,
+                    }
                 })
                 .collect(),
         },
@@ -195,10 +206,15 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
         .dom
         .nodes
         .iter()
-        .find(|node| node.id.as_deref() == Some("play"))
+        .position(|node| node.id.as_deref() == Some("play"))
         .expect("play node");
-    assert_eq!(play.text_content.as_deref(), Some("new"));
-    assert!(play
+    assert_eq!(
+        state.dom.direct_text_content(play as u32).as_deref(),
+        Some("new")
+    );
+    assert!(state
+        .dom
+        .node(play as u32)
         .attributes
         .iter()
         .any(|(name, value)| name == "style:display" && value == "none"));
@@ -256,10 +272,10 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .dom
         .nodes
         .iter()
-        .find(|node| node.id.as_deref() == Some("state"))
+        .position(|node| node.id.as_deref() == Some("state"))
         .expect("state node");
     assert_eq!(
-        node.text_content.as_deref(),
+        state.dom.direct_text_content(node as u32).as_deref(),
         Some("runtime composed document")
     );
 }

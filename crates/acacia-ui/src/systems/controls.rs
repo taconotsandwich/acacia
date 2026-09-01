@@ -3,7 +3,7 @@
 //!
 //! This module is deliberately scripting-free. Control state lives on the
 //! runtime DOM instance -- `checked`/`value`/`min`/`max` as attributes, the
-//! input's text as `text_content`, focus/caret as canvas-level runtime state --
+//! input's text as an ordered text child, focus/caret as canvas-level runtime state --
 //! and is never written back to the authored `.html`. The authored markup only
 //! seeds the *initial* state; interaction mutates the in-memory canvas, and a
 //! document reload rebuilds from the authored document, resetting everything to

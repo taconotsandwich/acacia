@@ -438,11 +438,11 @@ fn dom_content_matches(left: &DomTree, right: &DomTree) -> bool {
 }
 
 fn dom_node_content_matches(left: &DomNode, right: &DomNode) -> bool {
-    left.tag == right.tag
+    left.kind == right.kind
+        && left.tag == right.tag
         && left.id == right.id
         && left.classes == right.classes
         && left.attributes == right.attributes
-        && left.text_content == right.text_content
         && left.parent == right.parent
         && left.children == right.children
         && left.pseudo_state == right.pseudo_state

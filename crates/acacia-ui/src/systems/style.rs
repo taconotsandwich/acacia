@@ -178,8 +178,14 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
             .parent
             .map(|pi| state.dom.nodes[pi as usize].computed_style.clone());
 
-        let computed =
-            StyleResolver::resolve(&state.dom, idx, parent_style.as_ref(), &state.stylesheets);
+        let computed = if state.dom.nodes[i].is_text() {
+            parent_style
+                .as_ref()
+                .map(acacia_ui_style::ComputedStyle::inherited_from)
+                .unwrap_or_default()
+        } else {
+            StyleResolver::resolve(&state.dom, idx, parent_style.as_ref(), &state.stylesheets)
+        };
 
         // Detect transitions before overwriting the style.
         if !computed.transition.is_empty() {

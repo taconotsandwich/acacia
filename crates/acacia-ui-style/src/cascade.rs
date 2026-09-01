@@ -113,7 +113,9 @@ impl StyleResolver {
                 .then_with(|| a.source_order.cmp(&b.source_order))
         });
 
-        let mut style = parent_style.map(inherited_from).unwrap_or_default();
+        let mut style = parent_style
+            .map(ComputedStyle::inherited_from)
+            .unwrap_or_default();
 
         for m in &matched {
             apply_property(&mut style, &m.property);
@@ -147,21 +149,6 @@ impl StyleResolver {
                 }
             }
         }
-    }
-}
-
-fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
-    ComputedStyle {
-        color: parent.color,
-        font_family: parent.font_family.clone(),
-        font_size: parent.font_size,
-        font_weight: parent.font_weight,
-        line_height: parent.line_height,
-        text_align: parent.text_align,
-        cursor: parent.cursor,
-        pointer_events: parent.pointer_events,
-        visibility: parent.visibility,
-        ..ComputedStyle::default()
     }
 }
 

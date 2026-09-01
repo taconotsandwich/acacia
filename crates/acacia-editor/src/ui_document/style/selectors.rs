@@ -59,8 +59,7 @@ fn push_element<'a>(
     }
 
     let children = element
-        .children
-        .iter()
+        .element_children()
         .map(|child| push_element(child, Some(index), target_id, nodes, target))
         .collect();
     nodes[index as usize].children = children;
@@ -100,8 +99,17 @@ impl DomAccess for StyleMatchTree<'_> {
         self.nodes[idx as usize].parent
     }
 
-    fn children(&self, idx: u32) -> &[u32] {
-        &self.nodes[idx as usize].children
+    fn child_count(&self, idx: u32) -> usize {
+        self.nodes[idx as usize].children.len()
+    }
+
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        self.nodes[idx as usize].children.get(position).copied()
+    }
+
+    fn has_content(&self, idx: u32) -> bool {
+        let node = &self.nodes[idx as usize];
+        !node.children.is_empty() || !node.element.direct_text_content().is_empty()
     }
 
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {

@@ -1,14 +1,21 @@
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{ComputedStyle, DomAccess, PseudoState};
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DomNodeKind {
+    Element,
+    Text(String),
+}
+
 #[derive(Debug, Clone)]
 pub struct DomNode {
+    pub kind: DomNodeKind,
     pub tag: String,
     pub id: Option<String>,
     pub classes: Vec<String>,
     pub attributes: Vec<(String, String)>,
-    pub text_content: Option<String>,
     pub parent: Option<u32>,
+    /// Element and text children in source order.
     pub children: Vec<u32>,
     pub dirty: DirtyFlags,
     pub pseudo_state: PseudoState,
@@ -21,11 +28,11 @@ pub struct DomNode {
 impl DomNode {
     pub fn new(tag: &str) -> Self {
         Self {
+            kind: DomNodeKind::Element,
             tag: tag.to_owned(),
             id: None,
             classes: Vec::new(),
             attributes: Vec::new(),
-            text_content: None,
             parent: None,
             children: Vec::new(),
             dirty: DirtyFlags::all(),
@@ -33,6 +40,34 @@ impl DomNode {
             computed_style: ComputedStyle::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+        }
+    }
+
+    pub fn new_text(text: impl Into<String>) -> Self {
+        let mut node = Self::new("");
+        node.kind = DomNodeKind::Text(text.into());
+        node
+    }
+
+    pub fn is_element(&self) -> bool {
+        matches!(self.kind, DomNodeKind::Element)
+    }
+
+    pub fn is_text(&self) -> bool {
+        matches!(self.kind, DomNodeKind::Text(_))
+    }
+
+    pub fn text(&self) -> Option<&str> {
+        match &self.kind {
+            DomNodeKind::Text(text) => Some(text),
+            DomNodeKind::Element => None,
+        }
+    }
+
+    pub fn text_mut(&mut self) -> Option<&mut String> {
+        match &mut self.kind {
+            DomNodeKind::Text(text) => Some(text),
+            DomNodeKind::Element => None,
         }
     }
 
@@ -110,6 +145,64 @@ impl DomTree {
         index
     }
 
+    pub fn add_text(&mut self, parent: u32, text: impl Into<String>) -> u32 {
+        let index = self.nodes.len() as u32;
+        let mut node = DomNode::new_text(text);
+        node.parent = Some(parent);
+        self.nodes.push(node);
+        self.nodes[parent as usize].children.push(index);
+        index
+    }
+
+    pub fn element_children(&self, parent: u32) -> impl Iterator<Item = u32> + '_ {
+        self.nodes[parent as usize]
+            .children
+            .iter()
+            .copied()
+            .filter(|child| self.nodes[*child as usize].is_element())
+    }
+
+    pub fn direct_text_nodes(&self, parent: u32) -> impl Iterator<Item = u32> + '_ {
+        self.nodes[parent as usize]
+            .children
+            .iter()
+            .copied()
+            .filter(|child| self.nodes[*child as usize].is_text())
+    }
+
+    pub fn direct_text_content(&self, parent: u32) -> Option<String> {
+        let mut content = String::new();
+        let mut found = false;
+        for child in self.direct_text_nodes(parent) {
+            if let Some(text) = self.nodes[child as usize].text() {
+                content.push_str(text);
+                found = true;
+            }
+        }
+        found.then_some(content)
+    }
+
+    /// Replace an element's direct text while retaining its element children.
+    /// The first existing text node keeps its source-order position; additional
+    /// direct text nodes are detached because the new value is one logical run.
+    pub fn set_text_content(&mut self, parent: u32, value: impl Into<String>) -> u32 {
+        let value = value.into();
+        let text_nodes: Vec<u32> = self.direct_text_nodes(parent).collect();
+        let Some((&first, remaining)) = text_nodes.split_first() else {
+            return self.add_text(parent, value);
+        };
+        self.nodes[first as usize].kind = DomNodeKind::Text(value);
+        if !remaining.is_empty() {
+            self.nodes[parent as usize]
+                .children
+                .retain(|child| !remaining.contains(child));
+            for child in remaining {
+                self.nodes[*child as usize].parent = None;
+            }
+        }
+        first
+    }
+
     pub fn node(&self, index: u32) -> &DomNode {
         &self.nodes[index as usize]
     }
@@ -151,7 +244,7 @@ impl DomTree {
         let mut stack = vec![self.root];
         while let Some(idx) = stack.pop() {
             let node = &self.nodes[idx as usize];
-            if matches_simple_selector(node, selector) {
+            if node.is_element() && matches_simple_selector(node, selector) {
                 return Some(idx);
             }
             // Push children in reverse so we process left-to-right
@@ -200,8 +293,19 @@ impl DomAccess for DomTree {
         self.nodes[idx as usize].parent
     }
 
-    fn children(&self, idx: u32) -> &[u32] {
-        &self.nodes[idx as usize].children
+    fn child_count(&self, idx: u32) -> usize {
+        self.element_children(idx).count()
+    }
+
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        self.element_children(idx).nth(position)
+    }
+
+    fn has_content(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].children.iter().any(|child| {
+            let child = &self.nodes[*child as usize];
+            child.is_element() || child.text().is_some_and(|text| !text.is_empty())
+        })
     }
 
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {

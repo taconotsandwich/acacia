@@ -269,7 +269,7 @@ fn source_ui_document_replaces_loaded_catalog_handle() {
         .query_selector("#state")
         .expect("state element");
     assert_eq!(
-        document.dom.node(state).text_content.as_deref(),
+        document.dom.direct_text_content(state).as_deref(),
         Some("source")
     );
 }

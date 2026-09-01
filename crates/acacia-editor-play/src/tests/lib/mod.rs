@@ -156,6 +156,7 @@ fn pause_toggle_round_trips_only_between_playing_and_paused() {
 
 fn ui_node(tag: &str, id: Option<&str>) -> PlayUiNodeSnapshot {
     PlayUiNodeSnapshot {
+        kind: PlayUiNodeKind::Element,
         tag: tag.to_owned(),
         id: id.map(str::to_owned),
         classes: Vec::new(),

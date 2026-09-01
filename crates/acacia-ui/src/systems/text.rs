@@ -89,7 +89,7 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
         state.shaped_text_atlas_keys.clear();
         state.geometry_cache.clear();
         for node in &mut state.dom.nodes {
-            if node.text_content.is_some() {
+            if node.is_text() {
                 node.dirty.insert(DirtyFlags::PAINT_DIRTY);
                 node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
             }
@@ -118,7 +118,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
         for i in 0..node_count {
             let idx = i as u32;
             let node = &state.dom.nodes[i];
-            if node.text_content.is_none() || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+            if !node.is_text() || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
                 continue;
             }
             let font_size = node.computed_style.font_size;

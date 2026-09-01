@@ -94,13 +94,7 @@ impl HeadlessCanvas {
     }
 
     pub fn node_text(&self, node: u32) -> Result<Option<String>, String> {
-        Ok(self
-            .state()?
-            .dom
-            .node(node)
-            .text_content
-            .as_ref()
-            .map(ToOwned::to_owned))
+        Ok(self.state()?.dom.direct_text_content(node))
     }
 
     pub fn click_recipients(&self) -> Result<Vec<u32>, String> {

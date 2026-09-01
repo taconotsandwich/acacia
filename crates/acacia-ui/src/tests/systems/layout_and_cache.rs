@@ -16,8 +16,7 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
     dom.nodes[0].computed_style.width = LengthPercentageAuto::Px(width);
     dom.nodes[0].computed_style.height = LengthPercentageAuto::Auto;
 
-    let text_idx = dom.add_node(0, "span");
-    dom.nodes[text_idx as usize].text_content = Some(text.to_string());
+    let text_idx = dom.add_text(0, text);
     dom.nodes[text_idx as usize].computed_style.width = LengthPercentageAuto::Auto;
     dom.nodes[text_idx as usize].computed_style.height = LengthPercentageAuto::Auto;
 
@@ -298,8 +297,7 @@ fn measure_cache_reuses_shape_for_same_width() {
             text_child_idx(),
             bucket,
             state.dom.nodes[text_child_idx() as usize]
-                .text_content
-                .as_deref()
+                .text()
                 .unwrap(),
             &state.dom.nodes[text_child_idx() as usize].computed_style,
         );
@@ -550,8 +548,8 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     }
 
     let mut changed_document = same_document.clone();
-    changed_document.dom.nodes[text_child_idx() as usize].text_content =
-        Some("changed text".to_string());
+    changed_document.dom.nodes[text_child_idx() as usize].kind =
+        acacia_ui_core::DomNodeKind::Text("changed text".to_string());
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();

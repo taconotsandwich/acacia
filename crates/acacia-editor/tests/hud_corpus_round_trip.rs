@@ -63,19 +63,19 @@ fn collect_ids(element: &UiDocumentElement, out: &mut Vec<String>) {
     if !element.id.is_empty() {
         out.push(element.id.clone());
     }
-    for child in &element.children {
+    for child in element.element_children() {
         collect_ids(child, out);
     }
 }
 
 fn collect_leaf_ids(element: &UiDocumentElement, out: &mut Vec<String>) {
-    if element.children.is_empty() {
+    if !element.has_element_children() {
         if !element.id.is_empty() {
             out.push(element.id.clone());
         }
         return;
     }
-    for child in &element.children {
+    for child in element.element_children() {
         collect_leaf_ids(child, out);
     }
 }
@@ -84,7 +84,7 @@ fn find_element<'a>(element: &'a UiDocumentElement, id: &str) -> Option<&'a UiDo
     if element.id == id {
         return Some(element);
     }
-    for child in &element.children {
+    for child in element.element_children() {
         if let Some(found) = find_element(child, id) {
             return Some(found);
         }

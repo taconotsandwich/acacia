@@ -131,3 +131,24 @@ impl Default for ComputedStyle {
         }
     }
 }
+
+impl ComputedStyle {
+    /// Initial values with only CSS-inherited properties copied from `parent`.
+    /// Anonymous text nodes use this directly because selectors apply to
+    /// elements, while their text inherits the surrounding element's text and
+    /// interaction values.
+    pub fn inherited_from(parent: &Self) -> Self {
+        Self {
+            color: parent.color,
+            font_family: parent.font_family.clone(),
+            font_size: parent.font_size,
+            font_weight: parent.font_weight,
+            line_height: parent.line_height,
+            text_align: parent.text_align,
+            cursor: parent.cursor,
+            pointer_events: parent.pointer_events,
+            visibility: parent.visibility,
+            ..Self::default()
+        }
+    }
+}

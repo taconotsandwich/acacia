@@ -10,8 +10,38 @@ pub struct UiDocumentElement {
     pub id: String,
     pub tag: String,
     pub attrs: Vec<(String, String)>,
-    pub text: String,
-    pub children: Vec<UiDocumentElement>,
+    pub content: Vec<UiDocumentContent>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UiDocumentContent {
+    Text(String),
+    Element(UiDocumentElement),
+}
+
+impl UiDocumentElement {
+    pub fn element_children(&self) -> impl Iterator<Item = &UiDocumentElement> {
+        self.content.iter().filter_map(|content| match content {
+            UiDocumentContent::Element(element) => Some(element),
+            UiDocumentContent::Text(_) => None,
+        })
+    }
+
+    pub fn direct_text_content(&self) -> String {
+        self.content
+            .iter()
+            .filter_map(|content| match content {
+                UiDocumentContent::Text(text) => Some(text.as_str()),
+                UiDocumentContent::Element(_) => None,
+            })
+            .collect()
+    }
+
+    pub fn has_element_children(&self) -> bool {
+        self.content
+            .iter()
+            .any(|content| matches!(content, UiDocumentContent::Element(_)))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,7 +137,7 @@ impl From<html_spans::HtmlSpanError> for UiDocumentError {
 
 pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentError> {
     let mut reader = Reader::from_str(markup);
-    reader.config_mut().trim_text(true);
+    reader.config_mut().trim_text(false);
     let mut stack: Vec<UiDocumentElement> = Vec::new();
     let mut root: Option<UiDocumentElement> = None;
 
@@ -124,12 +154,15 @@ pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentEr
                     let decoded = text
                         .decode()
                         .map_err(|err| UiDocumentError::Parse(err.to_string()))?;
-                    let trimmed = decoded.trim();
-                    if !trimmed.is_empty() {
-                        if !current.text.is_empty() {
-                            current.text.push(' ');
+                    if !decoded.is_empty() {
+                        if let Some(UiDocumentContent::Text(existing)) = current.content.last_mut()
+                        {
+                            existing.push_str(&decoded);
+                        } else {
+                            current
+                                .content
+                                .push(UiDocumentContent::Text(decoded.into_owned()));
                         }
-                        current.text.push_str(trimmed);
                     }
                 }
             }
@@ -167,7 +200,7 @@ pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentEr
 pub fn outline_rows(root: &UiDocumentElement) -> Vec<UiDocumentOutlineRow> {
     let mut rows = Vec::new();
     if let Some(body) = document_body(root) {
-        for child in &body.children {
+        for child in body.element_children() {
             push_outline_row(child, 0, &mut rows);
         }
     }
@@ -316,16 +349,14 @@ fn element_from_start(start: &BytesStart<'_>) -> Result<UiDocumentElement, UiDoc
             id,
             tag,
             attrs,
-            text: String::new(),
-            children: Vec::new(),
+            content: Vec::new(),
         });
     }
     Ok(UiDocumentElement {
         id,
         tag,
         attrs,
-        text: String::new(),
-        children: Vec::new(),
+        content: Vec::new(),
     })
 }
 
@@ -352,7 +383,7 @@ fn attach_element(
     element: UiDocumentElement,
 ) -> Result<(), UiDocumentError> {
     if let Some(parent) = stack.last_mut() {
-        parent.children.push(element);
+        parent.content.push(UiDocumentContent::Element(element));
         return Ok(());
     }
     if root.is_some() {
@@ -379,7 +410,7 @@ fn validate_ids_inner(
     if !element.id.is_empty() && !ids.insert(element.id.clone()) {
         return Err(UiDocumentError::DuplicateElementId(element.id.clone()));
     }
-    for child in &element.children {
+    for child in element.element_children() {
         validate_ids_inner(child, ids)?;
     }
     Ok(())
@@ -387,7 +418,7 @@ fn validate_ids_inner(
 
 fn push_outline_row(element: &UiDocumentElement, depth: i32, rows: &mut Vec<UiDocumentOutlineRow>) {
     if !is_authored_ui_tag(&element.tag) {
-        for child in &element.children {
+        for child in element.element_children() {
             push_outline_row(child, depth, rows);
         }
         return;
@@ -400,13 +431,13 @@ fn push_outline_row(element: &UiDocumentElement, depth: i32, rows: &mut Vec<UiDo
         tag: element.tag.clone(),
         label: element_label(element),
         depth,
-        text: element.text.clone(),
+        text: element.direct_text_content().trim().to_owned(),
         classes,
         inline_style,
         html_id,
-        has_children: !element.children.is_empty(),
+        has_children: element.has_element_children(),
     });
-    for child in &element.children {
+    for child in element.element_children() {
         push_outline_row(child, depth + 1, rows);
     }
 }
@@ -422,8 +453,7 @@ fn element_label(element: &UiDocumentElement) -> String {
 
 fn document_body(element: &UiDocumentElement) -> Option<&UiDocumentElement> {
     element
-        .children
-        .iter()
+        .element_children()
         .find(|child| is_body_tag(&child.tag))
 }
 
@@ -457,7 +487,7 @@ pub(super) fn find_element<'a>(
     if element.id == element_id {
         return Some(element);
     }
-    for child in &element.children {
+    for child in element.element_children() {
         if let Some(found) = find_element(child, element_id) {
             return Some(found);
         }

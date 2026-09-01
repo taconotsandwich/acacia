@@ -3,7 +3,7 @@ use super::{
     edit_ui_element_field, embedded_style_blocks, insert_ui_element_template,
     insert_ui_element_template_with_registry, linked_stylesheet_hrefs, outline_rows,
     parse_ui_document, render_ui_element, resolve_element_style_properties,
-    set_stylesheet_property, stylesheet_rules, UiElementTemplateDescriptor,
+    set_stylesheet_property, stylesheet_rules, UiDocumentContent, UiElementTemplateDescriptor,
     UiElementTemplateRegistry, UiStyleSourceKind, UiStylesheetSource,
 };
 
@@ -30,6 +30,36 @@ fn parses_stable_ui_outline() {
     assert_eq!(rows[0].id, "panel");
     assert_eq!(rows[0].label, "panel.root");
     assert_eq!(rows[2].text, "Start");
+}
+
+#[test]
+fn parser_and_serializer_preserve_mixed_content_order() {
+    let root = parse_ui_document(
+        r#"<html><body><div data-acacia-id="mixed">before<span data-acacia-id="inner">middle</span>after</div></body></html>"#,
+    )
+    .unwrap();
+    let body = root
+        .element_children()
+        .find(|element| element.tag == "body")
+        .expect("body");
+    let mixed = body.element_children().next().expect("mixed element");
+
+    assert!(matches!(
+        mixed.content.as_slice(),
+        [
+            UiDocumentContent::Text(before),
+            UiDocumentContent::Element(inner),
+            UiDocumentContent::Text(after),
+        ] if before == "before"
+            && inner.id == "inner"
+            && inner.direct_text_content() == "middle"
+            && after == "after"
+    ));
+
+    let serialized = render_ui_element(&root);
+    assert!(serialized.contains(
+        r#"<div data-acacia-id="mixed">before<span data-acacia-id="inner">middle</span>after</div>"#,
+    ));
 }
 
 #[test]

@@ -323,7 +323,7 @@ fn parse_malformed_html_unclosed_span() {
     );
     let span_node = dom.node(span.unwrap());
     assert_eq!(span_node.tag, "span");
-    assert_eq!(span_node.text_content.as_deref(), Some("hello"));
+    assert_eq!(dom.direct_text_content(span.unwrap()).as_deref(), Some("hello"));
 }
 
 #[test]

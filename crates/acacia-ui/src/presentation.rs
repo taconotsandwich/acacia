@@ -71,12 +71,16 @@ pub fn set_presentation_text(
     value: &str,
 ) -> Option<bool> {
     let index = find_authored_node(&state.dom, authored_id)?;
-    let changed = state.dom.nodes[index as usize].text_content.as_deref() != Some(value);
+    let changed = state.dom.direct_text_content(index).as_deref() != Some(value);
     if changed {
-        state.dom.nodes[index as usize].text_content = Some(value.to_owned());
-        state
-            .dom
-            .mark_dirty(index, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        let text_node = state.dom.set_text_content(index, value);
+        state.dom.mark_dirty(
+            text_node,
+            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
+        );
+        state.dom.nodes[index as usize]
+            .dirty
+            .insert(DirtyFlags::PAINT_DIRTY);
     }
     Some(changed)
 }

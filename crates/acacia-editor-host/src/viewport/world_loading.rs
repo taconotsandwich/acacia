@@ -5,7 +5,7 @@ use acacia_asset::ImportTarget;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 #[cfg(feature = "editor-package-acacia-ui")]
-use acacia_editor::play::PlayUiDocumentSnapshot;
+use acacia_editor::play::{PlayUiDocumentSnapshot, PlayUiNodeKind};
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
 use acacia_render3d::components::MeshFilter3D;
@@ -415,11 +415,15 @@ fn dom_from_play_snapshot(snapshot: &PlayUiDocumentSnapshot) -> Result<acacia_ui
         .iter()
         .enumerate()
         .map(|(index, snapshot_node)| {
-            let mut node = acacia_ui::DomNode::new(&snapshot_node.tag);
+            let mut node = match snapshot_node.kind {
+                PlayUiNodeKind::Element => acacia_ui::DomNode::new(&snapshot_node.tag),
+                PlayUiNodeKind::Text => acacia_ui::DomNode::new_text(
+                    snapshot_node.text_content.clone().unwrap_or_default(),
+                ),
+            };
             node.id = snapshot_node.id.clone();
             node.classes = snapshot_node.classes.clone();
             node.attributes = snapshot_node.attributes.clone();
-            node.text_content = snapshot_node.text_content.clone();
             node.parent = parents[index];
             node.children = snapshot_node.children.clone();
             if snapshot_node.pseudo_state.hovered {

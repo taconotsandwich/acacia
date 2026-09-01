@@ -11,8 +11,8 @@ pub mod systems;
 
 pub use acacia_ui_core::{css_loader, document, document_loader, dom, html_parser, transition};
 pub use acacia_ui_core::{
-    parse_html, parse_ui_document, CascadingStyleSheets, CssLoader, DomNode, DomTree, PseudoState,
-    UIDocument, UIDocumentLoader,
+    parse_html, parse_ui_document, CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree,
+    PseudoState, UIDocument, UIDocumentLoader,
 };
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;

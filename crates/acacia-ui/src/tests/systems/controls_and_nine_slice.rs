@@ -194,7 +194,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Typing inserts characters and advances the caret.
     type_frame(&mut world, [20.0, 14.0], "hi");
     assert_eq!(
-        canvas(&world, entity).dom.node(f).text_content.as_deref(),
+        canvas(&world, entity).dom.direct_text_content(f).as_deref(),
         Some("hi")
     );
     assert_eq!(canvas(&world, entity).caret, 2);
@@ -202,7 +202,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Backspace deletes before the caret.
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     assert_eq!(
-        canvas(&world, entity).dom.node(f).text_content.as_deref(),
+        canvas(&world, entity).dom.direct_text_content(f).as_deref(),
         Some("h")
     );
     assert_eq!(canvas(&world, entity).caret, 1);
@@ -211,7 +211,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     key_frame(&mut world, [20.0, 14.0], &["Home"]);
     assert_eq!(canvas(&world, entity).caret, 0);
     assert_eq!(
-        canvas(&world, entity).dom.node(f).text_content.as_deref(),
+        canvas(&world, entity).dom.direct_text_content(f).as_deref(),
         Some("h")
     );
 
@@ -232,7 +232,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f">seed</input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 200);
     let input = node_index(&world, entity, "#f");
-    let initial_text = canvas(&world, entity).dom.node(input).text_content.clone();
+    let initial_text = canvas(&world, entity).dom.direct_text_content(input);
     pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
@@ -248,7 +248,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let state = canvas(&world, entity);
     assert_eq!(state.focused_node, None);
     assert_eq!(state.caret, 0);
-    assert_eq!(state.dom.node(input).text_content, initial_text);
+    assert_eq!(state.dom.direct_text_content(input), initial_text);
 }
 
 #[test]

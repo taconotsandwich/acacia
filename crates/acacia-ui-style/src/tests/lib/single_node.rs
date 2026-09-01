@@ -95,8 +95,11 @@ impl DomAccess for TestDom {
     fn parent_idx(&self, idx: u32) -> Option<u32> {
         self.nodes[idx as usize].parent
     }
-    fn children(&self, idx: u32) -> &[u32] {
-        &self.nodes[idx as usize].children
+    fn child_count(&self, idx: u32) -> usize {
+        self.nodes[idx as usize].children.len()
+    }
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        self.nodes[idx as usize].children.get(position).copied()
     }
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
         self.nodes[idx as usize]

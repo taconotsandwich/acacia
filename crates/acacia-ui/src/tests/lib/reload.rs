@@ -66,7 +66,7 @@ fn canvas_element_text(
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity)?;
     let idx = state.dom.query_selector(selector)?;
-    state.dom.node(idx).text_content.clone()
+    state.dom.direct_text_content(idx)
 }
 
 fn seed_geometry_cache(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {

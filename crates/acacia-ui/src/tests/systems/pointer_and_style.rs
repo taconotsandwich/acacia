@@ -629,7 +629,7 @@ fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
     state.pending_css_keys.clear();
 
     let mut changed = empty_doc(vec!["theme.css".to_string()]);
-    changed.dom.nodes[changed.dom.root as usize].text_content = Some("changed".to_string());
+    changed.dom.add_text(changed.dom.root, "changed");
     replace_canvas_state_document(&mut state, &changed);
 
     assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);

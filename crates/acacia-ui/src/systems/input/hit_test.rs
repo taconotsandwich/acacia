@@ -68,7 +68,8 @@ fn hit_test_node(
         // default, yet a `visibility: visible` descendant (its own computed
         // value) still tests as a hit -- so this gates the node itself while
         // recursion below keeps evaluating children.
-        if node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
+        if node.is_element()
+            && node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
             && node.computed_style.visibility != Visibility::Hidden
             && rect.contains(context.point)
             && walk_state

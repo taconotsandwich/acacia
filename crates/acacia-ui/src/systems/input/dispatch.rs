@@ -226,8 +226,9 @@ pub fn ui_input_system(world: &mut World) {
                         state.caret = if control_kind(&state.dom.nodes[next as usize])
                             == Some(ControlKind::TextInput)
                         {
-                            state.dom.nodes[next as usize]
-                                .text_content
+                            state
+                                .dom
+                                .direct_text_content(next)
                                 .as_deref()
                                 .map(|text| text.chars().count())
                                 .unwrap_or(0)
@@ -318,10 +319,7 @@ pub fn ui_input_system(world: &mut World) {
                     == Some(ControlKind::TextInput)
                     && !state.dom.nodes[focused as usize].is_disabled();
                 if is_editable && (!typed_text.is_empty() || edit_keys.any()) {
-                    let text = state.dom.nodes[focused as usize]
-                        .text_content
-                        .clone()
-                        .unwrap_or_default();
+                    let text = state.dom.direct_text_content(focused).unwrap_or_default();
                     let (new_text, new_caret) = acacia_ui_controls::apply_text_edit(
                         &text,
                         state.caret,
@@ -329,12 +327,15 @@ pub fn ui_input_system(world: &mut World) {
                         edit_keys,
                     );
                     if new_text != text {
-                        state.dom.nodes[focused as usize].text_content = Some(new_text);
+                        let text_node = state.dom.set_text_content(focused, new_text);
                         state.caret = new_caret;
                         state.dom.mark_dirty(
-                            focused,
+                            text_node,
                             DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
                         );
+                        state.dom.nodes[focused as usize]
+                            .dirty
+                            .insert(DirtyFlags::PAINT_DIRTY);
                     } else if new_caret != state.caret {
                         state.caret = new_caret;
                         state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);

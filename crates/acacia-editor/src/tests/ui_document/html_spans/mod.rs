@@ -37,7 +37,7 @@ fn collect_ids(element: &UiDocumentElement, out: &mut Vec<String>) {
     if !element.id.is_empty() {
         out.push(element.id.clone());
     }
-    for child in &element.children {
+    for child in element.element_children() {
         collect_ids(child, out);
     }
 }
@@ -80,7 +80,7 @@ fn find_child<'a>(element: &'a UiDocumentElement, id: &str) -> Option<&'a UiDocu
     if element.id == id {
         return Some(element);
     }
-    for child in &element.children {
+    for child in element.element_children() {
         if let Some(found) = find_child(child, id) {
             return Some(found);
         }

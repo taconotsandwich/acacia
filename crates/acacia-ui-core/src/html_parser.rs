@@ -30,6 +30,36 @@ impl DomSink {
     }
 }
 
+fn append_text_node(data: &mut SinkData, parent: usize, text: StrTendril) {
+    if text.is_empty() {
+        return;
+    }
+    if let Some(last) = data.nodes[parent].children.last().copied() {
+        if let Some(existing) = data.nodes[last as usize].text_mut() {
+            existing.push_str(&text);
+            return;
+        }
+    }
+    let index = data.nodes.len();
+    let mut node = DomNode::new_text(text.to_string());
+    node.parent = Some(parent as u32);
+    data.nodes.push(node);
+    data.qual_names.push(None);
+    data.nodes[parent].children.push(index as u32);
+}
+
+fn insert_text_node(data: &mut SinkData, parent: usize, position: usize, text: StrTendril) {
+    if text.is_empty() {
+        return;
+    }
+    let index = data.nodes.len();
+    let mut node = DomNode::new_text(text.to_string());
+    node.parent = Some(parent as u32);
+    data.nodes.push(node);
+    data.qual_names.push(None);
+    data.nodes[parent].children.insert(position, index as u32);
+}
+
 impl TreeSink for DomSink {
     type Handle = usize;
     type Output = DomTree;
@@ -98,17 +128,13 @@ impl TreeSink for DomSink {
         let mut data = self.data.borrow_mut();
         match child {
             NodeOrText::AppendNode(node_idx) => {
+                if data.qual_names[node_idx].is_none() {
+                    return;
+                }
                 data.nodes[node_idx].parent = Some(*parent as u32);
                 data.nodes[*parent].children.push(node_idx as u32);
             }
-            NodeOrText::AppendText(text) => {
-                let node = &mut data.nodes[*parent];
-                if let Some(ref mut existing) = node.text_content {
-                    existing.push_str(&text);
-                } else {
-                    node.text_content = Some(text.to_string());
-                }
-            }
+            NodeOrText::AppendText(text) => append_text_node(&mut data, *parent, text),
         }
     }
 
@@ -151,18 +177,16 @@ impl TreeSink for DomSink {
 
             match new_node {
                 NodeOrText::AppendNode(node_idx) => {
+                    if data.qual_names[node_idx].is_none() {
+                        return;
+                    }
                     data.nodes[node_idx].parent = Some(parent_idx);
                     data.nodes[parent_idx as usize]
                         .children
                         .insert(pos, node_idx as u32);
                 }
                 NodeOrText::AppendText(text) => {
-                    let node = &mut data.nodes[parent_idx as usize];
-                    if let Some(ref mut existing) = node.text_content {
-                        existing.push_str(&text);
-                    } else {
-                        node.text_content = Some(text.to_string());
-                    }
+                    insert_text_node(&mut data, parent_idx as usize, pos, text)
                 }
             }
         }

@@ -87,7 +87,7 @@ pub fn ui_layout_system(world: &mut World) {
         // measure rerun once the font resource arrives; everything else clears.
         let font_missing = font_system.is_none();
         for node in &mut state.dom.nodes {
-            let keep_dirty = font_missing && node.text_content.is_some();
+            let keep_dirty = font_missing && node.is_text();
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
@@ -149,7 +149,7 @@ fn measure_text_node(
     };
     let idx = ctx.dom_index;
     let node = &dom.nodes[idx as usize];
-    let Some(text) = node.text_content.as_deref() else {
+    let Some(text) = node.text() else {
         return taffy::Size::ZERO;
     };
 
@@ -222,7 +222,7 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         let Some(taffy_id) = state.dom.nodes[i].taffy_node else {
             continue;
         };
-        let Some(text) = state.dom.nodes[i].text_content.clone() else {
+        let Some(text) = state.dom.nodes[i].text().map(str::to_owned) else {
             continue;
         };
         let final_width = state.layout_tree.layout(taffy_id).width;

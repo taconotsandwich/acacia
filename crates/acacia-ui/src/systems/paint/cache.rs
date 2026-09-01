@@ -24,6 +24,10 @@ pub(super) fn paint_node_cached(
 ) {
     let node = &dom.nodes[idx as usize];
     let style = &node.computed_style;
+    let control_shaped = dom
+        .direct_text_nodes(idx)
+        .next()
+        .and_then(|text_node| shaped_text.get(&text_node));
 
     if style.display == Display::None {
         return;
@@ -74,7 +78,7 @@ pub(super) fn paint_node_cached(
                 &mut geo,
                 node,
                 &absolute_layout,
-                shaped_text.get(&idx),
+                control_shaped,
                 focused_node == Some(idx),
                 caret,
                 1.0,
@@ -87,7 +91,7 @@ pub(super) fn paint_node_cached(
                 &mut geo,
                 node,
                 &absolute_layout,
-                shaped_text.get(&idx),
+                control_shaped,
                 focused_node == Some(idx),
                 caret,
                 style.opacity,

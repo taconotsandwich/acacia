@@ -47,11 +47,16 @@ fn snapshot_document(dom: &acacia_ui::DomTree) -> PlayUiDocumentSnapshot {
             .nodes
             .iter()
             .map(|node| PlayUiNodeSnapshot {
+                kind: if node.is_element() {
+                    acacia_editor_play::PlayUiNodeKind::Element
+                } else {
+                    acacia_editor_play::PlayUiNodeKind::Text
+                },
                 tag: node.tag.clone(),
                 id: node.id.clone(),
                 classes: node.classes.clone(),
                 attributes: node.attributes.clone(),
-                text_content: node.text_content.clone(),
+                text_content: node.text().map(str::to_owned),
                 children: node.children.clone(),
                 pseudo_state: PlayUiPseudoState {
                     hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),

@@ -66,7 +66,11 @@ pub fn parse_ui_document_with_diagnostics(markup: &str) -> (UIDocument, Vec<CssD
 }
 
 fn runtime_dom_from_body(dom: crate::dom::DomTree) -> crate::dom::DomTree {
-    let Some(body_index) = dom.nodes.iter().position(|node| node.tag == "body") else {
+    let Some(body_index) = dom
+        .nodes
+        .iter()
+        .position(|node| node.is_element() && node.tag == "body")
+    else {
         return dom;
     };
 
@@ -105,10 +109,10 @@ fn extract_stylesheets(
     stylesheets: &mut Vec<acacia_ui_style::Stylesheet>,
     diagnostics: &mut Vec<CssDiagnostic>,
 ) {
-    for node in &dom.nodes {
-        if node.tag == "style" {
-            if let Some(ref css_text) = node.text_content {
-                let (sheet, mut diags) = parse_stylesheet_with_diagnostics(css_text);
+    for (index, node) in dom.nodes.iter().enumerate() {
+        if node.is_element() && node.tag == "style" {
+            if let Some(css_text) = dom.direct_text_content(index as u32) {
+                let (sheet, mut diags) = parse_stylesheet_with_diagnostics(&css_text);
                 stylesheets.push(sheet);
                 diagnostics.append(&mut diags);
             }
@@ -120,7 +124,7 @@ fn extract_stylesheets(
 fn extract_link_hrefs(dom: &crate::dom::DomTree) -> Vec<String> {
     let mut hrefs = Vec::new();
     for node in &dom.nodes {
-        if node.tag != "link" {
+        if !node.is_element() || node.tag != "link" {
             continue;
         }
         let is_stylesheet = node

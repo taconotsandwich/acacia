@@ -150,6 +150,7 @@ impl PlayUiDocumentSnapshot {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayUiNodeSnapshot {
+    pub kind: PlayUiNodeKind,
     pub tag: String,
     pub id: Option<String>,
     pub classes: Vec<String>,
@@ -158,6 +159,12 @@ pub struct PlayUiNodeSnapshot {
     pub children: Vec<u32>,
     pub pseudo_state: PlayUiPseudoState,
     pub scroll_offset: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayUiNodeKind {
+    Element,
+    Text,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

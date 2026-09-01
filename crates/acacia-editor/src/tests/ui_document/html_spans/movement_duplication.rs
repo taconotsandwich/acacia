@@ -26,12 +26,11 @@ fn move_element_before_inline_target_reparents_without_escaping_parent() {
     );
     let root = parse_ui_document(&edited).unwrap();
     let left = find_child(&root, "left").expect("left panel");
-    assert!(left.children.is_empty());
+    assert!(!left.has_element_children());
     let right = find_child(&root, "right").expect("right panel");
     assert_eq!(
         right
-            .children
-            .iter()
+            .element_children()
             .map(|child| child.id.as_str())
             .collect::<Vec<_>>(),
         vec!["moving", "target", "last"]
@@ -52,9 +51,9 @@ fn move_element_reparents_into_another_element() {
     let root = parse_ui_document(&edited).unwrap();
     // `item` now lives under `right`.
     let right = find_child(&root, "right").expect("right panel");
-    assert!(right.children.iter().any(|c| c.id == "item"));
+    assert!(right.element_children().any(|c| c.id == "item"));
     let left = find_child(&root, "left").expect("left panel");
-    assert!(left.children.iter().all(|c| c.id != "item"));
+    assert!(left.element_children().all(|c| c.id != "item"));
 }
 
 #[test]

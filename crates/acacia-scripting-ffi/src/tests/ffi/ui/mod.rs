@@ -244,7 +244,7 @@ fn presentation_updates_mounted_authored_elements() {
     let state = store.get(acacia_core::Entity::from(canvas)).unwrap();
     let label = state.dom.query_selector("#label").unwrap();
     assert_eq!(
-        state.dom.nodes[label as usize].text_content.as_deref(),
+        state.dom.direct_text_content(label).as_deref(),
         Some("Hero")
     );
 

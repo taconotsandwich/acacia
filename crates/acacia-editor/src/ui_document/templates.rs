@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use super::{
     embedded_style_blocks, find_element, html_spans, parse_ui_document, render_ui_element,
-    UiDocumentElement, UiDocumentError, UI_ELEMENT_ID_ATTR,
+    UiDocumentContent, UiDocumentElement, UiDocumentError, UI_ELEMENT_ID_ATTR,
 };
 
 /// Editor-authorable creation defaults for one ordinary HTML element.
@@ -296,7 +296,7 @@ fn collect_element_ids(element: &UiDocumentElement, ids: &mut HashSet<String>) {
     if !element.id.is_empty() {
         ids.insert(element.id.clone());
     }
-    for child in &element.children {
+    for child in element.element_children() {
         collect_element_ids(child, ids);
     }
 }
@@ -309,12 +309,16 @@ fn template_element(template: &UiElementTemplateDescriptor, id: &str) -> UiDocum
     if !template.class_name().is_empty() {
         attrs.push(("class".to_string(), template.class_name().to_string()));
     }
+    let content = if template.text().is_empty() {
+        Vec::new()
+    } else {
+        vec![UiDocumentContent::Text(template.text().to_string())]
+    };
     UiDocumentElement {
         id: id.to_string(),
         tag: template.tag().to_string(),
         attrs,
-        text: template.text().to_string(),
-        children: Vec::new(),
+        content,
     }
 }
 

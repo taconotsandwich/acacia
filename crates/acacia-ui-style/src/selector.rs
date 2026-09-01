@@ -25,7 +25,18 @@ pub trait DomAccess {
     fn classes(&self, idx: u32) -> &[String];
     fn pseudo_state(&self, idx: u32) -> PseudoState;
     fn parent_idx(&self, idx: u32) -> Option<u32>;
-    fn children(&self, idx: u32) -> &[u32];
+    /// Number of element children. Text nodes are deliberately excluded from
+    /// selector sibling and structural-pseudo calculations.
+    fn child_count(&self, idx: u32) -> usize;
+    /// Element child at `position`, excluding intervening text nodes.
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32>;
+
+    /// Whether the node has any element or text content. This is distinct from
+    /// `child_count` because CSS `:empty` treats text as content even though
+    /// text does not participate in element sibling selectors.
+    fn has_content(&self, idx: u32) -> bool {
+        self.child_count(idx) != 0
+    }
 
     fn attribute(&self, _idx: u32, _name: &str) -> Option<&str> {
         None
@@ -357,33 +368,30 @@ impl<'a> Element for UiElement<'a> {
 
     fn prev_sibling_element(&self) -> Option<Self> {
         let parent_idx = self.dom.parent_idx(self.index)?;
-        let siblings = self.dom.children(parent_idx);
-        let pos = siblings.iter().position(|&c| c == self.index)?;
+        let pos = element_child_position(self.dom, parent_idx, self.index)?;
         if pos == 0 {
             return None;
         }
         Some(UiElement {
             dom: self.dom,
-            index: siblings[pos - 1],
+            index: self.dom.child_at(parent_idx, pos - 1)?,
         })
     }
 
     fn next_sibling_element(&self) -> Option<Self> {
         let parent_idx = self.dom.parent_idx(self.index)?;
-        let siblings = self.dom.children(parent_idx);
-        let pos = siblings.iter().position(|&c| c == self.index)?;
-        if pos + 1 >= siblings.len() {
+        let pos = element_child_position(self.dom, parent_idx, self.index)?;
+        if pos + 1 >= self.dom.child_count(parent_idx) {
             return None;
         }
         Some(UiElement {
             dom: self.dom,
-            index: siblings[pos + 1],
+            index: self.dom.child_at(parent_idx, pos + 1)?,
         })
     }
 
     fn first_element_child(&self) -> Option<Self> {
-        let children = self.dom.children(self.index);
-        children.first().map(|&child_idx| UiElement {
+        self.dom.child_at(self.index, 0).map(|child_idx| UiElement {
             dom: self.dom,
             index: child_idx,
         })
@@ -436,16 +444,18 @@ impl<'a> Element for UiElement<'a> {
                 .contains(PseudoState::FOCUS),
             PseudoClass::FirstChild => {
                 if let Some(parent_idx) = self.dom.parent_idx(self.index) {
-                    let siblings = self.dom.children(parent_idx);
-                    siblings.first() == Some(&self.index)
+                    self.dom.child_at(parent_idx, 0) == Some(self.index)
                 } else {
                     true
                 }
             }
             PseudoClass::LastChild => {
                 if let Some(parent_idx) = self.dom.parent_idx(self.index) {
-                    let siblings = self.dom.children(parent_idx);
-                    siblings.last() == Some(&self.index)
+                    self.dom
+                        .child_count(parent_idx)
+                        .checked_sub(1)
+                        .and_then(|position| self.dom.child_at(parent_idx, position))
+                        == Some(self.index)
                 } else {
                     true
                 }
@@ -499,7 +509,7 @@ impl<'a> Element for UiElement<'a> {
     }
 
     fn is_empty(&self) -> bool {
-        self.dom.children(self.index).is_empty()
+        !self.dom.has_content(self.index)
     }
 
     fn is_root(&self) -> bool {
@@ -520,4 +530,8 @@ impl<'a> Element for UiElement<'a> {
     fn add_element_unique_hashes(&self, _filter: &mut selectors::bloom::BloomFilter) -> bool {
         false
     }
+}
+
+fn element_child_position(dom: &dyn DomAccess, parent: u32, child: u32) -> Option<usize> {
+    (0..dom.child_count(parent)).find(|position| dom.child_at(parent, *position) == Some(child))
 }

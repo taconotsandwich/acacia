@@ -24,8 +24,7 @@ fn insert_element_before_inline_target_stays_in_parent_and_order() {
     let parent = find_child(&root, "parent").expect("parent panel");
     assert_eq!(
         parent
-            .children
-            .iter()
+            .element_children()
             .map(|child| child.id.as_str())
             .collect::<Vec<_>>(),
         vec!["first", "inserted", "target"]

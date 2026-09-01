@@ -63,10 +63,7 @@ fn presentation_updates_authored_state_without_structural_mutation() {
 
     let label = find_authored_node(&state.dom, "label").unwrap();
     let panel = find_authored_node(&state.dom, "panel").unwrap();
-    assert_eq!(
-        state.dom.nodes[label as usize].text_content.as_deref(),
-        Some("new")
-    );
+    assert_eq!(state.dom.direct_text_content(label).as_deref(), Some("new"),);
     assert_eq!(
         state.dom.nodes[panel as usize].attribute("style:display"),
         Some("none")

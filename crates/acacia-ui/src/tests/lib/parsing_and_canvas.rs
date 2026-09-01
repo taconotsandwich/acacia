@@ -8,6 +8,7 @@ use acacia_ui_paint::{
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_ui_style::{parse_stylesheet, StyleResolver};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
@@ -37,7 +38,7 @@ fn parse_simple_html() {
     let span_node = dom.node(span);
     assert_eq!(span_node.tag, "span");
     assert!(span_node.classes.contains(&"b".to_string()));
-    assert_eq!(span_node.text_content.as_deref(), Some("hello"));
+    assert_eq!(dom.direct_text_content(span).as_deref(), Some("hello"));
 }
 
 #[test]
@@ -51,6 +52,43 @@ fn parse_preserves_sibling_elements() {
         dom.node(b).parent,
         "adjacent elements should remain siblings"
     );
+}
+
+#[test]
+fn parse_preserves_mixed_content_in_source_order() {
+    let dom = parse_html(
+        r#"<div id="mixed">before<span id="middle">middle</span>after</div>"#,
+    );
+    let mixed = dom.query_selector("#mixed").expect("mixed element");
+    let middle = dom.query_selector("#middle").expect("middle element");
+    let children = &dom.node(mixed).children;
+
+    assert_eq!(children.len(), 3);
+    assert_eq!(dom.node(children[0]).text(), Some("before"));
+    assert_eq!(children[1], middle);
+    assert!(dom.node(children[1]).is_element());
+    assert_eq!(dom.node(children[2]).text(), Some("after"));
+    assert_eq!(dom.element_children(mixed).collect::<Vec<_>>(), vec![middle]);
+    assert!(dom.query_selector("").is_none(), "text nodes are not query results");
+}
+
+#[test]
+fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
+    let dom = parse_html(
+        r#"<div id="mixed">before<span id="only"></span>after</div><div id="text-only">content</div>"#,
+    );
+    let only = dom.query_selector("#only").expect("only element child");
+    let text_only = dom.query_selector("#text-only").expect("text-only element");
+    let sheet = parse_stylesheet(
+        "#only:first-child:last-child { opacity: 0.25; } #text-only:empty { opacity: 0.5; }",
+    )
+    .expect("valid stylesheet");
+
+    let only_style = StyleResolver::resolve(&dom, only, None, std::slice::from_ref(&sheet));
+    let text_only_style = StyleResolver::resolve(&dom, text_only, None, &[sheet]);
+
+    assert_eq!(only_style.opacity, 0.25);
+    assert_eq!(text_only_style.opacity, 1.0);
 }
 
 #[test]
