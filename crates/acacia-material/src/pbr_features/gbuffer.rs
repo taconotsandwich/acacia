@@ -35,6 +35,7 @@ impl RenderFeature for GBufferFeature {
             .depth_format;
 
         graph.add_pass("gbuffer", |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
             b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
             b.write_color(

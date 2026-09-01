@@ -51,7 +51,10 @@ pub use node_descriptors::{
     register_skinned_mesh_renderer_descriptor,
 };
 pub use plugin::RenderPlugin3D;
-pub use skinned_mesh::{SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
+pub use skinned_mesh::{
+    depend_on_skinned_deformation, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
+    SkinnedMeshGpuStore, SkinnedMeshRenderer3D, SKINNED_DEFORMATION_READY,
+};
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;
 pub use visibility::{bounding_sphere, VisibilityBitset3D};

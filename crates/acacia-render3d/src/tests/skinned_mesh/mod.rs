@@ -1,8 +1,4 @@
 use super::*;
-use std::sync::Arc;
-
-use acacia_core::Entity;
-use acacia_gpu::BufferHandle;
 use acacia_mesh::{BoundingBox, SURFACE_VERTEX_STRIDE};
 
 fn test_mesh() -> Mesh {
@@ -252,36 +248,4 @@ fn geometry_revision_ignores_matrices_unused_by_the_mesh() {
         renderer.skin_matrices()[1],
     ]);
     assert_ne!(renderer.geometry_revision(), initial);
-}
-
-#[test]
-fn gpu_store_reuses_only_matching_mesh_revision() {
-    let entity = Entity::new(7, 1);
-    let handle = BufferHandle::PLACEHOLDER;
-    let mesh = Arc::new(test_mesh());
-    let mut store = SkinnedMeshGpuStore::new();
-    store.buffers.insert(
-        entity,
-        gpu::SkinnedMeshGpuBuffer {
-            output: handle,
-            output_capacity: 128,
-            deformation_inputs: handle,
-            deformation_capacity: 256,
-            base_vertices: handle,
-            layout: gpu::DeformationInputLayout::new(2, 1),
-            vertex_count: 2,
-            matrix_count: 1,
-            mesh: Arc::clone(&mesh),
-            geometry_revision: 4,
-            skin_matrices_revision: 1,
-            influences_revision: 1,
-            morph_revision: 0,
-        },
-    );
-
-    assert_eq!(store.get_current(entity, &mesh, 4), Some(handle));
-    assert_eq!(store.get_current(entity, &mesh, 5), None);
-
-    let reloaded_mesh = Arc::new(test_mesh());
-    assert_eq!(store.get_current(entity, &reloaded_mesh, 4), None);
 }

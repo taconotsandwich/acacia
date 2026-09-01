@@ -15,12 +15,12 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<IndirectDrawBuffer>();
     let _ = app.world.resource::<DrawLists>();
 
-    // Pipeline has 14 features (shadow_csm, gbuffer, deferred_lighting,
-    // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox,
+    // Pipeline has 15 features (skinned_mesh_deform, shadow_csm, gbuffer,
+    // deferred_lighting, unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox,
     // scene_color_copy, forward_transmissive, transparent,
     // immediate_depth, tonemap, composite, immediate_overlay).
     let pipeline = app.world.resource::<RenderPipeline>();
-    assert_eq!(pipeline.feature_count(), 14);
+    assert_eq!(pipeline.feature_count(), 15);
     assert!(pipeline.validate().is_ok());
 
     // The transparent forward pass must be registered (alpha-blend draws are
@@ -30,6 +30,8 @@ fn plugin_registers_resources_and_features() {
     // HDR.
     let ids: Vec<&str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let pos = |id: &str| ids.iter().position(|candidate| *candidate == id);
+    let deformation = pos("acacia::skinned_mesh_deform").expect("GPU deformation registered");
+    let shadows = pos("acacia::shadow_csm").expect("shadow pass registered");
     let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
     let skybox = pos("acacia::skybox").expect("skybox pass registered");
     let transparent = pos("acacia::transparent").expect("transparent pass registered");
@@ -39,7 +41,8 @@ fn plugin_registers_resources_and_features() {
     let immediate_overlay =
         pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
     assert!(
-        opaque < transparent
+        deformation < shadows
+            && opaque < transparent
             && skybox < transparent
             && transparent < immediate_depth
             && immediate_depth < tonemap

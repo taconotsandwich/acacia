@@ -46,6 +46,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
         let hdr_format = target_settings.hdr_format;
 
         graph.add_pass("forward_opaque_pbr", |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("hdr", hdr_format);
             // Read (not write) depth: the G-buffer already produced it and
             // `DeferredLightingFeature` still has a read edge on it, so becoming

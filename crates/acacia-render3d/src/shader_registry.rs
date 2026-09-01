@@ -5,17 +5,15 @@
 //! statically enumerable for AOT composition, validation, and backend
 //! compilation via [`acacia_shader::validate_variant_set`].
 //!
-//! Feed site covered:
+//! Feed sites covered:
 //! * `gpu_cull.rs` + `gpu_cull/shader.rs` — one root composed with
 //!   `instance.wgsl`/`hiz_test.wgsl` under the `HAS_HIZ`, `MULTI_BATCH`,
 //!   `TWO_PHASE`, and `PHASE2` guards. The define sets below mirror the exact
 //!   combinations the runtime resolver can produce (`cull_shader_source_with`
 //!   over both booleans, plus the two-phase entry points, which force
 //!   `HAS_HIZ` on).
-//!
-//! No other module in this crate embeds WGSL: the mesh, instance, LOD and
-//! visibility paths feed the material pipeline, whose shaders acacia-material
-//! declares.
+//! * `skinned_mesh/pipeline.rs` — one fixed compute variant that deforms the
+//!   canonical bind-pose vertex stream from packed skin and morph inputs.
 //!
 //! Sources are the minified `OUT_DIR` copies used by the AOT compiler, and
 //! canonical paths follow the workspace `shaders/` layout used by the shader
@@ -27,6 +25,8 @@ const GPU_CULL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/gpu_
 const COMMON_INSTANCE: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
 const CULL_HIZ_TEST: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl"));
+const SKINNED_DEFORM: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/skinning/deform.wgsl"));
 
 pub const GPU_CULL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "gpu_cull",
@@ -46,5 +46,13 @@ pub const GPU_CULL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     ],
 };
 
+pub const SKINNED_DEFORM_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "skinned_deform",
+    root_path: "shaders/skinning/deform.wgsl",
+    root_source: SKINNED_DEFORM,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
 /// Every shader variant set acacia-render3d can feed to the GPU.
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[GPU_CULL_VARIANTS];
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[GPU_CULL_VARIANTS, SKINNED_DEFORM_VARIANTS];

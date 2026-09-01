@@ -31,8 +31,11 @@ fn compose_all() -> Vec<ComposedVariant> {
 #[test]
 fn every_registered_variant_validates() {
     let variants = compose_all();
-    // The six gpu_cull define sets.
-    assert_eq!(variants.len(), 6);
+    // Six gpu_cull variants plus the fixed skinned deformation shader.
+    assert_eq!(variants.len(), 7);
+    assert!(variants
+        .iter()
+        .any(|variant| variant.set_name == "skinned_deform"));
 }
 
 #[test]

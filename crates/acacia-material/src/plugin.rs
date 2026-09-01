@@ -10,7 +10,7 @@ use acacia_render::{
 };
 use acacia_render3d::{
     invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
-    VisibilityBitset3D,
+    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, VisibilityBitset3D,
 };
 use acacia_shader::ShaderVariantCache;
 
@@ -89,6 +89,7 @@ impl Plugin for UnlitPlugin {
 
         // Add features to the render pipeline
         let pipeline = app.world.resource_mut::<RenderPipeline>();
+        pipeline.add_feature(Box::new(SkinnedMeshDeformFeature));
         pipeline.add_feature(Box::new(ShadowFeature));
         pipeline.add_feature(Box::new(GBufferFeature));
         pipeline.add_feature(Box::new(DeferredLightingFeature));
@@ -262,6 +263,7 @@ impl UnlitPlugin {
                 target: &target_settings,
             },
         );
+        let skinned_deformer = SkinnedMeshDeformerGpu::from_library(&gpu, &shaders);
 
         // Re-insert GPU stores
         world.insert_resource(gpu);
@@ -273,6 +275,14 @@ impl UnlitPlugin {
         let init = init.unwrap_or_else(|error| {
             panic!("material GPU initialization rejected baked shader packages: {error}")
         });
+        let skinned_deformer = skinned_deformer.unwrap_or_else(|error| {
+            panic!("skinned mesh GPU initialization rejected baked shader packages: {error}")
+        });
+        let mut skinned_store = world
+            .remove_resource::<SkinnedMeshGpuStore>()
+            .unwrap_or_default();
+        skinned_store.install_deformer(skinned_deformer);
+        world.insert_resource(skinned_store);
         let default_materials = DefaultMaterialBindGroups {
             unlit: init.default_material_bg,
             lit: init.default_lit_material_bg,

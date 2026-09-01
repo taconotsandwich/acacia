@@ -55,6 +55,7 @@ impl RenderFeature for OpaqueUnlitFeature {
             .unwrap_or(false);
 
         graph.add_pass("unlit_forward", |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("hdr", hdr_format);
             // When the deferred pipeline has already written depth (via
             // GBufferFeature), we must only *read* it so we do not become a

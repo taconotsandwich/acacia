@@ -107,6 +107,7 @@ impl RenderFeature for ShadowFeature {
         // view-projection via `@builtin(view_index)`.
         if use_multiview {
             graph.add_pass("shadow_cascades", move |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
                 b.write_depth_array(
                     "shadow_cascades",
                     acacia_gpu::api::TextureFormat::Depth32Float,
@@ -176,6 +177,7 @@ impl RenderFeature for ShadowFeature {
             let base_layer = cube_index * POINT_SHADOW_FACE_COUNT;
             let pass_name = format!("shadow_point_cube_{cube_index}");
             graph.add_pass(&pass_name, move |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
                 b.write_depth_array_window(
                     "shadow_point_cubes",
                     acacia_gpu::api::TextureFormat::Depth32Float,
@@ -255,6 +257,7 @@ impl RenderFeature for ShadowFeature {
             let base_layer = window_index * SPOT_MULTIVIEW_VIEWS;
             let pass_name = format!("shadow_spot_window_{window_index}");
             graph.add_pass(&pass_name, move |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
                 b.write_depth_array_window(
                     "shadow_spot_array",
                     acacia_gpu::api::TextureFormat::Depth32Float,
@@ -327,6 +330,7 @@ impl RenderFeature for ShadowFeature {
         // In the multiview path it carries only local (point/spot) tiles; in the
         // fallback path it also carries the directional cascade tiles.
         graph.add_pass("shadow_csm", move |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
             b.write_depth_region(
                 "shadow_atlas",
                 acacia_gpu::api::TextureFormat::Depth32Float,

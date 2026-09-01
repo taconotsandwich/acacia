@@ -35,6 +35,7 @@ impl RenderFeature for TransparentFeature {
         let hdr_format = target_settings.hdr_format;
 
         graph.add_pass("transparent", |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("hdr", hdr_format);
             b.read_depth("depth");
             let has_forward_plus = b.has_resource("forward_plus_params")

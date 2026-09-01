@@ -258,27 +258,18 @@ pub(super) fn collect_draw_lists_for_camera(
                 {
                     prepared
                 } else {
-                    let Some(vertex_bytes) = skinned_renderer.build_vertex_bytes(mesh.as_ref())
-                    else {
-                        tracing::warn!(
-                            "collect_draw_lists: skipping skinned entity {:?} because skinning data does not match the mesh",
-                            entity
-                        );
-                        continue;
-                    };
-                    let Some(uploaded) = store.upload(
+                    let Some(prepared) = store.prepare(
                         entity,
                         Arc::clone(&mesh),
                         &skinned_renderer,
                         gpu_mesh.vertex_buffer,
-                        &vertex_bytes,
                         &gpu,
                         &mut buffers,
                         &mut uploads,
                     ) else {
                         continue;
                     };
-                    uploaded
+                    prepared
                 };
                 live_skinned_entities.insert(entity);
                 let model_matrix = Mat4::from_scale_rotation_translation(

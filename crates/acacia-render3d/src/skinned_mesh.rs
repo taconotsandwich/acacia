@@ -2,9 +2,15 @@ use acacia_ecs::Component;
 use acacia_mesh::{orthonormalize_tangent, Mesh, SurfaceVertex, VertexFormat};
 use glam::{Mat4, Vec3};
 
+mod feature;
 mod gpu;
+mod pipeline;
 
+pub use feature::{
+    depend_on_skinned_deformation, SkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY,
+};
 pub use gpu::SkinnedMeshGpuStore;
+pub use pipeline::SkinnedMeshDeformerGpu;
 
 /// Four-bone influence data for one skinned vertex.
 #[derive(Debug, Clone, Copy, PartialEq)]

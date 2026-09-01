@@ -1,15 +1,29 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use acacia_core::{Entity, Resource};
-use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice};
-use acacia_mesh::Mesh;
+use acacia_gpu::api::BindGroup;
+use acacia_gpu::{
+    BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice,
+};
+use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 
-use super::{SkinInfluence, SkinnedMeshRenderer3D};
+use super::{SkinInfluence, SkinnedMeshDeformerGpu, SkinnedMeshRenderer3D};
 
 const INFLUENCE_WORDS_PER_VERTEX: usize = 6;
 const MORPH_WORDS_PER_VERTEX: usize = 3;
 const MATRIX_WORDS: usize = 16;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
+struct DeformationParams {
+    vertex_count: u32,
+    matrix_count: u32,
+    morph_position_offset: u32,
+    morph_normal_offset: u32,
+    matrix_offset: u32,
+    padding: [u32; 3],
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct DeformationInputLayout {
@@ -47,7 +61,10 @@ pub(super) struct SkinnedMeshGpuBuffer {
     pub(super) output_capacity: usize,
     pub(super) deformation_inputs: BufferHandle,
     pub(super) deformation_capacity: usize,
+    pub(super) params: BufferHandle,
     pub(super) base_vertices: BufferHandle,
+    bind_group: BindGroup,
+    deformer_generation: u64,
     pub(super) layout: DeformationInputLayout,
     pub(super) vertex_count: u32,
     pub(super) matrix_count: u32,
@@ -58,9 +75,17 @@ pub(super) struct SkinnedMeshGpuBuffer {
     pub(super) morph_revision: u64,
 }
 
+pub(super) struct SkinnedMeshDispatch {
+    pub(super) bind_group: BindGroup,
+    pub(super) vertex_count: u32,
+}
+
 /// Per-entity GPU buffers for skinned and morphed mesh rendering.
 pub struct SkinnedMeshGpuStore {
     pub(super) buffers: HashMap<Entity, SkinnedMeshGpuBuffer>,
+    deformer: Option<SkinnedMeshDeformerGpu>,
+    deformer_generation: u64,
+    pending_dispatches: Mutex<Vec<(Entity, SkinnedMeshDispatch)>>,
 }
 
 impl Resource for SkinnedMeshGpuStore {}
@@ -69,32 +94,45 @@ impl SkinnedMeshGpuStore {
     pub fn new() -> Self {
         Self {
             buffers: HashMap::new(),
+            deformer: None,
+            deformer_generation: 0,
+            pending_dispatches: Mutex::new(Vec::new()),
         }
     }
 
+    pub fn install_deformer(&mut self, deformer: SkinnedMeshDeformerGpu) {
+        self.deformer = Some(deformer);
+        self.deformer_generation = self.deformer_generation.wrapping_add(1);
+    }
+
     #[allow(clippy::too_many_arguments)]
-    pub fn upload(
+    pub fn prepare(
         &mut self,
         entity: Entity,
         mesh: Arc<Mesh>,
         renderer: &SkinnedMeshRenderer3D,
         base_vertices: BufferHandle,
-        vertex_bytes: &[u8],
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         uploads: &mut FrameUploadBatch,
     ) -> Option<BufferHandle> {
-        if vertex_bytes.is_empty() || !valid_deformation_inputs(mesh.as_ref(), renderer) {
+        if !valid_deformation_inputs(mesh.as_ref(), renderer) {
             self.remove(entity, buffers);
             return None;
         }
+        let deformer = self.deformer.clone()?;
 
         let layout =
             DeformationInputLayout::new(mesh.positions.len(), renderer.skin_matrices().len());
+        let output_size = mesh
+            .positions
+            .len()
+            .checked_mul(SURFACE_VERTEX_STRIDE as usize)?;
         let needs_recreate = self.buffers.get(&entity).is_none_or(|entry| {
-            entry.output_capacity < vertex_bytes.len()
+            entry.output_capacity < output_size
                 || entry.deformation_capacity < layout.total_bytes()
                 || entry.base_vertices != base_vertices
+                || entry.deformer_generation != self.deformer_generation
                 || !Arc::ptr_eq(&entry.mesh, &mesh)
         });
 
@@ -104,92 +142,65 @@ impl SkinnedMeshGpuStore {
                 mesh,
                 renderer,
                 base_vertices,
-                vertex_bytes,
                 layout,
+                output_size,
+                self.deformer_generation,
+                &deformer,
                 gpu,
                 buffers,
-            );
+            )?;
             let output = entry.output;
+            let dispatch = dispatch_for(&entry);
             self.buffers.insert(entity, entry);
+            self.queue_dispatch(entity, dispatch);
             return Some(output);
         }
 
-        let entry = self
-            .buffers
-            .get_mut(&entity)
-            .expect("checked skinned GPU entry disappeared");
-        if uploads
-            .write(buffers, entry.output, 0, vertex_bytes)
-            .is_err()
-        {
-            self.remove(entity, buffers);
+        let updated = {
+            let entry = self
+                .buffers
+                .get_mut(&entity)
+                .expect("checked skinned GPU entry disappeared");
+            update_entry(entry, renderer, buffers, uploads)
+                .map(|()| (entry.output, dispatch_for(entry)))
+        };
+        match updated {
+            Ok((output, dispatch)) => {
+                self.queue_dispatch(entity, dispatch);
+                Some(output)
+            }
+            Err(_) => {
+                self.remove(entity, buffers);
+                None
+            }
+        }
+    }
+
+    pub(super) fn take_dispatch_batch(
+        &self,
+    ) -> Option<(acacia_gpu::api::ComputePipeline, Vec<SkinnedMeshDispatch>)> {
+        let pipeline = self.deformer.as_ref()?.pipeline().clone();
+        let mut pending = self
+            .pending_dispatches
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if pending.is_empty() {
             return None;
         }
+        let dispatches = std::mem::take(&mut *pending)
+            .into_iter()
+            .map(|(_, dispatch)| dispatch)
+            .collect();
+        Some((pipeline, dispatches))
+    }
 
-        if entry.influences_revision != renderer.influences_revision() {
-            let words = pack_influences(renderer.influences());
-            if queue_words(
-                uploads,
-                buffers,
-                entry.deformation_inputs,
-                entry.layout.influence_words,
-                &words,
-            )
-            .is_err()
-            {
-                self.remove(entity, buffers);
-                return None;
-            }
-            entry.influences_revision = renderer.influences_revision();
-        }
-        if entry.morph_revision != renderer.morph_revision() {
-            let positions = pack_deltas(
-                renderer.morph_position_deltas(),
-                entry.vertex_count as usize,
-            );
-            let normals = pack_deltas(renderer.morph_normal_deltas(), entry.vertex_count as usize);
-            if queue_words(
-                uploads,
-                buffers,
-                entry.deformation_inputs,
-                entry.layout.morph_position_words,
-                &positions,
-            )
-            .and_then(|()| {
-                queue_words(
-                    uploads,
-                    buffers,
-                    entry.deformation_inputs,
-                    entry.layout.morph_normal_words,
-                    &normals,
-                )
-            })
-            .is_err()
-            {
-                self.remove(entity, buffers);
-                return None;
-            }
-            entry.morph_revision = renderer.morph_revision();
-        }
-        if entry.skin_matrices_revision != renderer.skin_matrices_revision() {
-            let matrices = pack_matrices(renderer.skin_matrices());
-            if queue_words(
-                uploads,
-                buffers,
-                entry.deformation_inputs,
-                entry.layout.matrix_words,
-                &matrices,
-            )
-            .is_err()
-            {
-                self.remove(entity, buffers);
-                return None;
-            }
-            entry.skin_matrices_revision = renderer.skin_matrices_revision();
-        }
-        entry.geometry_revision = renderer.geometry_revision();
-        entry.matrix_count = renderer.skin_matrices().len() as u32;
-        Some(entry.output)
+    fn queue_dispatch(&self, entity: Entity, dispatch: SkinnedMeshDispatch) {
+        let mut pending = self
+            .pending_dispatches
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        pending.retain(|(pending_entity, _)| *pending_entity != entity);
+        pending.push((entity, dispatch));
     }
 
     pub fn remove(&mut self, entity: Entity, buffers: &mut BufferStore) -> bool {
@@ -198,6 +209,11 @@ impl SkinnedMeshGpuStore {
         };
         let _ = buffers.destroy(entry.output);
         let _ = buffers.destroy(entry.deformation_inputs);
+        let _ = buffers.destroy(entry.params);
+        self.pending_dispatches
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain(|(pending_entity, _)| *pending_entity != entity);
         true
     }
 
@@ -255,19 +271,20 @@ fn create_entry(
     mesh: Arc<Mesh>,
     renderer: &SkinnedMeshRenderer3D,
     base_vertices: BufferHandle,
-    vertex_bytes: &[u8],
     layout: DeformationInputLayout,
+    output_size: usize,
+    deformer_generation: u64,
+    deformer: &SkinnedMeshDeformerGpu,
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
-) -> SkinnedMeshGpuBuffer {
-    let output = buffers.create_init(
+) -> Option<SkinnedMeshGpuBuffer> {
+    let output = buffers.create(
         gpu,
-        "skinned_mesh_vertices",
-        vertex_bytes,
-        BufferUsages::VERTEX
-            | BufferUsages::STORAGE
-            | BufferUsages::COPY_SRC
-            | BufferUsages::COPY_DST,
+        &BufferDescriptor {
+            label: "skinned_mesh_vertices",
+            size: output_size as u64,
+            usage: BufferUsages::VERTEX | BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        },
     );
     let deformation_words = pack_deformation_inputs(renderer, mesh.positions.len(), layout);
     let deformation_inputs = buffers.create_init(
@@ -276,12 +293,38 @@ fn create_entry(
         bytemuck::cast_slice(&deformation_words),
         BufferUsages::STORAGE | BufferUsages::COPY_DST,
     );
-    SkinnedMeshGpuBuffer {
+    let params_value = deformation_params(mesh.positions.len(), renderer, layout);
+    let params = buffers.create_init(
+        gpu,
+        "skinned_mesh_deformation_params",
+        bytemuck::bytes_of(&params_value),
+        BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+    );
+    let bind_group = match deformer.create_bind_group(
+        gpu,
+        buffers,
+        base_vertices,
+        deformation_inputs,
         output,
-        output_capacity: vertex_bytes.len(),
+        params,
+    ) {
+        Ok(bind_group) => bind_group,
+        Err(_) => {
+            let _ = buffers.destroy(output);
+            let _ = buffers.destroy(deformation_inputs);
+            let _ = buffers.destroy(params);
+            return None;
+        }
+    };
+    Some(SkinnedMeshGpuBuffer {
+        output,
+        output_capacity: output_size,
         deformation_inputs,
         deformation_capacity: layout.total_bytes(),
+        params,
         base_vertices,
+        bind_group,
+        deformer_generation,
         layout,
         vertex_count: mesh.positions.len() as u32,
         matrix_count: renderer.skin_matrices().len() as u32,
@@ -290,12 +333,108 @@ fn create_entry(
         skin_matrices_revision: renderer.skin_matrices_revision(),
         influences_revision: renderer.influences_revision(),
         morph_revision: renderer.morph_revision(),
+    })
+}
+
+fn update_entry(
+    entry: &mut SkinnedMeshGpuBuffer,
+    renderer: &SkinnedMeshRenderer3D,
+    buffers: &BufferStore,
+    uploads: &mut FrameUploadBatch,
+) -> Result<(), acacia_gpu::GpuError> {
+    if entry.influences_revision != renderer.influences_revision() {
+        queue_words(
+            uploads,
+            buffers,
+            entry.deformation_inputs,
+            entry.layout.influence_words,
+            &pack_influences(renderer.influences()),
+        )?;
+        entry.influences_revision = renderer.influences_revision();
+    }
+    if entry.morph_revision != renderer.morph_revision() {
+        queue_words(
+            uploads,
+            buffers,
+            entry.deformation_inputs,
+            entry.layout.morph_position_words,
+            &pack_deltas(
+                renderer.morph_position_deltas(),
+                entry.vertex_count as usize,
+            ),
+        )?;
+        queue_words(
+            uploads,
+            buffers,
+            entry.deformation_inputs,
+            entry.layout.morph_normal_words,
+            &pack_deltas(renderer.morph_normal_deltas(), entry.vertex_count as usize),
+        )?;
+        entry.morph_revision = renderer.morph_revision();
+    }
+    if entry.skin_matrices_revision != renderer.skin_matrices_revision() {
+        queue_words(
+            uploads,
+            buffers,
+            entry.deformation_inputs,
+            entry.layout.matrix_words,
+            &pack_matrices(renderer.skin_matrices()),
+        )?;
+        entry.skin_matrices_revision = renderer.skin_matrices_revision();
+    }
+
+    let matrix_count = renderer.skin_matrices().len() as u32;
+    if entry.matrix_count != matrix_count {
+        let params = deformation_params(entry.vertex_count as usize, renderer, entry.layout);
+        uploads.write(buffers, entry.params, 0, bytemuck::bytes_of(&params))?;
+        entry.matrix_count = matrix_count;
+    }
+    entry.geometry_revision = renderer.geometry_revision();
+    Ok(())
+}
+
+fn dispatch_for(entry: &SkinnedMeshGpuBuffer) -> SkinnedMeshDispatch {
+    SkinnedMeshDispatch {
+        bind_group: entry.bind_group.clone(),
+        vertex_count: entry.vertex_count,
+    }
+}
+
+fn deformation_params(
+    vertex_count: usize,
+    renderer: &SkinnedMeshRenderer3D,
+    layout: DeformationInputLayout,
+) -> DeformationParams {
+    DeformationParams {
+        vertex_count: vertex_count as u32,
+        matrix_count: renderer.skin_matrices().len() as u32,
+        morph_position_offset: layout.morph_position_words as u32,
+        morph_normal_offset: layout.morph_normal_words as u32,
+        matrix_offset: layout.matrix_words as u32,
+        padding: [0; 3],
     }
 }
 
 fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer3D) -> bool {
     let matrix_count = renderer.skin_matrices().len();
-    matrix_count > 0
+    !mesh.positions.is_empty()
+        && matrix_count > 0
+        && renderer
+            .skin_matrices()
+            .iter()
+            .all(|matrix| matrix.to_cols_array().iter().all(|value| value.is_finite()))
+        && renderer
+            .morph_position_deltas()
+            .iter()
+            .take(mesh.positions.len())
+            .chain(
+                renderer
+                    .morph_normal_deltas()
+                    .iter()
+                    .take(mesh.positions.len()),
+            )
+            .flatten()
+            .all(|value| value.is_finite())
         && renderer.influences().len() == mesh.positions.len()
         && renderer.influences().iter().all(|influence| {
             let mut total = 0.0;
