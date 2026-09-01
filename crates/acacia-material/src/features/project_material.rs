@@ -17,9 +17,6 @@ pub(super) fn draw_authored_command(
     indirect: Option<&Buffer>,
     supports_multi_draw: bool,
 ) {
-    let Ok(pipeline) = pipelines.get_render(command.pipeline) else {
-        return;
-    };
     let Ok(model) = bind_groups.get_group(command.model_bind_group) else {
         return;
     };
@@ -33,7 +30,6 @@ pub(super) fn draw_authored_command(
         return;
     };
 
-    pass.set_pipeline(pipeline);
     pass.set_bind_group(0, camera, &[]);
     pass.set_bind_group(1, light, &[]);
     pass.set_bind_group(2, model, &[]);
@@ -41,10 +37,17 @@ pub(super) fn draw_authored_command(
     pass.set_bind_group(4, instance, &[]);
     pass.set_vertex_buffer(0, vertex.slice(..));
     pass.set_index_buffer(index.slice(..), acacia_gpu::IndexFormat::Uint32);
-    if let (Some(indirect), Some(offset)) = (indirect, command.indirect_args_offset) {
-        let mut dispatcher = RenderPassDispatcher::new(pass, indirect);
-        dispatch_indirect_draws(&mut dispatcher, supports_multi_draw, offset, 1);
-    } else {
-        pass.draw_indexed(0..command.gpu_mesh.index_count, 0, 0..1);
+    for pipeline in command
+        .pipelines
+        .iter()
+        .filter_map(|pipeline| pipelines.get_render(*pipeline).ok())
+    {
+        pass.set_pipeline(pipeline);
+        if let (Some(indirect), Some(offset)) = (indirect, command.indirect_args_offset) {
+            let mut dispatcher = RenderPassDispatcher::new(pass, indirect);
+            dispatch_indirect_draws(&mut dispatcher, supports_multi_draw, offset, 1);
+        } else {
+            pass.draw_indexed(0..command.gpu_mesh.index_count, 0, 0..1);
+        }
     }
 }

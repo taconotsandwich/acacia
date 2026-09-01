@@ -82,25 +82,85 @@ pub(super) struct PreparedMaterialDraw {
     pub(super) double_sided: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct PreparedAuthoredDraw {
     pub(super) material_bind_group: BindGroupHandle,
-    pub(super) pipeline: acacia_gpu::RenderPipelineHandle,
-    pub(super) phase: MaterialPassPhase,
+    pub(super) pipelines: AuthoredMaterialPipelines,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) enum PreparedRendererMaterial {
     Builtin(PreparedMaterialDraw),
     Authored(PreparedAuthoredDraw),
 }
 
-impl PreparedRendererMaterial {
-    pub(super) fn is_transparent(self) -> bool {
-        match self {
-            Self::Builtin(prepared) => prepared.is_transparent,
-            Self::Authored(prepared) => prepared.phase == MaterialPassPhase::Transparent,
+pub(super) struct AuthoredDrawSource {
+    pub(super) entity_index: u32,
+    pub(super) material_id: MaterialId,
+    pub(super) gpu_mesh: GpuMesh,
+    pub(super) vertex_buffer_override: Option<acacia_gpu::BufferHandle>,
+    pub(super) model_matrix: Mat4,
+    pub(super) bounds_center: Vec3,
+    pub(super) bounds_radius: f32,
+    pub(super) model_bind_group: BindGroupHandle,
+    pub(super) sort_layer: u8,
+    pub(super) sort_order: u16,
+    pub(super) camera_distance: f32,
+    pub(super) crossfade: bool,
+}
+
+impl AuthoredDrawSource {
+    fn command(
+        &self,
+        prepared: &PreparedAuthoredDraw,
+        pipelines: Arc<[acacia_gpu::RenderPipelineHandle]>,
+        phase: crate::MaterialPassPhase,
+        sort_key: SortKey,
+    ) -> AuthoredDrawCommand {
+        AuthoredDrawCommand {
+            entity_index: self.entity_index,
+            material_id: self.material_id,
+            gpu_mesh: self.gpu_mesh.clone(),
+            vertex_buffer_override: self.vertex_buffer_override,
+            model_matrix: self.model_matrix,
+            bounds_center: self.bounds_center,
+            bounds_radius: self.bounds_radius,
+            material_bind_group: prepared.material_bind_group,
+            model_bind_group: self.model_bind_group,
+            pipelines,
+            phase,
+            indirect_args_offset: None,
+            sort_key,
+            crossfade: self.crossfade,
         }
+    }
+}
+
+pub(super) fn push_authored_draws(
+    draw_lists: &mut DrawLists,
+    prepared: PreparedAuthoredDraw,
+    source: AuthoredDrawSource,
+) {
+    if !prepared.pipelines.opaque.is_empty() {
+        draw_lists.push_authored(source.command(
+            &prepared,
+            prepared.pipelines.opaque.clone(),
+            crate::MaterialPassPhase::Opaque,
+            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
+        ));
+    }
+    if !prepared.pipelines.transparent.is_empty() {
+        draw_lists.push_authored(source.command(
+            &prepared,
+            prepared.pipelines.transparent.clone(),
+            crate::MaterialPassPhase::Transparent,
+            SortKey::encode_transparent(
+                source.sort_layer,
+                source.sort_order,
+                source.camera_distance,
+                source.entity_index,
+            ),
+        ));
     }
 }
 
@@ -123,8 +183,7 @@ pub(super) fn prepare_material_draw(
     if let Some(material) = authored_materials.and_then(|store| store.get(material_id)) {
         return Some(PreparedRendererMaterial::Authored(PreparedAuthoredDraw {
             material_bind_group: material.bind_group,
-            pipeline: material.pipeline,
-            phase: material.phase,
+            pipelines: material.pipelines,
         }));
     }
     let material_store = material_store?;

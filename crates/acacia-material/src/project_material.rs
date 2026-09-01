@@ -12,7 +12,10 @@ use acacia_shader::Shader;
 
 use crate::{MaterialInstance, MaterialShader};
 
-pub use gpu::{prepare_authored_material_gpu, AuthoredMaterialGpu, AuthoredMaterialGpuStore};
+pub use gpu::{
+    prepare_authored_material_gpu, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
+    AuthoredMaterialPipelines,
+};
 
 #[derive(Clone)]
 pub struct AuthoredMaterialAsset {

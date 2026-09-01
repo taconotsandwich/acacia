@@ -90,7 +90,8 @@ pub use pbr_features::{
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
-    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialStore,
+    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
+    AuthoredMaterialPipelines, AuthoredMaterialStore,
 };
 pub use scene_color::{
     prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,

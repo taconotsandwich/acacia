@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::World;
@@ -14,23 +15,36 @@ use acacia_shader::ShaderVariantCache;
 use crate::draw::{DefaultMaterialBindGroups, MaterialBindGroupStore, UploadColorSpace};
 use crate::{LitPipelineRes, MaterialPassPhase, MaterialTextureColorSpace};
 
-use super::pipeline::{create_material_layout, create_surface_pipeline, primary_surface_pass};
+use super::pipeline::{create_material_layout, create_surface_pipeline, surface_passes};
 use super::{AuthoredMaterialAsset, AuthoredMaterialStore};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AuthoredMaterialGpu {
-    pub pipeline: RenderPipelineHandle,
-    pub bind_group: BindGroupHandle,
-    pub phase: MaterialPassPhase,
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AuthoredMaterialPipelines {
+    pub opaque: Arc<[RenderPipelineHandle]>,
+    pub transparent: Arc<[RenderPipelineHandle]>,
 }
 
-#[derive(Clone, Copy)]
+impl AuthoredMaterialPipelines {
+    fn all_valid(&self, pipelines: &PipelineCache) -> bool {
+        self.opaque
+            .iter()
+            .chain(self.transparent.iter())
+            .all(|pipeline| pipelines.get_render(*pipeline).is_ok())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuthoredMaterialGpu {
+    pub bind_group: BindGroupHandle,
+    pub pipelines: AuthoredMaterialPipelines,
+}
+
+#[derive(Clone)]
 struct ShaderGpuEntry {
     descriptor_digest: [u8; 32],
     layout: BindGroupLayoutHandle,
     module: ShaderModuleHandle,
-    pipeline: RenderPipelineHandle,
-    phase: MaterialPassPhase,
+    pipelines: AuthoredMaterialPipelines,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +73,6 @@ struct InstanceGpuEntry {
 pub struct AuthoredMaterialGpuStore {
     shaders: HashMap<AssetId, ShaderGpuEntry>,
     materials: HashMap<MaterialId, InstanceGpuEntry>,
-    warned_multi_pass: HashSet<AssetId>,
     reported_failures: HashMap<MaterialId, String>,
 }
 
@@ -70,13 +83,14 @@ impl AuthoredMaterialGpuStore {
         Self {
             shaders: HashMap::new(),
             materials: HashMap::new(),
-            warned_multi_pass: HashSet::new(),
             reported_failures: HashMap::new(),
         }
     }
 
     pub fn get(&self, material: MaterialId) -> Option<AuthoredMaterialGpu> {
-        self.materials.get(&material).map(|entry| entry.material)
+        self.materials
+            .get(&material)
+            .map(|entry| entry.material.clone())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -223,9 +237,8 @@ impl AuthoredMaterialGpuStore {
                 signature,
                 buffer,
                 material: AuthoredMaterialGpu {
-                    pipeline: shader_gpu.pipeline,
                     bind_group,
-                    phase: shader_gpu.phase,
+                    pipelines: shader_gpu.pipelines,
                 },
             },
         );
@@ -246,65 +259,61 @@ impl AuthoredMaterialGpuStore {
         fixed_layouts: [BindGroupLayoutHandle; 4],
         target: RenderTargetSettings,
     ) -> Result<ShaderGpuEntry, String> {
-        if let Some(entry) = self.shaders.get(&shader_id).copied() {
+        if let Some(entry) = self.shaders.get(&shader_id).cloned() {
             if entry.descriptor_digest == asset.shader.descriptor_digest
                 && shader_modules.get(entry.module).is_ok()
-                && pipelines.get_render(entry.pipeline).is_ok()
+                && entry.pipelines.all_valid(pipelines)
             {
                 return Ok(entry);
             }
             self.invalidate_shader_entry(shader_id, buffers, pipelines, bind_groups);
         }
 
-        let surface_pass = primary_surface_pass(&asset.shader).ok_or_else(|| {
-            "material shader has no opaque or transparent surface pass".to_string()
-        })?;
-        let surface_count = asset
-            .shader
-            .passes
-            .iter()
-            .filter(|pass| {
-                matches!(
-                    pass.phase,
-                    MaterialPassPhase::Opaque | MaterialPassPhase::Transparent
-                )
-            })
-            .count();
-        if surface_count > 1 && self.warned_multi_pass.insert(shader_id) {
-            tracing::warn!(
-                "authored material shader {shader_id} declares {surface_count} surface passes; \
-                 this runtime slice executes only the first until ordered-pass execution lands"
-            );
-        }
         let module = shader_cache
             .get_or_create(asset.shader_asset.key(), gpu, shader_modules)
             .map_err(|error| error.to_string())?;
         let layout = create_material_layout(gpu, bind_groups, &asset.shader);
-        let pipeline = match create_surface_pipeline(
-            gpu,
-            shader_modules,
-            bind_groups,
-            pipelines,
-            module,
-            fixed_layouts,
-            layout,
-            target,
-            surface_pass,
-        ) {
-            Ok(pipeline) => pipeline,
-            Err(error) => {
-                let _ = bind_groups.destroy_layout(layout);
-                return Err(error.to_string());
+        let mut opaque = Vec::new();
+        let mut transparent = Vec::new();
+        for pass in surface_passes(&asset.shader) {
+            let pipeline = match create_surface_pipeline(
+                gpu,
+                shader_modules,
+                bind_groups,
+                pipelines,
+                module,
+                fixed_layouts,
+                layout,
+                target,
+                pass,
+            ) {
+                Ok(pipeline) => pipeline,
+                Err(error) => {
+                    pipelines.invalidate_layout(&[layout]);
+                    let _ = bind_groups.destroy_layout(layout);
+                    return Err(error.to_string());
+                }
+            };
+            match pass.phase {
+                MaterialPassPhase::Opaque => opaque.push(pipeline),
+                MaterialPassPhase::Transparent => transparent.push(pipeline),
+                MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly => unreachable!(),
             }
-        };
+        }
+        if opaque.is_empty() && transparent.is_empty() {
+            let _ = bind_groups.destroy_layout(layout);
+            return Err("material shader has no opaque or transparent surface pass".to_string());
+        }
         let entry = ShaderGpuEntry {
             descriptor_digest: asset.shader.descriptor_digest,
             layout,
             module,
-            pipeline,
-            phase: surface_pass.phase,
+            pipelines: AuthoredMaterialPipelines {
+                opaque: opaque.into(),
+                transparent: transparent.into(),
+            },
         };
-        self.shaders.insert(shader_id, entry);
+        self.shaders.insert(shader_id, entry.clone());
         Ok(entry)
     }
 
@@ -371,7 +380,6 @@ impl AuthoredMaterialGpuStore {
             .collect::<Vec<_>>();
         for id in stale_shaders {
             self.invalidate_shader_entry(id, buffers, pipelines, bind_groups);
-            self.warned_multi_pass.remove(&id);
         }
         self.reported_failures
             .retain(|id, _| live_materials.contains(id));

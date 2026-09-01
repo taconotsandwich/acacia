@@ -20,6 +20,64 @@ fn make_camera() -> Camera3D {
 }
 
 #[test]
+fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
+    let opaque: Arc<[acacia_gpu::RenderPipelineHandle]> = Arc::from([
+        acacia_gpu::RenderPipelineHandle::PLACEHOLDER,
+        acacia_gpu::RenderPipelineHandle::PLACEHOLDER,
+    ]);
+    let transparent: Arc<[acacia_gpu::RenderPipelineHandle]> =
+        Arc::from([acacia_gpu::RenderPipelineHandle::PLACEHOLDER]);
+    let prepared = PreparedAuthoredDraw {
+        material_bind_group: BindGroupHandle::PLACEHOLDER,
+        pipelines: AuthoredMaterialPipelines {
+            opaque: opaque.clone(),
+            transparent: transparent.clone(),
+        },
+    };
+    let mut draw_lists = DrawLists::new();
+
+    push_authored_draws(
+        &mut draw_lists,
+        prepared,
+        AuthoredDrawSource {
+            entity_index: 17,
+            material_id: MaterialId(acacia_core::AssetId::NIL),
+            gpu_mesh: GpuMesh {
+                vertex_buffer: acacia_gpu::BufferHandle::PLACEHOLDER,
+                index_buffer: acacia_gpu::BufferHandle::PLACEHOLDER,
+                vertex_count: 3,
+                index_count: 3,
+                vertex_format: acacia_mesh::VertexFormat::Position,
+            },
+            vertex_buffer_override: None,
+            model_matrix: Mat4::IDENTITY,
+            bounds_center: Vec3::ZERO,
+            bounds_radius: 1.0,
+            model_bind_group: BindGroupHandle::PLACEHOLDER,
+            sort_layer: 2,
+            sort_order: 3,
+            camera_distance: 4.0,
+            crossfade: false,
+        },
+    );
+
+    assert_eq!(draw_lists.authored_opaque.len(), 1);
+    assert_eq!(draw_lists.authored_transparent.len(), 1);
+    assert!(Arc::ptr_eq(
+        &draw_lists.authored_opaque[0].pipelines,
+        &opaque
+    ));
+    assert!(Arc::ptr_eq(
+        &draw_lists.authored_transparent[0].pipelines,
+        &transparent
+    ));
+    assert_eq!(
+        draw_lists.authored_transparent[0].sort_key,
+        SortKey::encode_transparent(2, 3, 4.0, 17)
+    );
+}
+
+#[test]
 fn collect_draw_lists_clears_each_frame() {
     let mut draw_lists = DrawLists::new();
     draw_lists.clear();

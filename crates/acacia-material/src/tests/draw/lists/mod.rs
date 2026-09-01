@@ -136,7 +136,7 @@ fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDraw
         bounds_radius: 1.0,
         material_bind_group: BindGroupHandle::PLACEHOLDER,
         model_bind_group: BindGroupHandle::PLACEHOLDER,
-        pipeline: RenderPipelineHandle::PLACEHOLDER,
+        pipelines: Arc::from([RenderPipelineHandle::PLACEHOLDER]),
         phase,
         indirect_args_offset: None,
         sort_key: SortKey::encode(0, entity_index as u16, 0, entity_index),

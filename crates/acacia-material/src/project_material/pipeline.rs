@@ -17,8 +17,8 @@ use crate::{
     MaterialPassPhase, MaterialProperty, MaterialShader,
 };
 
-pub(super) fn primary_surface_pass(shader: &MaterialShader) -> Option<&MaterialPass> {
-    shader.passes.iter().find(|pass| {
+pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
+    shader.passes.iter().filter(|pass| {
         matches!(
             pass.phase,
             MaterialPassPhase::Opaque | MaterialPassPhase::Transparent

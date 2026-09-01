@@ -28,10 +28,11 @@ use crate::draw::{
 };
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
-use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialStore};
+use crate::project_material::{
+    AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore,
+};
 use crate::sort_key::SortKey;
 use crate::unlit::UnlitPipelineRes;
-use crate::MaterialPassPhase;
 
 mod camera_collection;
 mod camera_jobs;

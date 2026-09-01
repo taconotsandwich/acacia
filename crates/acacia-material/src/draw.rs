@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
@@ -72,7 +73,7 @@ pub struct AuthoredDrawCommand {
     pub bounds_radius: f32,
     pub material_bind_group: BindGroupHandle,
     pub model_bind_group: BindGroupHandle,
-    pub pipeline: RenderPipelineHandle,
+    pub pipelines: Arc<[RenderPipelineHandle]>,
     pub phase: MaterialPassPhase,
     pub indirect_args_offset: Option<u64>,
     pub sort_key: SortKey,

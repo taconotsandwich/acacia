@@ -146,7 +146,10 @@ pub fn collect_draw_lists(
         ) else {
             continue;
         };
-        let is_transparent = prepared.is_transparent();
+        let is_transparent = matches!(
+            &prepared,
+            PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
+        );
 
         let lod_level = lod_index.map(|l| l.0).unwrap_or(0);
         let selected_mesh = mesh_filter.lod_mesh(lod_level);
@@ -219,22 +222,24 @@ pub fn collect_draw_lists(
                 push_draw_command(&mut draw_lists, command, prepared.list);
             }
             PreparedRendererMaterial::Authored(prepared) => {
-                draw_lists.push_authored(AuthoredDrawCommand {
-                    entity_index: entity.index(),
-                    material_id: renderer.material,
-                    gpu_mesh,
-                    vertex_buffer_override,
-                    model_matrix,
-                    bounds_center,
-                    bounds_radius,
-                    material_bind_group: prepared.material_bind_group,
-                    model_bind_group,
-                    pipeline: prepared.pipeline,
-                    phase: prepared.phase,
-                    indirect_args_offset: None,
-                    sort_key,
-                    crossfade,
-                });
+                push_authored_draws(
+                    &mut draw_lists,
+                    prepared,
+                    AuthoredDrawSource {
+                        entity_index: entity.index(),
+                        material_id: renderer.material,
+                        gpu_mesh,
+                        vertex_buffer_override,
+                        model_matrix,
+                        bounds_center,
+                        bounds_radius,
+                        model_bind_group,
+                        sort_layer: renderer.sort_layer,
+                        sort_order: renderer.sort_order,
+                        camera_distance: 0.0,
+                        crossfade,
+                    },
+                );
             }
         }
     }
@@ -266,7 +271,10 @@ pub fn collect_draw_lists(
             ) else {
                 continue;
             };
-            let is_transparent = prepared.is_transparent();
+            let is_transparent = matches!(
+                &prepared,
+                PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
+            );
 
             let Some(mesh) = mesh_filter.mesh.get() else {
                 continue;
@@ -349,22 +357,24 @@ pub fn collect_draw_lists(
                     push_draw_command(&mut draw_lists, command, prepared.list);
                 }
                 PreparedRendererMaterial::Authored(prepared) => {
-                    draw_lists.push_authored(AuthoredDrawCommand {
-                        entity_index: entity.index(),
-                        material_id: renderer.material,
-                        gpu_mesh,
-                        vertex_buffer_override: Some(skinned_vertex_buffer),
-                        model_matrix,
-                        bounds_center,
-                        bounds_radius,
-                        material_bind_group: prepared.material_bind_group,
-                        model_bind_group,
-                        pipeline: prepared.pipeline,
-                        phase: prepared.phase,
-                        indirect_args_offset: None,
-                        sort_key,
-                        crossfade,
-                    });
+                    push_authored_draws(
+                        &mut draw_lists,
+                        prepared,
+                        AuthoredDrawSource {
+                            entity_index: entity.index(),
+                            material_id: renderer.material,
+                            gpu_mesh,
+                            vertex_buffer_override: Some(skinned_vertex_buffer),
+                            model_matrix,
+                            bounds_center,
+                            bounds_radius,
+                            model_bind_group,
+                            sort_layer: renderer.sort_layer,
+                            sort_order: renderer.sort_order,
+                            camera_distance: 0.0,
+                            crossfade,
+                        },
+                    );
                 }
             }
         }
