@@ -131,6 +131,7 @@ macro_rules! abi_enum {
                     name: ::core::stringify!($variant),
                     discriminant: $value,
                     payload: ::core::option::Option::None,
+                    element: ::core::option::Option::None,
                 },)+
             ];
         }

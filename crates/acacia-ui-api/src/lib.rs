@@ -30,6 +30,7 @@ pub mod command;
 pub mod geometry;
 pub mod ids;
 pub mod input;
+pub mod manifest;
 pub mod message;
 pub mod navigation;
 pub mod option;

@@ -145,6 +145,8 @@ pub struct AbiVariantDesc {
     pub discriminant: u32,
     /// Payload record or scalar carried by this variant, if any.
     pub payload: Option<&'static str>,
+    /// Element type of a payload that is a list reference.
+    pub element: Option<&'static str>,
 }
 
 /// Shared layout facts every ABI type reports to the manifest.

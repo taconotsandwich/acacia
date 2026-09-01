@@ -14,6 +14,19 @@ macro_rules! abi_variant_payload_name {
     };
 }
 
+/// Element type of one union variant payload, when the payload is a list
+/// reference.
+#[macro_export]
+#[doc(hidden)]
+macro_rules! abi_variant_payload_element {
+    () => {
+        ::core::option::Option::None
+    };
+    ($ty:ty) => {
+        <$ty as $crate::abi::AbiType>::ABI_ELEMENT
+    };
+}
+
 /// Payload size of one union variant, in bytes.
 #[macro_export]
 #[doc(hidden)]
@@ -219,6 +232,7 @@ macro_rules! abi_union {
                     name: ::core::stringify!($variant),
                     discriminant: $value,
                     payload: $crate::abi_variant_payload_name!($( $payload )?),
+                    element: $crate::abi_variant_payload_element!($( $payload )?),
                 },)+
             ];
         }
