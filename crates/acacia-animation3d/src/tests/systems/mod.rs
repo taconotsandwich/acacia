@@ -1,4 +1,5 @@
 include!("fixtures.rs");
+include!("frame_demand.rs");
 include!("entity_evaluation.rs");
 include!("root_motion.rs");
 include!("render_targets.rs");

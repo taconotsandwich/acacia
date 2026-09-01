@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_app::Time;
+use acacia_app::{FrameDemand, Time};
 use acacia_core::AssetId;
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
@@ -47,6 +47,7 @@ use morph_vertices::build_morphed_vertex_bytes;
 // ---------------------------------------------------------------------------
 
 include!("systems/evaluation.rs");
+include!("systems/frame_demand.rs");
 include!("systems/controller_outputs.rs");
 include!("systems/render_sync.rs");
 include!("systems/root_motion.rs");

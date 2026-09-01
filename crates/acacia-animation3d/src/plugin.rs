@@ -5,10 +5,11 @@ use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
     animation_evaluate, animation_transform_propagate, apply_transform_animation_targets,
-    collect_animation_controller_outputs, collect_socket_attachment_sources, root_motion_apply,
-    sync_morph_targets_to_render, sync_skinned_mesh_renderers, update_socket_attachments,
-    AnimationControllerOutputCache, AnimationEvaluationCache,
-    AnimationGraphSkeletonMismatchReports, SkinnedMorphSyncCache,
+    collect_animation_controller_outputs, collect_socket_attachment_sources,
+    request_animation_frames, root_motion_apply, sync_morph_targets_to_render,
+    sync_skinned_mesh_renderers, update_socket_attachments, AnimationControllerOutputCache,
+    AnimationEvaluationCache, AnimationFrameDemandCache, AnimationGraphSkeletonMismatchReports,
+    SkinnedMorphSyncCache,
 };
 
 pub struct AnimationPlugin3D;
@@ -40,12 +41,27 @@ impl Plugin for AnimationPlugin3D {
         {
             app.add_resource(AnimationEvaluationCache::default());
         }
+        if app
+            .world
+            .get_resource::<AnimationFrameDemandCache>()
+            .is_none()
+        {
+            app.add_resource(AnimationFrameDemandCache::default());
+        }
         if app.world.get_resource::<SkinnedMorphSyncCache>().is_none() {
             app.add_resource(SkinnedMorphSyncCache::default());
         }
 
-        // Scripts write animator parameters through LateUpdate; animation then
-        // resolves final poses and render-visible transforms in PreRender.
+        // Observe animator state after gameplay systems and keep on-demand
+        // rendering alive only while animation can still change the frame.
+        app.schedule.add_system_to_set(
+            Phase::LateUpdate,
+            "AnimationFrameDemand",
+            request_animation_frames,
+        );
+
+        // Animation resolves final poses and render-visible transforms only on
+        // iterations where the host selected rendering work.
         app.schedule
             .add_system_to_set(Phase::PreRender, "AnimEvaluate", animation_evaluate);
         app.schedule.add_system_to_set(

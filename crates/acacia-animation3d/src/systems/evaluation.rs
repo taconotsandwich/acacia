@@ -137,18 +137,20 @@ impl Default for AnimationEntityEvaluationScratch {
 
 impl AnimationEntityEvaluationScratch {
     fn needs_evaluation(
-        &mut self,
+        &self,
         skeleton: &Skeleton,
         graph: &AnimationGraph,
         animator: &Animator3D,
     ) -> bool {
         let graph_identity = std::ptr::from_ref(graph).addr();
-        if graph_identity != self.graph_identity {
-            self.graph_is_continuous = graph_requires_continuous_evaluation(graph);
-        }
+        let graph_is_continuous = if graph_identity == self.graph_identity {
+            self.graph_is_continuous
+        } else {
+            graph_requires_continuous_evaluation(graph)
+        };
         !self.has_evaluated
             || !self.settled
-            || self.graph_is_continuous
+            || graph_is_continuous
             || !animator.montage_instances().is_empty()
             || graph_identity != self.graph_identity
             || std::ptr::from_ref(skeleton).addr() != self.skeleton_identity
@@ -167,6 +169,23 @@ impl AnimationEntityEvaluationScratch {
         self.graph_identity = std::ptr::from_ref(graph).addr();
         self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
         self.graph_is_continuous = graph_requires_continuous_evaluation(graph);
+        self.parameter_revision = animator.parameters.revision();
+        self.speed_bits = animator.speed.to_bits();
+        self.lod_level = animator.lod_level;
+        self.has_evaluated = true;
+        self.settled = !pose_changed;
+    }
+
+    fn finish_without_evaluation(
+        &mut self,
+        skeleton: &Skeleton,
+        graph: Option<&AnimationGraph>,
+        animator: &Animator3D,
+        pose_changed: bool,
+    ) {
+        self.graph_identity = graph.map_or(0, |graph| std::ptr::from_ref(graph).addr());
+        self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
+        self.graph_is_continuous = false;
         self.parameter_revision = animator.parameters.revision();
         self.speed_bits = animator.speed.to_bits();
         self.lod_level = animator.lod_level;
@@ -476,7 +495,7 @@ fn write_rest_pose(
     pose_output: &mut PoseOutput,
     skinning: &mut SkinningData,
     scratch: &mut AnimationEntityEvaluationScratch,
-) {
+) -> bool {
     let len = pose_output
         .local_transforms
         .len()
@@ -493,6 +512,7 @@ fn write_rest_pose(
             &mut skinning.matrices,
         );
     }
+    pose_changed
 }
 
 fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {

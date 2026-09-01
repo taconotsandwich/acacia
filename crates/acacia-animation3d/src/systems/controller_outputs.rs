@@ -64,7 +64,8 @@ pub fn animation_evaluate(
         let scratch = evaluation_cache.get(entity, evaluation_frame);
 
         let Some(graph) = resolve_graph_asset(&server, animator) else {
-            write_rest_pose(skeleton, pose_output, skinning, scratch);
+            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
+            scratch.finish_without_evaluation(skeleton, None, animator, pose_changed);
             if animator.graph_instance.graph_id() != AssetId::NIL
                 && matches!(
                     animator.graph_instance.graph.state(),
@@ -83,7 +84,8 @@ pub fn animation_evaluate(
             && skeleton_id != AssetId::NIL
             && graph.skeleton_id != skeleton_id
         {
-            write_rest_pose(skeleton, pose_output, skinning, scratch);
+            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
+            scratch.finish_without_evaluation(skeleton, Some(&graph), animator, pose_changed);
             clear_root_motion(&mut root_motion);
             let graph_id = animator.graph_instance.graph_id();
             if mismatch_reports.should_report(graph_id, skeleton_id) {
