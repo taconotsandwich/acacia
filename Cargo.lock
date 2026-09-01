@@ -368,6 +368,7 @@ dependencies = [
  "acacia-light2d",
  "acacia-light3d",
  "acacia-loader",
+ "acacia-material",
  "acacia-navigation-core",
  "acacia-navigation2d",
  "acacia-navigation3d",

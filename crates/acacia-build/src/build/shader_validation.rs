@@ -16,10 +16,11 @@ use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutput
 use super::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId};
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
 const SHADER_TYPE_NAME: &str = "acacia.shader.shader";
+const MATERIAL_SHADER_TYPE_NAME: &str = <acacia_material::MaterialShader as Asset>::TYPE_NAME;
 /// Catalog type name of authored particle-effect `.acaciadata` documents.
 const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.vfx.particleeffect";
 
@@ -52,7 +53,7 @@ impl ProjectShaders {
         type_name: &str,
         imported: Vec<u8>,
     ) -> Result<Option<Vec<u8>>, CliError> {
-        if type_name != SHADER_TYPE_NAME {
+        if type_name != SHADER_TYPE_NAME && type_name != MATERIAL_SHADER_TYPE_NAME {
             return Ok(Some(imported));
         }
         if let Some(data) = self.runtime.get(&id) {
@@ -76,11 +77,13 @@ pub(super) struct ShaderBuildOutput {
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
     let inputs = collect_project_shader_inputs(ctx)?;
     if ctx.is_server() || !ctx.engine_packages.contains("acacia-rendering") {
+        let mut build_only = inputs.source_ids.into_values().collect::<HashSet<_>>();
+        build_only.extend(inputs.material_shaders.into_iter().map(|(id, _)| id));
         return Ok(ShaderBuildOutput {
             library_path: None,
             project_assets: ProjectShaders {
                 runtime: HashMap::new(),
-                build_only: inputs.source_ids.into_values().collect(),
+                build_only,
             },
         });
     }
@@ -136,6 +139,32 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
             "build-time shader compiler did not classify every project shader".to_string(),
         ));
     }
+    let imports = inputs
+        .sources
+        .iter()
+        .map(|source| (source.virtual_path.clone(), source.source.clone()))
+        .collect::<BTreeMap<_, _>>();
+    for (id, descriptor) in &inputs.material_shaders {
+        let library_key = format!("project://{}", descriptor.shader.id());
+        let source = inputs
+            .sources
+            .iter()
+            .find(|source| source.library_key == library_key)
+            .ok_or_else(|| {
+                CliError::Other(format!(
+                    "material shader {id} references WGSL asset {} that is not packed for this target",
+                    descriptor.shader.id()
+                ))
+            })?;
+        let compiled =
+            acacia_shader_aot::compile_material_shader_descriptor(descriptor, source, &imports)
+                .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
+        let value = acacia_binary::to_value(compiled)
+            .map_err(|error| CliError::Other(error.to_string()))?;
+        project_assets
+            .runtime
+            .insert(*id, acacia_binary::binary_value::encode(&value));
+    }
     let variant_count = library.len();
     let encoded = library
         .encode()
@@ -159,6 +188,7 @@ struct ProjectShaderInputs {
     sources: Vec<acacia_shader_aot::ProjectShaderSource>,
     source_ids: BTreeMap<String, AssetId>,
     content_variants: Vec<acacia_shader_aot::ComposedVariant>,
+    material_shaders: Vec<(AssetId, acacia_material::MaterialShaderDescriptor)>,
 }
 
 fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInputs, CliError> {
@@ -169,12 +199,16 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut content_variants = Vec::new();
+    let mut material_shaders = Vec::new();
     for entry in registry.all_entries() {
         if excluded.contains(&entry.id()) {
             continue;
         }
         let type_name = entry.type_name();
-        if type_name != SHADER_TYPE_NAME && !is_particle_effect_type_name(type_name) {
+        if type_name != SHADER_TYPE_NAME
+            && type_name != MATERIAL_SHADER_TYPE_NAME
+            && !is_particle_effect_type_name(type_name)
+        {
             continue;
         }
         let Some(imported) = output_index.read(entry.id())? else {
@@ -196,7 +230,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                 virtual_path: virtual_path(key.as_str()),
                 source,
             });
-        } else {
+        } else if is_particle_effect_type_name(type_name) {
             let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
                 CliError::Other(format!(
                     "particle effect '{}' ({}) failed to decode imported binary output: {error}",
@@ -221,6 +255,23 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                     ))
                 })?;
             content_variants.push(variant);
+        } else {
+            let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
+                CliError::Other(format!(
+                    "material shader '{}' ({}) failed to decode imported binary output: {error}",
+                    virtual_path(key.as_str()),
+                    entry.id()
+                ))
+            })?;
+            let descriptor: acacia_material::MaterialShaderDescriptor =
+                acacia_binary::from_value(value).map_err(|error| {
+                    CliError::Other(format!(
+                        "material shader '{}' ({}) is invalid: {error}",
+                        virtual_path(key.as_str()),
+                        entry.id()
+                    ))
+                })?;
+            material_shaders.push((entry.id(), descriptor));
         }
     }
     sources.sort_by(|left, right| left.library_key.cmp(&right.library_key));
@@ -229,10 +280,12 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
             .cmp(&right.set_name)
             .then_with(|| left.defines.cmp(&right.defines))
     });
+    material_shaders.sort_by_key(|(id, _)| id.uuid());
     Ok(ProjectShaderInputs {
         sources,
         source_ids,
         content_variants,
+        material_shaders,
     })
 }
 

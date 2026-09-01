@@ -74,6 +74,95 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     );
 }
 
+#[test]
+fn material_shader_import_resolves_and_bakes_its_wgsl_dependency() {
+    let dir = tempfile::tempdir().unwrap();
+    let asset_root = dir.path().canonicalize().unwrap();
+    let source = asset_root.join("material.acaciadata");
+    let material_id = AssetId::new();
+    let shader_id = AssetId::new();
+    let shader_reference = "project://assets/shaders/stylized.wgsl";
+    fs::write(
+        &source,
+        format!(
+            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 1\nshader = \"{shader_reference}\"\n"
+        ),
+    )
+    .unwrap();
+
+    let material_key = acacia_asset::AssetKey::project("assets/material.acaciadata").unwrap();
+    let shader_key = acacia_asset::AssetKey::parse(shader_reference).unwrap();
+    let analyze = ImportAnalyzeRequest::new(
+        material_id,
+        material_key.clone(),
+        source.to_string_lossy().into_owned(),
+        asset_root.to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+        std::collections::BTreeMap::from([
+            (material_key.clone(), material_id),
+            (shader_key, shader_id),
+        ]),
+    )
+    .unwrap();
+    let importer = AcaciaDataImporter::default();
+    let analysis = importer.analyze(&analyze).unwrap();
+
+    assert_eq!(analysis.asset_dependencies(), &[shader_id]);
+    assert_eq!(
+        analysis.resolved_asset_references().get(shader_reference),
+        Some(&shader_id)
+    );
+    assert!(analysis.action_variant().contains(MATERIAL_SHADER_ACTION));
+
+    let primary = acacia_asset::ImportPrimaryInput::new(
+        material_id,
+        material_key,
+        acacia_asset::hash_file(&source).unwrap(),
+    )
+    .unwrap();
+    let dependency = acacia_asset::ImportAssetDependency::new(
+        shader_id,
+        None,
+        vec![shader_reference.to_string()],
+    )
+    .unwrap();
+    let identity = acacia_asset::ImportActionIdentity::new(
+        primary,
+        Vec::new(),
+        vec![dependency],
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+        acacia_asset::ImporterActionIdentity::new(
+            "acaciadata",
+            ACACIADATA_IMPORTER_ALGORITHM,
+            analysis.action_variant().to_string(),
+            "acacia-import",
+            "test-engine",
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let execute = ImportExecuteRequest::new(
+        identity,
+        source.to_string_lossy().into_owned(),
+        asset_root.join("cache").to_string_lossy().into_owned(),
+        asset_root.to_string_lossy().into_owned(),
+    )
+    .unwrap();
+    let result = importer.execute(&execute).unwrap();
+
+    assert_eq!(result.outputs[0].type_name, MATERIAL_SHADER_TYPE_NAME);
+    assert_eq!(result.outputs[0].dependencies, vec![shader_id]);
+    let bytes = fs::read(&result.outputs[0].output_path).unwrap();
+    let value = acacia_binary::binary_value::decode(&bytes).unwrap();
+    assert_eq!(
+        value.get("shader").and_then(acacia_binary::Value::as_str),
+        Some(shader_id.to_string().as_str())
+    );
+}
+
 #[cfg(feature = "acacia-animation2d")]
 #[test]
 fn animation_clip2d_document_requires_canonical_playback_fields() {

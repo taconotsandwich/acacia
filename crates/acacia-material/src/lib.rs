@@ -16,6 +16,7 @@ pub mod lit;
 pub mod lit_plugin;
 pub mod loader;
 pub mod material;
+pub mod material_shader;
 pub mod pbr;
 pub mod pbr_features;
 pub mod pbr_plugin;
@@ -69,6 +70,12 @@ pub use material::{
     MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
     MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
     MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
+};
+pub use material_shader::{
+    MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass,
+    MaterialPassDescriptor, MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor,
+    MaterialSampler, MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor,
+    MaterialTextureColorSpace, MATERIAL_SHADER_SCHEMA,
 };
 pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
 pub use pbr_features::{

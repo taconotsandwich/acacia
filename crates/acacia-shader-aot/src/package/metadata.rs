@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use crate::emit::backends::parse_and_validate;
 use crate::CrateRegistry;
 
-pub(super) struct PreparedVariant {
+pub(crate) struct PreparedVariant {
     pub key: acacia_shader::VariantKey,
     pub wgsl: String,
     pub module: naga::Module,
@@ -25,7 +25,7 @@ pub(super) struct PreparedVariant {
     pub immediate_stages: ShaderStages,
 }
 
-pub(super) struct EntryMetadata {
+pub(crate) struct EntryMetadata {
     pub used_bindings: Vec<naga::ResourceBinding>,
     pub sized_bindings: Vec<naga::ResourceBinding>,
     pub buffer_binding_requirements: Vec<EntryBufferBindingRequirement>,
@@ -34,7 +34,7 @@ pub(super) struct EntryMetadata {
     pub workgroup_memory_size: u32,
 }
 
-pub(super) struct EntryBufferBindingRequirement {
+pub(crate) struct EntryBufferBindingRequirement {
     pub binding: naga::ResourceBinding,
     pub minimum_size: u64,
 }
@@ -83,7 +83,9 @@ pub(super) fn prepare_composed_variants(
     Ok(prepared)
 }
 
-fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, String> {
+pub(crate) fn prepare_variant(
+    variant: acacia_shader::ComposedVariant,
+) -> Result<PreparedVariant, String> {
     let (module, info) = parse_and_validate(&variant.wgsl)?;
     let interface_digest = digest_nonzero([
         b"acacia-shader-interface-v1".as_slice(),

@@ -16,9 +16,8 @@ use sha2::{Digest, Sha256};
 
 use crate::{compose_project_shader, CrateRegistry, ProjectShaderSource, ENGINE_SHADER_REGISTRIES};
 
-use metadata::{
-    digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset, PreparedVariant,
-};
+use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
+pub(crate) use metadata::{prepare_variant, PreparedVariant};
 use metal::compile_metal_variants;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

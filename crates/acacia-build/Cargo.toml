@@ -27,6 +27,7 @@ acacia-project = { path = "../acacia-project" }
 # the config codec (`PipelineConfig::to_binary`); no GPU device is created here.
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
+acacia-material = { path = "../acacia-material" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

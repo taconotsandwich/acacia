@@ -13,6 +13,9 @@ pub(super) fn analyze(
             "handler:Graph:{}",
             crate::acaciadata_graph::graph_action_variant(&importer.graph_compilers, source)?
         ),
+        MATERIAL_SHADER_TYPE_NAME => {
+            format!("type:{MATERIAL_SHADER_TYPE_NAME}:{MATERIAL_SHADER_ACTION}")
+        }
         other => format!("type:{other}"),
     };
     #[cfg(any(
@@ -28,6 +31,17 @@ pub(super) fn analyze(
     )))]
     let analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     match type_name.as_str() {
+        MATERIAL_SHADER_TYPE_NAME => {
+            let text = fs::read_to_string(source)?;
+            let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "failed to parse '{}': {error}",
+                    source.display()
+                ))
+            })?;
+            let reference = material_shader_reference(&value, request.source_path())?;
+            analysis = analysis.with_resolved_asset_references(request, [reference])?;
+        }
         #[cfg(feature = "acacia-animation2d")]
         "acacia.animation2d.animationclip2d" if importer.animation2d_enabled => {
             let text = fs::read_to_string(source)?;
