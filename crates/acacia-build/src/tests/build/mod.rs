@@ -23,6 +23,7 @@ use acacia_project::{
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+mod engine_paths_tests;
 mod host_config_tests;
 
 fn fixture_import_worker_path() -> PathBuf {

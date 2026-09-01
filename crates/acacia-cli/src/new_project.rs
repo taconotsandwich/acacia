@@ -50,6 +50,9 @@ pub(crate) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
         .map(|p| p.to_path_buf());
     if let Some(ws) = workspace_path {
         candidates.push(ws.join("dotnet/Acacia/Engine/bin/Debug/net10.0"));
+        // `acacia build` builds the source generator in Release, so that output
+        // is the current one; Debug stays for a hand-built generator.
+        candidates.push(ws.join("dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0"));
         candidates.push(ws.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"));
     }
 

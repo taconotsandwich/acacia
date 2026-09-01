@@ -53,9 +53,21 @@ impl InjectedTargets {
 /// csproj. Run `dotnet build -c Release` once per build so edits to
 /// `BehaviourRegistrationGenerator.cs` actually surface. The build is
 /// incremental (~1s when up-to-date).
+///
+/// The CoreCLR paths need it just as much: they reference the generator through
+/// its csproj, but `resolve_engine_paths` still has to find the built DLL to put
+/// an `<Analyzer>` item in the project's `Directory.Build.props`.
+///
+/// A missing generator csproj (e.g. an installed engine without the managed
+/// source tree) is not an error here, matching `ensure_weaver_dll`;
+/// `resolve_engine_paths` falls back to a bundled `Acacia.SourceGenerator.dll`
+/// and warns if it finds none.
 pub(super) fn ensure_source_generator_dll() -> Result<(), CliError> {
     let csproj =
         workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
+    if !csproj.exists() {
+        return Ok(());
+    }
     build_project(
         &csproj,
         "Release",
