@@ -46,6 +46,7 @@ pub fn ui_paint_system(world: &mut World) {
         paint_node_cached(
             &state.dom,
             &state.layout_tree,
+            &state.inline_layout,
             &state.shaped_text,
             &mut state.geometry_cache,
             &state.compositor_opacity,

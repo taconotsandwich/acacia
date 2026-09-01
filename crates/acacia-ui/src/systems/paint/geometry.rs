@@ -1,13 +1,9 @@
 use super::*;
 
-/// Emit geometry for a single DOM node (not its children) and return it as a
-/// [`NodeGeometry`] suitable for caching.
-pub(super) fn emit_node_geometry(
-    style: &ComputedStyle,
-    layout: &acacia_ui_layout::LayoutResult,
-    shaped: Option<&ShapedText>,
-) -> NodeGeometry {
-    emit_node_geometry_with_opacity(style, layout, shaped, style.opacity)
+#[derive(Clone, Copy)]
+pub(super) enum TextPositioning {
+    Flow,
+    Positioned,
 }
 
 /// Emit geometry for a single DOM node with an explicit opacity override.
@@ -20,6 +16,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     layout: &acacia_ui_layout::LayoutResult,
     shaped: Option<&ShapedText>,
     opacity: f32,
+    text_positioning: TextPositioning,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
     // Per-corner radii (px), resolved and constrained by the CSS border-radius
@@ -132,8 +129,12 @@ pub(super) fn emit_node_geometry_with_opacity(
     if let Some(shaped) = shaped {
         let c = style.color;
         for line in &shaped.lines {
-            let text_offset_x =
-                line_text_offset_x(style.text_align, layout.width, shaped_line_width(line));
+            let text_offset_x = match text_positioning {
+                TextPositioning::Flow => {
+                    line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
+                }
+                TextPositioning::Positioned => 0.0,
+            };
             for glyph in &line.glyphs {
                 if glyph.width > 0.0 && glyph.height > 0.0 {
                     geo.text.push(UiTextInstance {

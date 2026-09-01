@@ -1,0 +1,114 @@
+use std::collections::HashMap;
+
+use acacia_ui_layout::LayoutResult;
+use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
+use acacia_ui_text::ShapedText;
+
+use crate::canvas_state::UICanvasState;
+
+pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Option<f32> {
+    match value {
+        LengthPercentageAuto::Px(value) => Some(value),
+        LengthPercentageAuto::Percent(value) => Some(basis * value / 100.0),
+        LengthPercentageAuto::Auto => None,
+    }
+}
+
+fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
+    match value {
+        LengthPercentage::Px(value) => value,
+        LengthPercentage::Percent(value) => basis * value / 100.0,
+    }
+}
+
+pub(super) fn sides_horizontal(style: &ComputedStyle, basis: f32) -> f32 {
+    resolve_length(style.padding.left, basis)
+        + resolve_length(style.padding.right, basis)
+        + resolve_length(style.border_width.left, basis)
+        + resolve_length(style.border_width.right, basis)
+}
+
+pub(super) fn sides_vertical(style: &ComputedStyle, basis: f32) -> f32 {
+    resolve_length(style.padding.top, basis)
+        + resolve_length(style.padding.bottom, basis)
+        + resolve_length(style.border_width.top, basis)
+        + resolve_length(style.border_width.bottom, basis)
+}
+
+pub(super) fn expand_inline_rect(
+    rect: LayoutResult,
+    style: &ComputedStyle,
+    basis: f32,
+) -> LayoutResult {
+    let left =
+        resolve_length(style.padding.left, basis) + resolve_length(style.border_width.left, basis);
+    let right = resolve_length(style.padding.right, basis)
+        + resolve_length(style.border_width.right, basis);
+    let top =
+        resolve_length(style.padding.top, basis) + resolve_length(style.border_width.top, basis);
+    let bottom = resolve_length(style.padding.bottom, basis)
+        + resolve_length(style.border_width.bottom, basis);
+    LayoutResult {
+        x: rect.x - left,
+        y: rect.y - top,
+        width: rect.width + left + right,
+        height: rect.height + top + bottom,
+    }
+}
+
+pub(super) fn extend_bound(
+    bounds: &mut HashMap<(u32, usize), LayoutResult>,
+    key: (u32, usize),
+    rect: LayoutResult,
+) {
+    bounds
+        .entry(key)
+        .and_modify(|bound| *bound = union(*bound, rect))
+        .or_insert(rect);
+}
+
+pub(super) fn union_rects(rects: &[LayoutResult]) -> Option<LayoutResult> {
+    rects.iter().copied().reduce(union)
+}
+
+fn union(left: LayoutResult, right: LayoutResult) -> LayoutResult {
+    let x = left.x.min(right.x);
+    let y = left.y.min(right.y);
+    let right_edge = (left.x + left.width).max(right.x + right.width);
+    let bottom = (left.y + left.height).max(right.y + right.height);
+    LayoutResult {
+        x,
+        y,
+        width: right_edge - x,
+        height: bottom - y,
+    }
+}
+
+pub(super) fn inline_parent_origin(
+    state: &UICanvasState,
+    root: u32,
+    node: u32,
+    global_boxes: &HashMap<u32, LayoutResult>,
+) -> [f32; 2] {
+    let Some(parent) = state.dom.node(node).parent else {
+        return [0.0, 0.0];
+    };
+    if parent != root && state.inline_layout.context_root(parent) == Some(root) {
+        global_boxes
+            .get(&parent)
+            .map_or([0.0, 0.0], |rect| [rect.x, rect.y])
+    } else {
+        [0.0, 0.0]
+    }
+}
+
+pub(super) fn translate_shape(shape: &mut ShapedText, x: f32, y: f32) {
+    for line in &mut shape.lines {
+        line.top += y;
+        line.y += y;
+        for glyph in &mut line.glyphs {
+            glyph.x += x;
+            glyph.y += y;
+        }
+    }
+}

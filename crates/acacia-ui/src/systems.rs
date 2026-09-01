@@ -10,8 +10,9 @@ use crate::dom::DomTree;
 
 mod canvas_sync;
 mod controls;
-mod coordinates;
+pub(crate) mod coordinates;
 mod gpu_upload;
+mod inline_layout;
 mod input;
 mod layout;
 mod paint;

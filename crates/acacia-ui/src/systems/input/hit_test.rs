@@ -29,6 +29,7 @@ impl HitTestRect {
 struct HitTestContext<'a> {
     dom: &'a DomTree,
     layout_tree: &'a LayoutTree,
+    inline_layout: &'a crate::canvas_state::InlineLayoutState,
     point: [f32; 2],
 }
 
@@ -53,6 +54,7 @@ fn hit_test_node(
         crate::systems::coordinates::node_coordinates(
             context.dom,
             context.layout_tree,
+            context.inline_layout,
             idx,
             walk_state.origin,
         ) {
@@ -63,6 +65,20 @@ fn hit_test_node(
             right: layout.x + layout.width,
             bottom: layout.y + layout.height,
         };
+        let fragments = context.inline_layout.fragments(idx);
+        let contains_point = if fragments.is_empty() {
+            rect.contains(context.point)
+        } else {
+            fragments.iter().any(|fragment| {
+                HitTestRect {
+                    left: layout.x + fragment.x,
+                    top: layout.y + fragment.y,
+                    right: layout.x + fragment.x + fragment.width,
+                    bottom: layout.y + fragment.y + fragment.height,
+                }
+                .contains(context.point)
+            })
+        };
         // `visibility: hidden` elements are not hit-testable, matching CSS.
         // Because visibility inherits, a hidden subtree is non-interactive by
         // default, yet a `visibility: visible` descendant (its own computed
@@ -71,7 +87,7 @@ fn hit_test_node(
         if node.is_element()
             && node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
             && node.computed_style.visibility != Visibility::Hidden
-            && rect.contains(context.point)
+            && contains_point
             && walk_state
                 .ancestor_clip
                 .is_none_or(|clip| clip.contains(context.point))
@@ -113,6 +129,7 @@ pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> O
     let context = HitTestContext {
         dom: &state.dom,
         layout_tree: &state.layout_tree,
+        inline_layout: &state.inline_layout,
         point: canvas_position,
     };
     hit_test_node(

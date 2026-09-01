@@ -306,16 +306,8 @@ pub fn build_canvas_state_from_doc(
         layout_tree.set_root(root_taffy);
     }
 
-    for i in 0..dom.nodes.len() {
-        for &child_idx in &dom.nodes[i].children {
-            if let (Some(parent_taffy), Some(child_taffy)) = (
-                dom.nodes[i].taffy_node,
-                dom.nodes[child_idx as usize].taffy_node,
-            ) {
-                layout_tree.add_child(parent_taffy, child_taffy);
-            }
-        }
-    }
+    let inline_layout =
+        crate::systems::inline_layout::build_inline_layout_state(&dom, &mut layout_tree);
 
     for node in &mut dom.nodes {
         node.dirty = DirtyFlags::all();
@@ -336,6 +328,7 @@ pub fn build_canvas_state_from_doc(
         shaped_text_keys: HashMap::new(),
         shaped_text_atlas_keys: HashMap::new(),
         measure_cache: HashMap::new(),
+        inline_layout,
         stylesheets: doc.stylesheets.clone(),
         inline_stylesheet_count: doc.stylesheets.len(),
         document_key: document_key.map(str::to_owned),

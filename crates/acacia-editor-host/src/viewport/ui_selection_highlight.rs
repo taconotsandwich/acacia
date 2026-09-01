@@ -77,8 +77,8 @@ fn accent_rgba_f32(rgba: [u8; 4]) -> [f32; 4] {
     ]
 }
 
-/// Absolute layout rect of the element carrying `acacia_id`, accumulated from
-/// taffy origins root -> element. `None` when no live element carries the id.
+/// Absolute layout rect of the element carrying `acacia_id`. `None` when no
+/// live element carries the id.
 fn selection_highlight_rect(state: &acacia_ui::UICanvasState, acacia_id: &str) -> Option<[f32; 4]> {
     let dom_index = state.dom.nodes.iter().position(|node| {
         node.attributes
@@ -86,22 +86,6 @@ fn selection_highlight_rect(state: &acacia_ui::UICanvasState, acacia_id: &str) -
             .any(|(name, value)| name == "data-acacia-id" && value == acacia_id)
     })? as u32;
 
-    let mut path = Vec::new();
-    let mut cursor = Some(dom_index);
-    while let Some(idx) = cursor {
-        path.push(idx);
-        cursor = state.dom.nodes[idx as usize].parent;
-    }
-
-    let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    for &idx in path.iter().rev() {
-        if let Some(taffy_id) = state.dom.nodes[idx as usize].taffy_node {
-            let layout = state.layout_tree.layout(taffy_id);
-            x += layout.x;
-            y += layout.y;
-            w = layout.width;
-            h = layout.height;
-        }
-    }
-    Some([x, y, w, h])
+    let rect = state.layout_rect(dom_index)?;
+    Some([rect.x, rect.y, rect.width, rect.height])
 }

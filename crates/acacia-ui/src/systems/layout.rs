@@ -52,32 +52,22 @@ pub fn ui_layout_system(world: &mut World) {
             continue;
         }
 
-        // Run taffy, shaping text leaves on demand at the width taffy probes.
-        let UICanvasState {
-            dom,
-            layout_tree,
-            measure_cache,
-            ..
-        } = state;
-        layout_tree.compute_with_measure(
-            canvas_w,
-            canvas_h,
-            |known, available, _id, ctx, _style| {
-                measure_text_node(
-                    dom,
-                    measure_cache,
-                    font_system.as_deref_mut(),
-                    known,
-                    available,
-                    ctx,
-                )
-            },
-        );
+        super::inline_layout::prepare_inline_layout_styles(state);
+        compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
 
         // After layout settles, ensure every text node has a shaped result at
         // its FINAL layout width (taffy may have probed a different candidate
         // width than the width the node ended up with).
         if let Some(font_system) = font_system.as_deref_mut() {
+            let max_passes = state.inline_layout.contexts.len() + 1;
+            for _ in 0..max_passes {
+                let changed =
+                    super::inline_layout::format_inline_layout(state, font_system, canvas_w);
+                if !changed {
+                    break;
+                }
+                compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
+            }
             reshape_text_at_final_widths(state, font_system);
         }
 
@@ -94,6 +84,30 @@ pub fn ui_layout_system(world: &mut World) {
             node.dirty.insert(DirtyFlags::PAINT_DIRTY);
         }
     }
+}
+
+fn compute_canvas_layout(
+    state: &mut UICanvasState,
+    mut font_system: Option<&mut FontSystem>,
+    canvas_w: f32,
+    canvas_h: f32,
+) {
+    let UICanvasState {
+        dom,
+        layout_tree,
+        measure_cache,
+        ..
+    } = state;
+    layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, _id, ctx, _style| {
+        measure_text_node(
+            dom,
+            measure_cache,
+            font_system.as_deref_mut(),
+            known,
+            available,
+            ctx,
+        )
+    });
 }
 
 fn layout_size_changed(last: Option<[f32; 2]>, width: f32, height: f32) -> bool {
@@ -219,6 +233,9 @@ fn shape_node_text(
 fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut FontSystem) {
     for i in 0..state.dom.nodes.len() {
         let idx = i as u32;
+        if state.inline_layout.manages(idx) {
+            continue;
+        }
         let Some(taffy_id) = state.dom.nodes[i].taffy_node else {
             continue;
         };

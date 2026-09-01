@@ -1,0 +1,210 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_ui_layout::LayoutTree;
+
+use crate::canvas_state::{InlineContextState, InlineLayoutState, UICanvasState};
+use crate::dom::DomTree;
+
+mod format;
+mod geometry;
+
+pub(super) fn build_inline_layout_state(
+    dom: &DomTree,
+    layout_tree: &mut LayoutTree,
+) -> InlineLayoutState {
+    let mut discovery = Discovery::default();
+    discover_subtree(dom, dom.root, &mut discovery);
+
+    let mut roots: Vec<u32> = discovery.roots.iter().copied().collect();
+    roots.sort_unstable();
+    let mut contexts = HashMap::with_capacity(roots.len());
+    for root in roots {
+        let context = layout_tree.add_node(inline_context_style(0.0), root);
+        contexts.insert(
+            root,
+            InlineContextState {
+                taffy_node: context,
+                height: 0.0,
+                intrinsic_size: [0.0, 0.0],
+            },
+        );
+        if let Some(parent) = dom.node(root).taffy_node {
+            layout_tree.add_child(parent, context);
+        }
+    }
+
+    let mut boxes: Vec<(u32, u32)> = discovery
+        .box_owner
+        .iter()
+        .map(|(node, root)| (*node, *root))
+        .collect();
+    boxes.sort_unstable();
+    for (node, root) in boxes {
+        if let (Some(context), Some(child)) = (
+            contexts.get(&root).map(|state| state.taffy_node),
+            dom.node(node).taffy_node,
+        ) {
+            layout_tree.add_child(context, child);
+        }
+    }
+
+    for (parent_index, _) in dom.nodes.iter().enumerate() {
+        let parent = parent_index as u32;
+        for &child in &dom.node(parent).children {
+            if discovery.managed_by.contains_key(&child)
+                || discovery.box_owner.contains_key(&child)
+                || discovery.roots.contains(&parent)
+            {
+                continue;
+            }
+            if let (Some(parent), Some(child)) =
+                (dom.node(parent).taffy_node, dom.node(child).taffy_node)
+            {
+                layout_tree.add_child(parent, child);
+            }
+        }
+    }
+
+    InlineLayoutState {
+        contexts,
+        managed_by: discovery.managed_by,
+        box_owner: discovery.box_owner,
+        node_boxes: HashMap::new(),
+        fragments: HashMap::new(),
+    }
+}
+
+pub(super) fn prepare_inline_layout_styles(state: &mut UICanvasState) {
+    for context in state.inline_layout.contexts.values() {
+        state
+            .layout_tree
+            .set_style(context.taffy_node, inline_context_style(context.height));
+    }
+
+    for (index, node) in state.dom.nodes.iter().enumerate() {
+        let index = index as u32;
+        let hidden = state.inline_layout.manages(index)
+            || node.text().is_some_and(|text| text.trim().is_empty());
+        if hidden {
+            if let Some(taffy_node) = node.taffy_node {
+                let style = taffy::Style {
+                    display: taffy::Display::None,
+                    ..taffy::Style::default()
+                };
+                state.layout_tree.set_style(taffy_node, style);
+            }
+        }
+    }
+}
+
+pub(super) fn format_inline_layout(
+    state: &mut UICanvasState,
+    font_system: &mut acacia_ui_text::FontSystem,
+    fallback_width: f32,
+) -> bool {
+    state.inline_layout.node_boxes.clear();
+    state.inline_layout.fragments.clear();
+
+    let mut roots: Vec<u32> = state.inline_layout.contexts.keys().copied().collect();
+    roots.sort_by_key(|root| std::cmp::Reverse(node_depth(&state.dom, *root)));
+
+    let mut height_changed = false;
+    for root in roots {
+        let context_node = state.inline_layout.contexts[&root].taffy_node;
+        let context_layout = state.layout_tree.layout(context_node);
+        let width = if context_layout.width > 0.0 {
+            context_layout.width
+        } else {
+            fallback_width
+        };
+        let formatted = format::format_context(state, root, width.max(0.0), font_system);
+
+        format::install_context(state, root, context_layout, formatted);
+        let context = state
+            .inline_layout
+            .contexts
+            .get_mut(&root)
+            .expect("inline context must remain installed");
+        if (context.height - context.intrinsic_size[1]).abs() > f32::EPSILON {
+            context.height = context.intrinsic_size[1];
+            height_changed = true;
+        }
+        state
+            .layout_tree
+            .set_style(context.taffy_node, inline_context_style(context.height));
+    }
+    height_changed
+}
+
+fn inline_context_style(height: f32) -> taffy::Style {
+    taffy::Style {
+        display: taffy::Display::Flex,
+        flex_direction: taffy::FlexDirection::Row,
+        flex_wrap: taffy::FlexWrap::Wrap,
+        align_items: Some(taffy::AlignItems::FLEX_START),
+        size: taffy::Size {
+            width: taffy::Dimension::percent(1.0),
+            height: taffy::Dimension::length(height.max(0.0)),
+        },
+        ..taffy::Style::default()
+    }
+}
+
+#[derive(Default)]
+struct Discovery {
+    roots: HashSet<u32>,
+    managed_by: HashMap<u32, u32>,
+    box_owner: HashMap<u32, u32>,
+}
+
+fn discover_subtree(dom: &DomTree, node: u32, discovery: &mut Discovery) {
+    if dom.node(node).is_text() {
+        return;
+    }
+    if establishes_inline_context(dom, node) {
+        discovery.roots.insert(node);
+        collect_context_content(dom, node, node, discovery);
+        return;
+    }
+    for child in dom.element_children(node) {
+        discover_subtree(dom, child, discovery);
+    }
+}
+
+fn collect_context_content(dom: &DomTree, element: u32, root: u32, discovery: &mut Discovery) {
+    for &child in &dom.node(element).children {
+        if dom.node(child).is_text() {
+            discovery.managed_by.insert(child, root);
+        } else if is_inline_text_element(&dom.node(child).tag) {
+            discovery.managed_by.insert(child, root);
+            collect_context_content(dom, child, root, discovery);
+        } else {
+            discovery.box_owner.insert(child, root);
+            discover_subtree(dom, child, discovery);
+        }
+    }
+}
+
+fn establishes_inline_context(dom: &DomTree, node: u32) -> bool {
+    dom.direct_text_nodes(node).any(|text| {
+        dom.node(text)
+            .text()
+            .is_some_and(|text| !text.trim().is_empty())
+    })
+}
+
+pub(super) fn is_inline_text_element(tag: &str) -> bool {
+    matches!(
+        tag,
+        "span" | "label" | "b" | "strong" | "i" | "em" | "small" | "code" | "s" | "u"
+    )
+}
+
+fn node_depth(dom: &DomTree, mut node: u32) -> usize {
+    let mut depth = 0;
+    while let Some(parent) = dom.node(node).parent {
+        depth += 1;
+        node = parent;
+    }
+    depth
+}

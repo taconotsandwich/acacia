@@ -468,11 +468,12 @@ fn find_scrollable_ancestor(state: &UICanvasState, start: u32) -> Option<u32> {
 /// Apply scroll delta to a scrollable node, clamping within content bounds.
 fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
     let node = &state.dom.nodes[node_idx as usize];
-    let taffy_id = match node.taffy_node {
-        Some(id) => id,
-        None => return,
+    let Some(layout) = state.inline_layout.node_box(node_idx).or_else(|| {
+        node.taffy_node
+            .map(|taffy_id| state.layout_tree.layout(taffy_id))
+    }) else {
+        return;
     };
-    let layout = state.layout_tree.layout(taffy_id);
     let container_w = layout.width;
     let container_h = layout.height;
 
@@ -480,8 +481,12 @@ fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
     let mut content_w: f32 = 0.0;
     let mut content_h: f32 = 0.0;
     for &child_idx in &node.children {
-        if let Some(child_taffy) = state.dom.nodes[child_idx as usize].taffy_node {
-            let child_layout = state.layout_tree.layout(child_taffy);
+        let child = &state.dom.nodes[child_idx as usize];
+        if let Some(child_layout) = state.inline_layout.node_box(child_idx).or_else(|| {
+            child
+                .taffy_node
+                .map(|taffy_id| state.layout_tree.layout(taffy_id))
+        }) {
             let right = child_layout.x + child_layout.width;
             let bottom = child_layout.y + child_layout.height;
             content_w = content_w.max(right);

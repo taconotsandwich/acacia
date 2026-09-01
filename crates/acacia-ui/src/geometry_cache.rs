@@ -32,6 +32,15 @@ pub struct NodeGeometry {
 }
 
 impl NodeGeometry {
+    pub(crate) fn append(&mut self, mut other: NodeGeometry) {
+        self.shadows.append(&mut other.shadows);
+        self.rects.append(&mut other.rects);
+        self.images.append(&mut other.images);
+        self.nine_slices.append(&mut other.nine_slices);
+        self.control_rects.append(&mut other.control_rects);
+        self.text.append(&mut other.text);
+    }
+
     /// Return a clone of this geometry with every instance's colour alpha
     /// multiplied by `opacity`. Used by compositor layer promotion so that
     /// opacity transitions can replay cached geometry without re-emitting it.

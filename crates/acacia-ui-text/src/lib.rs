@@ -9,5 +9,5 @@ pub use atlas::{AtlasRegion, GlyphAtlas, GlyphKey};
 pub use error::TextError;
 pub use font_system::FontSystem;
 pub use shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
-pub use shaper::TextShaper;
+pub use shaper::{ShapingSpan, TextShaper};
 pub use shelf_packer::ShelfPacker;

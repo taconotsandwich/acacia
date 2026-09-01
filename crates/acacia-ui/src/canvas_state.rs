@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::{Bytes, Handle};
-use acacia_ui_layout::LayoutTree;
+use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::ShapedText;
 
@@ -162,6 +162,9 @@ pub struct UICanvasState {
     /// `systems.rs`). Repeated measure probes with identical text/font/wrap
     /// inputs reuse the cached shape instead of re-shaping.
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
+    /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
+    /// The authored DOM remains immutable; this is derived layout state only.
+    pub inline_layout: InlineLayoutState,
     pub stylesheets: Vec<Stylesheet>,
     /// Number of authored inline sheets at the front of `stylesheets`.
     /// External sheets are appended after this prefix as they load.
@@ -229,6 +232,51 @@ pub struct UICanvasState {
     /// multiplied by this value, avoiding style resolution, layout, and
     /// tessellation.
     pub compositor_opacity: HashMap<u32, f32>,
+}
+
+impl UICanvasState {
+    pub fn layout_rect(&self, node: u32) -> Option<LayoutResult> {
+        crate::systems::coordinates::absolute_layout_rect(
+            &self.dom,
+            &self.layout_tree,
+            &self.inline_layout,
+            node,
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct InlineContextState {
+    pub(crate) taffy_node: taffy::NodeId,
+    pub(crate) height: f32,
+    pub(crate) intrinsic_size: [f32; 2],
+}
+
+#[derive(Default)]
+pub struct InlineLayoutState {
+    pub(crate) contexts: HashMap<u32, InlineContextState>,
+    pub(crate) managed_by: HashMap<u32, u32>,
+    pub(crate) box_owner: HashMap<u32, u32>,
+    pub(crate) node_boxes: HashMap<u32, LayoutResult>,
+    pub(crate) fragments: HashMap<u32, Vec<LayoutResult>>,
+}
+
+impl InlineLayoutState {
+    pub fn fragments(&self, node: u32) -> &[LayoutResult] {
+        self.fragments.get(&node).map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn node_box(&self, node: u32) -> Option<LayoutResult> {
+        self.node_boxes.get(&node).copied()
+    }
+
+    pub(crate) fn context_root(&self, node: u32) -> Option<u32> {
+        self.managed_by.get(&node).copied()
+    }
+
+    pub(crate) fn manages(&self, node: u32) -> bool {
+        self.managed_by.contains_key(&node)
+    }
 }
 
 pub struct UiDocumentStore {

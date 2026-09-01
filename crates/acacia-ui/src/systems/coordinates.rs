@@ -1,5 +1,6 @@
 use acacia_ui_layout::{LayoutResult, LayoutTree};
 
+use crate::canvas_state::InlineLayoutState;
 use crate::dom::DomTree;
 
 /// Canvas-space geometry for one laid-out DOM node.
@@ -16,11 +17,14 @@ pub(super) struct NodeCoordinates {
 pub(super) fn node_coordinates(
     dom: &DomTree,
     layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
     idx: u32,
     parent_child_origin: [f32; 2],
 ) -> Option<NodeCoordinates> {
     let node = &dom.nodes[idx as usize];
-    let layout = layout_tree.layout(node.taffy_node?);
+    let layout = inline_layout
+        .node_box(idx)
+        .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
     let border_box = LayoutResult {
         x: parent_child_origin[0] + layout.x,
         y: parent_child_origin[1] + layout.y,
@@ -36,11 +40,15 @@ pub(super) fn node_coordinates(
     })
 }
 
-pub(super) fn absolute_layout_rect(
+pub(crate) fn absolute_layout_rect(
     dom: &DomTree,
     layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
     idx: u32,
 ) -> Option<LayoutResult> {
+    if idx as usize >= dom.nodes.len() {
+        return None;
+    }
     let mut chain = Vec::new();
     let mut current = Some(idx);
     while let Some(node_idx) = current {
@@ -51,7 +59,13 @@ pub(super) fn absolute_layout_rect(
     let mut parent_child_origin = [0.0, 0.0];
     let mut result = None;
     for node_idx in chain.into_iter().rev() {
-        let coordinates = node_coordinates(dom, layout_tree, node_idx, parent_child_origin)?;
+        let coordinates = node_coordinates(
+            dom,
+            layout_tree,
+            inline_layout,
+            node_idx,
+            parent_child_origin,
+        )?;
         parent_child_origin = coordinates.child_origin;
         result = Some(coordinates.border_box);
     }

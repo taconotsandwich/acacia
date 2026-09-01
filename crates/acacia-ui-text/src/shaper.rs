@@ -5,6 +5,16 @@ use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight};
 use crate::font_system::FontSystem;
 use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
 
+#[derive(Clone, Copy, Debug)]
+pub struct ShapingSpan<'a> {
+    pub text: &'a str,
+    pub family: Option<&'a str>,
+    pub font_size: f32,
+    pub line_height: f32,
+    pub weight: u16,
+    pub metadata: usize,
+}
+
 /// Guards the missing-faces warning so it fires once per process rather than
 /// every frame when text shaping runs against an empty font database.
 static WARNED_MISSING_FACES: AtomicBool = AtomicBool::new(false);
@@ -38,16 +48,8 @@ impl TextShaper {
         weight: Option<u16>,
         max_width: f32,
     ) -> ShapedText {
-        // With no faces available (e.g. `embedded-font` off and no game font
-        // registered yet) cosmic-text has nothing to shape against. Degrade to
-        // empty output instead of feeding an empty database into the shaper.
-        if font_system.face_count() == 0 {
-            warn_missing_faces_once();
-            return ShapedText {
-                lines: Vec::new(),
-                width: 0.0,
-                height: 0.0,
-            };
+        if !faces_available(font_system) {
+            return empty_shape();
         }
 
         let mut attrs = Attrs::new();
@@ -64,46 +66,44 @@ impl TextShaper {
         self.buffer
             .shape_until_scroll(font_system.inner_mut(), false);
 
-        let mut lines = Vec::new();
-        let mut total_width: f32 = 0.0;
-        let mut total_height: f32 = 0.0;
+        collect_shape(&self.buffer)
+    }
 
-        for run in self.buffer.layout_runs() {
-            let line_y = run.line_y;
-            let line_height = run.line_height;
-            let mut glyphs = Vec::new();
+    pub fn shape_rich(
+        &mut self,
+        font_system: &mut FontSystem,
+        spans: &[ShapingSpan<'_>],
+        max_width: f32,
+    ) -> ShapedText {
+        if spans.is_empty() || !faces_available(font_system) {
+            return empty_shape();
+        }
 
-            for glyph in run.glyphs.iter() {
-                let physical = glyph.physical((0.0, 0.0), 1.0);
-                let shaped = ShapedGlyph {
-                    glyph_id: glyph.glyph_id,
-                    font_id: glyph.font_id,
-                    cache_key: physical.cache_key,
-                    x: physical.x as f32,
-                    y: line_y + physical.y as f32,
-                    width: glyph.w,
-                    height: line_height,
-                    uv_min: [0.0, 0.0],
-                    uv_max: [0.0, 0.0],
-                };
-                total_width = total_width.max(glyph.x + glyph.w);
-                glyphs.push(shaped);
+        let resolved_families: Vec<Option<String>> = spans
+            .iter()
+            .map(|span| {
+                span.family
+                    .and_then(|name| font_system.resolve_family_name(name))
+            })
+            .collect();
+        let rich_spans = spans.iter().zip(&resolved_families).map(|(span, family)| {
+            let mut attrs = Attrs::new()
+                .weight(Weight(span.weight))
+                .metadata(span.metadata)
+                .metrics(Metrics::new(span.font_size, span.line_height));
+            if let Some(name) = family.as_deref() {
+                attrs = attrs.family(Family::Name(name));
             }
+            (span.text, attrs)
+        });
+        let default = Attrs::new();
+        self.buffer.set_size(Some(max_width), None);
+        self.buffer
+            .set_rich_text(rich_spans, &default, Shaping::Advanced, None);
+        self.buffer
+            .shape_until_scroll(font_system.inner_mut(), false);
 
-            total_height = total_height.max(line_y + line_height);
-
-            lines.push(ShapedLine {
-                glyphs,
-                y: line_y,
-                line_height,
-            });
-        }
-
-        ShapedText {
-            lines,
-            width: total_width,
-            height: total_height,
-        }
+        collect_shape(&self.buffer)
     }
 
     pub fn set_metrics(&mut self, font_system: &mut FontSystem, font_size: f32, line_height: f32) {
@@ -114,6 +114,68 @@ impl TextShaper {
         // follow-up `shape` call.
         self.buffer
             .shape_until_scroll(font_system.inner_mut(), false);
+    }
+}
+
+fn faces_available(font_system: &FontSystem) -> bool {
+    if font_system.face_count() == 0 {
+        warn_missing_faces_once();
+        return false;
+    }
+    true
+}
+
+fn empty_shape() -> ShapedText {
+    ShapedText {
+        lines: Vec::new(),
+        width: 0.0,
+        height: 0.0,
+    }
+}
+
+fn collect_shape(buffer: &Buffer) -> ShapedText {
+    let mut lines = Vec::new();
+    let mut total_width: f32 = 0.0;
+    let mut total_height: f32 = 0.0;
+
+    for run in buffer.layout_runs() {
+        let line_y = run.line_y;
+        let line_top = run.line_top;
+        let line_height = run.line_height;
+        let mut glyphs = Vec::new();
+
+        for glyph in run.glyphs.iter() {
+            let physical = glyph.physical((0.0, 0.0), 1.0);
+            let shaped = ShapedGlyph {
+                glyph_id: glyph.glyph_id,
+                font_id: glyph.font_id,
+                cache_key: physical.cache_key,
+                metadata: glyph.metadata,
+                x: physical.x as f32,
+                y: line_y + physical.y as f32,
+                width: glyph.w,
+                height: line_height,
+                uv_min: [0.0, 0.0],
+                uv_max: [0.0, 0.0],
+            };
+            glyphs.push(shaped);
+        }
+
+        total_width = total_width.max(run.line_w);
+        total_height = total_height.max(line_top + line_height);
+
+        lines.push(ShapedLine {
+            glyphs,
+            top: line_top,
+            y: line_y,
+            line_height,
+        });
+    }
+
+    ShapedText {
+        lines,
+        width: total_width,
+        height: total_height,
     }
 }
 

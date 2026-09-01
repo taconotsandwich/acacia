@@ -48,6 +48,7 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
         shaped_text_keys: HashMap::new(),
         shaped_text_atlas_keys: HashMap::new(),
         measure_cache: HashMap::new(),
+        inline_layout: crate::canvas_state::InlineLayoutState::default(),
         stylesheets: Vec::new(),
         inline_stylesheet_count: 0,
         document_key: None,

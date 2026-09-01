@@ -88,7 +88,7 @@ pub(super) fn is_within_disabled_control(dom: &DomTree, start: u32) -> bool {
 /// Absolute layout rect of a node in canvas space, including every ancestor's
 /// child scroll offset through the shared paint/hit-test coordinate path.
 pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<LayoutResult> {
-    crate::systems::coordinates::absolute_layout_rect(&state.dom, &state.layout_tree, idx)
+    state.layout_rect(idx)
 }
 
 // ---------------------------------------------------------------------------

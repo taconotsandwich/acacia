@@ -1,5 +1,49 @@
 use super::*;
 
+fn emit_cached_node_geometry(
+    dom: &DomTree,
+    inline_layout: &crate::canvas_state::InlineLayoutState,
+    shaped_text: &HashMap<u32, ShapedText>,
+    idx: u32,
+    absolute_layout: &acacia_ui_layout::LayoutResult,
+    opacity: f32,
+) -> NodeGeometry {
+    let node = &dom.nodes[idx as usize];
+    let positioned = if inline_layout.manages(idx) && node.is_text() {
+        TextPositioning::Positioned
+    } else {
+        TextPositioning::Flow
+    };
+    let fragments = inline_layout.fragments(idx);
+    if node.is_element() && inline_layout.manages(idx) && !fragments.is_empty() {
+        let mut geometry = NodeGeometry::default();
+        for fragment in fragments {
+            let fragment_layout = acacia_ui_layout::LayoutResult {
+                x: absolute_layout.x + fragment.x,
+                y: absolute_layout.y + fragment.y,
+                width: fragment.width,
+                height: fragment.height,
+            };
+            geometry.append(emit_node_geometry_with_opacity(
+                &node.computed_style,
+                &fragment_layout,
+                None,
+                opacity,
+                TextPositioning::Flow,
+            ));
+        }
+        geometry
+    } else {
+        emit_node_geometry_with_opacity(
+            &node.computed_style,
+            absolute_layout,
+            shaped_text.get(&idx),
+            opacity,
+            positioned,
+        )
+    }
+}
+
 /// Walk the DOM tree depth-first, using the geometry cache for incremental
 /// paint updates. Dirty nodes re-emit their geometry and update the cache;
 /// clean nodes replay their cached instances directly.
@@ -11,6 +55,7 @@ use super::*;
 pub(super) fn paint_node_cached(
     dom: &DomTree,
     layout_tree: &LayoutTree,
+    inline_layout: &crate::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
     cache: &mut GeometryCache,
     compositor_opacity: &HashMap<u32, f32>,
@@ -32,9 +77,13 @@ pub(super) fn paint_node_cached(
     if style.display == Display::None {
         return;
     }
-    let Some(coordinates) =
-        crate::systems::coordinates::node_coordinates(dom, layout_tree, idx, [origin_x, origin_y])
-    else {
+    let Some(coordinates) = crate::systems::coordinates::node_coordinates(
+        dom,
+        layout_tree,
+        inline_layout,
+        idx,
+        [origin_x, origin_y],
+    ) else {
         return;
     };
     let absolute_layout = coordinates.border_box;
@@ -68,10 +117,12 @@ pub(super) fn paint_node_cached(
             // Compositor layer promotion: emit geometry at opacity=1.0 so the
             // cache stores opacity-neutral instances. Then replay with the
             // current interpolated opacity applied.
-            let mut geo = emit_node_geometry_with_opacity(
-                style,
+            let mut geo = emit_cached_node_geometry(
+                dom,
+                inline_layout,
+                shaped_text,
+                idx,
                 &absolute_layout,
-                shaped_text.get(&idx),
                 1.0,
             );
             crate::systems::controls::append_control_parts(
@@ -86,7 +137,14 @@ pub(super) fn paint_node_cached(
             replay_geometry_with_opacity(&geo, builder, opacity);
             cache.insert(idx, geo);
         } else {
-            let mut geo = emit_node_geometry(style, &absolute_layout, shaped_text.get(&idx));
+            let mut geo = emit_cached_node_geometry(
+                dom,
+                inline_layout,
+                shaped_text,
+                idx,
+                &absolute_layout,
+                style.opacity,
+            );
             crate::systems::controls::append_control_parts(
                 &mut geo,
                 node,
@@ -116,6 +174,7 @@ pub(super) fn paint_node_cached(
         paint_node_cached(
             dom,
             layout_tree,
+            inline_layout,
             shaped_text,
             cache,
             compositor_opacity,
