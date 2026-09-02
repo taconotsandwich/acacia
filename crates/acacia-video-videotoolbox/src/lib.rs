@@ -2,10 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_video::{
-    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported, VideoCodec,
-    VideoContainer, VideoDecoder, VideoError, VideoSource,
-};
+use acacia_video::DecodeBackend;
 
 #[cfg(all(
     target_vendor = "apple",
@@ -19,21 +16,15 @@ mod decoder;
     not(any(target_os = "watchos", target_os = "tvos"))
 ))]
 mod ffi;
-
-// Off the supported Apple targets nothing in the library constructs this type,
-// because `backend` returns `None` there. It still exists so the trait
-// implementation stays a single definition and so the tests that assert the
-// codec, container, and audio refusals -- answers that need no hardware -- run
-// on every platform the workspace builds on.
-#[cfg_attr(
-    not(all(
+#[cfg(any(
+    all(
         target_vendor = "apple",
         target_arch = "aarch64",
         not(any(target_os = "watchos", target_os = "tvos"))
-    )),
-    allow(dead_code)
-)]
-struct VideoToolboxBackend;
+    ),
+    test
+))]
+mod hardware;
 
 /// Build the VideoToolbox backend when the target's deployment floor includes
 /// every imported framework entry point.
@@ -52,7 +43,7 @@ pub fn backend() -> Option<Arc<dyn DecodeBackend>> {
         not(any(target_os = "watchos", target_os = "tvos"))
     ))]
     {
-        Some(Arc::new(VideoToolboxBackend))
+        Some(Arc::new(hardware::VideoToolboxBackend))
     }
     #[cfg(not(all(
         target_vendor = "apple",
@@ -62,91 +53,6 @@ pub fn backend() -> Option<Arc<dyn DecodeBackend>> {
     {
         None
     }
-}
-
-impl DecodeBackend for VideoToolboxBackend {
-    fn id(&self) -> BackendId {
-        BackendId::VideoToolbox
-    }
-
-    fn probe(&self, request: &DecodeRequest) -> Result<(), Unsupported> {
-        if request.codec != VideoCodec::Av1 {
-            return Err(Unsupported::Codec(request.codec.clone()));
-        }
-        if !demuxable(&request.container) {
-            return Err(Unsupported::Container(request.container.clone()));
-        }
-        if let Some(audio) = &request.audio {
-            if request.decode_audio && !audio.is_playable() {
-                return Err(Unsupported::AudioCodec(audio.clone()));
-            }
-        }
-
-        #[cfg(all(
-            target_vendor = "apple",
-            target_arch = "aarch64",
-            not(any(target_os = "watchos", target_os = "tvos"))
-        ))]
-        if ffi::is_av1_hardware_decode_supported() {
-            return Ok(());
-        }
-
-        Err(Unsupported::NoDeviceSupport(
-            "AV1 hardware decoding through VideoToolbox was requested".into(),
-        ))
-    }
-
-    fn open(
-        &self,
-        source: Arc<dyn VideoSource>,
-        options: DecodeOptions,
-    ) -> Result<Box<dyn VideoDecoder>, VideoError> {
-        #[cfg(all(
-            target_vendor = "apple",
-            target_arch = "aarch64",
-            not(any(target_os = "watchos", target_os = "tvos"))
-        ))]
-        {
-            if !ffi::is_av1_hardware_decode_supported() {
-                return Err(VideoError::Unsupported(
-                    "AV1 hardware decoding through VideoToolbox is not supported on this device"
-                        .into(),
-                ));
-            }
-            decoder::VideoToolboxDecoder::open(source, options.decode_audio)
-                .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
-        }
-        #[cfg(not(all(
-            target_vendor = "apple",
-            target_arch = "aarch64",
-            not(any(target_os = "watchos", target_os = "tvos"))
-        )))]
-        {
-            let _ = (source, options);
-            Err(VideoError::Unsupported(
-                "VideoToolbox is available only on Apple platforms".into(),
-            ))
-        }
-    }
-
-    fn is_terminal(&self) -> bool {
-        false
-    }
-}
-
-#[cfg_attr(
-    not(all(
-        target_vendor = "apple",
-        target_arch = "aarch64",
-        not(any(target_os = "watchos", target_os = "tvos"))
-    )),
-    allow(dead_code)
-)]
-fn demuxable(container: &VideoContainer) -> bool {
-    matches!(
-        container,
-        VideoContainer::WebM | VideoContainer::Matroska | VideoContainer::Mp4
-    )
 }
 
 #[cfg(test)]

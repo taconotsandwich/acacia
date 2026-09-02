@@ -2,7 +2,8 @@ use acacia_video::{
     DecodeBackend, DecodeRequest, Unsupported, VideoAudioCodec, VideoCodec, VideoContainer,
 };
 
-use super::{backend, VideoToolboxBackend};
+use super::backend;
+use crate::hardware::VideoToolboxBackend;
 
 #[path = "tests/seek_contract.rs"]
 mod seek_contract;
