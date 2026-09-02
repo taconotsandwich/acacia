@@ -33,7 +33,7 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
 
     for id in expected_lint_ids
         .into_iter()
-        .chain(["fast.line-cap", "fast.complexity"])
+        .chain(["fast.line-cap", "fast.unsafe-budget", "fast.complexity"])
     {
         let step = steps
             .iter()
@@ -51,6 +51,14 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
     assert_eq!(
         line_cap.args,
         vec!["run", "-p", "acacia-dev", "--", "line-cap"]
+    );
+    let unsafe_budget = steps
+        .iter()
+        .find(|step| step.id.as_str() == "fast.unsafe-budget")
+        .expect("unsafe-budget gate");
+    assert_eq!(
+        unsafe_budget.args,
+        vec!["run", "-p", "acacia-dev", "--", "unsafe-budget"]
     );
     let complexity = steps
         .iter()

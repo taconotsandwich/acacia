@@ -115,6 +115,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "plan" => verify::plan(args),
         "tiers" => verify::tiers(args),
         "toolchain-check" => toolchain::check(args),
+        "unsafe-budget" => unsafe_budget::unsafe_budget(args),
         "warnings" => warnings::warnings(args),
         "help" | "-h" | "--help" => {
             print_help();

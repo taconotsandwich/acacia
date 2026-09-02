@@ -351,6 +351,19 @@ fn fast_tier_is_a_baseline_repository_gate() {
         line_cap.kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
+    let unsafe_budget = steps
+        .iter()
+        .find(|step| step.name == "unsafe keyword budget check")
+        .expect("fast verification must enforce the per-crate unsafe budget");
+    assert_eq!(unsafe_budget.program, "cargo");
+    assert_eq!(
+        unsafe_budget.args,
+        vec!["run", "-p", "acacia-dev", "--", "unsafe-budget"]
+    );
+    assert_eq!(
+        unsafe_budget.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
     let complexity = steps
         .iter()
         .find(|step| step.name == "source cyclomatic complexity check")

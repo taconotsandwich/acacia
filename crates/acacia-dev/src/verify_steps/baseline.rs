@@ -87,6 +87,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // the check itself is seconds.
         .with_timeout(Duration::from_secs(900)),
         Step::command(
+            "fast.unsafe-budget",
+            "unsafe keyword budget check",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "unsafe-budget"],
+        )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
+        // Queues on cargo's artifact-directory lock behind concurrent steps;
+        // the check itself is seconds.
+        .with_timeout(Duration::from_secs(900)),
+        Step::command(
             "fast.complexity",
             "source cyclomatic complexity check",
             "cargo",

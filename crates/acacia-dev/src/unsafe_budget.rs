@@ -12,14 +12,116 @@
 //! it implies in place, so no later change can quietly introduce unsafe code
 //! into the ECS.
 //!
-//! Only the tests read these helpers today, so the module is compiled for
-//! tests alone.
+//! Each budgeted crate is frozen at the exact count of its non-test sources,
+//! and the comparison is an equality in both directions. A crate above its
+//! budget has added unsafe code and fails. A crate below it has removed some
+//! without lowering the table, which fails too, so a removal and its budget
+//! land in one commit and the number only ever ratchets down. A budget that
+//! reaches zero leaves `#![forbid(unsafe_code)]` as a formality.
 
-#![cfg(test)]
-
-use std::path::{Path, PathBuf};
+use std::{
+    cmp::Ordering,
+    path::{Path, PathBuf},
+};
 
 const KEYWORD: &str = "unsafe";
+
+// The `unsafe` line budget of each pinned crate, counted by `unsafe_lines` over
+// `crate_non_test_sources`. Lowerable only; keep sorted by package.
+const BUDGETS: &[(&str, usize)] = &[("acacia-ecs", 0), ("acacia-script-rs", 153)];
+
+#[derive(Debug, Eq, PartialEq)]
+enum Verdict {
+    /// Crate sits exactly on its budget.
+    Ok,
+    /// Crate spells more unsafe lines than its budget allows.
+    Added,
+    /// Crate spells fewer; the budget must fall with the removal.
+    Unratcheted,
+}
+
+pub(super) fn unsafe_budget(args: Vec<String>) -> Result<(), String> {
+    if !args.is_empty() {
+        return Err("usage: just unsafe-budget".to_string());
+    }
+    let root = super::workspace_root()?;
+    let report = measure_budgets(&root)?;
+    let messages = violations(&report);
+    if messages.is_empty() {
+        for line in report_lines(&report) {
+            println!("{line}");
+        }
+        return Ok(());
+    }
+    for message in &messages {
+        eprintln!("{message}");
+    }
+    Err(format!("{} unsafe-budget violation(s)", messages.len()))
+}
+
+/// Every budgeted crate paired with its budget and the count measured under
+/// `root`, in table order.
+fn measure_budgets(root: &Path) -> Result<Vec<(&'static str, usize, usize)>, String> {
+    let mut report = Vec::with_capacity(BUDGETS.len());
+    for (package, budget) in BUDGETS {
+        report.push((*package, *budget, measure(root, package)?));
+    }
+    Ok(report)
+}
+
+/// Lines of a crate's non-test sources that use the `unsafe` keyword.
+fn measure(root: &Path, package: &str) -> Result<usize, String> {
+    let sources = crate_non_test_sources(root, package)?;
+    Ok(unsafe_line_counts(root, &sources)?
+        .into_iter()
+        .map(|(_, lines)| lines)
+        .sum())
+}
+
+fn violations(report: &[(&str, usize, usize)]) -> Vec<String> {
+    report
+        .iter()
+        .filter_map(|(package, budget, measured)| {
+            verdict_message(package, *budget, *measured, verdict_for(*budget, *measured))
+        })
+        .collect()
+}
+
+fn verdict_for(budget: usize, measured: usize) -> Verdict {
+    match measured.cmp(&budget) {
+        Ordering::Equal => Verdict::Ok,
+        Ordering::Greater => Verdict::Added,
+        Ordering::Less => Verdict::Unratcheted,
+    }
+}
+
+fn verdict_message(
+    package: &str,
+    budget: usize,
+    measured: usize,
+    verdict: Verdict,
+) -> Option<String> {
+    match verdict {
+        Verdict::Ok => None,
+        Verdict::Added => Some(format!(
+            "{package}: {measured} unsafe line(s) exceed the budget of {budget}; the budget only \
+             ratchets down, so drop the added unsafe code"
+        )),
+        Verdict::Unratcheted => Some(format!(
+            "{package}: {measured} unsafe line(s) sit under the budget of {budget}; lower the \
+             BUDGETS entry to {measured} in the same commit"
+        )),
+    }
+}
+
+fn report_lines(report: &[(&str, usize, usize)]) -> Vec<String> {
+    report
+        .iter()
+        .map(|(package, budget, measured)| {
+            format!("unsafe budget: {package} {budget}/{measured} (budget/measured)")
+        })
+        .collect()
+}
 
 /// Number of lines in `contents` that use the `unsafe` keyword.
 fn unsafe_lines(contents: &str) -> usize {
@@ -55,6 +157,7 @@ fn is_word_char(character: Option<char>) -> bool {
 }
 
 /// Every tracked `.rs` file of a crate, its test and bench sources included.
+#[cfg(test)]
 fn crate_rust_sources(root: &Path, package: &str) -> Result<Vec<PathBuf>, String> {
     tracked_rust_files(root, &format!("crates/{package}/*.rs"))
 }

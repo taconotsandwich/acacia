@@ -27,6 +27,9 @@ inspect *args:
 line-cap:
     @cargo run --quiet -p acacia-dev -- line-cap
 
+unsafe-budget:
+    @cargo run --quiet -p acacia-dev -- unsafe-budget
+
 complexity:
     @cargo run --quiet -p acacia-dev -- complexity
 
