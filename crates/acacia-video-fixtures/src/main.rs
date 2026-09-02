@@ -18,24 +18,44 @@ mod spec;
 mod video;
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use capability::regeneration_summary;
 use manifest::ProfileSet;
 
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("acacia-video-fixtures: {error}");
-        std::process::exit(1);
+const UNAVAILABLE_EXIT_CODE: u8 = 77;
+
+enum RunError {
+    Unavailable(String),
+    Failure(String),
+}
+
+impl From<String> for RunError {
+    fn from(message: String) -> Self {
+        Self::Failure(message)
     }
 }
 
-fn run() -> Result<(), String> {
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(RunError::Unavailable(reason)) => {
+            eprintln!("acacia-video-fixtures: unavailable: {reason}");
+            ExitCode::from(UNAVAILABLE_EXIT_CODE)
+        }
+        Err(RunError::Failure(error)) => {
+            eprintln!("acacia-video-fixtures: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<(), RunError> {
     let arguments = parse_arguments(std::env::args_os().skip(1))?;
     if arguments.help {
         print_help();
         return Ok(());
     }
-    ffmpeg_next::init().map_err(|error| format!("initialize FFmpeg: {error}"))?;
     let profile_set = if arguments.large {
         ProfileSet::Large
     } else {
@@ -44,13 +64,22 @@ fn run() -> Result<(), String> {
     let output =
         match (arguments.output, arguments.large) {
             (Some(output), _) => output,
-            (None, true) => return Err(
+            (None, true) => return Err(RunError::Failure(
                 "--large requires --output so large media cannot enter the repository by accident"
                     .to_owned(),
-            ),
+            )),
             (None, false) => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../acacia-video/src/decode/fixtures"),
         };
+    match profile_set {
+        ProfileSet::Canonical => {
+            ffmpeg_next::init()
+                .map_err(|error| RunError::Failure(format!("initialize FFmpeg: {error}")))?;
+        }
+        ProfileSet::Large => {
+            large_fixture_support().map_err(RunError::Unavailable)?;
+        }
+    }
     let specs = match profile_set {
         ProfileSet::Canonical => spec::canonical_specs(),
         ProfileSet::Large => spec::large_specs(),
@@ -91,6 +120,15 @@ fn run() -> Result<(), String> {
         "wrote fixture manifest {}",
         output.join(manifest::MANIFEST_FILE).display()
     );
+    Ok(())
+}
+
+fn large_fixture_support() -> Result<(), String> {
+    ffmpeg_next::init()
+        .map_err(|error| format!("FFmpeg initialization failed for --large: {error}"))?;
+    if ffmpeg_next::encoder::find_by_name("libsvtav1").is_none() {
+        return Err("the FFmpeg build has no libsvtav1 encoder required by --large".to_owned());
+    }
     Ok(())
 }
 

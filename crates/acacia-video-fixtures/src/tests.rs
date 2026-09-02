@@ -93,7 +93,10 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
 
 #[test]
 fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_available() {
-    ff::init().expect("initialize FFmpeg for large fixture regeneration");
+    if let Err(reason) = crate::large_fixture_support() {
+        eprintln!("skipped on-demand 1080p and 4K fixture generation: {reason}");
+        return;
+    }
     let directory = TempDirectory::new("large").expect("create large fixture directory");
     let requested = spec::large_specs();
     let mut generated = crate::generate::generate_all(directory.path(), requested.clone())
