@@ -34,6 +34,7 @@ pub(crate) fn video_steps() -> Vec<Step> {
             vec![LibtestSuite::new("acacia-video", CargoTestTarget::Lib)],
         )
         .with_timeout(Duration::from_secs(900)),
+        video_conformance_step(),
         libtest_step(
             "video.importer",
             "video importer tests",
@@ -112,6 +113,38 @@ fn packed_lifecycle_step(
     .with_env("RUST_TEST_THREADS", "1")
     .no_cache()
     .with_timeout(Duration::from_secs(3_600))
+}
+
+/// The decode conformance suite, as one row rather than one row per backend.
+///
+/// The suite itself enumerates every backend the decode contract names and
+/// reports either a measured row or a named not-run row for each, so a backend
+/// added to the registry is judged here without this catalog being edited. A
+/// row per backend would have to name them, and a named row for a backend that
+/// does not exist yet can only ever be a placeholder that reads as fine.
+fn video_conformance_step() -> Step {
+    const SELECTION: &str = "conformance::tests::";
+
+    libtest_step(
+        "video.decode-conformance",
+        "video decode backend conformance",
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-video-fixtures",
+            "--no-default-features",
+            "--lib",
+            SELECTION,
+        ],
+        LibtestSelection::new(Some(SELECTION), false, false),
+        vec![LibtestSuite::new(
+            "acacia-video-fixtures",
+            CargoTestTarget::Lib,
+        )],
+    )
+    // Cargo may queue behind another verifier row's artifact-directory lock.
+    .with_timeout(Duration::from_secs(900))
 }
 
 /// The `ui` and `audio` gates split `acacia-video` four ways, and only the
