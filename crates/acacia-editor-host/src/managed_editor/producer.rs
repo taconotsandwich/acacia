@@ -1,0 +1,40 @@
+use std::path::Path;
+
+use super::bootstrap::coreclr_startup_declarations;
+use super::declarations::ManagedEditorDeclarations;
+use super::ManagedEditorLoadError;
+
+/// Source of the editor's startup declarations for one open project.
+///
+/// Editor extensions are authored in C# today, so [`CoreClrDeclarationProducer`]
+/// is the only implementation the host ships; the trait is the seam that lets a
+/// second producer hand the host the same declaration document from somewhere
+/// else. Whatever a producer loads is decoded by the one shared path in
+/// [`super::declarations`], so every producer's declarations parse identically.
+pub trait DeclarationProducer {
+    /// Load (or reload) the startup declarations. `extra_plugin_assembly` is the
+    /// open project's compiled script assembly, when it already exists, so a
+    /// producer can pick up plugin types the project itself defines.
+    fn startup_declarations(
+        &self,
+        extra_plugin_assembly: Option<&Path>,
+    ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError>;
+}
+
+/// The producer that asks the managed editor, over CoreCLR, for its declarations.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CoreClrDeclarationProducer;
+
+impl DeclarationProducer for CoreClrDeclarationProducer {
+    fn startup_declarations(
+        &self,
+        extra_plugin_assembly: Option<&Path>,
+    ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+        coreclr_startup_declarations(extra_plugin_assembly)
+    }
+}
+
+/// The producer the host uses when it is not told otherwise: CoreCLR.
+pub fn default_declaration_producer() -> &'static dyn DeclarationProducer {
+    &CoreClrDeclarationProducer
+}

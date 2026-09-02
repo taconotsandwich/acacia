@@ -1,8 +1,9 @@
 use std::ffi::c_void;
 use std::path::Path;
 
-use super::declarations::{validate_declarations, ManagedEditorDeclarations};
+use super::declarations::{parse_declarations, ManagedEditorDeclarations};
 use super::paths::{editor_plugin_paths, resolve_dotnet_dir};
+use super::producer::{default_declaration_producer, DeclarationProducer};
 use super::{required_file, shared_managed_editor_host, ManagedEditorLoadError};
 
 pub(super) type LoadStartupDeclarationsFn =
@@ -13,16 +14,24 @@ pub(super) type StartupShutdownFn = unsafe extern "C" fn();
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 
-/// Load (or reload) the managed editor's startup declarations. `extra_plugin_assembly`
-/// is appended to the discovered plugin assembly list (see [`editor_plugin_paths`]);
-/// pass the open project's compiled script assembly to pick up any `EditorPlugin`
-/// subclass it defines. Calling this again after the initial startup load is a
-/// supported reload: the CoreCLR host is a process-wide singleton (see
+/// Load (or reload) the editor's startup declarations through the host's default
+/// declaration producer (see [`super::producer`]), which is the CoreCLR one.
+pub fn load_startup_declarations(
+    extra_plugin_assembly: Option<&Path>,
+) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    default_declaration_producer().startup_declarations(extra_plugin_assembly)
+}
+
+/// The CoreCLR producer's body. `extra_plugin_assembly` is appended to the
+/// discovered plugin assembly list (see [`editor_plugin_paths`]); pass the open
+/// project's compiled script assembly to pick up any `EditorPlugin` subclass it
+/// defines. Calling this again after the initial startup load is a supported
+/// reload: the CoreCLR host is a process-wide singleton (see
 /// `acacia_runtime::shared_coreclr_host_with_hostfxr`), and the managed
 /// `EditorPluginBootstrap.LoadStartupDeclarations` entry point disposes the
 /// previous startup session (running every loaded plugin's `OnDisable`) before
 /// re-registering builtins and re-discovering plugin types from the new path list.
-pub fn load_startup_declarations(
+pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
@@ -73,9 +82,7 @@ pub fn load_startup_declarations(
     };
     unsafe { free() };
 
-    let declarations: ManagedEditorDeclarations = serde_json::from_str(&json)?;
-    validate_declarations(&declarations)?;
-    Ok(declarations)
+    parse_declarations(&json)
 }
 
 pub(super) fn resolve_callback<T>(

@@ -8,6 +8,8 @@ mod bootstrap;
 mod declarations;
 #[path = "managed_editor/paths.rs"]
 mod paths;
+#[path = "managed_editor/producer.rs"]
+mod producer;
 
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
@@ -16,6 +18,8 @@ pub use declarations::{
     EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };
+
+pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};
 use paths::resolve_dotnet_dir;

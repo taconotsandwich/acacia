@@ -1,7 +1,7 @@
 use acacia_editor::state::NodeDimension;
 use serde::Deserialize;
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedEditorDeclarations {
     #[serde(default)]
@@ -30,7 +30,7 @@ pub struct ManagedEditorDeclarations {
     pub loaded_plugin_assemblies: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorWindowDeclaration {
     pub id: String,
@@ -39,7 +39,7 @@ pub struct EditorWindowDeclaration {
     pub default_dock_area: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CommandDeclaration {
     pub id: String,
@@ -48,7 +48,7 @@ pub struct CommandDeclaration {
     pub description: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItemDeclaration {
     pub path: String,
@@ -56,14 +56,14 @@ pub struct MenuItemDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutDeclaration {
     pub command_id: String,
     pub shortcut: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeCreationDeclaration {
     pub id: String,
@@ -103,14 +103,14 @@ impl NodeCreationDeclaration {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentTypeDeclaration {
     pub stable_id: String,
     pub display_name: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorToolDeclaration {
     pub id: String,
@@ -122,7 +122,7 @@ pub struct EditorToolDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetActionDeclaration {
     pub id: String,
@@ -134,7 +134,7 @@ pub struct AssetActionDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetPreviewProviderDeclaration {
     pub id: String,
@@ -144,13 +144,13 @@ pub struct AssetPreviewProviderDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedTypeDeclaration {
     pub type_name: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorOverlayDeclaration {
     pub id: String,
@@ -159,13 +159,24 @@ pub struct EditorOverlayDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectorEditorDeclaration {
     pub id: String,
     pub component_type: ComponentTypeDeclaration,
     pub display_name: String,
     pub priority: i32,
+}
+
+/// Decode one startup declaration document. Every declaration producer -- the
+/// CoreCLR one today, any other later -- hands its JSON here so that all of
+/// them share a single decoding and validation path.
+pub(super) fn parse_declarations(
+    json: &str,
+) -> Result<ManagedEditorDeclarations, super::ManagedEditorLoadError> {
+    let declarations: ManagedEditorDeclarations = serde_json::from_str(json)?;
+    validate_declarations(&declarations)?;
+    Ok(declarations)
 }
 
 pub(super) fn validate_declarations(
