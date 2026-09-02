@@ -1,3 +1,5 @@
+mod initialization;
+
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -42,114 +44,6 @@ pub struct GpuDevice {
 impl Resource for GpuDevice {}
 
 impl GpuDevice {
-    pub fn new(compatible_surface: Option<SharedSurfaceTarget>) -> Result<Self, GpuError> {
-        pollster::block_on(Self::new_async(compatible_surface))
-    }
-
-    pub async fn new_async(
-        compatible_surface: Option<SharedSurfaceTarget>,
-    ) -> Result<Self, GpuError> {
-        Self::new_async_with_config(compatible_surface, &GraphicsConfig::default()).await
-    }
-
-    pub fn new_with_config(config: &GraphicsConfig) -> Result<Self, GpuError> {
-        pollster::block_on(Self::new_async_with_config(None, config))
-    }
-
-    pub async fn new_async_with_config(
-        compatible_surface: Option<SharedSurfaceTarget>,
-        config: &GraphicsConfig,
-    ) -> Result<Self, GpuError> {
-        let backend = BackendProvider::linked()?;
-        Self::new_async_with_backend(compatible_surface, config, &backend).await
-    }
-
-    #[cfg(any(feature = "editor-backend", test))]
-    pub fn new_with_backend_factory(
-        compatible_surface: Option<SharedSurfaceTarget>,
-        config: &GraphicsConfig,
-        name: impl Into<String>,
-        factory: Arc<dyn RhiBackendFactory>,
-    ) -> Result<Self, GpuError> {
-        pollster::block_on(Self::new_async_with_backend_factory(
-            compatible_surface,
-            config,
-            name,
-            factory,
-        ))
-    }
-
-    #[cfg(any(feature = "editor-backend", test))]
-    pub async fn new_async_with_backend_factory(
-        compatible_surface: Option<SharedSurfaceTarget>,
-        config: &GraphicsConfig,
-        name: impl Into<String>,
-        factory: Arc<dyn RhiBackendFactory>,
-    ) -> Result<Self, GpuError> {
-        let backend = BackendProvider::new(name, factory)?;
-        Self::new_async_with_backend(compatible_surface, config, &backend).await
-    }
-
-    pub(crate) async fn new_async_with_backend(
-        compatible_surface: Option<SharedSurfaceTarget>,
-        config: &GraphicsConfig,
-        backend: &BackendProvider,
-    ) -> Result<Self, GpuError> {
-        let selected = backend
-            .select_and_open(
-                compatible_surface,
-                config.requirements.clone(),
-                config.adapter,
-            )
-            .await?;
-        Ok(Self::from_selected(selected))
-    }
-
-    pub async fn new_async_with_surface<T>(
-        target: Arc<T>,
-        width: u32,
-        height: u32,
-    ) -> Result<(Self, Surface), GpuError>
-    where
-        T: WindowSurfaceTarget + 'static,
-    {
-        Self::new_async_with_surface_config(target, width, height, &GraphicsConfig::default()).await
-    }
-
-    pub async fn new_async_with_surface_config<T>(
-        target: Arc<T>,
-        width: u32,
-        height: u32,
-        config: &GraphicsConfig,
-    ) -> Result<(Self, Surface), GpuError>
-    where
-        T: WindowSurfaceTarget + 'static,
-    {
-        let target = SharedSurfaceTarget::new(target);
-        let gpu = Self::new_async_with_config(Some(target.clone()), config).await?;
-        let surface = Surface::from_target(
-            &gpu,
-            target,
-            width,
-            height,
-            acacia_rhi::TextureUsages::empty(),
-            SurfaceAlpha::Opaque,
-        )?;
-        Ok((gpu, surface))
-    }
-
-    fn from_selected(selected: SelectedDevice) -> Self {
-        Self {
-            raw: selected.opened.device,
-            adapter: Arc::new(selected.opened.adapter),
-            backend: selected.backend,
-            diagnostics: Arc::new(selected.diagnostics),
-            latest_submission: Arc::new(Mutex::new(None)),
-            device_lost: Arc::new(AtomicBool::new(false)),
-            surface_presentations: Arc::new(Mutex::new(HashMap::new())),
-        }
-    }
-
     #[must_use]
     pub fn backend(&self) -> &LinkedBackend {
         &self.backend
