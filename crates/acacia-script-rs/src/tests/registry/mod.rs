@@ -11,7 +11,7 @@ use crate::test_prelude::*;
 use alloc::{format, vec};
 use core::ffi::c_void;
 
-use acacia_ecs::{ComponentTypeId, Entity, World};
+use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTypeId};
 
 use super::*;

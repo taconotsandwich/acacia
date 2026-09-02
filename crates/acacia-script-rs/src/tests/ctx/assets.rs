@@ -151,7 +151,14 @@ mod with_the_asset_stack {
 
     fn exclusive_ctx(world: &mut World, seams: &ScriptSeams) -> ScriptCtx {
         let entity = world.spawn();
-        ScriptCtx::new(entity, 0.0, 0.0, 0.0, world, seams)
+        ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(world),
+            seams,
+        )
     }
 
     /// How many entries the host's table holds for `id`.
@@ -370,7 +377,7 @@ mod with_the_asset_stack {
 #[cfg(not(feature = "assets"))]
 mod without_the_asset_stack {
     use acacia_core::AssetId;
-    use acacia_ecs::World;
+    use acacia_ecs::{World, WorldAccess};
     use acacia_loader::Text;
 
     use crate::ctx::{AssetError, ScriptCtx, ScriptSeams};
@@ -380,7 +387,14 @@ mod without_the_asset_stack {
         let mut world = World::new();
         let entity = world.spawn();
         let seams = ScriptSeams::default();
-        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        let ctx = ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         let id = AssetId::new();
 
         assert!(matches!(

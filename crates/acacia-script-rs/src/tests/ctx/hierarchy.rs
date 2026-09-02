@@ -19,7 +19,14 @@ fn hierarchy_parent_children_find_and_is_alive() {
     world.despawn(doomed);
 
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        root,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(ctx.parent(child_a), Some(root));
     assert_eq!(ctx.parent(root), None);
@@ -51,7 +58,14 @@ fn set_parent_defers_until_flush() {
 
     let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        let mut ctx = ScriptCtx::new(
+            self_entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         ctx.set_parent(child, root);
         assert_eq!(ctx.parent(child), None, "not wired before flush");
     }

@@ -46,7 +46,14 @@ fn resources_read_and_mutate_through_generics() {
     let entity = world.spawn();
 
     let seams = seams_exposing_score();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(ctx.resource::<Score>().unwrap().0, 3);
     ctx.resource_mut::<Score>().unwrap().0 = 9;
@@ -78,7 +85,14 @@ fn unexposed_resource_is_unreachable_even_when_present() {
     let entity = world.spawn();
 
     let seams = seams_exposing_score();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert!(ctx.resource::<UnexposedResource>().is_none());
     assert!(ctx.resource_mut::<UnexposedResource>().is_none());
@@ -95,7 +109,14 @@ fn resource_seam_is_looked_up_at_most_once_per_type() {
     let entity = world.spawn();
 
     let seams = seams_exposing_score();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(seams.resources().lookups(), 0);
     let _ = ctx.resource::<Score>();

@@ -17,7 +17,14 @@ fn identity_and_time_accessors_round_trip() {
     let mut world = World::new();
     let entity = world.spawn();
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(entity, 0.016, 0.02, 42.5, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.016,
+        0.02,
+        42.5,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(ctx.entity(), entity);
     assert_eq!(ctx.delta_time(), 0.016);
@@ -41,7 +48,14 @@ fn get_get_mut_has_over_script_struct_and_engine_component() {
     world.add_component(entity, EnginePosition::default());
 
     let seams = ScriptSeams::default();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     // A script struct, reached through the name seam.
     assert!(ctx.has::<Health>());

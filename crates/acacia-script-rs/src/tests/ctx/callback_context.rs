@@ -19,7 +19,15 @@ fn exclusive_callback_context_rejects_its_own_script_row() {
     let entity = world.spawn();
     attach_value(&mut world, entity, health_id, Health { hp: 7 });
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams).for_instance(health_id);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    )
+    .for_instance(health_id);
 
     let payload = catch_unwind(AssertUnwindSafe(|| {
         let _ = ctx.get::<Health>();
@@ -84,7 +92,14 @@ fn seam_is_scanned_at_most_once_per_type() {
     world.add_component(entity, EnginePosition::default());
 
     let seams = ScriptSeams::default();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(seams.components().scans(), 0);
 

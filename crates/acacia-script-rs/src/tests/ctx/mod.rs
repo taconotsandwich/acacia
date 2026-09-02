@@ -19,6 +19,7 @@ use std::panic::catch_unwind;
 
 use acacia_ecs::{
     Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, Name, Parent, World,
+    WorldAccess,
 };
 use acacia_scripting_core::script_commands;
 

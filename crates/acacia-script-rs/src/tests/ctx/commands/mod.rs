@@ -15,7 +15,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::thread_local;
 
-use acacia_ecs::{Children, DisabledByParent, Entity, Parent, World};
+use acacia_ecs::{Children, DisabledByParent, Entity, Parent, World, WorldAccess};
 
 use super::*;
 use crate::{ScriptCtx, ScriptSeams};
@@ -107,7 +107,7 @@ fn world_with_nodes() -> (World, Entity, Entity, Entity) {
 /// thread-local instead would panic here, and did.
 #[test]
 fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
-    let (mut world, prototype, target, caller) = world_with_nodes();
+    let (world, prototype, target, caller) = world_with_nodes();
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     SINK_DEFERRED.with(|deferred| deferred.set(true));
@@ -118,7 +118,14 @@ fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let clone = {
-        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        let mut ctx = ScriptCtx::new(
+            caller,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         ctx.destroy(target);
         ctx.destroy_delayed(target, 2.5);
         ctx.set_parent(target, prototype);
@@ -148,7 +155,7 @@ fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
 /// must raise the missing-scope panic even here.
 #[test]
 fn the_deferred_check_asks_the_installed_seam_not_the_local_queue() {
-    let (mut world, _prototype, target, caller) = world_with_nodes();
+    let (world, _prototype, target, caller) = world_with_nodes();
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     SINK_DEFERRED.with(|deferred| deferred.set(false));
@@ -156,7 +163,14 @@ fn the_deferred_check_asks_the_installed_seam_not_the_local_queue() {
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        let mut ctx = ScriptCtx::new(
+            caller,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         ctx.destroy(target);
     }));
 
@@ -186,14 +200,21 @@ fn the_deferred_check_asks_the_installed_seam_not_the_local_queue() {
 /// buffer it always pushed to.
 #[test]
 fn seams_default_to_this_images_own_queue() {
-    let (mut world, prototype, target, caller) = world_with_nodes();
+    let (world, prototype, target, caller) = world_with_nodes();
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     script_commands::enter_deferred();
 
     let seams = ScriptSeams::default();
     let clone = {
-        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        let mut ctx = ScriptCtx::new(
+            caller,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         assert!(seams.commands().is_deferred(), "the local scope is open");
         ctx.destroy(target);
         ctx.destroy_delayed(target, 2.5);
@@ -233,7 +254,7 @@ fn seams_default_to_this_images_own_queue() {
 /// fallback to the queue a replaced seam named.
 #[test]
 fn installing_a_seam_replaces_every_verb() {
-    let (mut world, _prototype, target, caller) = world_with_nodes();
+    let (world, _prototype, target, caller) = world_with_nodes();
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     OTHER_SINK.with(|sink| sink.borrow_mut().clear());
@@ -243,7 +264,14 @@ fn installing_a_seam_replaces_every_verb() {
         .with_commands(sink_seam())
         .with_commands(other_sink_seam());
     {
-        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        let mut ctx = ScriptCtx::new(
+            caller,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         ctx.destroy(target);
         ctx.set_enabled(target, true);
     }

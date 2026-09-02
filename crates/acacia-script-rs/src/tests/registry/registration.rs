@@ -26,9 +26,9 @@ fn round_trip_registers_and_thunks_work() {
     let p = slot.as_mut_ptr().cast::<c_void>();
     // The thunks under test ignore the context; back it with leaked storage so
     // its raw pointers stay valid for the duration of the test.
-    let world: &'static mut World = Box::leak(Box::new(World::new()));
+    let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    let mut cx = ScriptCtx::new(Entity::new(1, 1), 0.016, 0.02, 0.0, world, seams);
+    let mut cx = ScriptCtx::new(Entity::new(1, 1), 0.016, 0.02, 0.0, WorldAccess::from_shared(world), seams);
     // SAFETY: `p` is aligned, Mover-sized storage; construct initializes it,
     // the update thunk mutates it, then drop tears it down exactly once.
     unsafe {

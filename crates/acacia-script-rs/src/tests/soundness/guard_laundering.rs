@@ -29,7 +29,7 @@ use core::hint::black_box;
 use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
-use acacia_ecs::{ComponentTypeId, Event, Resource, World};
+use acacia_ecs::{ComponentTypeId, Event, Resource, World, WorldAccess};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::{ScriptCtx, ScriptSeams};
@@ -315,7 +315,15 @@ fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_hel
 
     let seams = seams_exposing::<NativeScriptStates>();
     {
-        let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams).for_instance(cid);
+        let mut ctx = ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        )
+        .for_instance(cid);
 
         // The script's own exclusive projection of the very table
         // `set_script_enabled` is about to write, held as a real guard.

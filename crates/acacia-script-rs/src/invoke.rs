@@ -69,6 +69,12 @@ impl FrameTiming {
 /// through a fresh [`ScriptCtx`], reporting the plugin entry point's fault status
 /// so one bad script cannot poison the rest of the pass.
 ///
+/// `world` proves exclusivity at the type level - nothing else reads or writes
+/// the world for the whole call - and is used for nothing else: both pointers
+/// the thunk receives derive from one shared [`WorldAccess`] formed from it
+/// first, so no unique reborrow of the world sits between the instance
+/// pointer's creation and the thunk's write through it.
+///
 /// Returns `true` if the callback ran to completion, `false` if the instance was
 /// absent or the callback panicked (in which case it was logged and skipped).
 #[allow(clippy::too_many_arguments)]
@@ -82,10 +88,13 @@ pub(crate) fn invoke_callback(
     script_name: &str,
     callback: Callback,
 ) -> bool {
-    // Re-fetch the instance pointer fresh: this releases its world borrow before
-    // the context re-borrows the world (the two never overlap at the type level).
-    // `cid`'s column stores the script type; `entity` is alive here.
-    let Some(instance) = world.component_ptr_mut_by_id(entity, cid) else {
+    // The single shared provenance of everything below. Shadowing the unique
+    // reference makes it unreachable for the rest of the dispatch.
+    let world = WorldAccess::from_shared(&*world);
+    // `cid`'s column stores the script type; `entity` is alive here, and `None`
+    // (dead or absent) just skips. The momentary column guard the projection
+    // takes marks the row changed and is released before the thunk runs.
+    let Some(instance) = world.component_ptr_mut_by_id_unasserted(entity, cid) else {
         return false;
     };
     let mut ctx = ScriptCtx::new(
@@ -98,9 +107,10 @@ pub(crate) fn invoke_callback(
     )
     .for_instance(cid);
 
-    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
-    // `ScriptCtx` over the same world (its exclusive-access invariant holds - no
-    // other borrow is live, and structural commands are deferred). The thunk
+    // SAFETY: `instance` is a live instance of the script type and `ctx` a live
+    // `ScriptCtx` over the same world, both derived from the shared `world`
+    // above; the dispatcher's `&mut World` keeps every other reader and writer
+    // out for the whole call, and structural commands are deferred. The thunk
     // catches user panics before returning across the plugin boundary.
     let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
     if status.is_ok() {
