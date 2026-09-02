@@ -11,11 +11,17 @@
 //! or a cargo feature, so any crate that owns a backend can run it from its own
 //! tests.
 
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, NODE_FILE_FORMAT};
 
 use crate::{NavBakeParams, PlayError, PlayModeBackend, PlayStepResult};
+
+pub use transcript::{difference, Recording, Step, Steps, Transcript};
+
+mod transcript;
 
 /// Header name of the world [`minimal_world`] builds.
 pub const WORLD_NAME: &str = "BackendContractWorld";
@@ -73,6 +79,24 @@ pub fn run_all<B: PlayModeBackend>(project_root: &Path, mut make: impl FnMut() -
     stepping_reports_monotonic_frames(project_root, &mut make());
     exit_returns_to_the_inactive_contract(project_root, &mut make());
     enter_after_exit_starts_a_fresh_session(project_root, &mut make());
+}
+
+/// Run every case [`run_all`] runs, and write down what the backend answered.
+///
+/// This is that same driver with a [`Recording`] around each backend, not a
+/// second list of cases: a transcript is therefore exactly what a backend said
+/// while passing the suite, and two backends that pass it can be compared step
+/// for step with [`difference`] rather than clause by clause by hand.
+pub fn record_all<B: PlayModeBackend>(
+    project_root: &Path,
+    mut make: impl FnMut() -> B,
+) -> Transcript {
+    let steps: Steps = Rc::new(RefCell::new(Vec::new()));
+    run_all(project_root, || Recording::new(make(), Rc::clone(&steps)));
+    // Taken in a statement of its own: the borrow must end before the page it
+    // borrows from does.
+    let recorded = std::mem::take(&mut *steps.borrow_mut());
+    Transcript { steps: recorded }
 }
 
 /// A backend with no session reports a stopped one and refuses every call that

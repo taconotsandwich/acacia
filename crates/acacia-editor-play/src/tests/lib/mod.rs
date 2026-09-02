@@ -1,6 +1,7 @@
 use super::*;
 
 mod backend_contract_suite;
+mod backend_equivalence;
 mod ipc;
 mod ipc_backend;
 

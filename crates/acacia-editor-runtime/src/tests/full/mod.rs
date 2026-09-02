@@ -20,6 +20,7 @@ use uuid::Uuid;
 mod apply_authoring;
 mod architecture;
 mod backend_contract;
+mod backend_equivalence;
 mod cleanup;
 mod configuration;
 mod enter_hydration;

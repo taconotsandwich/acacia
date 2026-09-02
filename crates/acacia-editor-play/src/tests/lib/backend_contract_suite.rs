@@ -51,8 +51,13 @@ impl PlayModeBackend for DefaultOnlyBackend {
 /// reads the entered world back, without an engine behind it. It exists so the
 /// contract suite is exercised against a real session lifecycle inside this
 /// crate, where no engine dependency is allowed.
+///
+/// It is also the in-process side of the backend-equivalence case, which drives
+/// this and an out-of-process backend through the same suite: what makes it the
+/// right comparison is that it owns its session here, in this process, the way
+/// the engine backend the play child holds owns one over there.
 #[derive(Debug)]
-struct StatefulFakeBackend {
+pub(super) struct StatefulFakeBackend {
     session: Option<FakeSession>,
     viewport: (u32, u32),
 }
