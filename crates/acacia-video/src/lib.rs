@@ -32,6 +32,7 @@ pub mod audio_settings;
 #[cfg(feature = "audio")]
 pub(crate) mod audio_stream;
 pub mod clip;
+pub mod contract;
 pub mod control;
 pub mod decode;
 pub mod error;
