@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
+use crate::custom::CustomProperties;
 use crate::specified::{presentation_declarations, Declaration};
 
 /// Every canonical longhand with the identifier it must keep forever, and a
@@ -161,16 +162,21 @@ fn every_longhand_name_parses_back_to_its_own_identifier() {
             "`{name}: {value}` must produce exactly one longhand"
         );
         assert_eq!(
-            declarations[0].property().get(),
+            declarations[0].longhand().expect("a longhand").get(),
             *id,
             "`{name}` parsed into the wrong identifier"
         );
         assert_eq!(longhand_id(name), Some(UiPropertyId::new(*id)));
         assert_eq!(longhand_css_name(UiPropertyId::new(*id)), Some(*name));
         assert_eq!(
-            descriptor_of(&declarations[0].value.compute().unwrap())
-                .id()
-                .get(),
+            descriptor_of(
+                &declarations[0]
+                    .value
+                    .compute(&CustomProperties::default())
+                    .unwrap()
+            )
+            .id()
+            .get(),
             *id,
             "`{name}` resolved to the wrong descriptor"
         );
@@ -222,7 +228,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
     for (name, value) in sample {
         let written: Vec<UiPropertyId> = presentation_declarations(name, value)
             .iter()
-            .map(Declaration::property)
+            .filter_map(Declaration::longhand)
             .collect();
         assert!(!written.is_empty(), "`{name}: {value}` must expand");
         assert_eq!(

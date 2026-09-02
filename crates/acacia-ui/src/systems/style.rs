@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
@@ -6,6 +8,7 @@ use acacia_ui_style::{damage_between, descriptor, StyleResolver, UiDamage};
 
 use crate::canvas_state::{UICanvasState, UiDocumentStore};
 use crate::css_loader::CascadingStyleSheets;
+use crate::dom::DomTree;
 use crate::transition;
 
 #[derive(Default)]
@@ -209,6 +212,17 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
             transition::detect_transitions(&old_style, &computed, existing, time_secs);
         }
 
+        // A custom property that stands for something new reaches an element
+        // only through the environment it inherits, so restyle the descendants
+        // whose own declarations read it and leave the rest of the subtree
+        // alone.
+        let changed = old_style
+            .custom_properties
+            .difference(&computed.custom_properties);
+        if !changed.is_empty() {
+            restyle_custom_property_readers(&mut state.dom, idx, &changed);
+        }
+
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
         let damage = damage_between(&old_style, &computed);
@@ -220,6 +234,42 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
         if let Some(taffy_id) = state.dom.nodes[i].taffy_node {
             state.layout_tree.set_style(taffy_id, taffy_style);
         }
+    }
+}
+
+/// Mark every descendant of `node` whose own winning declarations read one of
+/// the custom properties in `changed` for restyling.
+///
+/// The walk carries a name past an element only while that element inherits
+/// it: an element that declares the name itself gives its whole subtree its
+/// own value, which the change above never reached.
+fn restyle_custom_property_readers(dom: &mut DomTree, node: u32, changed: &[&str]) {
+    let mut slot = 0;
+    while slot < dom.nodes[node as usize].children.len() {
+        let child = dom.nodes[node as usize].children[slot];
+        slot += 1;
+        let dependencies = dom.nodes[child as usize]
+            .computed_style
+            .custom_dependencies
+            .clone();
+        let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
+            Cow::Owned(
+                changed
+                    .iter()
+                    .copied()
+                    .filter(|name| !dependencies.declares(name))
+                    .collect(),
+            )
+        } else {
+            Cow::Borrowed(changed)
+        };
+        if inherited.is_empty() {
+            continue;
+        }
+        if inherited.iter().any(|name| dependencies.reads(name)) {
+            dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+        }
+        restyle_custom_property_readers(dom, child, &inherited);
     }
 }
 

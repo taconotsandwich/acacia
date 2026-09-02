@@ -9,7 +9,7 @@ use selectors::SelectorList;
 
 use crate::property::*;
 use crate::selector::{AcaciaSelector, SelectorParser};
-use crate::specified::{Declaration, SpecifiedValue};
+use crate::specified::{self, Declaration, SpecifiedOrigin};
 
 pub(crate) mod advanced;
 pub(crate) mod shorthand;
@@ -446,7 +446,8 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
         let written_at = input.current_source_location();
         while input.next().is_ok() {}
         let (css, important) = split_important(input.slice_from(start));
-        let properties = parse_property_value(&name, css).map_err(|e| {
+        let origin = SpecifiedOrigin::Authored(css_location(written_at));
+        specified::declarations(&name, css, origin, important).map_err(|e| {
             let payload = match e {
                 PropertyError::Unknown => DropPayload::UnknownProperty(name.as_ref().to_owned()),
                 PropertyError::UnsupportedValue => {
@@ -457,16 +458,7 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
                 kind: ParseErrorKind::Custom(payload),
                 location: written_at,
             }
-        })?;
-        let location = css_location(written_at);
-        let shorthand = registry::is_shorthand(&name).then(|| name.as_ref());
-        Ok(properties
-            .into_iter()
-            .map(|property| Declaration {
-                value: SpecifiedValue::authored(css, location, shorthand, property),
-                important,
-            })
-            .collect())
+        })
     }
 }
 

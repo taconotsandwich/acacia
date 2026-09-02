@@ -1,13 +1,16 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
+use crate::custom::{self, CustomDependencies};
 use crate::parser::Stylesheet;
 use crate::property::*;
 use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
-use crate::specified::{presentation_declarations, Declaration, SpecifiedValue, StyleDiagnostic};
+use crate::specified::{
+    presentation_declarations, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
@@ -121,14 +124,35 @@ impl StyleResolver {
             .map(ComputedStyle::inherited_from)
             .unwrap_or_default();
         let mut diagnostics = Vec::new();
+        let winners = winning_declarations(&matched);
 
-        for index in winning_declarations(&matched) {
-            match matched[index].value.compute() {
-                Ok(value) => registry::apply(&mut style, &value),
+        // Custom properties are resolved before anything reads them: a
+        // longhand's value can name one, and one can name another.
+        let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
+        let mut reads: BTreeSet<String> = BTreeSet::new();
+        for &index in &winners {
+            let value = matched[index].value;
+            reads.extend(value.references().iter().cloned());
+            if let Some(name) = value.custom_property() {
+                declared.insert(name, value);
+            }
+        }
+        let environment = custom::environment(&style.custom_properties, &declared);
+        let declares = declared.keys().map(|name| (*name).to_owned()).collect();
+
+        for &index in &winners {
+            let value = matched[index].value;
+            if value.custom_property().is_some() {
+                continue;
+            }
+            match value.compute(&environment) {
+                Ok(computed) => registry::apply(&mut style, &computed),
                 Err(diagnostic) => diagnostics.push(diagnostic),
             }
         }
 
+        style.custom_properties = environment;
+        style.custom_dependencies = CustomDependencies::new(reads, declares);
         (style, diagnostics)
     }
 
@@ -186,10 +210,10 @@ impl StyleResolver {
 /// cascade never reads its value: only the declaration an element actually
 /// takes is turned into a computed value.
 fn winning_declarations(matched: &[MatchedDeclaration<'_>]) -> Vec<usize> {
-    let mut won = HashSet::with_capacity(matched.len());
+    let mut won: HashSet<&DeclarationTarget> = HashSet::with_capacity(matched.len());
     let mut winners = Vec::new();
     for (index, declaration) in matched.iter().enumerate().rev() {
-        if won.insert(declaration.value.property()) {
+        if won.insert(declaration.value.target()) {
             winners.push(index);
         }
     }

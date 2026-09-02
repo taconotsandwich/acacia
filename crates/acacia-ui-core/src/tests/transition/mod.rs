@@ -10,7 +10,7 @@ fn declared(value: &str) -> Vec<Transition> {
     };
     match declaration
         .value
-        .compute()
+        .compute(&acacia_ui_style::CustomProperties::default())
         .expect("a transition list")
         .into_owned()
     {

@@ -2,6 +2,7 @@ pub mod animation;
 pub mod authoring;
 pub mod cascade;
 pub mod computed;
+pub mod custom;
 pub mod parser;
 pub mod property;
 pub mod pseudo;
@@ -15,6 +16,7 @@ pub use authoring::{
 };
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
+pub use custom::{CustomDependencies, CustomProperties};
 pub use parser::{
     parse_inline_style, parse_inline_style_with_diagnostics, parse_style_rule, parse_stylesheet,
     parse_stylesheet_with_diagnostics, CanonicalSelector, CssDiagnostic, CssDropReason,
@@ -38,8 +40,8 @@ pub use property::{
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
 pub use specified::{
-    presentation_declaration, presentation_declarations, Declaration, SpecifiedOrigin,
-    SpecifiedValue, StyleDiagnostic,
+    presentation_declaration, presentation_declarations, Declaration, DeclarationTarget,
+    SpecifiedOrigin, SpecifiedValue, StyleDiagnostic, StyleRefusal,
 };
 
 #[cfg(test)]

@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use crate::custom::{CustomDependencies, CustomProperties};
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, Corners, Cursor, Direction, Display, FlexDirection, FlexWrap,
@@ -99,6 +102,16 @@ pub struct ComputedStyle {
     pub box_shadow: Vec<BoxShadow>,
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
+
+    /// The custom properties in scope on this element: what it inherited, with
+    /// the ones it declares itself resolved on top. Its children inherit this
+    /// whole environment, and share the very same one until an element
+    /// declares a custom property of its own.
+    pub custom_properties: Arc<CustomProperties>,
+    /// The custom properties this element's own winning declarations read, and
+    /// the ones it declares. A change to a custom property restyles the
+    /// elements that read it and nothing else.
+    pub custom_dependencies: Arc<CustomDependencies>,
 }
 
 impl Default for ComputedStyle {
@@ -179,6 +192,9 @@ impl Default for ComputedStyle {
             background_repeat: BackgroundRepeat::default(),
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
+
+            custom_properties: CustomProperties::none(),
+            custom_dependencies: CustomDependencies::none(),
         }
     }
 }
