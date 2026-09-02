@@ -61,6 +61,7 @@ struct BlockingDecoder {
     gate: Arc<Gate>,
     dropped: Arc<AtomicBool>,
     interruptible: bool,
+    failure_count: Option<Arc<AtomicUsize>>,
 }
 
 impl Drop for BlockingDecoder {
@@ -72,6 +73,10 @@ impl Drop for BlockingDecoder {
 impl VideoDecoder for BlockingDecoder {
     fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         self.gate.block();
+        if let Some(failure_count) = &self.failure_count {
+            failure_count.fetch_add(1, Ordering::SeqCst);
+            return Err(VideoError::Decode("shutdown race failure".into()));
+        }
         Ok(None)
     }
 
@@ -129,6 +134,7 @@ fn blocking_stream(
         gate: Arc::clone(&gate),
         dropped: Arc::clone(&dropped),
         interruptible,
+        failure_count: None,
     };
     let stream = StreamState::over_decoder(
         clip(),
@@ -219,4 +225,114 @@ fn a_detached_worker_keeps_its_decode_budget_lease() {
 
     assert_eq!(live_while_blocked, 1, "lease returned before worker exit");
     assert_eq!(budget.live_decoders(), 0, "worker did not return its lease");
+}
+
+/// One hundred drops alternate a failure produced by the shutdown interrupt
+/// with a failure already returning as shutdown begins.
+#[test]
+fn decoder_failure_during_shutdown_is_bounded_across_100_races() {
+    const RACES: usize = 100;
+    const DROP_LIMIT: Duration = Duration::from_secs(1);
+
+    let failures = Arc::new(AtomicUsize::new(0));
+    let mut longest_drop = Duration::ZERO;
+    let mut longest_drop_race = 0;
+    for race in 0..RACES {
+        let gate = Arc::new(Gate::default());
+        let dropped = Arc::new(AtomicBool::new(false));
+        let decode_budget = budget();
+        let lease = decode_budget
+            .reserve()
+            .expect("budget room for failing decoder");
+        let decoder = BlockingDecoder {
+            gate: Arc::clone(&gate),
+            dropped: Arc::clone(&dropped),
+            interruptible: true,
+            failure_count: Some(Arc::clone(&failures)),
+        };
+        let mut stream = StreamState::over_decoder(
+            clip(),
+            lease,
+            Box::new(decoder),
+            Selection {
+                chosen: BackendId::Av1Software,
+                declined: Vec::new(),
+            },
+        )
+        .expect("failing decoder worker starts");
+        enter_blocked_decode(&mut stream, &gate);
+
+        if race % 2 == 1 {
+            gate.release();
+            let deadline = Instant::now() + DROP_LIMIT;
+            while failures.load(Ordering::SeqCst) <= race {
+                assert!(
+                    Instant::now() < deadline,
+                    "shutdown race {race} decoder did not report failure within {} ms",
+                    DROP_LIMIT.as_millis()
+                );
+                std::thread::yield_now();
+            }
+        }
+
+        let (completed_tx, completed_rx) = std::sync::mpsc::sync_channel(1);
+        let started = Instant::now();
+        let dropper = std::thread::spawn(move || {
+            drop(stream);
+            let _ = completed_tx.send(());
+        });
+        match completed_rx.recv_timeout(DROP_LIMIT) {
+            Ok(()) => dropper
+                .join()
+                .unwrap_or_else(|_| panic!("shutdown race {race} dropper panicked")),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!(
+                "shutdown race {race} drop exceeded {} ms",
+                DROP_LIMIT.as_millis()
+            ),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                dropper
+                    .join()
+                    .unwrap_or_else(|_| panic!("shutdown race {race} dropper panicked"));
+                panic!("shutdown race {race} dropper disconnected before reporting completion");
+            }
+        }
+        let elapsed = started.elapsed();
+        if elapsed > longest_drop {
+            longest_drop = elapsed;
+            longest_drop_race = race;
+        }
+        let deadline = Instant::now() + DROP_LIMIT;
+        while !dropped.load(Ordering::Acquire) {
+            assert!(
+                Instant::now() < deadline,
+                "shutdown race {race} decoder did not drop within the {} ms threshold",
+                DROP_LIMIT.as_millis()
+            );
+            std::thread::yield_now();
+        }
+        let deadline = Instant::now() + DROP_LIMIT;
+        while decode_budget.live_decoders() != 0 {
+            assert!(
+                Instant::now() < deadline,
+                "shutdown race {race} kept {} decoder lease(s) past the {} ms threshold",
+                decode_budget.live_decoders(),
+                DROP_LIMIT.as_millis()
+            );
+            std::thread::yield_now();
+        }
+    }
+
+    println!(
+        "shutdown_failure races={RACES} failures={} longest_drop_race={longest_drop_race} longest_drop_ms={} threshold_ms={}",
+        failures.load(Ordering::SeqCst),
+        longest_drop.as_millis(),
+        DROP_LIMIT.as_millis()
+    );
+    assert_eq!(failures.load(Ordering::SeqCst), RACES);
+    assert!(
+        longest_drop <= DROP_LIMIT,
+        "shutdown race {longest_drop_race} took {} ms; threshold is {} ms",
+        longest_drop.as_millis(),
+        DROP_LIMIT.as_millis()
+    );
 }
