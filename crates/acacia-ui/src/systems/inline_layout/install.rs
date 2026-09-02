@@ -86,6 +86,9 @@ pub(super) fn install_context(
         state.dom.node(root).computed_style.text_overflow,
         context_layout.width,
     );
+    // The base direction is the block container's too: it is what the lines of
+    // this context were shaped under, whatever direction a span inside states.
+    let direction = super::super::layout::text_direction(&state.dom.node(root).computed_style);
     for (node, mut shape) in formatted.shapes {
         let Some(global_box) = global_boxes.get(&node) else {
             continue;
@@ -99,6 +102,7 @@ pub(super) fn install_context(
             super::super::layout::width_bucket(context_layout.width),
             text,
             &state.dom.node(node).computed_style,
+            direction,
             overflow,
         );
         state.shaped_text.insert(node, shape);

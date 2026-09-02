@@ -90,6 +90,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (183, "text-decoration-color", "red"),
     (184, "text-decoration-thickness", "2px"),
     (185, "text-decoration-style", "wavy"),
+    (186, "direction", "rtl"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
     (192, "transition", "opacity 0.2s ease"),

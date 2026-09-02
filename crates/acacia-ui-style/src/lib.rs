@@ -27,12 +27,12 @@ pub use property::registry::{
 pub use property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Display,
-    FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides, TextAlign,
-    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TimingFunction, TrackSize, Transition, TransitionProperty,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Direction,
+    Display, FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides,
+    TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TimingFunction, TrackSize, Transition,
+    TransitionProperty, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};

@@ -104,6 +104,7 @@ public enum UiPropertyId : uint
     TextDecorationColor = 183,
     TextDecorationThickness = 184,
     TextDecorationStyle = 185,
+    Direction = 186,
 
     Opacity = 190,
     BoxShadow = 191,

@@ -226,3 +226,23 @@ pub enum TextDecorationStyle {
     /// A rule that swings below its placement and back up to it.
     Wavy,
 }
+
+/// CSS `direction`: the base direction a paragraph of this element's text is
+/// laid out in.
+///
+/// CSS states `ltr | rtl` and leaves the base direction of untagged text to the
+/// document. This engine shapes through a shaper that reads the base direction
+/// from the text itself, so that reading is named here as `auto` and is the
+/// initial value; the two CSS keywords override it. Without a name for it there
+/// would be no way to author what the engine does by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Direction {
+    /// The direction the first strong character of a paragraph states, which
+    /// is the initial value.
+    #[default]
+    Auto,
+    /// Left to right, whatever the text says.
+    Ltr,
+    /// Right to left, whatever the text says.
+    Rtl,
+}

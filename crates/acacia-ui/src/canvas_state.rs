@@ -6,7 +6,7 @@ use acacia_ecs::Resource;
 use acacia_loader::{Bytes, Handle};
 use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
-use acacia_ui_text::{BreakPolicy, ShapedText};
+use acacia_ui_text::{BreakPolicy, Direction, ShapedText};
 
 use acacia_ui_style::{Stylesheet, WhiteSpace};
 
@@ -45,6 +45,9 @@ pub struct TextMeasureKey {
     /// `word-break` resolve into. Two declarations that resolve to the same
     /// policy shape identically and share this entry.
     pub breaks: BreakPolicy,
+    /// The base direction the text was laid out in, which decides the visual
+    /// order of its runs and so the width every line reports.
+    pub direction: Direction,
     /// The box width the shape's lines were cut at under `text-overflow:
     /// ellipsis`, rounded like `width_bucket`, or `None` when nothing was cut.
     /// Elision happens after the lines are broken and never changes what the

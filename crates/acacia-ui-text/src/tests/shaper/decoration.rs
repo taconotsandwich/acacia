@@ -90,7 +90,14 @@ fn a_rich_line_carries_one_run_per_span() {
     }
     let spans = [span(&head, 3, 16.0), span(&tail, 5, 24.0)];
 
-    let shaped = shaper.shape_rich(&mut fs, &spans, nowrap(), LineOverflow::Clip, 500.0);
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        nowrap(),
+        Direction::Auto,
+        LineOverflow::Clip,
+        500.0,
+    );
     let runs = &shaped.lines[0].decorations;
     assert_eq!(
         runs.iter().map(|run| run.metadata).collect::<Vec<_>>(),

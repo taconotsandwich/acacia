@@ -105,7 +105,7 @@ use layout::{
     window_scale_factors_into,
 };
 #[cfg(test)]
-use layout::{canvas_viewport_size, text_measure_key, width_bucket};
+use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};

@@ -3,10 +3,10 @@ use std::collections::{hash_map::Entry, HashMap};
 use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
-use acacia_ui_style::{ComputedStyle, TextOverflow};
+use acacia_ui_style::{ComputedStyle, Direction as AuthoredDirection, TextOverflow};
 use acacia_ui_text::{
-    prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment, InlinePreparation,
-    LineOverflow, ShapedText, TextAttributes, TextShaper,
+    prepare_inline_fragments, BreakPolicy, Direction, FontSystem, InlineFragment,
+    InlinePreparation, LineOverflow, ShapedText, TextAttributes, TextShaper,
 };
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
@@ -134,11 +134,17 @@ pub(super) fn width_bucket(width: f32) -> u32 {
     width.round().max(0.0) as u32
 }
 
+/// The key a shape of `text` at `width_bucket` is cached under.
+///
+/// `direction` and `overflow` are the block container's, not this node's: both
+/// are decided by the box the lines are laid out in, which for an inline
+/// formatting context is not the node the text sits on.
 pub(super) fn text_measure_key(
     node_index: u32,
     width_bucket: u32,
     text: &str,
     style: &ComputedStyle,
+    direction: Direction,
     overflow: LineOverflow,
 ) -> TextMeasureKey {
     TextMeasureKey {
@@ -153,6 +159,7 @@ pub(super) fn text_measure_key(
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
         breaks: break_policy(style),
+        direction,
         elide_bucket: elide_bucket(overflow),
     }
 }
@@ -191,6 +198,18 @@ fn block_text_overflow(dom: &DomTree, node: u32) -> TextOverflow {
 /// The break policy a computed style shapes under.
 fn break_policy(style: &ComputedStyle) -> BreakPolicy {
     BreakPolicy::resolve(style.white_space, style.overflow_wrap, style.word_break)
+}
+
+/// The base direction a computed style shapes under.
+///
+/// The authored `auto` is the shaper's own reading of the text, which is what
+/// the engine did before the property existed, so the mapping is one to one.
+pub(super) fn text_direction(style: &ComputedStyle) -> Direction {
+    match style.direction {
+        AuthoredDirection::Auto => Direction::Auto,
+        AuthoredDirection::Ltr => Direction::Ltr,
+        AuthoredDirection::Rtl => Direction::Rtl,
+    }
 }
 
 /// The width text actually shapes at. A `white-space` mode that does not wrap
@@ -259,6 +278,7 @@ fn measure_text_node(
         width_bucket(shape_width),
         text,
         &node.computed_style,
+        text_direction(&node.computed_style),
         LineOverflow::Clip,
     );
     let shaped = match measure_cache.entry(key) {
@@ -322,6 +342,7 @@ fn shape_node_text(
         letter_spacing: style.letter_spacing.resolve(),
         word_spacing: style.word_spacing.resolve(),
         breaks: break_policy(style),
+        direction: text_direction(style),
         overflow,
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
@@ -346,7 +367,14 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         let overflow = line_overflow(block_text_overflow(&state.dom, idx), box_width);
         let style = &state.dom.nodes[i].computed_style;
         let final_width = shaping_width(style, box_width);
-        let key = text_measure_key(idx, width_bucket(final_width), &text, style, overflow);
+        let key = text_measure_key(
+            idx,
+            width_bucket(final_width),
+            &text,
+            style,
+            text_direction(style),
+            overflow,
+        );
         if state.shaped_text_keys.get(&idx) == Some(&key) {
             continue;
         }
@@ -404,6 +432,7 @@ fn reshape_control_display_text(state: &mut UICanvasState, font_system: &mut Fon
             width_bucket(final_width),
             &display,
             &node.computed_style,
+            text_direction(&node.computed_style),
             overflow,
         );
         if state.shaped_text_keys.get(&control) == Some(&key) {

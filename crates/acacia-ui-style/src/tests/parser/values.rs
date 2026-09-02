@@ -508,3 +508,26 @@ fn a_style_no_rule_is_drawn_in_is_reported() {
     assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diags[0].property.as_deref(), Some("text-decoration-style"));
 }
+
+#[test]
+fn direction_keywords_parse() {
+    for (css, expected) in [
+        ("auto", Direction::Auto),
+        ("ltr", Direction::Ltr),
+        ("rtl", Direction::Rtl),
+    ] {
+        match inline_longhand("direction", css) {
+            CssProperty::Direction(value) => assert_eq!(value, expected, "{css}"),
+            other => panic!("expected Direction, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_direction_nobody_can_lay_text_out_in_is_reported() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { direction: sideways; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("direction"));
+}

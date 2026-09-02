@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
 use crate::decoration;
+use crate::direction::{self, is_direction_mark, Direction};
 use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::FontSystem;
 use crate::line_break::{is_word_joiner, suppress_word_opportunities, BreakPolicy, LineBreaks};
@@ -51,6 +52,9 @@ pub struct TextAttributes<'a> {
     pub word_spacing: f32,
     /// Where the line breaker may break this text.
     pub breaks: BreakPolicy,
+    /// The base direction the paragraphs of this text lay out in. `Auto`, the
+    /// default, is the direction each paragraph states for itself.
+    pub direction: Direction,
     /// What becomes of the part of a line that does not fit the box the text
     /// is laid out in, which CSS `text-overflow` decides. It carries the box
     /// width, because that is not the width the text shapes at.
@@ -126,6 +130,8 @@ impl TextShaper {
         }
         let joined = keep_all_text(text, attributes.breaks);
         let text = joined.as_ref().unwrap_or(text);
+        let directed = direction::directed_text(text, attributes.direction, true);
+        let text = directed.as_ref().unwrap_or(text);
 
         let font_size = self.metrics.font_size;
         let uniform = with_tracking(attrs.clone(), attributes.letter_spacing, font_size);
@@ -151,7 +157,7 @@ impl TextShaper {
             attributes.overflow,
             std::slice::from_ref(&attrs),
         );
-        buffer.set_size(Some(max_width), None);
+        buffer.set_size(shaping_width(max_width), None);
         buffer.set_wrap(wrap_mode(attributes.breaks.breaks));
         // A text that needs one attribute set keeps the plain path it had before
         // spacing existed. That is not only cheaper: Cosmic Text's rich path
@@ -177,6 +183,7 @@ impl TextShaper {
         font_system: &mut FontSystem,
         spans: &[ShapingSpan<'_>],
         breaks: BreakPolicy,
+        direction: Direction,
         overflow: LineOverflow,
         max_width: f32,
     ) -> ShapedText {
@@ -188,10 +195,27 @@ impl TextShaper {
             .iter()
             .map(|span| keep_all_text(span.text, breaks))
             .collect();
-        let texts: Vec<&PreparedText> = spans
+        let joined: Vec<&PreparedText> = spans
             .iter()
             .zip(&joined)
             .map(|(span, joined)| joined.as_ref().unwrap_or(span.text))
+            .collect();
+        // Only the first span that has any text opens the paragraph; the rest
+        // continue it, and are marked only where a line ending inside them
+        // opens another.
+        let mut lead = true;
+        let directed: Vec<Option<PreparedText>> = joined
+            .iter()
+            .map(|text| {
+                let directed = direction::directed_text(text, direction, lead);
+                lead &= text.is_empty();
+                directed
+            })
+            .collect();
+        let texts: Vec<&PreparedText> = joined
+            .iter()
+            .zip(&directed)
+            .map(|(text, directed)| directed.as_ref().unwrap_or(text))
             .collect();
 
         let resolved_families: Vec<Option<String>> = spans
@@ -228,7 +252,7 @@ impl TextShaper {
         // One ellipsis per span, shaped before the text: the line an ellipsis
         // ends is cut in the font of the run it cuts.
         let elision = ellipsis::prepare(buffer, font_system, overflow, &span_attrs);
-        buffer.set_size(Some(max_width), None);
+        buffer.set_size(shaping_width(max_width), None);
         buffer.set_wrap(wrap_mode(breaks.breaks));
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system.inner_mut(), false);
@@ -302,14 +326,15 @@ enum Spacing {
     Letter,
     /// A word separator: letter spacing plus word spacing.
     Word,
-    /// A joiner this crate inserted to tailor line breaking. It is not
-    /// something the author wrote, so it takes no spacing at all; without this
-    /// it would collect a tracking gap of its own and widen the text.
+    /// A character this crate inserted: a joiner that tailors line breaking, or
+    /// a mark that states the base direction. It is not something the author
+    /// wrote, so it takes no spacing at all; without this it would collect a
+    /// tracking gap of its own and widen the text.
     None,
 }
 
 fn spacing_of(character: char) -> Spacing {
-    if is_word_joiner(character) {
+    if is_word_joiner(character) || is_direction_mark(character) {
         Spacing::None
     } else if is_word_separator(character) {
         Spacing::Word
@@ -374,6 +399,25 @@ fn push_spacing_spans<'s, 'a>(
     out.push((&text[run..], spaced(current)));
 }
 
+/// Whether every character of `cluster` is one this crate wrote into the text
+/// rather than one the author did.
+fn is_inserted(cluster: &str) -> bool {
+    !cluster.is_empty()
+        && cluster
+            .chars()
+            .all(|character| is_word_joiner(character) || is_direction_mark(character))
+}
+
+/// The width to hand the buffer for a text that shapes at `max_width`.
+///
+/// Cosmic Text lays a right-to-left line out from the width it was given, so an
+/// infinite width would place every glyph on it at infinity. `None` is the same
+/// unbounded shaping, and it takes each line's own width as that origin, so a
+/// text that shapes unbounded is laid out from where it actually ends.
+fn shaping_width(max_width: f32) -> Option<f32> {
+    max_width.is_finite().then_some(max_width)
+}
+
 fn faces_available(font_system: &FontSystem) -> bool {
     if !faces_available_without_warning(font_system) {
         warn_missing_faces_once();
@@ -414,11 +458,12 @@ fn collect_shape(
 
         for glyph in run.glyphs.iter() {
             let cluster = run.text.get(glyph.start..glyph.end).unwrap_or_default();
-            // A joiner is this crate's own line-break tailoring, not authored
-            // text. It shapes to a zero-width glyph, and letting that glyph out
-            // would give selection, caret movement and the atlas a cluster the
-            // author never wrote.
-            if !cluster.is_empty() && cluster.chars().all(is_word_joiner) {
+            // A joiner is this crate's own line-break tailoring and a direction
+            // mark its own reading of `direction`, not authored text. They shape
+            // to zero-width glyphs, and letting those glyphs out would give
+            // selection, caret movement and the atlas clusters the author never
+            // wrote.
+            if is_inserted(cluster) {
                 continue;
             }
             let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);

@@ -650,6 +650,20 @@ properties! {
         inherit yes,
         kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
+    // The base direction is handed to the shaper, which reads it before it
+    // breaks lines, so a change reshapes as well as repaints. `auto` names the
+    // detection the shaper does from the text itself, which is what an
+    // unauthored paragraph has always been laid out by.
+    186, "direction", Direction -> direction,
+        grammar keywords!(CssProperty::Direction {
+            "auto" => Direction::Auto,
+            "ltr" => Direction::Ltr,
+            "rtl" => Direction::Rtl,
+        }),
+        initial "auto",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

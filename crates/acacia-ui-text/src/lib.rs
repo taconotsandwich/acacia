@@ -1,5 +1,6 @@
 pub mod atlas;
 pub mod decoration;
+pub mod direction;
 pub mod ellipsis;
 pub mod error;
 pub mod font_system;
@@ -13,6 +14,7 @@ mod source_spans;
 
 pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
 pub use decoration::DecorationRun;
+pub use direction::Direction;
 pub use ellipsis::LineOverflow;
 pub use error::TextError;
 pub use font_system::FontSystem;

@@ -7,6 +7,8 @@ mod breaking;
 #[cfg(feature = "embedded-font")]
 mod decoration;
 #[cfg(feature = "embedded-font")]
+mod direction;
+#[cfg(feature = "embedded-font")]
 mod ellipsis;
 #[cfg(feature = "embedded-font")]
 mod spacing;
@@ -128,6 +130,7 @@ fn rich_shaping_preserves_span_metadata() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
+        Direction::Auto,
         LineOverflow::Clip,
         500.0,
     );
@@ -223,6 +226,7 @@ fn clusters_report_source_offsets_across_collapsed_white_space() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
+        Direction::Auto,
         LineOverflow::Clip,
         500.0,
     );
@@ -267,6 +271,7 @@ fn rich_clusters_address_the_source_of_their_own_span() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
+        Direction::Auto,
         LineOverflow::Clip,
         500.0,
     );

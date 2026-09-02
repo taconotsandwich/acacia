@@ -255,6 +255,7 @@ fn a_rich_line_is_cut_in_the_span_the_box_reaches() {
         &mut fs,
         &spans,
         nowrap(),
+        Direction::Auto,
         LineOverflow::Ellipsis { width: 60.0 },
         500.0,
     );

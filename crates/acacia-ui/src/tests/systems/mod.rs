@@ -16,3 +16,4 @@ include!("letter_spacing.rs");
 include!("word_spacing.rs");
 include!("text_overflow.rs");
 include!("text_decoration.rs");
+include!("text_direction.rs");

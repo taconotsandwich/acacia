@@ -262,7 +262,14 @@ impl Formatter<'_> {
         } else {
             width.max(0.0)
         };
-        shaper.shape_rich(font_system, &spans, self.breaks, overflow, width)
+        shaper.shape_rich(
+            font_system,
+            &spans,
+            self.breaks,
+            super::super::layout::text_direction(root_style),
+            overflow,
+            width,
+        )
     }
 
     /// What the context root does with a line that does not fit `width`, which

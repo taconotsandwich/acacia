@@ -249,6 +249,7 @@ fn measure_cache_reuses_shape_for_same_width() {
             bucket,
             state.dom.nodes[text_child_idx() as usize].text().unwrap(),
             &state.dom.nodes[text_child_idx() as usize].computed_style,
+            acacia_ui_text::Direction::Auto,
             acacia_ui_text::LineOverflow::Clip,
         );
         assert!(

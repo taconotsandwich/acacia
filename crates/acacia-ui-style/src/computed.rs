@@ -1,10 +1,10 @@
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
-    BoxShadow, BoxSizing, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowWrap,
-    PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TrackSize, Transition,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    BoxShadow, BoxSizing, Color, Corners, Cursor, Direction, Display, FlexDirection, FlexWrap,
+    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow,
+    OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
+    TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +65,7 @@ pub struct ComputedStyle {
     pub text_decoration_color: TextDecorationColor,
     pub text_decoration_thickness: TextDecorationThickness,
     pub text_decoration_style: TextDecorationStyle,
+    pub direction: Direction,
     pub overflow: Overflow,
     pub pointer_events: PointerEvents,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
@@ -150,6 +151,7 @@ impl Default for ComputedStyle {
             text_decoration_color: TextDecorationColor::CurrentColor,
             text_decoration_thickness: TextDecorationThickness::Auto,
             text_decoration_style: TextDecorationStyle::Solid,
+            direction: Direction::Auto,
             overflow: Overflow::Visible,
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,
