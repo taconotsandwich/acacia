@@ -326,6 +326,7 @@ pub fn build_canvas_state_from_doc(
         shaped_text: HashMap::new(),
         shaped_text_keys: HashMap::new(),
         shaped_text_atlas_keys: HashMap::new(),
+        atlas_scale: 1.0,
         measure_cache: HashMap::new(),
         inline_layout,
         stylesheets: doc.stylesheets.clone(),

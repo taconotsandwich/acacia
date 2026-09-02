@@ -1,20 +1,13 @@
 use super::*;
-use cosmic_text::{fontdb, CacheKey, CacheKeyFlags};
+use cosmic_text::{fontdb, CacheKeyFlags};
 
 fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> ShapedGlyph {
-    let font_id = fontdb::ID::dummy();
-    let (cache_key, _, _) = CacheKey::new(
-        font_id,
-        1,
-        16.0,
-        (0.0, 0.0),
-        fontdb::Weight::NORMAL,
-        CacheKeyFlags::empty(),
-    );
     ShapedGlyph {
         glyph_id: 1,
-        font_id,
-        cache_key,
+        font_id: fontdb::ID::dummy(),
+        font_size: 16.0,
+        font_weight: fontdb::Weight::NORMAL,
+        cache_key_flags: CacheKeyFlags::empty(),
         metadata: 0,
         cluster_start: start,
         cluster_end: end,
@@ -23,6 +16,7 @@ fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> Shaped
         advance_width: width,
         x,
         y: 0.0,
+        raster_offset: [0.0, 0.0],
         width,
         height: 20.0,
         uv_min: [0.0, 0.0],

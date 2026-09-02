@@ -164,8 +164,14 @@ fn append_shaped_text(
         };
         for glyph in &line.glyphs {
             if glyph.width > 0.0 && glyph.height > 0.0 {
+                // The pen position is logical and the atlas bearing has already
+                // been converted back to logical pixels, so the quad stays the
+                // same size whatever scale it was rasterized at.
                 geo.text.push(UiTextInstance {
-                    position: [layout.x + text_offset_x + glyph.x, layout.y + glyph.y],
+                    position: [
+                        layout.x + text_offset_x + glyph.x + glyph.raster_offset[0],
+                        layout.y + glyph.y + glyph.raster_offset[1],
+                    ],
                     size: [glyph.width, glyph.height],
                     uv_min: glyph.uv_min,
                     uv_max: glyph.uv_max,

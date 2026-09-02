@@ -10,23 +10,45 @@ const INITIAL_SIZE: u32 = 1024;
 const MAX_SIZE: u32 = 4096;
 const PADDING: u32 = 1;
 
+/// Identity of one rasterized glyph bitmap.
+///
+/// The size in the key is the *physical* raster size -- the logical CSS font
+/// size multiplied by the target window's scale factor -- so the same authored
+/// `font-size` on a 1x and a 2x window keeps two entries, and a 2x window
+/// really does get twice the pixels instead of an upscaled 1x bitmap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GlyphKey {
     pub font_id: cosmic_text::fontdb::ID,
     pub glyph_id: u16,
-    pub size_tenths: u16,
+    /// Physical raster size in tenths of a pixel.
+    pub raster_size_tenths: u16,
 }
 
 impl GlyphKey {
-    pub fn new(font_id: cosmic_text::fontdb::ID, glyph_id: u16, font_size: f32) -> Self {
+    /// `font_size` is logical CSS pixels; `target_scale` is physical pixels per
+    /// logical pixel for the window this text paints into.
+    pub fn new(
+        font_id: cosmic_text::fontdb::ID,
+        glyph_id: u16,
+        font_size: f32,
+        target_scale: f32,
+    ) -> Self {
         Self {
             font_id,
             glyph_id,
-            size_tenths: (font_size * 10.0) as u16,
+            raster_size_tenths: (font_size * target_scale * 10.0) as u16,
         }
+    }
+
+    /// Physical size the bitmap under this key is rasterized at.
+    pub fn raster_size(&self) -> f32 {
+        self.raster_size_tenths as f32 / 10.0
     }
 }
 
+/// Placement and metrics of one glyph bitmap inside the atlas texture. Every
+/// field is in physical raster pixels; callers divide the bearings and the size
+/// by the target scale to paint in logical coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AtlasRegion {
     pub x: u16,

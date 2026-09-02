@@ -161,21 +161,27 @@ fn collect_shape(buffer: &Buffer, font_system: &mut FontSystem) -> ShapedText {
                 let cluster = run.text.get(glyph.start..glyph.end).unwrap_or_default();
                 font_system.report_missing_glyph(glyph.font_id, cluster);
             }
-            let physical = glyph.physical((0.0, 0.0), 1.0);
+            // Placement stays logical: the pen is snapped to the logical pixel
+            // grid here, and the atlas contributes physical bearings converted
+            // back to logical pixels once the glyph is rasterized.
+            let placement = glyph.physical((0.0, 0.0), 1.0);
             let shaped = ShapedGlyph {
                 glyph_id: glyph.glyph_id,
                 font_id: glyph.font_id,
-                cache_key: physical.cache_key,
+                font_size: glyph.font_size,
+                font_weight: glyph.font_weight,
+                cache_key_flags: glyph.cache_key_flags,
                 metadata: glyph.metadata,
                 cluster_start: glyph.start,
                 cluster_end: glyph.end,
                 bidi_level: glyph.level.number(),
                 layout_x: glyph.x,
                 advance_width: glyph.w,
-                x: physical.x as f32,
-                y: line_y + physical.y as f32,
-                width: glyph.w,
-                height: line_height,
+                x: placement.x as f32,
+                y: line_y + placement.y as f32,
+                raster_offset: [0.0, 0.0],
+                width: 0.0,
+                height: 0.0,
                 uv_min: [0.0, 0.0],
                 uv_max: [0.0, 0.0],
             };

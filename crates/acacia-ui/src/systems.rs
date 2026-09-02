@@ -153,6 +153,13 @@ impl UiFrameContext {
         context.rebuild(world);
         context
     }
+
+    /// Display scale of `window` in physical pixels per logical pixel. Windows
+    /// this frame context does not know report 1.0, the scale at which logical
+    /// and physical pixels coincide.
+    pub(super) fn window_scale(&self, window: WindowId) -> f32 {
+        self.window_scales.get(&window).copied().unwrap_or(1.0)
+    }
 }
 
 pub fn ui_frame_context_system(world: &mut World) {

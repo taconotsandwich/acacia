@@ -104,11 +104,7 @@ pub fn ui_paint_system(world: &mut World) {
                 .get(&state.target_window)
                 .copied()
                 .and_then(|(vp_w, vp_h)| {
-                    let scale_factor = frame_context
-                        .window_scales
-                        .get(&state.target_window)
-                        .copied()
-                        .unwrap_or(1.0);
+                    let scale_factor = frame_context.window_scale(state.target_window);
                     let authoring_rect = authoring_screen_camera_target(
                         state,
                         frame_context.authoring_preview.as_ref(),

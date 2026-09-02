@@ -164,10 +164,15 @@ pub struct UICanvasState {
     /// Lets dirty layout passes keep an unchanged final shape in place without
     /// cloning and dropping all glyph lines again.
     pub shaped_text_keys: HashMap<u32, TextMeasureKey>,
-    /// Shape key whose glyph UVs and atlas offsets have already been resolved.
-    /// Prevents repeated paint-dirty passes from reapplying atlas offsets to
+    /// Shape key whose glyph UVs and atlas placement have already been resolved
+    /// at `atlas_scale`. Prevents repeated paint-dirty passes from re-resolving
     /// an unchanged stored shape.
     pub shaped_text_atlas_keys: HashMap<u32, TextMeasureKey>,
+    /// Display scale the glyph placement in `shaped_text` was resolved at.
+    /// Glyphs are rasterized at `font-size * atlas_scale` physical pixels, so a
+    /// target window that changes scale re-resolves placement and repaints.
+    /// Authored layout is logical and is not affected.
+    pub atlas_scale: f32,
     /// Measure-time shaping cache keyed by DOM node, width bucket, and the
     /// text/font inputs that affect shaping. A width bucket is the candidate
     /// width rounded to the nearest pixel (see `width_bucket` in

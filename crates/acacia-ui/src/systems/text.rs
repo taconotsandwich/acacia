@@ -2,9 +2,14 @@ use acacia_core::Asset;
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Bytes, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey, ShapedText};
+use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 
-use crate::canvas_state::{UiDocumentStore, UiFontAssets};
+use crate::canvas_state::{UICanvasState, UiDocumentStore, UiFontAssets};
+
+/// Smallest target scale the raster path divides by. Window scale factors are
+/// clamped positive where they are read, so this only keeps a degenerate value
+/// out of the logical-coordinate conversion.
+const MIN_TARGET_SCALE: f32 = 0.0001;
 
 // ---------------------------------------------------------------------------
 // Text shaping
@@ -99,14 +104,20 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
         state.shaped_text_atlas_keys.clear();
         state.measure_cache.clear();
         state.geometry_cache.clear();
-        for i in 0..state.dom.nodes.len() {
-            let derives_text = !state.dom.nodes[i].is_text()
-                && crate::systems::controls::control_display_text(state, i as u32).is_some();
-            let node = &mut state.dom.nodes[i];
-            if node.is_text() || derives_text {
-                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-                node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-            }
+        mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY | DirtyFlags::LAYOUT_DIRTY);
+    }
+}
+
+/// Apply `flags` to every node whose display text is shaped: the document's own
+/// text nodes plus the controls that derive their display text (a placeholder
+/// or an IME preedit) instead of storing it as a text child.
+fn mark_text_nodes_dirty(state: &mut UICanvasState, flags: DirtyFlags) {
+    for i in 0..state.dom.nodes.len() {
+        let derives_text = !state.dom.nodes[i].is_text()
+            && crate::systems::controls::control_display_text(state, i as u32).is_some();
+        let node = &mut state.dom.nodes[i];
+        if node.is_text() || derives_text {
+            node.dirty.insert(flags);
         }
     }
 }
@@ -116,6 +127,7 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 /// currently-shaped text node has a region in the [`GlyphAtlas`] and up-to-date
 /// UVs. It runs after layout so the shapes it consumes are at final widths.
 pub fn ui_text_shaping_system(world: &mut World) {
+    let frame_context = crate::systems::ui_frame_context(world);
     let resources = world.resources();
     let Some(mut font_system) = resources.borrow_mut::<FontSystem>() else {
         return;
@@ -128,6 +140,16 @@ pub fn ui_text_shaping_system(world: &mut World) {
     };
 
     for (_entity, state) in store.iter_mut() {
+        let target_scale = frame_context.window_scale(state.target_window);
+        if state.atlas_scale != target_scale {
+            // The target window changed display scale, so every glyph needs a
+            // bitmap at the new physical size and a fresh placement. Authored
+            // layout is expressed in logical pixels and survives the change, so
+            // this invalidates atlas placement and paint and nothing else.
+            state.atlas_scale = target_scale;
+            state.shaped_text_atlas_keys.clear();
+            mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY);
+        }
         let node_count = state.dom.nodes.len();
         for i in 0..node_count {
             let idx = i as u32;
@@ -141,7 +163,6 @@ pub fn ui_text_shaping_system(world: &mut World) {
             {
                 continue;
             }
-            let font_size = node.computed_style.font_size;
             if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
                 if state.shaped_text_atlas_keys.get(&idx) == Some(shape_key) {
                     continue;
@@ -150,7 +171,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
             let Some(shaped) = state.shaped_text.get_mut(&idx) else {
                 continue;
             };
-            populate_glyph_uvs(shaped, &mut font_system, &mut atlas, font_size);
+            populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
             if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
                 state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
             }
@@ -158,19 +179,25 @@ pub fn ui_text_shaping_system(world: &mut World) {
     }
 }
 
+/// Give every glyph of `shaped` an atlas region rasterized at `target_scale`
+/// and the placement that region implies.
+///
+/// The atlas holds physical pixels: a glyph on a 2x window is rasterized at
+/// twice its logical font size, so its bearings and bounds come back in
+/// physical pixels and are divided by the scale again here. Shaped advances,
+/// pen positions, and line heights are logical throughout and are never
+/// touched. Placement is written, not accumulated, so re-running this after a
+/// scale change replaces the previous scale's placement.
 fn populate_glyph_uvs(
     shaped: &mut ShapedText,
     font_system: &mut FontSystem,
     atlas: &mut GlyphAtlas,
-    font_size: f32,
+    target_scale: f32,
 ) {
     for line in &shaped.lines {
         for glyph in &line.glyphs {
-            let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
-            if atlas
-                .get_or_insert(font_system, key, glyph.cache_key)
-                .is_err()
-            {
+            let (key, cache_key) = glyph.raster_keys(target_scale);
+            if atlas.get_or_insert(font_system, key, cache_key).is_err() {
                 continue;
             }
         }
@@ -178,19 +205,21 @@ fn populate_glyph_uvs(
 
     let atlas_width = atlas.width().max(1) as f32;
     let atlas_height = atlas.height().max(1) as f32;
+    let logical_per_physical = 1.0 / target_scale.max(MIN_TARGET_SCALE);
     for line in &mut shaped.lines {
         for glyph in &mut line.glyphs {
-            let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
-            let Some(region) = atlas.lookup(&key).copied() else {
+            let (key, _) = glyph.raster_keys(target_scale);
+            let region = atlas.lookup(&key).copied().filter(|region| {
+                // A glyph with no bitmap -- a space, or one the atlas refused
+                // -- paints nothing rather than an empty quad.
+                region.width > 0 && region.height > 0
+            });
+            let Some(region) = region else {
+                glyph.raster_offset = [0.0, 0.0];
                 glyph.width = 0.0;
                 glyph.height = 0.0;
                 continue;
             };
-            if region.width == 0 || region.height == 0 {
-                glyph.width = 0.0;
-                glyph.height = 0.0;
-                continue;
-            }
             glyph.uv_min = [
                 region.x as f32 / atlas_width,
                 region.y as f32 / atlas_height,
@@ -199,10 +228,12 @@ fn populate_glyph_uvs(
                 (region.x as f32 + region.width as f32) / atlas_width,
                 (region.y as f32 + region.height as f32) / atlas_height,
             ];
-            glyph.x += region.left as f32;
-            glyph.y -= region.top as f32;
-            glyph.width = region.width as f32;
-            glyph.height = region.height as f32;
+            glyph.raster_offset = [
+                region.left as f32 * logical_per_physical,
+                -(region.top as f32) * logical_per_physical,
+            ];
+            glyph.width = region.width as f32 * logical_per_physical;
+            glyph.height = region.height as f32 * logical_per_physical;
         }
     }
 }

@@ -9,3 +9,4 @@ include!("text_input_unicode.rs");
 include!("text_input_placeholder.rs");
 include!("scrolling.rs");
 include!("inline_layout.rs");
+include!("text_scale.rs");

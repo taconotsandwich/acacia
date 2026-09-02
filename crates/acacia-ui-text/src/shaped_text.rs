@@ -1,5 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::atlas::GlyphKey;
+
 #[derive(Debug, Clone)]
 pub struct ShapedText {
     pub lines: Vec<ShapedLine>,
@@ -25,7 +27,14 @@ pub struct ShapedLine {
 pub struct ShapedGlyph {
     pub glyph_id: u16,
     pub font_id: cosmic_text::fontdb::ID,
-    pub cache_key: cosmic_text::CacheKey,
+    /// Logical CSS font size this glyph was shaped at. Rasterization multiplies
+    /// it by the target scale; shaping and layout never do.
+    pub font_size: f32,
+    /// Requested weight. Part of the rasterizer key because a face can be
+    /// synthetically emboldened towards it.
+    pub font_weight: cosmic_text::fontdb::Weight,
+    /// Rasterizer flags carried through from shaping.
+    pub cache_key_flags: cosmic_text::CacheKeyFlags,
     /// Caller-provided rich-text span identifier.
     pub metadata: usize,
     /// Byte range of this shaping cluster within [`ShapedLine::source_line`].
@@ -35,11 +44,18 @@ pub struct ShapedGlyph {
     pub bidi_level: u8,
     /// Logical layout position before raster bearings are applied.
     pub layout_x: f32,
-    /// Logical cluster advance before raster bounds replace `width`.
+    /// Logical cluster advance, independent of the rasterized bounds.
     pub advance_width: f32,
-    /// Raster-space glyph bounds used for painting.
+    /// Logical raster origin: the pen this glyph's bitmap is drawn from, before
+    /// the atlas bearing. Inline layout translates it alongside `layout_x`.
     pub x: f32,
     pub y: f32,
+    /// Atlas bearing in logical pixels, from the raster origin to the top-left
+    /// of the painted quad. Zero until the glyph has an atlas region.
+    pub raster_offset: [f32; 2],
+    /// Logical size of the painted quad: the physical atlas region divided by
+    /// the target scale. Zero until the glyph has an atlas region, and zero for
+    /// a glyph that rasterizes empty.
     pub width: f32,
     pub height: f32,
     pub uv_min: [f32; 2],
@@ -49,6 +65,27 @@ pub struct ShapedGlyph {
 impl ShapedGlyph {
     pub const fn is_rtl(&self) -> bool {
         self.bidi_level % 2 == 1
+    }
+
+    /// Atlas key plus the rasterizer key it stands for, at `target_scale`
+    /// physical pixels per logical pixel. Both carry the same physical size, so
+    /// one atlas key always names one bitmap.
+    ///
+    /// The bitmap is requested at the pixel-grid origin rather than at this
+    /// glyph's subpixel position: the atlas holds one entry per face, glyph,
+    /// and physical size, so a pen between pixels reuses that entry instead of
+    /// depending on whichever subpixel bin was rasterized into it first.
+    pub fn raster_keys(&self, target_scale: f32) -> (GlyphKey, cosmic_text::CacheKey) {
+        let key = GlyphKey::new(self.font_id, self.glyph_id, self.font_size, target_scale);
+        let (cache_key, _, _) = cosmic_text::CacheKey::new(
+            self.font_id,
+            self.glyph_id,
+            key.raster_size(),
+            (0.0, 0.0),
+            self.font_weight,
+            self.cache_key_flags,
+        );
+        (key, cache_key)
     }
 }
 
