@@ -94,6 +94,10 @@ pub mod schedule;
 pub mod storage;
 pub mod teardown;
 
+// The slot for the native, non-ABI script and data records the registration
+// lane fills. Empty until then.
+pub mod record;
+
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
 // it carries no stability guarantee. Plugin-only: the host consumes each
@@ -116,6 +120,12 @@ mod test_support;
 #[cfg(test)]
 #[path = "tests/equivalence/mod.rs"]
 mod equivalence;
+
+// The guard-laundering characterization suite and the provenance suite the
+// soundness lane fills.
+#[cfg(test)]
+#[path = "tests/soundness/mod.rs"]
+mod soundness;
 
 // The producer machinery, gated behind the default-on `plugin` feature.
 // This module carries the `#[used]` linkme distributed slice every `#[script]`

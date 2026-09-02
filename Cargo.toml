@@ -73,6 +73,7 @@ members = [
     "crates/acacia-runtime",
     "crates/acacia-runtime-cdylib",
     "crates/acacia-editor-play",
+    "crates/acacia-play-child",
     "crates/acacia-editor-protocol",
     "crates/acacia-editor-theme",
     "crates/acacia-editor",
