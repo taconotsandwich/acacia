@@ -24,8 +24,8 @@ use server::EditorMcpServer;
 const DEFAULT_SOCKET: &str = "/tmp/acacia-editor.sock";
 
 /// Serve until the client hangs up. A current-thread runtime is enough: the
-/// SDK's service loop is one task, and each tool call leaves it for the blocking
-/// pool (see [`EditorMcpServer`]).
+/// SDK's service loop is one task and every tool call is asynchronous down to
+/// the editor socket, so nothing here blocks a thread (see [`EditorMcpServer`]).
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
     let server = EditorMcpServer::new(ShellProxy::new(resolve_socket_path()));

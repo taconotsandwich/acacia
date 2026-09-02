@@ -5,8 +5,6 @@
 //! split, editor failures as `isError` results rather than JSON-RPC errors --
 //! stay where they are.
 
-use std::sync::{Arc, Mutex};
-
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, Implementation, ListToolsResult,
     PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool,
@@ -14,25 +12,26 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::Value;
+use tokio::sync::Mutex;
 
 use crate::proxy::ShellProxy;
 use crate::tools;
 
 /// One MCP server over one live editor.
 ///
-/// [`ShellProxy`] does blocking I/O on the control socket and holds a single
-/// connection, so it sits behind a `std::sync::Mutex` and every tool call runs
-/// on tokio's blocking pool: the service loop stays free to answer pings and
-/// notifications while a `render_frame` waits on the editor, and concurrent
-/// calls queue on the mutex instead of interleaving on the socket.
+/// [`ShellProxy`] holds a single connection and one request owns it for a whole
+/// round trip, so it sits behind an async mutex: concurrent calls queue there
+/// instead of interleaving on the socket, and a call waiting on the editor
+/// parks its task rather than a thread, leaving the service loop free to answer
+/// pings and notifications while a `render_frame` is in flight.
 pub struct EditorMcpServer {
-    proxy: Arc<Mutex<ShellProxy>>,
+    proxy: Mutex<ShellProxy>,
 }
 
 impl EditorMcpServer {
     pub fn new(proxy: ShellProxy) -> Self {
         Self {
-            proxy: Arc::new(Mutex::new(proxy)),
+            proxy: Mutex::new(proxy),
         }
     }
 }
@@ -57,21 +56,12 @@ impl ServerHandler for EditorMcpServer {
         request: CallToolRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let proxy = Arc::clone(&self.proxy);
         let name = request.name.into_owned();
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let result = tokio::task::spawn_blocking(move || {
-            // A poisoned lock only records that an earlier call panicked; the
-            // proxy has no invariant a panic can break, so keep using it.
-            let mut proxy = proxy
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            tools::call_tool(&mut proxy, &name, &arguments)
-        })
-        .await
-        .map_err(|err| {
-            ErrorData::internal_error(format!("tool call did not complete: {err}"), None)
-        })?;
+        let result = {
+            let mut proxy = self.proxy.lock().await;
+            tools::call_tool(&mut proxy, &name, &arguments).await
+        };
         let result: CallToolResult = serde_json::from_value(result).map_err(|err| {
             ErrorData::internal_error(format!("tool result is not a CallToolResult: {err}"), None)
         })?;

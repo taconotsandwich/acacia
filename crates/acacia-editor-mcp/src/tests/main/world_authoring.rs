@@ -26,8 +26,10 @@ struct McpWorldDriver {
 
 impl McpWorldDriver {
     fn connect(socket: PathBuf) -> Self {
+        // The proxy's socket is a tokio one now, so the driver's runtime needs
+        // the I/O driver as well as the timer the reply timeout uses.
         let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_time()
+            .enable_all()
             .build()
             .unwrap();
         let (client, _initialize) = runtime.block_on(McpClient::connect(ShellProxy::new(socket)));
@@ -154,15 +156,20 @@ fn required_string(value: &Value, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("GetNode did not return {name}"))
 }
 
+/// One shell's control-socket handler, built on the serving thread: a real
+/// `EditorHost` over its own `EditorSession`. Each call is a freshly started
+/// shell, with the state a restarted editor would have.
+fn editor_host_handler() -> impl FnMut(&str) -> String {
+    let host = EditorHost::new();
+    let mut session = EditorSession::new();
+    move |line: &str| dispatch_session_line(&host, &mut session, line).json
+}
+
 #[test]
 fn mcp_dispatch_matches_world_authoring_semantics() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("editor.sock");
-    let editor = stub_editor_socket(&socket, || {
-        let host = EditorHost::new();
-        let mut session = EditorSession::new();
-        move |line: &str| dispatch_session_line(&host, &mut session, line).json
-    });
+    let editor = stub_editor_socket(&socket, editor_host_handler);
     let mut driver = McpWorldDriver::connect(socket);
 
     let observation = run_world_authoring(&mut driver, &dir.path().join("project")).unwrap();
@@ -170,4 +177,35 @@ fn mcp_dispatch_matches_world_authoring_semantics() {
     assert_eq!(observation, WorldAuthoringObservation::expected());
     driver.shutdown();
     editor.join().unwrap();
+}
+
+/// Restarting the editor must not strand the MCP server: the first shell
+/// answers one call and exits, a second one comes up on the same socket path,
+/// and the next call has to land on it. That is the whole point of the proxy's
+/// reconnect-once -- without it the agent would have to restart the MCP server
+/// every time the editor is restarted.
+#[test]
+fn a_restarted_shell_is_picked_up_by_the_next_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("editor.sock");
+
+    let first = stub_editor_socket_for(&socket, editor_host_handler, 1);
+    let mut driver = McpWorldDriver::connect(socket.clone());
+    let before = driver
+        .dispatch(api::HEADLESS_SNAPSHOT, json!({}))
+        .expect("the first call reaches the first shell");
+    assert!(before.is_object(), "{before}");
+    // The handle only joins once the shell is gone, so the proxy now holds a
+    // connection to nothing and the path is free to be bound again.
+    first.join().unwrap();
+    std::fs::remove_file(&socket).unwrap();
+
+    let second = stub_editor_socket(&socket, editor_host_handler);
+    let after = driver
+        .dispatch(api::HEADLESS_SNAPSHOT, json!({}))
+        .expect("the call after the restart must reconnect instead of failing");
+    assert!(after.is_object(), "{after}");
+
+    driver.shutdown();
+    second.join().unwrap();
 }

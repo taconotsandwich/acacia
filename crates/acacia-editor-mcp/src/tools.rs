@@ -268,12 +268,12 @@ fn has_alternatives(ty: &str) -> bool {
 /// reply into an MCP `tools/call` result (`{content, isError}`). Bad arguments or
 /// a socket failure become an `isError` text result rather than a protocol error,
 /// so the agent sees a readable message.
-pub fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value {
+pub async fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value {
     let request = match build_request(name, arguments) {
         Ok(request) => request,
         Err(message) => return error_result(&message),
     };
-    let reply = match proxy.request(&request) {
+    let reply = match proxy.request(&request).await {
         Ok(reply) => reply,
         Err(err) => return error_result(&format!("editor control socket error: {err}")),
     };

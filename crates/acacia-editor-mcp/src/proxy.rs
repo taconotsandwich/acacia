@@ -4,14 +4,18 @@
 //! persistent connection and transparently reconnecting once if the editor was
 //! restarted between calls. The wire shape is the shared editor session protocol
 //! (`{api,arguments}` -> `{value,error,message,refreshHints}`).
+//!
+//! The socket is a `tokio::net::UnixStream`, so a call in flight parks the task
+//! instead of a thread: the MCP service loop keeps answering pings and
+//! notifications while the editor works on a `render_frame`.
 
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 
 use acacia_editor_protocol::{
     decode_response, encode_request, EditorHostRequest, EditorHostResponse,
 };
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixStream;
 
 pub struct ShellProxy {
     socket_path: PathBuf,
@@ -29,11 +33,14 @@ impl ShellProxy {
     /// Send `request` and return the editor's parsed response. Reconnects and
     /// retries exactly once if a stale connection fails, so a restarted editor is
     /// recovered without restarting the MCP server.
-    pub fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
+    pub async fn request(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> Result<EditorHostResponse, String> {
         let mut last_err = String::new();
         for attempt in 0..2 {
             if self.conn.is_none() {
-                match UnixStream::connect(&self.socket_path) {
+                match UnixStream::connect(&self.socket_path).await {
                     Ok(stream) => self.conn = Some(BufReader::new(stream)),
                     Err(err) => {
                         return Err(format!(
@@ -43,7 +50,7 @@ impl ShellProxy {
                     }
                 }
             }
-            match self.try_request(request) {
+            match self.try_request(request).await {
                 Ok(value) => return Ok(value),
                 Err(err) => {
                     // Drop the (possibly stale) connection; retry once with a fresh one.
@@ -58,7 +65,10 @@ impl ShellProxy {
         Err(last_err)
     }
 
-    fn try_request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
+    async fn try_request(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> Result<EditorHostResponse, String> {
         let conn = self.conn.as_mut().ok_or("no live connection")?;
         let mut line = encode_request(request).map_err(|err| err.to_string())?;
         line.push('\n');
@@ -66,12 +76,14 @@ impl ShellProxy {
             let stream = conn.get_mut();
             stream
                 .write_all(line.as_bytes())
+                .await
                 .map_err(|err| err.to_string())?;
-            stream.flush().map_err(|err| err.to_string())?;
+            stream.flush().await.map_err(|err| err.to_string())?;
         }
         let mut response = String::new();
         let read = conn
             .read_line(&mut response)
+            .await
             .map_err(|err| err.to_string())?;
         if read == 0 {
             return Err("editor closed the control connection".to_string());
@@ -80,3 +92,7 @@ impl ShellProxy {
             .map_err(|err| format!("invalid response JSON from editor: {err}"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/proxy/mod.rs"]
+mod tests;

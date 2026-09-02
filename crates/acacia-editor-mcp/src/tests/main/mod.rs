@@ -133,6 +133,21 @@ fn stub_editor_socket<H>(
 where
     H: FnMut(&str) -> String,
 {
+    stub_editor_socket_for(socket, handler, usize::MAX)
+}
+
+/// [`stub_editor_socket`] that hangs up after `requests` lines instead of
+/// waiting for the client -- a shell that exits mid-session, seen from the
+/// socket. Joining the returned handle is then proof the shell is gone; the
+/// socket file outlives it and has to be removed before rebinding the path.
+fn stub_editor_socket_for<H>(
+    socket: &Path,
+    handler: impl FnOnce() -> H + Send + 'static,
+    requests: usize,
+) -> std::thread::JoinHandle<()>
+where
+    H: FnMut(&str) -> String,
+{
     let listener = UnixListener::bind(socket).unwrap();
     std::thread::spawn(move || {
         let mut handle = handler();
@@ -140,7 +155,7 @@ where
         let mut writer = stream.try_clone().unwrap();
         let mut reader = BufReader::new(stream);
         let mut line = String::new();
-        loop {
+        for _ in 0..requests {
             line.clear();
             if reader.read_line(&mut line).unwrap() == 0 {
                 break;

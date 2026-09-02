@@ -12,7 +12,7 @@ path = "src/main.rs"
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 rmcp = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true, features = ["io-std", "io-util", "macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
