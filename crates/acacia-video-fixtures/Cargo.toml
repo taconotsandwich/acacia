@@ -4,8 +4,18 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = ["generator"]
+generator = ["dep:ffmpeg-next"]
+
 [dependencies]
+acacia-video = { path = "../acacia-video", default-features = false }
 ffmpeg-next = { version = "9", default-features = false, features = [
     "codec",
     "format",
-] }
+], optional = true }
+
+[[bin]]
+name = "acacia-video-fixtures"
+path = "src/main.rs"
+required-features = ["generator"]

@@ -221,6 +221,7 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-tween/ffi",
     "acacia-tween/profiler",
     "acacia-ui-paint/shader-authoring",
+    "acacia-video-fixtures/generator",
     "acacia/acacia-audio",
     "acacia/acacia-input",
     "acacia/acacia-physics2d",
