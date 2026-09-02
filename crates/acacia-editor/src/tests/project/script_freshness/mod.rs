@@ -15,12 +15,9 @@ fn write_at(path: &Path, contents: &str, modified: SystemTime) {
         .expect("stamp fixture modification time");
 }
 
+/// Write a project-relative fixture file stamped at `modified`.
 fn write_source(project: &Path, relative: &str, modified: SystemTime) {
-    write_at(
-        &project.join(SCRIPT_SOURCE_DIR).join(relative),
-        "",
-        modified,
-    );
+    write_at(&project.join(relative), "", modified);
 }
 
 fn write_build_manifest(project: &Path, modified: SystemTime) {
@@ -45,8 +42,8 @@ fn a_project_without_script_sources_never_needs_a_rebuild() {
 
     // An empty scripts tree, and one holding only non-source files, are both
     // still "no managed scripts".
-    std::fs::create_dir_all(project.join(SCRIPT_SOURCE_DIR)).expect("create scripts dir");
-    write_source(project, "README.md", epoch(10));
+    std::fs::create_dir_all(project.join("assets/scripts")).expect("create scripts dir");
+    write_source(project, "assets/scripts/README.md", epoch(10));
     let state = script_build_state(project);
     assert_eq!(state, ScriptBuildState::NoSources);
     assert!(!state.needs_rebuild());
@@ -60,7 +57,7 @@ fn a_project_without_script_sources_never_needs_a_rebuild() {
 fn sources_without_a_completed_build_report_never_built() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
-    write_source(project, "Player.cs", epoch(10));
+    write_source(project, "assets/scripts/Player.cs", epoch(10));
 
     let state = script_build_state(project);
     assert_eq!(state, ScriptBuildState::NeverBuilt);
@@ -71,42 +68,89 @@ fn sources_without_a_completed_build_report_never_built() {
 fn a_source_newer_than_the_build_manifest_is_stale() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
-    write_source(project, "Player.cs", epoch(10));
-    write_source(project, "Game.csproj", epoch(20));
+    write_source(project, "assets/scripts/Player.cs", epoch(10));
+    write_source(project, "assets/scripts/Game.csproj", epoch(20));
     write_build_manifest(project, epoch(30));
     assert_eq!(script_build_state(project), ScriptBuildState::Fresh);
 
     // A source edited after the build wins, and is the one reported.
-    write_source(project, "nested/Enemy.cs", epoch(40));
+    write_source(project, "assets/scripts/nested/Enemy.cs", epoch(40));
     assert_eq!(
         script_build_state(project),
         ScriptBuildState::Stale {
-            newest_source: project.join(SCRIPT_SOURCE_DIR).join("nested/Enemy.cs"),
+            newest_source: project.join("assets/scripts/nested/Enemy.cs"),
         }
     );
 
     // The project file counts as a source: editing it alone goes stale.
     write_build_manifest(project, epoch(50));
     assert_eq!(script_build_state(project), ScriptBuildState::Fresh);
-    write_source(project, "Game.csproj", epoch(60));
+    write_source(project, "assets/scripts/Game.csproj", epoch(60));
     assert_eq!(
         script_build_state(project),
         ScriptBuildState::Stale {
-            newest_source: project.join(SCRIPT_SOURCE_DIR).join("Game.csproj"),
+            newest_source: project.join("assets/scripts/Game.csproj"),
         }
     );
+}
+
+/// The generators compile descriptors into C#, so a descriptor edit invalidates
+/// the build output exactly as a `.cs` edit does. Each root is pinned
+/// separately: an authored asset descriptor, an engine-written morph binding,
+/// and the audio mixer graph.
+#[test]
+fn a_generator_descriptor_newer_than_the_build_manifest_is_stale() {
+    for descriptor in [
+        "assets/materials/CharacterSurface.acaciadata",
+        ".acacia/bindings/morphs/Face.acaciadata",
+        "settings/project/audio_mixer.toml",
+    ] {
+        let temp = tempfile::tempdir().expect("create project root");
+        let project = temp.path();
+        write_source(project, "assets/scripts/Player.cs", epoch(10));
+        write_source(project, descriptor, epoch(20));
+        write_build_manifest(project, epoch(30));
+        assert_eq!(
+            script_build_state(project),
+            ScriptBuildState::Fresh,
+            "{descriptor} older than the build must not be stale"
+        );
+
+        write_source(project, descriptor, epoch(40));
+        assert_eq!(
+            script_build_state(project),
+            ScriptBuildState::Stale {
+                newest_source: project.join(descriptor),
+            }
+        );
+    }
+}
+
+/// Only the mixer graph feeds a generator; the rest of `settings/project` is
+/// runtime configuration the script build never reads, and editing it must not
+/// ask the user for a rebuild that would change nothing.
+#[test]
+fn project_settings_beside_the_mixer_graph_are_not_script_sources() {
+    let temp = tempfile::tempdir().expect("create project root");
+    let project = temp.path();
+    write_source(project, "assets/scripts/Player.cs", epoch(10));
+    write_build_manifest(project, epoch(20));
+    write_source(project, "settings/project/layers.acaciadata", epoch(30));
+    write_source(project, "settings/user/editor.acaciadata", epoch(30));
+
+    assert_eq!(script_build_state(project), ScriptBuildState::Fresh);
 }
 
 #[test]
 fn build_intermediates_under_the_source_tree_do_not_count_as_sources() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
-    write_source(project, "Player.cs", epoch(10));
+    write_source(project, "assets/scripts/Player.cs", epoch(10));
     write_build_manifest(project, epoch(20));
     for intermediate in BUILD_INTERMEDIATE_DIRS {
         write_source(
             project,
-            &format!("{intermediate}/Debug/Generated.cs"),
+            &format!("assets/scripts/{intermediate}/Debug/Generated.cs"),
             epoch(30),
         );
     }
@@ -118,7 +162,7 @@ fn build_intermediates_under_the_source_tree_do_not_count_as_sources() {
 fn a_build_at_the_same_instant_as_its_sources_is_fresh() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
-    write_source(project, "Player.cs", epoch(10));
+    write_source(project, "assets/scripts/Player.cs", epoch(10));
     write_build_manifest(project, epoch(10));
 
     let state = script_build_state(project);

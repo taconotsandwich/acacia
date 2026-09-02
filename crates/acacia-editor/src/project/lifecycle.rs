@@ -12,8 +12,8 @@ use super::{
     load_reference_editor_metadata, load_script_behavior_manifest,
     project_import_service_for_project, recover_interrupted_package_refresh,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
-    script_manifest_console_level, writable_project_relative_file, EditorProjectError,
-    EditorTargetHeal,
+    script_manifest_console_level, writable_project_relative_file,
+    write_directory_build_props_if_available, EditorProjectError, EditorTargetHeal,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -50,6 +50,13 @@ fn open_project(
     recover_interrupted_package_refresh(&project_dir)
         .map_err(EditorProjectError::PackageRefreshRecovery)?;
     let manifest = ProjectManifest::load(&project_dir)?;
+    // `Directory.Build.props` carries absolute engine paths and the globs that
+    // hand the Roslyn generators their descriptors, so it is a product of this
+    // machine and this engine build rather than of the checkout. Rewrite it from
+    // the current template here, so an IDE opened beside the editor compiles
+    // against what is installed now and sees every generator input; without an
+    // engine to point at it is left alone.
+    write_directory_build_props_if_available(&project_dir)?;
     let import_service = project_import_service_for_project(&project_dir)?;
     // Before anything reads the registry: a project imported only for a
     // shipping role has no manifest for the editor's target, and the editor

@@ -3,15 +3,27 @@ use std::time::SystemTime;
 
 use super::scripts::{BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
 
-/// Project-relative directory holding the C# sources the script build compiles.
-/// This is the same tree `run_build_scripts_blocking` resolves its entry csproj
-/// from, so it is exactly the input set a rebuild would consume.
-const SCRIPT_SOURCE_DIR: &str = "assets/scripts";
+/// Project-relative inputs the script build consumes, each either a tree to walk
+/// or a single file.
+///
+/// `assets` holds the C# `run_build_scripts_blocking` compiles and the
+/// `.acaciadata` descriptors the Roslyn generators turn into more C#;
+/// `.acacia/bindings` holds the descriptors the engine writes for those same
+/// generators; `settings/project/audio_mixer.toml` is the audio-bus generator's
+/// only input. Together they are what `Directory.Build.props` hands the
+/// compiler, so nothing outside them can change what a rebuild produces.
+const SCRIPT_SOURCE_ROOTS: [&str; 3] = [
+    "assets",
+    ".acacia/bindings",
+    "settings/project/audio_mixer.toml",
+];
 
 /// Extensions that feed the script build. `.cs` is the compiled source; the
-/// `.csproj` selects which sources and references the build uses, so editing it
+/// `.csproj` selects which sources and references the build uses; `.acaciadata`
+/// and `.toml` are the generator descriptors, which reach the compiler as
+/// `<AdditionalFiles>` and become compiled C# of their own. Editing any of them
 /// invalidates the output just as a source edit does.
-const SCRIPT_SOURCE_EXTENSIONS: [&str; 2] = ["cs", "csproj"];
+const SCRIPT_SOURCE_EXTENSIONS: [&str; 4] = ["cs", "csproj", "acaciadata", "toml"];
 
 /// Directory names skipped while scanning for sources. `Directory.Build.props`
 /// redirects MSBuild's bin/obj into `.acacia/cache`, but a project that was ever
@@ -56,14 +68,12 @@ impl ScriptBuildState {
 
 /// Compare the project's C# script sources against its last completed script
 /// build. Filesystem-only and cheap enough to run on the UI thread at play-enter:
-/// it walks `assets/scripts` and stats one manifest.
+/// it walks [`SCRIPT_SOURCE_ROOTS`] and stats one manifest.
 ///
 /// Unreadable entries are skipped rather than guessed at - a source the editor
 /// cannot stat cannot be shown to be newer than the build.
 pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
-    let Some((newest_source, source_modified)) =
-        newest_script_source(&project_dir.join(SCRIPT_SOURCE_DIR))
-    else {
+    let Some((newest_source, source_modified)) = newest_script_source(project_dir) else {
         return ScriptBuildState::NoSources;
     };
     let manifest = project_dir
@@ -79,11 +89,26 @@ pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
     }
 }
 
-/// The most recently modified script source under `scripts_dir`, or `None` when
-/// the tree holds no sources at all.
-fn newest_script_source(scripts_dir: &Path) -> Option<(PathBuf, SystemTime)> {
-    let mut pending = vec![scripts_dir.to_path_buf()];
+/// The most recently modified script source under any of [`SCRIPT_SOURCE_ROOTS`],
+/// or `None` when the project holds no sources at all.
+fn newest_script_source(project_dir: &Path) -> Option<(PathBuf, SystemTime)> {
     let mut newest: Option<(PathBuf, SystemTime)> = None;
+    for root in SCRIPT_SOURCE_ROOTS {
+        let root = project_dir.join(root);
+        // A root may name one file rather than a tree, which `read_dir` cannot
+        // enumerate; stat it directly instead.
+        if root.is_file() {
+            consider_source(&root, &mut newest);
+        } else {
+            walk_script_sources(&root, &mut newest);
+        }
+    }
+    newest
+}
+
+/// Fold every script source under `root` into `newest`.
+fn walk_script_sources(root: &Path, newest: &mut Option<(PathBuf, SystemTime)>) {
+    let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
         let Ok(entries) = std::fs::read_dir(&directory) else {
             continue;
@@ -103,18 +128,21 @@ fn newest_script_source(scripts_dir: &Path) -> Option<(PathBuf, SystemTime)> {
                 }
                 continue;
             }
-            if !is_script_source(&path) {
-                continue;
-            }
-            let Some(modified) = modified_time(&path) else {
-                continue;
-            };
-            if newest.as_ref().is_none_or(|(_, best)| modified > *best) {
-                newest = Some((path, modified));
-            }
+            consider_source(&path, newest);
         }
     }
-    newest
+}
+
+fn consider_source(path: &Path, newest: &mut Option<(PathBuf, SystemTime)>) {
+    if !is_script_source(path) {
+        return;
+    }
+    let Some(modified) = modified_time(path) else {
+        return;
+    };
+    if newest.as_ref().is_none_or(|(_, best)| modified > *best) {
+        *newest = Some((path.to_path_buf(), modified));
+    }
 }
 
 fn is_script_source(path: &Path) -> bool {

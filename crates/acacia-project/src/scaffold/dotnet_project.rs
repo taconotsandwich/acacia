@@ -158,8 +158,11 @@ pub fn resolve_entry_csproj(
 /// Generate `Directory.Build.props` at project root with absolute paths to engine DLLs.
 ///
 /// MSBuild auto-imports `Directory.Build.props` from ancestor directories, so the
-/// user's `.csproj` doesn't need an explicit `<Import>`. This is regenerated every
-/// time the editor opens a project, so paths are always fresh.
+/// user's `.csproj` needs no explicit `<Import>`. The scaffold writes it once at
+/// project creation; from then on the editor rewrites it from this template on
+/// every project open and before every script build, because the paths below name
+/// one machine's engine install and would otherwise rot the moment the engine
+/// moved or the checkout changed hands.
 pub fn generate_directory_build_props(
     project_dir: &Path,
     paths: &EnginePaths,
