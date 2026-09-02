@@ -80,6 +80,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (173, "font-weight", "bold"),
     (174, "line-height", "1.5"),
     (175, "text-align", "center"),
+    (176, "white-space", "pre-wrap"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
     (192, "transition", "opacity 0.2s ease"),

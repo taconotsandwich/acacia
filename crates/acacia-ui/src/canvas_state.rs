@@ -8,7 +8,7 @@ use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::ShapedText;
 
-use acacia_ui_style::Stylesheet;
+use acacia_ui_style::{Stylesheet, WhiteSpace};
 
 use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
@@ -31,6 +31,9 @@ pub struct TextMeasureKey {
     pub font_weight: u16,
     /// `f32::to_bits` representation of CSS line height multiplier.
     pub line_height_bits: u32,
+    /// CSS `white-space`, which decides both how the text was prepared and
+    /// whether it wrapped at the bucketed width.
+    pub white_space: WhiteSpace,
 }
 
 // ---------------------------------------------------------------------------

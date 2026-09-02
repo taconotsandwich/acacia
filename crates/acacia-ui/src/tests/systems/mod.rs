@@ -11,3 +11,4 @@ include!("text_input_placeholder.rs");
 include!("scrolling.rs");
 include!("inline_layout.rs");
 include!("text_scale.rs");
+include!("white_space.rs");

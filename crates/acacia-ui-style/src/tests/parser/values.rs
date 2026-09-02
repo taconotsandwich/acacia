@@ -370,3 +370,48 @@ fn an_unsupported_box_sizing_keyword_is_dropped_with_a_reason() {
     assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diags[0].property.as_deref(), Some("box-sizing"));
 }
+
+#[test]
+fn parses_every_white_space_keyword() {
+    for (css, expected) in [
+        ("normal", WhiteSpace::Normal),
+        ("nowrap", WhiteSpace::Nowrap),
+        ("pre", WhiteSpace::Pre),
+        ("pre-wrap", WhiteSpace::PreWrap),
+        ("pre-line", WhiteSpace::PreLine),
+        ("break-spaces", WhiteSpace::BreakSpaces),
+    ] {
+        let sheet = parse_stylesheet(&format!(".x {{ white-space: {css}; }}")).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::WhiteSpace(mode) => assert_eq!(*mode, expected, "{css}"),
+            other => panic!("expected WhiteSpace, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn invalid_white_space_value_reported() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { white-space: banana; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("white-space"));
+}
+
+/// The three axes the rest of the engine reads off the mode, kept in one place
+/// so a new keyword cannot be added without deciding all three.
+#[test]
+fn white_space_modes_report_their_semantics() {
+    for (mode, breaks, spaces, wraps) in [
+        (WhiteSpace::Normal, false, false, true),
+        (WhiteSpace::Nowrap, false, false, false),
+        (WhiteSpace::Pre, true, true, false),
+        (WhiteSpace::PreWrap, true, true, true),
+        (WhiteSpace::PreLine, true, false, true),
+        (WhiteSpace::BreakSpaces, true, true, true),
+    ] {
+        assert_eq!(mode.preserves_breaks(), breaks, "{mode:?} breaks");
+        assert_eq!(mode.preserves_spaces(), spaces, "{mode:?} spaces");
+        assert_eq!(mode.wraps(), wraps, "{mode:?} wraps");
+    }
+}

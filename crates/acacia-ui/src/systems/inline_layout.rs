@@ -7,6 +7,7 @@ use crate::dom::DomTree;
 
 mod format;
 mod geometry;
+mod install;
 
 pub(super) fn build_inline_layout_state(
     dom: &DomTree,
@@ -119,7 +120,7 @@ pub(super) fn format_inline_layout(
         };
         let formatted = format::format_context(state, root, width.max(0.0), font_system);
 
-        format::install_context(state, root, context_layout, formatted);
+        install::install_context(state, root, context_layout, formatted);
         let context = state
             .inline_layout
             .contexts

@@ -1,6 +1,6 @@
 use super::*;
 use crate::font_system::FontSystem;
-use crate::preparation::{prepare_inline_fragments, InlinePreparation};
+use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
 
 fn verbatim(text: &str) -> PreparedText {
     PreparedText::verbatim(text)
@@ -160,7 +160,10 @@ fn shaper_created_without_faces_activates_after_font_registration() {
 fn clusters_report_source_offsets_across_collapsed_white_space() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
-    let prepared = prepare_inline_fragments(&["a   b"], InlinePreparation::default());
+    let prepared = prepare_inline_fragments(
+        &[InlineFragment::normal("a   b")],
+        InlinePreparation::default(),
+    );
     let spans = [ShapingSpan {
         text: &prepared[0],
         family: None,
@@ -186,7 +189,13 @@ fn clusters_report_source_offsets_across_collapsed_white_space() {
 fn rich_clusters_address_the_source_of_their_own_span() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
-    let prepared = prepare_inline_fragments(&["one ", "two"], InlinePreparation::default());
+    let prepared = prepare_inline_fragments(
+        &[
+            InlineFragment::normal("one "),
+            InlineFragment::normal("two"),
+        ],
+        InlinePreparation::default(),
+    );
     let spans: Vec<ShapingSpan<'_>> = prepared
         .iter()
         .enumerate()

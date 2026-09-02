@@ -234,6 +234,37 @@ pub enum TextAlign {
     Justify,
 }
 
+/// How white space in an element's text is collapsed and whether its lines
+/// wrap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WhiteSpace {
+    Normal,
+    Nowrap,
+    Pre,
+    PreWrap,
+    PreLine,
+    BreakSpaces,
+}
+
+impl WhiteSpace {
+    /// Whether a segment break in the source survives preparation as a forced
+    /// line break instead of collapsing with the white space around it.
+    pub fn preserves_breaks(self) -> bool {
+        !matches!(self, Self::Normal | Self::Nowrap)
+    }
+
+    /// Whether a run of spaces and tabs is kept verbatim instead of collapsing
+    /// to a single space.
+    pub fn preserves_spaces(self) -> bool {
+        matches!(self, Self::Pre | Self::PreWrap | Self::BreakSpaces)
+    }
+
+    /// Whether lines break to fit the available width.
+    pub fn wraps(self) -> bool {
+        !matches!(self, Self::Nowrap | Self::Pre)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Overflow {
     Visible,
@@ -491,6 +522,7 @@ pub enum CssProperty {
     LineHeight(LineHeight),
 
     TextAlign(TextAlign),
+    WhiteSpace(WhiteSpace),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
     Visibility(Visibility),

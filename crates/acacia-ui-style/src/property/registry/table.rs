@@ -543,6 +543,19 @@ properties! {
         inherit yes,
         kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+    176, "white-space", WhiteSpace -> white_space,
+        grammar keywords!(CssProperty::WhiteSpace {
+            "normal" => WhiteSpace::Normal,
+            "nowrap" => WhiteSpace::Nowrap,
+            "pre" => WhiteSpace::Pre,
+            "pre-wrap" => WhiteSpace::PreWrap,
+            "pre-line" => WhiteSpace::PreLine,
+            "break-spaces" => WhiteSpace::BreakSpaces,
+        }),
+        initial "normal",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

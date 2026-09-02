@@ -1,4 +1,24 @@
+use acacia_ui_style::WhiteSpace;
+
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
+
+/// One text fragment entering an inline formatting context, with the
+/// `white-space` mode computed for the element that owns it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InlineFragment<'a> {
+    pub text: &'a str,
+    pub white_space: WhiteSpace,
+}
+
+impl<'a> InlineFragment<'a> {
+    /// A fragment prepared under the initial `white-space` value.
+    pub fn normal(text: &'a str) -> Self {
+        Self {
+            text,
+            white_space: WhiteSpace::Normal,
+        }
+    }
+}
 
 /// How an inline formatting context prepares one run of adjacent text
 /// fragments.
@@ -12,47 +32,67 @@ pub struct InlinePreparation {
     pub preserve_trailing_space: bool,
 }
 
-/// Collapse the white space of `sources` the way an inline formatting context
-/// does, returning one [`PreparedText`] per fragment.
+/// Prepare `fragments` the way an inline formatting context does, returning one
+/// [`PreparedText`] per fragment.
+///
+/// Each fragment collapses under its own `white-space` mode: modes that
+/// preserve spaces copy white space through verbatim, modes that preserve
+/// breaks turn a segment break into a `\n` the shaper honours, and the
+/// remaining white space collapses to single spaces.
 ///
 /// Collapse state carries across fragment boundaries, so white space that
 /// straddles two fragments still produces exactly one separating space. That
 /// space is emitted into the fragment that authored the white space, which is
 /// what lets every prepared byte map back to source bytes of its own node.
-pub fn prepare_inline_fragments(sources: &[&str], options: InlinePreparation) -> Vec<PreparedText> {
-    let mut builders: Vec<PreparedTextBuilder> = sources
+pub fn prepare_inline_fragments(
+    fragments: &[InlineFragment<'_>],
+    options: InlinePreparation,
+) -> Vec<PreparedText> {
+    let mut builders: Vec<PreparedTextBuilder> = fragments
         .iter()
-        .map(|source| PreparedTextBuilder::new(source))
+        .map(|fragment| PreparedTextBuilder::new(fragment.text))
         .collect();
-    let mut emitted = options.starts_after_content;
-    // The white-space run waiting to collapse into a single space, as the
-    // fragment that authored it plus the source bytes it spans there.
-    let mut pending: Option<(usize, std::ops::Range<usize>)> = None;
+    let mut state = CollapseState {
+        emitted: options.starts_after_content,
+        pending: None,
+    };
 
-    for (index, source) in sources.iter().enumerate() {
-        for (offset, character) in source.char_indices() {
-            let end = offset + character.len_utf8();
-            if character.is_whitespace() {
-                match pending.as_mut() {
-                    Some((owner, range)) if *owner == index && range.end == offset => {
-                        range.end = end;
-                    }
-                    _ => pending = Some((index, offset..end)),
+    for (index, fragment) in fragments.iter().enumerate() {
+        let mut characters = fragment.text.char_indices().peekable();
+        while let Some((offset, character)) = characters.next() {
+            let mut end = offset + character.len_utf8();
+            if fragment.white_space.preserves_breaks() && is_segment_break(character) {
+                // A CRLF pair is one break; both source bytes map to the single
+                // prepared newline.
+                if character == '\r' && characters.peek().map(|(_, next)| *next) == Some('\n') {
+                    let (next_offset, next) = characters.next().expect("peeked");
+                    end = next_offset + next.len_utf8();
                 }
+                state.pending = None;
+                builders[index].push(offset..end, "\n");
+                // White space right after a forced break collapses away, the
+                // same as white space at the start of the context.
+                state.emitted = false;
                 continue;
             }
-            if let Some((owner, range)) = pending.take() {
-                if emitted {
-                    builders[owner].push(range, " ");
-                }
+            if fragment.white_space.preserves_spaces() {
+                state.flush(&mut builders);
+                builders[index].push(offset..end, &fragment.text[offset..end]);
+                state.emitted = true;
+                continue;
             }
-            builders[index].push(offset..end, &source[offset..end]);
-            emitted = true;
+            if character.is_whitespace() {
+                state.hold(index, offset..end);
+                continue;
+            }
+            state.flush(&mut builders);
+            builders[index].push(offset..end, &fragment.text[offset..end]);
+            state.emitted = true;
         }
     }
 
-    if let Some((owner, range)) = pending {
-        if emitted && options.preserve_trailing_space {
+    if let Some((owner, range)) = state.pending {
+        if state.emitted && options.preserve_trailing_space {
             builders[owner].push(range, " ");
         }
     }
@@ -61,6 +101,41 @@ pub fn prepare_inline_fragments(sources: &[&str], options: InlinePreparation) ->
         .into_iter()
         .map(PreparedTextBuilder::finish)
         .collect()
+}
+
+/// The white-space collapsing that carries across fragment boundaries.
+struct CollapseState {
+    /// Whether non-collapsible content precedes the current position, which is
+    /// what decides if a pending white-space run is worth a space at all.
+    emitted: bool,
+    /// The white-space run waiting to collapse into a single space, as the
+    /// fragment that authored it plus the source bytes it spans there.
+    pending: Option<(usize, std::ops::Range<usize>)>,
+}
+
+impl CollapseState {
+    fn hold(&mut self, index: usize, range: std::ops::Range<usize>) {
+        match self.pending.as_mut() {
+            Some((owner, held)) if *owner == index && held.end == range.start => {
+                held.end = range.end;
+            }
+            _ => self.pending = Some((index, range)),
+        }
+    }
+
+    fn flush(&mut self, builders: &mut [PreparedTextBuilder]) {
+        if let Some((owner, range)) = self.pending.take() {
+            if self.emitted {
+                builders[owner].push(range, " ");
+            }
+        }
+    }
+}
+
+/// The CSS segment breaks: the characters a preserving mode turns into a
+/// forced line break.
+fn is_segment_break(character: char) -> bool {
+    matches!(character, '\n' | '\r')
 }
 
 #[cfg(test)]

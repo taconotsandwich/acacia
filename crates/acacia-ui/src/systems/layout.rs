@@ -4,7 +4,9 @@ use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
 use acacia_ui_style::ComputedStyle;
-use acacia_ui_text::{FontSystem, PreparedText, ShapedText, TextShaper};
+use acacia_ui_text::{
+    prepare_inline_fragments, FontSystem, InlineFragment, InlinePreparation, ShapedText, TextShaper,
+};
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
@@ -145,6 +147,21 @@ pub(super) fn text_measure_key(
         font_size_bits: style.font_size.to_bits(),
         font_weight: style.font_weight,
         line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
+        white_space: style.white_space,
+    }
+}
+
+/// The width text actually shapes at. A `white-space` mode that does not wrap
+/// shapes unbounded, so its lines break only where the source says and its
+/// intrinsic width is the width of its longest line.
+///
+/// Both the measure-cache key and the shape derive from this, so a bucketed key
+/// never stands for a shape taken at a different width.
+pub(super) fn shaping_width(style: &ComputedStyle, available: f32) -> f32 {
+    if style.white_space.wraps() {
+        available
+    } else {
+        f32::INFINITY
     }
 }
 
@@ -191,15 +208,15 @@ fn measure_text_node(
         };
     };
 
-    let bucket = width_bucket(max_width);
-    let key = text_measure_key(idx, bucket, text, &node.computed_style);
+    let shape_width = shaping_width(&node.computed_style, max_width);
+    let key = text_measure_key(idx, width_bucket(shape_width), text, &node.computed_style);
     let shaped = match measure_cache.entry(key) {
         Entry::Occupied(entry) => entry.into_mut(),
         Entry::Vacant(entry) => entry.insert(shape_node_text(
             font_system,
             &node.computed_style,
             text,
-            max_width,
+            shape_width,
         )),
     };
     taffy::Size {
@@ -214,10 +231,13 @@ fn measure_text_node(
 /// this must not bake in atlas offsets. Shared by the measure hook and the
 /// post-layout final-width reshape.
 ///
-/// A node laid out on its own shapes its authored text as written, so its
-/// prepared text is verbatim and shaped clusters address the source directly.
-/// Text inside an inline formatting context is prepared there instead, where
+/// A node laid out on its own is the only fragment in its own inline formatting
+/// context, so it prepares alone under its own `white-space`. Text inside a
+/// shared inline formatting context is prepared there instead, where
 /// neighbouring fragments decide how white space collapses.
+///
+/// `max_width` is the width to shape at, already resolved through
+/// [`shaping_width`].
 fn shape_node_text(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
@@ -234,7 +254,15 @@ fn shape_node_text(
     } else {
         Some(family.as_str())
     };
-    let prepared = PreparedText::verbatim(text);
+    let prepared = prepare_inline_fragments(
+        &[InlineFragment {
+            text,
+            white_space: style.white_space,
+        }],
+        InlinePreparation::default(),
+    )
+    .pop()
+    .expect("one fragment prepares to one text");
     shaper.shape(font_system, &prepared, family_ref, Some(weight), max_width)
 }
 
@@ -253,9 +281,9 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         let Some(text) = state.dom.nodes[i].text().map(str::to_owned) else {
             continue;
         };
-        let final_width = state.layout_tree.layout(taffy_id).width;
-        let bucket = width_bucket(final_width);
-        let key = text_measure_key(idx, bucket, &text, &state.dom.nodes[i].computed_style);
+        let style = &state.dom.nodes[i].computed_style;
+        let final_width = shaping_width(style, state.layout_tree.layout(taffy_id).width);
+        let key = text_measure_key(idx, width_bucket(final_width), &text, style);
         if state.shaped_text_keys.get(&idx) == Some(&key) {
             continue;
         }
@@ -302,7 +330,10 @@ fn reshape_control_display_text(state: &mut UICanvasState, font_system: &mut Fon
         let Some(taffy_id) = node.taffy_node else {
             continue;
         };
-        let final_width = state.layout_tree.layout(taffy_id).width;
+        let final_width = shaping_width(
+            &node.computed_style,
+            state.layout_tree.layout(taffy_id).width,
+        );
         let key = text_measure_key(
             control,
             width_bucket(final_width),

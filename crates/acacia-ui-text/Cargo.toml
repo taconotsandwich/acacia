@@ -16,6 +16,7 @@ embedded-font = []
 
 [dependencies]
 acacia-ecs  = { path = "../acacia-ecs" }
+acacia-ui-style = { path = "../acacia-ui-style" }
 cosmic-text.workspace  = true
 thiserror.workspace    = true
 tracing.workspace      = true

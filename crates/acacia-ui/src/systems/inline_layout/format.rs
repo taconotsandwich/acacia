@@ -3,23 +3,23 @@ use std::collections::HashMap;
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::TextAlign;
 use acacia_ui_text::{
-    prepare_inline_fragments, FontSystem, InlinePreparation, PreparedText, ShapedGlyph, ShapedLine,
-    ShapedText, ShapingSpan, TextShaper,
+    prepare_inline_fragments, FontSystem, InlineFragment, InlinePreparation, PreparedText,
+    ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper,
 };
 
 use crate::canvas_state::UICanvasState;
 
 use super::geometry::{
-    expand_inline_rect, extend_bound, inline_parent_origin, resolve_dimension, sides_horizontal,
-    sides_vertical, translate_shape, union_rects,
+    expand_inline_rect, extend_bound, resolve_dimension, sides_horizontal, sides_vertical,
+    union_rects,
 };
 use super::is_inline_text_element;
 
 pub(super) struct FormattedContext {
-    intrinsic_size: [f32; 2],
-    node_boxes: HashMap<u32, LayoutResult>,
-    fragments: HashMap<u32, Vec<LayoutResult>>,
-    shapes: HashMap<u32, ShapedText>,
+    pub(super) intrinsic_size: [f32; 2],
+    pub(super) node_boxes: HashMap<u32, LayoutResult>,
+    pub(super) fragments: HashMap<u32, Vec<LayoutResult>>,
+    pub(super) shapes: HashMap<u32, ShapedText>,
 }
 
 #[derive(Clone)]
@@ -68,6 +68,10 @@ struct Formatter<'a> {
     state: &'a UICanvasState,
     root: u32,
     width: f32,
+    /// Whether lines break to fit `width`. CSS puts line breaking under the
+    /// block container's control, so the context root's `white-space` decides
+    /// it for the whole context.
+    wraps: bool,
     default_line_height: f32,
     lines: Vec<LineBox>,
     glyphs: Vec<PlacedGlyph>,
@@ -88,6 +92,7 @@ pub(super) fn format_context(
         state,
         root,
         width,
+        wraps: root_style.white_space.wraps(),
         default_line_height,
         lines: vec![LineBox {
             y: 0.0,
@@ -117,100 +122,6 @@ pub(super) fn format_context(
     }
 
     formatter.finish()
-}
-
-pub(super) fn install_context(
-    state: &mut UICanvasState,
-    root: u32,
-    context_layout: LayoutResult,
-    mut formatted: FormattedContext,
-) {
-    let context_offset = [context_layout.x, context_layout.y];
-    for rect in formatted.node_boxes.values_mut() {
-        rect.x += context_offset[0];
-        rect.y += context_offset[1];
-    }
-    for fragments in formatted.fragments.values_mut() {
-        for fragment in fragments {
-            fragment.x += context_offset[0];
-            fragment.y += context_offset[1];
-        }
-    }
-    for shape in formatted.shapes.values_mut() {
-        translate_shape(shape, context_offset[0], context_offset[1]);
-    }
-
-    let global_boxes = formatted.node_boxes.clone();
-    for (node, global) in &global_boxes {
-        let parent_origin = inline_parent_origin(state, root, *node, &global_boxes);
-        state.inline_layout.node_boxes.insert(
-            *node,
-            LayoutResult {
-                x: global.x - parent_origin[0],
-                y: global.y - parent_origin[1],
-                width: global.width,
-                height: global.height,
-            },
-        );
-    }
-
-    for (node, fragments) in formatted.fragments {
-        let Some(global_box) = global_boxes.get(&node) else {
-            continue;
-        };
-        state.inline_layout.fragments.insert(
-            node,
-            fragments
-                .into_iter()
-                .map(|fragment| LayoutResult {
-                    x: fragment.x - global_box.x,
-                    y: fragment.y - global_box.y,
-                    width: fragment.width,
-                    height: fragment.height,
-                })
-                .collect(),
-        );
-    }
-
-    let managed_text: Vec<u32> = state
-        .inline_layout
-        .managed_by
-        .iter()
-        .filter_map(|(node, owner)| {
-            (*owner == root && state.dom.node(*node).is_text()).then_some(*node)
-        })
-        .collect();
-    for node in managed_text {
-        state.shaped_text.remove(&node);
-        state.shaped_text_keys.remove(&node);
-        state.shaped_text_atlas_keys.remove(&node);
-    }
-
-    for (node, mut shape) in formatted.shapes {
-        let Some(global_box) = global_boxes.get(&node) else {
-            continue;
-        };
-        translate_shape(&mut shape, -global_box.x, -global_box.y);
-        shape.width = global_box.width;
-        shape.height = global_box.height;
-        let text = state.dom.node(node).text().unwrap_or_default();
-        let key = super::super::layout::text_measure_key(
-            node,
-            super::super::layout::width_bucket(context_layout.width),
-            text,
-            &state.dom.node(node).computed_style,
-        );
-        state.shaped_text.insert(node, shape);
-        state.shaped_text_keys.insert(node, key);
-        state.shaped_text_atlas_keys.remove(&node);
-    }
-
-    state
-        .inline_layout
-        .contexts
-        .get_mut(&root)
-        .expect("inline context must remain installed")
-        .intrinsic_size = formatted.intrinsic_size;
 }
 
 impl Formatter<'_> {
@@ -245,6 +156,7 @@ impl Formatter<'_> {
         font_system: &mut FontSystem,
     ) {
         prepare_text_items(
+            self.state,
             items,
             InlinePreparation {
                 starts_after_content: self.current_line().width > 0.0,
@@ -252,7 +164,7 @@ impl Formatter<'_> {
             },
         );
         let mut shape = self.shape_items(items, self.remaining_width(), font_system);
-        if shape.lines.len() > 1 && self.current_line().width > 0.0 {
+        if wrapped(&shape) && self.current_line().width > 0.0 {
             self.start_line();
             shape = self.shape_items(items, self.width, font_system);
         }
@@ -337,7 +249,12 @@ impl Formatter<'_> {
             root_style.font_size,
             root_style.line_height.resolve(root_style.font_size),
         );
-        shaper.shape_rich(font_system, &spans, width.max(0.0))
+        let width = if self.wraps {
+            width.max(0.0)
+        } else {
+            f32::INFINITY
+        };
+        shaper.shape_rich(font_system, &spans, width)
     }
 
     fn box_size(&self, node: u32) -> [f32; 2] {
@@ -560,13 +477,21 @@ fn collect_items(
 /// Replace each text item's prepared form with the collapsed text the shaper
 /// sees, keeping every prepared byte mapped to the authored bytes of its own
 /// node so selection and caret positions stay expressible in source offsets.
-fn prepare_text_items(items: &mut [InlineItem], options: InlinePreparation) {
+fn prepare_text_items(state: &UICanvasState, items: &mut [InlineItem], options: InlinePreparation) {
     let prepared = {
-        let sources: Vec<&str> = items
+        let fragments: Vec<InlineFragment<'_>> = items
             .iter()
-            .filter_map(|item| prepared_of(item).map(PreparedText::source))
+            .filter_map(|item| {
+                let InlineItem::Text { node, text, .. } = item else {
+                    return None;
+                };
+                Some(InlineFragment {
+                    text: text.source(),
+                    white_space: state.dom.node(*node).computed_style.white_space,
+                })
+            })
             .collect();
-        prepare_inline_fragments(&sources, options)
+        prepare_inline_fragments(&fragments, options)
     };
     let mut prepared = prepared.into_iter();
     for item in items.iter_mut() {
@@ -578,6 +503,16 @@ fn prepare_text_items(items: &mut [InlineItem], options: InlinePreparation) {
         };
         *text = next;
     }
+}
+
+/// Whether the shape broke a line to fit the width rather than only where the
+/// source said to break. Lines produced by wrapping share the source line they
+/// came from; a preserved break starts a new one.
+fn wrapped(shape: &ShapedText) -> bool {
+    shape
+        .lines
+        .windows(2)
+        .any(|pair| pair[0].source_line == pair[1].source_line)
 }
 
 fn owners_for(items: &[InlineItem], node: u32) -> Vec<u32> {

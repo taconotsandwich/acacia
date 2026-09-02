@@ -2438,6 +2438,7 @@ name = "acacia-ui-text"
 version = "0.1.0"
 dependencies = [
  "acacia-ecs",
+ "acacia-ui-style",
  "cosmic-text",
  "hashbrown 0.17.1",
  "thiserror 2.0.20",
