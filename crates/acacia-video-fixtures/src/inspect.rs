@@ -70,7 +70,40 @@ pub(super) struct AudioInspection {
 }
 
 /// Open and decode one complete, unmodified fixture through FFmpeg.
+///
+/// The video and audio tracks are read in separate demux passes, each with its
+/// own input context, which is how the shipping FFmpeg backend decodes them
+/// too. Alternating an AV1 and an Opus decoder over one shared input context
+/// leaves the AV1 decoder rejecting its next packet with "invalid data" on
+/// libavcodec 61, whatever that packet holds.
 pub(super) fn inspect(path: &Path) -> Result<MediaInspection, String> {
+    let video = inspect_video(path)?;
+    let audio = inspect_audio(path)?;
+    let container_bytes = fs::read(path)
+        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
+    let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
+        .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
+    Ok(MediaInspection {
+        video_codec: video.codec,
+        video_packets: video.packets,
+        video_frames: video.frames,
+        rotation_degrees_clockwise: video.rotation_degrees_clockwise,
+        pixel_aspect_ratio,
+        audio,
+        metadata_comment_bytes: video.metadata_comment_bytes,
+    })
+}
+
+/// Everything one demux pass over the video track observes.
+struct VideoInspection {
+    codec: ff::codec::Id,
+    packets: Vec<PacketInspection>,
+    frames: Vec<FrameInspection>,
+    rotation_degrees_clockwise: Option<u16>,
+    metadata_comment_bytes: usize,
+}
+
+fn inspect_video(path: &Path) -> Result<VideoInspection, String> {
     let mut input = ff::format::input(path)
         .map_err(|error| format!("open {} for property inspection: {error}", path.display()))?;
     let video_stream = input
@@ -78,67 +111,65 @@ pub(super) fn inspect(path: &Path) -> Result<MediaInspection, String> {
         .best(ff::media::Type::Video)
         .ok_or_else(|| format!("{} has no video stream", path.display()))?;
     let video_index = video_stream.index();
-    let video_codec = video_stream.parameters().id();
-    let video_time_base = video_stream.time_base();
+    let codec = video_stream.parameters().id();
+    let time_base = video_stream.time_base();
     let rotation_degrees_clockwise = stream_rotation(&video_stream);
-    let mut video_decoder = ff::codec::context::Context::from_parameters(video_stream.parameters())
+    let mut decoder = ff::codec::context::Context::from_parameters(video_stream.parameters())
         .and_then(|context| context.decoder().video())
         .map_err(|error| format!("open {} AV1 decoder: {error}", path.display()))?;
 
-    let mut audio = AudioDecoderInspection::open(&input)?;
     let metadata = input.metadata();
     let metadata_comment_bytes = metadata
         .get("COMMENT")
         .or_else(|| metadata.get("comment"))
         .map(str::len)
         .unwrap_or(0);
-    let mut video_packets = Vec::new();
-    let mut video_frames = Vec::new();
+    let mut packets = Vec::new();
+    let mut frames = Vec::new();
     for (stream, packet) in input.packets() {
-        if stream.index() == video_index {
-            let payload = packet.data().unwrap_or_default();
-            let shows_existing_frame = av1::parse(payload)
-                .map_err(|error| format!("inspect {} AV1 packet: {error}", path.display()))?
-                .iter()
-                .any(|obu| obu.shows_existing_frame(payload));
-            video_packets.push(PacketInspection {
-                pts_ms: packet
-                    .pts()
-                    .and_then(|pts| timestamp_ms(pts, video_time_base)),
-                duration_ms: duration_ms(packet.duration(), video_time_base)?,
-                key: packet.is_key(),
-                shows_existing_frame,
-                payload_bytes: packet.size(),
-            });
-            video_decoder
-                .send_packet(&packet)
-                .map_err(|error| format!("send {} AV1 packet: {error}", path.display()))?;
-            receive_video_frames(&mut video_decoder, video_time_base, &mut video_frames, path)?;
+        if stream.index() != video_index {
             continue;
         }
-        if let Some(audio) = audio.as_mut() {
-            audio.send_packet(stream.index(), &packet, path)?;
-        }
+        let payload = packet.data().unwrap_or_default();
+        let shows_existing_frame = av1::parse(payload)
+            .map_err(|error| format!("inspect {} AV1 packet: {error}", path.display()))?
+            .iter()
+            .any(|obu| obu.shows_existing_frame(payload));
+        packets.push(PacketInspection {
+            pts_ms: packet.pts().and_then(|pts| timestamp_ms(pts, time_base)),
+            duration_ms: duration_ms(packet.duration(), time_base)?,
+            key: packet.is_key(),
+            shows_existing_frame,
+            payload_bytes: packet.size(),
+        });
+        decoder
+            .send_packet(&packet)
+            .map_err(|error| format!("send {} AV1 packet: {error}", path.display()))?;
+        receive_video_frames(&mut decoder, time_base, &mut frames, path)?;
     }
-    video_decoder
+    decoder
         .send_eof()
         .map_err(|error| format!("finish {} AV1 decoder: {error}", path.display()))?;
-    receive_video_frames(&mut video_decoder, video_time_base, &mut video_frames, path)?;
-    let container_bytes = fs::read(path)
-        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
-    let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
-        .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
-
-    let audio = audio.map(|mut audio| audio.finish(path)).transpose()?;
-    Ok(MediaInspection {
-        video_codec,
-        video_packets,
-        video_frames,
+    receive_video_frames(&mut decoder, time_base, &mut frames, path)?;
+    Ok(VideoInspection {
+        codec,
+        packets,
+        frames,
         rotation_degrees_clockwise,
-        pixel_aspect_ratio,
-        audio,
         metadata_comment_bytes,
     })
+}
+
+fn inspect_audio(path: &Path) -> Result<Option<AudioInspection>, String> {
+    let mut input = ff::format::input(path)
+        .map_err(|error| format!("open {} for audio inspection: {error}", path.display()))?;
+    let Some(mut audio) = AudioDecoderInspection::open(&input)? else {
+        return Ok(None);
+    };
+    for (stream, packet) in input.packets() {
+        audio.send_packet(stream.index(), &packet, path)?;
+    }
+    audio.finish(path).map(Some)
 }
 
 struct AudioDecoderInspection {
