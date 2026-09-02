@@ -417,19 +417,25 @@ fn a_rate_of_zero_holds_the_position_without_leaving_playing() {
 /// Pausing keeps the position it paused at, so playing again continues from
 /// there. That is the whole of the difference between a pause and a stop.
 #[test]
-fn a_pause_holds_the_position_it_paused_at() {
+fn a_30_second_suspend_resumes_from_the_held_position() {
+    const RESUME_ERROR_LIMIT: f64 = 1e-9;
+
     let mut session = session();
     session.play();
     session.step_clock(None, 0.1, 1.0);
     let held = session.position();
 
     session.pause();
-    assert!(session.step_clock(None, 0.5, 1.0).is_empty());
-    assert_eq!(session.position(), held);
+    assert!(session.step_clock(None, 30.0, 1.0).is_empty());
+    let drift = (session.position() - held).abs();
+    println!("suspend_seconds=30 position_drift={drift} threshold=0");
+    assert_eq!(drift, 0.0);
 
     session.play();
     session.step_clock(None, 0.1, 1.0);
-    assert!((session.position() - (held + 0.1)).abs() < 1e-9);
+    let resume_error = (session.position() - (held + 0.1)).abs();
+    println!("resume_advance=0.1 position_error={resume_error} threshold={RESUME_ERROR_LIMIT}");
+    assert!(resume_error <= RESUME_ERROR_LIMIT);
 }
 
 /// A seek completes when its own frame is presentable. The frame held over
