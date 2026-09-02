@@ -30,11 +30,11 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
 fn long_declared_duration_allocation_measurement() {
     use crate::test_allocation::measure_allocated_bytes;
 
-    const DURATION_OFFSET: usize = 256;
     const MAX_CLIP_LOAD_ALLOCATIONS: u64 = 2 * 1024 * 1024;
     const MAX_DURATION_ALLOCATION_GROWTH: u64 = 256 * 1024;
+    let duration_offset = duration_payload_offset(WEBM);
     let mut long = WEBM.to_vec();
-    long[DURATION_OFFSET..DURATION_OFFSET + std::mem::size_of::<f64>()]
+    long[duration_offset..duration_offset + std::mem::size_of::<f64>()]
         .copy_from_slice(&600_000_f64.to_be_bytes());
 
     let (short, short_bytes) = measure_allocated_bytes(|| VideoClip::from_bytes(WEBM));
@@ -57,6 +57,23 @@ fn long_declared_duration_allocation_measurement() {
         long_bytes <= short_bytes.saturating_add(MAX_DURATION_ALLOCATION_GROWTH),
         "changing only the declared duration grew allocation traffic from {short_bytes} to {long_bytes} bytes"
     );
+}
+
+/// Byte offset of the eight-byte WebM `Duration` payload in `bytes`.
+///
+/// The fixture is regenerated from its spec rather than hand-written, so the
+/// muxer decides where its header elements land. Finding the element is what
+/// keeps this measurement pointed at the declared duration instead of at
+/// whatever happens to sit at a remembered offset.
+fn duration_payload_offset(bytes: &[u8]) -> usize {
+    const DURATION_ID: [u8; 2] = [0x44, 0x89];
+    const EIGHT_BYTE_SIZE: u8 = 0x88;
+
+    bytes
+        .windows(3)
+        .position(|window| window[..2] == DURATION_ID && window[2] == EIGHT_BYTE_SIZE)
+        .map(|start| start + 3)
+        .expect("the fixture declares an eight-byte Duration")
 }
 
 #[test]
