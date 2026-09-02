@@ -457,3 +457,7 @@ fn field_defaults(
         __acacia_record.field_defaults = __acacia_defaults;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/emit/mod.rs"]
+mod tests;
