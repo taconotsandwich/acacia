@@ -45,10 +45,7 @@ fn mixed_text_and_inline_element_share_source_order() {
         assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 
-        assert_eq!(
-            state.dom.node(middle_text).computed_style.font_weight,
-            700
-        );
+        assert_eq!(state.dom.node(middle_text).computed_style.font_weight, 700);
         let middle_shape = state.shaped_text.get(&middle_text).unwrap();
         assert_eq!(middle_shape.lines.len(), 1);
         assert_close(middle_shape.width, middle_rect.width, "middle shape width");
@@ -197,4 +194,49 @@ fn mixed_inline_content_contributes_to_scroll_bounds() {
 
     let state = canvas(&world, entity);
     assert!(state.dom.node(viewport).scroll_offset[1] > 0.0);
+}
+
+#[test]
+fn inline_preparation_keeps_shaped_clusters_in_authored_offsets() {
+    let html = r#"
+        <style>
+            html, body { display: flex; width: 100%; height: 100%; margin: 0; }
+            #line {
+                display: flex;
+                width: 400px;
+                font-size: 20px;
+                line-height: 24px;
+            }
+        </style>
+        <div id="line">a   b</div>
+    "#;
+    let (world, entity) = input_canvas(html, 480, 160);
+    let line = node_index(&world, entity, "#line");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let text = state.dom.node(line).children[0];
+    let source = state.dom.node(text).text().expect("authored text");
+    let shaped = state
+        .shaped_text
+        .get(&text)
+        .expect("inline text should keep a shape");
+
+    // Preparation collapses the three authored spaces into one, so the middle
+    // cluster stands for all of them and the trailing letter keeps its
+    // authored offset instead of the collapsed one.
+    let clusters: Vec<(usize, usize)> = shaped
+        .lines
+        .iter()
+        .flat_map(|shaped_line| shaped_line.glyphs.iter())
+        .map(|glyph| (glyph.source_start, glyph.source_end))
+        .collect();
+    assert_eq!(clusters, [(0, 1), (1, 4), (4, 5)]);
+
+    // Carets are addressed in authored bytes, so every offset of the source
+    // resolves and the order across the collapsed run is preserved.
+    let first = &shaped.lines[0];
+    let offsets: Vec<f32> = (0..=source.len())
+        .map(|caret| first.caret_offset_x(source, caret))
+        .collect();
+    assert!(offsets.windows(2).all(|pair| pair[1] > pair[0]));
 }

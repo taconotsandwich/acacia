@@ -3,11 +3,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight};
 
 use crate::font_system::FontSystem;
+use crate::prepared_text::PreparedText;
 use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
+use crate::source_spans::SourceSpans;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ShapingSpan<'a> {
-    pub text: &'a str,
+    pub text: &'a PreparedText,
     pub family: Option<&'a str>,
     pub font_size: f32,
     pub line_height: f32,
@@ -45,7 +47,7 @@ impl TextShaper {
     pub fn shape(
         &mut self,
         font_system: &mut FontSystem,
-        text: &str,
+        text: &PreparedText,
         family: Option<&str>,
         weight: Option<u16>,
         max_width: f32,
@@ -67,10 +69,10 @@ impl TextShaper {
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
         buffer.set_size(Some(max_width), None);
-        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        buffer.set_text(text.as_str(), &attrs, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system.inner_mut(), false);
 
-        collect_shape(buffer, font_system)
+        collect_shape(buffer, font_system, &SourceSpans::single(text))
     }
 
     pub fn shape_rich(
@@ -98,7 +100,7 @@ impl TextShaper {
             if let Some(name) = family.as_deref() {
                 attrs = attrs.family(Family::Name(name));
             }
-            (span.text, attrs)
+            (span.text.as_str(), attrs)
         });
         let default = Attrs::new();
         let buffer = self
@@ -108,7 +110,8 @@ impl TextShaper {
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system.inner_mut(), false);
 
-        collect_shape(buffer, font_system)
+        let sources = SourceSpans::concatenated(spans.iter().map(|span| span.text));
+        collect_shape(buffer, font_system, &sources)
     }
 
     pub fn set_metrics(&mut self, font_system: &mut FontSystem, font_size: f32, line_height: f32) {
@@ -145,7 +148,12 @@ fn empty_shape() -> ShapedText {
     }
 }
 
-fn collect_shape(buffer: &Buffer, font_system: &mut FontSystem) -> ShapedText {
+fn collect_shape(
+    buffer: &Buffer,
+    font_system: &mut FontSystem,
+    sources: &SourceSpans<'_>,
+) -> ShapedText {
+    let line_starts = sources.buffer_line_starts(buffer);
     let mut lines = Vec::new();
     let mut total_width: f32 = 0.0;
     let mut total_height: f32 = 0.0;
@@ -154,11 +162,16 @@ fn collect_shape(buffer: &Buffer, font_system: &mut FontSystem) -> ShapedText {
         let line_y = run.line_y;
         let line_top = run.line_top;
         let line_height = run.line_height;
+        let line_start = line_starts.get(run.line_i).copied().unwrap_or(0);
         let mut glyphs = Vec::new();
 
         for glyph in run.glyphs.iter() {
+            let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);
             if glyph.glyph_id == 0 {
-                let cluster = run.text.get(glyph.start..glyph.end).unwrap_or_default();
+                let cluster = source
+                    .text()
+                    .or_else(|| run.text.get(glyph.start..glyph.end))
+                    .unwrap_or_default();
                 font_system.report_missing_glyph(glyph.font_id, cluster);
             }
             // Placement stays logical: the pen is snapped to the logical pixel
@@ -172,8 +185,8 @@ fn collect_shape(buffer: &Buffer, font_system: &mut FontSystem) -> ShapedText {
                 font_weight: glyph.font_weight,
                 cache_key_flags: glyph.cache_key_flags,
                 metadata: glyph.metadata,
-                cluster_start: glyph.start,
-                cluster_end: glyph.end,
+                source_start: source.range.start,
+                source_end: source.range.end,
                 bidi_level: glyph.level.number(),
                 layout_x: glyph.x,
                 advance_width: glyph.w,

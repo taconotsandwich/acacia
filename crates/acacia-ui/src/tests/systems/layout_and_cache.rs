@@ -116,7 +116,7 @@ fn whitespace_keeps_advance_but_emits_no_raster_quad() {
         .lines
         .iter()
         .flat_map(|line| &line.glyphs)
-        .find(|glyph| glyph.cluster_start == 1 && glyph.cluster_end == 2)
+        .find(|glyph| glyph.source_start == 1 && glyph.source_end == 2)
         .expect("space should retain a shaping cluster");
     assert!(space.advance_width > 0.0);
     assert_eq!((space.width, space.height), (0.0, 0.0));

@@ -173,7 +173,8 @@ fn shape(
     line_height: f32,
 ) -> crate::shaped_text::ShapedText {
     let mut shaper = crate::shaper::TextShaper::new(font_system, font_size, line_height);
-    shaper.shape(font_system, text, None, None, 500.0)
+    let prepared = crate::prepared_text::PreparedText::verbatim(text);
+    shaper.shape(font_system, &prepared, None, None, 500.0)
 }
 
 #[cfg(feature = "embedded-font")]

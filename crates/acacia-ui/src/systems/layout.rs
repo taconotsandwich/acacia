@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
 use acacia_ui_style::ComputedStyle;
-use acacia_ui_text::{FontSystem, ShapedText, TextShaper};
+use acacia_ui_text::{FontSystem, PreparedText, ShapedText, TextShaper};
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
@@ -213,6 +213,11 @@ fn measure_text_node(
 /// resolved separately by [`ui_text_shaping_system`] on the final shape, so
 /// this must not bake in atlas offsets. Shared by the measure hook and the
 /// post-layout final-width reshape.
+///
+/// A node laid out on its own shapes its authored text as written, so its
+/// prepared text is verbatim and shaped clusters address the source directly.
+/// Text inside an inline formatting context is prepared there instead, where
+/// neighbouring fragments decide how white space collapses.
 fn shape_node_text(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
@@ -229,7 +234,8 @@ fn shape_node_text(
     } else {
         Some(family.as_str())
     };
-    shaper.shape(font_system, text, family_ref, Some(weight), max_width)
+    let prepared = PreparedText::verbatim(text);
+    shaper.shape(font_system, &prepared, family_ref, Some(weight), max_width)
 }
 
 /// After layout settles, reshape any text node whose final layout width differs

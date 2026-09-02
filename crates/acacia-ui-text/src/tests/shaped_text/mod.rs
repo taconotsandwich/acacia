@@ -1,6 +1,7 @@
 use super::*;
 use cosmic_text::{fontdb, CacheKeyFlags};
 
+/// A glyph whose cluster stands for `start..end` of the source text.
 fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> ShapedGlyph {
     ShapedGlyph {
         glyph_id: 1,
@@ -9,8 +10,8 @@ fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> Shaped
         font_weight: fontdb::Weight::NORMAL,
         cache_key_flags: CacheKeyFlags::empty(),
         metadata: 0,
-        cluster_start: start,
-        cluster_end: end,
+        source_start: start,
+        source_end: end,
         bidi_level,
         layout_x: x,
         advance_width: width,
@@ -59,4 +60,24 @@ fn caret_uses_layout_advance_after_raster_bounds_change() {
     glyph.width = 7.0;
     let line = line(vec![glyph], false);
     assert_eq!(line.caret_offset_x("a", 1), 17.0);
+}
+
+#[test]
+fn caret_splits_a_collapsed_white_space_cluster_by_source_grapheme() {
+    // "a   b" shapes as "a b": the space cluster stands for three source
+    // bytes, so carets inside the authored run spread across its advance.
+    let source = "a   b";
+    let line = line(
+        vec![
+            glyph(0, 1, 0, 0.0, 10.0),
+            glyph(1, 4, 0, 10.0, 30.0),
+            glyph(4, 5, 0, 40.0, 10.0),
+        ],
+        false,
+    );
+    assert_eq!(line.caret_offset_x(source, 1), 10.0);
+    assert_eq!(line.caret_offset_x(source, 2), 20.0);
+    assert_eq!(line.caret_offset_x(source, 3), 30.0);
+    assert_eq!(line.caret_offset_x(source, 4), 40.0);
+    assert_eq!(line.caret_offset_x(source, 5), 50.0);
 }

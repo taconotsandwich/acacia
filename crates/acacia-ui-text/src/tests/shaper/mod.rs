@@ -1,5 +1,10 @@
 use super::*;
 use crate::font_system::FontSystem;
+use crate::preparation::{prepare_inline_fragments, InlinePreparation};
+
+fn verbatim(text: &str) -> PreparedText {
+    PreparedText::verbatim(text)
+}
 
 #[cfg(feature = "embedded-font")]
 #[test]
@@ -7,7 +12,7 @@ fn shape_hello_world() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
-    let shaped = shaper.shape(&mut fs, "Hello World", None, None, 500.0);
+    let shaped = shaper.shape(&mut fs, &verbatim("Hello World"), None, None, 500.0);
 
     assert!(!shaped.lines.is_empty(), "should produce at least one line");
 
@@ -26,8 +31,8 @@ fn reshaping_different_text_produces_different_result() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
-    let shaped_a = shaper.shape(&mut fs, "Hello", None, None, 500.0);
-    let shaped_b = shaper.shape(&mut fs, "World!", None, None, 500.0);
+    let shaped_a = shaper.shape(&mut fs, &verbatim("Hello"), None, None, 500.0);
+    let shaped_b = shaper.shape(&mut fs, &verbatim("World!"), None, None, 500.0);
 
     let glyphs_a: usize = shaped_a.lines.iter().map(|l| l.glyphs.len()).sum();
     let glyphs_b: usize = shaped_b.lines.iter().map(|l| l.glyphs.len()).sum();
@@ -47,22 +52,22 @@ fn shaping_preserves_utf8_clusters_and_bidirectional_levels() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
-    let accented = shaper.shape(&mut fs, "é", None, None, 500.0);
+    let accented = shaper.shape(&mut fs, &verbatim("é"), None, None, 500.0);
     let glyph = accented.lines[0]
         .glyphs
         .first()
         .expect("accented character should shape");
-    assert_eq!((glyph.cluster_start, glyph.cluster_end), (0, "é".len()));
+    assert_eq!((glyph.source_start, glyph.source_end), (0, "é".len()));
     assert!(!glyph.is_rtl());
 
-    let rtl = shaper.shape(&mut fs, "אב", None, None, 500.0);
+    let rtl = shaper.shape(&mut fs, &verbatim("אב"), None, None, 500.0);
     assert!(rtl.lines[0].rtl);
     assert_eq!(rtl.lines[0].source_line, 0);
     assert!(rtl.lines[0].glyphs.iter().all(ShapedGlyph::is_rtl));
     assert!(rtl.lines[0]
         .glyphs
         .iter()
-        .all(|glyph| glyph.cluster_start < glyph.cluster_end));
+        .all(|glyph| glyph.source_start < glyph.source_end));
 }
 
 #[cfg(feature = "embedded-font")]
@@ -70,9 +75,11 @@ fn shaping_preserves_utf8_clusters_and_bidirectional_levels() {
 fn rich_shaping_preserves_span_metadata() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let left = verbatim("left");
+    let right = verbatim("right");
     let spans = [
         ShapingSpan {
-            text: "left",
+            text: &left,
             family: None,
             font_size: 16.0,
             line_height: 20.0,
@@ -80,7 +87,7 @@ fn rich_shaping_preserves_span_metadata() {
             metadata: 7,
         },
         ShapingSpan {
-            text: "right",
+            text: &right,
             family: None,
             font_size: 16.0,
             line_height: 20.0,
@@ -106,7 +113,7 @@ fn shaping_reports_exhausted_font_fallback_once_per_cluster() {
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
     let text = "\u{10ffff}";
-    let first = shaper.shape(&mut fs, text, None, None, 500.0);
+    let first = shaper.shape(&mut fs, &verbatim(text), None, None, 500.0);
     assert!(first
         .lines
         .iter()
@@ -114,7 +121,7 @@ fn shaping_reports_exhausted_font_fallback_once_per_cluster() {
         .any(|glyph| glyph.glyph_id == 0));
     assert_eq!(fs.reported_missing_glyph_count(), 1);
 
-    let _ = shaper.shape(&mut fs, text, None, None, 500.0);
+    let _ = shaper.shape(&mut fs, &verbatim(text), None, None, 500.0);
     assert_eq!(fs.reported_missing_glyph_count(), 1);
 }
 
@@ -125,7 +132,7 @@ fn shaping_without_faces_degrades_gracefully() {
     assert_eq!(fs.face_count(), 0, "font database should start empty");
 
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
-    let shaped = shaper.shape(&mut fs, "Hello World", None, None, 500.0);
+    let shaped = shaper.shape(&mut fs, &verbatim("Hello World"), None, None, 500.0);
 
     // No panic, and empty output rather than partial/garbage shaping.
     assert!(shaped.lines.is_empty());
@@ -143,7 +150,78 @@ fn shaper_created_without_faces_activates_after_font_registration() {
         fs.register_font_data(include_bytes!("../../../fonts/JetBrainsMono-Regular.ttf").to_vec())
     );
 
-    let shaped = shaper.shape(&mut fs, "ready", None, None, 500.0);
+    let shaped = shaper.shape(&mut fs, &verbatim("ready"), None, None, 500.0);
     assert!(!shaped.lines.is_empty());
     assert!(shaped.height > 0.0);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn clusters_report_source_offsets_across_collapsed_white_space() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let prepared = prepare_inline_fragments(&["a   b"], InlinePreparation::default());
+    let spans = [ShapingSpan {
+        text: &prepared[0],
+        family: None,
+        font_size: 16.0,
+        line_height: 20.0,
+        weight: 400,
+        metadata: 0,
+    }];
+
+    let shaped = shaper.shape_rich(&mut fs, &spans, 500.0);
+    let ranges: Vec<(usize, usize)> = shaped.lines[0]
+        .glyphs
+        .iter()
+        .map(|glyph| (glyph.source_start, glyph.source_end))
+        .collect();
+    // Three prepared clusters, addressed by the authored bytes they stand for:
+    // the collapsed space covers the whole white-space run.
+    assert_eq!(ranges, [(0, 1), (1, 4), (4, 5)]);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn rich_clusters_address_the_source_of_their_own_span() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let prepared = prepare_inline_fragments(&["one ", "two"], InlinePreparation::default());
+    let spans: Vec<ShapingSpan<'_>> = prepared
+        .iter()
+        .enumerate()
+        .map(|(index, text)| ShapingSpan {
+            text,
+            family: None,
+            font_size: 16.0,
+            line_height: 20.0,
+            weight: 400,
+            metadata: index,
+        })
+        .collect();
+
+    let shaped = shaper.shape_rich(&mut fs, &spans, 500.0);
+    let second: Vec<(usize, usize)> = shaped.lines[0]
+        .glyphs
+        .iter()
+        .filter(|glyph| glyph.metadata == 1)
+        .map(|glyph| (glyph.source_start, glyph.source_end))
+        .collect();
+    assert_eq!(second, [(0, 1), (1, 2), (2, 3)]);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn clusters_on_later_hard_lines_stay_in_whole_source_offsets() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+
+    let shaped = shaper.shape(&mut fs, &verbatim("ab\ncd"), None, None, 500.0);
+    assert_eq!(shaped.lines.len(), 2);
+    let second: Vec<(usize, usize)> = shaped.lines[1]
+        .glyphs
+        .iter()
+        .map(|glyph| (glyph.source_start, glyph.source_end))
+        .collect();
+    assert_eq!(second, [(3, 4), (4, 5)]);
 }

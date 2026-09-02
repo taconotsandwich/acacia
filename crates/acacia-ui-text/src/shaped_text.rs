@@ -37,9 +37,12 @@ pub struct ShapedGlyph {
     pub cache_key_flags: cosmic_text::CacheKeyFlags,
     /// Caller-provided rich-text span identifier.
     pub metadata: usize,
-    /// Byte range of this shaping cluster within [`ShapedLine::source_line`].
-    pub cluster_start: usize,
-    pub cluster_end: usize,
+    /// Byte range of the source text this shaping cluster came from, resolved
+    /// through the preparation mapping. Preparation rewrites text before it is
+    /// shaped, so this is deliberately not an offset into the shaped string:
+    /// selection, caret placement, and diagnostics all address source bytes.
+    pub source_start: usize,
+    pub source_end: usize,
     /// Unicode bidirectional embedding level. Odd levels are right-to-left.
     pub bidi_level: u8,
     /// Logical layout position before raster bearings are applied.
@@ -90,24 +93,27 @@ impl ShapedGlyph {
 }
 
 impl ShapedLine {
-    /// Return the visual x position for a UTF-8 byte caret in this source line.
-    /// Carets inside a ligature are distributed over its grapheme clusters, and
-    /// odd bidi levels reverse the cluster's logical leading/trailing edges.
-    pub fn caret_offset_x(&self, text: &str, caret: usize) -> f32 {
-        let caret = caret.min(text.len());
+    /// Return the visual x position for a caret at a UTF-8 byte offset in the
+    /// source text this line was prepared from. Carets inside one cluster --
+    /// a ligature, or a white-space run that preparation collapsed into a
+    /// single space -- are distributed over the source grapheme clusters it
+    /// covers, and odd bidi levels reverse the cluster's logical
+    /// leading/trailing edges.
+    pub fn caret_offset_x(&self, source: &str, caret: usize) -> f32 {
+        let caret = caret.min(source.len());
 
         for glyph in &self.glyphs {
-            if caret == glyph.cluster_start {
+            if caret == glyph.source_start {
                 return glyph_caret_x(glyph, 0.0);
             }
-            if caret > glyph.cluster_start && caret < glyph.cluster_end {
-                let Some(cluster) = text.get(glyph.cluster_start..glyph.cluster_end) else {
+            if caret > glyph.source_start && caret < glyph.source_end {
+                let Some(cluster) = source.get(glyph.source_start..glyph.source_end) else {
                     continue;
                 };
                 let mut before = 0;
                 let mut total = 0;
                 for (offset, _) in cluster.grapheme_indices(true) {
-                    if glyph.cluster_start + offset < caret {
+                    if glyph.source_start + offset < caret {
                         before += 1;
                     }
                     total += 1;
@@ -120,7 +126,7 @@ impl ShapedLine {
         // In mixed-direction text, the last logical cluster may not be the
         // last glyph in visual order, so resolve trailing edges separately.
         for glyph in &self.glyphs {
-            if caret == glyph.cluster_end {
+            if caret == glyph.source_end {
                 return glyph_caret_x(glyph, glyph.advance_width);
             }
         }

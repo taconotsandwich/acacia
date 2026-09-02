@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::TextAlign;
-use acacia_ui_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper};
+use acacia_ui_text::{
+    prepare_inline_fragments, FontSystem, InlinePreparation, PreparedText, ShapedGlyph, ShapedLine,
+    ShapedText, ShapingSpan, TextShaper,
+};
 
 use crate::canvas_state::UICanvasState;
 
@@ -24,7 +27,9 @@ enum InlineItem {
     Text {
         node: u32,
         owners: Vec<u32>,
-        text: String,
+        /// The node's authored text and, once the group is prepared, the
+        /// collapsed form the shaper sees plus the mapping back to it.
+        text: PreparedText,
     },
     Box(u32),
 }
@@ -239,10 +244,12 @@ impl Formatter<'_> {
         preserve_trailing_space: bool,
         font_system: &mut FontSystem,
     ) {
-        normalize_text_items(
+        prepare_text_items(
             items,
-            self.current_line().width > 0.0,
-            preserve_trailing_space,
+            InlinePreparation {
+                starts_after_content: self.current_line().width > 0.0,
+                preserve_trailing_space,
+            },
         );
         let mut shape = self.shape_items(items, self.remaining_width(), font_system);
         if shape.lines.len() > 1 && self.current_line().width > 0.0 {
@@ -253,7 +260,7 @@ impl Formatter<'_> {
         if shape.lines.is_empty() {
             if items
                 .iter()
-                .any(|item| text_of(item).is_some_and(|text| !text.is_empty()))
+                .any(|item| prepared_of(item).is_some_and(|text| !text.is_empty()))
             {
                 self.current_line_mut().height = self
                     .current_line()
@@ -537,7 +544,7 @@ fn collect_items(
                 items.push(InlineItem::Text {
                     node: child,
                     owners: owners.clone(),
-                    text: text.to_owned(),
+                    text: PreparedText::verbatim(text),
                 });
             } else {
                 owners.push(child);
@@ -550,38 +557,26 @@ fn collect_items(
     }
 }
 
-fn normalize_text_items(
-    items: &mut [InlineItem],
-    starts_after_content: bool,
-    preserve_trailing_space: bool,
-) {
-    let mut emitted = starts_after_content;
-    let mut pending_space = false;
+/// Replace each text item's prepared form with the collapsed text the shaper
+/// sees, keeping every prepared byte mapped to the authored bytes of its own
+/// node so selection and caret positions stay expressible in source offsets.
+fn prepare_text_items(items: &mut [InlineItem], options: InlinePreparation) {
+    let prepared = {
+        let sources: Vec<&str> = items
+            .iter()
+            .filter_map(|item| prepared_of(item).map(PreparedText::source))
+            .collect();
+        prepare_inline_fragments(&sources, options)
+    };
+    let mut prepared = prepared.into_iter();
     for item in items.iter_mut() {
         let InlineItem::Text { text, .. } = item else {
             continue;
         };
-        let original = std::mem::take(text);
-        for character in original.chars() {
-            if character.is_whitespace() {
-                pending_space = true;
-            } else {
-                if pending_space && emitted {
-                    text.push(' ');
-                }
-                text.push(character);
-                emitted = true;
-                pending_space = false;
-            }
-        }
-    }
-    if pending_space && emitted && preserve_trailing_space {
-        if let Some(text) = items.iter_mut().rev().find_map(|item| match item {
-            InlineItem::Text { text, .. } => Some(text),
-            InlineItem::Box(_) => None,
-        }) {
-            text.push(' ');
-        }
+        let Some(next) = prepared.next() else {
+            break;
+        };
+        *text = next;
     }
 }
 
@@ -599,7 +594,7 @@ fn owners_for(items: &[InlineItem], node: u32) -> Vec<u32> {
         .unwrap_or_default()
 }
 
-fn text_of(item: &InlineItem) -> Option<&str> {
+fn prepared_of(item: &InlineItem) -> Option<&PreparedText> {
     match item {
         InlineItem::Text { text, .. } => Some(text),
         InlineItem::Box(_) => None,
