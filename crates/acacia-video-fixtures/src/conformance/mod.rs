@@ -50,12 +50,22 @@ pub struct BackendTolerance {
 /// is reserved or guessed for a backend that has produced no evidence: a
 /// backend registered without an entry here fails the suite rather than
 /// passing it under a borrowed number.
-pub const BACKEND_TOLERANCES: &[BackendTolerance] = &[BackendTolerance {
-    backend: BackendId::Av1Software,
-    max_sample_delta: 0,
-    derivation: "measured on every committed fixture: rav1d reproduces the \
-                 references it recorded with no sample differing at all",
-}];
+pub const BACKEND_TOLERANCES: &[BackendTolerance] = &[
+    BackendTolerance {
+        backend: BackendId::Av1Software,
+        max_sample_delta: 0,
+        derivation: "measured on every committed fixture: rav1d reproduces the \
+                     references it recorded with no sample differing at all",
+    },
+    BackendTolerance {
+        backend: BackendId::VideoToolbox,
+        max_sample_delta: 0,
+        derivation: "measured on every committed fixture by the suite in \
+                     acacia-video-videotoolbox, on Apple silicon: the hardware \
+                     decoder reproduces the rav1d references with no sample \
+                     differing at all",
+    },
+];
 
 /// What a fixture's media is expected to do in a conforming decoder.
 #[derive(Clone, Debug)]

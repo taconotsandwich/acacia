@@ -13,10 +13,12 @@ use crate::conformance::{
 
 use super::{
     fixture, frame, frame_at, hardware_registry, recorded_reference, registry, rejecting_fixture,
-    Script, Tail,
+    scripted_registry, Script, Tail,
 };
 
 const VIDEOTOOLBOX_BACKEND_NAME: &str = "videotoolbox";
+/// A backend the shipping tolerance table names no measurement for.
+const VULKAN_BACKEND_NAME: &str = "vulkan";
 
 #[test]
 fn a_deliberately_perturbed_reference_makes_the_suite_fail_and_the_failure_names_the_fixture_the_backend_the_plane_and_the_pixel_count_that_differed(
@@ -208,14 +210,15 @@ fn a_backend_missing_from_the_registry_produces_a_not_run_row_on_every_fixture_n
 fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowing_another_backends(
 ) {
     let reference = recorded_reference(vec![frame(1)]);
-    let registry = hardware_registry(
+    let registry = scripted_registry(
+        BackendId::Vulkan,
         Script::frames(vec![frame(1)]),
         Script::frames(vec![frame(1)]),
     );
     let fixture = fixture("hardware.webm", reference);
 
-    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES)
-        .run(VIDEOTOOLBOX_BACKEND_NAME, &fixture);
+    let verdict =
+        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(
@@ -223,7 +226,7 @@ fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowi
         "{report}"
     );
     assert!(
-        report.contains("backend videotoolbox has no measured pixel tolerance"),
+        report.contains("backend vulkan has no measured pixel tolerance"),
         "{report}"
     );
 }

@@ -5,6 +5,8 @@ use acacia_video::{
 use super::backend;
 use crate::hardware::VideoToolboxBackend;
 
+#[path = "tests/conformance.rs"]
+mod conformance;
 #[path = "tests/seek_contract.rs"]
 mod seek_contract;
 

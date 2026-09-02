@@ -77,9 +77,18 @@ fn registry(script: Script) -> BackendRegistry {
 /// exists: a second backend ahead of the terminal one, judged under its own
 /// declared tolerance.
 fn hardware_registry(hardware: Script, software: Script) -> BackendRegistry {
+    scripted_registry(BackendId::VideoToolbox, hardware, software)
+}
+
+/// A two-backend registry naming which backend sits ahead of the software one.
+///
+/// The identity matters to any test about the tolerance table, because a
+/// backend that has recorded a tolerance and one that has not are judged by
+/// different rules.
+fn scripted_registry(id: BackendId, hardware: Script, software: Script) -> BackendRegistry {
     BackendRegistry::new(vec![
         Arc::new(ScriptedBackend {
-            id: BackendId::VideoToolbox,
+            id,
             script: hardware,
         }) as Arc<dyn DecodeBackend>,
         terminal(software),
