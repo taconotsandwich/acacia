@@ -36,6 +36,14 @@ readme = "README.md"
 license = "BSD-2-Clause"
 repository = "https://github.com/memorysafety/rav1d"
 
+# Vendored third-party source. Cargo reports warnings for path dependencies as
+# it does for workspace code, so without this every build of the engine prints
+# 56 warnings from a decoder nobody here is going to restyle -- and real
+# warnings become the ones nobody reads. The ownership repair this copy carries
+# is a behaviour fix and compiles clean; the rest is upstream's to lint.
+[lints.rust]
+warnings = "allow"
+
 [profile.checked-release]
 opt-level = 2
 codegen-units = 16
