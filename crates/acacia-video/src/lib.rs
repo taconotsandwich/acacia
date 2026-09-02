@@ -99,9 +99,25 @@ pub use stream::StreamState;
 /// Version accepted before video ABI records are written or interpreted.
 pub const VIDEO_MANAGED_ABI_V1: u32 = 1;
 
+/// The media contract moves as one version, and this is where that is stated.
+///
+/// Six surfaces are versioned: the managed ABI structures, the event
+/// discriminants, the backend capability identifiers, the canonical
+/// transcoded artifact, the importer's transcode profile, and `VideoClip`
+/// metadata. Five carry a constant; `VideoClip` metadata carries none because
+/// it is read back out of the artifact rather than stored beside it, so the
+/// artifact's version is its version. The importer's profile is asserted where
+/// it is used, in `acacia-import`, because the crate that produces artifacts
+/// depends on this one rather than the other way round.
+///
+/// The four constants reachable from here are held equal rather than allowed
+/// to drift independently. A player reads events, capabilities, and artifacts
+/// through one ABI handshake, so four numbers it could compare separately
+/// would be four chances to accept three quarters of a contract.
 const _: () = {
     assert!(VIDEO_EVENT_DISCRIMINANTS_V1 == VIDEO_MANAGED_ABI_V1);
     assert!(VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1 == VIDEO_MANAGED_ABI_V1);
+    assert!(CANONICAL_VIDEO_ARTIFACT_V1 == VIDEO_MANAGED_ABI_V1);
 };
 
 #[cfg(feature = "ui")]
