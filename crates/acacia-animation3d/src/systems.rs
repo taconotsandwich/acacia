@@ -47,6 +47,7 @@ use morph_vertices::build_morphed_vertex_bytes;
 // ---------------------------------------------------------------------------
 
 include!("systems/evaluation.rs");
+include!("systems/evaluation_samples.rs");
 include!("systems/frame_demand.rs");
 include!("systems/controller_outputs.rs");
 include!("systems/render_sync.rs");
