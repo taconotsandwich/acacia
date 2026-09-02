@@ -4,7 +4,7 @@ use crate::decode::VideoAudioMetadata;
 use crate::format::{VideoCodec, VideoContainer};
 
 #[derive(Default)]
-struct Gate {
+pub(crate) struct Gate {
     state: Mutex<GateState>,
     changed: Condvar,
 }
@@ -28,7 +28,7 @@ impl Gate {
         }
     }
 
-    fn wait_until_entered(&self) {
+    pub(crate) fn wait_until_entered(&self) {
         let state = self.state.lock().expect("gate mutex is not poisoned");
         let (state, _) = self
             .changed
@@ -62,6 +62,8 @@ struct BlockingDecoder {
     dropped: Arc<AtomicBool>,
     interruptible: bool,
     failure_count: Option<Arc<AtomicUsize>>,
+    frame_after_release: Option<VideoFrame>,
+    returned_frame: Arc<AtomicBool>,
 }
 
 impl Drop for BlockingDecoder {
@@ -77,7 +79,11 @@ impl VideoDecoder for BlockingDecoder {
             failure_count.fetch_add(1, Ordering::SeqCst);
             return Err(VideoError::Decode("shutdown race failure".into()));
         }
-        Ok(None)
+        let frame = self.frame_after_release.take();
+        if frame.is_some() {
+            self.returned_frame.store(true, Ordering::Release);
+        }
+        Ok(frame)
     }
 
     fn seek(&mut self, _time: f64) -> Result<(), VideoError> {
@@ -118,26 +124,26 @@ impl VideoDecoder for BlockingDecoder {
     }
 }
 
-fn blocking_stream(
+fn blocking_stream_over(
+    clip: Arc<VideoClip>,
+    budget: &Arc<DecodeBudget>,
     interruptible: bool,
-) -> (
-    StreamState,
-    Arc<Gate>,
-    Arc<AtomicBool>,
-    Arc<DecodeBudget>,
-) {
+    frame_after_release: Option<VideoFrame>,
+) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<AtomicBool>) {
     let gate = Arc::new(Gate::default());
     let dropped = Arc::new(AtomicBool::new(false));
-    let budget = budget();
+    let returned_frame = Arc::new(AtomicBool::new(false));
     let lease = budget.reserve().expect("budget room for the decoder");
     let decoder = BlockingDecoder {
         gate: Arc::clone(&gate),
         dropped: Arc::clone(&dropped),
         interruptible,
         failure_count: None,
+        frame_after_release,
+        returned_frame: Arc::clone(&returned_frame),
     };
     let stream = StreamState::over_decoder(
-        clip(),
+        clip,
         lease,
         Box::new(decoder),
         Selection {
@@ -146,6 +152,28 @@ fn blocking_stream(
         },
     )
     .expect("decoder worker starts");
+    (stream, gate, dropped, returned_frame)
+}
+
+pub(crate) fn gated_stream_for_clip(
+    clip: Arc<VideoClip>,
+    budget: &Arc<DecodeBudget>,
+    stale_frame: VideoFrame,
+) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<AtomicBool>) {
+    let decoder_frame = stale_frame.clone();
+    let (mut stream, gate, dropped, returned_frame) =
+        blocking_stream_over(clip, budget, true, Some(decoder_frame));
+    stream.current = Some(stale_frame);
+    stream.revision = 1;
+    (stream, gate, dropped, returned_frame)
+}
+
+fn blocking_stream(
+    interruptible: bool,
+) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<DecodeBudget>) {
+    let budget = budget();
+    let (stream, gate, dropped, _returned_frame) =
+        blocking_stream_over(clip(), &budget, interruptible, None);
     (stream, gate, dropped, budget)
 }
 
@@ -249,6 +277,8 @@ fn decoder_failure_during_shutdown_is_bounded_across_100_races() {
             dropped: Arc::clone(&dropped),
             interruptible: true,
             failure_count: Some(Arc::clone(&failures)),
+            frame_after_release: None,
+            returned_frame: Arc::new(AtomicBool::new(false)),
         };
         let mut stream = StreamState::over_decoder(
             clip(),

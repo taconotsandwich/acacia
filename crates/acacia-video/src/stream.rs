@@ -579,4 +579,4 @@ fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: Vide
 
 #[cfg(test)]
 #[path = "tests/stream/mod.rs"]
-mod tests;
+pub(crate) mod tests;

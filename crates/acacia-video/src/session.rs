@@ -547,6 +547,18 @@ impl PlaybackSession {
         self.stream.as_mut()
     }
 
+    /// Drop the decode worker before installing a controlled one. Tests only.
+    #[cfg(all(test, feature = "ui"))]
+    pub(crate) fn clear_stream_for_test(&mut self) {
+        self.stream = None;
+    }
+
+    /// Install a controlled decode worker. Tests only.
+    #[cfg(all(test, feature = "ui"))]
+    pub(crate) fn set_stream_for_test(&mut self, stream: StreamState) {
+        self.stream = Some(stream);
+    }
+
     /// Put the session where a completed non-looping run leaves it: clock at
     /// the end, transport stopped, and that stop already reported. Tests only --
     /// reaching that state for real means decoding the whole clip.

@@ -497,6 +497,8 @@ include!("reload.rs");
 
 include!("sandbox.rs");
 
+mod stress_soak;
+
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
 
