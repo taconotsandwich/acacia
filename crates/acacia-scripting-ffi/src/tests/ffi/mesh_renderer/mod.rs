@@ -8,7 +8,7 @@ mod cases {
     use acacia_core::AssetId;
     use acacia_ecs::world::World;
     #[cfg(feature = "acacia-animation3d")]
-    use acacia_loader::Handle;
+    use acacia_loader::{Handle, HandleState};
     use acacia_render3d::{
         BillboardRenderer, Decal, DecalChannels, MeshFilter3D, MeshRenderer3D,
         SkinnedMeshRenderer3D,

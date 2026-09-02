@@ -211,3 +211,126 @@
 
         clear_world_ptr();
     }
+
+    #[test]
+    #[cfg(feature = "acacia-animation3d")]
+    fn skinned_mesh_renderer_blend_shape_queries_report_not_ready_while_loading() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let native_entity = acacia_core::Entity::from(entity);
+        let handle = Handle::<MorphTargetData>::new(AssetId::new());
+        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
+        world.add_component(
+            native_entity,
+            MorphTargetRef {
+                morphs: handle.clone(),
+            },
+        );
+
+        // Frame zero, before anything has asked for the asset.
+        let mut count = 7u32;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
+        };
+        assert_eq!(status, StatusCode::NotReady);
+
+        let mut state = u8::MAX;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, HandleState::NotLoaded as u8);
+
+        // The load is in flight: the state a first-frame Start() observes.
+        assert!(handle.set_loading());
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
+        };
+        assert_eq!(status, StatusCode::NotReady);
+        let mut index = -2i32;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_find_blend_shape(
+                entity,
+                b"Smile".as_ptr(),
+                5,
+                &mut index as *mut i32,
+            )
+        };
+        assert_eq!(status, StatusCode::NotReady);
+        assert_eq!(
+            acacia_skinned_mesh_renderer_set_blend_shape_weight_index(entity, 0, 0.5),
+            StatusCode::NotReady
+        );
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, HandleState::Loading as u8);
+
+        // The asset lands later in the frame, in Phase::PreRender.
+        assert!(handle.set_loaded(MorphTargetData {
+            vertex_count: 1,
+            targets: vec![acacia_animation3d::MorphTarget {
+                name: "Smile".to_string(),
+                default_weight: 0.0,
+                position_deltas: vec![[0.2, 0.0, 0.0]],
+                normal_deltas: vec![[0.0, 0.0, 0.0]],
+            }],
+        }));
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 1);
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, HandleState::Loaded as u8);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    #[cfg(feature = "acacia-animation3d")]
+    fn skinned_mesh_renderer_blend_shape_state_reports_missing_without_asset() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let native_entity = acacia_core::Entity::from(entity);
+        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
+        world.add_component(
+            native_entity,
+            MorphTargetRef {
+                morphs: Handle::<MorphTargetData>::new(AssetId::NIL),
+            },
+        );
+
+        let mut state = u8::MAX;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, HandleState::Missing as u8);
+        assert_eq!(
+            unsafe {
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, std::ptr::null_mut())
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, std::ptr::null_mut())
+            },
+            StatusCode::InvalidArgument
+        );
+
+        clear_world_ptr();
+    }

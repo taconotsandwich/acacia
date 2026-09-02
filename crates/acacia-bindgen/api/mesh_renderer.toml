@@ -213,6 +213,15 @@ params = [
 doc = "Read a blend shape weight by target index from a SkinnedMeshRenderer3D."
 
 [[functions]]
+name = "acacia_skinned_mesh_renderer_get_blend_shape_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_state", type = "*mut u8" },
+]
+doc = "Read the load state of a SkinnedMeshRenderer3D's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading."
+
+[[functions]]
 name = "acacia_mesh_filter_get"
 returns = "StatusCode"
 params = [

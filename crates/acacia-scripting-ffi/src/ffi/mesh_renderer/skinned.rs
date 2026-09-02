@@ -187,6 +187,7 @@ pub use blend_shapes::{
     acacia_skinned_mesh_renderer_find_blend_shape,
     acacia_skinned_mesh_renderer_get_blend_shape_count,
     acacia_skinned_mesh_renderer_get_blend_shape_name,
+    acacia_skinned_mesh_renderer_get_blend_shape_state,
     acacia_skinned_mesh_renderer_get_blend_shape_weight,
     acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
     acacia_skinned_mesh_renderer_set_blend_shape_weight,

@@ -21,6 +21,10 @@ pub enum StatusCode {
     ReferenceContractMismatch = 13,
     ReferenceTypeMismatch = 14,
     ReferenceLayoutMismatch = 15,
+    /// The operation needs a resource that is still loading, so it has nothing
+    /// to answer with yet. Not an error: retry on a later frame, once the load
+    /// has resolved.
+    NotReady = 16,
 }
 
 #[cfg(test)]

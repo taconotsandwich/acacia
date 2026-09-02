@@ -24,4 +24,5 @@ fn status_code_discriminants() {
     assert_eq!(StatusCode::ReferenceContractMismatch as u32, 13);
     assert_eq!(StatusCode::ReferenceTypeMismatch as u32, 14);
     assert_eq!(StatusCode::ReferenceLayoutMismatch as u32, 15);
+    assert_eq!(StatusCode::NotReady as u32, 16);
 }
