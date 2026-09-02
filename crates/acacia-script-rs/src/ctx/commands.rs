@@ -269,7 +269,7 @@ impl ScriptCtx {
         match self.declared_view() {
             // Exclusive arm: flip the shared table in place.
             None => {
-                let states = self
+                let mut states = self
                     .native_script_states_mut()
                     .expect("NativeScriptStates must be installed before callback dispatch");
                 states.set_enabled(entity, cid, enabled);

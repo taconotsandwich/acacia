@@ -1,20 +1,23 @@
-//! Characterization pins for the four guard-laundering holes in this crate.
+//! Characterization pins for the four guard-laundering sites in this crate.
 //!
-//! Every one of the four does the same thing: it takes a *checked* borrow out of
-//! an `acacia-ecs` `BorrowCell`, maps the guard to a raw address, lets the guard
-//! drop, and hands the address to a caller that dereferences it. The lock that
-//! is supposed to make the projection exclusive is therefore released *before*
-//! the projection is used, so `BorrowCell`'s panic - the one designed diagnostic
-//! for an overlapping borrow - never fires, and the "caller must hold no other
-//! reference" clause in each site's `# Safety` block is enforced by nothing.
+//! Every site takes a *checked* borrow out of an `acacia-ecs` `BorrowCell`. The
+//! three still open map the guard to a raw address, let the guard drop, and hand
+//! the address to a caller that dereferences it. The lock that is supposed to
+//! make the projection exclusive is therefore released *before* the projection is
+//! used, so `BorrowCell`'s panic - the one designed diagnostic for an overlapping
+//! borrow - never fires, and the "caller must hold no other reference" clause in
+//! each site's `# Safety` block is enforced by nothing.
 //!
-//! These tests assert that **current, wrong** behaviour on purpose. Each one
-//! drives the real production site, keeps the address it hands back, and then
-//! takes an overlapping borrow of the very same cell - which today is *accepted*.
-//! Every test names the Lane S commit that closes its site; when that commit
-//! lands, the assertion here inverts (the overlapping borrow raises
-//! `... is already borrowed`) and the test is rewritten to expect the panic.
-//! That visible flip is the proof the hole closed rather than moved.
+//! Those three assert that **current, wrong** behaviour on purpose. Each drives
+//! the real production site, keeps the address it hands back, and then takes an
+//! overlapping borrow of the very same cell - which today is *accepted*. Each
+//! names the Lane S commit that closes its site; when that commit lands, the
+//! assertion here inverts (the overlapping borrow raises `... is already
+//! borrowed`) and the test is rewritten to expect the panic. That visible flip is
+//! the proof the hole closed rather than moved.
+//!
+//! Site 4, `ScriptCtx::native_script_states_mut`, has already flipped: it holds
+//! its write guard across the use, so its pin asserts the refusal instead.
 //!
 //! Nothing here is a threading test. Every overlap is created and observed on
 //! one thread, in a fixed order, so the outcome is the same on every run and
@@ -277,62 +280,73 @@ fn read_event_stream_hands_out_a_slice_its_guard_no_longer_covers() {
     );
 }
 
-// ---- Site 4: ctx/mod.rs:456-466 - native_script_states_mut ------------------
+// ---- Site 4: ctx/mod.rs - native_script_states_mut (closed) -----------------
 
-/// Site: `ctx/mod.rs:456-466`, `ScriptCtx::native_script_states_mut`. It maps
-/// `Resources::borrow_mut::<NativeScriptStates>()` to a `*mut` *inside* the
-/// `unsafe` block, so the guard drops at the block's end and line 465 derefs a
-/// pointer no lock covers. Its sole caller is `set_script_enabled`
-/// (`ctx/commands.rs`), which writes the lifecycle bit through that pointer.
+/// Site: `ScriptCtx::native_script_states_mut` (`ctx/mod.rs`), **closed by Lane
+/// S commit 11**, `fix(script-rs): hold the NativeScriptStates write guard
+/// across its use`. It used to map `Resources::borrow_mut::<NativeScriptStates>()`
+/// to a `*mut` *inside* the `unsafe` block, so the guard dropped at the block's
+/// end and the caller wrote through a pointer no lock covered. It now returns
+/// the `BorrowMut` guard itself, so the slot stays locked for the whole write.
+/// Its sole caller is `set_script_enabled` (`ctx/commands.rs`), which flips the
+/// lifecycle bit through that guard.
 ///
-/// **Closed by Lane S commit 11**, `fix(script-rs): hold the NativeScriptStates
-/// write guard across its use` - return a guard-carrying value, or take a
-/// closure that runs under the live guard, and update the sole caller.
+/// The overlapping projection is a live exclusive borrow of the same slot - the
+/// state a real script is in mid-callback, holding
+/// `cx.resource_mut::<NativeScriptStates>()` while `cx.set_script_enabled(..)`
+/// asks for the table. It is taken through the ECS cell directly rather than
+/// through the host resource seam, because the seam is still the
+/// `access/resources.rs:113` launderer pinned above and hands back no guard of
+/// its own until Lane S commit 15 replaces it.
 ///
-/// The overlapping projection here is minted by the host resource seam, i.e. by
-/// `write_resource` - the `access/resources.rs:113` site pinned above - because
-/// that is the only production launderer of this same resource a caller can
-/// hold across a `ScriptCtx` call, and it is exactly the state a real script is
-/// in mid-callback: holding `cx.resource_mut::<NativeScriptStates>()` while
-/// `cx.set_script_enabled(..)` mints a second one. The overlap therefore closes
-/// when *both* guards are held, commit 11 here and commit 15 on the seam; at
-/// that point this sequence raises `... NativeScriptStates is already borrowed`
-/// and the assertion inverts.
+/// Both halves of the designed behaviour are asserted: the overlapping call is
+/// refused with the cell's own diagnostic naming `NativeScriptStates`, and once
+/// the overlap is gone the same call takes the guard, writes under it, and the
+/// write is visible on the world's table.
 #[test]
-fn native_script_states_mut_writes_through_a_pointer_its_guard_no_longer_covers() {
+fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_held() {
     let mut world = World::new();
     world.insert_resource(NativeScriptStates::new());
     let entity = world.spawn();
     // Any script column id will do: the lifecycle table is a plain side map
     // keyed by `(entity, cid)` and validates neither half.
     let cid = ComponentTypeId::next_dynamic();
+    let address = world_addr(&world);
 
     let seams = seams_exposing::<NativeScriptStates>();
     {
         let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams).for_instance(cid);
 
         // The script's own exclusive projection of the very table
-        // `set_script_enabled` is about to write. Kept as a raw pointer so it
-        // stays outstanding across the call below, which is what a script
-        // holding `cx.resource_mut::<NativeScriptStates>()` has.
-        let outstanding: *mut NativeScriptStates = ctx
-            .resource_mut::<NativeScriptStates>()
-            .expect("exposed on the allowlist and present in the world");
+        // `set_script_enabled` is about to write, held as a real guard.
+        // SAFETY: `address` is the world `ctx` was built from, live for this
+        // whole scope, and this guard is the only projection taken through it.
+        let outstanding = unsafe { &*address.cast::<World>() }
+            .resources()
+            .borrow_mut::<NativeScriptStates>()
+            .expect("NativeScriptStates was installed above");
 
-        // THE PIN. `set_script_enabled`'s exclusive arm calls
-        // `native_script_states_mut`, whose `borrow_mut` finds the slot free -
-        // nobody is holding a guard - so a second exclusive projection of the
-        // same resource is minted on top of `outstanding` and written through.
+        // THE PIN. `set_script_enabled`'s exclusive arm asks
+        // `native_script_states_mut` for the table while that guard is live, so
+        // its `borrow_mut` finds the slot taken and raises the cell's panic
+        // rather than minting a second exclusive projection on top.
         let overlapping = catch_unwind(AssertUnwindSafe(|| ctx.set_script_enabled(false)));
-        black_box(outstanding);
+        drop(outstanding);
+
+        let payload = overlapping
+            .expect_err("the overlapping exclusive projection must be refused, not minted");
+        let message = payload
+            .downcast_ref::<alloc::string::String>()
+            .expect("the borrow cell panics with a formatted message");
         assert!(
-            overlapping.is_ok(),
-            "current, wrong behaviour: `native_script_states_mut` mints a second \
-             exclusive projection of NativeScriptStates over one the resource \
-             seam already handed out, and the write through it is accepted. Lane \
-             S commit 11 (with commit 15 on the seam) inverts this - rewrite the \
-             assertion to expect the `already borrowed` panic."
+            message.contains("NativeScriptStates") && message.contains("already borrowed"),
+            "the refusal must be the borrow cell's own diagnostic naming the \
+             resource, got: {message}"
         );
+
+        // With no overlap left the same call takes the guard, writes the bit
+        // under it, and releases it at the end of the arm.
+        ctx.set_script_enabled(false);
     }
 
     assert!(
@@ -340,11 +354,11 @@ fn native_script_states_mut_writes_through_a_pointer_its_guard_no_longer_covers(
             .get_resource::<NativeScriptStates>()
             .expect("installed above")
             .is_enabled(entity, cid),
-        "the laundered write landed on the world's lifecycle table"
+        "the guarded write landed on the world's lifecycle table"
     );
 
     std::println!(
-        "PIN ctx/mod.rs:456-466 native_script_states_mut -> overlapping exclusive \
-         projection ACCEPTED (inverted by Lane S commit 11)"
+        "PIN ctx/mod.rs native_script_states_mut -> overlapping exclusive \
+         projection REFUSED (closed by Lane S commit 11)"
     );
 }

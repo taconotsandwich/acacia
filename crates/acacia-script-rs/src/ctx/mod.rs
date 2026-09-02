@@ -55,7 +55,8 @@ mod tests;
 use core::ffi::c_void;
 
 use acacia_ecs::{
-    Access, Component, ComponentRegistry, ComponentTypeId, Entity, Resource, World, WorldAccess,
+    Access, BorrowMut, Component, ComponentRegistry, ComponentTypeId, Entity, Resource, World,
+    WorldAccess,
 };
 
 use crate::access::resource_name;
@@ -453,16 +454,24 @@ impl ScriptCtx {
         Some(unsafe { &mut *ptr.as_ptr().cast::<T>() })
     }
 
-    fn native_script_states_mut(&mut self) -> Option<&mut crate::lifecycle::NativeScriptStates> {
-        let states = unsafe {
-            let world = &*self.world_ptr();
-            WorldAccess::from_shared(world)
-                .resources()
-                .borrow_mut::<crate::lifecycle::NativeScriptStates>()
-                .map(|mut states| &mut *states as *mut crate::lifecycle::NativeScriptStates)
-        }?;
-        // SAFETY: exclusive callback dispatch owns this resource projection.
-        Some(unsafe { &mut *states })
+    /// Exclusive access to the lifecycle side table, handed back as the live
+    /// `BorrowCell` guard rather than a reference mapped out of it.
+    ///
+    /// The guard is what makes the projection exclusive: it holds the slot's
+    /// lock for as long as the caller holds the return value, so a second
+    /// exclusive borrow of `NativeScriptStates` taken while the write is in
+    /// flight raises the cell's designed `already borrowed` panic. Returning
+    /// `&mut NativeScriptStates` cannot do that - the guard would drop at the
+    /// end of this function and leave the reference covered by no lock at all.
+    fn native_script_states_mut(
+        &mut self,
+    ) -> Option<BorrowMut<'_, crate::lifecycle::NativeScriptStates>> {
+        // SAFETY: exclusive callback dispatch owns the world for `&mut self`,
+        // and the returned guard borrows `self`, so the world outlives it.
+        let world = unsafe { &*self.world_ptr() };
+        WorldAccess::from_shared(world)
+            .resources()
+            .borrow_mut::<crate::lifecycle::NativeScriptStates>()
     }
 
     /// Whether `node` is a currently-live entity, per world view.
