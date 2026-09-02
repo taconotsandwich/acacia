@@ -5,6 +5,8 @@
 //! split, editor failures as `isError` results rather than JSON-RPC errors --
 //! stay where they are.
 
+use std::sync::Arc;
+
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, Implementation, ListToolsResult,
     PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool,
@@ -24,14 +26,19 @@ use crate::tools;
 /// instead of interleaving on the socket, and a call waiting on the editor
 /// parks its task rather than a thread, leaving the service loop free to answer
 /// pings and notifications while a `render_frame` is in flight.
+///
+/// Cloning shares that one proxy rather than opening a second connection. The
+/// HTTP transport asks for a handler per session, and there is still only one
+/// editor behind them all, so every session queues on the same mutex.
+#[derive(Clone)]
 pub struct EditorMcpServer {
-    proxy: Mutex<ShellProxy>,
+    proxy: Arc<Mutex<ShellProxy>>,
 }
 
 impl EditorMcpServer {
     pub fn new(proxy: ShellProxy) -> Self {
         Self {
-            proxy: Mutex::new(proxy),
+            proxy: Arc::new(Mutex::new(proxy)),
         }
     }
 }

@@ -1,8 +1,11 @@
 //! The one test proving the three control surfaces agree: the world-authoring
-//! scenario driven through MCP `tools/call` lines, answered by the real
-//! `ShellProxy` over the real socket to the real `EditorHost`.
+//! scenario driven through MCP `tools/call`, answered by the real `ShellProxy`
+//! over the real socket to the real `EditorHost`. It runs once per transport --
+//! over the stdio pipe and over the streamable HTTP endpoint -- against the same
+//! expectations, so the payoff transport is held to the parity the others are.
 
 use super::*;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use acacia_editor::host::EditorHost;
@@ -12,39 +15,130 @@ use acacia_editor_protocol::routes::api;
 use acacia_editor_test_support::{
     run_world_authoring, ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation,
 };
+use rmcp::model::CallToolRequestParams;
+use rmcp::service::RunningService;
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::{RoleClient, ServiceExt};
 use serde_json::{json, Value};
 
 use crate::proxy::ShellProxy;
 
-/// The MCP surface as a world-authoring driver. The driver trait is
-/// synchronous, so the driver owns the current-thread runtime that the server
-/// task and the client share; every step blocks on one `tools/call` round trip.
-struct McpWorldDriver {
-    runtime: tokio::runtime::Runtime,
-    client: McpClient,
+/// One transport of this binary, as the scenario drives it: a `tools/call`
+/// round trip returning the response's `result` member in wire shape, then a
+/// hang-up.
+trait McpSurface {
+    async fn call_tool(&mut self, name: &str, arguments: Value) -> Value;
+    async fn hang_up(self);
 }
 
-impl McpWorldDriver {
-    fn connect(socket: PathBuf) -> Self {
+impl McpSurface for McpClient {
+    async fn call_tool(&mut self, name: &str, arguments: Value) -> Value {
+        let response = self
+            .request(
+                "tools/call",
+                json!({ "name": name, "arguments": arguments }),
+            )
+            .await;
+        response["result"].clone()
+    }
+
+    async fn hang_up(self) {
+        self.shutdown().await;
+    }
+}
+
+/// The streamable HTTP surface: the real axum mount on a loopback port, driven
+/// by the SDK's own HTTP client. Nothing here is a stand-in, so the parity
+/// assertion covers the wire a remote agent would actually speak.
+struct HttpSurface {
+    client: RunningService<RoleClient, ()>,
+    server: tokio::task::JoinHandle<()>,
+}
+
+impl HttpSurface {
+    async fn connect(socket: PathBuf) -> Self {
+        let listener = crate::http::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            crate::http::serve_on(listener, socket)
+                .await
+                .expect("the HTTP transport serves");
+        });
+        let transport = StreamableHttpClientTransport::from_uri(format!(
+            "http://{address}{}",
+            crate::http::MCP_PATH
+        ));
+        let client = ().serve(transport).await.expect("the HTTP client completes the handshake");
+        Self { client, server }
+    }
+}
+
+impl McpSurface for HttpSurface {
+    async fn call_tool(&mut self, name: &str, arguments: Value) -> Value {
+        let mut request = CallToolRequestParams::new(name.to_string());
+        if let Some(arguments) = arguments.as_object() {
+            request = request.with_arguments(arguments.clone());
+        }
+        let result = self
+            .client
+            .call_tool(request)
+            .await
+            .expect("the HTTP tools/call round trip");
+        serde_json::to_value(result).expect("a tool result serialises to its wire shape")
+    }
+
+    async fn hang_up(self) {
+        self.client.cancel().await.expect("the HTTP client stops");
+        self.server.abort();
+    }
+}
+
+/// One MCP surface as a world-authoring driver. The driver trait is
+/// synchronous, so the driver owns the runtime the server task and the client
+/// share; every step blocks on one `tools/call` round trip.
+struct McpWorldDriver<S> {
+    runtime: tokio::runtime::Runtime,
+    surface: S,
+}
+
+impl McpWorldDriver<McpClient> {
+    fn stdio(socket: PathBuf) -> Self {
         // The proxy's socket is a tokio one now, so the driver's runtime needs
         // the I/O driver as well as the timer the reply timeout uses.
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
-        let (client, _initialize) = runtime.block_on(McpClient::connect(ShellProxy::new(socket)));
-        Self { runtime, client }
+        let (surface, _initialize) = runtime.block_on(McpClient::connect(ShellProxy::new(socket)));
+        Self { runtime, surface }
     }
+}
 
+impl McpWorldDriver<HttpSurface> {
+    /// Multi-threaded on purpose: the scenario is synchronous, and between two
+    /// of its steps the accept loop and the HTTP client's connection pool still
+    /// have to run -- which a current-thread runtime only does inside
+    /// `block_on`. The binary itself serves one transport and stays on the
+    /// current-thread runtime.
+    fn http(socket: PathBuf) -> Self {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let surface = runtime.block_on(HttpSurface::connect(socket));
+        Self { runtime, surface }
+    }
+}
+
+impl<S: McpSurface> McpWorldDriver<S> {
     fn dispatch(&mut self, api: &str, arguments: Value) -> Result<Value, String> {
-        let response = self.runtime.block_on(self.client.request(
-            "tools/call",
-            json!({
-                "name": "editor.dispatch",
-                "arguments": { "api": api, "arguments": arguments }
-            }),
+        let result = self.runtime.block_on(self.surface.call_tool(
+            "editor.dispatch",
+            json!({ "api": api, "arguments": arguments }),
         ));
-        let result = &response["result"];
         if result["isError"].as_bool() == Some(true) {
             return Err(result["content"][0]["text"]
                 .as_str()
@@ -64,12 +158,12 @@ impl McpWorldDriver {
     }
 
     fn shutdown(self) {
-        let Self { runtime, client } = self;
-        runtime.block_on(client.shutdown());
+        let Self { runtime, surface } = self;
+        runtime.block_on(surface.hang_up());
     }
 }
 
-impl WorldAuthoringDriver for McpWorldDriver {
+impl<S: McpSurface> WorldAuthoringDriver for McpWorldDriver<S> {
     type Error = String;
 
     fn create_project(&mut self, path: &Path) -> Result<(), Self::Error> {
@@ -170,7 +264,25 @@ fn mcp_dispatch_matches_world_authoring_semantics() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("editor.sock");
     let editor = stub_editor_socket(&socket, editor_host_handler);
-    let mut driver = McpWorldDriver::connect(socket);
+    let mut driver = McpWorldDriver::stdio(socket);
+
+    let observation = run_world_authoring(&mut driver, &dir.path().join("project")).unwrap();
+
+    assert_eq!(observation, WorldAuthoringObservation::expected());
+    driver.shutdown();
+    editor.join().unwrap();
+}
+
+/// The same scenario and the same expectations over the streamable HTTP
+/// transport. The editor behind it is the one editor this process talks to, so
+/// the HTTP session reaches it through the same single control connection the
+/// stdio run uses.
+#[test]
+fn http_dispatch_matches_world_authoring_semantics() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("editor.sock");
+    let editor = stub_editor_socket(&socket, editor_host_handler);
+    let mut driver = McpWorldDriver::http(socket);
 
     let observation = run_world_authoring(&mut driver, &dir.path().join("project")).unwrap();
 
@@ -190,7 +302,7 @@ fn a_restarted_shell_is_picked_up_by_the_next_call() {
     let socket = dir.path().join("editor.sock");
 
     let first = stub_editor_socket_for(&socket, editor_host_handler, 1);
-    let mut driver = McpWorldDriver::connect(socket.clone());
+    let mut driver = McpWorldDriver::stdio(socket.clone());
     let before = driver
         .dispatch(api::HEADLESS_SNAPSHOT, json!({}))
         .expect("the first call reaches the first shell");

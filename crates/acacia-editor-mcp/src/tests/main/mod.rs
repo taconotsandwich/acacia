@@ -17,6 +17,7 @@ use tokio::io::{
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
+mod options;
 mod world_authoring;
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);

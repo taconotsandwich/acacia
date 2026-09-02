@@ -1,18 +1,28 @@
 //! `acacia-editor-mcp` -- a Model Context Protocol (MCP) server that lets an agent
 //! drive the RUNNING Acacia editor.
 //!
-//! It serves MCP over stdio through the Rust SDK (`rmcp`) and forwards each tool
-//! call to the live editor's control socket (opened by the shell with
+//! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
+//! the live editor's control socket (opened by the shell with
 //! `ACACIA_EDITOR_SHELL_SERVE=<path>`). So tool calls land on the same
 //! `EditorSession` the window renders -- edits repaint the window, `render_frame`
 //! returns the on-screen pixels, and `play` drives the visible simulation.
 //!
-//! Usage: `acacia-editor-mcp --socket <path>` (or `ACACIA_EDITOR_MCP_SOCKET=<path>`).
+//! Two transports serve the same handler. Stdio is the default and is what a
+//! locally launched agent gets; `--http` serves the streamable HTTP transport of
+//! [`http`] instead, which is the one an agent on another machine can reach at
+//! all.
+//!
+//! Usage: `acacia-editor-mcp [--socket <path>] [--http[=<addr>]]`, or the
+//! environment equivalents `ACACIA_EDITOR_MCP_SOCKET=<path>` and
+//! `ACACIA_EDITOR_MCP_HTTP=<addr>`.
 
+mod http;
 mod proxy;
 mod server;
 mod tools;
 
+use std::ffi::OsString;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -22,51 +32,124 @@ use proxy::ShellProxy;
 use server::EditorMcpServer;
 
 const DEFAULT_SOCKET: &str = "/tmp/acacia-editor.sock";
+const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
+const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
 
-/// Serve until the client hangs up. A current-thread runtime is enough: the
-/// SDK's service loop is one task and every tool call is asynchronous down to
-/// the editor socket, so nothing here blocks a thread (see [`EditorMcpServer`]).
+/// Where a bare `--http` binds: loopback, port 8422. This transport hands
+/// whoever reaches it full control of a live editor, so it stays on the
+/// loopback interface until an address is asked for explicitly.
+const DEFAULT_HTTP_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8422);
+
+/// Serve until the client hangs up (stdio) or the listener fails (HTTP). A
+/// current-thread runtime is enough for either: every tool call is asynchronous
+/// down to the editor socket, so a call in flight parks its task rather than a
+/// thread, and both the SDK's service loop and the HTTP accept loop are tasks
+/// on this one thread (see [`EditorMcpServer`]).
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let server = EditorMcpServer::new(ShellProxy::new(resolve_socket_path()));
-    let running = match server.serve(rmcp::transport::io::stdio()).await {
-        Ok(running) => running,
+    let options = match parse_options(
+        std::env::args().skip(1),
+        std::env::var_os(SOCKET_ENV),
+        std::env::var(HTTP_ENV).ok(),
+    ) {
+        Ok(options) => options,
         Err(err) => {
-            eprintln!("acacia-editor-mcp: MCP initialize failed: {err}");
+            eprintln!("acacia-editor-mcp: {err}");
             return ExitCode::FAILURE;
         }
     };
-    match running.waiting().await {
-        Ok(_) => ExitCode::SUCCESS,
+    let served = match options.http {
+        Some(address) => http::serve(address, options.socket).await,
+        None => serve_stdio(options.socket).await,
+    };
+    match served {
+        Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("acacia-editor-mcp: MCP service task failed: {err}");
+            eprintln!("acacia-editor-mcp: {err}");
             ExitCode::FAILURE
         }
     }
 }
 
-/// Resolve the editor control socket from `--socket <path>`, else the
-/// `ACACIA_EDITOR_MCP_SOCKET` env var, else a default.
-fn resolve_socket_path() -> PathBuf {
-    let mut args = std::env::args().skip(1);
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
+/// Serve one stdio client -- the agent that launched this process -- until it
+/// closes the pipe.
+async fn serve_stdio(socket: PathBuf) -> Result<(), String> {
+    let server = EditorMcpServer::new(ShellProxy::new(socket));
+    let running = server
+        .serve(rmcp::transport::io::stdio())
+        .await
+        .map_err(|err| format!("MCP initialize failed: {err}"))?;
+    running
+        .waiting()
+        .await
+        .map(|_| ())
+        .map_err(|err| format!("MCP service task failed: {err}"))
+}
+
+/// What the command line and the environment asked this process to serve.
+struct Options {
+    /// The editor control socket every tool call is forwarded to.
+    socket: PathBuf,
+    /// `Some(address)` selects the streamable HTTP transport bound there;
+    /// `None` keeps stdio.
+    http: Option<SocketAddr>,
+}
+
+/// Parse `--socket <path>` / `--socket=<path>` and `--http` / `--http=<addr>`,
+/// each falling back to its environment variable (an empty `ACACIA_EDITOR_MCP_HTTP`
+/// means the default address, so the transport can be selected without naming a
+/// port). The environment is passed in rather than read here, which keeps this a
+/// function of its inputs.
+fn parse_options(
+    arguments: impl IntoIterator<Item = String>,
+    socket_env: Option<OsString>,
+    http_env: Option<String>,
+) -> Result<Options, String> {
+    let mut socket = None;
+    let mut http = None;
+    let mut arguments = arguments.into_iter();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
             "--socket" => {
-                if let Some(path) = args.next() {
-                    return PathBuf::from(path);
-                }
+                let path = arguments
+                    .next()
+                    .ok_or_else(|| "--socket needs a path".to_string())?;
+                socket = Some(PathBuf::from(path));
             }
-            other => {
-                if let Some(path) = other.strip_prefix("--socket=") {
-                    return PathBuf::from(path);
+            "--http" => http = Some(DEFAULT_HTTP_ADDR),
+            _ => {
+                if let Some(path) = argument.strip_prefix("--socket=") {
+                    socket = Some(PathBuf::from(path));
+                } else if let Some(address) = argument.strip_prefix("--http=") {
+                    http = Some(parse_http_address(address)?);
+                } else {
+                    return Err(format!("unknown argument '{argument}'"));
                 }
             }
         }
     }
-    if let Some(path) = std::env::var_os("ACACIA_EDITOR_MCP_SOCKET") {
-        return PathBuf::from(path);
+    if http.is_none() {
+        http = match http_env.as_deref().map(str::trim) {
+            Some("") => Some(DEFAULT_HTTP_ADDR),
+            Some(address) => Some(parse_http_address(address)?),
+            None => None,
+        };
     }
-    PathBuf::from(DEFAULT_SOCKET)
+    Ok(Options {
+        socket: socket
+            .or_else(|| socket_env.map(PathBuf::from))
+            .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCKET)),
+        http,
+    })
+}
+
+/// An explicit address is honored as given, non-loopback ones included: reaching
+/// the editor from another machine is the whole point of the HTTP transport, and
+/// a bad address must fail loudly rather than fall back to a different one.
+fn parse_http_address(address: &str) -> Result<SocketAddr, String> {
+    address.parse().map_err(|err| {
+        format!("'{address}' is not an <address>:<port> for the HTTP transport: {err}")
+    })
 }
 
 #[cfg(test)]
