@@ -174,3 +174,71 @@ fn a_custom_property_declaration_is_never_read_as_a_longhand() {
     assert!(refused.is_empty());
     assert_eq!(style.custom_properties.get("--width"), Some("40px"));
 }
+
+#[test]
+fn a_math_function_may_read_a_custom_property() {
+    let dom = TestDom::single("div").with_class("x");
+    let sheet = crate::parser::parse_stylesheet(".x { --gap: 4px; width: calc(var(--gap) * 2); }")
+        .expect("test css must parse");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.width, LengthPercentageAuto::Px(8.0));
+}
+
+#[test]
+fn a_custom_property_may_hold_a_whole_math_function() {
+    let dom = TestDom::single("div").with_class("x");
+    let sheet = crate::parser::parse_stylesheet(".x { --half: calc(50% / 2); width: var(--half); }")
+        .expect("test css must parse");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.width, LengthPercentageAuto::Percent(25.0));
+}
+
+#[test]
+fn a_math_function_may_be_a_var_fallback() {
+    let dom = TestDom::single("div").with_class("x");
+    let sheet = crate::parser::parse_stylesheet(".x { width: var(--gap, calc(2px * 3)); }")
+        .expect("test css must parse");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.width, LengthPercentageAuto::Px(6.0));
+}
+
+/// A math function is read once the environment is known, like every other
+/// value: an unresolved reference inside one is refused with the reference it
+/// could not resolve, not with an arithmetic complaint.
+#[test]
+fn a_math_function_whose_var_stands_for_nothing_has_no_value() {
+    let dom = TestDom::single("div").with_class("x");
+    let sheet = crate::parser::parse_stylesheet(".x { width: calc(var(--gap) * 2); }")
+        .expect("test css must parse");
+
+    let (style, refused) = StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.width, LengthPercentageAuto::Auto);
+    assert_eq!(refused.len(), 1);
+    assert_eq!(
+        refused[0].refusal,
+        StyleRefusal::UnresolvedReference("--gap".to_owned())
+    );
+}
+
+/// A custom property is substituted as it was written, so a math function that
+/// reads one is read whole, once, after the substitution: nothing evaluates a
+/// half of it and writes the result back out for a second pass.
+#[test]
+fn a_math_function_reading_a_custom_property_is_read_after_substitution() {
+    let dom = TestDom::single("div").with_class("x");
+    let sheet = crate::parser::parse_stylesheet(
+        ".x { --outer: 10px; --inner: calc(var(--outer) / 2); width: calc(var(--inner) + 1px); }",
+    )
+    .expect("test css must parse");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.width, LengthPercentageAuto::Px(6.0));
+}

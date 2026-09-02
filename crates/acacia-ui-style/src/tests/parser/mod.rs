@@ -39,3 +39,4 @@ include!("values.rs");
 include!("advanced.rs");
 include!("diagnostics.rs");
 include!("shorthand.rs");
+include!("math.rs");

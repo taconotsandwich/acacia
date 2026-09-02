@@ -1,6 +1,16 @@
 use super::*;
+use crate::calc;
 
 pub(crate) fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+    // A math function stands wherever a number does, and carries the dimension
+    // it works out to: `calc(1px * 2)` is a length, so it is no number here.
+    let math = input.try_parse(|input| match calc::parse(input)? {
+        calc::Value::Number(number) => Ok(number),
+        _ => Err(()),
+    });
+    if let Ok(number) = math {
+        return Ok(number);
+    }
     input.expect_number().map_err(|_| ())
 }
 
@@ -19,6 +29,14 @@ pub(crate) fn parse_length_percentage_auto<'i, 't>(
 pub(crate) fn parse_length_percentage<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<LengthPercentage, ()> {
+    let math = input.try_parse(|input| match calc::parse(input)? {
+        calc::Value::Px(value) => Ok(LengthPercentage::Px(value)),
+        calc::Value::Percent(value) => Ok(LengthPercentage::Percent(value)),
+        calc::Value::Number(_) => Err(()),
+    });
+    if let Ok(value) = math {
+        return Ok(value);
+    }
     if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
         return Ok(LengthPercentage::Percent(pct * 100.0));
     }
