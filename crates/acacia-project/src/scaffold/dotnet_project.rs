@@ -8,6 +8,11 @@ use super::templates::*;
 use super::EnginePaths;
 use super::ProjectError;
 
+/// Project-relative path of the audio bus graph. It is the audio-bus
+/// generator's only input, and unlike the other descriptor sources it is one
+/// file rather than a tree, so both the props and the build name it directly.
+pub const PROJECT_AUDIO_MIXER_CONFIG: &str = "settings/project/audio_mixer.toml";
+
 /// Failure resolving which `.csproj` under a project is the *entry* game
 /// assembly (the one the engine loads and that emits the runtime bootstrap).
 ///
@@ -182,11 +187,30 @@ pub fn generate_directory_build_props(
     let cache_dir = acacia_paths::project_cache_dir(project_dir);
     let script_bin_path = xml_escape(&cache_dir.join("scripts/bin").to_string_lossy());
     let script_obj_path = xml_escape(&cache_dir.join("scripts/obj").to_string_lossy());
+    // The three descriptor sources the Roslyn generators read. Authored assets
+    // live in `assets`; morph bindings are baked into the machine-local tree by
+    // the engine rather than authored; the audio mixer graph is a single file.
+    // Each reaches the compiler as `<AdditionalFiles>`, which is what makes the
+    // generated C# live in the IDE instead of waiting for a player build.
     let project_asset_glob = xml_escape(
         &project_dir
             .join("assets")
             .join("**")
             .join("*.acaciadata")
+            .to_string_lossy(),
+    );
+    let morph_binding_glob = xml_escape(
+        &project_dir
+            .join(acacia_paths::PROJECT_MACHINE_LOCAL_DIR)
+            .join("bindings")
+            .join("morphs")
+            .join("**")
+            .join("*.acaciadata")
+            .to_string_lossy(),
+    );
+    let audio_mixer_config = xml_escape(
+        &project_dir
+            .join(PROJECT_AUDIO_MIXER_CONFIG)
             .to_string_lossy(),
     );
     let analyzer_section = match &paths.source_generator_dll {
@@ -424,10 +448,13 @@ pub fn generate_directory_build_props(
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
     <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
+    <CompilerVisibleProperty Include="RootNamespace" />
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
     <AdditionalFiles Include="{project_asset_glob}" />
+    <AdditionalFiles Include="{morph_binding_glob}" />
+    <AdditionalFiles Include="{audio_mixer_config}" />
     <Using Include="System.Numerics" />
   </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}
 </Project>
@@ -500,7 +527,7 @@ pub fn generate_project_audio_buses(
     project_dir: &Path,
     namespace: &str,
 ) -> Result<PathBuf, ProjectError> {
-    let config_path = project_dir.join("settings/project/audio_mixer.toml");
+    let config_path = project_dir.join(PROJECT_AUDIO_MIXER_CONFIG);
     let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
         .map_err(|e| ProjectError::Other(e.to_string()))?;
     let csharp = acacia_bindgen::audio_bus_gen::emit_csharp_audio_buses(

@@ -16,6 +16,7 @@ fn project_registry_toml(project: &std::path::Path) -> String {
 }
 
 include!("project_files.rs");
+include!("build_props.rs");
 include!("templates.rs");
 include!("package_and_helpers.rs");
 include!("rust_template.rs");
