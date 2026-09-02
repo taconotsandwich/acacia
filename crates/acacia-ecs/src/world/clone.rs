@@ -131,6 +131,10 @@ impl World {
             free_list: self.free_list.clone(),
             alive_count: self.alive_count,
             next_index: AtomicU32::new(self.next_index.load(Ordering::Relaxed)),
+            // The snapshot copies the entity table verbatim, so a release the
+            // source has queued but not applied is equally unapplied here;
+            // carrying it keeps both allocators in step.
+            pending_reserved_releases: Mutex::new(self.pending_reserved_releases.lock().clone()),
             entity_ids: self.entity_ids.clone(),
             id_to_entity: self.id_to_entity.clone(),
             archetypes: self.archetypes.clone_deep(),

@@ -36,6 +36,36 @@ fn reserve_entity_requires_declared_structural_allocation_write_access() {
     let _ = cell.reserve_entity();
 }
 
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "did not declare entity allocator write access")]
+fn release_reserved_entity_requires_declared_allocator_write_access() {
+    let mut world = World::new();
+    let entity = world.reserve_entity();
+    let access = Access::new();
+    let _debug_scope = debug_access_scope(&access);
+    let cell = WorldAccess::from_world(&mut world);
+    let _ = cell.release_reserved_entity(entity);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn release_reserved_entity_allows_declared_allocator_write_access() {
+    let mut world = World::new();
+    let entity = world.reserve_entity();
+    let mut access = Access::new();
+    access.add_entity_allocator_write();
+    access.add_world_structural_allocation_write();
+    let _debug_scope = debug_access_scope(&access);
+    let released = {
+        let cell = WorldAccess::from_world(&mut world);
+        cell.release_reserved_entity(entity)
+    };
+    assert!(released);
+    world.materialize_reserved();
+    assert!(!world.is_alive(entity));
+}
+
 #[test]
 fn get_component_projects_typed_storage() {
     #[derive(Debug, PartialEq)]

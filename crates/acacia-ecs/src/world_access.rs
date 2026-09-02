@@ -151,7 +151,7 @@ fn assert_entity_allocator_write() {
     with_current_access(|access| {
         assert!(
             access.writes_entity_allocator(),
-            "system reserved an entity but did not declare entity allocator write access",
+            "system wrote the entity allocator but did not declare entity allocator write access",
         );
     });
 }
@@ -161,7 +161,7 @@ fn assert_world_structural_allocation_write() {
     with_current_access(|access| {
         assert!(
             access.writes_world_structural_allocation(),
-            "system reserved an entity but did not declare world structural allocation write access",
+            "system wrote the entity allocator but did not declare world structural allocation write access",
         );
     });
 }
@@ -219,6 +219,31 @@ impl<'w> WorldAccess<'w> {
             .reservation_cursor()
             .fetch_add(1, Ordering::Relaxed);
         Entity::new(index, 1)
+    }
+
+    /// Roll back a reservation without exclusive world access.
+    ///
+    /// Returns `true` only when `entity` is, at the time of this call, a live
+    /// reservation that has not been inserted into an archetype and is not
+    /// already queued for release. A flushed entity, a dead entity, a stale
+    /// generation and a second release all return `false`.
+    ///
+    /// The release is recorded immediately and applied at the next exclusive
+    /// allocator entry point -- [`World::spawn`], [`World::reserve_entity`],
+    /// [`World::release_reserved_entity`], [`World::flush_reserved_entity`],
+    /// [`World::despawn`], or a `CommandQueue::apply` flush -- each of which
+    /// drains queued releases before doing anything else. Until one of those
+    /// runs the entity still reads as alive through
+    /// [`is_alive`](Self::is_alive). Once applied, `is_alive` is false, the
+    /// generation is bumped, the index returns to the free list, and the next
+    /// `World::reserve_entity` or `World::spawn` reuses it.
+    pub fn release_reserved_entity(&self, entity: Entity) -> bool {
+        #[cfg(debug_assertions)]
+        {
+            assert_entity_allocator_write();
+            assert_world_structural_allocation_write();
+        }
+        self.world.release_reserved_entity_shared(entity)
     }
 
     /// Get a shared reference to the archetype storage.
