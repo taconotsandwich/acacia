@@ -205,3 +205,206 @@ fn a_rule_authored_on_a_block_covers_the_inlines_in_it() {
         );
     }
 }
+
+/// The rules one `style` paints under `underline`, at an authored 2px
+/// thickness so the pattern each style repeats is measured in a known unit,
+/// ordered the way they run along the text.
+fn rules_in_style(style: &str) -> Vec<acacia_ui_paint::UiRectInstance> {
+    let (world, _) = painted_decoration(
+        &format!("text-decoration: underline {style} 2px;"),
+        "Handgloves",
+    );
+    let mut rules = painted_rules(&world);
+    rules.sort_by(|left, right| left.position[0].total_cmp(&right.position[0]));
+    rules
+}
+
+/// Whichever style a rule is drawn in, it marks the same text: every style is
+/// built from the one placement the shaper made, so they all start and end
+/// where the solid rule does and are drawn at the authored thickness.
+#[test]
+fn every_drawn_style_marks_the_run_a_solid_rule_marks() {
+    let solid = rules_in_style("solid");
+    assert_eq!(
+        solid.len(),
+        1,
+        "a solid rule is one unbroken rect: {solid:?}"
+    );
+    let start = solid[0].position[0];
+    let end = start + solid[0].size[0];
+
+    for style in ["double", "dotted", "dashed", "wavy"] {
+        let rules = rules_in_style(style);
+        assert!(!rules.is_empty(), "`{style}` should draw something");
+        assert_eq!(
+            rules[0].position[0], start,
+            "`{style}` should start where the solid rule does"
+        );
+        let far = rules
+            .iter()
+            .map(|rule| rule.position[0] + rule.size[0])
+            .fold(f32::MIN, f32::max);
+        // A broken rule can stop a gap short of the run end, never past it:
+        // the widest such gap is a dashed period less its mark, which at the
+        // authored 2px unit is 4px.
+        assert!(
+            far <= end + 0.01 && end - far <= 4.0,
+            "`{style}` should mark the run to its end: {far} vs {end}"
+        );
+        for rule in &rules {
+            assert_eq!(
+                rule.size[1], 2.0,
+                "`{style}` should draw at the authored thickness: {rules:?}"
+            );
+            assert_eq!(
+                rule.color, solid[0].color,
+                "`{style}` should draw in the same colour"
+            );
+        }
+    }
+}
+
+/// `double` is the one style that draws twice: a second rule a gap below the
+/// first, which stays where the single rule would have been.
+#[test]
+fn a_double_rule_is_two_rules_a_gap_below_the_first() {
+    let solid = rules_in_style("solid");
+    let rules = rules_in_style("double");
+
+    assert_eq!(rules.len(), 2, "double draws a pair: {rules:?}");
+    assert_eq!(rules[0].size, rules[1].size, "the pair is drawn alike");
+    assert_eq!(
+        rules[0].position[1], solid[0].position[1],
+        "the upper of the pair is where the single rule sits"
+    );
+    assert_eq!(
+        rules[1].position[1] - rules[0].position[1],
+        4.0,
+        "the lower hangs two thicknesses below it"
+    );
+}
+
+/// A dotted rule is a row of short marks and a dashed one a row of long marks,
+/// both on the line the solid rule holds, and both cut at the end of the run
+/// rather than overhanging the text they mark.
+#[test]
+fn a_broken_rule_repeats_marks_along_the_line_it_holds() {
+    let dotted = rules_in_style("dotted");
+    let dashed = rules_in_style("dashed");
+    assert!(
+        dotted.len() > dashed.len(),
+        "dots are shorter and closer than dashes: {} vs {}",
+        dotted.len(),
+        dashed.len()
+    );
+
+    for (marks, mark, period) in [(dotted, 2.0f32, 4.0f32), (dashed, 6.0, 10.0)] {
+        assert!(marks.len() > 1, "a broken rule repeats: {marks:?}");
+        for pair in marks.windows(2) {
+            assert!(
+                (pair[1].position[0] - pair[0].position[0] - period).abs() <= 0.01,
+                "marks repeat every {period}: {marks:?}"
+            );
+            assert_eq!(pair[0].size[0], mark, "a full mark is {mark} long");
+            assert_eq!(
+                pair[0].position[1], pair[1].position[1],
+                "a broken rule stays on one line"
+            );
+        }
+        let last = marks.last().expect("checked above");
+        assert!(
+            last.size[0] > 0.0 && last.size[0] <= mark,
+            "the mark the run ends inside is cut there: {last:?}"
+        );
+    }
+}
+
+/// A wavy rule swings below the placement it was given and back up to it, so
+/// its crest marks the text at the height a solid rule would have.
+#[test]
+fn a_wavy_rule_swings_below_the_placement_a_solid_rule_uses() {
+    let solid = rules_in_style("solid");
+    let wavy = rules_in_style("wavy");
+    let tops: Vec<f32> = wavy.iter().map(|rule| rule.position[1]).collect();
+
+    let crest = tops.iter().copied().fold(f32::MAX, f32::min);
+    let trough = tops.iter().copied().fold(f32::MIN, f32::max);
+    assert_eq!(
+        crest, solid[0].position[1],
+        "the wave crests where the solid rule sits"
+    );
+    assert!(
+        (trough - crest - 4.0).abs() <= 0.01,
+        "the wave swings two thicknesses below its crest: {crest} to {trough}"
+    );
+    assert!(
+        tops.windows(2).any(|pair| pair[0] < pair[1]),
+        "the wave should fall: {tops:?}"
+    );
+    assert!(
+        tops.windows(2).any(|pair| pair[0] > pair[1]),
+        "the wave should rise again: {tops:?}"
+    );
+}
+
+/// A rule is emitted into the geometry of the node whose glyphs it marks, so
+/// whatever clips those glyphs clips it too, in the same batch scissor.
+#[test]
+fn a_rule_is_clipped_with_the_glyphs_it_marks() {
+    let (world, _) = painted_decoration(
+        "text-decoration: underline; overflow: hidden; width: 40px;",
+        "Handgloves and gloves again",
+    );
+    let batches = &world.resource::<UiDrawList>().batches;
+
+    let text = batches
+        .iter()
+        .find(|batch| batch.kind == BatchKind::Text)
+        .expect("the glyphs should be batched");
+    let rule = batches
+        .iter()
+        .find(|batch| batch.kind == BatchKind::Rect)
+        .expect("the underline should be batched");
+    assert!(
+        text.scissor.is_some(),
+        "the clip should reach the glyphs: {batches:?}"
+    );
+    assert_eq!(
+        rule.scissor, text.scissor,
+        "a rule is clipped exactly like the run it marks: {batches:?}"
+    );
+}
+
+/// A rule is placed against the same origin as the glyphs it marks, so moving
+/// the text moves the rule by the same amount.
+#[test]
+fn a_rule_moves_with_the_glyphs_it_marks() {
+    fn placed(css: &str) -> ([f32; 2], [f32; 2]) {
+        let (world, _) = painted_decoration(css, "Handgloves");
+        let list = world.resource::<UiDrawList>();
+        (
+            list.rect_instances[0].position,
+            list.text_instances[0].position,
+        )
+    }
+
+    let (rule, glyph) = placed("text-decoration: underline;");
+    let (moved_rule, moved_glyph) =
+        placed("text-decoration: underline; margin-left: 30px; margin-top: 10px;");
+
+    assert_eq!(
+        moved_rule[0] - rule[0],
+        30.0,
+        "the text moved right by its margin, so the rule did"
+    );
+    assert_eq!(
+        moved_rule[0] - rule[0],
+        moved_glyph[0] - glyph[0],
+        "the rule and its glyphs move together across"
+    );
+    assert_eq!(
+        moved_rule[1] - rule[1],
+        moved_glyph[1] - glyph[1],
+        "the rule and its glyphs move together down"
+    );
+}

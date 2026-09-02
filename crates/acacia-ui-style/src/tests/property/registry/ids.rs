@@ -89,6 +89,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (182, "text-decoration-line", "underline line-through"),
     (183, "text-decoration-color", "red"),
     (184, "text-decoration-thickness", "2px"),
+    (185, "text-decoration-style", "wavy"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
     (192, "transition", "opacity 0.2s ease"),
@@ -207,7 +208,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("border-color", "red"),
         ("border-radius", "4px"),
         ("border-image", "url(\"panel.png\") 10 fill"),
-        ("text-decoration", "underline 2px red"),
+        ("text-decoration", "underline wavy 2px red"),
     ];
     let names: Vec<&str> = shorthand_css_names().collect();
     let sampled: Vec<&str> = sample.iter().map(|(name, _)| *name).collect();

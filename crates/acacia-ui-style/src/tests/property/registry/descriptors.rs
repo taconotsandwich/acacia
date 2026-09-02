@@ -185,6 +185,7 @@ fn inheritance_matches_documented_css_behavior() {
             "text-decoration-line",
             "text-decoration-color",
             "text-decoration-thickness",
+            "text-decoration-style",
         ]
     );
 }

@@ -206,3 +206,23 @@ impl TextDecorationThickness {
         }
     }
 }
+
+/// CSS `text-decoration-style`: how one rule is drawn along its run.
+///
+/// The style changes the ink, never the placement: every one of these is drawn
+/// from the same run the font placed, so a decoration marks the same text
+/// whichever style it is drawn in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextDecorationStyle {
+    /// One unbroken rule, the initial value.
+    #[default]
+    Solid,
+    /// Two rules a gap apart.
+    Double,
+    /// A row of square dots.
+    Dotted,
+    /// A row of dashes.
+    Dashed,
+    /// A rule that swings below its placement and back up to it.
+    Wavy,
+}

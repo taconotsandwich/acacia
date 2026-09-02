@@ -343,3 +343,43 @@ fn an_invalid_gap_shorthand_writes_no_axis() {
     let (sheet, _) = parse_stylesheet_with_diagnostics(".x { gap: 4px -8px; }");
     assert!(sheet.rules[0].declarations.is_empty());
 }
+
+/// The drawn style a `text-decoration` expansion writes.
+fn decoration_style(css: &str) -> TextDecorationStyle {
+    let props = properties(css);
+    match props.last() {
+        Some(CssProperty::TextDecorationStyle(style)) => *style,
+        other => panic!("expected a decoration style last, got {other:?}"),
+    }
+}
+
+#[test]
+fn the_text_decoration_shorthand_reads_a_style_wherever_it_is_written() {
+    assert_eq!(
+        decoration_style(".x { text-decoration: underline wavy; }"),
+        TextDecorationStyle::Wavy
+    );
+    assert_eq!(
+        decoration_style(".x { text-decoration: dotted underline; }"),
+        TextDecorationStyle::Dotted
+    );
+    assert_eq!(
+        decoration_style(".x { text-decoration: underline dashed 2px red; }"),
+        TextDecorationStyle::Dashed
+    );
+    // A part left out of a shorthand resets to its initial value, so text a
+    // later rule decorates is drawn solid again.
+    assert_eq!(
+        decoration_style(".x { text-decoration: underline red; }"),
+        TextDecorationStyle::Solid
+    );
+}
+
+#[test]
+fn a_text_decoration_shorthand_naming_two_styles_writes_nothing() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { text-decoration: wavy dotted; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("text-decoration"));
+}

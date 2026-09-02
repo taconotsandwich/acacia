@@ -11,7 +11,7 @@ use acacia_ui_paint::{
 use acacia_ui_style::{
     BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue,
     BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color, ComputedStyle, Display,
-    LengthPercentage, Overflow, TextAlign, Visibility,
+    LengthPercentage, Overflow, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 
@@ -27,6 +27,7 @@ use super::{
 
 mod builder;
 mod cache;
+mod decoration;
 mod geometry;
 mod nine_slice;
 mod selection;

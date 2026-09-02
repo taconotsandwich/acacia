@@ -94,6 +94,7 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
             "text-decoration-line",
             "text-decoration-color",
             "text-decoration-thickness",
+            "text-decoration-style",
         ],
     },
 ];
@@ -419,17 +420,24 @@ pub(crate) fn parse_shorthand_lp<'i, 't>(
     }
 }
 
-/// `text-decoration: <line> || <color> || <thickness>`. Each part may appear
-/// once, in any order; the parts left out reset to their initial values, as a
-/// CSS shorthand does.
+/// `text-decoration: <line> || <style> || <color> || <thickness>`. Each part may
+/// appear once, in any order; the parts left out reset to their initial values,
+/// as a CSS shorthand does.
 fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
     let mut line = None;
     let mut color = None;
     let mut thickness = None;
+    let mut style = None;
     while !input.is_exhausted() {
         if line.is_none() {
             if let Ok(value) = input.try_parse(parse_text_decoration_line) {
                 line = Some(value);
+                continue;
+            }
+        }
+        if style.is_none() {
+            if let Ok(value) = input.try_parse(parse_text_decoration_style) {
+                style = Some(value);
                 continue;
             }
         }
@@ -447,12 +455,13 @@ fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssP
         }
         return Err(());
     }
-    if line.is_none() && color.is_none() && thickness.is_none() {
+    if line.is_none() && color.is_none() && thickness.is_none() && style.is_none() {
         return Err(());
     }
     Ok(vec![
         CssProperty::TextDecorationLine(line.unwrap_or_default()),
         CssProperty::TextDecorationColor(color.unwrap_or_default()),
         CssProperty::TextDecorationThickness(thickness.unwrap_or_default()),
+        CssProperty::TextDecorationStyle(style.unwrap_or_default()),
     ])
 }

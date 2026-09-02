@@ -375,6 +375,24 @@ pub(crate) fn parse_text_decoration_color<'i, 't>(
     parse_color(input).map(TextDecorationColor::Color)
 }
 
+/// CSS `text-decoration-style`: `solid | double | dotted | dashed | wavy`.
+///
+/// The registry row parses the same list; this is the form the `text-decoration`
+/// shorthand reads, which needs a parser it can rewind past.
+pub(crate) fn parse_text_decoration_style<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<TextDecorationStyle, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.as_ref() {
+        "solid" => Ok(TextDecorationStyle::Solid),
+        "double" => Ok(TextDecorationStyle::Double),
+        "dotted" => Ok(TextDecorationStyle::Dotted),
+        "dashed" => Ok(TextDecorationStyle::Dashed),
+        "wavy" => Ok(TextDecorationStyle::Wavy),
+        _ => Err(()),
+    }
+}
+
 /// CSS `text-decoration-thickness`: `auto | <length>`.
 ///
 /// A percentage has no form here: CSS resolves one against the font size, which

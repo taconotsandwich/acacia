@@ -30,9 +30,9 @@ pub use property::{
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Display,
     FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
     LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides, TextAlign,
-    TextDecorationColor, TextDecorationLine, TextDecorationThickness, TextOverflow, TextSpacing,
-    TimingFunction, TrackSize, Transition, TransitionProperty, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TimingFunction, TrackSize, Transition, TransitionProperty,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};

@@ -156,6 +156,7 @@ entry ee5adce9-868e-5093-bbd8-d45451553cc4 attribute max acacia-ui-core.attribut
 entry ef30c543-18ea-51c8-a7f7-434290088668 property flex-direction acacia-ui-style.property.flex-direction coverage=ui_style_cascade
 entry ef931d7d-502f-5c36-b177-a8034198ed0a attribute id acacia-ui-core.attribute.id coverage=ui_document_structure
 entry f026b6fb-8925-5baa-95c2-f53fd960d891 element nav acacia-ui-core.element.nav coverage=ui_document_structure
+entry f3fa0dd8-7b1a-56bd-8e65-ea569ec694f8 property text-decoration-style acacia-ui-style.property.text-decoration-style coverage=ui_style_cascade
 entry f5e7487f-0455-56cc-b2d1-dd9db25a7faa property opacity acacia-ui-style.property.opacity coverage=ui_style_cascade
 entry f6517e0f-024d-512e-b1da-13d183988eba element p acacia-ui-core.element.p coverage=ui_document_text
 entry f741c660-0401-5912-9a74-04b286b3db14 property max-width acacia-ui-style.property.max-width coverage=ui_style_cascade

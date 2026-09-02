@@ -186,10 +186,10 @@ fn append_shaped_text(
 /// Emit the rules `text-decoration` asks for on one shaped line.
 ///
 /// The rules come from the shape, which placed them from the fonts its runs
-/// shaped in; the style decides which of them are drawn, in what colour, and
-/// how thick. Underline and overline go in with the other rects, behind the
-/// glyphs; line-through goes over them, which is the painting order CSS Text
-/// Decoration states.
+/// shaped in; the style decides which of them are drawn, in what colour, how
+/// thick, and in which of the drawn styles. Underline and overline go in with
+/// the other rects, behind the glyphs; line-through goes over them, which is
+/// the painting order CSS Text Decoration states.
 #[allow(clippy::too_many_arguments)]
 fn append_decorations(
     geo: &mut NodeGeometry,
@@ -207,20 +207,17 @@ fn append_decorations(
     let color = style.text_decoration_color.resolve(color);
     let color = [color.r, color.g, color.b, color.a * opacity];
     let thickness = style.text_decoration_thickness;
+    let drawn = style.text_decoration_style;
     for run in &line.decorations {
         let x = layout.x + text_offset_x + run.x;
         let mut rule = |top: f32, from_font: f32, over_text: bool| {
             let height = thickness.resolve(from_font);
-            if height <= 0.0 || run.width <= 0.0 {
-                return;
-            }
-            let instance =
-                UiRectInstance::fill([x, layout.y + top], [run.width, height], color, [0.0; 4]);
-            if over_text {
-                geo.over_text_rects.push(instance);
+            let bucket = if over_text {
+                &mut geo.over_text_rects
             } else {
-                geo.rects.push(instance);
-            }
+                &mut geo.rects
+            };
+            decoration::push_rule(bucket, drawn, x, layout.y + top, run.width, height, color);
         };
         if lines.underline {
             rule(run.underline_top, run.underline_thickness, false);

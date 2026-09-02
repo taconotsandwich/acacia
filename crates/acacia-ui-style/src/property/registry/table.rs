@@ -636,6 +636,20 @@ properties! {
         inherit yes,
         kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
 
+    // The style is how a rule is drawn, not where it goes: every style is drawn
+    // from the placement the font already stated, so this changes ink alone.
+    185, "text-decoration-style", TextDecorationStyle -> text_decoration_style,
+        grammar keywords!(CssProperty::TextDecorationStyle {
+            "solid" => TextDecorationStyle::Solid,
+            "double" => TextDecorationStyle::Double,
+            "dotted" => TextDecorationStyle::Dotted,
+            "dashed" => TextDecorationStyle::Dashed,
+            "wavy" => TextDecorationStyle::Wavy,
+        }),
+        initial "solid",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

@@ -482,3 +482,29 @@ fn invalid_word_spacing_values_reported() {
         assert_eq!(diags[0].property.as_deref(), Some("word-spacing"));
     }
 }
+
+#[test]
+fn text_decoration_style_keywords_parse() {
+    for (css, expected) in [
+        ("solid", TextDecorationStyle::Solid),
+        ("double", TextDecorationStyle::Double),
+        ("dotted", TextDecorationStyle::Dotted),
+        ("dashed", TextDecorationStyle::Dashed),
+        ("wavy", TextDecorationStyle::Wavy),
+    ] {
+        match inline_longhand("text-decoration-style", css) {
+            CssProperty::TextDecorationStyle(value) => assert_eq!(value, expected, "{css}"),
+            other => panic!("expected TextDecorationStyle, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_style_no_rule_is_drawn_in_is_reported() {
+    let (sheet, diags) =
+        parse_stylesheet_with_diagnostics(".x { text-decoration-style: squiggly; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("text-decoration-style"));
+}
