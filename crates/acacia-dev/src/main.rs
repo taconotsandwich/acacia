@@ -34,6 +34,7 @@ mod source_text_ratchet;
 mod test_artifacts;
 mod toolchain;
 mod ui_session;
+mod unsafe_budget;
 mod verify;
 mod warnings;
 
