@@ -48,10 +48,6 @@ pub(super) fn managed_engine_package_defines_for_build(
         .join(";")
 }
 
-pub(super) fn managed_tooling_package_defines(ctx: &BuildContext) -> String {
-    acacia_engine_packages::managed_engine_package_defines(&ctx.engine_packages)
-}
-
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, CliError> {
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
@@ -325,11 +321,10 @@ fn refresh_project_directory_build_props(
     // Directory.Build.props is shared IDE/tooling state, not a build artifact.
     // Keep it on the project's ordinary package surface; server-only symbols
     // are supplied as command-line MSBuild properties to the isolated build.
-    let package_defines = managed_tooling_package_defines(ctx);
     acacia_project::scaffold::generate_directory_build_props(
         &props_project_dir,
         &paths,
-        &package_defines,
+        &ctx.engine_packages,
         entry_csproj,
         managed_project_references,
     )

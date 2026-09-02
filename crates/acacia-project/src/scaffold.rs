@@ -3,9 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_engine_packages::{
-    managed_engine_package_defines, resolve_engine_packages, ResolvedEnginePackages,
-};
+use acacia_engine_packages::{resolve_engine_packages, ResolvedEnginePackages};
 
 mod dotnet_project;
 mod rust_project;
@@ -254,7 +252,6 @@ fn finalize_sample_project(
                 let resolved_packages = manifest
                     .resolve_engine_packages()
                     .map_err(|err| ProjectError::Other(err.to_string()))?;
-                let package_defines = managed_engine_package_defines(&resolved_packages);
                 let entry_csproj = resolve_entry_csproj(
                     &project_dir.join("assets/scripts"),
                     manifest.scripting.entry_assembly.as_deref(),
@@ -263,7 +260,7 @@ fn finalize_sample_project(
                 generate_directory_build_props(
                     project_dir,
                     paths,
-                    &package_defines,
+                    &resolved_packages,
                     entry_csproj.as_deref(),
                     &[],
                 )?;
@@ -406,7 +403,6 @@ fn create_project_package_driven(
         skip_git_init,
         engine_paths,
     } = options;
-    let package_defines = managed_engine_package_defines(&resolved_packages);
     let template = sample_templates::resolve_template(sample_id)?;
     create_project_from_sample(project_dir, name, force, &template, true, None)?;
 
@@ -456,7 +452,7 @@ fn create_project_package_driven(
             Some(paths) => generate_directory_build_props(
                 project_dir,
                 paths,
-                &package_defines,
+                &resolved_packages,
                 Some(&entry_csproj),
                 &[],
             )?,

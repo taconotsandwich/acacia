@@ -22,7 +22,7 @@ use managed::{
     EditorDotnetTools,
 };
 pub(super) use managed::{
-    ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
+    ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg,
     resolve_engine_paths, write_directory_build_props_if_available,
 };
 #[cfg(test)]
@@ -215,7 +215,8 @@ pub fn run_build_scripts_blocking(
     }
     let manifest = ProjectManifest::load(project_dir)?;
     require_csharp_scripting_package(&manifest)?;
-    let package_defines = managed_package_defines_for_manifest(&manifest)?;
+    let packages = managed_packages_for_manifest(&manifest)?;
+    let package_defines = acacia_engine_packages::managed_engine_package_defines(&packages);
     // Raw workspace runs rebuild the editor-side .NET projects before compiling
     // user scripts. Bundled app runs consume the bundled DLLs instead; rebuilding
     // repo-hosted helper projects from an app process runs into macOS document
@@ -251,7 +252,7 @@ pub fn run_build_scripts_blocking(
     refresh_directory_build_props(
         project_dir,
         editor_dotnet_tools.as_ref(),
-        &package_defines,
+        &packages,
         Some(&csproj),
     )?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);

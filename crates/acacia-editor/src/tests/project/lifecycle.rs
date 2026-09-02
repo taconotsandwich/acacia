@@ -154,7 +154,8 @@ enabled = [
     )
     .unwrap();
 
-    let defines = managed_package_defines_for_manifest(&manifest).unwrap();
+    let packages = managed_packages_for_manifest(&manifest).unwrap();
+    let defines = acacia_engine_packages::managed_engine_package_defines(&packages);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"));

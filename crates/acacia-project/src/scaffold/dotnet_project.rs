@@ -3,6 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_engine_packages::{managed_engine_package_defines, ResolvedEnginePackages};
+
 use super::csharp_project_namespace;
 use super::templates::*;
 use super::EnginePaths;
@@ -171,17 +173,18 @@ pub fn resolve_entry_csproj(
 pub fn generate_directory_build_props(
     project_dir: &Path,
     paths: &EnginePaths,
-    package_defines: &str,
+    packages: &ResolvedEnginePackages,
     entry_csproj: Option<&Path>,
     managed_project_references: &[PathBuf],
 ) -> Result<(), ProjectError> {
     let engine_path = xml_escape(&paths.engine_dll.to_string_lossy());
+    let package_defines = managed_engine_package_defines(packages);
     let package_define_property = if package_defines.is_empty() {
         String::new()
     } else {
         format!(
             "\n    <AcaciaEnginePackageDefines>{}</AcaciaEnginePackageDefines>",
-            xml_escape(package_defines)
+            xml_escape(&package_defines)
         )
     };
     let cache_dir = acacia_paths::project_cache_dir(project_dir);
@@ -208,11 +211,15 @@ pub fn generate_directory_build_props(
             .join("*.acaciadata")
             .to_string_lossy(),
     );
-    let audio_mixer_config = xml_escape(
-        &project_dir
-            .join(PROJECT_AUDIO_MIXER_CONFIG)
-            .to_string_lossy(),
-    );
+    let audio_mixer_config = project_dir.join(PROJECT_AUDIO_MIXER_CONFIG);
+    let audio_mixer_input = if packages.contains("acacia-audio") && audio_mixer_config.is_file() {
+        format!(
+            "\n    <AdditionalFiles Include=\"{}\" />",
+            xml_escape(&audio_mixer_config.to_string_lossy())
+        )
+    } else {
+        String::new()
+    };
     let analyzer_section = match &paths.source_generator_dll {
         Some(p) => format!(
             "\n    <Analyzer Include=\"{}\" />",
@@ -453,8 +460,7 @@ pub fn generate_directory_build_props(
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
     <AdditionalFiles Include="{project_asset_glob}" />
-    <AdditionalFiles Include="{morph_binding_glob}" />
-    <AdditionalFiles Include="{audio_mixer_config}" />
+    <AdditionalFiles Include="{morph_binding_glob}" />{audio_mixer_input}
     <Using Include="System.Numerics" />
   </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}
 </Project>

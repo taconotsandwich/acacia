@@ -209,10 +209,9 @@ enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-phy
 
     let client_defines = managed::managed_engine_package_defines(&client);
     let server_defines = managed::managed_engine_package_defines(&server);
-    let server_tooling_defines = managed::managed_tooling_package_defines(&server);
     assert!(!client_defines.contains("ACACIA_SERVER"));
     assert!(server_defines.contains("ACACIA_SERVER"));
-    assert!(!server_tooling_defines.contains("ACACIA_SERVER"));
+    assert!(!defines.contains("ACACIA_SERVER"));
 }
 
 #[test]

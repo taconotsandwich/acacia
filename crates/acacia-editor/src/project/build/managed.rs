@@ -31,13 +31,13 @@ pub(in crate::project) fn write_directory_build_props_if_available(
         return Ok(());
     };
     let manifest = ProjectManifest::load(project_dir)?;
-    let package_defines = managed_package_defines_for_manifest(&manifest)?;
+    let packages = managed_packages_for_manifest(&manifest)?;
     let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     let entry_csproj = resolve_entry_game_csproj(project_dir, &manifest);
     scaffold::generate_directory_build_props(
         project_dir,
         &paths,
-        &package_defines,
+        &packages,
         entry_csproj.as_deref(),
         &package_script_projects,
     )?;
@@ -47,7 +47,7 @@ pub(in crate::project) fn write_directory_build_props_if_available(
 pub(super) fn refresh_directory_build_props(
     project_dir: &Path,
     tools: Option<&EditorDotnetTools>,
-    package_defines: &str,
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
     entry_csproj: Option<&Path>,
 ) -> Result<(), EditorProjectError> {
     let manifest = ProjectManifest::load(project_dir)?;
@@ -56,7 +56,7 @@ pub(super) fn refresh_directory_build_props(
         scaffold::generate_directory_build_props(
             project_dir,
             &tools.engine_paths,
-            package_defines,
+            packages,
             entry_csproj,
             &package_script_projects,
         )?;
@@ -160,13 +160,10 @@ pub(in crate::project) fn resolve_engine_paths() -> Option<scaffold::EnginePaths
     resolve_editor_dotnet_tools().map(|tools| tools.engine_paths)
 }
 
-pub(in crate::project) fn managed_package_defines_for_manifest(
+pub(in crate::project) fn managed_packages_for_manifest(
     manifest: &ProjectManifest,
-) -> Result<String, EditorProjectError> {
-    let packages = manifest.resolve_engine_packages()?;
-    Ok(acacia_engine_packages::managed_engine_package_defines(
-        &packages,
-    ))
+) -> Result<acacia_engine_packages::ResolvedEnginePackages, EditorProjectError> {
+    Ok(manifest.resolve_engine_packages()?)
 }
 
 pub(in crate::project) fn msbuild_property_arg(name: &str, value: &str) -> String {
