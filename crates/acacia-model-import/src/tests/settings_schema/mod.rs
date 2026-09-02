@@ -36,6 +36,54 @@ fn model_defaults_are_complete_and_share_one_schema() {
 }
 
 #[test]
+fn absent_morph_binding_overrides_materialize_for_every_model_format() {
+    for capabilities in [
+        ModelImportCapabilities::gltf(true, true),
+        ModelImportCapabilities::fbx(true, true),
+        ModelImportCapabilities::obj(true),
+    ] {
+        let schema = model_import_settings_schema(capabilities);
+        let mut values = schema.defaults().values().clone();
+        values.remove("morph_bindings");
+        let stored = ImporterSettings::new(values).unwrap();
+
+        schema.validate(&stored).unwrap();
+        let materialized = schema.materialize_optional_defaults(&stored).unwrap();
+        assert!(matches!(
+            materialized.get("morph_bindings"),
+            Some(ImporterSettingValue::Table(bindings)) if bindings.is_empty()
+        ));
+        assert!(decode_model_import_settings(&materialized, capabilities)
+            .unwrap()
+            .morph_bindings
+            .is_empty());
+    }
+}
+
+#[test]
+fn explicit_morph_binding_overrides_survive_materialization() {
+    let capabilities = ModelImportCapabilities::fbx(true, true);
+    let schema = model_import_settings_schema(capabilities);
+    let mut values = schema.defaults().values().clone();
+    values.insert(
+        "morph_bindings".to_string(),
+        table([(
+            "Face",
+            ImporterSettingValue::String("CharacterFaceMorphs".to_string()),
+        )]),
+    );
+    let stored = ImporterSettings::new(values).unwrap();
+
+    let materialized = schema.materialize_optional_defaults(&stored).unwrap();
+    let decoded = decode_model_import_settings(&materialized, capabilities).unwrap();
+
+    assert_eq!(
+        decoded.morph_bindings.get("Face").map(String::as_str),
+        Some("CharacterFaceMorphs")
+    );
+}
+
+#[test]
 fn decoder_consumes_selected_catalog_settings() {
     let capabilities = ModelImportCapabilities::full();
     let mut values = model_import_settings_schema(capabilities)

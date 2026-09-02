@@ -64,8 +64,11 @@ pub fn model_import_settings_schema(
         (
             "morph_bindings",
             field(
-                ImporterSettingType::Map {
-                    value: Box::new(ImporterSettingType::String),
+                ImporterSettingType::Optional {
+                    value: Box::new(ImporterSettingType::Map {
+                        value: Box::new(ImporterSettingType::String),
+                    }),
+                    default: table([]),
                 },
                 table([]),
             ),
