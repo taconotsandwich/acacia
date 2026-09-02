@@ -1,3 +1,5 @@
+const INSTANCE_UPLOAD_DEDUP_PROBE: &str =
+    "instance_gpu_buffer::tests::unchanged_instances_do_not_queue_another_upload";
 const UNLIT_VERTEX_OVERRIDE_PROBE: &str =
     "gpu_driven_unlit::live::tests::vertex_overridden_entity_stays_on_legacy_unlit_path";
 
@@ -317,6 +319,22 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSuite::new(
                 "acacia-material",
                 CargoTestTarget::Lib),
+            300,
+        ),
+        required_gpu_step(
+            "gpu.material-instance-upload",
+            "material instance buffer upload dedup contract",
+            vec![
+                "test",
+                "-p",
+                "acacia-material",
+                "--lib",
+                INSTANCE_UPLOAD_DEDUP_PROBE,
+                "--",
+                "--exact",
+            ],
+            LibtestSelection::new(Some(INSTANCE_UPLOAD_DEDUP_PROBE), true, false),
+            LibtestSuite::new("acacia-material", CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
