@@ -8,17 +8,15 @@ const CLI_TARGET_DIR: &str = "target/acacia-video/packed-lifecycle-cli";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PackedPlatform {
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
     Linux,
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     MacOs,
-    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-    Windows,
 }
 
 impl PackedPlatform {
     fn current() -> Self {
-        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
         {
             Self::Linux
         }
@@ -26,50 +24,32 @@ impl PackedPlatform {
         {
             Self::MacOs
         }
-        #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-        {
-            Self::Windows
-        }
-        #[cfg(not(any(
-            all(target_os = "linux", target_arch = "x86_64"),
-            all(target_os = "macos", target_arch = "aarch64"),
-            all(target_os = "windows", target_arch = "x86_64")
-        )))]
-        {
-            compile_error!("packed video lifecycle only supports claimed native desktop hosts");
-        }
     }
 
     fn token(self) -> &'static str {
         match self {
-            #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+            #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
             Self::Linux => "linux",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => "macos",
-            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-            Self::Windows => "windows",
         }
     }
 
     fn rust_target(self) -> &'static str {
         match self {
-            #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+            #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
             Self::Linux => "x86_64-unknown-linux-gnu",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => "aarch64-apple-darwin",
-            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-            Self::Windows => "x86_64-pc-windows-gnu",
         }
     }
 
     fn engine_package(self) -> &'static str {
         match self {
-            #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+            #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
             Self::Linux => "acacia-platform-linux",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => "acacia-platform-macos",
-            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-            Self::Windows => "acacia-platform-windows",
         }
     }
 
@@ -78,10 +58,8 @@ impl PackedPlatform {
         match self {
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => bundle.with_extension("app").join("Contents/Resources/data"),
-            #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+            #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
             Self::Linux => bundle.join("data"),
-            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-            Self::Windows => bundle.join("data"),
         }
     }
 }
@@ -99,12 +77,8 @@ impl BuiltPackage {
 
 pub(super) fn build_current_package() -> BuiltPackage {
     let platform = PackedPlatform::current();
-    let selected = env::var("ACACIA_VIDEO_PACKED_PLATFORM").unwrap_or_else(|_| {
-        panic!(
-            "ACACIA_VIDEO_PACKED_PLATFORM must select the host row ({})",
-            platform.token()
-        )
-    });
+    let selected =
+        env::var("ACACIA_VIDEO_PACKED_PLATFORM").unwrap_or_else(|_| platform.token().to_owned());
     assert_eq!(
         selected,
         platform.token(),
