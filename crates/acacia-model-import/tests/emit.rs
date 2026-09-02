@@ -4,6 +4,8 @@
 
 #[path = "emit/mesh_fixtures.rs"]
 mod mesh_fixtures;
+#[path = "emit/morph_binding.rs"]
+mod morph_binding;
 mod support;
 
 use std::collections::HashMap;

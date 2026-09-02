@@ -30,6 +30,10 @@ use crate::document::{
 };
 use crate::document::{ModelDocument, TextureSource};
 use crate::material::write_material;
+#[cfg(all(feature = "mesh", feature = "animation"))]
+use crate::morph_schema::{
+    build_morph_binding_schemas, render_morph_binding_descriptor, MORPH_BINDING_TYPE_NAME,
+};
 #[cfg(feature = "animation")]
 use crate::node_build::AnimationNodeBinding;
 use crate::node_build::{build_node_file, node_dependencies};
@@ -291,6 +295,13 @@ pub fn emit_model(
         }
     }
 
+    // Morph target names in emission order, one entry per morph-bearing mesh.
+    // Filled from the same `targets` vector that goes into `MorphTargetData`,
+    // so a binding descriptor cannot drift out of order with the morph set its
+    // generated class indexes.
+    #[cfg(all(feature = "mesh", feature = "animation"))]
+    let mut morph_targets_by_mesh: Vec<(usize, Vec<String>)> = Vec::new();
+
     #[cfg(all(feature = "mesh", feature = "animation"))]
     for (index, model_mesh) in doc.meshes.iter().enumerate() {
         if model_mesh.morph_targets.is_empty() {
@@ -317,6 +328,13 @@ pub fn emit_model(
             vertex_count: model_mesh.positions.len() as u32,
             targets,
         };
+        morph_targets_by_mesh.push((
+            index,
+            data.targets
+                .iter()
+                .map(|target| target.name.clone())
+                .collect(),
+        ));
         let fragment = format!("morph/{index}.acaciadata");
         let morph_id = ctx.subasset_id(&fragment)?;
         let bytes = acacia_animation3d::asset_codec::encode(&data)
@@ -330,6 +348,30 @@ pub fn emit_model(
             &bytes,
             vec![mesh_id],
         )?);
+    }
+
+    #[cfg(all(feature = "mesh", feature = "animation"))]
+    {
+        let schemas = build_morph_binding_schemas(
+            doc,
+            &model_file_stem(ctx),
+            &settings.morph_bindings,
+            &morph_targets_by_mesh,
+        )?;
+        let model = model_source_reference(ctx);
+        for schema in &schemas {
+            let fragment = format!("morphbinding/{}.acaciadata", schema.mesh_index);
+            let binding_id = ctx.subasset_id(&fragment)?;
+            let descriptor = render_morph_binding_descriptor(&model, schema);
+            outputs.push(write_output(
+                ctx,
+                binding_id,
+                Some(fragment),
+                MORPH_BINDING_TYPE_NAME,
+                descriptor.as_bytes(),
+                Vec::new(),
+            )?);
+        }
     }
 
     let mut material_ids: Vec<AssetId> = Vec::with_capacity(doc.materials.len());
@@ -370,11 +412,7 @@ pub fn emit_model(
     }
 
     if settings.generate_node {
-        let source_name = Path::new(ctx.source_path())
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or("Model")
-            .to_string();
+        let source_name = model_file_stem(ctx);
         if let Some(node_bytes) = build_node_file(
             ctx.asset_id(),
             doc,
@@ -415,6 +453,27 @@ pub fn emit_model(
     }
 
     Ok(ImportResult { outputs })
+}
+
+/// The model's file stem, the prefix of every generated node and class name.
+/// Falls back to `Model` for a source path without a usable stem.
+fn model_file_stem(ctx: &ImportExecuteRequest) -> String {
+    Path::new(ctx.source_path())
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Model")
+        .to_string()
+}
+
+/// The model's source path relative to the asset root.
+///
+/// Read off the source key rather than the on-disk path: the key is already
+/// normalized and `/`-separated, and a symlinked asset root makes the two paths
+/// disagree while the key stays the same string the whole pipeline is keyed on.
+#[cfg(all(feature = "mesh", feature = "animation"))]
+fn model_source_reference(ctx: &ImportExecuteRequest) -> String {
+    let path = ctx.source_key().path_without_scheme();
+    path.strip_prefix("assets/").unwrap_or(path).to_string()
 }
 
 fn write_output(

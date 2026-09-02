@@ -49,6 +49,7 @@
 //! animation/graph.acaciadata    # a play-clip-0 graph available for explicit assignment
 //! skin/{i}.acaciadata           # per-mesh skin influences (top-4, renormalized)
 //! morph/{i}.acaciadata          # per-mesh morph-target set
+//! morphbinding/{i}.acaciadata   # per-mesh morph binding descriptor (source-generator input)
 //! material/{i}.acaciadata       # each PBR/unlit/stylized material envelope
 //! texture/{i}.{ext}             # each embedded texture, encoded by the injected texture encoder
 //! diagnostics/{name}.txt        # human-readable import notes ("fbx-import" / "gltf-import" / ...)
@@ -120,7 +121,7 @@
 #[macro_export]
 macro_rules! model_import_algorithm {
     () => {
-        "emit11"
+        "emit12"
     };
 }
 
@@ -151,7 +152,8 @@ pub use document::{
 pub use emit::emit_model;
 pub use morph_schema::{
     build_morph_binding_schemas, derive_morph_class_name, is_csharp_identifier,
-    morph_render_node_name, MorphBindingSchema,
+    morph_render_node_name, render_morph_binding_descriptor, MorphBindingSchema,
+    MORPH_BINDING_TYPE_NAME,
 };
 pub use settings::{
     CubicSplineMode, LodSettings, MaterialSettingsFile, ModelImportCapabilities,

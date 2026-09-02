@@ -204,3 +204,102 @@ fn a_model_without_morphs_derives_no_schema() {
 
     assert!(schemas.is_empty());
 }
+
+/// The descriptor is the generator's input, so pin its exact text.
+#[test]
+fn descriptor_renders_the_documented_toml() {
+    let schema = MorphBindingSchema {
+        mesh_index: 0,
+        node_name: "Head".to_owned(),
+        class_name: "LapwingHeadMorphs".to_owned(),
+        targets: names(&["vrc.v_aa", "vrc.v_ih"]),
+    };
+
+    let rendered = render_morph_binding_descriptor("characters/lapwing.fbx", &schema);
+
+    assert_eq!(
+        rendered,
+        concat!(
+            "type = \"acacia.animation3d.morphbinding\"\n",
+            "class_name = \"LapwingHeadMorphs\"\n",
+            "model = \"characters/lapwing.fbx\"\n",
+            "node = \"Head\"\n",
+            "\n",
+            "[[targets]]\n",
+            "name = \"vrc.v_aa\"\n",
+            "\n",
+            "[[targets]]\n",
+            "name = \"vrc.v_ih\"\n",
+        )
+    );
+}
+
+/// Blend shape names come from the authoring tool, so they can carry the two
+/// characters a basic string has to escape -- and the reader on the other side
+/// only understands basic strings, so quoting must never switch style.
+#[test]
+fn descriptor_escapes_quotes_and_backslashes_in_names() {
+    let schema = MorphBindingSchema {
+        mesh_index: 0,
+        node_name: "He\"ad".to_owned(),
+        class_name: "HeroHeadMorphs".to_owned(),
+        targets: vec!["say \"ah\"".to_owned(), "back\\slash".to_owned()],
+    };
+
+    let rendered = render_morph_binding_descriptor("models\\hero.fbx", &schema);
+
+    assert!(
+        rendered.contains("model = \"models\\\\hero.fbx\"\n"),
+        "{rendered}"
+    );
+    assert!(rendered.contains("node = \"He\\\"ad\"\n"), "{rendered}");
+    assert!(
+        rendered.contains("name = \"say \\\"ah\\\"\"\n"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("name = \"back\\\\slash\"\n"),
+        "{rendered}"
+    );
+
+    let parsed: toml::Value = toml::from_str(&rendered).expect("the descriptor must be valid TOML");
+    assert_eq!(parsed["node"].as_str(), Some("He\"ad"));
+    assert_eq!(parsed["targets"][0]["name"].as_str(), Some("say \"ah\""));
+    assert_eq!(parsed["targets"][1]["name"].as_str(), Some("back\\slash"));
+}
+
+/// A name mangled with a control character would otherwise make the whole
+/// descriptor unparseable rather than just carrying an odd name.
+#[test]
+fn descriptor_escapes_control_characters_in_names() {
+    let schema = MorphBindingSchema {
+        mesh_index: 0,
+        node_name: "Head".to_owned(),
+        class_name: "HeroHeadMorphs".to_owned(),
+        targets: vec!["two\nlines".to_owned(), "bell\u{7}".to_owned()],
+    };
+
+    let rendered = render_morph_binding_descriptor("hero.fbx", &schema);
+
+    assert!(rendered.contains("name = \"two\\nlines\"\n"), "{rendered}");
+    assert!(rendered.contains("name = \"bell\\u0007\"\n"), "{rendered}");
+    let parsed: toml::Value = toml::from_str(&rendered).expect("the descriptor must be valid TOML");
+    assert_eq!(parsed["targets"][0]["name"].as_str(), Some("two\nlines"));
+}
+
+/// A morph set with no target still describes a class, so the descriptor keeps
+/// its header rather than rendering nothing.
+#[test]
+fn descriptor_without_targets_renders_only_its_header() {
+    let schema = MorphBindingSchema {
+        mesh_index: 2,
+        node_name: "Head".to_owned(),
+        class_name: "HeroHeadMorphs".to_owned(),
+        targets: Vec::new(),
+    };
+
+    let rendered = render_morph_binding_descriptor("hero.fbx", &schema);
+
+    assert!(!rendered.contains("[[targets]]"), "{rendered}");
+    assert!(rendered.ends_with("node = \"Head\"\n"), "{rendered}");
+}

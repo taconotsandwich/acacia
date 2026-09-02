@@ -32,6 +32,10 @@ use acacia_asset::AssetRegistryError;
 
 use crate::document::{ModelDocument, NodeAttachment};
 
+/// Catalog type name of a morph binding descriptor, and the `type` header the
+/// generator dispatches on.
+pub const MORPH_BINDING_TYPE_NAME: &str = "acacia.animation3d.morphbinding";
+
 /// Suffix every derived class name carries.
 const CLASS_NAME_SUFFIX: &str = "Morphs";
 
@@ -81,6 +85,58 @@ pub fn build_morph_binding_schemas(
         });
     }
     Ok(schemas)
+}
+
+/// Render one descriptor: the TOML text the C# source generator reads through
+/// `<AdditionalFiles>`.
+///
+/// `model` is the model's source path relative to the asset root. It and `node`
+/// are informational -- they say which model and which node a generated class
+/// came from -- while `class_name` and the ordered `targets` are the contract.
+/// Nothing derived is written: the generator and the runtime each compute their
+/// own signature over the target names, so an importer-stated one would only be
+/// a third opinion for them to disagree with.
+///
+/// Written by hand rather than through `toml_edit` because the reader on the
+/// other side is line-based: one `key = "value"` per line, every string basic-
+/// quoted, no inline tables. `toml_edit` re-quotes a value carrying a quote or
+/// a backslash as a literal string, which that reader would never see.
+#[must_use]
+pub fn render_morph_binding_descriptor(model: &str, schema: &MorphBindingSchema) -> String {
+    let mut rendered = String::new();
+    push_assignment(&mut rendered, "type", MORPH_BINDING_TYPE_NAME);
+    push_assignment(&mut rendered, "class_name", &schema.class_name);
+    push_assignment(&mut rendered, "model", model);
+    push_assignment(&mut rendered, "node", &schema.node_name);
+    for target in &schema.targets {
+        rendered.push_str("\n[[targets]]\n");
+        push_assignment(&mut rendered, "name", target);
+    }
+    rendered
+}
+
+/// Append one `key = "value"` line, escaping `value` as a TOML basic string.
+fn push_assignment(rendered: &mut String, key: &str, value: &str) {
+    rendered.push_str(key);
+    rendered.push_str(" = \"");
+    for character in value.chars() {
+        match character {
+            '"' => rendered.push_str("\\\""),
+            '\\' => rendered.push_str("\\\\"),
+            '\n' => rendered.push_str("\\n"),
+            '\r' => rendered.push_str("\\r"),
+            '\t' => rendered.push_str("\\t"),
+            // Every other control character, which a basic string may not carry
+            // raw. An authoring tool should never produce one in a name, but an
+            // unescaped one would make the whole descriptor unparseable rather
+            // than merely odd.
+            control if control.is_control() => {
+                rendered.push_str(&format!("\\u{:04X}", control as u32));
+            }
+            _ => rendered.push(character),
+        }
+    }
+    rendered.push_str("\"\n");
 }
 
 /// The name of the lowest-indexed node rendering `mesh_index`, falling back to
