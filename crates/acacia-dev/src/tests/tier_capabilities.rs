@@ -43,6 +43,7 @@ fn focused_and_platform_tiers_require_their_host_requirements() {
 
     for tier in [
         VerifyTier::Dogfood,
+        VerifyTier::PackedPlayer,
         VerifyTier::Mac,
         VerifyTier::Linux,
         VerifyTier::Windows,

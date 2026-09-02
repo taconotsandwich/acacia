@@ -37,7 +37,6 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(ui_mac_steps());
     steps.extend(video_linux_steps());
     steps.extend(video_mac_steps());
-    steps.extend(video_windows_steps());
     steps.extend(breadth_steps());
     steps.extend(feature_coverage_steps());
     steps.extend(release_steps());
@@ -73,9 +72,7 @@ pub(crate) fn linux_steps() -> Vec<Step> {
 }
 
 pub(crate) fn windows_steps() -> Vec<Step> {
-    let mut steps = target_device_acceptance_steps(&[AcceptancePartition::Windows]);
-    steps.extend(video_windows_steps());
-    dedup_steps(steps)
+    target_device_acceptance_steps(&[AcceptancePartition::Windows])
 }
 
 pub(crate) fn fast_steps() -> Vec<Step> {

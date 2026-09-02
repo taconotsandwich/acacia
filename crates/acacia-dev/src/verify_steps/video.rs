@@ -55,41 +55,109 @@ pub(crate) fn video_steps() -> Vec<Step> {
 }
 
 pub(crate) fn video_linux_steps() -> Vec<Step> {
-    vec![packed_lifecycle_step(
-        "video.packed-lifecycle-linux",
-        "Linux packed video lifecycle",
-        HostPlatform::LinuxX86_64,
-        "linux",
+    vec![packed_lifecycle_platform_step(
+        PackedLifecyclePlatform::Linux,
+        true,
     )]
 }
 
 pub(crate) fn video_mac_steps() -> Vec<Step> {
-    vec![packed_lifecycle_step(
-        "video.packed-lifecycle-macos",
-        "macOS packed video lifecycle",
-        HostPlatform::MacOsAarch64,
-        "macos",
+    vec![packed_lifecycle_platform_step(
+        PackedLifecyclePlatform::MacOs,
+        true,
     )]
 }
 
-pub(crate) fn video_windows_steps() -> Vec<Step> {
-    vec![packed_lifecycle_step(
-        "video.packed-lifecycle-windows",
-        "Windows packed video lifecycle",
-        HostPlatform::WindowsX86_64,
-        "windows",
-    )]
+/// The focused tier that runs the packed player row on whichever host asks for
+/// it.
+///
+/// The platform aggregates above each pin one claimed host, so reaching the row
+/// through them means knowing which one you are on. This tier reads that off
+/// the host itself and emits that host's row; a host claiming neither triple
+/// gets a row whose `packed-player-host` capability is unavailable, naming both
+/// wanted triples, rather than a silently absent step.
+pub(crate) fn packed_player_steps() -> Vec<Step> {
+    let step = match PackedLifecyclePlatform::current() {
+        Some(platform) => packed_lifecycle_platform_step(platform, false),
+        None => packed_lifecycle_command(
+            "video.packed-lifecycle-host",
+            "packed video lifecycle (requires aarch64-apple-darwin or x86_64-unknown-linux-gnu)",
+        ),
+    };
+    vec![step]
 }
 
-fn packed_lifecycle_step(
-    id: &'static str,
-    name: &'static str,
-    host: HostPlatform,
-    platform: &'static str,
+#[derive(Clone, Copy)]
+enum PackedLifecyclePlatform {
+    Linux,
+    MacOs,
+}
+
+impl PackedLifecyclePlatform {
+    fn current() -> Option<Self> {
+        if cfg!(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_env = "gnu"
+        )) {
+            Some(Self::Linux)
+        } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+            Some(Self::MacOs)
+        } else {
+            None
+        }
+    }
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Linux => "video.packed-lifecycle-linux",
+            Self::MacOs => "video.packed-lifecycle-macos",
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Linux => "packed video lifecycle (x86_64-unknown-linux-gnu)",
+            Self::MacOs => "packed video lifecycle (aarch64-apple-darwin)",
+        }
+    }
+
+    const fn host(self) -> HostPlatform {
+        match self {
+            Self::Linux => HostPlatform::LinuxX86_64,
+            Self::MacOs => HostPlatform::MacOsAarch64,
+        }
+    }
+
+    const fn token(self) -> &'static str {
+        match self {
+            Self::Linux => "linux",
+            Self::MacOs => "macos",
+        }
+    }
+}
+
+fn packed_lifecycle_platform_step(
+    platform: PackedLifecyclePlatform,
+    require_exact_host: bool,
 ) -> Step {
+    let step = packed_lifecycle_command(platform.id(), platform.name())
+        .with_env("ACACIA_VIDEO_PACKED_PLATFORM", platform.token());
+    if require_exact_host {
+        step.requiring_host(platform.host())
+    } else {
+        step
+    }
+}
+
+/// The lifecycle test stays `#[ignore]`d so that a plain `cargo test -p
+/// acacia-video` does not spend ten minutes building a native package; naming
+/// `--ignored` here is what makes this row, rather than a remembered incantation,
+/// the way it runs.
+fn packed_lifecycle_command(id: &'static str, name: &'static str) -> Step {
     const TEST: &str = "packed_lifecycle::packed_catalog_drives_full_player_lifecycle";
 
-    libtest_step(
+    required_libtest_step(
         id,
         name,
         vec![
@@ -105,11 +173,10 @@ fn packed_lifecycle_step(
             "--test-threads=1",
             "--nocapture",
         ],
+        RequiredCapabilityKind::PackedPlayerHost,
         LibtestSelection::new(Some(TEST), true, true),
         vec![LibtestSuite::new("acacia-video", CargoTestTarget::Lib)],
     )
-    .requiring_host(host)
-    .with_env("ACACIA_VIDEO_PACKED_PLATFORM", platform)
     .with_env("RUST_TEST_THREADS", "1")
     .no_cache()
     .with_timeout(Duration::from_secs(3_600))

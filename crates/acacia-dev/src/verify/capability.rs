@@ -9,6 +9,7 @@ use crate::ui_session::ui_session_unavailable;
 
 use super::{
     artifact::snapshot_artifact_digests,
+    evidence::current_host_triple,
     report::StepOutcome,
     step::{Step, StepKind},
     step_support::host_unavailable,
@@ -35,6 +36,7 @@ pub(crate) enum RequiredCapabilityKind {
     UnixTar,
     LinuxX86_64Host,
     LinuxNetworkIsolation,
+    PackedPlayerHost,
 }
 
 impl RequiredCapabilityKind {
@@ -52,6 +54,7 @@ impl RequiredCapabilityKind {
             Self::UnixTar => "unix-tar",
             Self::LinuxX86_64Host => "linux-x86_64-host",
             Self::LinuxNetworkIsolation => "linux-network-isolation",
+            Self::PackedPlayerHost => "packed-player-host",
         }
     }
 
@@ -241,6 +244,7 @@ fn preflight_with(
             classify_apple_av1_hardware_decoder(apple_av1_hardware_decode_probe())
         }
         RequiredCapabilityKind::BrowserRunner => preflight_browser_runner(environment),
+        RequiredCapabilityKind::PackedPlayerHost => packed_player_host_preflight(),
         RequiredCapabilityKind::AudioOutputDevice => {
             classify_audio_output_device(audio_output_probe())
         }
@@ -308,6 +312,29 @@ fn run_network_isolation_probe_part(part: &str, arguments: &[&str]) -> Result<()
         "{part} failed: unshare exited with {}; child stderr: {stderr}",
         output.status
     ))
+}
+
+fn packed_player_host_preflight() -> CapabilityPreflight {
+    packed_player_host_preflight_for(current_host_triple())
+}
+
+fn packed_player_host_preflight_for(current_host: Option<&str>) -> CapabilityPreflight {
+    const MACOS: &str = "aarch64-apple-darwin";
+    const LINUX: &str = "x86_64-unknown-linux-gnu";
+
+    match current_host {
+        Some(MACOS | LINUX) => CapabilityPreflight::Ready,
+        Some(current) => CapabilityPreflight::Unavailable(format!(
+            "required packed-player-host capability is unavailable: wanted the {MACOS} or \
+             {LINUX} platform row; current host is {current}"
+        )),
+        None => CapabilityPreflight::Unavailable(format!(
+            "required packed-player-host capability is unavailable: wanted the {MACOS} or \
+             {LINUX} platform row; current host is {} {}",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        )),
+    }
 }
 
 fn probe_gpu_adapter(adapter: &'static str) -> Result<GpuDevice, GpuProbeFailure> {

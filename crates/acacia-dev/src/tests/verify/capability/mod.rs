@@ -62,6 +62,10 @@ fn capability_names_are_closed_and_canonical() {
             RequiredCapabilityKind::LinuxNetworkIsolation,
             "linux-network-isolation",
         ),
+        (
+            RequiredCapabilityKind::PackedPlayerHost,
+            "packed-player-host",
+        ),
     ];
     for (capability, name) in names {
         assert_eq!(capability.as_str(), name);
@@ -134,6 +138,41 @@ fn probe_and_initialization_defects_are_failures() {
 fn successful_gpu_probe_runs_the_child_test() {
     assert_eq!(classify_gpu_adapter(Ok(())), CapabilityPreflight::Ready);
     assert_eq!(CapabilityPreflight::Ready.into_outcome(), None);
+}
+
+#[test]
+fn packed_player_claimed_hosts_are_ready() {
+    for host in ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"] {
+        assert_eq!(
+            packed_player_host_preflight_for(Some(host)),
+            CapabilityPreflight::Ready
+        );
+    }
+}
+
+#[test]
+fn packed_player_unclaimed_host_is_unavailable_with_wanted_rows() {
+    let CapabilityPreflight::Unavailable(reason) =
+        packed_player_host_preflight_for(Some("x86_64-pc-windows-msvc"))
+    else {
+        panic!("an unclaimed packed-player host must be unavailable");
+    };
+
+    assert!(reason.contains("aarch64-apple-darwin"));
+    assert!(reason.contains("x86_64-unknown-linux-gnu"));
+    assert!(reason.contains("x86_64-pc-windows-msvc"));
+}
+
+#[test]
+fn packed_player_unclaimed_triple_still_names_the_running_host() {
+    let CapabilityPreflight::Unavailable(reason) = packed_player_host_preflight_for(None) else {
+        panic!("a host outside the claimed triples must be unavailable");
+    };
+
+    assert!(reason.contains("aarch64-apple-darwin"));
+    assert!(reason.contains("x86_64-unknown-linux-gnu"));
+    assert!(reason.contains(std::env::consts::OS));
+    assert!(reason.contains(std::env::consts::ARCH));
 }
 
 #[test]
