@@ -62,6 +62,15 @@ pub fn model_import_settings_schema(
             ),
         ),
         (
+            "morph_bindings",
+            field(
+                ImporterSettingType::Map {
+                    value: Box::new(ImporterSettingType::String),
+                },
+                table([]),
+            ),
+        ),
+        (
             "lod",
             field(
                 ImporterSettingType::Object {

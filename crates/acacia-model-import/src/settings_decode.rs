@@ -36,6 +36,7 @@ pub fn decode_model_import_settings(
         )?)?,
         textures: decode_texture_overrides(read_table(values, "textures")?)?,
         materials: decode_material_overrides(read_table(values, "materials")?)?,
+        morph_bindings: decode_morph_binding_overrides(read_table(values, "morph_bindings")?)?,
         lod: decode_lod(read_table(values, "lod")?)?,
     };
     validate_model_settings(&decoded, capabilities)?;
@@ -80,6 +81,44 @@ fn decode_texture_overrides(
             ));
         }
         decoded.insert(canonical, asset_reference.to_owned());
+    }
+    Ok(decoded)
+}
+
+/// Node name -> explicit generated class name. Both sides are trimmed and must
+/// be non-empty; the class name is held to the C# identifier rules at emit
+/// time, where a derived name is checked the same way.
+fn decode_morph_binding_overrides(
+    values: &BTreeMap<String, ImporterSettingValue>,
+) -> Result<BTreeMap<String, String>, AssetRegistryError> {
+    let mut decoded = BTreeMap::new();
+    for (source_node_name, value) in values {
+        let node_name = source_node_name.trim();
+        if node_name.is_empty() {
+            return Err(invalid_setting(
+                "$.morph_bindings",
+                "node name key must not be empty",
+            ));
+        }
+        let class_name = value
+            .as_str()
+            .ok_or_else(|| invalid_setting("$.morph_bindings", "expected string"))?
+            .trim();
+        if class_name.is_empty() {
+            return Err(invalid_setting(
+                &format!("$.morph_bindings.{source_node_name}"),
+                "class name must not be empty",
+            ));
+        }
+        if decoded
+            .insert(node_name.to_owned(), class_name.to_owned())
+            .is_some()
+        {
+            return Err(invalid_setting(
+                "$.morph_bindings",
+                &format!("node name '{node_name}' is bound twice"),
+            ));
+        }
     }
     Ok(decoded)
 }
@@ -176,6 +215,12 @@ fn validate_model_settings(
         return Err(invalid_setting(
             "$.import_materials",
             "disabled material import requires canonical empty material settings",
+        ));
+    }
+    if !settings.import_morphs && !settings.morph_bindings.is_empty() {
+        return Err(invalid_setting(
+            "$.import_morphs",
+            "disabled morph import requires empty morph binding overrides",
         ));
     }
     if !settings.lod.enabled

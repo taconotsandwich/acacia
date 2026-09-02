@@ -84,6 +84,10 @@ pub struct ModelImportSettings {
     pub texture_color_space: TextureColorSpacePolicy,
     pub textures: BTreeMap<String, String>,
     pub materials: BTreeMap<String, MaterialSettingsFile>,
+    /// Per-node class-name overrides for generated morph bindings, keyed by the
+    /// name of the node that renders the morph-bearing mesh. An absent node
+    /// keeps the derived `<ModelFileStem><NodeName>Morphs` name.
+    pub morph_bindings: BTreeMap<String, String>,
     pub lod: LodSettings,
 }
 

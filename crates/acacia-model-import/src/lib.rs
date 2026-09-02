@@ -130,6 +130,7 @@ mod document;
 mod emit;
 mod frontend_helpers;
 mod material;
+mod morph_schema;
 mod node_build;
 mod settings;
 mod settings_decode;
@@ -148,6 +149,10 @@ pub use document::{
     TextureSource,
 };
 pub use emit::emit_model;
+pub use morph_schema::{
+    build_morph_binding_schemas, derive_morph_class_name, is_csharp_identifier,
+    morph_render_node_name, MorphBindingSchema,
+};
 pub use settings::{
     CubicSplineMode, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
     ModelImportSettings, TextureColorSpacePolicy,
