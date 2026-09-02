@@ -308,6 +308,44 @@ fn spatial_audio_exports_require_the_matching_dimension() {
 }
 
 #[test]
+fn skinned_mesh_morph_exports_require_animation3d() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_skinned_mesh_renderer_set_blend_shape_weight"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_skinned_mesh_renderer_set_morph_binding_weight"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_skinned_mesh_renderer_get_skin_matrix_count"
+            returns = "StatusCode"
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-rendering3d\", feature = \"acacia-animation3d\"))]\n        fn acacia_skinned_mesh_renderer_set_blend_shape_weight();"
+    ));
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-rendering3d\", feature = \"acacia-animation3d\"))]\n        fn acacia_skinned_mesh_renderer_set_morph_binding_weight();"
+    ));
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-rendering3d\", feature = \"acacia-animation3d\"))]\n    black_box(acacia_skinned_mesh_renderer_set_morph_binding_weight as *const () as usize);"
+    ));
+    assert!(output.contains(
+        "#[cfg(feature = \"acacia-rendering3d\")]\n        fn acacia_skinned_mesh_renderer_get_skin_matrix_count();"
+    ));
+}
+
+#[test]
 fn transform_2d_exports_require_the_core_2d_feature() {
     let names = [
         "acacia_entity_get_global_position_2d",

@@ -1392,7 +1392,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_skinned_mesh_renderer_get_blend_shape_weight();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index();
-        #[cfg(feature = "acacia-rendering3d")]
+        #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_get_morph_binding_weight();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_skinned_mesh_renderer_get_skin_influence_count();
@@ -1402,7 +1402,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_skinned_mesh_renderer_set_blend_shape_weight();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index();
-        #[cfg(feature = "acacia-rendering3d")]
+        #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_set_morph_binding_weight();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_skinned_mesh_renderer_set_skin_influences();
@@ -3068,7 +3068,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_weight as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_weight_index as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
+    #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_get_morph_binding_weight as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_skinned_mesh_renderer_get_skin_influence_count as *const () as usize);
@@ -3078,7 +3078,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_skinned_mesh_renderer_set_blend_shape_weight as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_set_blend_shape_weight_index as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
+    #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_set_morph_binding_weight as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_skinned_mesh_renderer_set_skin_influences as *const () as usize);

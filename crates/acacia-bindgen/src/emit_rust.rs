@@ -316,13 +316,14 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     {
         return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
-    // Blend-shape entry points on SkinnedMeshRenderer3D are only compiled when
-    // acacia-scripting-ffi's `mesh_renderer::skinned::blend_shapes` submodule
-    // is present, which additionally requires `acacia-animation3d` on top of
-    // the `acacia-rendering3d` gate that covers the rest of
+    // Blend-shape entry points on SkinnedMeshRenderer3D, including the typed
+    // morph binding accessors, are only compiled when acacia-scripting-ffi's
+    // `mesh_renderer::skinned::blend_shapes` submodule is present, which
+    // additionally requires `acacia-animation3d` on top of the
+    // `acacia-rendering3d` gate that covers the rest of
     // `acacia_skinned_mesh_renderer_*` (skin matrices/influences).
     if function.name.starts_with("acacia_skinned_mesh_renderer")
-        && function.name.contains("blend_shape")
+        && (function.name.contains("blend_shape") || function.name.contains("morph_binding"))
     {
         return FfiRetentionCfg::All(vec![
             "acacia-rendering3d".to_string(),
