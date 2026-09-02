@@ -58,20 +58,6 @@ variants = ["Mounted", "Unmounted", "PointerEnter", "PointerExit", "PointerMove"
     "DragStart", "Drag", "DragEnter", "DragLeave", "DragEnd", "DragCancel", "Drop",
     "PopupOpened", "PopupClosed"]
 
-[[types]]
-name = "FfiUiActionEvent"
-kind = "struct"
-generate_ffi = true
-fields = [
-    { name = "action_id", type = "u32" },
-    { name = "kind", type = "u32" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-    { name = "dx", type = "f32" },
-    { name = "dy", type = "f32" },
-    { name = "button", type = "u8" },
-]
-
 [[functions]]
 name = "acacia_ui_canvas_get"
 returns = "StatusCode"
@@ -158,10 +144,12 @@ name = "acacia_ui_presentation_actions_read"
 returns = "i32"
 params = [
     { name = "canvas_entity", type = "Entity" },
-    { name = "out_events", type = "*mut FfiUiActionEvent" },
+    { name = "cursor", type = "u64" },
+    { name = "out_message", type = "*mut u8" },
     { name = "out_capacity", type = "i32" },
 ]
-doc = "Read semantic data-action events for one mounted UICanvas."
+doc = """Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. \
+Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure."""
 
 [[functions]]
 name = "acacia_ui_presentation_hit_test_window"

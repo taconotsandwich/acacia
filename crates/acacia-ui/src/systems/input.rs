@@ -10,7 +10,8 @@ use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
 use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
 
-use crate::canvas_state::{UICanvasState, UiDocumentStore, UiEventQueue, UiTextComposition};
+use crate::action_stream::UiActionStream;
+use crate::canvas_state::{UICanvasState, UiDocumentStore, UiTextComposition};
 use crate::dom::DomTree;
 
 use acacia_ui_controls::{StepOp, TextEditKeys};
@@ -19,15 +20,18 @@ use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,
 };
 use super::{
-    authoring_screen_camera_target, canvas_layout_size, push_ui_event,
+    authoring_screen_camera_target, canvas_layout_size, push_ui_action,
     screen_camera_viewport_for_state, ui_frame_context,
 };
 
 mod dispatch;
+mod frame;
 mod hit_test;
+mod scroll;
 mod text_edit;
 
 pub use dispatch::ui_input_system;
 pub(super) use hit_test::canvas_pointer_position;
 use hit_test::world_space_canvas_position;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+use scroll::{apply_scroll, find_scrollable_ancestor};

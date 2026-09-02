@@ -1,10 +1,15 @@
 //! Envelope validation and bounds-checked arena resolution.
 
 use crate::abi::{AbiError, AbiType};
+use crate::action::UiActionBatch;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::UiDirectResult;
-use crate::message::{UiAbiMessageHeader, UiMessage, UiMessageRootKind, UI_ABI_MESSAGE_ALIGN};
-use crate::value::UiCollectionKey;
+use crate::ids::UiActionCursor;
+use crate::message::{
+    UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter, UI_ABI_MESSAGE_ALIGN,
+};
+use crate::option::UiOptionActionReadError;
+use crate::value::{UiCollectionKey, UiCollectionKeyKind};
 
 /// Build a `DirectResult` message whose arena holds `arena`.
 fn message(arena: &[u8]) -> Vec<u8> {
@@ -187,4 +192,90 @@ fn reading_past_a_list_is_rejected() {
         Err(AbiError::ArenaOutOfBounds { .. })
     ));
     assert_eq!(view.list(list), Ok(vec![UiCollectionKey::integer(4)]));
+}
+
+// -----------------------------------------------------------------------
+// Writing
+// -----------------------------------------------------------------------
+
+#[test]
+fn a_written_message_reads_back_the_text_and_lists_it_was_given() {
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+    // An odd byte length, so the list that follows has to be realigned.
+    let text = writer.push_str("héllo").expect("the arena has room");
+    let keys = writer
+        .push_list(&[
+            UiCollectionKey {
+                kind: UiCollectionKeyKind::Integer,
+                integer: 7,
+                text: UiStringRef::EMPTY,
+            },
+            UiCollectionKey {
+                kind: UiCollectionKeyKind::Integer,
+                integer: 9,
+                text: UiStringRef::EMPTY,
+            },
+        ])
+        .expect("the arena has room");
+    let bytes = writer
+        .finish(&UiActionBatch {
+            first_cursor: UiActionCursor::new(4),
+            next_cursor: UiActionCursor::new(6),
+            error: UiOptionActionReadError::none(),
+            events: UiSliceRef::EMPTY,
+        })
+        .expect("a matching root writes");
+
+    let message = UiMessage::parse(&bytes).expect("the writer emits a valid envelope");
+    let batch = message.root::<UiActionBatch>().expect("the root decodes");
+    assert_eq!(batch.first_cursor.get(), 4);
+    assert_eq!(batch.next_cursor.get(), 6);
+    assert_eq!(message.string(text).expect("the text resolves"), "héllo");
+    assert_eq!(
+        keys.offset() % <UiCollectionKey as AbiType>::ABI_ALIGN,
+        0,
+        "a list is aligned even when it follows text of an odd length"
+    );
+    let keys = message.list(keys).expect("the list resolves");
+    assert_eq!(
+        keys.iter().map(|key| key.integer).collect::<Vec<_>>(),
+        [7, 9]
+    );
+}
+
+#[test]
+fn an_empty_push_is_the_canonical_empty_reference_and_leaves_no_arena() {
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+    assert_eq!(writer.push_str("").expect("empty text"), UiStringRef::EMPTY);
+    assert_eq!(
+        writer
+            .push_list::<UiCollectionKey>(&[])
+            .expect("empty list")
+            .offset(),
+        0
+    );
+    let bytes = writer
+        .finish(&UiActionBatch {
+            first_cursor: UiActionCursor::ZERO,
+            next_cursor: UiActionCursor::ZERO,
+            error: UiOptionActionReadError::none(),
+            events: UiSliceRef::EMPTY,
+        })
+        .expect("writes");
+    let message = UiMessage::parse(&bytes).expect("parses");
+    assert_eq!(
+        message.header().arena_range(),
+        (0, 0),
+        "an unused arena is canonically absent"
+    );
+}
+
+#[test]
+fn a_root_of_the_wrong_type_is_refused_rather_than_written() {
+    let error = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
+        .finish(&UiDirectResult {
+            results: UiSliceRef::EMPTY,
+        })
+        .expect_err("a direct result is not an action batch");
+    assert!(matches!(error, AbiError::MalformedHeader { .. }));
 }

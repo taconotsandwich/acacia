@@ -11,8 +11,9 @@ use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
     parse_ui_document_with_diagnostics, systems::ui_canvas_sync_system, CanvasScaleMode,
-    CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiDocumentStore, UiEvent,
-    UiEventQueue,
+    CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiActionModifiers, UiActionPayload,
+    UiActionPayloadData, UiActionScroll, UiActionStream, UiDocumentStore, UiPointerButton,
+    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 use uuid::Uuid;
 
@@ -124,22 +125,26 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             .query_selector(&format!("#graph-node-{}", Uuid::from_u128(NODE_A)))
             .expect("node is visible in mounted DOM")
     };
-    world.resource_mut::<UiEventQueue>().push(UiEvent {
-        kind: UiActionKind::Click,
-        canvas: entity,
-        dom_index: node_dom_index,
-        position: [1.0, 1.0],
-        delta: [0.0, 0.0],
-        button: 0,
-    });
-    world.resource_mut::<UiEventQueue>().push(UiEvent {
-        kind: UiActionKind::Scroll,
-        canvas: entity,
-        dom_index: node_dom_index,
-        position: [1.0, 1.0],
-        delta: [7.0, -120.0],
-        button: 0,
-    });
+    let stream = world.resource_mut::<UiActionStream>();
+    assert!(stream.push(
+        entity,
+        node_dom_index,
+        0,
+        UiActionKind::Click,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts())),
+    ));
+    assert!(stream.push(
+        entity,
+        node_dom_index,
+        0,
+        UiActionKind::Scroll,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
+            delta_x: 7.0,
+            delta_y: -120.0,
+        })),
+    ));
 
     graph_view_ui_system(&mut world);
 
@@ -209,7 +214,7 @@ fn graph_ui_world() -> World {
     world.register_component::<GraphViewUi>("GraphViewUi");
     world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiEventQueue::new());
+    world.insert_resource(UiActionStream::new());
     world
 }
 
@@ -363,4 +368,20 @@ fn fixture_asset() -> acacia_graph_view::GraphView {
     };
     let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload);
     decode_graph_view_asset(&bytes).expect("fixture GraphView payload is valid")
+}
+
+/// A left-button click at the canvas origin, the only pointer facts these
+/// projection tests need.
+fn pointer_facts() -> UiPointerFacts {
+    UiPointerFacts {
+        pointer: UiPointerId::new(1),
+        pointer_type: UiPointerType::Mouse,
+        button: UiPointerButton::Primary,
+        buttons: UiPointerButtons::EMPTY,
+        window_x: 1.0,
+        window_y: 1.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UiUnitScalar::ZERO,
+    }
 }

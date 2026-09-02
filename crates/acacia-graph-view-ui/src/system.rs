@@ -10,7 +10,8 @@ use acacia_graph_view::{
 };
 use acacia_loader::AssetServer;
 use acacia_ui::{
-    systems::replace_canvas_state_document, UICanvas, UiActionKind, UiDocumentStore, UiEventQueue,
+    systems::replace_canvas_state_document, UICanvas, UiActionKind, UiActionPayloadData,
+    UiActionStream, UiDocumentStore,
 };
 
 use crate::{project_graph_view, register_graph_view_descriptor, GraphViewUi};
@@ -102,16 +103,19 @@ enum InteractionTarget {
 }
 
 fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
-    let Some(queue) = world.get_resource::<UiEventQueue>() else {
+    let Some(stream) = world.get_resource::<UiActionStream>() else {
         return HashMap::new();
     };
     let Some(store) = world.get_resource::<UiDocumentStore>() else {
         return HashMap::new();
     };
     let mut interactions = HashMap::<Entity, Vec<Interaction>>::new();
-    for event in &queue.events {
+    // This projection runs in `Update`, one phase after the UI publishes the
+    // frame's input, so the frame's own actions are the ones it reacts to.
+    for record in stream.current_frame_actions() {
+        let kind = record.event.kind;
         if !matches!(
-            event.kind,
+            kind,
             UiActionKind::PointerEnter
                 | UiActionKind::PointerExit
                 | UiActionKind::Click
@@ -119,19 +123,23 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
         ) {
             continue;
         }
-        let Some(canvas) = store.get(event.canvas) else {
+        let Some(canvas) = store.get(record.canvas) else {
             continue;
         };
-        let Some(target) = interaction_target(&canvas.dom, event.dom_index) else {
+        let Some(target) = interaction_target(&canvas.dom, record.node) else {
             continue;
+        };
+        let delta = match record.event.payload.data() {
+            Ok(UiActionPayloadData::Scroll(scroll)) => [scroll.delta_x, scroll.delta_y],
+            _ => [0.0, 0.0],
         };
         interactions
-            .entry(event.canvas)
+            .entry(record.canvas)
             .or_default()
             .push(Interaction {
-                kind: event.kind,
+                kind,
                 target,
-                delta: event.delta,
+                delta,
             });
     }
     interactions

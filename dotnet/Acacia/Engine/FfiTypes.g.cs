@@ -951,18 +951,6 @@ public enum UiActionKind : uint
 }
 
 #endif
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiUiActionEvent
-{
-    public uint ActionId;
-    public uint Kind;
-    public float X;
-    public float Y;
-    public float Dx;
-    public float Dy;
-    public byte Button;
-}
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoEvent

@@ -11,7 +11,7 @@ fn setup() -> World {
     let mut world = World::new();
     world.register_component::<acacia_ui::UICanvas>("UICanvas");
     world.insert_resource(acacia_ui::UiDocumentStore::new());
-    world.insert_resource(acacia_ui::UiEventQueue::new());
+    world.insert_resource(acacia_ui::UiActionStream::new());
     world
 }
 
@@ -325,38 +325,133 @@ fn presentation_style_writes_longhands_and_refuses_every_other_identifier() {
     clear_world_ptr();
 }
 
+/// Read one canvas's batch through the FFI exactly the way a managed caller
+/// does: probe for the size, allocate it, then read.
+fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
+    let required =
+        unsafe { acacia_ui_presentation_actions_read(canvas, cursor, core::ptr::null_mut(), 0) };
+    assert!(
+        required < -1,
+        "an empty buffer must report the length it needs, got {required}: {}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
+    let mut buffer = vec![0u8; (-required) as usize];
+    let written = unsafe {
+        acacia_ui_presentation_actions_read(
+            canvas,
+            cursor,
+            buffer.as_mut_ptr(),
+            buffer.len() as i32,
+        )
+    };
+    assert_eq!(written, -required, "the reported length is the written one");
+    buffer
+}
+
+/// The events one batch message carries, with the cursor to resume from.
+fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui::UiActionEvent>, u64) {
+    let message = acacia_ui::UiMessage::parse(bytes).expect("the FFI writes a valid message");
+    let batch = message
+        .root::<acacia_ui::UiActionBatch>()
+        .expect("the root is an action batch");
+    assert!(
+        !batch.error.is_present(),
+        "an in-window read reports no error"
+    );
+    (
+        message.list(batch.events).expect("the events decode"),
+        batch.next_cursor.get(),
+    )
+}
+
 #[test]
 fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     let mut world = setup();
     set_world_ptr(&mut world as *mut World);
     let (canvas, child) = mount_test_document(&mut world);
-    world
-        .resource_mut::<acacia_ui::UiEventQueue>()
-        .push(acacia_ui::UiEvent {
-            kind: acacia_ui::UiActionKind::Click,
-            canvas,
-            dom_index: child,
-            position: [12.0, 24.0],
-            delta: [0.0, 0.0],
-            button: 0,
-        });
+    let stream = world.resource_mut::<acacia_ui::UiActionStream>();
+    assert!(stream.push(
+        canvas,
+        child,
+        0,
+        acacia_ui::UiActionKind::Command,
+        acacia_ui::UiActionModifiers::EMPTY,
+        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
+            acacia_ui::UiActionCommand {
+                action: acacia_ui::UiActionId::from_name("play"),
+                argument: acacia_ui::UiOptionValue::none(),
+            }
+        )),
+    ));
+    let source = stream.identify(canvas, child);
 
-    let mut events = [FfiUiActionEvent::default(); 4];
-    let count = unsafe {
+    let (events, next) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, acacia_ui::UiActionKind::Command);
+    assert_eq!(
+        events[0].source, source,
+        "an action is addressed by element identity, never by a DOM index"
+    );
+    match events[0].payload.data().expect("the payload decodes") {
+        acacia_ui::UiActionPayloadData::Command(command) => assert_eq!(
+            command.action,
+            acacia_ui::UiActionId::from_name("play"),
+            "the authored action name survives the crossing"
+        ),
+        other => panic!("a command carries command facts, got {other:?}"),
+    }
+
+    // The same cursor answers the same batch: reads do not drain.
+    let (again, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+    assert_eq!(again.len(), 1);
+    let (empty, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), next));
+    assert!(
+        empty.is_empty(),
+        "resuming at the reported cursor is caught up"
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn presentation_action_read_reports_the_length_it_needs_before_writing() {
+    let mut world = setup();
+    set_world_ptr(&mut world as *mut World);
+    let (canvas, child) = mount_test_document(&mut world);
+    assert!(world.resource_mut::<acacia_ui::UiActionStream>().push(
+        canvas,
+        child,
+        0,
+        acacia_ui::UiActionKind::Command,
+        acacia_ui::UiActionModifiers::EMPTY,
+        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
+            acacia_ui::UiActionCommand {
+                action: acacia_ui::UiActionId::from_name("play"),
+                argument: acacia_ui::UiOptionValue::none(),
+            }
+        )),
+    ));
+
+    let required = unsafe {
+        acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, core::ptr::null_mut(), 0)
+    };
+    assert!(required < -1);
+    let mut small = vec![0u8; (-required) as usize - 1];
+    let refused = unsafe {
         acacia_ui_presentation_actions_read(
             FfiEntity::from(canvas),
-            events.as_mut_ptr(),
-            events.len() as i32,
+            0,
+            small.as_mut_ptr(),
+            small.len() as i32,
         )
     };
-    assert_eq!(count, 1);
     assert_eq!(
-        events[0].action_id,
-        acacia_ui::UiActionId::from_name("play").get()
+        refused, required,
+        "a buffer one byte short is refused with the length it needs"
     );
-    assert_eq!(events[0].kind, acacia_ui::UiActionKind::Click.to_u32());
-    assert_eq!(events[0].x, 12.0);
-    assert_eq!(events[0].y, 24.0);
+    assert!(
+        small.iter().all(|byte| *byte == 0),
+        "a refused read writes nothing"
+    );
     clear_world_ptr();
 }
 
@@ -416,8 +511,11 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     let (mut app, canvas) = action_app();
 
     // `None` for a frame whose `Update` found no mounted canvas to read.
-    let reads: Arc<Mutex<Vec<Option<Vec<FfiUiActionEvent>>>>> = Arc::new(Mutex::new(Vec::new()));
+    let reads: Arc<Mutex<Vec<Option<Vec<acacia_ui::UiActionKind>>>>> =
+        Arc::new(Mutex::new(Vec::new()));
+    let cursor = Arc::new(Mutex::new(0u64));
     let sink = Arc::clone(&reads);
+    let cursor_sink = Arc::clone(&cursor);
     app.add_exclusive_system(Phase::Update, move |world: &mut World| {
         let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
             .expect("the scripting runtime owns the world pointer during Update");
@@ -426,32 +524,30 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
             sink.lock().unwrap().push(None);
             return;
         }
-        let mut events = [FfiUiActionEvent::default(); 8];
-        let count = unsafe {
-            acacia_ui_presentation_actions_read(canvas, events.as_mut_ptr(), events.len() as i32)
-        };
-        assert!(count >= 0, "reading a mounted canvas must not fail");
+        // A managed consumer keeps its own cursor and resumes from it, which is
+        // what makes the read non-draining across frames.
+        let mut cursor = cursor_sink.lock().unwrap();
+        let (events, next) = decode_actions(&read_action_message(canvas, *cursor));
+        *cursor = next;
         sink.lock()
             .unwrap()
-            .push(Some(events[..count as usize].to_vec()));
+            .push(Some(events.iter().map(|event| event.kind).collect()));
     });
 
     // Frame one mounts and lays the canvas out, frame two presses on the action
     // element, and frame three releases it into a click.
     app.run_frame(FrameExecution::UpdateOnly);
-    drive_pointer(&mut app, [10.0, 10.0], &["Left"]);
+    drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
     app.run_frame(FrameExecution::UpdateOnly);
     drive_pointer(&mut app, [10.0, 10.0], &[]);
     app.run_frame(FrameExecution::UpdateOnly);
 
     let reads = reads.lock().unwrap();
-    let kinds = |frame: &Option<Vec<FfiUiActionEvent>>| {
+    let kinds = |frame: &Option<Vec<acacia_ui::UiActionKind>>| {
         frame
             .as_ref()
             .expect("the canvas should be mounted")
-            .iter()
-            .map(|event| event.kind)
-            .collect::<Vec<_>>()
+            .clone()
     };
     assert_eq!(reads.len(), 3, "one managed read per frame");
     assert!(
@@ -461,25 +557,36 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[1]),
         vec![
-            acacia_ui::UiActionKind::PointerEnter.to_u32(),
-            acacia_ui::UiActionKind::PointerDown.to_u32(),
+            acacia_ui::UiActionKind::Mounted,
+            acacia_ui::UiActionKind::PointerEnter,
+            acacia_ui::UiActionKind::PointerMove,
+            acacia_ui::UiActionKind::PointerDown,
         ],
-        "the press must reach a managed Update in its own frame"
+        "the press must reach a managed Update in its own frame, behind the \
+         mount the previous frame published after Update"
     );
     assert_eq!(
         kinds(&reads[2]),
         vec![
-            acacia_ui::UiActionKind::PointerUp.to_u32(),
-            acacia_ui::UiActionKind::Click.to_u32(),
+            acacia_ui::UiActionKind::PointerUp,
+            acacia_ui::UiActionKind::Click,
+            acacia_ui::UiActionKind::Command,
         ],
         "the click must reach a managed Update in its own frame, with no \
          actions carried over from the press frame"
     );
-    let play = acacia_ui::UiActionId::from_name("play").get();
+    let play = acacia_ui::UiActionId::from_name("play");
+    drop(reads);
+    set_world_ptr(&mut app.world as *mut World);
+    let (events, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
     assert!(
-        reads[2]
-            .as_ref()
-            .is_some_and(|frame| frame.iter().all(|event| event.action_id == play)),
+        events
+            .iter()
+            .filter(|event| event.kind == acacia_ui::UiActionKind::Command)
+            .all(|event| matches!(
+                event.payload.data(),
+                Ok(acacia_ui::UiActionPayloadData::Command(command)) if command.action == play
+            )),
         "actions stay addressed by authored name, never by DOM index"
     );
     clear_world_ptr();

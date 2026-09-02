@@ -1,4 +1,5 @@
 include!("layout_and_cache.rs");
+include!("frame_scope_and_scratch.rs");
 include!("pointer.rs");
 include!("style.rs");
 include!("pointer_scale.rs");

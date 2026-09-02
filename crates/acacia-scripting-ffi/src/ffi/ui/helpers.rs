@@ -31,18 +31,6 @@ pub struct FfiUiCanvas {
     pub face_camera: u8,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct FfiUiActionEvent {
-    pub action_id: u32,
-    pub kind: u32,
-    pub x: f32,
-    pub y: f32,
-    pub dx: f32,
-    pub dy: f32,
-    pub button: u8,
-}
-
 pub(crate) unsafe fn read_utf8(
     ptr: *const u8,
     len: i32,

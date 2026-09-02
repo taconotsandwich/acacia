@@ -1,4 +1,15 @@
+use acacia_ui_api::{
+    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiActionScroll, UiOptionElementId,
+    UiOptionValue, UiPointerButton, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiValue, UiValueData,
+};
+
+use super::frame::{read_input_frame, PointerFrame};
 use super::*;
+
+/// The one logical pointer a mouse drives. Multi-pointer input names its own
+/// pointers; this build routes exactly one.
+const MOUSE_POINTER: UiPointerId = UiPointerId::new(1);
 
 pub fn ui_input_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
@@ -7,94 +18,8 @@ pub fn ui_input_system(world: &mut World) {
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or(1.0);
-    let (
-        window_mx,
-        window_my,
-        any_held,
-        pointer_down,
-        pointer_up,
-        scroll_delta,
-        text_events,
-        text_composition,
-        edit_keys,
-        slider_step,
-    ) = {
-        let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
-            return;
-        };
-        let [raw_mx, raw_my] = input.raw_state.mouse.position;
-        let mx = raw_mx / scale;
-        let my = raw_my / scale;
-        let held = !input.raw_state.mouse.held.is_empty();
-        let pointer_down = input
-            .raw_state
-            .mouse
-            .down_this_frame
-            .iter()
-            .next()
-            .map(|id| id.0.min(u8::MAX as u32) as u8);
-        let pointer_up = input
-            .raw_state
-            .mouse
-            .up_this_frame
-            .iter()
-            .next()
-            .map(|id| id.0.min(u8::MAX as u32) as u8);
-        let scroll = input.raw_state.mouse.scroll_delta;
-        // Native text-editing facts, reused from the shared keyboard routing
-        // (not the C#-facing event queue): committed printable text plus the
-        // edit keys that fired this frame.
-        let text_events = input.raw_state.keyboard.text_events_this_frame().to_vec();
-        let text_composition = input.raw_state.keyboard.composition().clone();
-        let key_down = |path: &str| {
-            input
-                .interner
-                .lookup(path)
-                .map(|id| {
-                    input
-                        .raw_state
-                        .keyboard
-                        .is_down(acacia_input::ControlId(id))
-                })
-                .unwrap_or(false)
-        };
-        let edit_keys = TextEditKeys {
-            backspace: key_down("Keyboard/Backspace"),
-            delete: key_down("Keyboard/Delete"),
-            left: key_down("Keyboard/ArrowLeft"),
-            right: key_down("Keyboard/ArrowRight"),
-            home: key_down("Keyboard/Home"),
-            end: key_down("Keyboard/End"),
-        };
-        // Slider stepping shares the arrow/home/end keys with text editing; they
-        // route by focused control kind, so at most one consumer acts per frame.
-        let slider_step = if key_down("Keyboard/ArrowUp") || key_down("Keyboard/ArrowRight") {
-            Some(StepOp::Increment)
-        } else if key_down("Keyboard/ArrowDown") || key_down("Keyboard/ArrowLeft") {
-            Some(StepOp::Decrement)
-        } else if key_down("Keyboard/PageUp") {
-            Some(StepOp::PageIncrement)
-        } else if key_down("Keyboard/PageDown") {
-            Some(StepOp::PageDecrement)
-        } else if key_down("Keyboard/Home") {
-            Some(StepOp::Home)
-        } else if key_down("Keyboard/End") {
-            Some(StepOp::End)
-        } else {
-            None
-        };
-        (
-            mx,
-            my,
-            held,
-            pointer_down,
-            pointer_up,
-            scroll,
-            text_events,
-            text_composition,
-            edit_keys,
-            slider_step,
-        )
+    let Some((pointer, keyboard)) = read_input_frame(world, scale) else {
+        return;
     };
 
     let world_space_pointer_positions = {
@@ -107,7 +32,7 @@ pub fn ui_input_system(world: &mut World) {
                         world_space_canvas_position(
                             world,
                             state,
-                            [window_mx, window_my],
+                            pointer.position,
                             &frame_context.window_sizes,
                         ),
                     );
@@ -123,7 +48,7 @@ pub fn ui_input_system(world: &mut World) {
 
     {
         let resources = world.resources();
-        let mut event_queue = resources.borrow_mut::<UiEventQueue>();
+        let mut stream = resources.borrow_mut::<UiActionStream>();
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
             return;
         };
@@ -132,12 +57,23 @@ pub fn ui_input_system(world: &mut World) {
             if state.target_window != PRIMARY_WINDOW_ID {
                 continue;
             }
+            let window = state.target_window;
+            let modifiers = keyboard.modifiers;
             if let Some(focused) = state.focused_node {
                 if is_within_disabled_control(&state.dom, focused) {
                     text_edit::clear_text_composition(state);
                     state.focused_node = None;
                     state.caret = 0;
                     state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+                    push_ui_action(
+                        stream.as_deref_mut(),
+                        entity,
+                        focused,
+                        window,
+                        UiActionKind::Blur,
+                        modifiers,
+                        UiActionPayloadData::Focus(UiOptionElementId::none()),
+                    );
                 }
             }
             let canvas_position = if state.render_mode == crate::canvas::RenderMode::WorldSpace {
@@ -148,13 +84,12 @@ pub fn ui_input_system(world: &mut World) {
             } else {
                 canvas_pointer_position(
                     state,
-                    [window_mx, window_my],
+                    pointer.position,
                     &frame_context.window_sizes,
                     frame_context.authoring_preview.as_ref(),
                     screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
                 )
             };
-            let event_position = canvas_position.unwrap_or([window_mx, window_my]);
 
             // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
             let hovered_node =
@@ -164,41 +99,69 @@ pub fn ui_input_system(world: &mut World) {
                 .unwrap_or(false);
             if state.hovered_node != hovered_node {
                 if let Some(previous) = state.hovered_node {
-                    push_ui_event(
-                        event_queue.as_deref_mut(),
-                        UiActionKind::PointerExit,
+                    push_ui_action(
+                        stream.as_deref_mut(),
                         entity,
                         previous,
-                        event_position,
-                        [0.0, 0.0],
-                        0,
+                        window,
+                        UiActionKind::PointerExit,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(
+                            &pointer,
+                            UiPointerButton::None,
+                            [0.0, 0.0],
+                        )),
                     );
                 }
                 if let Some(current) = hovered_node {
-                    push_ui_event(
-                        event_queue.as_deref_mut(),
-                        UiActionKind::PointerEnter,
+                    push_ui_action(
+                        stream.as_deref_mut(),
                         entity,
                         current,
-                        event_position,
-                        [0.0, 0.0],
-                        0,
+                        window,
+                        UiActionKind::PointerEnter,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(
+                            &pointer,
+                            UiPointerButton::None,
+                            [0.0, 0.0],
+                        )),
                     );
                 }
                 state.hovered_node = hovered_node;
             }
 
+            // Motion over the element the pointer is on. The hover pair above
+            // reports crossing a boundary; this reports movement within one.
+            if let Some(current) = hovered_node {
+                if pointer.delta != [0.0, 0.0] {
+                    push_ui_action(
+                        stream.as_deref_mut(),
+                        entity,
+                        current,
+                        window,
+                        UiActionKind::PointerMove,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(
+                            &pointer,
+                            UiPointerButton::None,
+                            pointer.delta,
+                        )),
+                    );
+                }
+            }
+
             if !disabled_target {
-                if let (Some(button), Some(target)) = (pointer_down, hovered_node) {
+                if let (Some(button), Some(target)) = (pointer.down, hovered_node) {
                     state.pressed_node = Some(target);
-                    push_ui_event(
-                        event_queue.as_deref_mut(),
-                        UiActionKind::PointerDown,
+                    push_ui_action(
+                        stream.as_deref_mut(),
                         entity,
                         target,
-                        event_position,
-                        [0.0, 0.0],
-                        button,
+                        window,
+                        UiActionKind::PointerDown,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(&pointer, button, [0.0, 0.0])),
                     );
                 }
             }
@@ -207,7 +170,7 @@ pub fn ui_input_system(world: &mut World) {
             // and a press anywhere else (another control, or empty space) blurs.
             // Focus is canvas-level runtime state, mirrored onto `PseudoState::FOCUS`
             // in the pseudo pass below so `:focus` keeps resolving.
-            if pointer_down.is_some() && !disabled_target {
+            if pointer.down.is_some() && !disabled_target {
                 let focus_target = hovered_node
                     .and_then(|hovered| nearest_interactive_control(&state.dom, hovered))
                     .filter(|&idx| {
@@ -238,14 +201,23 @@ pub fn ui_input_system(world: &mut World) {
                         };
                         state.dom.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
                     }
+                    let previous = state.focused_node;
                     state.focused_node = focus_target;
+                    push_focus_change(
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        modifiers,
+                        previous,
+                        focus_target,
+                    );
                 }
             }
 
             // Native slider drag: while the pointer is held after pressing on (or
             // within) a slider, track the pointer across the rail. Because a press
             // frame is also a held frame, this covers click-on-track too.
-            if any_held {
+            if pointer.any_held {
                 if let Some(pressed) = state.pressed_node {
                     if !is_within_disabled_control(&state.dom, pressed) {
                         if let Some(slider) = nearest_interactive_control(&state.dom, pressed)
@@ -255,35 +227,75 @@ pub fn ui_input_system(world: &mut World) {
                             })
                         {
                             if let Some(position) = canvas_position {
-                                controls::set_slider_value_from_pointer(state, slider, position[0]);
+                                if let Some(value) = controls::set_slider_value_from_pointer(
+                                    state,
+                                    slider,
+                                    position[0],
+                                ) {
+                                    push_number_changed(
+                                        stream.as_deref_mut(),
+                                        entity,
+                                        slider,
+                                        window,
+                                        modifiers,
+                                        value,
+                                    );
+                                }
                             }
                         }
                     }
                 }
             }
 
-            if let Some(button) = pointer_up {
+            if let Some(button) = pointer.up {
                 if let Some(target) = state.pressed_node {
                     if !is_within_disabled_control(&state.dom, target) {
-                        push_ui_event(
-                            event_queue.as_deref_mut(),
-                            UiActionKind::PointerUp,
+                        push_ui_action(
+                            stream.as_deref_mut(),
                             entity,
                             target,
-                            event_position,
-                            [0.0, 0.0],
-                            button,
+                            window,
+                            UiActionKind::PointerUp,
+                            modifiers,
+                            UiActionPayloadData::Pointer(pointer_facts(
+                                &pointer,
+                                button,
+                                [0.0, 0.0],
+                            )),
                         );
                         if hovered_node == Some(target) {
-                            push_ui_event(
-                                event_queue.as_deref_mut(),
-                                UiActionKind::Click,
+                            push_ui_action(
+                                stream.as_deref_mut(),
                                 entity,
                                 target,
-                                event_position,
-                                [0.0, 0.0],
-                                button,
+                                window,
+                                UiActionKind::Click,
+                                modifiers,
+                                UiActionPayloadData::Pointer(pointer_facts(
+                                    &pointer,
+                                    button,
+                                    [0.0, 0.0],
+                                )),
                             );
+                            // The authored `data-action` name is the semantic
+                            // command a click stands for. It is published as its
+                            // own action, so a consumer reads the command it
+                            // subscribed to rather than re-deriving it from the
+                            // pointer.
+                            if let Some(action) = crate::action_id_for_node(&state.dom, target) {
+                                push_ui_action(
+                                    stream.as_deref_mut(),
+                                    entity,
+                                    target,
+                                    window,
+                                    UiActionKind::Command,
+                                    modifiers,
+                                    UiActionPayloadData::Command(UiActionCommand {
+                                        action,
+                                        argument: UiOptionValue::none(),
+                                    }),
+                                );
+                            }
                             // Native toggle: a click (press+release on the same node)
                             // flips the runtime `checked` attribute. Runtime-only -- the
                             // authored `.html` is never rewritten. Marking STYLE_DIRTY
@@ -304,6 +316,15 @@ pub fn ui_input_system(world: &mut World) {
                                         control,
                                         DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
                                     );
+                                    push_ui_action(
+                                        stream.as_deref_mut(),
+                                        entity,
+                                        control,
+                                        window,
+                                        UiActionKind::ValueChanged,
+                                        modifiers,
+                                        UiActionPayloadData::Value(UiValue::boolean(!checked)),
+                                    );
                                 }
                             }
                         }
@@ -319,25 +340,37 @@ pub fn ui_input_system(world: &mut World) {
                     == Some(ControlKind::TextInput)
                     && !state.dom.nodes[focused as usize].is_disabled();
                 if is_editable {
-                    text_edit::apply_text_input_frame(
+                    let changed = text_edit::apply_text_input_frame(
                         state,
                         focused,
-                        &text_events,
-                        &text_composition,
-                        edit_keys,
+                        &keyboard.text_events,
+                        &keyboard.composition,
+                        keyboard.edit_keys,
                     );
+                    if let (Some(text), Some(stream)) = (changed, stream.as_deref_mut()) {
+                        push_text_changed(stream, entity, focused, window, modifiers, &text);
+                    }
                 }
             }
 
             // Native slider stepping: arrow/page/home/end keys nudge a focused
             // slider through the shared step math and stream the clamped result via
             // the same value-attribute write path as a pointer drag.
-            if let (Some(op), Some(focused)) = (slider_step, state.focused_node) {
+            if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
                 let is_slider = control_kind(&state.dom.nodes[focused as usize])
                     == Some(ControlKind::Slider)
                     && !state.dom.nodes[focused as usize].is_disabled();
                 if is_slider {
-                    controls::step_slider_value(state, focused, op);
+                    if let Some(value) = controls::step_slider_value(state, focused, op) {
+                        push_number_changed(
+                            stream.as_deref_mut(),
+                            entity,
+                            focused,
+                            window,
+                            modifiers,
+                            value,
+                        );
+                    }
                 }
             }
 
@@ -348,7 +381,7 @@ pub fn ui_input_system(world: &mut World) {
                 if hovered_node == Some(idx) {
                     new_state |= acacia_ui_style::PseudoState::HOVER;
                 }
-                if any_held && state.pressed_node == Some(idx) {
+                if pointer.any_held && state.pressed_node == Some(idx) {
                     new_state |= acacia_ui_style::PseudoState::ACTIVE;
                 }
                 if state.focused_node == Some(idx) {
@@ -366,17 +399,20 @@ pub fn ui_input_system(world: &mut World) {
             // Scroll handling: find the scrollable ancestor of the hovered node
             // and apply the mouse wheel delta.
             if let Some(hovered) = hovered_node {
-                if scroll_delta[0] != 0.0 || scroll_delta[1] != 0.0 {
+                if pointer.scroll[0] != 0.0 || pointer.scroll[1] != 0.0 {
                     if let Some(target_idx) = find_scrollable_ancestor(state, hovered) {
-                        apply_scroll(state, target_idx, scroll_delta);
-                        push_ui_event(
-                            event_queue.as_deref_mut(),
-                            UiActionKind::Scroll,
+                        apply_scroll(state, target_idx, pointer.scroll);
+                        push_ui_action(
+                            stream.as_deref_mut(),
                             entity,
                             target_idx,
-                            event_position,
-                            scroll_delta,
-                            0,
+                            window,
+                            UiActionKind::Scroll,
+                            modifiers,
+                            UiActionPayloadData::Scroll(UiActionScroll {
+                                delta_x: pointer.scroll[0],
+                                delta_y: pointer.scroll[1],
+                            }),
                         );
                     }
                 }
@@ -424,68 +460,114 @@ pub fn ui_input_system(world: &mut World) {
     }
 }
 
-/// Walk from `start` up through ancestors to find the nearest node with
-/// `overflow: scroll`.
-fn find_scrollable_ancestor(state: &UICanvasState, start: u32) -> Option<u32> {
-    let mut current = Some(start);
-    while let Some(idx) = current {
-        if state.dom.nodes[idx as usize].computed_style.overflow == Overflow::Scroll {
-            return Some(idx);
-        }
-        current = state.dom.nodes[idx as usize].parent;
+/// The pointer facts one action reports. Coordinates are logical window units;
+/// a mouse reports full pressure while a button is held and none otherwise.
+fn pointer_facts(
+    pointer: &PointerFrame,
+    button: UiPointerButton,
+    delta: [f32; 2],
+) -> UiPointerFacts {
+    UiPointerFacts {
+        pointer: MOUSE_POINTER,
+        pointer_type: UiPointerType::Mouse,
+        button,
+        buttons: pointer.buttons,
+        window_x: pointer.position[0],
+        window_y: pointer.position[1],
+        delta_x: delta[0],
+        delta_y: delta[1],
+        pressure: if pointer.any_held {
+            UiUnitScalar::ONE
+        } else {
+            UiUnitScalar::ZERO
+        },
     }
-    None
 }
 
-/// Apply scroll delta to a scrollable node, clamping within content bounds.
-fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
-    let node = &state.dom.nodes[node_idx as usize];
-    let Some(layout) = state.inline_layout.node_box(node_idx).or_else(|| {
-        node.taffy_node
-            .map(|taffy_id| state.layout_tree.layout(taffy_id))
-    }) else {
+/// Publish the blur/focus pair one focus move produces. Each side names the
+/// other, so a consumer sees where focus went without correlating two frames.
+fn push_focus_change(
+    mut stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    previous: Option<u32>,
+    next: Option<u32>,
+) {
+    let related = |stream: &mut Option<&mut UiActionStream>, node: Option<u32>| match (
+        stream.as_deref_mut(),
+        node,
+    ) {
+        (Some(stream), Some(node)) => UiOptionElementId::some(stream.identify(canvas, node)),
+        _ => UiOptionElementId::none(),
+    };
+    if let Some(previous) = previous {
+        let related = related(&mut stream, next);
+        push_ui_action(
+            stream.as_deref_mut(),
+            canvas,
+            previous,
+            window,
+            UiActionKind::Blur,
+            modifiers,
+            UiActionPayloadData::Focus(related),
+        );
+    }
+    if let Some(next) = next {
+        let related = related(&mut stream, previous);
+        push_ui_action(
+            stream.as_deref_mut(),
+            canvas,
+            next,
+            window,
+            UiActionKind::Focus,
+            modifiers,
+            UiActionPayloadData::Focus(related),
+        );
+    }
+}
+
+/// Publish a control's new numeric value.
+fn push_number_changed(
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    node: u32,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    value: f32,
+) {
+    push_ui_action(
+        stream,
+        canvas,
+        node,
+        window,
+        UiActionKind::ValueChanged,
+        modifiers,
+        UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(value)))),
+    );
+}
+
+/// Publish a control's new text. The text is copied into the producing frame's
+/// arena; a frame whose arena is full publishes no action rather than one
+/// naming bytes it does not hold.
+fn push_text_changed(
+    stream: &mut UiActionStream,
+    canvas: acacia_core::Entity,
+    node: u32,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    text: &str,
+) {
+    let Some(text) = stream.push_text(text) else {
         return;
     };
-    let container_w = layout.width;
-    let container_h = layout.height;
-
-    // Sum up children content size to determine scroll bounds
-    let mut content_w: f32 = 0.0;
-    let mut content_h: f32 = 0.0;
-    for &child_idx in &node.children {
-        let child = &state.dom.nodes[child_idx as usize];
-        if let Some(child_layout) = state.inline_layout.node_box(child_idx).or_else(|| {
-            child
-                .taffy_node
-                .map(|taffy_id| state.layout_tree.layout(taffy_id))
-        }) {
-            let right = child_layout.x + child_layout.width;
-            let bottom = child_layout.y + child_layout.height;
-            content_w = content_w.max(right);
-            content_h = content_h.max(bottom);
-        }
-    }
-
-    let max_scroll_x = (content_w - container_w).max(0.0);
-    let max_scroll_y = (content_h - container_h).max(0.0);
-
-    let scroll_speed = 20.0;
-    let old_offset = state.dom.nodes[node_idx as usize].scroll_offset;
-    let new_offset = [
-        (old_offset[0] + delta[0] * scroll_speed).clamp(0.0, max_scroll_x),
-        (old_offset[1] + delta[1] * scroll_speed).clamp(0.0, max_scroll_y),
-    ];
-    if new_offset == old_offset {
-        return;
-    }
-    state.dom.nodes[node_idx as usize].scroll_offset = new_offset;
-
-    // Cached geometry is stored in canvas coordinates. Scrolling moves the
-    // descendants without changing layout, so repaint exactly this subtree.
-    let mut stack = vec![node_idx];
-    while let Some(idx) = stack.pop() {
-        let node = &mut state.dom.nodes[idx as usize];
-        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-        stack.extend_from_slice(&node.children);
-    }
+    push_ui_action(
+        Some(stream),
+        canvas,
+        node,
+        window,
+        UiActionKind::TextChanged,
+        modifiers,
+        UiActionPayloadData::Text(text),
+    );
 }

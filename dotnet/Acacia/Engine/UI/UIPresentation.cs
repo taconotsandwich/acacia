@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using System.Text;
 
@@ -22,13 +23,6 @@ public readonly record struct UiActionId(uint Value)
 
     public bool IsNone => Value == 0;
 }
-
-public readonly record struct UiPresentationActionEvent(
-    UiActionId Action,
-    UiActionKind Kind,
-    Vector2 Position,
-    Vector2 Delta,
-    byte Button);
 
 public readonly record struct UiPresentationHit(bool Hit, UiActionId Action);
 
@@ -117,36 +111,57 @@ public sealed class UiPresentation
         }
     }
 
-    public unsafe int ReadActions(Span<UiPresentationActionEvent> destination)
+    /// <summary>
+    /// Read this canvas's retained semantic actions, starting at
+    /// <paramref name="cursor"/>. Reading drains nothing: every consumer keeps
+    /// its own cursor and independently observes the same actions. Pass the
+    /// returned <see cref="UiActionBatch.NextCursor"/> back on the next call.
+    /// A cursor older than the retained window comes back as
+    /// <see cref="UiActionReadError.CursorOverrun"/>, naming the oldest cursor
+    /// still available, rather than as silence.
+    /// </summary>
+    public unsafe UiActionBatch ReadActions(UiActionCursor cursor)
     {
-        if (destination.IsEmpty)
-            return 0;
-        if (destination.Length > 256)
-            throw new ArgumentOutOfRangeException(nameof(destination), "At most 256 UI actions may be read at once.");
-
         EntityGuards.EnsureAlive(_canvas.Inner);
-        Span<FfiUiActionEvent> native = stackalloc FfiUiActionEvent[destination.Length];
-        fixed (FfiUiActionEvent* nativePtr = native)
+        int length = RequiredActionBytes(cursor);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+        try
         {
-            int count = NativeMethods.acacia_ui_presentation_actions_read(
-                _canvas.Inner,
-                (nint)nativePtr,
-                native.Length);
-            if (count < 0 || count > destination.Length)
-                throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI presentation actions", StatusCode.InternalError));
-            for (int index = 0; index < count; index++)
+            int written;
+            fixed (byte* message = buffer)
             {
-                UiActionKind kind = (UiActionKind)native[index].Kind;
-                EnumGuards.ThrowIfUndefined(kind, nameof(UiActionKind));
-                destination[index] = new UiPresentationActionEvent(
-                    new UiActionId(native[index].ActionId),
-                    kind,
-                    new Vector2(native[index].X, native[index].Y),
-                    new Vector2(native[index].Dx, native[index].Dy),
-                    native[index].Button);
+                written = NativeMethods.acacia_ui_presentation_actions_read(
+                    _canvas.Inner,
+                    cursor.Value,
+                    (nint)message,
+                    length);
             }
-            return count;
+            if (written < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI presentation actions"));
+            return UiActionBatch.Decode(buffer.AsSpan(0, written));
         }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// How many bytes the next read needs. The native side answers a buffer it
+    /// cannot fill with the negated length it wants, and every action batch
+    /// carries at least a header and a batch record, so a zero-capacity probe
+    /// is always answered that way.
+    /// </summary>
+    private int RequiredActionBytes(UiActionCursor cursor)
+    {
+        int probe = NativeMethods.acacia_ui_presentation_actions_read(
+            _canvas.Inner,
+            cursor.Value,
+            IntPtr.Zero,
+            0);
+        if (probe >= -1)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI presentation actions"));
+        return -probe;
     }
 
     public unsafe UiPresentationHit HitTestWindow(Vector2 logicalWindowPosition)

@@ -1,0 +1,157 @@
+//! This frame's raw input, read once and in the shape UI routing consumes.
+//!
+//! Pointer coordinates are logical window units: the raw device position
+//! divided by the target window's display scale. Buttons and modifiers are
+//! resolved through the control-path interner, so the semantic action a UI
+//! publishes never carries a device-specific control number.
+
+use acacia_input::raw::{TextComposition, TextInputEvent};
+use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerButtons};
+
+use super::*;
+
+/// Everything one frame's pointer contributes to routing.
+pub(super) struct PointerFrame {
+    /// Position in logical window units.
+    pub(super) position: [f32; 2],
+    /// Movement since the previous frame, in logical window units.
+    pub(super) delta: [f32; 2],
+    /// Whether any button is held.
+    pub(super) any_held: bool,
+    /// Button pressed this frame.
+    pub(super) down: Option<UiPointerButton>,
+    /// Button released this frame.
+    pub(super) up: Option<UiPointerButton>,
+    /// Buttons held this frame.
+    pub(super) buttons: UiPointerButtons,
+    /// Wheel or trackpad movement this frame.
+    pub(super) scroll: [f32; 2],
+}
+
+/// Everything one frame's keyboard contributes to routing.
+pub(super) struct KeyboardFrame {
+    /// Modifier keys held this frame.
+    pub(super) modifiers: UiActionModifiers,
+    /// Text committed this frame.
+    pub(super) text_events: Vec<TextInputEvent>,
+    /// Uncommitted composition state.
+    pub(super) composition: TextComposition,
+    /// Editing keys held this frame.
+    pub(super) edit_keys: TextEditKeys,
+    /// Slider step requested this frame.
+    pub(super) slider_step: Option<StepOp>,
+}
+
+/// Read this frame's raw input, or `None` when the world routes no input.
+pub(super) fn read_input_frame(
+    world: &acacia_ecs::World,
+    scale: f32,
+) -> Option<(PointerFrame, KeyboardFrame)> {
+    let input = world.get_resource::<acacia_input::InputResource>()?;
+    let mouse = &input.raw_state.mouse;
+    let button_of = |id: &acacia_input::ControlId| {
+        input
+            .interner
+            .resolve(id.0)
+            .and_then(pointer_button_of_path)
+            .unwrap_or(UiPointerButton::None)
+    };
+    let mut buttons = UiPointerButtons::EMPTY;
+    for held in mouse.held.iter() {
+        if let Some(bit) = pointer_button_bit(button_of(held)) {
+            buttons = buttons.with(bit);
+        }
+    }
+    let pointer = PointerFrame {
+        position: [mouse.position[0] / scale, mouse.position[1] / scale],
+        delta: [mouse.delta[0] / scale, mouse.delta[1] / scale],
+        any_held: !mouse.held.is_empty(),
+        down: mouse.down_this_frame.iter().next().map(&button_of),
+        up: mouse.up_this_frame.iter().next().map(&button_of),
+        buttons,
+        scroll: mouse.scroll_delta,
+    };
+
+    let key_down = |path: &str| {
+        input
+            .interner
+            .lookup(path)
+            .map(|id| {
+                input
+                    .raw_state
+                    .keyboard
+                    .is_down(acacia_input::ControlId(id))
+            })
+            .unwrap_or(false)
+    };
+    let either = |left: &str, right: &str| key_down(left) || key_down(right);
+    let mut modifiers = UiActionModifiers::EMPTY;
+    if either("Keyboard/LeftShift", "Keyboard/RightShift") {
+        modifiers = modifiers.with(UiActionModifiers::SHIFT);
+    }
+    if either("Keyboard/LeftCtrl", "Keyboard/RightCtrl") {
+        modifiers = modifiers.with(UiActionModifiers::CONTROL);
+    }
+    if either("Keyboard/LeftAlt", "Keyboard/RightAlt") {
+        modifiers = modifiers.with(UiActionModifiers::ALT);
+    }
+    let keyboard = KeyboardFrame {
+        modifiers,
+        // Native text-editing facts, reused from the shared keyboard
+        // routing: committed printable text plus the edit keys that fired
+        // this frame.
+        text_events: input.raw_state.keyboard.text_events_this_frame().to_vec(),
+        composition: input.raw_state.keyboard.composition().clone(),
+        edit_keys: TextEditKeys {
+            backspace: key_down("Keyboard/Backspace"),
+            delete: key_down("Keyboard/Delete"),
+            left: key_down("Keyboard/ArrowLeft"),
+            right: key_down("Keyboard/ArrowRight"),
+            home: key_down("Keyboard/Home"),
+            end: key_down("Keyboard/End"),
+        },
+        // Slider stepping shares the arrow/home/end keys with text editing;
+        // they route by focused control kind, so at most one consumer acts per
+        // frame.
+        slider_step: if key_down("Keyboard/ArrowUp") || key_down("Keyboard/ArrowRight") {
+            Some(StepOp::Increment)
+        } else if key_down("Keyboard/ArrowDown") || key_down("Keyboard/ArrowLeft") {
+            Some(StepOp::Decrement)
+        } else if key_down("Keyboard/PageUp") {
+            Some(StepOp::PageIncrement)
+        } else if key_down("Keyboard/PageDown") {
+            Some(StepOp::PageDecrement)
+        } else if key_down("Keyboard/Home") {
+            Some(StepOp::Home)
+        } else if key_down("Keyboard/End") {
+            Some(StepOp::End)
+        } else {
+            None
+        },
+    };
+    Some((pointer, keyboard))
+}
+
+/// The semantic button one mouse control path names.
+fn pointer_button_of_path(path: &str) -> Option<UiPointerButton> {
+    match path {
+        "Mouse/LeftButton" => Some(UiPointerButton::Primary),
+        "Mouse/RightButton" => Some(UiPointerButton::Secondary),
+        "Mouse/MiddleButton" => Some(UiPointerButton::Auxiliary),
+        "Mouse/Button4" => Some(UiPointerButton::Back),
+        "Mouse/Button5" => Some(UiPointerButton::Forward),
+        _ => None,
+    }
+}
+
+/// The held-buttons bit one semantic button occupies. `None` has no bit.
+fn pointer_button_bit(button: UiPointerButton) -> Option<UiPointerButtons> {
+    match button {
+        UiPointerButton::None => None,
+        UiPointerButton::Primary => Some(UiPointerButtons::PRIMARY),
+        UiPointerButton::Secondary => Some(UiPointerButtons::SECONDARY),
+        UiPointerButton::Auxiliary => Some(UiPointerButtons::AUXILIARY),
+        UiPointerButton::Back => Some(UiPointerButtons::BACK),
+        UiPointerButton::Forward => Some(UiPointerButtons::FORWARD),
+    }
+}

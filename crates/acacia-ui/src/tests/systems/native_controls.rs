@@ -54,7 +54,7 @@ fn native_toggle_click_flips_checked_state() {
     assert!(!canvas(&world, entity).dom.node(t).is_checked());
 
     // A click is press then release on the same node.
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
         canvas(&world, entity).dom.node(t).is_checked(),
@@ -69,7 +69,7 @@ fn native_toggle_click_flips_checked_state() {
         "flipping the toggle should repaint it"
     );
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
         !canvas(&world, entity).dom.node(t).is_checked(),
@@ -84,7 +84,7 @@ fn native_checked_toggle_paints_a_checkmark() {
     ui_paint_system(&mut world);
     let unchecked_rects = world.resource::<UiDrawList>().rect_instances.len();
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     ui_paint_system(&mut world);
     let checked_rects = world.resource::<UiDrawList>().rect_instances.len();
@@ -135,7 +135,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let t = node_index(&world, entity, "#t");
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
         !canvas(&world, entity).dom.node(t).is_checked(),
@@ -143,14 +143,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     assert!(
         world
-            .resource::<UiEventQueue>()
-            .events
+            .resource::<UiActionStream>()
             .iter()
-            .all(|event| !matches!(
-                event.kind,
+            .all(|record| !matches!(
+                record.event.kind,
                 UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
             )),
-        "a disabled toggle must not dispatch activation pointer events"
+        "a disabled toggle must not dispatch activation pointer actions"
     );
 }
 
@@ -165,12 +164,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let input = node_index(&world, entity, "#f");
 
-    pointer_frame(&mut world, [20.0, 12.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 12.0], &[]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
-    world.resource_mut::<UiEventQueue>().events.clear();
+    // The stream never drains; read forward from here instead.
+    let cursor = world.resource::<UiActionStream>().next_cursor();
 
-    pointer_frame(&mut world, [100.0, 12.0], &["Left"]);
+    pointer_frame(&mut world, [100.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [100.0, 12.0], &[]);
 
     assert_eq!(
@@ -180,14 +180,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     assert!(
         world
-            .resource::<UiEventQueue>()
-            .events
+            .resource::<UiActionStream>()
             .iter()
-            .all(|event| !matches!(
-                event.kind,
+            .filter(|record| record.event.sequence >= cursor)
+            .all(|record| !matches!(
+                record.event.kind,
                 UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
             )),
-        "a disabled subtree must not dispatch activation pointer events"
+        "a disabled subtree must not dispatch activation pointer actions"
     );
 }
 
@@ -216,7 +216,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     // The input pass flips `checked` and the frame's style pass re-resolves the
     // newly dirty node, so the `:checked` rule is visible in this same frame.
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(canvas(&world, entity).dom.node(t).is_checked());
     let bg = canvas(&world, entity)
@@ -230,7 +230,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 
     // Unchecking restyles back to the default (transparent) background.
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(!canvas(&world, entity).dom.node(t).is_checked());
     assert!(
@@ -255,7 +255,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let toggle = node_index(&world, entity, "#t");
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
 
     {
@@ -297,7 +297,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     ui_paint_system(&mut world);
     assert_eq!(node_rect_count(&world, entity, inner), 0);
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     ui_paint_system(&mut world);
 

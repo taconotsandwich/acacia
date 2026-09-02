@@ -19522,21 +19522,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Read semantic data-action events for one mounted UICanvas.</summary>
+    /// <summary>Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_actions_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_ui_presentation_actions_read_native(Entity canvas_entity, IntPtr out_events, int out_capacity);
+    private static partial int acacia_ui_presentation_actions_read_native(Entity canvas_entity, ulong cursor, IntPtr out_message, int out_capacity);
 
-    internal static int acacia_ui_presentation_actions_read(Entity canvas_entity, IntPtr out_events, int out_capacity)
+    internal static int acacia_ui_presentation_actions_read(Entity canvas_entity, ulong cursor, IntPtr out_message, int out_capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_presentation_actions_read_native(canvas_entity, out_events, out_capacity);
+            return acacia_ui_presentation_actions_read_native(canvas_entity, cursor, out_message, out_capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_presentation_actions_read_native(canvas_entity, out_events, out_capacity);
+            return acacia_ui_presentation_actions_read_native(canvas_entity, cursor, out_message, out_capacity);
         }
         finally
         {

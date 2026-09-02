@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
-use acacia_ui_api::UiActionKind;
+use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::canvas_state::{UiEvent, UiEventQueue};
+use crate::action_stream::UiActionStream;
 use crate::dom::DomTree;
 
 mod canvas_sync;
@@ -119,13 +119,15 @@ pub use style::{
 };
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 
-/// Begin a new UI event frame. Runs at the start of EarlyUpdate, immediately
-/// before input routing, so the arena holds exactly the semantic actions this
-/// frame produced and every consumer from `Update` onwards reads them in the
-/// producing frame.
-pub fn ui_event_queue_begin_frame_system(world: &mut World) {
-    if let Some(queue) = world.get_resource_mut::<UiEventQueue>() {
-        queue.events.clear();
+/// Open a new UI action frame. Runs at the start of EarlyUpdate, immediately
+/// before input routing, so the actions this frame's input produces carry this
+/// frame's number and every consumer from `Update` onwards reads them in the
+/// producing frame. Earlier frames stay retained until they leave the stream's
+/// bounded window, so a cursor read still reaches the mount actions the
+/// previous frame's LateUpdate published.
+pub fn ui_action_stream_begin_frame_system(world: &mut World) {
+    if let Some(stream) = world.get_resource_mut::<UiActionStream>() {
+        stream.begin_frame();
     }
 }
 
@@ -198,26 +200,30 @@ pub(super) fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameCont
 // Input: hit-test mouse against layout rects, update pseudo-state
 // ---------------------------------------------------------------------------
 
-pub(super) fn push_ui_event(
-    event_queue: Option<&mut UiEventQueue>,
-    kind: UiActionKind,
+/// Publish one semantic action, when the world holds an action stream.
+///
+/// The payload must be the one the kind names; the stream refuses any other
+/// pair rather than encoding a record no decoder would accept.
+pub(super) fn push_ui_action(
+    stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
-    dom_index: u32,
-    position: [f32; 2],
-    delta: [f32; 2],
-    button: u8,
+    node: u32,
+    window: WindowId,
+    kind: UiActionKind,
+    modifiers: UiActionModifiers,
+    payload: UiActionPayloadData,
 ) {
-    let Some(event_queue) = event_queue else {
+    let Some(stream) = stream else {
         return;
     };
-    event_queue.push(UiEvent {
-        kind,
+    stream.push(
         canvas,
-        dom_index,
-        position,
-        delta,
-        button,
-    });
+        node,
+        window.0,
+        kind,
+        modifiers,
+        UiActionPayload::new(payload),
+    );
 }
 
 #[cfg(test)]

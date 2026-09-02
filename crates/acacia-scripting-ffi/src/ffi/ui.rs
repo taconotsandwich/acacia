@@ -8,6 +8,7 @@ use acacia_scripting_core::StatusCode;
 #[path = "ui/helpers.rs"]
 mod helpers;
 
+pub use helpers::FfiUiCanvas;
 use helpers::{
     optional_entity_to_bits, read_utf8, render_mode_to_u8, scale_mode_to_u8,
     screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode,
@@ -15,7 +16,6 @@ use helpers::{
     validate_target_camera, validate_target_window, validate_world_placement,
     validate_world_space_placement,
 };
-pub use helpers::{FfiUiActionEvent, FfiUiCanvas};
 
 #[path = "ui/canvas.rs"]
 mod canvas;

@@ -4,7 +4,6 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::{Bytes, Handle};
-use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::ShapedText;
@@ -32,42 +31,6 @@ pub struct TextMeasureKey {
     pub font_weight: u16,
     /// `f32::to_bits` representation of CSS line height multiplier.
     pub line_height_bits: u32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiEvent {
-    pub kind: UiActionKind,
-    pub canvas: Entity,
-    pub dom_index: u32,
-    pub position: [f32; 2],
-    pub delta: [f32; 2],
-    pub button: u8,
-}
-
-pub struct UiEventQueue {
-    /// Semantic actions produced since this frame's input pass began. The UI
-    /// plugin clears the arena at the start of EarlyUpdate and routes input
-    /// immediately after, so an interaction is published in the frame that
-    /// produced it and stays readable for the rest of that frame.
-    pub events: Vec<UiEvent>,
-}
-
-impl Resource for UiEventQueue {}
-
-impl UiEventQueue {
-    pub fn new() -> Self {
-        Self { events: Vec::new() }
-    }
-
-    pub fn push(&mut self, event: UiEvent) {
-        self.events.push(event);
-    }
-}
-
-impl Default for UiEventQueue {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 // ---------------------------------------------------------------------------

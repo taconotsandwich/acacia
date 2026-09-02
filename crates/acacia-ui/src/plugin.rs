@@ -9,13 +9,14 @@ use acacia_ui_paint::{
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 
-use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue, UiFontAssets};
+use crate::action_stream::UiActionStream;
+use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiFontAssets};
 use crate::css_loader::CssLoader;
 use crate::integration::UiImageResolvers;
 use crate::runtime_document::UIDocumentLoader;
 use crate::systems::{
-    ui_canvas_sync_system, ui_css_load_system, ui_css_restyle_system,
-    ui_event_queue_begin_frame_system, ui_font_asset_sync_system, ui_frame_context_system,
+    ui_action_stream_begin_frame_system, ui_canvas_sync_system, ui_css_load_system,
+    ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
     ui_gpu_upload_system, ui_input_system, ui_layout_system, ui_paint_system,
     ui_style_resolution_system, ui_text_shaping_system, ui_transition_system, UiFrameContext,
     UiTransitionScratch,
@@ -57,7 +58,7 @@ impl Plugin for UiPluginWithOverlayTarget {
 
 fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiDocumentStore::new());
-    app.add_resource(UiEventQueue::new());
+    app.add_resource(UiActionStream::new());
     if app.world.get_resource::<UiDocumentAssets>().is_none() {
         app.add_resource(UiDocumentAssets::new());
     }
@@ -97,12 +98,16 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
 
     app.world.register_component::<crate::UICanvas>("UICanvas");
 
-    // Input routes in EarlyUpdate: the arena is cleared once, at the start of
-    // the input frame, and the semantic actions this frame's input produces are
-    // published before gameplay, scripts, and C# run their `Update`. Hit
-    // testing consumes the layout the player saw last frame, and the LateUpdate
-    // style/layout/text passes below consume the state this pass just changed.
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_event_queue_begin_frame_system);
+    // Input routes in EarlyUpdate: the action stream opens a new frame once, at
+    // the start of the input frame, and the semantic actions this frame's input
+    // produces are published before gameplay, scripts, and C# run their
+    // `Update`. Hit testing consumes the layout the player saw last frame, and
+    // the LateUpdate style/layout/text passes below consume the state this pass
+    // just changed. Opening the frame does not drop what the previous frames
+    // published: a reader holding a cursor still sees the LateUpdate actions of
+    // the frame before, which is how a mount published after `Update` reaches
+    // the next frame's `Update`.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_action_stream_begin_frame_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);

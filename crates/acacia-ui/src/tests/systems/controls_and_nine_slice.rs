@@ -7,7 +7,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
-    pointer_frame(&mut world, [75.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
     let value: f32 = canvas(&world, entity)
         .dom
         .node(s)
@@ -31,7 +31,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let s = node_index(&world, entity, "#s");
 
     // Press inside the track at 50%...
-    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     let mid: f32 = canvas(&world, entity)
         .dom
         .node(s)
@@ -45,7 +45,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 
     // ...then drag far past the right edge while held: value clamps to max.
-    pointer_frame(&mut world, [500.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [500.0, 5.0], &["LeftButton"]);
     let clamped: f32 = canvas(&world, entity)
         .dom
         .node(s)
@@ -68,7 +68,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");
 
-    pointer_frame(&mut world, [25.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [25.0, 5.0], &["LeftButton"]);
 
     let value: f32 = canvas(&world, entity)
         .dom
@@ -97,7 +97,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
-    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     key_frame(&mut world, [50.0, 5.0], &[key]);
     let value = canvas(&world, entity)
         .dom
@@ -130,7 +130,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
-    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
         Some(s),
@@ -139,7 +139,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [50.0, 5.0], &[]);
 
     // A fresh press outside the slider blurs it.
-    pointer_frame(&mut world, [120.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [120.0, 5.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
         None,
@@ -155,7 +155,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><slider id="s"></slider></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 200, 200);
 
-    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     let requested = world
         .resource::<acacia_window::WindowCommands>()
         .queue
@@ -183,7 +183,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let f = node_index(&world, entity, "#f");
 
     // Click focuses the input.
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
         Some(f),
@@ -215,7 +215,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 
     // Clicking outside the input blurs it.
-    pointer_frame(&mut world, [180.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [180.0, 14.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
         None,
@@ -232,7 +232,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 300, 200);
     let input = node_index(&world, entity, "#f");
     let initial_text = canvas(&world, entity).dom.direct_text_content(input);
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
     world
@@ -258,7 +258,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f"></input></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 300, 200);
 
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     let enabled = world
         .resource::<acacia_window::WindowCommands>()
         .queue
@@ -284,16 +284,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let b = node_index(&world, entity, "#b");
 
-    pointer_frame(&mut world, [40.0, 16.0], &["Left"]);
+    pointer_frame(&mut world, [40.0, 16.0], &["LeftButton"]);
     pointer_frame(&mut world, [40.0, 16.0], &[]);
     let clicked = world
-        .resource::<UiEventQueue>()
-        .events
+        .resource::<UiActionStream>()
         .iter()
-        .any(|event| event.kind == UiActionKind::Click && event.dom_index == b);
+        .any(|record| record.event.kind == UiActionKind::Click && record.node == b);
     assert!(
         clicked,
-        "a native button click should dispatch a Click event"
+        "a native button click should publish a Click action"
     );
 }
 

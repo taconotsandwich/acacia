@@ -6,8 +6,10 @@
 //! arguments; no ABI record contains a pointer.
 
 mod view;
+mod writer;
 
 pub use view::UiMessage;
+pub use writer::UiMessageWriter;
 
 use crate::abi::{AbiError, AbiType, UiReserved32, UI_ABI_SCHEMA_VERSION};
 use crate::action::UiActionBatch;

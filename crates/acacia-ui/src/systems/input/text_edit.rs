@@ -16,13 +16,17 @@ pub(super) fn clear_text_composition(state: &mut UICanvasState) {
     );
 }
 
+/// Reports the control's new committed text when this frame changed it. An
+/// uncommitted IME preedit never enters the document, so it never reports a
+/// change; the text a consumer reads is the text the control holds.
 pub(super) fn apply_text_input_frame(
     state: &mut UICanvasState,
     focused: u32,
     events: &[TextInputEvent],
     composition: &TextComposition,
     keys: TextEditKeys,
-) {
+) -> Option<String> {
+    let before = state.dom.direct_text_content(focused);
     let composing = state.text_composition.is_some() || !composition.preedit.is_empty();
     if keys.any() && !composing {
         apply_edit(state, focused, "", keys);
@@ -40,6 +44,12 @@ pub(super) fn apply_text_input_frame(
     }
 
     sync_text_composition(state, focused, composition);
+
+    let after = state.dom.direct_text_content(focused);
+    if after == before {
+        return None;
+    }
+    Some(after.unwrap_or_default())
 }
 
 fn apply_edit(state: &mut UICanvasState, focused: u32, committed: &str, keys: TextEditKeys) {

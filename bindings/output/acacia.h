@@ -825,16 +825,6 @@ typedef enum acacia_ui_action_kind {
     ACACIA_UI_ACTION_KIND_POPUP_CLOSED = 35,
 } acacia_ui_action_kind;
 
-typedef struct acacia_ffi_ui_action_event {
-    uint32_t action_id;
-    uint32_t kind;
-    float x;
-    float y;
-    float dx;
-    float dy;
-    uint8_t button;
-} acacia_ffi_ui_action_event;
-
 typedef struct acacia_video_event {
     uint64_t entity;
     uint32_t dom_index;
@@ -1745,7 +1735,7 @@ uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
 acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint32_t property, const uint8_t* value_ptr, int32_t value_len);
 acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
-int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
+int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
 acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint32_t* out_action_id);
 int32_t acacia_video_events_read(acacia_video_event* out_events, int32_t out_capacity);
 uint64_t acacia_window_primary_id(void);

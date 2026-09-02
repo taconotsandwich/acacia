@@ -22,7 +22,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f"></input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "é👨‍👩‍👧‍👦");
     let initial = canvas(&world, entity)
         .dom
@@ -47,7 +47,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f"></input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
 
     text_event_frame(
         &mut world,
@@ -78,7 +78,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            state.shaped_text_keys.get(&input).map(|key| key.text.as_str()),
+            state
+                .shaped_text_keys
+                .get(&input)
+                .map(|key| key.text.as_str()),
             Some("ni")
         );
     }
@@ -124,7 +127,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f"></input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "seed");
     text_event_frame(
         &mut world,
@@ -142,7 +145,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         [TextInputEvent::CompositionDisabled],
     );
     let state = canvas(&world, entity);
-    assert_eq!(state.dom.direct_text_content(input).as_deref(), Some("seed"));
+    assert_eq!(
+        state.dom.direct_text_content(input).as_deref(),
+        Some("seed")
+    );
     assert!(state.text_composition.is_none());
     assert!(!state.shaped_text.contains_key(&input));
 }

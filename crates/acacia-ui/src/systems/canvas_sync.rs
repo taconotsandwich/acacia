@@ -2,17 +2,18 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
-use acacia_ui_api::UiActionKind;
+use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionMount, UiActionPayloadData};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_window::WindowId;
 
+use crate::action_stream::UiActionStream;
 use crate::canvas::UICanvas;
-use crate::canvas_state::{UICanvasState, UiDocumentAssets, UiDocumentStore, UiEventQueue};
+use crate::canvas_state::{UICanvasState, UiDocumentAssets, UiDocumentStore};
 use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::GeometryCache;
 
-use super::push_ui_event;
+use super::push_ui_action;
 
 #[derive(Default)]
 pub(super) struct UiCanvasSyncScratch {
@@ -95,7 +96,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let mut event_queue = resources.borrow_mut::<UiEventQueue>();
+    let mut stream = resources.borrow_mut::<UiActionStream>();
     let assets = resources.borrow::<UiDocumentAssets>();
     let server = resources.borrow::<AssetServer>();
     let mut scratch = resources
@@ -203,14 +204,24 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 document_key.as_deref(),
                 UICanvasBuildConfig::from_canvas(canvas),
             );
-            push_ui_event(
-                event_queue.as_deref_mut(),
-                UiActionKind::Mounted,
+            // Mounting retires every identity the previous document handed
+            // out, so a stale id from before the swap can never resolve onto a
+            // node of the new one. The new generation is what the action
+            // reports.
+            let generation = stream
+                .as_deref_mut()
+                .map(|stream| stream.mount(entity))
+                .unwrap_or(0);
+            push_ui_action(
+                stream.as_deref_mut(),
                 entity,
                 state.dom.root,
-                [0.0, 0.0],
-                [0.0, 0.0],
-                0,
+                state.target_window,
+                UiActionKind::Mounted,
+                UiActionModifiers::EMPTY,
+                UiActionPayloadData::Mount(UiActionMount {
+                    mounted_generation: generation,
+                }),
             );
             store.insert(entity, state);
         }
@@ -224,15 +235,26 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             continue;
         }
         if let Some(state) = store.remove(entity) {
-            push_ui_event(
-                event_queue.as_deref_mut(),
-                UiActionKind::Unmounted,
+            let generation = stream
+                .as_deref_mut()
+                .map(|stream| stream.mounted_generation(entity))
+                .unwrap_or(0);
+            push_ui_action(
+                stream.as_deref_mut(),
                 entity,
                 state.dom.root,
-                [0.0, 0.0],
-                [0.0, 0.0],
-                0,
+                state.target_window,
+                UiActionKind::Unmounted,
+                UiActionModifiers::EMPTY,
+                UiActionPayloadData::Mount(UiActionMount {
+                    mounted_generation: generation,
+                }),
             );
+            // The action above is the last one that names this canvas, so the
+            // identity table can be released only after it is published.
+            if let Some(stream) = stream.as_deref_mut() {
+                stream.unmount(entity);
+            }
         }
     }
 }

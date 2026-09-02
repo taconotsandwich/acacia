@@ -6,9 +6,13 @@ use acacia_input::InputResource;
 use acacia_loader::Handle;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_ui_api::UiActionKind;
+use acacia_ui_api::{
+    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionKind, UiActionPayloadData,
+    UiMessage, UiOptionValue,
+};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
+use crate::action_stream::UiActionStream;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::document::UIDocument;
 
@@ -137,10 +141,10 @@ fn action_probe_app() -> (App, Entity) {
     app.add_plugin(UiPlugin);
     app.add_exclusive_system(Phase::Update, |world: &mut World| {
         let kinds = world
-            .resource::<UiEventQueue>()
-            .events
+            .resource::<UiActionStream>()
+            .current_frame_actions()
             .iter()
-            .map(|event| event.kind)
+            .map(|record| record.event.kind)
             .collect::<Vec<_>>();
         world.resource_mut::<UpdateActionProbe>().frames.push(kinds);
     });
@@ -172,7 +176,7 @@ fn input_publishes_actions_before_gameplay_update() {
     );
 
     // Frame 2 presses over the action element.
-    drive_pointer(&mut app, [10.0, 10.0], &["Left"]);
+    drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
     app.run_frame(FrameExecution::UpdateOnly);
 
     // Frame 3 releases it on the same element, producing the click.
@@ -188,14 +192,23 @@ fn input_publishes_actions_before_gameplay_update() {
     );
     assert_eq!(
         probe.frames[1],
-        vec![UiActionKind::PointerEnter, UiActionKind::PointerDown],
-        "the press frame must publish enter and down before gameplay Update"
+        vec![
+            UiActionKind::PointerEnter,
+            UiActionKind::PointerMove,
+            UiActionKind::PointerDown
+        ],
+        "the press frame must publish enter, the motion that caused it, and \
+         down before gameplay Update"
     );
     assert_eq!(
         probe.frames[2],
-        vec![UiActionKind::PointerUp, UiActionKind::Click],
-        "the release frame must publish up and click before gameplay Update, \
-         without carrying the previous frame's actions"
+        vec![
+            UiActionKind::PointerUp,
+            UiActionKind::Click,
+            UiActionKind::Command
+        ],
+        "the release frame must publish up, click, and the authored command \
+         before gameplay Update, without carrying the previous frame's actions"
     );
 }
 
@@ -203,7 +216,7 @@ fn input_publishes_actions_before_gameplay_update() {
 fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
     let (mut app, canvas) = action_probe_app();
     app.run_frame(FrameExecution::UpdateOnly);
-    drive_pointer(&mut app, [10.0, 10.0], &["Left"]);
+    drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
     app.run_frame(FrameExecution::UpdateOnly);
     drive_pointer(&mut app, [10.0, 10.0], &[] as &[&str]);
     app.run_frame(FrameExecution::UpdateOnly);
@@ -216,12 +229,82 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
         .dom
         .query_selector("#hit")
         .expect("the action element should resolve");
-    let queue = app.world.resource::<UiEventQueue>();
-    let click = queue
-        .events
+    let stream = app.world.resource::<UiActionStream>();
+    let click = stream
         .iter()
-        .find(|event| event.kind == UiActionKind::Click)
+        .find(|record| record.event.kind == UiActionKind::Click)
         .expect("the click must still be readable after the frame's Update");
     assert_eq!(click.canvas, canvas);
-    assert_eq!(click.dom_index, hit);
+    assert_eq!(click.node, hit);
+    let command = stream
+        .iter()
+        .find(|record| record.event.kind == UiActionKind::Command)
+        .expect("the authored data-action must publish its own command");
+    assert_eq!(
+        command
+            .event
+            .payload
+            .data()
+            .expect("command payload decodes"),
+        UiActionPayloadData::Command(UiActionCommand {
+            action: UiActionId::from_name("play"),
+            argument: UiOptionValue::none(),
+        }),
+        "the command names the authored action, not a DOM position"
+    );
+}
+
+/// A mount published in one frame's `LateUpdate` is still readable from the
+/// next frame's `Update` through a cursor. The stream never drains, so
+/// opening a new frame does not hide what a consumer has not read yet.
+#[test]
+fn mount_published_after_update_is_readable_from_the_next_frame() {
+    let (mut app, canvas) = action_probe_app();
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let cursor = app.world.resource::<UiActionStream>().next_cursor();
+    let mount_frame = app.world.resource::<UiActionStream>().frame();
+    let mounted = app
+        .world
+        .resource::<UiActionStream>()
+        .iter()
+        .filter(|record| record.event.kind == UiActionKind::Mounted)
+        .count();
+    assert_eq!(mounted, 1, "the canvas mounts once");
+
+    // The probe read `Update` of the mounting frame and saw nothing; the mount
+    // lands after it.
+    assert!(app.world.resource::<UpdateActionProbe>().frames[0].is_empty());
+
+    app.run_frame(FrameExecution::UpdateOnly);
+    let stream = app.world.resource::<UiActionStream>();
+    assert!(
+        stream.frame() > mount_frame,
+        "a new frame is open by the second Update"
+    );
+    let bytes = stream
+        .read(UiActionCursor::new(0), Some(canvas))
+        .expect("a cursor inside the retained window reads");
+    let message = UiMessage::parse(&bytes).expect("the batch is a well-formed message");
+    let batch = message
+        .root::<UiActionBatch>()
+        .expect("the root is an action batch");
+    assert!(
+        !batch.error.is_present(),
+        "an in-window read reports no error"
+    );
+    let events = message
+        .list(batch.events)
+        .expect("the batch names its events");
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == UiActionKind::Mounted),
+        "the previous frame's mount must still be readable, got {:?}",
+        events.iter().map(|event| event.kind).collect::<Vec<_>>()
+    );
+    assert!(
+        cursor <= batch.next_cursor.get(),
+        "the batch advances the cursor past the mount"
+    );
 }

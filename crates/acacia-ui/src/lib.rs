@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod action_stream;
 pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;
@@ -9,7 +10,13 @@ pub mod plugin;
 pub mod presentation;
 pub mod systems;
 
-pub use acacia_ui_api::{UiActionId, UiActionKind, UiPropertyId};
+pub use acacia_ui_api::{
+    UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent,
+    UiActionId, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
+    UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiActionScroll, UiElementId,
+    UiMessage, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
+    UiPointerType, UiPropertyId, UiUnitScalar, UiValue, UiValueData,
+};
 pub use acacia_ui_compiler::runtime_document;
 pub use acacia_ui_compiler::runtime_document::{
     parse_html, parse_ui_document, parse_ui_document_with_diagnostics, UIDocumentLoader,
@@ -19,11 +26,12 @@ pub use acacia_ui_core::{
     CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIDocument,
 };
 pub use acacia_ui_style::longhand_id;
+pub use action_stream::{
+    UiActionRecord, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES,
+};
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
-pub use canvas_state::{
-    UICanvasState, UiDebugHighlight, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue,
-};
+pub use canvas_state::{UICanvasState, UiDebugHighlight, UiDocumentAssets, UiDocumentStore};
 pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
 pub use plugin::UiPlugin;
 pub use presentation::{

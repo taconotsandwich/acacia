@@ -3,11 +3,11 @@
 //
 // Window input arrives in physical pixels (winit reports `CursorMoved` as a
 // `PhysicalPosition`, which the input backend stores verbatim in
-// `Mouse/Position`), while every public UI pointer surface -- routed
-// `UiEvent` positions, `hit_test_canvas_at`, and the `hit_test_canvas_from_window`
-// entry point behind the scripting FFI's `HitTestWindow` -- is logical. On a 2x
-// window a physical `[20, 20]` pointer must therefore reach the hit test as
-// logical `[10, 10]`.
+// `Mouse/Position`), while every public UI pointer surface -- the
+// `UiPointerFacts` a published action carries, `hit_test_canvas_at`, and the
+// `hit_test_canvas_from_window` entry point behind the scripting FFI's
+// `HitTestWindow` -- is logical. On a 2x window a physical `[20, 20]` pointer
+// must therefore reach the hit test as logical `[10, 10]`.
 // -----------------------------------------------------------------------
 
 /// Two 16px squares that do not overlap: `#near` covers logical `[10, 10]` and
@@ -29,7 +29,7 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
     // Press and release a physical [20, 20] pointer.
     world
         .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer([20.0, 20.0], &["Left"]);
+        .drive_pointer([20.0, 20.0], &["LeftButton"]);
     ui_input_system(&mut world);
     world
         .resource_mut::<acacia_input::InputResource>()
@@ -42,29 +42,28 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
         "a physical [20, 20] pointer on a 2x window hovers the element covering logical [10, 10]"
     );
 
-    let queue = world.resource::<UiEventQueue>();
+    let stream = world.resource::<UiActionStream>();
     for kind in [
         UiActionKind::PointerEnter,
         UiActionKind::PointerDown,
         UiActionKind::PointerUp,
         UiActionKind::Click,
     ] {
-        let event = queue
-            .events
+        let record = stream
             .iter()
-            .find(|event| event.kind == kind)
-            .unwrap_or_else(|| panic!("{kind:?} should reach the event queue"));
+            .find(|record| record.event.kind == kind)
+            .unwrap_or_else(|| panic!("{kind:?} should be published"));
         assert_eq!(
-            event.dom_index, near,
+            record.node, near,
             "{kind:?} must target the element under logical [10, 10]"
         );
         assert_eq!(
-            event.position,
+            pointer_window_position(record),
             [10.0, 10.0],
-            "{kind:?} must carry logical canvas coordinates, not the physical [20, 20]"
+            "{kind:?} must carry logical window coordinates, not the physical [20, 20]"
         );
     }
-    drop(queue);
+    drop(stream);
 
     // The public window hit-test takes logical pixels: [10, 10] resolves the
     // element the pointer is really over, and handing it the unconverted
@@ -96,7 +95,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
 
     world
         .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer([20.0, 20.0], &["Left"]);
+        .drive_pointer([20.0, 20.0], &["LeftButton"]);
     ui_input_system(&mut world);
 
     assert_eq!(
@@ -104,12 +103,19 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
         Some(far),
         "without a display scale the physical pointer is already logical"
     );
-    let queue = world.resource::<UiEventQueue>();
-    let down = queue
-        .events
+    let stream = world.resource::<UiActionStream>();
+    let down = stream
         .iter()
-        .find(|event| event.kind == UiActionKind::PointerDown)
-        .expect("pointer press should reach the event queue");
-    assert_eq!(down.dom_index, far);
-    assert_eq!(down.position, [20.0, 20.0]);
+        .find(|record| record.event.kind == UiActionKind::PointerDown)
+        .expect("the pointer press should be published");
+    assert_eq!(down.node, far);
+    assert_eq!(pointer_window_position(down), [20.0, 20.0]);
+}
+
+/// The logical window position one published pointer action reports.
+fn pointer_window_position(record: &crate::action_stream::UiActionRecord) -> [f32; 2] {
+    match record.event.payload.data() {
+        Ok(UiActionPayloadData::Pointer(facts)) => [facts.window_x, facts.window_y],
+        other => panic!("a pointer action must carry pointer facts, got {other:?}"),
+    }
 }

@@ -72,6 +72,8 @@
     <Compile Remove="Window.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))">
+    <Compile Remove="UI/UIActionBatchDecoder.cs" />
+    <Compile Remove="UI/UIActionEvent.cs" />
     <Compile Remove="UI/UICanvas.cs" />
     <Compile Remove="UI/UIPresentation.cs" />
     <Compile Remove="UI/UIWorldPlacement.cs" />

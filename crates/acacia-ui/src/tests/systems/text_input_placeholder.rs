@@ -132,7 +132,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn focusing_an_empty_field_keeps_the_hint_and_leaves_the_caret_alone() {
     let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     placeholder_frame(&mut world);
 
     {
@@ -150,7 +150,7 @@ fn focusing_an_empty_field_keeps_the_hint_and_leaves_the_caret_alone() {
     // proves the hint never reached the text the caret is measured against.
     let (mut bare_world, bare_entity) = input_canvas(BARE_DOC, 300, 100);
     let bare_input = node_index(&bare_world, bare_entity, "#f");
-    pointer_frame(&mut bare_world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut bare_world, [20.0, 14.0], &["LeftButton"]);
     placeholder_frame(&mut bare_world);
 
     assert!(
@@ -164,7 +164,7 @@ fn focusing_an_empty_field_keeps_the_hint_and_leaves_the_caret_alone() {
 fn typing_a_value_takes_the_display_back_from_the_placeholder() {
     let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     placeholder_frame(&mut world);
     assert!(
         painted_muted_glyphs(&world) > 0,
@@ -195,7 +195,7 @@ fn typing_a_value_takes_the_display_back_from_the_placeholder() {
 fn clearing_a_value_brings_the_placeholder_back() {
     let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "A");
     placeholder_frame(&mut world);
     assert!(node_glyphs(&world, entity, input).is_empty());
@@ -227,7 +227,7 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
 
     let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
     let input = node_index(&world, entity, "#f");
-    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     text_event_frame(
         &mut world,
         [20.0, 14.0],

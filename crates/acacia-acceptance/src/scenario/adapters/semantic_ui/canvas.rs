@@ -6,13 +6,17 @@ use acacia_ui::systems::{
 };
 use acacia_ui::{
     parse_ui_document, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasState,
-    UiActionKind, UiDocumentStore, UiEvent, UiEventQueue,
+    UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
 };
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 pub struct HeadlessCanvas {
     world: World,
     entity: acacia_core::Entity,
+    /// Where this reviewer last read to. The action stream never drains, so a
+    /// scenario that wants a fresh slate moves its cursor rather than deleting
+    /// what other readers have not seen.
+    cursor: u64,
 }
 
 impl HeadlessCanvas {
@@ -46,7 +50,7 @@ impl HeadlessCanvas {
             ..WindowState::default()
         });
         world.insert_resource(UiDocumentStore::new());
-        world.insert_resource(UiEventQueue::new());
+        world.insert_resource(UiActionStream::new());
         world.insert_resource(InputResource::new());
         let entity = world.spawn();
         world
@@ -55,7 +59,11 @@ impl HeadlessCanvas {
             .insert(entity, state);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
-        Self { world, entity }
+        Self {
+            world,
+            entity,
+            cursor: 0,
+        }
     }
 
     pub fn node(&self, selector: &str) -> Result<u32, String> {
@@ -98,20 +106,23 @@ impl HeadlessCanvas {
     }
 
     pub fn click_recipients(&self) -> Result<Vec<u32>, String> {
+        let cursor = self.cursor;
         Ok(self
-            .events()?
+            .actions()?
             .iter()
-            .filter(|event| event.kind == UiActionKind::Click)
-            .map(|event| event.dom_index)
+            .filter(|record| {
+                record.event.sequence >= cursor && record.event.kind == UiActionKind::Click
+            })
+            .map(|record| record.node)
             .collect())
     }
 
     pub fn clear_events(&mut self) -> Result<(), String> {
-        self.world
-            .get_resource_mut::<UiEventQueue>()
-            .ok_or_else(|| "headless UI event queue is absent".to_owned())?
-            .events
-            .clear();
+        self.cursor = self
+            .world
+            .get_resource::<UiActionStream>()
+            .ok_or_else(|| "headless UI action stream is absent".to_owned())?
+            .next_cursor();
         Ok(())
     }
 
@@ -135,13 +146,11 @@ impl HeadlessCanvas {
             .map_err(|_| "headless UI canvas is not mounted".to_owned())
     }
 
-    fn events(&self) -> Result<acacia_ecs::Borrow<'_, [UiEvent]>, String> {
-        let events = self
+    fn actions(&self) -> Result<Vec<UiActionRecord>, String> {
+        let stream = self
             .world
-            .get_resource::<UiEventQueue>()
-            .ok_or_else(|| "headless UI event queue is absent".to_owned())?;
-        Ok(acacia_ecs::Borrow::map(events, |events| {
-            events.events.as_slice()
-        }))
+            .get_resource::<UiActionStream>()
+            .ok_or_else(|| "headless UI action stream is absent".to_owned())?;
+        Ok(stream.iter().cloned().collect())
     }
 }
