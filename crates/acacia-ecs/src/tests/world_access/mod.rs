@@ -1,5 +1,7 @@
 use super::*;
 
+mod split;
+
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(expected = "did not declare entity allocator write access")]

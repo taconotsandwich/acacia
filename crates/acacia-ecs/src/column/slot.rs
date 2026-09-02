@@ -1,4 +1,4 @@
-//! One component row projected out of an exclusively borrowed column.
+//! One component row projected out of a borrowed column.
 
 use super::{ByteColumn, ComponentColumn, TypedColumn};
 
@@ -41,5 +41,51 @@ impl<'a> ComponentSlotMut<'a> {
             .as_any_mut()
             .downcast_mut::<ByteColumn>()
             .map(|values| values.row_mut(self.row))
+    }
+}
+
+/// Shared view of one component row, handed to the closure of a scoped
+/// accessor such as `WorldAccess::with_split_borrow` for a declared read
+/// column.
+///
+/// The column's shared guard is held for as long as this view exists, so every
+/// projection below is backed by a live borrow: an exclusive borrow of the
+/// same column panics naming the cell instead of writing under this row. The
+/// projections carry the view's lifetime rather than a borrow of the view, so
+/// a value read through one slot stays usable while another slot is written.
+#[derive(Clone, Copy)]
+pub struct ComponentSlot<'a> {
+    column: &'a dyn ComponentColumn,
+    row: usize,
+}
+
+impl<'a> ComponentSlot<'a> {
+    pub(crate) fn new(column: &'a dyn ComponentColumn, row: usize) -> Self {
+        assert!(row < column.len(), "column index {row} out of bounds");
+        Self { column, row }
+    }
+
+    /// Address of the row, the same one the raw pointer accessors yield. It is
+    /// backed by the column guard only while this view is alive.
+    pub fn as_ptr(self) -> *const u8 {
+        self.column.get(self.row)
+    }
+
+    /// Shared typed reference when the column stores `T` values; `None` when
+    /// it stores another type or byte rows.
+    pub fn typed<T: 'static>(self) -> Option<&'a T> {
+        self.column
+            .as_any()
+            .downcast_ref::<TypedColumn<T>>()
+            .map(|values| &values.as_slice()[self.row])
+    }
+
+    /// Bytes of the row when the column was registered by layout; `None` when
+    /// it stores typed values.
+    pub fn bytes(self) -> Option<&'a [u8]> {
+        self.column
+            .as_any()
+            .downcast_ref::<ByteColumn>()
+            .map(|values| values.row(self.row))
     }
 }

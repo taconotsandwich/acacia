@@ -485,6 +485,8 @@ const _: fn() = || {
     assert_send_sync::<WorldAccess<'static>>();
 };
 
+mod split;
+
 #[cfg(test)]
 #[path = "tests/world_access/mod.rs"]
 mod tests;

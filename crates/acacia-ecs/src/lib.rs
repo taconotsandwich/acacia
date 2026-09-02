@@ -64,7 +64,7 @@ pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use borrow::{Borrow, BorrowMut};
 pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
-pub use column::ComponentSlotMut;
+pub use column::{ComponentSlot, ComponentSlotMut, SplitBorrow};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
 pub use disable::{Active, Disabled, DisabledByParent};

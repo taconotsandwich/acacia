@@ -10,10 +10,13 @@ use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 use crate::owned_value::OwnedValue;
 
 mod byte;
+mod set;
 mod slot;
 
 pub(crate) use byte::ByteColumn;
-pub use slot::ComponentSlotMut;
+pub(crate) use set::ColumnSet;
+pub use set::SplitBorrow;
+pub use slot::{ComponentSlot, ComponentSlotMut};
 
 mod sealed {
     pub trait Sealed {}
@@ -265,6 +268,11 @@ impl ColumnCell {
         Self {
             column: BorrowCell::new(column),
         }
+    }
+
+    /// The name every column cell reports when a borrow of it conflicts.
+    pub(crate) fn cell_name() -> &'static str {
+        core::any::type_name::<OwnedColumn>()
     }
 
     pub(crate) fn borrow(&self) -> Borrow<'_, OwnedColumn> {

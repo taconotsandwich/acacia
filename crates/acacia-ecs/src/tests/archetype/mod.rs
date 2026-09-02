@@ -499,3 +499,63 @@ fn scoped_slot_out_of_bounds_row_panics() {
 
     table.with_column_slot_mut(u32_tid, 1, |_slot| ());
 }
+
+// --- scoped column sets ---
+
+#[test]
+fn column_set_holds_a_write_beside_a_read_and_matches_the_pointer_path() {
+    let (u32_tid, f32_tid, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
+    let set = crate::column::ColumnSet::declared([u32_tid], [f32_tid]);
+    let pointer_path = table.column_ptr_at(f32_tid, 1).expect("f32 column");
+
+    let result = table.with_column_set(&set, 1, |mut view| {
+        let float = view.read(f32_tid).expect("f32 slot");
+        assert!(float.bytes().is_none(), "typed rows never project as bytes");
+        assert!(
+            float.typed::<u32>().is_none(),
+            "a slot projects only its own type"
+        );
+        assert_eq!(float.as_ptr(), pointer_path);
+        let float = float.typed::<f32>().expect("f32 row");
+        let int = view
+            .write(u32_tid)
+            .expect("u32 slot")
+            .typed_mut::<u32>()
+            .expect("u32 row");
+        *int += *float as u32;
+        *int
+    });
+
+    assert_eq!(result, Some(21));
+    assert_eq!(table.typed_slice::<u32>().expect("u32 column")[1], 21);
+}
+
+#[test]
+fn column_set_projects_byte_rows_through_a_shared_slot() {
+    let type_id = ComponentTypeId::next_dynamic();
+    let registrations = HashMap::from([(
+        type_id,
+        ColumnRegistration::raw(type_id, Layout::new::<u32>(), None, None),
+    )]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[type_id], &registrations);
+    let bytes = 7u32.to_ne_bytes();
+    let mut source = ByteSource::new(type_id, &bytes);
+    table.push_row(
+        Entity::new(0, 1),
+        &mut [&mut source],
+        &unchanged(&[type_id]),
+    );
+    let set = crate::column::ColumnSet::declared([], [type_id]);
+
+    let value = table.with_column_set(&set, 0, |view| {
+        let slot = view.read(type_id).expect("byte slot");
+        assert!(
+            slot.typed::<u32>().is_none(),
+            "byte rows never project as a typed value"
+        );
+        let row = slot.bytes().expect("byte row");
+        u32::from_ne_bytes(row[..4].try_into().expect("u32 row"))
+    });
+
+    assert_eq!(value, Some(7));
+}

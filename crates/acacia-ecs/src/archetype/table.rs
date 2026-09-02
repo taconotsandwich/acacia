@@ -9,8 +9,8 @@ use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
-    ByteColumn, ColumnCell, ColumnRegistration, ComponentColumn, ComponentSlotMut, ComponentSource,
-    OwnedColumn, TypedColumn,
+    ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
+    ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 
 /// A table that stores all entities sharing the exact same set of component
@@ -280,6 +280,53 @@ impl ArchetypeTable {
         let column = self.columns.get(&type_id)?;
         let mut guard = column.borrow_mut();
         Some(f(ComponentSlotMut::new(guard.get_mut(), row)))
+    }
+
+    /// Run `f` on row `row` across every column of `set`, holding an exclusive
+    /// guard on each write column and a shared guard on each read column the
+    /// table has. Every guard is taken before `f` starts and released only
+    /// after it returns, so a nested borrow of any held column from inside `f`
+    /// panics naming the cell, exactly as `borrow_mut` does, while a column
+    /// outside the set stays borrowable. `None` when a write column is absent,
+    /// decided before the first guard is taken; `f` does not run in that case.
+    /// A read column the table lacks simply has no slot in the view.
+    pub(crate) fn with_column_set<R>(
+        &self,
+        set: &ColumnSet,
+        row: usize,
+        f: impl FnOnce(SplitBorrow<'_>) -> R,
+    ) -> Option<R> {
+        let write_cells = set
+            .writes()
+            .iter()
+            .map(|type_id| self.columns.get(type_id))
+            .collect::<Option<Vec<&ColumnCell>>>()?;
+        let mut write_guards: Vec<_> = set
+            .writes()
+            .iter()
+            .zip(write_cells)
+            .map(|(type_id, cell)| (*type_id, cell.borrow_mut()))
+            .collect();
+        let read_guards: Vec<_> = set
+            .reads()
+            .iter()
+            .filter_map(|type_id| {
+                self.columns
+                    .get(type_id)
+                    .map(|cell| (*type_id, cell.borrow()))
+            })
+            .collect();
+        let view = SplitBorrow::new(
+            write_guards
+                .iter_mut()
+                .map(|(type_id, guard)| (*type_id, ComponentSlotMut::new(guard.get_mut(), row)))
+                .collect(),
+            read_guards
+                .iter()
+                .map(|(type_id, guard)| (*type_id, ComponentSlot::new(guard.get(), row)))
+                .collect(),
+        );
+        Some(f(view))
     }
 
     #[inline]
