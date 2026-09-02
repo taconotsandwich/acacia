@@ -560,7 +560,16 @@ properties! {
     // breaks as well as ink. No length control offers `normal`, so an editor
     // gets the free-text control.
     177, "letter-spacing", LetterSpacing -> letter_spacing,
-        grammar grammar!(parse_letter_spacing => CssProperty::LetterSpacing),
+        grammar grammar!(parse_text_spacing => CssProperty::LetterSpacing),
+        initial "normal",
+        inherit yes,
+        kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
+
+    // Word spacing lands only on the word separators the shaper recognises, so
+    // it widens the gaps between words without touching the words themselves.
+    // It moves line breaks for the same reason tracking does.
+    178, "word-spacing", WordSpacing -> word_spacing,
+        grammar grammar!(parse_text_spacing => CssProperty::WordSpacing),
         initial "normal",
         inherit yes,
         kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;

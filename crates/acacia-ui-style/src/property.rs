@@ -204,19 +204,22 @@ impl LineHeight {
     }
 }
 
-/// CSS `letter-spacing`: tracking added to every shaped cluster's advance.
+/// The `normal | <length>` value shared by CSS `letter-spacing`, which spaces
+/// every shaped cluster, and CSS `word-spacing`, which spaces only the word
+/// separators. The two properties differ in where the spacing lands, not in
+/// what an author may write.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum LetterSpacing {
+pub enum TextSpacing {
     /// The font's own advances, with nothing added.
     Normal,
     /// A pixel length. Negative values tighten the text.
     Px(f32),
 }
 
-impl LetterSpacing {
-    /// The tracking to add at each cluster boundary, in logical pixels.
+impl TextSpacing {
+    /// The spacing to add at each affected boundary, in logical pixels.
     ///
-    /// `normal` is zero tracking: this engine never redistributes tracking for
+    /// `normal` is zero spacing: this engine never redistributes spacing for
     /// justification, so `normal` and `0px` shape identically.
     pub fn resolve(self) -> f32 {
         match self {
@@ -542,7 +545,8 @@ pub enum CssProperty {
     FontSize(LengthPercentage),
     FontWeight(u16),
     LineHeight(LineHeight),
-    LetterSpacing(LetterSpacing),
+    LetterSpacing(TextSpacing),
+    WordSpacing(TextSpacing),
 
     TextAlign(TextAlign),
     WhiteSpace(WhiteSpace),

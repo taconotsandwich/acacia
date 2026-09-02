@@ -198,3 +198,36 @@ fn a_preserved_blank_fragment_survives_on_its_own() {
     let prepared = prepare_as("   \n", WhiteSpace::Pre);
     assert_eq!(prepared.as_str(), "   \n");
 }
+
+/// CSS collapses spaces, tabs and segment breaks, and nothing else. The no-break
+/// space is content: it keeps its own source bytes, it never merges with the
+/// spaces beside it, and it survives to receive word spacing.
+#[test]
+fn a_no_break_space_is_content_rather_than_collapsible_white_space() {
+    let prepared = prepare(&["a \u{a0} b"], InlinePreparation::default());
+    assert_eq!(texts(&prepared), ["a \u{a0} b"]);
+    // The nbsp counts as emitted content, so the run before it collapses to one
+    // space and the run after it does too.
+    let prepared = prepare(&["a   \u{a0}   b"], InlinePreparation::default());
+    assert_eq!(texts(&prepared), ["a \u{a0} b"]);
+}
+
+/// The other Unicode spaces are content for the same reason, so a collapsing
+/// mode leaves them exactly where they were authored.
+#[test]
+fn other_unicode_spaces_survive_a_collapsing_mode() {
+    let prepared = prepare(&["a\u{2003}b\u{3000}c"], InlinePreparation::default());
+    assert_eq!(texts(&prepared), ["a\u{2003}b\u{3000}c"]);
+}
+
+/// A no-break space is not a segment break either, so a mode that preserves
+/// breaks has nothing to preserve here.
+#[test]
+fn a_no_break_space_maps_back_to_its_own_source_bytes() {
+    let prepared = prepare(&["a\u{a0}b"], InlinePreparation::default());
+    let text = &prepared[0];
+    assert_eq!(text.as_str(), "a\u{a0}b");
+    // "a" is one byte, the nbsp two, so "b" starts at source byte 3.
+    assert_eq!(text.source_offset(1), 1);
+    assert_eq!(text.source_offset(3), 3);
+}

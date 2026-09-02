@@ -81,7 +81,7 @@ pub fn prepare_inline_fragments(
                 state.emitted = true;
                 continue;
             }
-            if character.is_whitespace() {
+            if is_collapsible_space(character) {
                 state.hold(index, offset..end);
                 continue;
             }
@@ -136,6 +136,17 @@ impl CollapseState {
 /// forced line break.
 fn is_segment_break(character: char) -> bool {
     matches!(character, '\n' | '\r')
+}
+
+/// The white space a collapsing `white-space` mode collapses: spaces, tabs and
+/// segment breaks.
+///
+/// Unicode has many more space characters, but CSS collapses none of them. The
+/// no-break space above all is ordinary content: it survives preparation with
+/// its own source bytes, offers no line break, and still takes word spacing as
+/// the separator it is.
+fn is_collapsible_space(character: char) -> bool {
+    matches!(character, ' ' | '\t') || is_segment_break(character)
 }
 
 #[cfg(test)]

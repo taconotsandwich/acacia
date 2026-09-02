@@ -179,6 +179,7 @@ fn inheritance_matches_documented_css_behavior() {
             "text-align",
             "white-space",
             "letter-spacing",
+            "word-spacing",
         ]
     );
 }

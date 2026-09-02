@@ -419,10 +419,10 @@ fn white_space_modes_report_their_semantics() {
 #[test]
 fn parses_letter_spacing_as_normal_or_a_signed_length() {
     for (css, expected) in [
-        ("normal", LetterSpacing::Normal),
-        ("0", LetterSpacing::Px(0.0)),
-        ("2px", LetterSpacing::Px(2.0)),
-        ("-1.5px", LetterSpacing::Px(-1.5)),
+        ("normal", TextSpacing::Normal),
+        ("0", TextSpacing::Px(0.0)),
+        ("2px", TextSpacing::Px(2.0)),
+        ("-1.5px", TextSpacing::Px(-1.5)),
     ] {
         let sheet = parse_stylesheet(&format!(".x {{ letter-spacing: {css}; }}")).unwrap();
         match &sheet.rules[0].declarations[0].property {
@@ -448,7 +448,37 @@ fn invalid_letter_spacing_values_reported() {
 
 #[test]
 fn normal_letter_spacing_is_zero_tracking() {
-    assert_eq!(LetterSpacing::Normal.resolve(), 0.0);
-    assert_eq!(LetterSpacing::Px(2.5).resolve(), 2.5);
-    assert_eq!(LetterSpacing::Px(-1.0).resolve(), -1.0);
+    assert_eq!(TextSpacing::Normal.resolve(), 0.0);
+    assert_eq!(TextSpacing::Px(2.5).resolve(), 2.5);
+    assert_eq!(TextSpacing::Px(-1.0).resolve(), -1.0);
+}
+
+/// `word-spacing` shares its grammar with `letter-spacing`, so it accepts the
+/// same values and lands in its own declaration.
+#[test]
+fn parses_word_spacing_as_normal_or_a_signed_length() {
+    for (css, expected) in [
+        ("normal", TextSpacing::Normal),
+        ("0", TextSpacing::Px(0.0)),
+        ("4px", TextSpacing::Px(4.0)),
+        ("-2px", TextSpacing::Px(-2.0)),
+    ] {
+        let sheet = parse_stylesheet(&format!(".x {{ word-spacing: {css}; }}")).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::WordSpacing(value) => assert_eq!(*value, expected, "{css}"),
+            other => panic!("expected WordSpacing, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn invalid_word_spacing_values_reported() {
+    for css in ["banana", "50%"] {
+        let (sheet, diags) =
+            parse_stylesheet_with_diagnostics(&format!(".x {{ word-spacing: {css}; }}"));
+        assert!(sheet.rules[0].declarations.is_empty(), "{css}");
+        assert_eq!(diags.len(), 1, "{css}");
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+        assert_eq!(diags[0].property.as_deref(), Some("word-spacing"));
+    }
 }

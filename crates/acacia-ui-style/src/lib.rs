@@ -29,7 +29,7 @@ pub use property::{
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Display,
     FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LetterSpacing, LineHeight, Overflow, PointerEvents, Position, Sides, TextAlign, TimingFunction,
+    LineHeight, Overflow, PointerEvents, Position, Sides, TextAlign, TextSpacing, TimingFunction,
     TrackSize, Transition, TransitionProperty, Visibility, WhiteSpace, ZIndex,
 };
 pub use pseudo::PseudoState;

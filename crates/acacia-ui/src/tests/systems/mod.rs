@@ -13,3 +13,4 @@ include!("inline_layout.rs");
 include!("text_scale.rs");
 include!("white_space.rs");
 include!("letter_spacing.rs");
+include!("word_spacing.rs");

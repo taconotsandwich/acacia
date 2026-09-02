@@ -35,6 +35,9 @@ pub struct TextMeasureKey {
     /// Tracking lands in every cluster's advance, so it changes both the wrap
     /// points and the measured width of the same text at the same width.
     pub letter_spacing_bits: u32,
+    /// `f32::to_bits` representation of the resolved CSS `word-spacing`, which
+    /// widens the word separators and so moves the same wrap points.
+    pub word_spacing_bits: u32,
     /// CSS `white-space`, which decides both how the text was prepared and
     /// whether it wrapped at the bucketed width.
     pub white_space: WhiteSpace,

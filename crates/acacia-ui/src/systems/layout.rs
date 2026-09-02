@@ -149,6 +149,7 @@ pub(super) fn text_measure_key(
         font_weight: style.font_weight,
         line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
         letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
+        word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
     }
 }
@@ -269,6 +270,7 @@ fn shape_node_text(
         family: family_ref,
         weight: Some(weight),
         letter_spacing: style.letter_spacing.resolve(),
+        word_spacing: style.word_spacing.resolve(),
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
 }

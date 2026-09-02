@@ -17,6 +17,9 @@ pub struct ShapingSpan<'a> {
     /// Tracking added to this span's shaped advances, in logical pixels.
     /// See [`TextAttributes::letter_spacing`].
     pub letter_spacing: f32,
+    /// Extra width added to this span's word separators, in logical pixels.
+    /// See [`TextAttributes::word_spacing`].
+    pub word_spacing: f32,
     pub metadata: usize,
 }
 
@@ -24,7 +27,7 @@ pub struct ShapingSpan<'a> {
 ///
 /// The rich path names these per span on [`ShapingSpan`]; this is the same set
 /// for a text that shapes alone. `Default` is the shaper's own defaults: the
-/// fallback family, the fallback weight, and no tracking.
+/// fallback family, the fallback weight, and no spacing.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TextAttributes<'a> {
     /// Requested family name, or `None` for whichever family the font database
@@ -38,6 +41,11 @@ pub struct TextAttributes<'a> {
     /// breaks and the reported width. Zero shapes exactly as an unspaced text
     /// does.
     pub letter_spacing: f32,
+    /// CSS `word-spacing` in logical pixels, added to the advance of every word
+    /// separator the text contains. Like tracking it lands in the advance, so it
+    /// moves line breaks and the reported width as well as the ink, and zero
+    /// shapes exactly as an unspaced text does.
+    pub word_spacing: f32,
 }
 
 /// Guards the missing-faces warning so it fires once per process rather than
@@ -88,13 +96,32 @@ impl TextShaper {
         if let Some(w) = attributes.weight {
             attrs = attrs.weight(Weight(w));
         }
-        attrs = with_letter_spacing(attrs, attributes.letter_spacing, self.metrics.font_size);
+        let font_size = self.metrics.font_size;
+        let uniform = with_tracking(attrs.clone(), attributes.letter_spacing, font_size);
+        // Only a text that has separators to widen pays for the split; every
+        // other text keeps the single-attribute path it had before word spacing
+        // existed, which also keeps its trailing blank line.
+        let mut spans = Vec::new();
+        if separates_words(text.as_str(), attributes.word_spacing) {
+            push_spacing_spans(
+                &mut spans,
+                text.as_str(),
+                &attrs,
+                attributes.letter_spacing,
+                attributes.word_spacing,
+                font_size,
+            );
+        }
 
         let buffer = self
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
         buffer.set_size(Some(max_width), None);
-        buffer.set_text(text.as_str(), &attrs, Shaping::Advanced, None);
+        if spans.is_empty() {
+            buffer.set_text(text.as_str(), &uniform, Shaping::Advanced, None);
+        } else {
+            buffer.set_rich_text(spans, &uniform, Shaping::Advanced, None);
+        }
         buffer.shape_until_scroll(font_system.inner_mut(), false);
 
         collect_shape(buffer, font_system, &SourceSpans::single(text))
@@ -117,7 +144,8 @@ impl TextShaper {
                     .and_then(|name| font_system.resolve_family_name(name))
             })
             .collect();
-        let rich_spans = spans.iter().zip(&resolved_families).map(|(span, family)| {
+        let mut rich_spans = Vec::with_capacity(spans.len());
+        for (span, family) in spans.iter().zip(&resolved_families) {
             let mut attrs = Attrs::new()
                 .weight(Weight(span.weight))
                 .metadata(span.metadata)
@@ -125,9 +153,15 @@ impl TextShaper {
             if let Some(name) = family.as_deref() {
                 attrs = attrs.family(Family::Name(name));
             }
-            attrs = with_letter_spacing(attrs, span.letter_spacing, span.font_size);
-            (span.text.as_str(), attrs)
-        });
+            push_spacing_spans(
+                &mut rich_spans,
+                span.text.as_str(),
+                &attrs,
+                span.letter_spacing,
+                span.word_spacing,
+                span.font_size,
+            );
+        }
         let default = Attrs::new();
         let buffer = self
             .buffer
@@ -159,8 +193,8 @@ impl TextShaper {
 ///
 /// Cosmic Text states its tracking in em, while every length this crate takes
 /// is a logical pixel, so the conversion happens here rather than at each
-/// caller: the same authored `letter-spacing` then adds the same number of
-/// pixels whatever the font size is.
+/// caller: the same authored spacing then adds the same number of pixels
+/// whatever the font size is.
 ///
 /// Zero tracking leaves the attribute unset rather than setting an explicit
 /// zero, so text that asks for no spacing shapes through exactly the path it
@@ -171,11 +205,83 @@ impl TextShaper {
 /// shapes to a base plus a combining mark receives one gap per glyph; that is
 /// upstream behaviour this adapter cannot redistribute without undoing the line
 /// breaking the tracking already fed.
-fn with_letter_spacing(attrs: Attrs<'_>, letter_spacing: f32, font_size: f32) -> Attrs<'_> {
-    if letter_spacing == 0.0 || font_size <= 0.0 {
+fn with_tracking(attrs: Attrs<'_>, tracking: f32, font_size: f32) -> Attrs<'_> {
+    if tracking == 0.0 || font_size <= 0.0 {
         return attrs;
     }
-    attrs.letter_spacing(letter_spacing / font_size)
+    attrs.letter_spacing(tracking / font_size)
+}
+
+/// The characters CSS `word-spacing` widens: the word separators of CSS Text
+/// §8.2, which are the ordinary space, the no-break space, and the handful of
+/// scripts that write their word boundary as a character of its own.
+///
+/// A tab is deliberately absent. Under a collapsing `white-space` mode a tab has
+/// already become a space by the time it reaches the shaper, and under a
+/// preserving mode it is an indent rather than a word boundary.
+fn is_word_separator(character: char) -> bool {
+    matches!(
+        character,
+        '\u{0020}'      // SPACE
+            | '\u{00a0}'  // NO-BREAK SPACE
+            | '\u{1361}'  // ETHIOPIC WORDSPACE
+            | '\u{10100}' // AEGEAN WORD SEPARATOR LINE
+            | '\u{10101}' // AEGEAN WORD SEPARATOR DOT
+            | '\u{1039f}' // UGARITIC WORD DIVIDER
+            | '\u{1091f}' // PHOENICIAN WORD SEPARATOR
+    )
+}
+
+/// Whether word spacing changes anything for `text`: it takes a non-zero value
+/// and at least one separator to land on.
+fn separates_words(text: &str, word_spacing: f32) -> bool {
+    word_spacing != 0.0 && text.chars().any(is_word_separator)
+}
+
+/// Push the attribute spans `text` shapes under, giving every word separator a
+/// span of its own so the extra width lands in that separator's advance.
+///
+/// Cosmic Text has no word spacing of its own, so word spacing rides on the same
+/// per-glyph tracking letter spacing uses: a separator shapes under the sum of
+/// the two, and because a separator is exactly one character the sum is added
+/// exactly once per gap. Widening the advance rather than moving glyphs later
+/// keeps word spacing visible to line breaking and to measurement, the same way
+/// tracking is.
+///
+/// The spans concatenate back to `text` byte for byte, so the mapping from
+/// prepared offsets to source offsets is untouched. With no word spacing this
+/// pushes one span for the whole text, and Cosmic Text drops spans that match
+/// the default attributes, so unspaced text shapes exactly as it did before.
+fn push_spacing_spans<'s, 'a>(
+    out: &mut Vec<(&'s str, Attrs<'a>)>,
+    text: &'s str,
+    attrs: &Attrs<'a>,
+    letter_spacing: f32,
+    word_spacing: f32,
+    font_size: f32,
+) {
+    let uniform = with_tracking(attrs.clone(), letter_spacing, font_size);
+    if word_spacing == 0.0 {
+        out.push((text, uniform));
+        return;
+    }
+
+    let separated = with_tracking(attrs.clone(), letter_spacing + word_spacing, font_size);
+    let start = out.len();
+    let mut run = 0;
+    for (offset, character) in text.char_indices() {
+        if !is_word_separator(character) {
+            continue;
+        }
+        if offset > run {
+            out.push((&text[run..offset], uniform.clone()));
+        }
+        run = offset + character.len_utf8();
+        out.push((&text[offset..run], separated.clone()));
+    }
+    if run < text.len() || out.len() == start {
+        out.push((&text[run..], uniform));
+    }
 }
 
 fn faces_available(font_system: &FontSystem) -> bool {
