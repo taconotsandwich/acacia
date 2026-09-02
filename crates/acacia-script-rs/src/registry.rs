@@ -575,3 +575,7 @@ impl NativeScriptRegistry {
 #[cfg(test)]
 #[path = "tests/registry/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/registry/type_id_golden.rs"]
+mod type_id_golden;
