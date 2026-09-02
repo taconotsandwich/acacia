@@ -9,6 +9,10 @@ name = "acacia_editor_play"
 path = "src/lib.rs"
 
 [dependencies]
-acacia-node = { path = "../acacia-node" }
+# `authoring` carries the hand-written `NodeFile` serde impls, which is what
+# lets a world travel over the IPC wire as JSON.
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true

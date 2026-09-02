@@ -7,3 +7,11 @@ publish = false
 [[bin]]
 name = "acacia-play-child"
 path = "src/main.rs"
+
+[dependencies]
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+
+[dev-dependencies]
+# Only the test doubles name the node-file types the trait passes by reference.
+acacia-node = { path = "../acacia-node", features = ["authoring"] }

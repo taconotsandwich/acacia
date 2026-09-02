@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use acacia_node::{NodeData, NodeFile};
+use serde::{Deserialize, Serialize};
 
 // The backend conformance suite ships in the library -- not behind `cfg(test)`
 // and not behind a cargo feature -- so a crate that owns a backend can run the
@@ -14,6 +15,11 @@ use acacia_node::{NodeData, NodeFile};
 // out-of-process proxy be held to one contract.
 #[doc(hidden)]
 pub mod backend_contract;
+
+// The wire format the out-of-process play child speaks. It lives beside the
+// trait rather than in the child crate because the child depends on this crate
+// for the trait, so only this direction is free of a dependency cycle.
+pub mod ipc;
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
@@ -79,7 +85,7 @@ impl PlaySessionState {
 }
 
 /// Severity of a [`PlayLog`] line surfaced to the editor console.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum PlayLogLevel {
     Info,
     Warn,
@@ -87,7 +93,7 @@ pub enum PlayLogLevel {
 }
 
 /// A log line emitted by the running play session.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PlayLog {
     pub level: PlayLogLevel,
     pub message: String,
@@ -113,7 +119,7 @@ impl PlayLog {
 }
 
 /// Result of entering play or advancing frames.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PlayStepResult {
     /// Total frames advanced since `enter` (monotonic across `step` calls).
     pub frame: u64,
@@ -121,7 +127,7 @@ pub struct PlayStepResult {
     pub logs: Vec<PlayLog>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct PlayInputState {
     pub keyboard_down: Vec<String>,
     pub keyboard_held: Vec<String>,
@@ -135,13 +141,13 @@ pub struct PlayInputState {
     pub pending_events: usize,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct PlayUiCanvasSnapshot {
     pub node_id: uuid::Uuid,
     pub document: PlayUiDocumentSnapshot,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct PlayUiDocumentSnapshot {
     pub root: u32,
     pub nodes: Vec<PlayUiNodeSnapshot>,
@@ -155,7 +161,7 @@ impl PlayUiDocumentSnapshot {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct PlayUiNodeSnapshot {
     pub kind: PlayUiNodeKind,
     pub tag: String,
@@ -168,26 +174,26 @@ pub struct PlayUiNodeSnapshot {
     pub scroll_offset: [f32; 2],
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub enum PlayUiNodeKind {
     Element,
     Text,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 pub struct PlayUiPseudoState {
     pub hovered: bool,
     pub active: bool,
     pub focused: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub enum ScriptReloadMode {
     Patch,
     Full,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub struct ScriptReloadResult {
     pub mode: ScriptReloadMode,
     pub message: String,
@@ -195,7 +201,7 @@ pub struct ScriptReloadResult {
 
 /// Result of rendering a world to an image file. Lets a headless agent confirm
 /// a frame was actually produced (and roughly what is in it) without a display.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct RenderedFrame {
     /// Absolute path of the written image.
     pub path: std::path::PathBuf,
@@ -211,7 +217,7 @@ pub struct RenderedFrame {
 /// Agent + voxel parameters for a navmesh bake. Every field is optional; the
 /// backend fills unset fields with Recast-style defaults. Kept as plain
 /// `Option<f32>`s so the authoring host stays free of any navigation dependency.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct NavBakeParams {
     /// Horizontal voxel size. Smaller = more accurate, slower.
     pub cell_size: Option<f32>,
@@ -233,7 +239,7 @@ pub struct NavBakeParams {
 
 /// Result of baking a navmesh from input geometry: enough for an agent to
 /// confirm the bake produced a usable mesh without reading the binary blob.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct NavBakeReport {
     /// Number of convex polygons in the baked navmesh.
     pub polygon_count: usize,
@@ -246,7 +252,7 @@ pub struct NavBakeReport {
 }
 
 /// Failure modes a [`PlayModeBackend`] can report to the host.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, Deserialize, Serialize)]
 pub enum PlayError {
     #[error("no play session is active")]
     NotActive,

@@ -1,6 +1,7 @@
 use super::*;
 
 mod backend_contract_suite;
+mod ipc;
 
 #[derive(Clone, Copy)]
 struct StateExpectation {

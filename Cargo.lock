@@ -763,6 +763,8 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
+ "serde",
+ "serde_json",
  "thiserror 2.0.20",
  "uuid",
 ]
@@ -1691,6 +1693,11 @@ dependencies = [
 [[package]]
 name = "acacia-play-child"
 version = "0.1.0"
+dependencies = [
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-node",
+]
 
 [[package]]
 name = "acacia-post"
