@@ -8,6 +8,13 @@ use std::path::Path;
 
 use acacia_node::{NodeData, NodeFile};
 
+// The backend conformance suite ships in the library -- not behind `cfg(test)`
+// and not behind a cargo feature -- so a crate that owns a backend can run the
+// same cases from its own tests. That is what lets an in-process backend and an
+// out-of-process proxy be held to one contract.
+#[doc(hidden)]
+pub mod backend_contract;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
