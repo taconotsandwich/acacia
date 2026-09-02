@@ -165,7 +165,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
     let extensions = include_str!("../../session/extensions.rs");
     let jobs = include_str!("../../session/jobs.rs");
     let scripts = include_str!("../../session/scripts.rs");
-    let play = include_str!("../../session/play.rs");
+    let play = include_str!("../../session/play/mod.rs");
     assert_eq!(workspace.matches("struct OperationHistory").count(), 1);
     assert!(workspace.contains("pub(super) struct WorkspaceDomain"));
     assert!(workspace.contains("self.history = OperationHistory::default();"));

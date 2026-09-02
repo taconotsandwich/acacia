@@ -37,7 +37,7 @@ mod jobs;
 mod node_assets;
 #[path = "session/nodes.rs"]
 mod nodes;
-#[path = "session/play.rs"]
+#[path = "session/play/mod.rs"]
 mod play;
 #[path = "session/project_context.rs"]
 mod project_context;
