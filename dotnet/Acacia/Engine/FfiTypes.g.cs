@@ -909,55 +909,120 @@ internal unsafe struct FfiUiCanvas
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-public enum UiActionKind : uint
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUiActionEvent
 {
-    Mounted = 0,
-    Unmounted = 1,
-    PointerEnter = 2,
-    PointerExit = 3,
-    PointerMove = 4,
-    PointerDown = 5,
-    PointerUp = 6,
-    PointerCancel = 7,
-    Click = 8,
-    Tap = 9,
-    Scroll = 10,
-    PanStart = 11,
-    Pan = 12,
-    PanEnd = 13,
-    PanCancel = 14,
-    PinchStart = 15,
-    Pinch = 16,
-    PinchEnd = 17,
-    PinchCancel = 18,
-    Focus = 19,
-    Blur = 20,
-    ValueChanged = 21,
-    TextChanged = 22,
-    SelectionChanged = 23,
-    Submit = 24,
-    Cancel = 25,
-    Command = 26,
-    DragStart = 27,
-    Drag = 28,
-    DragEnter = 29,
-    DragLeave = 30,
-    DragEnd = 31,
-    DragCancel = 32,
-    Drop = 33,
-    PopupOpened = 34,
-    PopupClosed = 35,
+    public ulong ActionId;
+    public byte EventType;
+    public float X;
+    public float Y;
+    public float Dx;
+    public float Dy;
+    public byte Button;
 }
 
-#endif
+public enum VideoErrorCategory : byte
+{
+    None = 0,
+    Source = 1,
+    Unsupported = 2,
+    Decode = 3,
+    Empty = 4,
+    Presentation = 5,
+    Capacity = 6,
+}
+
+public enum VideoBackend : byte
+{
+    Unknown = 0,
+    Av1Software = 1,
+    Vulkan = 2,
+    VideoToolbox = 3,
+    WebCodecs = 4,
+}
+
+public enum VideoReadiness : byte
+{
+    Loading = 0,
+    Ready = 1,
+    Failed = 2,
+}
+
+public enum VideoPlaybackState : byte
+{
+    Stopped = 0,
+    Playing = 1,
+    Paused = 2,
+}
+
+public enum VideoFit : byte
+{
+    Contain = 0,
+    Cover = 1,
+    Stretch = 2,
+    Native = 3,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiVideoSnapshot
+{
+    public ulong Surface;
+    public double Position;
+    public double Duration;
+    public float Speed;
+    public uint Width;
+    public uint Height;
+    public uint Generation;
+    public VideoReadiness Readiness;
+    public VideoPlaybackState State;
+    public byte Looping;
+    public byte HasAudio;
+    public byte SurfaceStable;
+    public VideoBackend Backend;
+    public VideoErrorCategory ErrorCategory;
+    public VideoBackend ErrorBackend;
+    public byte ErrorRetryable;
+    public byte AudioMuted;
+    public byte AudioEnabled;
+    public byte AudioPriority;
+    public float AudioVolume;
+    public uint AudioBus;
+    public VideoFit Fit;
+    public float AlignX;
+    public float AlignY;
+    public byte PosterWhenStopped;
+    public uint AbiVersion;
+    public ulong AudioUnderrunFrames;
+}
+
+public enum VideoEventType : byte
+{
+    Started = 0,
+    Ended = 1,
+    Looped = 2,
+    Error = 3,
+    SourceLoading = 4,
+    SourceReplaced = 5,
+    Ready = 6,
+    Paused = 7,
+    Stopped = 8,
+    SeekCompleted = 9,
+    Stalled = 10,
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoEvent
 {
     public ulong Entity;
-    public uint DomIndex;
-    public byte EventType;
+    public ulong Surface;
+    public VideoEventType EventType;
+    public VideoErrorCategory ErrorCategory;
+    public VideoBackend ErrorBackend;
+    public byte ErrorRetryable;
+    public byte SurfaceStable;
+    public uint Generation;
+    public uint AbiVersion;
 }
 
 #endif

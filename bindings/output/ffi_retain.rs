@@ -1624,7 +1624,51 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_result_release();
         #[cfg(feature = "acacia-video")]
+        fn acacia_video_clear_source();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_event_message();
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_events_read();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_pause();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_play();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_read_snapshot();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_seek();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_alignment();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_audio_bus();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_audio_enabled();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_audio_priority();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_error_poster();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_fit();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_looping();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_muted();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_poster();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_poster_when_stopped();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_source();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_speed();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_set_volume();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_snapshot_message();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_stop();
+        #[cfg(feature = "acacia-video")]
+        fn acacia_video_surface_token();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_create();
         #[cfg(feature = "acacia-window")]
@@ -3299,7 +3343,51 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_result_release as *const () as usize);
     #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_clear_source as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_event_message as *const () as usize);
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_events_read as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_pause as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_play as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_read_snapshot as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_seek as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_alignment as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_audio_bus as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_audio_enabled as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_audio_priority as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_error_poster as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_fit as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_looping as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_muted as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_poster as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_poster_when_stopped as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_source as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_speed as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_set_volume as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_snapshot_message as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_stop as *const () as usize);
+    #[cfg(feature = "acacia-video")]
+    black_box(acacia_video_surface_token as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_create as *const () as usize);
     #[cfg(feature = "acacia-window")]

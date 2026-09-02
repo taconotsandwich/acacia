@@ -786,49 +786,101 @@ typedef struct acacia_ffi_ui_canvas {
     uint8_t face_camera;
 } acacia_ffi_ui_canvas;
 
-typedef enum acacia_ui_action_kind {
-    ACACIA_UI_ACTION_KIND_MOUNTED = 0,
-    ACACIA_UI_ACTION_KIND_UNMOUNTED = 1,
-    ACACIA_UI_ACTION_KIND_POINTER_ENTER = 2,
-    ACACIA_UI_ACTION_KIND_POINTER_EXIT = 3,
-    ACACIA_UI_ACTION_KIND_POINTER_MOVE = 4,
-    ACACIA_UI_ACTION_KIND_POINTER_DOWN = 5,
-    ACACIA_UI_ACTION_KIND_POINTER_UP = 6,
-    ACACIA_UI_ACTION_KIND_POINTER_CANCEL = 7,
-    ACACIA_UI_ACTION_KIND_CLICK = 8,
-    ACACIA_UI_ACTION_KIND_TAP = 9,
-    ACACIA_UI_ACTION_KIND_SCROLL = 10,
-    ACACIA_UI_ACTION_KIND_PAN_START = 11,
-    ACACIA_UI_ACTION_KIND_PAN = 12,
-    ACACIA_UI_ACTION_KIND_PAN_END = 13,
-    ACACIA_UI_ACTION_KIND_PAN_CANCEL = 14,
-    ACACIA_UI_ACTION_KIND_PINCH_START = 15,
-    ACACIA_UI_ACTION_KIND_PINCH = 16,
-    ACACIA_UI_ACTION_KIND_PINCH_END = 17,
-    ACACIA_UI_ACTION_KIND_PINCH_CANCEL = 18,
-    ACACIA_UI_ACTION_KIND_FOCUS = 19,
-    ACACIA_UI_ACTION_KIND_BLUR = 20,
-    ACACIA_UI_ACTION_KIND_VALUE_CHANGED = 21,
-    ACACIA_UI_ACTION_KIND_TEXT_CHANGED = 22,
-    ACACIA_UI_ACTION_KIND_SELECTION_CHANGED = 23,
-    ACACIA_UI_ACTION_KIND_SUBMIT = 24,
-    ACACIA_UI_ACTION_KIND_CANCEL = 25,
-    ACACIA_UI_ACTION_KIND_COMMAND = 26,
-    ACACIA_UI_ACTION_KIND_DRAG_START = 27,
-    ACACIA_UI_ACTION_KIND_DRAG = 28,
-    ACACIA_UI_ACTION_KIND_DRAG_ENTER = 29,
-    ACACIA_UI_ACTION_KIND_DRAG_LEAVE = 30,
-    ACACIA_UI_ACTION_KIND_DRAG_END = 31,
-    ACACIA_UI_ACTION_KIND_DRAG_CANCEL = 32,
-    ACACIA_UI_ACTION_KIND_DROP = 33,
-    ACACIA_UI_ACTION_KIND_POPUP_OPENED = 34,
-    ACACIA_UI_ACTION_KIND_POPUP_CLOSED = 35,
-} acacia_ui_action_kind;
+typedef struct acacia_ffi_ui_action_event {
+    uint64_t action_id;
+    uint8_t event_type;
+    float x;
+    float y;
+    float dx;
+    float dy;
+    uint8_t button;
+} acacia_ffi_ui_action_event;
+
+typedef uint8_t acacia_video_error_category;
+#define ACACIA_VIDEO_ERROR_CATEGORY_NONE 0
+#define ACACIA_VIDEO_ERROR_CATEGORY_SOURCE 1
+#define ACACIA_VIDEO_ERROR_CATEGORY_UNSUPPORTED 2
+#define ACACIA_VIDEO_ERROR_CATEGORY_DECODE 3
+#define ACACIA_VIDEO_ERROR_CATEGORY_EMPTY 4
+#define ACACIA_VIDEO_ERROR_CATEGORY_PRESENTATION 5
+#define ACACIA_VIDEO_ERROR_CATEGORY_CAPACITY 6
+
+typedef uint8_t acacia_video_backend;
+#define ACACIA_VIDEO_BACKEND_UNKNOWN 0
+#define ACACIA_VIDEO_BACKEND_AV1_SOFTWARE 1
+#define ACACIA_VIDEO_BACKEND_VULKAN 2
+#define ACACIA_VIDEO_BACKEND_VIDEO_TOOLBOX 3
+#define ACACIA_VIDEO_BACKEND_WEB_CODECS 4
+
+typedef uint8_t acacia_video_readiness;
+#define ACACIA_VIDEO_READINESS_LOADING 0
+#define ACACIA_VIDEO_READINESS_READY 1
+#define ACACIA_VIDEO_READINESS_FAILED 2
+
+typedef uint8_t acacia_video_playback_state;
+#define ACACIA_VIDEO_PLAYBACK_STATE_STOPPED 0
+#define ACACIA_VIDEO_PLAYBACK_STATE_PLAYING 1
+#define ACACIA_VIDEO_PLAYBACK_STATE_PAUSED 2
+
+typedef uint8_t acacia_video_fit;
+#define ACACIA_VIDEO_FIT_CONTAIN 0
+#define ACACIA_VIDEO_FIT_COVER 1
+#define ACACIA_VIDEO_FIT_STRETCH 2
+#define ACACIA_VIDEO_FIT_NATIVE 3
+
+typedef struct acacia_video_snapshot {
+    uint64_t surface;
+    double position;
+    double duration;
+    float speed;
+    uint32_t width;
+    uint32_t height;
+    uint32_t generation;
+    acacia_video_readiness readiness;
+    acacia_video_playback_state state;
+    uint8_t looping;
+    uint8_t has_audio;
+    uint8_t surface_stable;
+    acacia_video_backend backend;
+    acacia_video_error_category error_category;
+    acacia_video_backend error_backend;
+    uint8_t error_retryable;
+    uint8_t audio_muted;
+    uint8_t audio_enabled;
+    uint8_t audio_priority;
+    float audio_volume;
+    uint32_t audio_bus;
+    acacia_video_fit fit;
+    float align_x;
+    float align_y;
+    uint8_t poster_when_stopped;
+    uint32_t abi_version;
+    uint64_t audio_underrun_frames;
+} acacia_video_snapshot;
+
+typedef uint8_t acacia_video_event_type;
+#define ACACIA_VIDEO_EVENT_TYPE_STARTED 0
+#define ACACIA_VIDEO_EVENT_TYPE_ENDED 1
+#define ACACIA_VIDEO_EVENT_TYPE_LOOPED 2
+#define ACACIA_VIDEO_EVENT_TYPE_ERROR 3
+#define ACACIA_VIDEO_EVENT_TYPE_SOURCE_LOADING 4
+#define ACACIA_VIDEO_EVENT_TYPE_SOURCE_REPLACED 5
+#define ACACIA_VIDEO_EVENT_TYPE_READY 6
+#define ACACIA_VIDEO_EVENT_TYPE_PAUSED 7
+#define ACACIA_VIDEO_EVENT_TYPE_STOPPED 8
+#define ACACIA_VIDEO_EVENT_TYPE_SEEK_COMPLETED 9
+#define ACACIA_VIDEO_EVENT_TYPE_STALLED 10
 
 typedef struct acacia_video_event {
     uint64_t entity;
-    uint32_t dom_index;
-    uint8_t event_type;
+    uint64_t surface;
+    acacia_video_event_type event_type;
+    acacia_video_error_category error_category;
+    acacia_video_backend error_backend;
+    uint8_t error_retryable;
+    uint8_t surface_stable;
+    uint32_t generation;
+    uint32_t abi_version;
 } acacia_video_event;
 
 typedef struct acacia_window_descriptor {
@@ -1731,10 +1783,35 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
-int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t** out_message, int32_t out_capacity);
-acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t* out_message, int32_t* out_len);
-void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
-int32_t acacia_video_events_read(acacia_video_event* out_events, int32_t out_capacity);
+uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
+acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t property, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
+int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
+acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint64_t* out_action_id);
+int32_t acacia_video_events_read(uint32_t abi_version, acacia_video_event* out_events, int32_t out_capacity);
+int32_t acacia_video_event_message(int32_t index, uint8_t* buf, int32_t buf_len);
+uint64_t acacia_video_surface_token(uint64_t entity, const uint8_t* id, int32_t id_len);
+acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
+int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);
+acacia_status_code acacia_video_play(uint64_t surface);
+acacia_status_code acacia_video_pause(uint64_t surface);
+acacia_status_code acacia_video_stop(uint64_t surface);
+acacia_status_code acacia_video_seek(uint64_t surface, double seconds);
+acacia_status_code acacia_video_set_looping(uint64_t surface, uint8_t looping);
+acacia_status_code acacia_video_set_speed(uint64_t surface, float speed);
+acacia_status_code acacia_video_set_volume(uint64_t surface, float volume);
+acacia_status_code acacia_video_set_muted(uint64_t surface, uint8_t muted);
+acacia_status_code acacia_video_set_audio_enabled(uint64_t surface, uint8_t enabled);
+acacia_status_code acacia_video_set_audio_bus(uint64_t surface, uint32_t bus);
+acacia_status_code acacia_video_set_audio_priority(uint64_t surface, uint8_t priority);
+acacia_status_code acacia_video_set_fit(uint64_t surface, uint8_t fit);
+acacia_status_code acacia_video_set_alignment(uint64_t surface, float x, float y);
+acacia_status_code acacia_video_set_poster_when_stopped(uint64_t surface, uint8_t poster_when_stopped);
+acacia_status_code acacia_video_set_poster(uint64_t surface, const uint8_t* path, int32_t path_len);
+acacia_status_code acacia_video_set_error_poster(uint64_t surface, const uint8_t* path, int32_t path_len);
+acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* src, int32_t src_len);
+acacia_status_code acacia_video_clear_source(uint64_t surface);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);
 int32_t acacia_windows_count(void);
