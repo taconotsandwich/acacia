@@ -5,6 +5,8 @@ use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePrepara
 #[cfg(feature = "embedded-font")]
 mod breaking;
 #[cfg(feature = "embedded-font")]
+mod ellipsis;
+#[cfg(feature = "embedded-font")]
 mod spacing;
 
 fn verbatim(text: &str) -> PreparedText {
@@ -120,7 +122,13 @@ fn rich_shaping_preserves_span_metadata() {
         },
     ];
 
-    let shaped = shaper.shape_rich(&mut fs, &spans, BreakPolicy::default(), 500.0);
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        BreakPolicy::default(),
+        LineOverflow::Clip,
+        500.0,
+    );
     let metadata: Vec<usize> = shaped
         .lines
         .iter()
@@ -209,7 +217,13 @@ fn clusters_report_source_offsets_across_collapsed_white_space() {
         metadata: 0,
     }];
 
-    let shaped = shaper.shape_rich(&mut fs, &spans, BreakPolicy::default(), 500.0);
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        BreakPolicy::default(),
+        LineOverflow::Clip,
+        500.0,
+    );
     let ranges: Vec<(usize, usize)> = shaped.lines[0]
         .glyphs
         .iter()
@@ -247,7 +261,13 @@ fn rich_clusters_address_the_source_of_their_own_span() {
         })
         .collect();
 
-    let shaped = shaper.shape_rich(&mut fs, &spans, BreakPolicy::default(), 500.0);
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        BreakPolicy::default(),
+        LineOverflow::Clip,
+        500.0,
+    );
     let second: Vec<(usize, usize)> = shaped.lines[0]
         .glyphs
         .iter()

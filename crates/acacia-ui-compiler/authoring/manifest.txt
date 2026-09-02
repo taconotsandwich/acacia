@@ -113,6 +113,7 @@ entry 9f9362a0-0a15-51d9-a950-54f274a05976 attribute name acacia-ui-core.attribu
 entry a0766ca5-2692-5ed6-adf4-b180207e1136 property border-image-repeat acacia-ui-style.property.border-image-repeat coverage=ui_style_cascade
 entry a514eb5f-fe20-57ee-8a09-6c813ce915f1 property min-height acacia-ui-style.property.min-height coverage=ui_style_cascade
 entry a6602264-3939-5e2a-a603-ef57ca3b6559 attribute data-bind-visible acacia-ui-core.attribute.data-bind-visible coverage=ui_bindings
+entry a841565d-bbf7-516b-ac4c-d4b31ba215c5 property text-overflow acacia-ui-style.property.text-overflow coverage=ui_style_cascade
 entry ab8b61e0-a46e-5ea4-ae57-63e790597eb6 element style acacia-ui-core.element.style coverage=ui_document_structure
 entry ae3f3743-806b-53b8-b88a-97f93a6e6a69 property border-image-slice acacia-ui-style.property.border-image-slice coverage=ui_style_cascade
 entry b0119b46-9ac4-542f-9f38-affb12bac21b property flex-basis acacia-ui-style.property.flex-basis coverage=ui_style_cascade

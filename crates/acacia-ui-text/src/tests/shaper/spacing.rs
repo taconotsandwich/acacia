@@ -133,7 +133,13 @@ fn a_rich_span_spaces_only_its_own_text() {
         },
     ];
 
-    let shaped = shaper.shape_rich(&mut fs, &spans, BreakPolicy::default(), 500.0);
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        BreakPolicy::default(),
+        LineOverflow::Clip,
+        500.0,
+    );
     let advances = |metadata: usize| -> Vec<f32> {
         glyphs(&shaped)
             .iter()
@@ -309,7 +315,13 @@ fn a_rich_span_words_only_its_own_text() {
         },
     ];
 
-    let shaped = shaper.shape_rich(&mut fs, &spans, BreakPolicy::default(), 500.0);
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        BreakPolicy::default(),
+        LineOverflow::Clip,
+        500.0,
+    );
     let advances = |metadata: usize| -> Vec<f32> {
         glyphs(&shaped)
             .iter()

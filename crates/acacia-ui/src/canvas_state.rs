@@ -45,6 +45,11 @@ pub struct TextMeasureKey {
     /// `word-break` resolve into. Two declarations that resolve to the same
     /// policy shape identically and share this entry.
     pub breaks: BreakPolicy,
+    /// The box width the shape's lines were cut at under `text-overflow:
+    /// ellipsis`, rounded like `width_bucket`, or `None` when nothing was cut.
+    /// Elision happens after the lines are broken and never changes what the
+    /// text measures, so a measured shape and a cut one are two entries.
+    pub elide_bucket: Option<u32>,
 }
 
 // ---------------------------------------------------------------------------

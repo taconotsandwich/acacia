@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 
 use acacia_ui_layout::LayoutResult;
-use acacia_ui_style::TextAlign;
+use acacia_ui_style::{TextAlign, TextOverflow};
 use acacia_ui_text::{
     prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment, InlinePreparation,
-    LineBreaks, PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper,
+    LineBreaks, LineOverflow, PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan,
+    TextShaper,
 };
 
 use crate::canvas_state::UICanvasState;
@@ -255,12 +256,26 @@ impl Formatter<'_> {
             root_style.font_size,
             root_style.line_height.resolve(root_style.font_size),
         );
+        let overflow = self.line_overflow(width);
         let width = if self.breaks.breaks == LineBreaks::None {
             f32::INFINITY
         } else {
             width.max(0.0)
         };
-        shaper.shape_rich(font_system, &spans, self.breaks, width)
+        shaper.shape_rich(font_system, &spans, self.breaks, overflow, width)
+    }
+
+    /// What the context root does with a line that does not fit `width`, which
+    /// is the space this group of text has on the line it starts on. Like line
+    /// breaking, how a line ends is the block container's decision, so the root
+    /// states it for the whole context.
+    fn line_overflow(&self, width: f32) -> LineOverflow {
+        match self.state.dom.node(self.root).computed_style.text_overflow {
+            TextOverflow::Clip => LineOverflow::Clip,
+            TextOverflow::Ellipsis => LineOverflow::Ellipsis {
+                width: width.max(0.0),
+            },
+        }
     }
 
     fn box_size(&self, node: u32) -> [f32; 2] {

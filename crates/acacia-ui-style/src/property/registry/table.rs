@@ -597,6 +597,19 @@ properties! {
         inherit yes,
         kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+    // How a line ends is the block container's decision rather than the text's,
+    // which is why this is the one text row that does not inherit: an inline
+    // span inside an elided box does not elide a line of its own. The shaper
+    // applies it after the line breaks are settled, so it changes the shape
+    // stored for paint and has to relay out to be re-derived.
+    181, "text-overflow", TextOverflow -> text_overflow,
+        grammar keywords!(CssProperty::TextOverflow {
+            "clip" => TextOverflow::Clip,
+            "ellipsis" => TextOverflow::Ellipsis,
+        }),
+        initial "clip",
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

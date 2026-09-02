@@ -3,10 +3,10 @@ use std::collections::{hash_map::Entry, HashMap};
 use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
-use acacia_ui_style::ComputedStyle;
+use acacia_ui_style::{ComputedStyle, TextOverflow};
 use acacia_ui_text::{
     prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment, InlinePreparation,
-    ShapedText, TextAttributes, TextShaper,
+    LineOverflow, ShapedText, TextAttributes, TextShaper,
 };
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
@@ -139,6 +139,7 @@ pub(super) fn text_measure_key(
     width_bucket: u32,
     text: &str,
     style: &ComputedStyle,
+    overflow: LineOverflow,
 ) -> TextMeasureKey {
     TextMeasureKey {
         node_index,
@@ -152,6 +153,38 @@ pub(super) fn text_measure_key(
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
         breaks: break_policy(style),
+        elide_bucket: elide_bucket(overflow),
+    }
+}
+
+/// The bucket an elision's box width keys under, or `None` when the lines were
+/// not cut at all.
+fn elide_bucket(overflow: LineOverflow) -> Option<u32> {
+    match overflow {
+        LineOverflow::Clip => None,
+        LineOverflow::Ellipsis { width } => Some(width_bucket(width)),
+    }
+}
+
+/// How the lines of a box `box_width` wide end under `text_overflow`.
+pub(super) fn line_overflow(text_overflow: TextOverflow, box_width: f32) -> LineOverflow {
+    match text_overflow {
+        TextOverflow::Clip => LineOverflow::Clip,
+        TextOverflow::Ellipsis => LineOverflow::Ellipsis {
+            width: box_width.max(0.0),
+        },
+    }
+}
+
+/// The `text-overflow` in force on a node's lines. How a line ends is the
+/// block container's decision, and the property does not inherit, so a text
+/// node reads it from the element it flows in rather than from its own
+/// computed style.
+fn block_text_overflow(dom: &DomTree, node: u32) -> TextOverflow {
+    let node = dom.node(node);
+    match node.parent {
+        Some(parent) => dom.node(parent).computed_style.text_overflow,
+        None => node.computed_style.text_overflow,
     }
 }
 
@@ -218,7 +251,16 @@ fn measure_text_node(
     };
 
     let shape_width = shaping_width(&node.computed_style, max_width);
-    let key = text_measure_key(idx, width_bucket(shape_width), text, &node.computed_style);
+    // Measuring never cuts: `text-overflow` states what a line that does not
+    // fit its box looks like, not how wide the text wants to be, so the size
+    // reported here is the size of the whole text either way.
+    let key = text_measure_key(
+        idx,
+        width_bucket(shape_width),
+        text,
+        &node.computed_style,
+        LineOverflow::Clip,
+    );
     let shaped = match measure_cache.entry(key) {
         Entry::Occupied(entry) => entry.into_mut(),
         Entry::Vacant(entry) => entry.insert(shape_node_text(
@@ -226,6 +268,7 @@ fn measure_text_node(
             &node.computed_style,
             text,
             shape_width,
+            LineOverflow::Clip,
         )),
     };
     taffy::Size {
@@ -252,6 +295,7 @@ fn shape_node_text(
     style: &ComputedStyle,
     text: &str,
     max_width: f32,
+    overflow: LineOverflow,
 ) -> ShapedText {
     let font_size = style.font_size;
     let line_height = style.line_height.resolve(font_size);
@@ -278,6 +322,7 @@ fn shape_node_text(
         letter_spacing: style.letter_spacing.resolve(),
         word_spacing: style.word_spacing.resolve(),
         breaks: break_policy(style),
+        overflow,
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
 }
@@ -297,9 +342,11 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         let Some(text) = state.dom.nodes[i].text().map(str::to_owned) else {
             continue;
         };
+        let box_width = state.layout_tree.layout(taffy_id).width;
+        let overflow = line_overflow(block_text_overflow(&state.dom, idx), box_width);
         let style = &state.dom.nodes[i].computed_style;
-        let final_width = shaping_width(style, state.layout_tree.layout(taffy_id).width);
-        let key = text_measure_key(idx, width_bucket(final_width), &text, style);
+        let final_width = shaping_width(style, box_width);
+        let key = text_measure_key(idx, width_bucket(final_width), &text, style, overflow);
         if state.shaped_text_keys.get(&idx) == Some(&key) {
             continue;
         }
@@ -315,6 +362,7 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
             &state.dom.nodes[i].computed_style,
             &text,
             final_width,
+            overflow,
         );
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(idx, key);
@@ -346,21 +394,29 @@ fn reshape_control_display_text(state: &mut UICanvasState, font_system: &mut Fon
         let Some(taffy_id) = node.taffy_node else {
             continue;
         };
-        let final_width = shaping_width(
-            &node.computed_style,
-            state.layout_tree.layout(taffy_id).width,
-        );
+        let box_width = state.layout_tree.layout(taffy_id).width;
+        let final_width = shaping_width(&node.computed_style, box_width);
+        // A control is the block container of the text it derives, so it states
+        // its own `text-overflow` rather than reading a parent's.
+        let overflow = line_overflow(node.computed_style.text_overflow, box_width);
         let key = text_measure_key(
             control,
             width_bucket(final_width),
             &display,
             &node.computed_style,
+            overflow,
         );
         if state.shaped_text_keys.get(&control) == Some(&key) {
             continue;
         }
         let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-            shape_node_text(font_system, &node.computed_style, &display, final_width)
+            shape_node_text(
+                font_system,
+                &node.computed_style,
+                &display,
+                final_width,
+                overflow,
+            )
         });
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(control, key);

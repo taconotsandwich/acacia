@@ -99,6 +99,7 @@ public enum UiPropertyId : uint
     OverflowWrap = 179,
 
     WordBreak = 180,
+    TextOverflow = 181,
 
     Opacity = 190,
     BoxShadow = 191,

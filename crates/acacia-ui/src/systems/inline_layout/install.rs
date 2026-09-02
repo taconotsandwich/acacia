@@ -80,6 +80,12 @@ pub(super) fn install_context(
         state.shaped_text_atlas_keys.remove(&node);
     }
 
+    // The context root is the block container these lines belong to, so it is
+    // the one whose `text-overflow` every shape in it was cut with.
+    let overflow = super::super::layout::line_overflow(
+        state.dom.node(root).computed_style.text_overflow,
+        context_layout.width,
+    );
     for (node, mut shape) in formatted.shapes {
         let Some(global_box) = global_boxes.get(&node) else {
             continue;
@@ -93,6 +99,7 @@ pub(super) fn install_context(
             super::super::layout::width_bucket(context_layout.width),
             text,
             &state.dom.node(node).computed_style,
+            overflow,
         );
         state.shaped_text.insert(node, shape);
         state.shaped_text_keys.insert(node, key);

@@ -1,4 +1,5 @@
 pub mod atlas;
+pub mod ellipsis;
 pub mod error;
 pub mod font_system;
 pub mod line_break;
@@ -10,6 +11,7 @@ pub mod shelf_packer;
 mod source_spans;
 
 pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
+pub use ellipsis::LineOverflow;
 pub use error::TextError;
 pub use font_system::FontSystem;
 pub use line_break::{BreakPolicy, LineBreaks};

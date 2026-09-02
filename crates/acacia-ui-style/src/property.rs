@@ -259,6 +259,21 @@ pub enum WordBreak {
     KeepAll,
 }
 
+/// CSS `text-overflow`: how a line that does not fit its box ends.
+///
+/// This is a property of the block container, not of the text inside it, and
+/// like CSS it is not inherited: a box states how its own lines end.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextOverflow {
+    /// Keep every cluster. The box clips whatever hangs out of it, mid-glyph if
+    /// that is where its edge falls.
+    #[default]
+    Clip,
+    /// Replace the clusters that hang out of the box with a horizontal
+    /// ellipsis, placed so that the ellipsis itself stays inside the box.
+    Ellipsis,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZIndex {
     Auto,
@@ -582,6 +597,7 @@ pub enum CssProperty {
     WhiteSpace(WhiteSpace),
     OverflowWrap(OverflowWrap),
     WordBreak(WordBreak),
+    TextOverflow(TextOverflow),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
     Visibility(Visibility),

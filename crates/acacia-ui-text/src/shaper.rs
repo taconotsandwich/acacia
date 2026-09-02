@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
+use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::FontSystem;
 use crate::line_break::{is_word_joiner, suppress_word_opportunities, BreakPolicy, LineBreaks};
 use crate::prepared_text::PreparedText;
@@ -49,6 +50,10 @@ pub struct TextAttributes<'a> {
     pub word_spacing: f32,
     /// Where the line breaker may break this text.
     pub breaks: BreakPolicy,
+    /// What becomes of the part of a line that does not fit the box the text
+    /// is laid out in, which CSS `text-overflow` decides. It carries the box
+    /// width, because that is not the width the text shapes at.
+    pub overflow: LineOverflow,
 }
 
 /// The Cosmic Text wrap mode a break policy asks for.
@@ -136,6 +141,15 @@ impl TextShaper {
         let buffer = self
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
+        // The ellipsis goes through the same buffer as the text it may cut, so
+        // it is shaped first: once the text is in, the buffer is the only copy
+        // of the lines the elision reads.
+        let elision = ellipsis::prepare(
+            buffer,
+            font_system,
+            attributes.overflow,
+            std::slice::from_ref(&attrs),
+        );
         buffer.set_size(Some(max_width), None);
         buffer.set_wrap(wrap_mode(attributes.breaks.breaks));
         // A text that needs one attribute set keeps the plain path it had before
@@ -149,7 +163,12 @@ impl TextShaper {
         }
         buffer.shape_until_scroll(font_system.inner_mut(), false);
 
-        collect_shape(buffer, font_system, &SourceSpans::single(text))
+        collect_shape(
+            buffer,
+            font_system,
+            &SourceSpans::single(text),
+            elision.as_ref(),
+        )
     }
 
     pub fn shape_rich(
@@ -157,6 +176,7 @@ impl TextShaper {
         font_system: &mut FontSystem,
         spans: &[ShapingSpan<'_>],
         breaks: BreakPolicy,
+        overflow: LineOverflow,
         max_width: f32,
     ) -> ShapedText {
         if spans.is_empty() || !faces_available(font_system) {
@@ -181,6 +201,7 @@ impl TextShaper {
             })
             .collect();
         let mut rich_spans = Vec::with_capacity(spans.len());
+        let mut span_attrs = Vec::with_capacity(spans.len());
         for ((span, text), family) in spans.iter().zip(&texts).zip(&resolved_families) {
             let mut attrs = Attrs::new()
                 .weight(Weight(span.weight))
@@ -197,18 +218,22 @@ impl TextShaper {
                 span.word_spacing,
                 span.font_size,
             );
+            span_attrs.push(attrs);
         }
         let default = Attrs::new();
         let buffer = self
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
+        // One ellipsis per span, shaped before the text: the line an ellipsis
+        // ends is cut in the font of the run it cuts.
+        let elision = ellipsis::prepare(buffer, font_system, overflow, &span_attrs);
         buffer.set_size(Some(max_width), None);
         buffer.set_wrap(wrap_mode(breaks.breaks));
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system.inner_mut(), false);
 
         let sources = SourceSpans::concatenated(texts.iter().copied());
-        collect_shape(buffer, font_system, &sources)
+        collect_shape(buffer, font_system, &sources, elision.as_ref())
     }
 
     pub fn set_metrics(&mut self, font_system: &mut FontSystem, font_size: f32, line_height: f32) {
@@ -372,6 +397,7 @@ fn collect_shape(
     buffer: &Buffer,
     font_system: &mut FontSystem,
     sources: &SourceSpans<'_>,
+    elision: Option<&Elision>,
 ) -> ShapedText {
     let line_starts = sources.buffer_line_starts(buffer);
     let mut lines = Vec::new();
@@ -425,17 +451,24 @@ fn collect_shape(
             glyphs.push(shaped);
         }
 
-        total_width = total_width.max(run.line_w);
         total_height = total_height.max(line_top + line_height);
 
-        lines.push(ShapedLine {
+        let mut line = ShapedLine {
             glyphs,
             source_line: run.line_i,
             rtl: run.rtl,
             top: line_top,
             y: line_y,
             line_height,
-        });
+        };
+        // A line is cut once it is laid out: the width it overflows is the
+        // box's, which the line breaker never saw, and the clusters it keeps
+        // are the ones the breaker already put on this line.
+        let line_width = elision
+            .and_then(|elision| elision.elide_line(&mut line, run.line_w))
+            .unwrap_or(run.line_w);
+        total_width = total_width.max(line_width);
+        lines.push(line);
     }
 
     ShapedText {
