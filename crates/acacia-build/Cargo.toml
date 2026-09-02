@@ -60,7 +60,7 @@ acacia-ui = { path = "../acacia-ui" }
 # features rather than leaning on defaults.
 acacia-vfx = { path = "../acacia-vfx", features = ["particles2d", "particles3d"] }
 acacia-storage = { path = "../acacia-storage" }
-acacia-ui-core = { path = "../acacia-ui-core" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 cargo_metadata = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

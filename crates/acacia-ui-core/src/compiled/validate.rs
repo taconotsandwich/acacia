@@ -1,0 +1,225 @@
+//! The check every compiled document passes before it exists.
+
+use crate::compiled::error::CompiledUiDocumentError;
+use crate::compiled::node::{CompiledNodeId, CompiledNodeKind};
+use crate::compiled::strings::{CompiledStringId, CompiledStrings};
+use crate::compiled::CompiledUiDocumentParts;
+
+type Checked = Result<(), CompiledUiDocumentError>;
+
+/// Prove `parts` describes a document: every index resolves, the tree is a
+/// tree, and every table agrees with the nodes it points at.
+pub(crate) fn validate(parts: &CompiledUiDocumentParts) -> Checked {
+    if parts.nodes.is_empty() {
+        return Err(CompiledUiDocumentError::EmptyDocument);
+    }
+    let checker = Checker { parts };
+    checker.root()?;
+    checker.nodes()?;
+    checker.reachability()?;
+    checker.local_ids()?;
+    checker.text_slots()?;
+    checker.bindings()?;
+    checker.packages()?;
+    checker.styles()?;
+    checker.source()
+}
+
+struct Checker<'a> {
+    parts: &'a CompiledUiDocumentParts,
+}
+
+impl Checker<'_> {
+    fn strings(&self) -> &CompiledStrings {
+        &self.parts.strings
+    }
+
+    fn string(&self, id: CompiledStringId) -> Checked {
+        if self.strings().contains(id) {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::StringOutOfRange { id: id.index() })
+    }
+
+    fn node(&self, id: CompiledNodeId) -> Checked {
+        if (id.index() as usize) < self.parts.nodes.len() {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::NodeOutOfRange { id: id.index() })
+    }
+
+    fn element(&self, id: CompiledNodeId) -> Checked {
+        self.node(id)?;
+        match self.parts.nodes[id.index() as usize].kind {
+            CompiledNodeKind::Element(_) => Ok(()),
+            CompiledNodeKind::Text(_) => {
+                Err(CompiledUiDocumentError::NotAnElement { node: id.index() })
+            }
+        }
+    }
+
+    fn root(&self) -> Checked {
+        let root = self.parts.root;
+        self.node(root)?;
+        let node = &self.parts.nodes[root.index() as usize];
+        if node.parent.is_some() {
+            return Err(CompiledUiDocumentError::RootHasParent { node: root.index() });
+        }
+        if !matches!(node.kind, CompiledNodeKind::Element(_)) {
+            return Err(CompiledUiDocumentError::RootNotAnElement { node: root.index() });
+        }
+        Ok(())
+    }
+
+    fn nodes(&self) -> Checked {
+        for (index, node) in self.parts.nodes.iter().enumerate() {
+            let id = CompiledNodeId::new(index as u32);
+            if let Some(parent) = node.parent {
+                self.node(parent)?;
+            }
+            match &node.kind {
+                CompiledNodeKind::Text(text) => self.string(*text)?,
+                CompiledNodeKind::Element(element) => {
+                    self.string(element.tag)?;
+                    if let Some(dom_id) = element.dom_id {
+                        self.string(dom_id)?;
+                    }
+                    if let Some(local_id) = element.local_id {
+                        self.string(local_id)?;
+                    }
+                    for class in &element.classes {
+                        self.string(*class)?;
+                    }
+                    for attribute in &element.attributes {
+                        self.string(attribute.name)?;
+                        self.string(attribute.value)?;
+                    }
+                    for child in &element.children {
+                        self.node(*child)?;
+                        if self.parts.nodes[child.index() as usize].parent != Some(id) {
+                            return Err(CompiledUiDocumentError::ParentMismatch {
+                                node: child.index(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Every node hangs off the root exactly once.
+    fn reachability(&self) -> Checked {
+        let mut visited = vec![false; self.parts.nodes.len()];
+        let mut stack = vec![self.parts.root];
+        while let Some(id) = stack.pop() {
+            let slot = &mut visited[id.index() as usize];
+            if *slot {
+                return Err(CompiledUiDocumentError::ParentMismatch { node: id.index() });
+            }
+            *slot = true;
+            if let CompiledNodeKind::Element(element) = &self.parts.nodes[id.index() as usize].kind
+            {
+                stack.extend(element.children.iter().copied());
+            }
+        }
+        match visited.iter().position(|seen| !seen) {
+            Some(index) => Err(CompiledUiDocumentError::UnreachableNode { node: index as u32 }),
+            None => Ok(()),
+        }
+    }
+
+    fn local_ids(&self) -> Checked {
+        let mut seen: Vec<CompiledStringId> = Vec::with_capacity(self.parts.local_ids.len());
+        for local_id in &self.parts.local_ids {
+            self.string(local_id.name)?;
+            self.element(local_id.element)?;
+            if seen.contains(&local_id.name) {
+                let name = self
+                    .strings()
+                    .get(local_id.name)
+                    .unwrap_or_default()
+                    .to_owned();
+                return Err(CompiledUiDocumentError::DuplicateLocalId { name });
+            }
+            seen.push(local_id.name);
+        }
+        Ok(())
+    }
+
+    fn text_slots(&self) -> Checked {
+        let mut seen: Vec<CompiledNodeId> = Vec::with_capacity(self.parts.text_slots.len());
+        for slot in &self.parts.text_slots {
+            self.element(slot.element)?;
+            if seen.contains(&slot.element) {
+                return Err(CompiledUiDocumentError::DuplicateTextSlot {
+                    element: slot.element.index(),
+                });
+            }
+            seen.push(slot.element);
+            let Some(text) = slot.text else {
+                continue;
+            };
+            self.node(text)?;
+            let is_text_child = matches!(
+                self.parts.nodes[text.index() as usize].kind,
+                CompiledNodeKind::Text(_)
+            ) && self.parts.nodes[text.index() as usize].parent
+                == Some(slot.element);
+            if !is_text_child {
+                return Err(CompiledUiDocumentError::TextSlotNotAChild {
+                    element: slot.element.index(),
+                    text: text.index(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn bindings(&self) -> Checked {
+        for binding in &self.parts.bindings {
+            self.element(binding.element)?;
+            self.string(binding.name)?;
+        }
+        Ok(())
+    }
+
+    fn packages(&self) -> Checked {
+        for package in &self.parts.packages {
+            self.string(package.owner)?;
+            if let Some(extension) = package.runtime_extension {
+                self.string(extension)?;
+            }
+        }
+        for element in &self.parts.package_elements {
+            self.element(element.element)?;
+            if element.package as usize >= self.parts.packages.len() {
+                return Err(CompiledUiDocumentError::PackageOutOfRange {
+                    index: element.package,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn styles(&self) -> Checked {
+        for rule in &self.parts.rules {
+            self.string(rule.selector)?;
+        }
+        for link in &self.parts.stylesheet_links {
+            self.string(*link)?;
+        }
+        Ok(())
+    }
+
+    fn source(&self) -> Checked {
+        self.string(self.parts.source.document)?;
+        if self.parts.source.lines.len() != self.parts.nodes.len() {
+            return Err(CompiledUiDocumentError::SourceLineCountMismatch {
+                nodes: self.parts.nodes.len(),
+                lines: self.parts.source.lines.len(),
+            });
+        }
+        Ok(())
+    }
+}

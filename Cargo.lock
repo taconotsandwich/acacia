@@ -392,7 +392,7 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
- "acacia-ui-core",
+ "acacia-ui-compiler",
  "acacia-vfx",
  "cargo_metadata",
  "libloading 0.9.0",
@@ -1142,6 +1142,8 @@ dependencies = [
  "acacia-terrain",
  "acacia-terrain-import",
  "acacia-tilemap",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
  "acacia-video",
  "base64 0.23.1",
  "crunch",
@@ -2326,6 +2328,7 @@ dependencies = [
  "acacia-render",
  "acacia-shader",
  "acacia-ui-api",
+ "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-layout",
@@ -2343,7 +2346,26 @@ dependencies = [
 name = "acacia-ui-api"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "serde",
  "thiserror 2.0.20",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-ui-compiler"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-core",
+ "acacia-loader",
+ "acacia-ui-api",
+ "acacia-ui-core",
+ "acacia-ui-style",
+ "html5ever",
+ "markup5ever",
+ "thiserror 2.0.20",
+ "tracing",
 ]
 
 [[package]]
@@ -2357,13 +2379,16 @@ dependencies = [
 name = "acacia-ui-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
  "acacia-core",
  "acacia-loader",
+ "acacia-ui-api",
  "acacia-ui-layout",
  "acacia-ui-style",
- "html5ever",
- "markup5ever",
+ "serde",
  "taffy 0.14.0",
+ "thiserror 2.0.20",
  "tracing",
 ]
 
@@ -2397,12 +2422,14 @@ dependencies = [
 name = "acacia-ui-style"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-ui-api",
  "bitflags 2.13.1",
  "cssparser",
  "precomputed-hash",
  "proptest",
  "selectors",
+ "serde",
  "thiserror 2.0.20",
 ]
 
@@ -2465,6 +2492,7 @@ dependencies = [
 name = "acacia-video"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
  "acacia-core",
@@ -2472,6 +2500,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-loader",
  "acacia-ui",
+ "acacia-ui-api",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-window",

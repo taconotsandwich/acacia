@@ -18,6 +18,8 @@
 
 #[cfg(feature = "audio")]
 pub(crate) mod audio_route;
+#[cfg(feature = "authoring")]
+pub mod authoring;
 pub mod clip;
 pub mod decode;
 pub mod events;
@@ -28,6 +30,11 @@ pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
 
+#[cfg(feature = "authoring")]
+pub use authoring::{
+    video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
+    VIDEO_RUNTIME_EXTENSION,
+};
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };

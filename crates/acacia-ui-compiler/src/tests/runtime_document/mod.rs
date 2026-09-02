@@ -1,5 +1,6 @@
-use super::{parse_ui_document, parse_ui_document_with_diagnostics};
 use acacia_ui_style::CssDropReason;
+
+use super::{parse_ui_document, parse_ui_document_with_diagnostics};
 
 #[test]
 fn parses_new_document_template_into_panel_with_controls() {

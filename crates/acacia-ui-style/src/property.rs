@@ -1,27 +1,29 @@
+use serde::{Deserialize, Serialize};
+
 pub mod registry;
 
 use acacia_ui_api::UiPropertyId;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LengthPercentageAuto {
     Px(f32),
     Percent(f32),
     Auto,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LengthPercentage {
     Px(f32),
     Percent(f32),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum BackgroundSizeValue {
     Auto,
     Length(LengthPercentage),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum BackgroundSize {
     Explicit {
         width: BackgroundSizeValue,
@@ -46,14 +48,14 @@ impl Default for BackgroundSize {
 /// the space left after sizing the image. `Start` and `End` represent explicit
 /// edge-offset syntax such as `left 12px` and `bottom 10%`; their percentages
 /// resolve against the background positioning area.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum BackgroundPositionAxis {
     Offset(LengthPercentage),
     Start(LengthPercentage),
     End(LengthPercentage),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BackgroundPosition {
     pub x: BackgroundPositionAxis,
     pub y: BackgroundPositionAxis,
@@ -68,7 +70,7 @@ impl Default for BackgroundPosition {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackgroundRepeatStyle {
     Repeat,
     NoRepeat,
@@ -76,7 +78,7 @@ pub enum BackgroundRepeatStyle {
     Round,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackgroundRepeat {
     pub x: BackgroundRepeatStyle,
     pub y: BackgroundRepeatStyle,
@@ -91,7 +93,7 @@ impl Default for BackgroundRepeat {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Color {
     pub r: f32,
     pub g: f32,
@@ -120,7 +122,7 @@ impl Color {
     };
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Display {
     Flex,
     Grid,
@@ -128,7 +130,7 @@ pub enum Display {
     None,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlexDirection {
     Row,
     Column,
@@ -136,7 +138,7 @@ pub enum FlexDirection {
     ColumnReverse,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum JustifyContent {
     FlexStart,
     FlexEnd,
@@ -146,7 +148,7 @@ pub enum JustifyContent {
     SpaceEvenly,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AlignItems {
     FlexStart,
     FlexEnd,
@@ -155,7 +157,7 @@ pub enum AlignItems {
     Baseline,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LineHeight {
     Normal,
     Number(f32),
@@ -174,7 +176,7 @@ impl LineHeight {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZIndex {
     Auto,
     Integer(i32),
@@ -189,14 +191,14 @@ impl ZIndex {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlexWrap {
     NoWrap,
     Wrap,
     WrapReverse,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextAlign {
     Left,
     Center,
@@ -204,26 +206,26 @@ pub enum TextAlign {
     Justify,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Overflow {
     Visible,
     Hidden,
     Scroll,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PointerEvents {
     Auto,
     None,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Visibility {
     Visible,
     Hidden,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cursor {
     Default,
     Pointer,
@@ -234,7 +236,7 @@ pub enum Cursor {
     CursorNone,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TrackSize {
     Px(f32),
     Percent(f32),
@@ -244,7 +246,7 @@ pub enum TrackSize {
     Auto,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sides<T> {
     pub top: T,
     pub right: T,
@@ -263,7 +265,7 @@ impl<T: Clone> Sides<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Position {
     Static,
     Relative,
@@ -271,7 +273,7 @@ pub enum Position {
 }
 
 /// Easing function for CSS transitions.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum TimingFunction {
     Ease,
     Linear,
@@ -284,7 +286,7 @@ pub enum TimingFunction {
 ///
 /// Authored names are resolved to canonical longhand identifiers while parsing,
 /// so nothing downstream matches property names as strings.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TransitionProperty {
     /// `all`: every longhand that interpolates.
     All,
@@ -304,7 +306,7 @@ impl TransitionProperty {
 }
 
 /// A single `transition` entry: which property, how long, and what easing.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Transition {
     pub property: TransitionProperty,
     pub duration_secs: f32,
@@ -312,7 +314,7 @@ pub struct Transition {
 }
 
 /// A single `box-shadow` value.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BoxShadow {
     pub offset_x: f32,
     pub offset_y: f32,
@@ -322,7 +324,7 @@ pub struct BoxShadow {
     pub inset: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Corners<T> {
     pub top_left: T,
     pub top_right: T,
@@ -341,7 +343,7 @@ impl<T: Clone> Corners<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct GridLine {
     pub start: i16,
     pub end: i16,
@@ -349,7 +351,7 @@ pub struct GridLine {
 
 /// A single `border-image-slice` value. A bare number is a length in **source
 /// image pixels**; a percentage is relative to the source image's size.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum BorderImageSliceValue {
     /// Pixels of the source image.
     Number(f32),
@@ -360,7 +362,7 @@ pub enum BorderImageSliceValue {
 
 /// A single `border-image-width` value: the size of the destination border-image
 /// area edge, in the element's coordinate space.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum BorderImageWidthValue {
     /// Length in pixels.
     Px(f32),
@@ -374,7 +376,7 @@ pub enum BorderImageWidthValue {
 
 /// Resolved `border-image` properties. `source` empty means no border image is
 /// set and nine-slice painting is skipped.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BorderImage {
     /// Image key/url, or empty for `none`.
     pub source: String,
@@ -398,7 +400,7 @@ impl Default for BorderImage {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum CssProperty {
     Display(Display),
     FlexDirection(FlexDirection),

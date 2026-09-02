@@ -1,3 +1,4 @@
+use cssparser::ToCss;
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind,
     Parser, ParserInput, QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser,
@@ -113,6 +114,34 @@ pub struct StyleRule {
 pub struct Declaration {
     pub property: CssProperty,
     pub important: bool,
+}
+
+impl StyleRule {
+    /// Each selector this rule carries, in canonical text and with the
+    /// specificity the cascade orders by.
+    ///
+    /// Consumers that store rules outside this crate keep selectors in this
+    /// form: the text round-trips through the same parser, and the
+    /// specificity never has to be recomputed.
+    pub fn canonical_selectors(&self) -> Vec<CanonicalSelector> {
+        self.selectors
+            .slice()
+            .iter()
+            .map(|selector| CanonicalSelector {
+                text: selector.to_css_string(),
+                specificity: selector.specificity(),
+            })
+            .collect()
+    }
+}
+
+/// One selector of a rule, as text and specificity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanonicalSelector {
+    /// The selector in canonical form.
+    pub text: String,
+    /// The specificity the cascade orders by.
+    pub specificity: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]

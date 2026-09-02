@@ -116,6 +116,8 @@ acacia-audio = [
 acacia-ui = [
     "acacia-input",
     "acacia-window",
+    "dep:acacia-ui-api",
+    "dep:acacia-ui-compiler",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -129,6 +131,7 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video",
+    "acacia-video/authoring",
 ]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
@@ -246,6 +249,9 @@ acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+# The UI compiler and the authoring vocabulary it merges: build-time only.
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }

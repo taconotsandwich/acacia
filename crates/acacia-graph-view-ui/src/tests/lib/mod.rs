@@ -10,9 +10,9 @@ use acacia_graph_view::{
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
-    document_loader::parse_ui_document_with_diagnostics, systems::ui_canvas_sync_system,
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiDocumentStore,
-    UiEvent, UiEventQueue,
+    parse_ui_document_with_diagnostics, systems::ui_canvas_sync_system, CanvasScaleMode,
+    CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiDocumentStore, UiEvent,
+    UiEventQueue,
 };
 use uuid::Uuid;
 

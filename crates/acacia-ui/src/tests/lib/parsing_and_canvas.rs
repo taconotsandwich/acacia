@@ -14,9 +14,9 @@ use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 use crate::document::UIDocument;
-use crate::document_loader::UIDocumentLoader;
+use crate::runtime_document::UIDocumentLoader;
 use crate::geometry_cache::NodeGeometry;
-use crate::html_parser::parse_html;
+use crate::runtime_document::parse_html;
 use crate::plugin::UiPlugin;
 use crate::systems::{
     build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system, ui_paint_system,

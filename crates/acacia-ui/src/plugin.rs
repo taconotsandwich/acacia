@@ -11,8 +11,8 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 
 use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue, UiFontAssets};
 use crate::css_loader::CssLoader;
-use crate::document_loader::UIDocumentLoader;
 use crate::integration::UiImageResolvers;
+use crate::runtime_document::UIDocumentLoader;
 use crate::systems::{
     ui_canvas_sync_system, ui_css_load_system, ui_css_restyle_system,
     ui_event_queue_begin_frame_system, ui_font_asset_sync_system, ui_frame_context_system,

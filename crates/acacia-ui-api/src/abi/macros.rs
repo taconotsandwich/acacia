@@ -149,6 +149,8 @@ macro_rules! abi_id {
         $(#[$meta])*
         #[repr(transparent)]
         #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(::serde::Serialize, ::serde::Deserialize)]
+        #[serde(transparent)]
         pub struct $name($repr);
 
         impl $name {

@@ -1,0 +1,318 @@
+use acacia_api_desc::DescriptorKey;
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};
+use acacia_ui_core::compiled::{CompiledBindingTarget, CompiledNodeKind, CompiledUiDocument};
+use acacia_ui_style::{CssDropReason, CssProperty};
+
+use super::compile_ui_document;
+use crate::diagnostic::{UiCompileErrorKind, UiCompileErrors};
+use crate::manifest::assemble_authoring_manifest;
+
+/// A package that owns one element, standing in for any engine package a
+/// project selects.
+const PACKAGE_OWNER: &str = "acacia-test-package";
+
+fn manifest() -> UiAuthoringManifest {
+    assemble_authoring_manifest(&[]).expect("the engine's own fragments merge")
+}
+
+fn manifest_with_package() -> UiAuthoringManifest {
+    let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
+    let extension =
+        DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
+    let fragment = UiAuthoringFragment::new(owner, 3)
+        .with_runtime_extension(extension)
+        .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
+        .expect("gizmo is a descriptor name");
+    assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
+}
+
+fn compile(markup: &str) -> Result<CompiledUiDocument, UiCompileErrors> {
+    compile_ui_document("ui/test.html", markup, &manifest())
+}
+
+fn kinds(errors: &UiCompileErrors) -> Vec<UiCompileErrorKind> {
+    errors
+        .errors()
+        .iter()
+        .map(|error| error.kind.clone())
+        .collect()
+}
+
+#[test]
+fn compiles_the_body_subtree_with_provenance() {
+    let markup = "<html>\n<head></head>\n<body>\n<div id=\"main\" class=\"panel wide\">\n<label>Score</label>\n</div>\n</body>\n</html>\n";
+    let document = compile(markup).expect("the document compiles");
+
+    let root = document.root();
+    assert_eq!(document.string(document.element(root).unwrap().tag), "body");
+    let div = document.element(root).unwrap().children[0];
+    let element = document.element(div).expect("the div is an element");
+    assert_eq!(document.string(element.dom_id.unwrap()), "main");
+    let classes: Vec<&str> = element
+        .classes
+        .iter()
+        .map(|class| document.string(*class))
+        .collect();
+    assert_eq!(classes, ["panel", "wide"]);
+    assert_eq!(document.source().line(div), Some(4));
+    assert_eq!(document.string(document.source().document), "ui/test.html");
+}
+
+#[test]
+fn rejects_an_element_no_selected_package_declares() {
+    let errors =
+        compile("<html><body><gizmo></gizmo></body></html>").expect_err("gizmo is unknown");
+
+    assert_eq!(
+        kinds(&errors),
+        [UiCompileErrorKind::UnknownElement {
+            tag: "gizmo".to_owned()
+        }]
+    );
+}
+
+#[test]
+fn a_selected_package_declares_its_element_and_its_runtime_extension() {
+    let document = compile_ui_document(
+        "ui/test.html",
+        "<html><body><gizmo></gizmo></body></html>",
+        &manifest_with_package(),
+    )
+    .expect("the package's element compiles");
+
+    let requirement = &document.packages()[0];
+    assert_eq!(document.string(requirement.owner), PACKAGE_OWNER);
+    assert_eq!(requirement.schema_version, 3);
+    assert_eq!(
+        document.string(requirement.runtime_extension.unwrap()),
+        "acacia-test-package.ui"
+    );
+    let package_element = &document.package_elements()[0];
+    assert_eq!(package_element.package, 0);
+    assert_eq!(
+        document
+            .element(package_element.element)
+            .map(|element| document.string(element.tag)),
+        Some("gizmo")
+    );
+    // Core elements stay out of the package tables.
+    assert_eq!(document.package_elements().len(), 1);
+}
+
+#[test]
+fn records_authoring_identities_and_rejects_bad_ones() {
+    let document = compile(r#"<html><body><div data-acacia-id="root"></div></body></html>"#)
+        .expect("a valid identity compiles");
+    let root = document
+        .element_by_local_id("root")
+        .expect("the identity resolves to its element");
+    assert_eq!(
+        document
+            .element(root)
+            .unwrap()
+            .local_id
+            .map(|id| document.string(id)),
+        Some("root")
+    );
+
+    let errors = compile(concat!(
+        "<html><body>",
+        "<div data-acacia-id=\"\"></div>",
+        "<div data-acacia-id=\"9lives\"></div>",
+        "<div data-acacia-id=\"twice\"></div>",
+        "<div data-acacia-id=\"twice\"></div>",
+        "</body></html>"
+    ))
+    .expect_err("three identities are wrong");
+
+    assert_eq!(
+        kinds(&errors),
+        [
+            UiCompileErrorKind::EmptyLocalId,
+            UiCompileErrorKind::InvalidLocalId {
+                value: "9lives".to_owned()
+            },
+            UiCompileErrorKind::DuplicateLocalId {
+                value: "twice".to_owned()
+            },
+        ]
+    );
+}
+
+#[test]
+fn text_slots_cover_replaceable_text_only() {
+    let document = compile(concat!(
+        "<html><body>",
+        "<label>Score</label>",
+        "<div></div>",
+        "<p>mixed<span>child</span></p>",
+        "</body></html>"
+    ))
+    .expect("the document compiles");
+
+    let body = document.element(document.root()).unwrap().children.clone();
+    let (label, empty, mixed) = (body[0], body[1], body[2]);
+    let slot = document.text_slot(label).expect("authored text is a slot");
+    assert_eq!(document.text(slot.text.unwrap()), Some("Score"));
+    assert!(
+        document
+            .text_slot(empty)
+            .is_some_and(|slot| slot.text.is_none()),
+        "an empty element is a slot with nothing in it yet"
+    );
+    assert!(
+        document.text_slot(mixed).is_none(),
+        "replacing text under element children would delete authored content"
+    );
+}
+
+#[test]
+fn a_text_binding_needs_an_unambiguous_slot() {
+    let document = compile(r#"<html><body><label data-bind-text="score">0</label></body></html>"#)
+        .expect("a text slot binding compiles");
+    let binding = &document.bindings()[0];
+    assert_eq!(binding.target, CompiledBindingTarget::Text);
+    assert_eq!(document.string(binding.name), "score");
+
+    let errors =
+        compile(r#"<html><body><p data-bind-text="score">a<span>b</span></p></body></html>"#)
+            .expect_err("mixed content has no writable slot");
+    assert_eq!(
+        kinds(&errors),
+        [UiCompileErrorKind::TextSlotRequired {
+            attribute: "data-bind-text".to_owned(),
+            tag: "p".to_owned()
+        }]
+    );
+}
+
+#[test]
+fn binding_names_must_name_exactly_one_thing() {
+    let errors = compile(concat!(
+        "<html><body>",
+        "<input data-bind-value=\"\">",
+        "<input data-bind-value=\"two names\">",
+        "</body></html>"
+    ))
+    .expect_err("both bindings are unusable");
+
+    assert_eq!(
+        kinds(&errors),
+        [
+            UiCompileErrorKind::EmptyBindingName {
+                attribute: "data-bind-value".to_owned()
+            },
+            UiCompileErrorKind::InvalidBindingName {
+                attribute: "data-bind-value".to_owned(),
+                value: "two names".to_owned()
+            },
+        ]
+    );
+}
+
+#[test]
+fn binding_attributes_leave_the_attribute_table() {
+    let document =
+        compile(r#"<html><body><input name="hp" data-bind-value="health"></body></html>"#)
+            .expect("the input compiles");
+    let input = document.element(document.root()).unwrap().children[0];
+    let names: Vec<&str> = document
+        .element(input)
+        .unwrap()
+        .attributes
+        .iter()
+        .map(|attribute| document.string(attribute.name))
+        .collect();
+
+    assert_eq!(names, ["name"], "a binding is a slot, not an attribute");
+    assert_eq!(document.bindings().len(), 1);
+}
+
+#[test]
+fn inline_styles_and_style_blocks_are_compiled_once() {
+    let markup = concat!(
+        "<html><head>",
+        "<style>.panel { width: 100px; } .a, .b { height: 10px; }</style>",
+        "<link rel=\"stylesheet\" href=\"theme.css\">",
+        "</head><body><div style=\"width: 5px\"></div></body></html>"
+    );
+    let document = compile(markup).expect("the document compiles");
+
+    let selectors: Vec<&str> = document
+        .rules()
+        .iter()
+        .map(|rule| document.string(rule.selector))
+        .collect();
+    assert_eq!(
+        selectors,
+        [".panel", ".a", ".b"],
+        "a selector list becomes one rule each"
+    );
+    let orders: Vec<u32> = document.rules().iter().map(|rule| rule.order).collect();
+    assert_eq!(orders, [0, 1, 2]);
+    assert!(document.rules()[0].specificity > 0);
+    assert_eq!(
+        document.stylesheet_links().collect::<Vec<_>>(),
+        ["theme.css"]
+    );
+
+    let div = document.element(document.root()).unwrap().children[0];
+    let inline = &document.element(div).unwrap().inline_style;
+    assert!(matches!(inline[0].property, CssProperty::Width(_)));
+}
+
+#[test]
+fn dropped_css_is_reported_on_the_authored_line() {
+    let markup = "<html>\n<head>\n<style>\n.panel { width: 100px; wiggle: 3px; }\n</style>\n</head>\n<body></body>\n</html>\n";
+    let errors = compile(markup).expect_err("an unknown property is not silently ignored");
+
+    let [error] = errors.errors() else {
+        panic!("one dropped declaration, got {errors}");
+    };
+    let UiCompileErrorKind::DroppedCss { diagnostic } = &error.kind else {
+        panic!("the error names the dropped CSS, got {error}");
+    };
+    assert_eq!(diagnostic.reason, CssDropReason::UnknownProperty);
+    assert_eq!(diagnostic.property.as_deref(), Some("wiggle"));
+    assert_eq!(error.line, 4);
+}
+
+#[test]
+fn a_compiled_document_survives_a_byte_round_trip() {
+    let markup = concat!(
+        "<html><head><style>#hud { width: 10px; }</style></head>",
+        "<body><div data-acacia-id=\"hud\" id=\"hud\"><label data-bind-text=\"score\">0</label></div></body></html>"
+    );
+    let document = compile(markup).expect("the document compiles");
+    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+
+    assert_eq!(decoded, document);
+    assert_eq!(decoded.manifest_digest(), manifest().digest());
+}
+
+#[test]
+fn the_document_digest_follows_the_selected_packages() {
+    let core = compile("<html><body><div></div></body></html>").expect("the document compiles");
+    let with_package = compile_ui_document(
+        "ui/test.html",
+        "<html><body><div></div></body></html>",
+        &manifest_with_package(),
+    )
+    .expect("the same markup compiles against a larger manifest");
+
+    assert_ne!(core.manifest_digest(), with_package.manifest_digest());
+}
+
+#[test]
+fn indentation_between_elements_is_not_authored_text() {
+    let markup = "<html>\n<body>\n  <div>\n    <span>hi</span>\n  </div>\n</body>\n</html>\n";
+    let document = compile(markup).expect("the document compiles");
+    let div = document.element(document.root()).unwrap().children[0];
+
+    let children = &document.element(div).unwrap().children;
+    assert_eq!(children.len(), 1, "only the span is a child");
+    assert!(matches!(
+        document.node(children[0]).unwrap().kind,
+        CompiledNodeKind::Element(_)
+    ));
+}

@@ -1,0 +1,94 @@
+use super::{parse_ui_source, UiSourceNodeKind};
+
+#[test]
+fn builds_the_authored_tree_with_parents_and_children() {
+    let source =
+        parse_ui_source("<html><body><div id=\"main\"><span>hi</span></div></body></html>");
+    let body = source.body();
+    let div = source.element_by_tag("div").expect("the div is parsed");
+    let span = source.element_by_tag("span").expect("the span is parsed");
+
+    assert_eq!(source.node(div).unwrap().parent, Some(body));
+    assert_eq!(source.node(span).unwrap().parent, Some(div));
+    assert_eq!(source.node(div).unwrap().children, vec![span]);
+    let text = source.node(span).unwrap().children[0];
+    assert_eq!(source.node(text).unwrap().text(), Some("hi"));
+}
+
+#[test]
+fn records_the_line_each_node_was_authored_on() {
+    let markup =
+        "<html>\n  <body>\n    <div>\n      <span>hi</span>\n    </div>\n  </body>\n</html>\n";
+    let source = parse_ui_source(markup);
+
+    let div = source.element_by_tag("div").expect("the div is parsed");
+    let span = source.element_by_tag("span").expect("the span is parsed");
+    assert_eq!(source.node(div).unwrap().line, 3);
+    assert_eq!(source.node(span).unwrap().line, 4);
+}
+
+#[test]
+fn keeps_attributes_in_source_order() {
+    let source = parse_ui_source(r#"<div class="a b" id="main" data-bind-text="score"></div>"#);
+    let div = source.element_by_tag("div").expect("the div is parsed");
+    let names: Vec<&str> = source
+        .node(div)
+        .unwrap()
+        .element()
+        .unwrap()
+        .attributes
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+
+    assert_eq!(names, ["class", "id", "data-bind-text"]);
+    assert_eq!(source.attribute(div, "class"), Some("a b"));
+}
+
+#[test]
+fn collects_stylesheet_links_only() {
+    let source = parse_ui_source(concat!(
+        "<html><head>",
+        "<link rel=\"stylesheet\" href=\"theme.css\">",
+        "<link rel=\"icon\" href=\"favicon.png\">",
+        "<link rel=\"stylesheet\" href=\"\">",
+        "<link rel=\"stylesheet\" href=\"hud.css\">",
+        "</head><body></body></html>"
+    ));
+
+    assert_eq!(source.stylesheet_links(), vec!["theme.css", "hud.css"]);
+}
+
+#[test]
+fn direct_text_reads_text_children_only() {
+    let source = parse_ui_source("<html><body><p>one<span>two</span>three</p></body></html>");
+    let p = source.element_by_tag("p").expect("the paragraph is parsed");
+
+    assert_eq!(source.direct_text(p).as_deref(), Some("onethree"));
+    let span = source.element_by_tag("span").expect("the span is parsed");
+    assert_eq!(source.direct_text(span).as_deref(), Some("two"));
+}
+
+#[test]
+fn markup_without_a_body_still_has_one() {
+    // The HTML parser implies the document structure, so every authored
+    // fragment compiles from the same root.
+    let source = parse_ui_source("<div>fragment</div>");
+    let body = source.body();
+
+    assert!(matches!(
+        &source.node(body).unwrap().kind,
+        UiSourceNodeKind::Element(element) if element.tag == "body"
+    ));
+    assert!(source.element_by_tag("div").is_some());
+}
+
+#[test]
+fn unclosed_elements_are_recovered_into_a_tree() {
+    let source = parse_ui_source("<div><span>unclosed");
+    let div = source.element_by_tag("div").expect("the div is parsed");
+    let span = source.element_by_tag("span").expect("the span is parsed");
+
+    assert_eq!(source.node(span).unwrap().parent, Some(div));
+    assert_eq!(source.direct_text(span).as_deref(), Some("unclosed"));
+}

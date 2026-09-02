@@ -1,0 +1,349 @@
+//! Compiling authored elements: identity, attributes, slots, and bindings.
+
+use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_core::compiled::{
+    CompiledAttribute, CompiledBinding, CompiledBindingTarget, CompiledElement, CompiledLocalId,
+    CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
+    CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
+};
+
+use crate::compile::DocumentBuilder;
+use crate::diagnostic::UiCompileErrorKind;
+use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind};
+
+/// The authored attribute that names an element inside its document.
+const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
+
+impl DocumentBuilder<'_> {
+    /// Compile the node at `index` and everything under it.
+    pub(crate) fn compile_node(
+        &mut self,
+        source: &UiSourceDocument,
+        index: u32,
+        parent: Option<CompiledNodeId>,
+    ) -> Option<CompiledNodeId> {
+        let node = source.node(index)?;
+        match &node.kind {
+            UiSourceNodeKind::Text(text) => Some(self.push_text(text, node.line, parent)),
+            UiSourceNodeKind::Element(element) => {
+                Some(self.push_element(source, index, element, node.line, parent))
+            }
+        }
+    }
+
+    fn push(&mut self, node: CompiledNode, line: u32) -> CompiledNodeId {
+        let id = CompiledNodeId::new(self.nodes.len() as u32);
+        self.nodes.push(node);
+        self.lines.push(line);
+        id
+    }
+
+    fn push_text(
+        &mut self,
+        text: &str,
+        line: u32,
+        parent: Option<CompiledNodeId>,
+    ) -> CompiledNodeId {
+        let text = self.strings.intern(text);
+        self.push(
+            CompiledNode {
+                parent,
+                kind: CompiledNodeKind::Text(text),
+            },
+            line,
+        )
+    }
+
+    fn push_element(
+        &mut self,
+        source: &UiSourceDocument,
+        index: u32,
+        element: &UiSourceElement,
+        line: u32,
+        parent: Option<CompiledNodeId>,
+    ) -> CompiledNodeId {
+        let entry = self.declared_element(&element.tag, line);
+        let tag = self.strings.intern(&element.tag);
+        let id = self.push(
+            CompiledNode {
+                parent,
+                kind: CompiledNodeKind::Element(CompiledElement {
+                    tag,
+                    dom_id: None,
+                    classes: Vec::new(),
+                    local_id: None,
+                    attributes: Vec::new(),
+                    inline_style: Vec::new(),
+                    children: Vec::new(),
+                }),
+            },
+            line,
+        );
+        if let Some(entry) = entry {
+            self.record_package_element(&entry, id);
+        }
+
+        let compiled = self.compile_attributes(element, id, line);
+        let children = self.compile_children(source, index, id);
+        let slot = text_slot(&children, &self.nodes);
+        if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
+            node.dom_id = compiled.dom_id;
+            node.classes = compiled.classes;
+            node.local_id = compiled.local_id;
+            node.attributes = compiled.attributes;
+            node.inline_style = compiled.inline_style;
+            node.children = children;
+        }
+        if let Some(text) = slot {
+            self.text_slots.push(CompiledTextSlot { element: id, text });
+        }
+        self.record_bindings(element, id, slot.is_some(), line);
+        id
+    }
+
+    /// The manifest entry that declares `<tag>`, or an error naming it.
+    fn declared_element(&mut self, tag: &str, line: u32) -> Option<UiAuthoringEntry> {
+        let entry = self
+            .manifest
+            .entry(UiAuthoringEntryKind::Element, tag)
+            .cloned();
+        if entry.is_none() {
+            self.error(
+                line,
+                UiCompileErrorKind::UnknownElement {
+                    tag: tag.to_owned(),
+                },
+            );
+        }
+        entry
+    }
+
+    /// Record what an element owned by a package needs from the runtime.
+    fn record_package_element(&mut self, entry: &UiAuthoringEntry, element: CompiledNodeId) {
+        let UiAuthoringObligation::Package { owner, .. } = entry.obligation() else {
+            return;
+        };
+        let Some(package) = self.manifest.package(owner) else {
+            return;
+        };
+        let owner_id = self.strings.intern(owner.as_str());
+        let index = match self
+            .packages
+            .iter()
+            .position(|known| known.owner == owner_id)
+        {
+            Some(index) => index,
+            None => {
+                let runtime_extension = package
+                    .runtime_extension()
+                    .map(|key| self.strings.intern(key.as_str()));
+                self.packages.push(CompiledPackageRequirement {
+                    owner: owner_id,
+                    schema_version: package.schema_version(),
+                    runtime_extension,
+                });
+                self.packages.len() - 1
+            }
+        };
+        self.package_elements.push(CompiledPackageElement {
+            element,
+            entry: entry.id(),
+            package: index as u32,
+        });
+    }
+
+    fn compile_attributes(
+        &mut self,
+        element: &UiSourceElement,
+        id: CompiledNodeId,
+        line: u32,
+    ) -> CompiledAttributes {
+        let mut compiled = CompiledAttributes::default();
+        for (name, value) in &element.attributes {
+            match name.as_str() {
+                "id" => compiled.dom_id = Some(self.strings.intern(value)),
+                "class" => {
+                    compiled.classes = value
+                        .split_whitespace()
+                        .map(|class| self.strings.intern(class))
+                        .collect()
+                }
+                "style" => compiled.inline_style = self.compile_inline_style(value, line),
+                LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, id, line),
+                _ if CompiledBindingTarget::from_attribute(name).is_some() => {}
+                _ => {
+                    let name = self.strings.intern(name);
+                    let value = self.strings.intern(value);
+                    compiled.attributes.push(CompiledAttribute { name, value });
+                }
+            }
+        }
+        compiled
+    }
+
+    /// Check and record one authored `data-acacia-id`.
+    fn compile_local_id(
+        &mut self,
+        value: &str,
+        element: CompiledNodeId,
+        line: u32,
+    ) -> Option<CompiledStringId> {
+        if value.is_empty() {
+            self.error(line, UiCompileErrorKind::EmptyLocalId);
+            return None;
+        }
+        if !is_identity(value) {
+            self.error(
+                line,
+                UiCompileErrorKind::InvalidLocalId {
+                    value: value.to_owned(),
+                },
+            );
+            return None;
+        }
+        let name = self.strings.intern(value);
+        if self.local_ids.iter().any(|known| known.name == name) {
+            self.error(
+                line,
+                UiCompileErrorKind::DuplicateLocalId {
+                    value: value.to_owned(),
+                },
+            );
+            return None;
+        }
+        self.local_ids.push(CompiledLocalId { name, element });
+        Some(name)
+    }
+
+    /// Compile every child of `index`, dropping the whitespace an author used
+    /// to indent element children.
+    fn compile_children(
+        &mut self,
+        source: &UiSourceDocument,
+        index: u32,
+        id: CompiledNodeId,
+    ) -> Vec<CompiledNodeId> {
+        let Some(node) = source.node(index) else {
+            return Vec::new();
+        };
+        let children = node.children.clone();
+        let has_elements = children.iter().any(|child| {
+            source
+                .node(*child)
+                .is_some_and(|child| child.element().is_some())
+        });
+        let mut compiled = Vec::with_capacity(children.len());
+        for child in children {
+            let is_layout_whitespace = has_elements
+                && source
+                    .node(child)
+                    .and_then(|node| node.text())
+                    .is_some_and(|text| text.trim().is_empty());
+            if is_layout_whitespace {
+                continue;
+            }
+            if let Some(child) = self.compile_node(source, child, Some(id)) {
+                compiled.push(child);
+            }
+        }
+        compiled
+    }
+
+    /// Record every binding attribute the element declares.
+    fn record_bindings(
+        &mut self,
+        element: &UiSourceElement,
+        id: CompiledNodeId,
+        has_text_slot: bool,
+        line: u32,
+    ) {
+        let mut declared: Vec<CompiledBindingTarget> = Vec::new();
+        for (name, value) in &element.attributes {
+            let Some(target) = CompiledBindingTarget::from_attribute(name) else {
+                continue;
+            };
+            if declared.contains(&target) {
+                self.error(
+                    line,
+                    UiCompileErrorKind::DuplicateBinding {
+                        attribute: name.clone(),
+                    },
+                );
+                continue;
+            }
+            declared.push(target);
+            if value.is_empty() {
+                self.error(
+                    line,
+                    UiCompileErrorKind::EmptyBindingName {
+                        attribute: name.clone(),
+                    },
+                );
+                continue;
+            }
+            if value.split_whitespace().count() != 1 || value.trim() != value {
+                self.error(
+                    line,
+                    UiCompileErrorKind::InvalidBindingName {
+                        attribute: name.clone(),
+                        value: value.clone(),
+                    },
+                );
+                continue;
+            }
+            if target == CompiledBindingTarget::Text && !has_text_slot {
+                self.error(
+                    line,
+                    UiCompileErrorKind::TextSlotRequired {
+                        attribute: name.clone(),
+                        tag: element.tag.clone(),
+                    },
+                );
+                continue;
+            }
+            let name = self.strings.intern(value);
+            self.bindings.push(CompiledBinding {
+                element: id,
+                target,
+                name,
+            });
+        }
+    }
+}
+
+/// The parts of an element that are normalized out of its attribute list.
+#[derive(Default)]
+struct CompiledAttributes {
+    dom_id: Option<CompiledStringId>,
+    classes: Vec<CompiledStringId>,
+    local_id: Option<CompiledStringId>,
+    attributes: Vec<CompiledAttribute>,
+    inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
+}
+
+/// The writable text slot `children` form, or `None` when replacing the
+/// element's text would delete authored content.
+fn text_slot(
+    children: &[CompiledNodeId],
+    nodes: &[CompiledNode],
+) -> Option<Option<CompiledNodeId>> {
+    let mut text = None;
+    for child in children {
+        match nodes[child.index() as usize].kind {
+            CompiledNodeKind::Element(_) => return None,
+            CompiledNodeKind::Text(_) if text.is_some() => return None,
+            CompiledNodeKind::Text(_) => text = Some(*child),
+        }
+    }
+    Some(text)
+}
+
+/// Whether `value` is an authored identity: a letter, then letters, digits,
+/// `-` or `_`.
+fn is_identity(value: &str) -> bool {
+    let mut characters = value.chars();
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && characters.all(|rest| rest.is_ascii_alphanumeric() || matches!(rest, '-' | '_'))
+}

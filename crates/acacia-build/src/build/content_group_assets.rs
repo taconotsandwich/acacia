@@ -102,16 +102,10 @@ fn normalize_project_path(path: &Path) -> Option<PathBuf> {
 }
 
 fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
-    acacia_ui_core::parse_html(markup)
-        .nodes
+    acacia_ui_compiler::parse_ui_source(markup)
+        .stylesheet_links()
         .into_iter()
-        .filter(|node| node.tag.eq_ignore_ascii_case("link"))
-        .filter(|node| {
-            node.attribute("rel")
-                .is_some_and(|value| value.eq_ignore_ascii_case("stylesheet"))
-        })
-        .filter_map(|node| node.attribute("href").map(str::trim).map(str::to_string))
-        .filter(|href| !href.is_empty())
+        .map(str::to_string)
         .collect()
 }
 

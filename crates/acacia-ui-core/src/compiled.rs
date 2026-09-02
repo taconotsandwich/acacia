@@ -1,0 +1,248 @@
+//! The compiled UI document: what an authored document becomes.
+//!
+//! A compiled document is the immutable half of a mounted UI. It holds the
+//! authored topology, the normalized styles, the identities a consumer
+//! addresses elements by, and the package requirements a runtime must satisfy
+//! before it can mount. It holds no computed style, no layout, no dirty flags
+//! and no runtime state: everything that changes while a document is on screen
+//! belongs to the mounted instance, not here.
+//!
+//! Nothing in this module parses authored markup or CSS. Documents are built
+//! by `acacia-ui-compiler` and validated here, so a document that exists is a
+//! document whose every index resolves.
+
+pub mod binding;
+pub mod error;
+pub mod node;
+pub mod package;
+pub mod source;
+pub mod strings;
+pub mod style;
+pub mod text;
+mod validate;
+
+use acacia_binary::typed_payload;
+use acacia_core::{Asset, Resource};
+use acacia_ui_api::UiAuthoringDigest;
+use serde::{Deserialize, Serialize};
+
+pub use binding::{CompiledBinding, CompiledBindingTarget};
+pub use error::CompiledUiDocumentError;
+pub use node::{
+    CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId,
+    CompiledNodeKind,
+};
+pub use package::{CompiledPackageElement, CompiledPackageRequirement};
+pub use source::CompiledSource;
+pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
+pub use style::{CompiledDeclaration, CompiledStyleRule};
+pub use text::CompiledTextSlot;
+
+/// The version of the compiled document schema.
+///
+/// Bytes written by a different version are rejected: a compiled document is
+/// build output, and a stale one is rebuilt rather than interpreted.
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 1;
+
+/// The tables a compiled document is made of.
+///
+/// This is the wire form and the only way to build a [`CompiledUiDocument`].
+/// Filling it in is the compiler's job; validating it is this module's.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CompiledUiDocumentParts {
+    /// Every string the document refers to.
+    pub strings: CompiledStrings,
+    /// Every node, in document order.
+    pub nodes: Vec<CompiledNode>,
+    /// The document's root element.
+    pub root: CompiledNodeId,
+    /// Every rule from the document's inline `<style>` blocks, in authored
+    /// order.
+    pub rules: Vec<CompiledStyleRule>,
+    /// The `href` of every linked stylesheet, in authored order.
+    pub stylesheet_links: Vec<CompiledStringId>,
+    /// Every authored `data-acacia-id`, in document order.
+    pub local_ids: Vec<CompiledLocalId>,
+    /// Every element whose text may be replaced.
+    pub text_slots: Vec<CompiledTextSlot>,
+    /// Every compiled binding slot.
+    pub bindings: Vec<CompiledBinding>,
+    /// Every package this document needs.
+    pub packages: Vec<CompiledPackageRequirement>,
+    /// Every element an engine package owns.
+    pub package_elements: Vec<CompiledPackageElement>,
+    /// The authoring manifest this document was compiled against.
+    pub manifest_digest: UiAuthoringDigest,
+    /// Where each node was authored.
+    pub source: CompiledSource,
+}
+
+/// A validated compiled document.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledUiDocument {
+    parts: CompiledUiDocumentParts,
+}
+
+impl Resource for CompiledUiDocument {}
+
+impl Asset for CompiledUiDocument {
+    const TYPE_NAME: &'static str = "acacia.uicore.compileduidocument";
+}
+
+/// The writer's view of a payload. Only an authoring build encodes one.
+#[cfg(any(feature = "authoring", test))]
+#[derive(Serialize)]
+struct PayloadRef<'a> {
+    schema_version: u32,
+    document: &'a CompiledUiDocumentParts,
+}
+
+#[derive(Deserialize)]
+struct Payload {
+    schema_version: u32,
+    document: CompiledUiDocumentParts,
+}
+
+impl CompiledUiDocument {
+    /// Validate `parts` into a document.
+    pub fn new(parts: CompiledUiDocumentParts) -> Result<Self, CompiledUiDocumentError> {
+        validate::validate(&parts)?;
+        Ok(Self { parts })
+    }
+
+    /// The document as the bytes an import writes.
+    #[cfg(any(feature = "authoring", test))]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        typed_payload::encode(
+            Self::TYPE_NAME,
+            &PayloadRef {
+                schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+                document: &self.parts,
+            },
+        )
+    }
+
+    /// The document `bytes` describe, or why they describe none.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUiDocumentError> {
+        let payload: Payload = typed_payload::decode(Self::TYPE_NAME, bytes)
+            .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
+        if payload.schema_version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
+            return Err(CompiledUiDocumentError::UnsupportedSchemaVersion {
+                found: payload.schema_version,
+                expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+            });
+        }
+        Self::new(payload.document)
+    }
+
+    /// The document's string table.
+    pub fn strings(&self) -> &CompiledStrings {
+        &self.parts.strings
+    }
+
+    /// The string `id` names.
+    pub fn string(&self, id: CompiledStringId) -> &str {
+        self.parts.strings.get(id).unwrap_or_default()
+    }
+
+    /// Every node, in document order.
+    pub fn nodes(&self) -> &[CompiledNode] {
+        &self.parts.nodes
+    }
+
+    /// The node `id` names.
+    pub fn node(&self, id: CompiledNodeId) -> Option<&CompiledNode> {
+        self.parts.nodes.get(id.index() as usize)
+    }
+
+    /// The document's root element.
+    pub fn root(&self) -> CompiledNodeId {
+        self.parts.root
+    }
+
+    /// The element `id` names, or `None` when it names a text node.
+    pub fn element(&self, id: CompiledNodeId) -> Option<&CompiledElement> {
+        match &self.node(id)?.kind {
+            CompiledNodeKind::Element(element) => Some(element),
+            CompiledNodeKind::Text(_) => None,
+        }
+    }
+
+    /// The text `id` names, or `None` when it names an element.
+    pub fn text(&self, id: CompiledNodeId) -> Option<&str> {
+        match &self.node(id)?.kind {
+            CompiledNodeKind::Text(text) => self.parts.strings.get(*text),
+            CompiledNodeKind::Element(_) => None,
+        }
+    }
+
+    /// Every compiled style rule, in authored order.
+    pub fn rules(&self) -> &[CompiledStyleRule] {
+        &self.parts.rules
+    }
+
+    /// The `href` of every linked stylesheet.
+    pub fn stylesheet_links(&self) -> impl Iterator<Item = &str> {
+        self.parts
+            .stylesheet_links
+            .iter()
+            .filter_map(|id| self.parts.strings.get(*id))
+    }
+
+    /// Every authored `data-acacia-id`.
+    pub fn local_ids(&self) -> &[CompiledLocalId] {
+        &self.parts.local_ids
+    }
+
+    /// The element authored as `data-acacia-id="name"`.
+    pub fn element_by_local_id(&self, name: &str) -> Option<CompiledNodeId> {
+        self.parts
+            .local_ids
+            .iter()
+            .find(|local_id| self.parts.strings.get(local_id.name) == Some(name))
+            .map(|local_id| local_id.element)
+    }
+
+    /// Every writable text slot.
+    pub fn text_slots(&self) -> &[CompiledTextSlot] {
+        &self.parts.text_slots
+    }
+
+    /// The writable text slot of `element`, or `None` when its content is not
+    /// a slot a consumer may replace.
+    pub fn text_slot(&self, element: CompiledNodeId) -> Option<&CompiledTextSlot> {
+        self.parts
+            .text_slots
+            .iter()
+            .find(|slot| slot.element == element)
+    }
+
+    /// Every compiled binding slot.
+    pub fn bindings(&self) -> &[CompiledBinding] {
+        &self.parts.bindings
+    }
+
+    /// Every package this document needs to mount.
+    pub fn packages(&self) -> &[CompiledPackageRequirement] {
+        &self.parts.packages
+    }
+
+    /// Every element an engine package owns.
+    pub fn package_elements(&self) -> &[CompiledPackageElement] {
+        &self.parts.package_elements
+    }
+
+    /// The authoring manifest this document was compiled against.
+    pub fn manifest_digest(&self) -> UiAuthoringDigest {
+        self.parts.manifest_digest
+    }
+
+    /// Where each node was authored.
+    pub fn source(&self) -> &CompiledSource {
+        &self.parts.source
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/compiled/mod.rs"]
+mod tests;

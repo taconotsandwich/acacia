@@ -1,0 +1,41 @@
+//! Why a compiled document is not one.
+
+use thiserror::Error;
+
+/// Every way compiled bytes can fail to describe a document.
+///
+/// A compiled document is only ever built through this validation, so no
+/// consumer has to defend itself against an index that does not resolve.
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
+pub enum CompiledUiDocumentError {
+    #[error("compiled ui document: {0}")]
+    Decode(String),
+    #[error("compiled ui document: schema version {found}, expected {expected}")]
+    UnsupportedSchemaVersion { found: u32, expected: u32 },
+    #[error("compiled ui document: no nodes")]
+    EmptyDocument,
+    #[error("compiled ui document: root node {node} is not an element")]
+    RootNotAnElement { node: u32 },
+    #[error("compiled ui document: root node {node} has a parent")]
+    RootHasParent { node: u32 },
+    #[error("compiled ui document: string {id} is out of range")]
+    StringOutOfRange { id: u32 },
+    #[error("compiled ui document: node {id} is out of range")]
+    NodeOutOfRange { id: u32 },
+    #[error("compiled ui document: node {node} is not the child its parent claims")]
+    ParentMismatch { node: u32 },
+    #[error("compiled ui document: node {node} is not reachable from the root")]
+    UnreachableNode { node: u32 },
+    #[error("compiled ui document: node {node} is not an element")]
+    NotAnElement { node: u32 },
+    #[error("compiled ui document: local id {name} is declared twice")]
+    DuplicateLocalId { name: String },
+    #[error("compiled ui document: element {element} has two text slots")]
+    DuplicateTextSlot { element: u32 },
+    #[error("compiled ui document: text slot {text} is not a text child of element {element}")]
+    TextSlotNotAChild { element: u32, text: u32 },
+    #[error("compiled ui document: package index {index} is out of range")]
+    PackageOutOfRange { index: u32 },
+    #[error("compiled ui document: {lines} source lines for {nodes} nodes")]
+    SourceLineCountMismatch { nodes: usize, lines: usize },
+}

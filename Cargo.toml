@@ -93,6 +93,7 @@ members = [
     "crates/acacia-ui-layout",
     "crates/acacia-ui-text",
     "crates/acacia-ui-core",
+    "crates/acacia-ui-compiler",
     "crates/acacia-ui-controls",
     "crates/acacia-ui-paint",
     "crates/acacia-ui",

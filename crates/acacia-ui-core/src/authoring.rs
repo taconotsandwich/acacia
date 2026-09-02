@@ -1,0 +1,131 @@
+//! What the engine's own document surface offers an author.
+//!
+//! This is the core half of the authoring inventory: the elements every
+//! project can write without selecting a package, the attributes the engine
+//! reads, and the binding slots the compiler understands. Optional packages
+//! add their own fragments; the compiler merges them into one manifest.
+
+use acacia_api_desc::DescriptorKey;
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+
+use crate::compiled::CompiledBindingTarget;
+
+/// The owner key every core entry is filed under.
+pub const CORE_AUTHORING_OWNER: &str = "acacia-ui-core";
+
+/// The version of the core authoring schema.
+pub const CORE_AUTHORING_SCHEMA_VERSION: u32 = 1;
+
+/// Coverage owner of the document structure surface.
+const STRUCTURE_SCENARIO: &str = "ui_document_structure";
+
+/// Coverage owner of the text surface.
+const TEXT_SCENARIO: &str = "ui_document_text";
+
+/// Coverage owner of the image surface.
+const IMAGE_SCENARIO: &str = "ui_document_images";
+
+/// Coverage owner of the interactive control surface.
+const CONTROL_SCENARIO: &str = "ui_controls";
+
+/// Coverage owner of the semantic action surface.
+const ACTION_SCENARIO: &str = "ui_actions";
+
+/// Coverage owner of the binding surface.
+const BINDING_SCENARIO: &str = "ui_bindings";
+
+/// Elements the compiler reads as document structure rather than mounting.
+const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
+
+/// Elements that mount as boxes.
+const BOX_ELEMENTS: &[&str] = &[
+    "div", "span", "panel", "section", "header", "footer", "nav", "main", "aside", "article",
+];
+
+/// Elements that mount as boxes and carry authored text.
+const TEXT_ELEMENTS: &[&str] = &["label", "p", "h1", "h2", "h3", "strong", "em"];
+
+/// Elements the native input path drives.
+const CONTROL_ELEMENTS: &[&str] = &["button", "input", "toggle", "slider"];
+
+/// Attributes every element accepts.
+const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "data-acacia-id"];
+
+/// Attributes the document elements read.
+const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
+
+/// Attributes the image surface reads.
+const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
+
+/// Attributes the control surface reads.
+const CONTROL_ATTRIBUTES: &[&str] = &[
+    "name",
+    "type",
+    "value",
+    "checked",
+    "disabled",
+    "placeholder",
+    "min",
+    "max",
+    "step",
+];
+
+/// Every element and attribute the engine itself implements.
+///
+/// # Panics
+///
+/// Panics when a name here is not a valid descriptor key, which would mean an
+/// entry could never be addressed by identity.
+pub fn core_authoring_fragment() -> UiAuthoringFragment {
+    let owner = DescriptorKey::new(CORE_AUTHORING_OWNER).expect("core owner key");
+    let mut fragment = UiAuthoringFragment::new(owner, CORE_AUTHORING_SCHEMA_VERSION);
+    let elements = [
+        (DOCUMENT_ELEMENTS, STRUCTURE_SCENARIO),
+        (BOX_ELEMENTS, STRUCTURE_SCENARIO),
+        (TEXT_ELEMENTS, TEXT_SCENARIO),
+        (&["img"][..], IMAGE_SCENARIO),
+        (CONTROL_ELEMENTS, CONTROL_SCENARIO),
+    ];
+    for (names, scenario) in elements {
+        fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);
+    }
+    let attributes = [
+        (STRUCTURE_ATTRIBUTES, STRUCTURE_SCENARIO),
+        (DOCUMENT_ATTRIBUTES, STRUCTURE_SCENARIO),
+        (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
+        (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
+        (&["data-action"][..], ACTION_SCENARIO),
+    ];
+    for (names, scenario) in attributes {
+        fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);
+    }
+    for target in CompiledBindingTarget::ALL {
+        fragment = fragment
+            .core_entry(
+                UiAuthoringEntryKind::Attribute,
+                target.attribute(),
+                BINDING_SCENARIO,
+            )
+            .expect("binding attribute names are descriptor keys");
+    }
+    fragment
+}
+
+fn entries(
+    fragment: UiAuthoringFragment,
+    kind: UiAuthoringEntryKind,
+    names: &[&str],
+    scenario: &str,
+) -> UiAuthoringFragment {
+    let mut fragment = fragment;
+    for name in names {
+        fragment = fragment
+            .core_entry(kind, *name, scenario)
+            .expect("core authoring names are descriptor keys");
+    }
+    fragment
+}
+
+#[cfg(test)]
+#[path = "tests/authoring/mod.rs"]
+mod tests;

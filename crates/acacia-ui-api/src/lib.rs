@@ -25,6 +25,7 @@ pub mod abi;
 
 pub mod action;
 pub mod arena;
+pub mod authoring;
 pub mod binding;
 pub mod command;
 pub mod geometry;
@@ -49,6 +50,11 @@ pub use action::{
     UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiActionSelection,
 };
 pub use arena::{UiSliceRef, UiStringRef};
+pub use authoring::{
+    merge_authoring_fragments, UiAuthoringDigest, UiAuthoringEntry, UiAuthoringEntryId,
+    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError,
+    UiAuthoringObligation, UiAuthoringPackage,
+};
 pub use binding::{
     UiBindingReadback, UiBindingUpdate, UiCollectionChange, UiCollectionChangeData,
     UiCollectionChangeKind, UiCollectionFieldValue, UiCollectionInsert, UiCollectionMove,

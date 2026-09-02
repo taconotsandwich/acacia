@@ -1,4 +1,5 @@
 pub mod animation;
+pub mod authoring;
 pub mod cascade;
 pub mod computed;
 pub mod parser;
@@ -8,12 +9,15 @@ pub mod selector;
 
 pub use acacia_ui_api::UiPropertyId;
 pub use animation::{interpolate, AnimatableValue};
+pub use authoring::{
+    style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
+};
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use parser::{
     parse_inline_declaration, parse_inline_style, parse_inline_style_with_diagnostics,
-    parse_stylesheet, parse_stylesheet_with_diagnostics, CssDiagnostic, CssDropReason, CssLocation,
-    Declaration, StyleParseError, StyleRule, Stylesheet,
+    parse_stylesheet, parse_stylesheet_with_diagnostics, CanonicalSelector, CssDiagnostic,
+    CssDropReason, CssLocation, Declaration, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,

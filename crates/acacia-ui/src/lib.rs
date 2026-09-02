@@ -10,10 +10,13 @@ pub mod presentation;
 pub mod systems;
 
 pub use acacia_ui_api::{UiActionId, UiActionKind, UiPropertyId};
-pub use acacia_ui_core::{css_loader, document, document_loader, dom, html_parser, transition};
+pub use acacia_ui_compiler::runtime_document;
+pub use acacia_ui_compiler::runtime_document::{
+    parse_html, parse_ui_document, parse_ui_document_with_diagnostics, UIDocumentLoader,
+};
+pub use acacia_ui_core::{css_loader, document, dom, transition};
 pub use acacia_ui_core::{
-    parse_html, parse_ui_document, CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree,
-    PseudoState, UIDocument, UIDocumentLoader,
+    CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIDocument,
 };
 pub use acacia_ui_style::longhand_id;
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
