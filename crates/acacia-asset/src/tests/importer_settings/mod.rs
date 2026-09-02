@@ -191,6 +191,146 @@ fn optional_object_fields_accept_absence_and_validate_present_values() {
 }
 
 #[test]
+fn materializing_optional_defaults_is_recursive_canonical_and_idempotent() {
+    let optional_string = || ImporterSettingType::Optional {
+        value: Box::new(ImporterSettingType::String),
+        default: Value::String(String::new()),
+    };
+    let schema = ImporterSettingsSchema::new([
+        (
+            "label",
+            field(
+                ImporterSettingType::Optional {
+                    value: Box::new(ImporterSettingType::String),
+                    default: Value::String("derived".to_owned()),
+                },
+                Value::String("derived".to_owned()),
+            ),
+        ),
+        (
+            "materials",
+            field(
+                ImporterSettingType::Map {
+                    value: Box::new(ImporterSettingType::Object {
+                        fields: BTreeMap::from([
+                            ("name".to_owned(), ImporterSettingType::String),
+                            ("mask".to_owned(), optional_string()),
+                        ]),
+                    }),
+                },
+                Value::Table(BTreeMap::new()),
+            ),
+        ),
+        (
+            "layers",
+            field(
+                ImporterSettingType::Array {
+                    element: Box::new(ImporterSettingType::Object {
+                        fields: BTreeMap::from([
+                            ("enabled".to_owned(), ImporterSettingType::Boolean),
+                            (
+                                "tag".to_owned(),
+                                ImporterSettingType::Optional {
+                                    value: Box::new(ImporterSettingType::String),
+                                    default: Value::String("base".to_owned()),
+                                },
+                            ),
+                        ]),
+                    }),
+                },
+                Value::Array(Vec::new()),
+            ),
+        ),
+    ])
+    .expect("valid recursive schema");
+    let sparse = ImporterSettings::new([
+        (
+            "materials",
+            Value::Table(BTreeMap::from([(
+                "body".to_owned(),
+                Value::Table(BTreeMap::from([(
+                    "name".to_owned(),
+                    Value::String("Body".to_owned()),
+                )])),
+            )])),
+        ),
+        (
+            "layers",
+            Value::Array(vec![Value::Table(BTreeMap::from([(
+                "enabled".to_owned(),
+                Value::Boolean(true),
+            )]))]),
+        ),
+    ])
+    .expect("canonical sparse settings");
+    let expected = ImporterSettings::new([
+        ("label", Value::String("derived".to_owned())),
+        (
+            "materials",
+            Value::Table(BTreeMap::from([(
+                "body".to_owned(),
+                Value::Table(BTreeMap::from([
+                    ("name".to_owned(), Value::String("Body".to_owned())),
+                    ("mask".to_owned(), Value::String(String::new())),
+                ])),
+            )])),
+        ),
+        (
+            "layers",
+            Value::Array(vec![Value::Table(BTreeMap::from([
+                ("enabled".to_owned(), Value::Boolean(true)),
+                ("tag".to_owned(), Value::String("base".to_owned())),
+            ]))]),
+        ),
+    ])
+    .expect("canonical complete settings");
+
+    let materialized = schema
+        .materialize_optional_defaults(&sparse)
+        .expect("materialize declared defaults");
+    assert_eq!(materialized, expected);
+    assert_eq!(materialized.canonical_bytes(), expected.canonical_bytes());
+    assert_eq!(
+        schema
+            .materialize_optional_defaults(&materialized)
+            .expect("materialization is idempotent"),
+        materialized
+    );
+}
+
+#[test]
+fn materializing_defaults_still_rejects_required_and_unknown_fields() {
+    let schema = schema();
+    let missing = ImporterSettings::new([
+        (
+            "mode",
+            schema.defaults().get("mode").expect("mode default").clone(),
+        ),
+        (
+            "options",
+            schema
+                .defaults()
+                .get("options")
+                .expect("options default")
+                .clone(),
+        ),
+    ])
+    .expect("canonical incomplete settings");
+    assert!(matches!(
+        schema.materialize_optional_defaults(&missing),
+        Err(ImporterSettingsError::MissingField { ref path }) if path == "$.quality"
+    ));
+
+    let mut unknown_values = schema.defaults().values().clone();
+    unknown_values.insert("other".to_owned(), Value::Boolean(false));
+    let unknown = ImporterSettings::new(unknown_values).expect("canonical unknown settings");
+    assert!(matches!(
+        schema.materialize_optional_defaults(&unknown),
+        Err(ImporterSettingsError::UnknownField { ref path }) if path == "$.other"
+    ));
+}
+
+#[test]
 fn schema_rejects_missing_unknown_and_invalid_values() {
     let schema = schema();
     let missing = ImporterSettings::new([

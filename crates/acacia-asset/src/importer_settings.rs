@@ -227,6 +227,43 @@ impl ImporterSettingsSchema {
         }
         Ok(())
     }
+
+    /// Return the complete canonical settings represented by `settings`.
+    ///
+    /// Only fields explicitly declared [`ImporterSettingType::Optional`] may
+    /// be absent. Their declared defaults are inserted recursively through
+    /// objects, maps, and arrays before the result is validated.
+    pub fn materialize_optional_defaults(
+        &self,
+        settings: &ImporterSettings,
+    ) -> Result<ImporterSettings, ImporterSettingsError> {
+        for key in settings.values().keys() {
+            if !self.fields.contains_key(key) {
+                return Err(ImporterSettingsError::UnknownField {
+                    path: field_path("$", key),
+                });
+            }
+        }
+
+        let mut values = Table::new();
+        for (key, field) in &self.fields {
+            let path = field_path("$", key);
+            let value = match settings.values().get(key) {
+                Some(value) => materialize_value(value, &field.setting_type, &path)?,
+                None => {
+                    let default = field.setting_type.optional_default().ok_or_else(|| {
+                        ImporterSettingsError::MissingField { path: path.clone() }
+                    })?;
+                    materialize_value(default, &field.setting_type, &path)?
+                }
+            };
+            values.insert(key.clone(), value);
+        }
+
+        let materialized = ImporterSettings::new(values)?;
+        self.validate(&materialized)?;
+        Ok(materialized)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -434,6 +471,77 @@ fn validate_value(
             actual: value_type_name(value),
         }),
     }
+}
+
+fn materialize_value(
+    value: &ImporterSettingValue,
+    setting_type: &ImporterSettingType,
+    path: &str,
+) -> Result<ImporterSettingValue, ImporterSettingsError> {
+    match (value, setting_type) {
+        (Value::Array(values), ImporterSettingType::Array { element }) => values
+            .iter()
+            .enumerate()
+            .map(|(index, value)| materialize_value(value, element, &index_path(path, index)))
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::Array),
+        (Value::Table(values), ImporterSettingType::Object { fields }) => {
+            materialize_object(values, fields, path).map(Value::Table)
+        }
+        (Value::Table(values), ImporterSettingType::Map { value: item_type }) => values
+            .iter()
+            .map(|(key, value)| {
+                Ok((
+                    key.clone(),
+                    materialize_value(value, item_type, &field_path(path, key))?,
+                ))
+            })
+            .collect::<Result<Table, _>>()
+            .map(Value::Table),
+        (
+            value,
+            ImporterSettingType::Optional {
+                value: setting_type,
+                ..
+            },
+        ) => materialize_value(value, setting_type, path),
+        (value, setting_type) => {
+            validate_value(value, setting_type, path)?;
+            Ok(value.clone())
+        }
+    }
+}
+
+fn materialize_object(
+    values: &BTreeMap<String, ImporterSettingValue>,
+    fields: &BTreeMap<String, ImporterSettingType>,
+    path: &str,
+) -> Result<Table, ImporterSettingsError> {
+    for key in values.keys() {
+        if !fields.contains_key(key) {
+            return Err(ImporterSettingsError::UnknownField {
+                path: field_path(path, key),
+            });
+        }
+    }
+
+    let mut materialized = Table::new();
+    for (key, setting_type) in fields {
+        let field_path = field_path(path, key);
+        let value = match values.get(key) {
+            Some(value) => materialize_value(value, setting_type, &field_path)?,
+            None => {
+                let default = setting_type.optional_default().ok_or_else(|| {
+                    ImporterSettingsError::MissingField {
+                        path: field_path.clone(),
+                    }
+                })?;
+                materialize_value(default, setting_type, &field_path)?
+            }
+        };
+        materialized.insert(key.clone(), value);
+    }
+    Ok(materialized)
 }
 
 fn validate_object(
