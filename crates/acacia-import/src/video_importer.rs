@@ -8,8 +8,8 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
     ImportResult, ImportStage, Importer, ImporterMetadata,
 };
-use acacia_video::{BackendRegistry, DecodeBackend, DecodeInterrupt, DecodeRequest, Unsupported};
-use acacia_video_ffmpeg::{SourceInspection, SourceVideoProfile, TranscodeOptions};
+use acacia_video::{DecodeInterrupt, DecodeRequest, Unsupported};
+use acacia_video_ffmpeg::{SourceInspection, TranscodeOptions};
 
 use crate::video_import_settings::{
     decode_video_settings, video_import_settings_schema, VideoImportMode, VideoValidation,
@@ -28,10 +28,10 @@ impl Importer for VideoImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "video",
-            // v5-profile-1: auto also transcodes AV1 outside the engine's
-            // 8-bit 4:2:0 layout. Existing v4 output may preserve those bytes,
-            // so it must be re-evaluated even though the writer profile stays 1.
-            "v5-profile-1",
+            // v5-settings-1: persisted import settings now carry their v1
+            // contract. A cached v4 output was written from settings without
+            // that number, so it is re-evaluated rather than trusted.
+            "v5-settings-1",
             "acacia-video",
             acacia_video::IMPORTABLE_VIDEO_EXTENSIONS,
             ImportStage::Source,
@@ -60,17 +60,6 @@ impl Importer for VideoImporter {
         ctx: &ImportExecuteRequest,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        self.execute_with_registry(ctx, progress, default_backend_registry)
-    }
-}
-
-impl VideoImporter {
-    fn execute_with_registry<'registry>(
-        &self,
-        ctx: &ImportExecuteRequest,
-        progress: &mut dyn ImportProgressSink,
-        registry: impl Fn() -> Result<&'registry BackendRegistry, AssetRegistryError>,
-    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = PathBuf::from(ctx.output_path(ctx.asset_id()));
         let pending_output = PendingVideoOutput::new(output_path, ctx.asset_id())?;
         let source_path = Path::new(ctx.source_path());
@@ -92,38 +81,12 @@ impl VideoImporter {
             .limits()
             .check(&inspection)
             .map_err(|error| AssetRegistryError::Import(format!("video refused: {error}")))?;
-        let profile_affects_decision = match settings.mode {
-            VideoImportMode::Auto => true,
-            VideoImportMode::Preserve => settings.reject_unsupported_profile,
-            VideoImportMode::Transcode => false,
-        };
-        let source_profile = if inspection.codec == acacia_video::VideoCodec::Av1
-            && profile_affects_decision
-        {
-            ensure_not_cancelled(progress)?;
-            Some(
-                acacia_video_ffmpeg::inspect_video_profile_path(source_path).map_err(|error| {
-                    AssetRegistryError::Import(format!(
-                        "video profile could not be read for '{}': {error}",
-                        source_path.display()
-                    ))
-                })?,
-            )
-        } else {
-            None
-        };
         let transcode_options = settings.transcode_options(deadline);
-        let transcode = should_transcode(
-            settings.mode,
-            &inspection,
-            source_profile.as_ref(),
-            &transcode_options,
-        );
+        let transcode = should_transcode(settings.mode, &inspection, &transcode_options);
 
         if !transcode {
             if settings.reject_unsupported_profile {
-                refuse_noncanonical_pixel_format(source_profile.as_ref())?;
-                refuse_unplayable_profile(&inspection, registry()?.terminal())?;
+                refuse_unplayable_profile(&inspection)?;
             }
 
             if settings.validation == VideoValidation::Full {
@@ -326,11 +289,6 @@ fn temporary_output_path(output_path: &Path, asset_id: acacia_core::AssetId) -> 
     output_path.with_file_name(format!(".{asset_id}.video-import"))
 }
 
-fn default_backend_registry() -> Result<&'static BackendRegistry, AssetRegistryError> {
-    acacia_video::default_registry()
-        .map_err(|error| AssetRegistryError::Import(format!("video backends: {error}")))
-}
-
 fn import_deadline(seconds: f64) -> Result<Option<Instant>, AssetRegistryError> {
     if seconds == 0.0 {
         return Ok(None);
@@ -371,7 +329,6 @@ fn video_work_error(
 fn should_transcode(
     mode: VideoImportMode,
     inspection: &SourceInspection,
-    source_profile: Option<&SourceVideoProfile>,
     options: &TranscodeOptions<'_>,
 ) -> bool {
     match mode {
@@ -385,7 +342,6 @@ fn should_transcode(
                 .unwrap_or(true);
             !inspection.codec.is_playable()
                 || !audio_is_playable
-                || source_profile.is_some_and(|profile| !profile.is_canonical())
                 || inspection.width > options.max_width
                 || inspection.height > options.max_height
         }
@@ -405,10 +361,7 @@ fn should_transcode(
 /// Audio is asked about only when the container carries some. A clip with a
 /// soundtrack no backend decodes is refused rather than imported to play
 /// silently -- the sound is part of what the author put in the file.
-fn refuse_unplayable_profile(
-    inspection: &SourceInspection,
-    terminal_backend: &dyn DecodeBackend,
-) -> Result<(), AssetRegistryError> {
+fn refuse_unplayable_profile(inspection: &SourceInspection) -> Result<(), AssetRegistryError> {
     let request = DecodeRequest::new(
         inspection.codec.clone(),
         inspection.container.clone(),
@@ -420,7 +373,9 @@ fn refuse_unplayable_profile(
         None => request,
     };
 
-    match terminal_backend.probe(&request) {
+    let registry = acacia_video::default_registry()
+        .map_err(|error| AssetRegistryError::Import(format!("video backends: {error}")))?;
+    match registry.terminal().probe(&request) {
         Ok(()) => Ok(()),
         Err(reason) => Err(AssetRegistryError::Import(format!(
             "video refused: no engine backend can play it -- {} ({})",
@@ -428,18 +383,6 @@ fn refuse_unplayable_profile(
             describe(inspection, &reason)
         ))),
     }
-}
-
-fn refuse_noncanonical_pixel_format(
-    source_profile: Option<&SourceVideoProfile>,
-) -> Result<(), AssetRegistryError> {
-    if let Some(profile) = source_profile.filter(|profile| !profile.is_canonical()) {
-        return Err(AssetRegistryError::Import(format!(
-            "video refused: the codec is av1 with pixel format {}; engine backends accept only 8-bit 4:2:0",
-            profile.pixel_format()
-        )));
-    }
-    Ok(())
 }
 
 /// The part of the profile the refusal is about, so the message names the file

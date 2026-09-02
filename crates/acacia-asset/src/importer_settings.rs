@@ -3,6 +3,9 @@ use alloc::collections::{BTreeMap, BTreeSet};
 pub use acacia_binary::Value as ImporterSettingValue;
 use acacia_binary::{Table, Value};
 
+const SETTINGS_VERSION_FIELD: &str = "settings_version";
+const INITIAL_SETTINGS_VERSION: i64 = 1;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImporterSettings {
     values: Table,
@@ -174,27 +177,49 @@ impl ImporterSettingsSchema {
         I: IntoIterator<Item = (K, ImporterSettingField)>,
         K: Into<String>,
     {
-        let mut ordered = BTreeMap::new();
-        for (key, field) in fields {
-            let key = key.into();
-            if ordered.contains_key(&key) {
-                return Err(ImporterSettingsError::DuplicateKey {
-                    path: "$".to_owned(),
-                    key,
-                });
-            }
-            validate_schema_key("$", &key)?;
-            let path = field_path("$", &key);
-            validate_type_schema(&field.setting_type, &path)?;
-            validate_value(&field.default, &field.setting_type, &path)?;
-            ordered.insert(key, field);
+        let ordered = collect_schema_fields(fields)?;
+        validate_version_field(&ordered)?;
+        Ok(Self { fields: ordered })
+    }
+
+    /// Create the first version of a persisted importer-settings contract.
+    ///
+    /// The reserved version is stored in every settings value but omitted from
+    /// editor controls. No unversioned or v0 settings contract is implied.
+    pub fn new_versioned_v1<I, K>(fields: I) -> Result<Self, ImporterSettingsError>
+    where
+        I: IntoIterator<Item = (K, ImporterSettingField)>,
+        K: Into<String>,
+    {
+        let mut ordered = collect_schema_fields(fields)?;
+        if ordered.contains_key(SETTINGS_VERSION_FIELD) {
+            return Err(ImporterSettingsError::DuplicateKey {
+                path: "$".to_owned(),
+                key: SETTINGS_VERSION_FIELD.to_owned(),
+            });
         }
+        ordered.insert(
+            SETTINGS_VERSION_FIELD.to_owned(),
+            ImporterSettingField::new(
+                ImporterSettingType::Integer {
+                    minimum: None,
+                    maximum: None,
+                },
+                Value::Integer(INITIAL_SETTINGS_VERSION),
+            )?,
+        );
         Ok(Self { fields: ordered })
     }
 
     #[must_use]
     pub fn fields(&self) -> &BTreeMap<String, ImporterSettingField> {
         &self.fields
+    }
+
+    pub fn editable_fields(&self) -> impl Iterator<Item = (&String, &ImporterSettingField)> {
+        self.fields
+            .iter()
+            .filter(|(key, _)| key.as_str() != SETTINGS_VERSION_FIELD)
     }
 
     #[must_use]
@@ -208,6 +233,9 @@ impl ImporterSettingsSchema {
     }
 
     pub fn validate(&self, settings: &ImporterSettings) -> Result<(), ImporterSettingsError> {
+        if self.fields.contains_key(SETTINGS_VERSION_FIELD) {
+            validate_initial_version(settings)?;
+        }
         for key in settings.values().keys() {
             if !self.fields.contains_key(key) {
                 return Err(ImporterSettingsError::UnknownField {
@@ -282,6 +310,16 @@ pub enum ImporterSettingsError {
     InvalidSchema { path: String, reason: String },
     #[error("missing importer setting {path}")]
     MissingField { path: String },
+    #[error(
+        "importer settings are unversioned; expected version 1; v1 is the first version and has no predecessor to migrate"
+    )]
+    MissingInitialVersion,
+    #[error("importer settings version {actual} is newer than supported version {expected}")]
+    NewerVersion { actual: i64, expected: i64 },
+    #[error(
+        "importer settings version {actual} is unsupported; expected version {expected}; v1 is the first version and has no predecessor to migrate"
+    )]
+    UnsupportedInitialVersion { actual: i64, expected: i64 },
     #[error("unknown importer setting {path}")]
     UnknownField { path: String },
     #[error("importer setting {path} must be {expected}, got {actual}")]
@@ -294,6 +332,84 @@ pub enum ImporterSettingsError {
     OutOfRange { path: String },
     #[error("importer setting {path} has unsupported choice '{value}'")]
     InvalidChoice { path: String, value: String },
+}
+
+fn collect_schema_fields<I, K>(
+    fields: I,
+) -> Result<BTreeMap<String, ImporterSettingField>, ImporterSettingsError>
+where
+    I: IntoIterator<Item = (K, ImporterSettingField)>,
+    K: Into<String>,
+{
+    let mut ordered = BTreeMap::new();
+    for (key, field) in fields {
+        let key = key.into();
+        if ordered.contains_key(&key) {
+            return Err(ImporterSettingsError::DuplicateKey {
+                path: "$".to_owned(),
+                key,
+            });
+        }
+        validate_schema_key("$", &key)?;
+        let path = field_path("$", &key);
+        validate_type_schema(&field.setting_type, &path)?;
+        validate_value(&field.default, &field.setting_type, &path)?;
+        ordered.insert(key, field);
+    }
+    Ok(ordered)
+}
+
+fn validate_version_field(
+    fields: &BTreeMap<String, ImporterSettingField>,
+) -> Result<(), ImporterSettingsError> {
+    let Some(field) = fields.get(SETTINGS_VERSION_FIELD) else {
+        return Ok(());
+    };
+    let is_initial_version = matches!(
+        (&field.setting_type, &field.default),
+        (
+            ImporterSettingType::Integer {
+                minimum: None,
+                maximum: None,
+            },
+            Value::Integer(INITIAL_SETTINGS_VERSION)
+        )
+    );
+    if is_initial_version {
+        Ok(())
+    } else {
+        Err(ImporterSettingsError::InvalidSchema {
+            path: field_path("$", SETTINGS_VERSION_FIELD),
+            reason: "the reserved settings version must declare initial numeric version 1"
+                .to_owned(),
+        })
+    }
+}
+
+fn validate_initial_version(settings: &ImporterSettings) -> Result<(), ImporterSettingsError> {
+    let Some(value) = settings.get(SETTINGS_VERSION_FIELD) else {
+        return Err(ImporterSettingsError::MissingInitialVersion);
+    };
+    let Value::Integer(actual) = value else {
+        return Err(ImporterSettingsError::TypeMismatch {
+            path: field_path("$", SETTINGS_VERSION_FIELD),
+            expected: "an integer",
+            actual: value_type_name(value),
+        });
+    };
+    if *actual == INITIAL_SETTINGS_VERSION {
+        return Ok(());
+    }
+    if *actual > INITIAL_SETTINGS_VERSION {
+        return Err(ImporterSettingsError::NewerVersion {
+            actual: *actual,
+            expected: INITIAL_SETTINGS_VERSION,
+        });
+    }
+    Err(ImporterSettingsError::UnsupportedInitialVersion {
+        actual: *actual,
+        expected: INITIAL_SETTINGS_VERSION,
+    })
 }
 
 fn canonicalize_value(

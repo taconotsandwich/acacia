@@ -28,6 +28,11 @@ use crate::video_limits::VideoLimits;
 
 const DEFAULT_MAX_IMPORT_SECONDS: f64 = 1200.0;
 
+/// The first persisted video-import settings contract.
+///
+/// No v0 settings shipped, so there is no older shape to migrate.
+pub const VIDEO_IMPORT_SETTINGS_V1: i64 = 1;
+
 /// Whether an import preserves source bytes or writes the engine's profile.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -66,6 +71,8 @@ pub enum VideoValidation {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct VideoImportSettings {
+    /// Numeric contract carried in the persisted settings map.
+    pub settings_version: i64,
     /// Whether to preserve, always transcode, or automatically publish the
     /// one profile the engine decodes. `auto` is the default so arbitrary
     /// author media does not reach a player the engine cannot read.
@@ -154,6 +161,7 @@ impl Default for VideoImportSettings {
     fn default() -> Self {
         let limits = VideoLimits::default();
         Self {
+            settings_version: VIDEO_IMPORT_SETTINGS_V1,
             mode: VideoImportMode::Auto,
             validation: VideoValidation::Full,
             max_import_seconds: DEFAULT_MAX_IMPORT_SECONDS,
@@ -175,7 +183,7 @@ impl Default for VideoImportSettings {
 /// applies when it says nothing.
 pub fn video_import_settings_schema() -> ImporterSettingsSchema {
     let limits = VideoLimits::default();
-    ImporterSettingsSchema::new([
+    ImporterSettingsSchema::new_versioned_v1([
         (
             "mode",
             ImporterSettingField::new(

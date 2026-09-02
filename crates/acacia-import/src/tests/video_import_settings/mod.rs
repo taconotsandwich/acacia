@@ -178,3 +178,32 @@ fn an_unknown_setting_is_refused_rather_than_ignored() {
         "a setting the importer does not have is a project asking for something it will not get"
     );
 }
+
+#[test]
+fn the_persisted_settings_carry_numeric_v1() {
+    let defaults = video_import_settings_schema().defaults();
+    assert_eq!(
+        defaults.get("settings_version"),
+        Some(&ImporterSettingValue::Integer(VIDEO_IMPORT_SETTINGS_V1))
+    );
+    assert_eq!(
+        decode_video_settings(&defaults)
+            .expect("v1 defaults decode")
+            .settings_version,
+        VIDEO_IMPORT_SETTINGS_V1
+    );
+}
+
+#[test]
+fn newer_and_pre_v1_settings_name_both_versions() {
+    for (version, expected_text) in [
+        (0, "version 0 is unsupported; expected version 1"),
+        (2, "version 2 is newer than supported version 1"),
+    ] {
+        let settings = settings_with("settings_version", ImporterSettingValue::Integer(version));
+        let error = decode_video_settings(&settings)
+            .expect_err("video import settings only support v1")
+            .to_string();
+        assert!(error.contains(expected_text), "{error}");
+    }
+}

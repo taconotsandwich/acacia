@@ -472,3 +472,77 @@ fn homogeneous_map_accepts_user_keys_and_validates_every_value() {
             if path == "$.material_overrides.Material.001"
     ));
 }
+
+#[test]
+fn a_versioned_schema_persists_v1_but_does_not_offer_it_for_editing() {
+    let schema = ImporterSettingsSchema::new_versioned_v1([(
+        "quality",
+        field(
+            ImporterSettingType::Integer {
+                minimum: Some(0),
+                maximum: Some(100),
+            },
+            Value::Integer(75),
+        ),
+    )])
+    .expect("valid versioned schema");
+
+    let defaults = schema.defaults();
+    assert_eq!(defaults.get("settings_version"), Some(&Value::Integer(1)));
+    assert_eq!(
+        schema
+            .editable_fields()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["quality"]
+    );
+    schema.validate(&defaults).expect("v1 validates");
+
+    let encoded = serde_json::to_vec(&schema).expect("serialize versioned schema");
+    let decoded: ImporterSettingsSchema =
+        serde_json::from_slice(&encoded).expect("deserialize versioned schema");
+    assert_eq!(decoded, schema);
+}
+
+#[test]
+fn settings_version_is_checked_before_future_fields() {
+    let schema = ImporterSettingsSchema::new_versioned_v1([(
+        "enabled",
+        field(ImporterSettingType::Boolean, Value::Boolean(true)),
+    )])
+    .expect("valid versioned schema");
+    let future = ImporterSettings::new([
+        ("settings_version", Value::Integer(2)),
+        ("enabled", Value::Boolean(true)),
+        ("future_field", Value::String("new".to_owned())),
+    ])
+    .expect("canonical future settings");
+
+    assert_eq!(
+        schema.validate(&future).unwrap_err().to_string(),
+        "importer settings version 2 is newer than supported version 1"
+    );
+}
+
+#[test]
+fn unversioned_and_pre_v1_settings_are_explicitly_refused() {
+    let schema = ImporterSettingsSchema::new_versioned_v1([(
+        "enabled",
+        field(ImporterSettingType::Boolean, Value::Boolean(true)),
+    )])
+    .expect("valid versioned schema");
+
+    let unversioned =
+        ImporterSettings::new([("enabled", Value::Boolean(true))]).expect("canonical settings");
+    let missing = schema.validate(&unversioned).unwrap_err().to_string();
+    assert!(missing.contains("unversioned") && missing.contains("expected version 1"));
+
+    let v0 = ImporterSettings::new([
+        ("settings_version", Value::Integer(0)),
+        ("enabled", Value::Boolean(true)),
+    ])
+    .expect("canonical settings");
+    let old = schema.validate(&v0).unwrap_err().to_string();
+    assert!(old.contains("version 0") && old.contains("expected version 1"));
+    assert!(old.contains("no predecessor to migrate"));
+}
