@@ -250,7 +250,7 @@ http = "=1.5.0"
 http-body-util = "=0.1.4"
 hyper = "=1.11.0"
 hyper-util = "=0.1.20"
-rmcp = { version = "=3.2.0", default-features = false }
+rmcp = { version = "=3.2.0", default-features = false, features = ["server", "transport-io"] }
 wasm-bindgen = "=0.2.127"
 wasm-bindgen-futures = "=0.4.77"
 js-sys = "=0.3.104"
