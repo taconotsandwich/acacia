@@ -97,7 +97,14 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
 
     app.world.register_component::<crate::UICanvas>("UICanvas");
 
-    app.add_exclusive_system(Phase::LateUpdate, ui_event_queue_begin_frame_system);
+    // Input routes in EarlyUpdate: the arena is cleared once, at the start of
+    // the input frame, and the semantic actions this frame's input produces are
+    // published before gameplay, scripts, and C# run their `Update`. Hit
+    // testing consumes the layout the player saw last frame, and the LateUpdate
+    // style/layout/text passes below consume the state this pass just changed.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_event_queue_begin_frame_system);
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
@@ -109,7 +116,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // then text shaping consumes those final shapes.
     app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);

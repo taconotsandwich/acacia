@@ -1,7 +1,10 @@
 use super::*;
+use acacia_app::FrameExecution;
 use acacia_ecs::world::World;
+use acacia_ecs::Phase;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use std::sync::{Arc, Mutex};
 
 fn setup() -> World {
     clear_world_ptr();
@@ -354,5 +357,130 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     assert_eq!(events[0].kind, acacia_ui::UiActionKind::Click.to_u32());
     assert_eq!(events[0].x, 12.0);
     assert_eq!(events[0].y, 24.0);
+    clear_world_ptr();
+}
+
+/// Markup whose only interactive element carries an authored action name, laid
+/// out at a known place so a pointer at (10, 10) lands on it.
+const ACTION_DOC: &[u8] = br#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#hit { width: 40px; height: 20px; }
+</style></head><body><div id="hit" data-action="play"></div></body></html>"#;
+
+/// A real app running the UI plugin's schedule, with the canvas added through
+/// the same FFI entry point a C# `Start` uses.
+fn action_app() -> (acacia_app::App, acacia_core::Entity) {
+    let mut app = acacia_app::App::new();
+    app.add_resource(acacia_window::WindowState {
+        width: 200,
+        height: 200,
+        scale_factor: 1.0,
+        ..acacia_window::WindowState::default()
+    });
+    app.add_resource(acacia_input::InputResource::new());
+    app.add_plugin(acacia_ui::UiPlugin);
+
+    let document_id = acacia_core::AssetId::new();
+    let document = app
+        .world
+        .resource_mut::<acacia_loader::AssetServer>()
+        .load_from_bytes::<acacia_ui::UIDocument>(document_id, ACTION_DOC);
+    assert!(document.get().is_some(), "the test document should load");
+
+    let canvas = app.world.spawn();
+    let mut data = default_ffi_canvas();
+    data.document_id = *document_id.uuid().as_bytes();
+    set_world_ptr(&mut app.world as *mut World);
+    assert_eq!(
+        unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
+        StatusCode::Ok
+    );
+    clear_world_ptr();
+    (app, canvas)
+}
+
+fn drive_pointer(app: &mut acacia_app::App, position: [f32; 2], buttons: &[&str]) {
+    app.world
+        .resource_mut::<acacia_input::InputResource>()
+        .drive_pointer(position, buttons);
+}
+
+/// The managed runtime dispatches `Start`/`Update` from an exclusive `Update`
+/// system that owns the world pointer for the call. Input routed in
+/// `EarlyUpdate` must therefore be readable through
+/// `acacia_ui_presentation_actions_read` in the frame that produced it, not the
+/// next one.
+#[test]
+fn presentation_actions_read_sees_this_frame_input_from_update() {
+    clear_world_ptr();
+    let (mut app, canvas) = action_app();
+
+    // `None` for a frame whose `Update` found no mounted canvas to read.
+    let reads: Arc<Mutex<Vec<Option<Vec<FfiUiActionEvent>>>>> = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&reads);
+    app.add_exclusive_system(Phase::Update, move |world: &mut World| {
+        let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
+            .expect("the scripting runtime owns the world pointer during Update");
+        let canvas = FfiEntity::from(canvas);
+        if acacia_ui_presentation_is_mounted(canvas) != 1 {
+            sink.lock().unwrap().push(None);
+            return;
+        }
+        let mut events = [FfiUiActionEvent::default(); 8];
+        let count = unsafe {
+            acacia_ui_presentation_actions_read(canvas, events.as_mut_ptr(), events.len() as i32)
+        };
+        assert!(count >= 0, "reading a mounted canvas must not fail");
+        sink.lock()
+            .unwrap()
+            .push(Some(events[..count as usize].to_vec()));
+    });
+
+    // Frame one mounts and lays the canvas out, frame two presses on the action
+    // element, and frame three releases it into a click.
+    app.run_frame(FrameExecution::UpdateOnly);
+    drive_pointer(&mut app, [10.0, 10.0], &["Left"]);
+    app.run_frame(FrameExecution::UpdateOnly);
+    drive_pointer(&mut app, [10.0, 10.0], &[]);
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let reads = reads.lock().unwrap();
+    let kinds = |frame: &Option<Vec<FfiUiActionEvent>>| {
+        frame
+            .as_ref()
+            .expect("the canvas should be mounted")
+            .iter()
+            .map(|event| event.kind)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(reads.len(), 3, "one managed read per frame");
+    assert!(
+        reads[0].is_none(),
+        "the canvas only mounts in the LateUpdate pass of its first frame"
+    );
+    assert_eq!(
+        kinds(&reads[1]),
+        vec![
+            acacia_ui::UiActionKind::PointerEnter.to_u32(),
+            acacia_ui::UiActionKind::PointerDown.to_u32(),
+        ],
+        "the press must reach a managed Update in its own frame"
+    );
+    assert_eq!(
+        kinds(&reads[2]),
+        vec![
+            acacia_ui::UiActionKind::PointerUp.to_u32(),
+            acacia_ui::UiActionKind::Click.to_u32(),
+        ],
+        "the click must reach a managed Update in its own frame, with no \
+         actions carried over from the press frame"
+    );
+    let play = acacia_ui::UiActionId::from_name("play").get();
+    assert!(
+        reads[2]
+            .as_ref()
+            .is_some_and(|frame| frame.iter().all(|event| event.action_id == play)),
+        "actions stay addressed by authored name, never by DOM index"
+    );
     clear_world_ptr();
 }

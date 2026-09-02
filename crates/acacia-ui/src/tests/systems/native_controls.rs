@@ -1,8 +1,17 @@
+/// Run the parts of a frame an interaction depends on, in schedule order:
+/// EarlyUpdate routes input, then LateUpdate re-resolves the styles and
+/// transitions the interaction dirtied.
+fn interaction_frame(world: &mut World) {
+    ui_input_system(world);
+    ui_style_resolution_system(world);
+    ui_transition_system(world);
+}
+
 fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {
     world
         .resource_mut::<acacia_input::InputResource>()
         .drive_pointer(position, buttons);
-    ui_input_system(world);
+    interaction_frame(world);
 }
 
 fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
@@ -12,7 +21,7 @@ fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
         input.raw_state.keyboard.begin_frame();
         input.raw_state.keyboard.push_text(typed);
     }
-    ui_input_system(world);
+    interaction_frame(world);
 }
 
 fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
@@ -21,7 +30,7 @@ fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
         input.drive_pointer(position, &[] as &[&str]);
         input.drive_keyboard_held(keys);
     }
-    ui_input_system(world);
+    interaction_frame(world);
 }
 
 pub(super) fn canvas(
@@ -205,8 +214,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "unchecked toggle should not carry the :checked background"
     );
 
-    // The input pass flips `checked` and resolves the newly dirty style before
-    // it returns, so the `:checked` rule is visible in this same frame.
+    // The input pass flips `checked` and the frame's style pass re-resolves the
+    // newly dirty node, so the `:checked` rule is visible in this same frame.
     pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(canvas(&world, entity).dom.node(t).is_checked());

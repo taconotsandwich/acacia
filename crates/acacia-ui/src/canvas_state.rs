@@ -45,9 +45,10 @@ pub struct UiEvent {
 }
 
 pub struct UiEventQueue {
-    /// Events produced during the most recent UI frame. The UI plugin clears
-    /// this at the start of LateUpdate, after earlier phases had a full frame
-    /// in which to inspect the previous contents.
+    /// Semantic actions produced since this frame's input pass began. The UI
+    /// plugin clears the arena at the start of EarlyUpdate and routes input
+    /// immediately after, so an interaction is published in the frame that
+    /// produced it and stays readable for the rest of that frame.
     pub events: Vec<UiEvent>,
 }
 

@@ -1,9 +1,6 @@
 use super::*;
 
 pub fn ui_input_system(world: &mut World) {
-    let time_secs = world
-        .get_resource::<acacia_app::Time>()
-        .map_or(0.0, |time| time.total_secs());
     let frame_context = ui_frame_context(world);
     let scale = frame_context
         .window_scales
@@ -123,7 +120,6 @@ pub fn ui_input_system(world: &mut World) {
     // Whether any primary-window canvas ends the frame with a focused text
     // input. Drives the window's text-input (IME) enable state after the loop.
     let mut any_focused_input = false;
-    let mut transition_empty_nodes = Vec::new();
 
     {
         let resources = world.resources();
@@ -385,20 +381,6 @@ pub fn ui_input_system(world: &mut World) {
                     }
                 }
             }
-
-            // Input changes pseudo-classes and native control attributes after the
-            // regular LateUpdate style pass. Resolve just the dirty nodes now so
-            // `:checked`, `:active`, and `:focus` paint with their new style in the
-            // same frame instead of visibly lagging one frame behind interaction.
-            crate::systems::style::resolve_styles_for_canvas(state, time_secs);
-            // The regular transition tick already ran earlier in LateUpdate. Apply
-            // transitions detected by the post-input resolve at this same timestamp
-            // so the frame paints their start value and advances smoothly next frame.
-            crate::systems::style::tick_transitions_for_canvas(
-                state,
-                time_secs,
-                &mut transition_empty_nodes,
-            );
 
             // Only a focused text input drives the window IME; a focused slider
             // takes keyboard steps without opening text input.

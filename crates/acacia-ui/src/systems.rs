@@ -119,9 +119,10 @@ pub use style::{
 };
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 
-/// Begin a new UI event frame. Consumers can read the previous frame's queue
-/// during earlier phases; LateUpdate then clears it before canvas sync and
-/// input enqueue this frame's mounted/pointer events.
+/// Begin a new UI event frame. Runs at the start of EarlyUpdate, immediately
+/// before input routing, so the arena holds exactly the semantic actions this
+/// frame produced and every consumer from `Update` onwards reads them in the
+/// producing frame.
 pub fn ui_event_queue_begin_frame_system(world: &mut World) {
     if let Some(queue) = world.get_resource_mut::<UiEventQueue>() {
         queue.events.clear();
