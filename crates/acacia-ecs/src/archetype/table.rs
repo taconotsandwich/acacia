@@ -9,8 +9,8 @@ use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
-    ByteColumn, ColumnCell, ColumnRegistration, ComponentColumn, ComponentSource, OwnedColumn,
-    TypedColumn,
+    ByteColumn, ColumnCell, ColumnRegistration, ComponentColumn, ComponentSlotMut, ComponentSource,
+    OwnedColumn, TypedColumn,
 };
 
 /// A table that stores all entities sharing the exact same set of component
@@ -262,6 +262,24 @@ impl ArchetypeTable {
         let column = self.columns.get(&type_id)?;
         let mut column = column.borrow_mut();
         Some(column.ptr_at_mut(row))
+    }
+
+    /// Run `f` on row `row` of `type_id`'s column while holding that column's
+    /// exclusive guard. The guard is taken before `f` starts and released only
+    /// after it returns, so every projection of the slot is backed by a live
+    /// borrow for the closure's whole duration: a nested borrow of the same
+    /// column panics naming the cell, exactly as `borrow_mut` does. `None` when
+    /// the column is absent; `f` does not run in that case.
+    #[inline]
+    pub(crate) fn with_column_slot_mut<R>(
+        &self,
+        type_id: ComponentTypeId,
+        row: usize,
+        f: impl FnOnce(ComponentSlotMut<'_>) -> R,
+    ) -> Option<R> {
+        let column = self.columns.get(&type_id)?;
+        let mut guard = column.borrow_mut();
+        Some(f(ComponentSlotMut::new(guard.get_mut(), row)))
     }
 
     #[inline]

@@ -9,6 +9,7 @@ use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
 use crate::archetype::Archetypes;
 use crate::borrow::{Borrow, BorrowMut};
+use crate::column::ComponentSlotMut;
 use crate::event::Events;
 use crate::hierarchy::{Children, RecursiveCloneBlocker};
 use crate::resource::{Resource, Resources};
@@ -345,6 +346,33 @@ impl<'w> WorldAccess<'w> {
         let cursor = self.next_change_cursor();
         table.mark_changed(type_id, row, cursor);
         table.column_ptr_at_mut_shared(type_id, row)
+    }
+
+    /// Run `f` on `entity`'s `type_id` component while that component's column
+    /// is exclusively borrowed. The entity is resolved and the row marked
+    /// changed with a fresh cursor under the same debug access assertion as
+    /// `component_ptr_mut_by_id`; the column guard is then held across the
+    /// whole of `f`, so a nested borrow of the same column from inside `f`
+    /// panics naming the cell instead of aliasing the row. `None` when the
+    /// entity is dead or lacks the column; `f` does not run in that case.
+    ///
+    /// The caller must have declared write access to `type_id`.
+    pub fn with_component_mut_by_id<R>(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        f: impl FnOnce(ComponentSlotMut<'_>) -> R,
+    ) -> Option<R> {
+        #[cfg(debug_assertions)]
+        assert_component_write(type_id);
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        let table = self.world.archetypes().get(archetype_id);
+        if !table.has_component(type_id) {
+            return None;
+        }
+        let cursor = self.next_change_cursor();
+        table.mark_changed(type_id, row, cursor);
+        table.with_column_slot_mut(type_id, row, f)
     }
 
     /// Shared projection of the host component registry for resolving component

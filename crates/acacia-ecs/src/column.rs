@@ -10,8 +10,10 @@ use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 use crate::owned_value::OwnedValue;
 
 mod byte;
+mod slot;
 
 pub(crate) use byte::ByteColumn;
+pub use slot::ComponentSlotMut;
 
 mod sealed {
     pub trait Sealed {}
