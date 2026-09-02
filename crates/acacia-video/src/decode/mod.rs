@@ -453,20 +453,68 @@ pub(crate) fn open_canonical(
 /// warning: silently decoding on a different backend than the one named would
 /// make a conformance result meaningless.
 pub fn default_registry() -> Result<&'static registry::BackendRegistry, VideoError> {
-    static REGISTRY: OnceLock<Result<registry::BackendRegistry, String>> = OnceLock::new();
     REGISTRY
         .get_or_init(build_default_registry)
         .as_ref()
         .map_err(|error| VideoError::Unsupported(error.clone()))
 }
 
+static REGISTRY: OnceLock<Result<registry::BackendRegistry, String>> = OnceLock::new();
+
+/// Hardware backends this host linked, in preference order.
+static INSTALLED: OnceLock<Vec<Arc<dyn registry::DecodeBackend>>> = OnceLock::new();
+
+/// Offer this process's hardware decoders to the registry.
+///
+/// Every hardware backend lives in a crate that depends on this one, so the
+/// registry cannot name them and a host that links them is the only code that
+/// can. Installing one is therefore the act by which a host states that
+/// backend's conformance ran on this class of device, which is why an
+/// installed backend is enabled rather than left switched off pending
+/// evidence: the evidence is what the caller is asserting.
+///
+/// Order is preference order, and the software backend always follows, so a
+/// backend that declines a clip falls through to rav1d rather than to nothing.
+///
+/// Both ways of getting this wrong are errors rather than silence. Installing
+/// twice contradicts the first list, and installing after something has
+/// already opened a clip means that clip chose from a registry these backends
+/// were not in. A backend that quietly failed to install would surface as a
+/// machine mysteriously on the software path, which is the one question the
+/// selection record exists to answer. The late check can also report a list
+/// that did in fact take effect, on a host that installs while another thread
+/// is opening its first clip; it is written to err towards reporting rather
+/// than towards missing a real ordering fault.
+pub fn install_backends(backends: Vec<Arc<dyn registry::DecodeBackend>>) -> Result<(), VideoError> {
+    INSTALLED.set(backends).map_err(|_| {
+        VideoError::Unsupported(
+            "decode backends were installed twice, and the second list contradicts the first"
+                .into(),
+        )
+    })?;
+    if REGISTRY.get().is_some() {
+        return Err(VideoError::Unsupported(
+            "decode backends were installed after the registry was built, so a clip is already \
+             open on a registry these backends were not in"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 fn build_default_registry() -> Result<registry::BackendRegistry, String> {
-    let backends: Vec<Arc<dyn registry::DecodeBackend>> =
-        vec![Arc::new(av1::Av1Backend) as Arc<dyn registry::DecodeBackend>];
+    let mut backends: Vec<Arc<dyn registry::DecodeBackend>> =
+        INSTALLED.get().cloned().unwrap_or_default();
     // The software AV1 decoder is on by default. The policy's off-by-default
     // rule exists for hardware backends whose conformance suite has not run on
     // that class of device; this one has no device to be unproven on.
     let mut policy = registry::BackendPolicy::default().enable(registry::BackendId::Av1Software);
+    for backend in &backends {
+        policy = policy.enable(backend.id());
+    }
+    // Last, because the registry requires its one terminal backend there: it
+    // is the answer when every backend ahead of it has declined.
+    backends.push(Arc::new(av1::Av1Backend) as Arc<dyn registry::DecodeBackend>);
     if let Some(forced) = registry::forced_backend_from_env().map_err(|error| error.to_string())? {
         policy = policy.force(forced);
     }

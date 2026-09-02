@@ -72,8 +72,8 @@ pub use decode::registry::{
     VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
 };
 pub use decode::{
-    default_registry, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect,
-    DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
+    default_registry, install_backends, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange,
+    CropRect, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
     InterruptFlag, Packet, Placed, PlaneError, Rotation, SeekLanding, TransferFunction,
     VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
 };
