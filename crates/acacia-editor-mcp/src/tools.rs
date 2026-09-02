@@ -5,7 +5,7 @@
 //! editor via [`ShellProxy`].
 
 use acacia_editor_protocol::{
-    routes::{api, route_spec, validate_live_arguments},
+    routes::{api, route_spec, validate_live_arguments, RouteArgument},
     EditorHostRequest, EditorHostValue,
 };
 use serde_json::{json, Value};
@@ -13,6 +13,13 @@ use serde_json::{json, Value};
 use crate::proxy::ShellProxy;
 
 /// The `tools/list` payload: each tool's name, description, and JSON-Schema input.
+///
+/// The five route-backed tools generate their `inputSchema` from the route
+/// registry so a renamed, retyped or newly required route argument cannot drift
+/// away from the advertised schema in silence. `editor.dispatch` and
+/// `editor.describe` are meta-tools over the whole registry -- their `api`
+/// argument names the route to reach at call time, so no single `RouteSpec`
+/// describes them -- and keep small explicit schemas.
 pub fn tool_list() -> Value {
     json!([
         {
@@ -41,66 +48,220 @@ pub fn tool_list() -> Value {
         {
             "name": "editor.viewport.render_frame",
             "description": "Capture the LIVE authoring Viewport as a PNG image. Omit both dimensions for the current size, or provide width and height together; each must be in 1..=4096.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "width": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Capture width in pixels; provide together with height." },
-                    "height": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Capture height in pixels; provide together with width." }
-                },
-                "dependentRequired": { "width": ["height"], "height": ["width"] },
-                "additionalProperties": false
-            }
+            "inputSchema": render_frame_schema(api::VIEWPORT_RENDER_FRAME)
         },
         {
             "name": "editor.game_view.render_frame",
             "description": "Capture the LIVE Game View as a PNG image using the runtime camera stack. Omit both dimensions for the current size, or provide width and height together; each must be in 1..=4096.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "width": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Capture width in pixels; provide together with height." },
-                    "height": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Capture height in pixels; provide together with width." }
-                },
-                "dependentRequired": { "width": ["height"], "height": ["width"] },
-                "additionalProperties": false
-            }
+            "inputSchema": render_frame_schema(api::GAME_VIEW_RENDER_FRAME)
         },
         {
             "name": "editor.game_view.play",
             "description": "Drive the visible Game View play mode: enter, stop, pause, resume, step, or query state.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "action": { "type": "string", "enum": ["enter", "stop", "pause", "resume", "step", "state"], "description": "Play action (default: state)." }
-                },
-                "additionalProperties": false
-            }
+            "inputSchema": route_schema(api::GAME_VIEW_PLAY, PLAY_ARGUMENTS)
         },
         {
             "name": "editor.select",
             "description": "Select a world node by node id (sugar over Selection.Set).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "node": { "type": "string", "description": "World node id to select." }
-                },
-                "required": ["node"]
-            }
+            "inputSchema": route_schema(api::WORLD_SELECTION_SET, SELECT_ARGUMENTS)
         },
         {
             "name": "editor.set_property",
             "description": "Set one inspector property on a node (sugar over Inspector.SetValue).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "node": { "type": "string", "description": "World node id." },
-                    "componentType": { "type": "string", "description": "Component type / stable id." },
-                    "path": { "description": "Field path (string field name or structured path)." },
-                    "value": { "description": "New value (string, number, bool, or object)." }
-                },
-                "required": ["node", "componentType", "path", "value"]
-            }
+            "inputSchema": route_schema(api::INSPECTION_INSPECTOR_SET_VALUE, SET_PROPERTY_ARGUMENTS)
         }
     ])
+}
+
+/// One registry argument as a single tool exposes it. Name, description and --
+/// unless narrowed here -- type and requiredness come from the route registry;
+/// the flags record the two places where `build_request` is stricter than the
+/// route it forwards to.
+#[derive(Clone, Copy)]
+struct ToolArgument {
+    /// Argument name in `route_spec(api).arguments`.
+    name: &'static str,
+    /// `build_request` rejects the call without it even where the route treats
+    /// the argument as optional.
+    required: bool,
+    /// `build_request` reads it with `Value::as_str`, so the tool accepts only
+    /// the string half of a wider route type.
+    string_only: bool,
+}
+
+impl ToolArgument {
+    /// Exposed exactly as the registry declares it.
+    const fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            required: false,
+            string_only: false,
+        }
+    }
+
+    const fn required(self) -> Self {
+        Self {
+            name: self.name,
+            required: true,
+            string_only: self.string_only,
+        }
+    }
+
+    const fn string_only(self) -> Self {
+        Self {
+            name: self.name,
+            required: self.required,
+            string_only: true,
+        }
+    }
+}
+
+const RENDER_FRAME_ARGUMENTS: &[ToolArgument] =
+    &[ToolArgument::new("width"), ToolArgument::new("height")];
+
+const PLAY_ARGUMENTS: &[ToolArgument] = &[ToolArgument::new("action")];
+
+/// The route also takes `nodes`, which this sugar does not forward, and treats
+/// `node` as optional, which `build_request` does not.
+const SELECT_ARGUMENTS: &[ToolArgument] = &[ToolArgument::new("node").required()];
+
+/// The route accepts an object descriptor for `componentType`; the tool reads it
+/// as a string.
+const SET_PROPERTY_ARGUMENTS: &[ToolArgument] = &[
+    ToolArgument::new("node"),
+    ToolArgument::new("componentType").string_only(),
+    ToolArgument::new("path"),
+    ToolArgument::new("value"),
+];
+
+/// A render-frame schema: the registry arguments plus the two rules the registry
+/// keeps outside `ty` -- the 1..=4096 bounds and the "both or neither" pairing
+/// that `validate_live_arguments` enforces on every call.
+fn render_frame_schema(api: &str) -> Value {
+    let mut schema = route_schema(api, RENDER_FRAME_ARGUMENTS);
+    for name in ["width", "height"] {
+        let property = &mut schema["properties"][name];
+        property["minimum"] = json!(1);
+        property["maximum"] = json!(4096);
+    }
+    schema["dependentRequired"] = json!({ "width": ["height"], "height": ["width"] });
+    schema
+}
+
+/// Build a tool's `inputSchema` from the registry entry for `api`, exposing the
+/// arguments the tool actually forwards. Properties keep registry order for
+/// `required`; unexposed route arguments are left out entirely.
+fn route_schema(api: &str, exposed: &[ToolArgument]) -> Value {
+    let spec = route_spec(api).unwrap_or_else(|| panic!("route '{api}' is not registered"));
+    let mut properties = serde_json::Map::new();
+    let mut required = Vec::new();
+    for argument in spec.arguments {
+        let Some(exposure) = exposed.iter().find(|item| item.name == argument.name) else {
+            continue;
+        };
+        properties.insert(
+            argument.name.to_string(),
+            property_schema(argument, *exposure),
+        );
+        if argument.required || exposure.required {
+            required.push(Value::from(argument.name));
+        }
+    }
+    let mut schema = json!({
+        "type": "object",
+        "properties": Value::Object(properties),
+        "additionalProperties": false
+    });
+    if !required.is_empty() {
+        schema["required"] = Value::Array(required);
+    }
+    schema
+}
+
+/// One property of a generated schema: the registry description always, plus a
+/// `type` and an `enum` when the registry's `ty` pins them down.
+fn property_schema(argument: &RouteArgument, exposure: ToolArgument) -> Value {
+    let mut property = serde_json::Map::new();
+    let ty = if exposure.string_only {
+        Some("string")
+    } else {
+        schema_type(argument.ty)
+    };
+    if let Some(ty) = ty {
+        property.insert("type".to_string(), Value::from(ty));
+    }
+    if let Some(alternatives) = enum_values(argument.ty) {
+        property.insert("enum".to_string(), Value::Array(alternatives));
+    }
+    property.insert("description".to_string(), Value::from(argument.description));
+    Value::Object(property)
+}
+
+/// The JSON-Schema `type` for a registry `ty`. The registry spells JSON shapes
+/// in prose -- `"string NodeId"`, `"u32"`, `"list<string NodeId>"`,
+/// `"object { stableId?: string }"`, `"[f64;2]"`, `"string: begin | update"` --
+/// so the leading token decides and the rest is documentation for the agent.
+/// A type with top-level alternatives (`"string | object { value: string }"`)
+/// and an unrecognised type both map to `None`, leaving the property without a
+/// `type` keyword: any single choice there would reject calls the route accepts,
+/// and quietly defaulting to `"string"` is how a generated schema starts lying.
+fn schema_type(ty: &str) -> Option<&'static str> {
+    let base = ty.split(':').next().unwrap_or(ty).trim();
+    if has_alternatives(base) {
+        return None;
+    }
+    let head = base
+        .split(|c: char| c.is_whitespace() || matches!(c, '<' | '[' | '{' | '('))
+        .next()
+        .unwrap_or_default();
+    match head {
+        "string" => Some("string"),
+        "bool" => Some("boolean"),
+        "u32" | "u64" | "i32" | "i64" => Some("integer"),
+        "f32" | "f64" | "number" => Some("number"),
+        "list" => Some("array"),
+        "object" => Some("object"),
+        // Fixed-length tuples spelled in Rust syntax: `[f64;2]`, `[f64;3]`.
+        "" if base.starts_with('[') => Some("array"),
+        _ => None,
+    }
+}
+
+/// The JSON-Schema `enum` for the two ways the registry spells a closed set of
+/// strings: `"string: enter | stop | state"` and `"string (cube | sphere)"`.
+/// A parenthesised note such as `"list<number>[4] (RGBA)"` lists nothing.
+fn enum_values(ty: &str) -> Option<Vec<Value>> {
+    let (head, alternatives) = match ty.split_once(':') {
+        Some(split) => split,
+        None => {
+            let (head, tail) = ty.split_once('(')?;
+            (head, tail.strip_suffix(')')?)
+        }
+    };
+    if head.trim() != "string" || !alternatives.contains('|') {
+        return None;
+    }
+    Some(
+        alternatives
+            .split('|')
+            .map(|alternative| Value::from(alternative.trim()))
+            .collect(),
+    )
+}
+
+/// Whether `ty` offers more than one JSON shape: a `|` outside every `<>`, `()`,
+/// `{}` and `[]` group.
+fn has_alternatives(ty: &str) -> bool {
+    let mut depth = 0usize;
+    for character in ty.chars() {
+        match character {
+            '<' | '(' | '{' | '[' => depth += 1,
+            '>' | ')' | '}' | ']' => depth = depth.saturating_sub(1),
+            '|' if depth == 0 => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Map a tool call into the live-control request line, forward it, and shape the
