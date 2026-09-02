@@ -33,8 +33,9 @@ use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
-    CurrentRenderWindow, WindowCommand, WindowCommands, WindowDescriptor, WindowEventKind,
-    WindowEvents, WindowId as AcaciaWindowId, WindowMouseButton, WindowState, Windows,
+    CurrentRenderWindow, WindowCommand, WindowCommands, WindowDescriptor,
+    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
+    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState, Windows,
     PRIMARY_WINDOW_ID,
 };
 use winit::application::ApplicationHandler;
@@ -204,6 +205,9 @@ struct AcaciaApp {
     input_queue: SharedInputQueue,
     input_enabled: bool,
     window_command_scratch: Vec<WindowCommand>,
+    /// Reused buffer for the backend events drained into the window input
+    /// frames at each frame boundary.
+    window_event_scratch: Vec<AcaciaWindowEvent>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,
     /// Active when the `ACACIA_CAPTURE_*` env vars request a headless

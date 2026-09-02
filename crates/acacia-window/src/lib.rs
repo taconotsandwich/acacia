@@ -3,6 +3,13 @@ use std::collections::BTreeMap;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
+mod input;
+
+pub use input::{
+    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
+    WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+};
+
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is
 // on the `ServerPlugins` exclusion list -- a real server build will
@@ -56,9 +63,9 @@ pub enum WindowMouseButton {
 
 /// Low-level event emitted by the window backend with its originating window.
 ///
-/// Gameplay input still flows through `acacia-input`; this queue is the
-/// windowing foundation for APIs that need to distinguish focus, close, resize,
-/// and raw pointer/key events per window before UI targeting is finalized.
+/// This is the platform exchange: the backend reports it, and the frame
+/// boundary folds it into the originating window's [`WindowInputFrame`].
+/// Pointer coordinates are physical window pixels.
 #[derive(Debug, Clone, PartialEq)]
 pub enum WindowEventKind {
     Resized {
@@ -72,15 +79,21 @@ pub enum WindowEventKind {
         control_path: String,
         pressed: bool,
     },
-    MouseInput {
+    PointerButton {
+        pointer: WindowPointerId,
+        kind: WindowPointerKind,
         button: WindowMouseButton,
         pressed: bool,
     },
-    CursorMoved {
+    PointerMoved {
+        pointer: WindowPointerId,
+        kind: WindowPointerKind,
         x: f32,
         y: f32,
     },
-    MouseWheel {
+    PointerWheel {
+        pointer: WindowPointerId,
+        kind: WindowPointerKind,
         delta_x: f32,
         delta_y: f32,
     },
@@ -92,6 +105,12 @@ pub struct WindowEvent {
     pub kind: WindowEventKind,
 }
 
+/// Backend events waiting for the next frame boundary.
+///
+/// The backend appends as the platform reports; the frame boundary drains the
+/// queue into [`WindowInputFrames`] before the schedule runs, so an event that
+/// arrives mid-frame is retained for the next frame instead of being folded
+/// into a frame nobody will read.
 #[derive(Debug, Default, Clone)]
 pub struct WindowEvents {
     pub queue: Vec<WindowEvent>,

@@ -185,6 +185,9 @@ impl AcaciaApp {
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
         }
+        if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
+            frames.remove(id);
+        }
         sync_application_focus(&mut self.app.world);
     }
 

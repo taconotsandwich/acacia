@@ -51,6 +51,7 @@ impl AcaciaApp {
                     state.resized = false;
                 }
             }
+            self.advance_window_input_frames();
         }
 
         self.process_window_commands(event_loop);

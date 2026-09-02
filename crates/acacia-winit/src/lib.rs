@@ -4,6 +4,7 @@
 mod capture;
 pub mod event_loop;
 pub mod plugin;
+mod window_input;
 
 #[cfg(target_arch = "wasm32")]
 pub use event_loop::run_web;

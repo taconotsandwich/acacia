@@ -15,6 +15,7 @@ impl AcaciaApp {
             input_queue,
             input_enabled,
             window_command_scratch: Vec::new(),
+            window_event_scratch: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
@@ -52,6 +53,7 @@ impl AcaciaApp {
             input_queue,
             input_enabled,
             window_command_scratch: Vec::new(),
+            window_event_scratch: Vec::new(),
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),
             web_input_bridge: None,
@@ -143,6 +145,11 @@ impl AcaciaApp {
             .filter(|refresh_rate| *refresh_rate > 0)
     }
 
+    /// Queue one raw control directly. Pointer and keyboard facts reach
+    /// gameplay through the window input frames instead; this remains for the
+    /// native touch contacts, which the web build routes through its own
+    /// pointer listeners.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     fn push_input(&self, control_path: String, value: ActionValue) {
         if !self.input_enabled {
             return;
@@ -209,6 +216,42 @@ impl AcaciaApp {
         if self.app.world.get_resource::<WindowEvents>().is_none() {
             self.app.world.insert_resource(WindowEvents::default());
         }
+        if self.app.world.get_resource::<WindowInputFrames>().is_none() {
+            self.app.world.insert_resource(WindowInputFrames::default());
+        }
+    }
+
+    /// Fold the backend events that arrived since the previous frame into each
+    /// window's retained input frame, then replay the primary window's frame as
+    /// gameplay raw input.
+    ///
+    /// Runs once per update frame, before the schedule: UI routing and gameplay
+    /// input read the same per-window facts, produced once by the backend.
+    fn advance_window_input_frames(&mut self) {
+        self.ensure_window_resources();
+        let mut drained = std::mem::take(&mut self.window_event_scratch);
+        drained.clear();
+        if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
+            drained.append(&mut events.queue);
+        }
+
+        if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
+            frames.begin_frame();
+            for event in &drained {
+                frames.ingest(event);
+            }
+            if self.input_enabled {
+                if let Some(frame) = frames.get(PRIMARY_WINDOW_ID) {
+                    let mut queue = self.input_queue.lock().expect("input queue lock poisoned");
+                    crate::window_input::adapt_gameplay_input(frame, |event| {
+                        queue.push_control(event);
+                    });
+                }
+            }
+        }
+
+        drained.clear();
+        self.window_event_scratch = drained;
     }
 
     fn update_window_state(

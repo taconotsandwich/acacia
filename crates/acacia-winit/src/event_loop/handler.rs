@@ -215,18 +215,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 if let PhysicalKey::Code(key_code) = event.physical_key {
                     let name = keycode_to_control_name(key_code);
                     if name != "Unknown" {
-                        let control_path = format!("Keyboard/{name}");
-                        let pressed = event.state == ElementState::Pressed;
                         self.push_window_event(
                             id,
                             WindowEventKind::KeyboardInput {
-                                control_path: control_path.clone(),
-                                pressed,
+                                control_path: format!("Keyboard/{name}"),
+                                pressed: event.state == ElementState::Pressed,
                             },
                         );
-                        if id == PRIMARY_WINDOW_ID {
-                            self.push_input(control_path, ActionValue::Bool(pressed));
-                        }
                         #[cfg(target_arch = "wasm32")]
                         self.request_web_redraw();
                     }
@@ -254,40 +249,34 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::MouseInput { button, state, .. } => {
-                let pressed = state == ElementState::Pressed;
-                let window_button = match button {
-                    WinitMouseButton::Left => WindowMouseButton::Left,
-                    WinitMouseButton::Right => WindowMouseButton::Right,
-                    WinitMouseButton::Middle => WindowMouseButton::Middle,
-                    _ => WindowMouseButton::Other,
-                };
                 self.push_window_event(
                     id,
-                    WindowEventKind::MouseInput {
-                        button: window_button,
-                        pressed,
+                    WindowEventKind::PointerButton {
+                        pointer: WindowPointerId::MOUSE,
+                        kind: WindowPointerKind::Mouse,
+                        button: match button {
+                            WinitMouseButton::Left => WindowMouseButton::Left,
+                            WinitMouseButton::Right => WindowMouseButton::Right,
+                            WinitMouseButton::Middle => WindowMouseButton::Middle,
+                            _ => WindowMouseButton::Other,
+                        },
+                        pressed: state == ElementState::Pressed,
                     },
                 );
-                if id == PRIMARY_WINDOW_ID {
-                    let name = match button {
-                        WinitMouseButton::Left => "LeftButton",
-                        WinitMouseButton::Right => "RightButton",
-                        WinitMouseButton::Middle => "MiddleButton",
-                        _ => return,
-                    };
-                    self.push_input(format!("Mouse/{name}"), ActionValue::Bool(pressed));
-                }
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
 
             WindowEvent::CursorMoved { position, .. } => {
-                let x = position.x as f32;
-                let y = position.y as f32;
-                self.push_window_event(id, WindowEventKind::CursorMoved { x, y });
-                if id == PRIMARY_WINDOW_ID {
-                    self.push_input("Mouse/Position".to_string(), ActionValue::Vector2([x, y]));
-                }
+                self.push_window_event(
+                    id,
+                    WindowEventKind::PointerMoved {
+                        pointer: WindowPointerId::MOUSE,
+                        kind: WindowPointerKind::Mouse,
+                        x: position.x as f32,
+                        y: position.y as f32,
+                    },
+                );
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
@@ -297,13 +286,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     winit::event::MouseScrollDelta::LineDelta(x, y) => (x, y),
                     winit::event::MouseScrollDelta::PixelDelta(pos) => (pos.x as f32, pos.y as f32),
                 };
-                self.push_window_event(id, WindowEventKind::MouseWheel { delta_x, delta_y });
-                if id == PRIMARY_WINDOW_ID {
-                    self.push_input(
-                        "Mouse/ScrollWheel".to_string(),
-                        ActionValue::Vector2([delta_x, delta_y]),
-                    );
-                }
+                self.push_window_event(
+                    id,
+                    WindowEventKind::PointerWheel {
+                        pointer: WindowPointerId::MOUSE,
+                        kind: WindowPointerKind::Mouse,
+                        delta_x,
+                        delta_y,
+                    },
+                );
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
