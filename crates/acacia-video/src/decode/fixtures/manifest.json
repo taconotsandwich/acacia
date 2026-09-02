@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "profile_set": "canonical runtime matrix",
+  "profile_set": "checked-in runtime and hardware matrix",
   "generator": "acacia-video-fixtures 0.1.0",
   "fixtures": [
     {
       "file": "silent.webm",
-      "sha256": "e47da6577d363a785ef1473544d24be34755288b9adfa2d84a9ef8849ca91186",
+      "sha256": "f093b8246b78a7412601a886ccfa15c682a1122fd6fdec92e44be2528f530dd7",
       "reference": {
         "file": "references/silent.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -52,7 +52,7 @@
     },
     {
       "file": "variable_frame_rate.webm",
-      "sha256": "0e9228784f140483a9304382f72e20583147d24f5872d5c89b0d7552b3b28c56",
+      "sha256": "d5a77eb1390e460af37bd2f1e0ac9a5a3551ebcd01130ef8a6fe33d6a347a358",
       "reference": {
         "file": "references/variable_frame_rate.acvr",
         "sha256": "b137adfc1b3c437b45b69fa29a9fb3fbd24e3a81a745f70d3383061af34e03fc",
@@ -99,7 +99,7 @@
     },
     {
       "file": "reordered_presentation.webm",
-      "sha256": "e9110e101a5fefd9380170aa216617918f48ffe83cba9c50d6791531f5201c52",
+      "sha256": "7e229ff9eeb95646ab2fb75824756b4f756e930d821865bb9c6dc407a3a4cba3",
       "reference": {
         "file": "references/reordered_presentation.acvr",
         "sha256": "d6ec21fac703c38514fd7fa0f8d54e47c69ccbe325c8ca39d64a2f8780b78313",
@@ -146,7 +146,7 @@
     },
     {
       "file": "long_gop.webm",
-      "sha256": "7c35cf0a58fc84005d56f6572da9ba3c277c014dcb37c777ba4c2605d8bca1f9",
+      "sha256": "f69aa365257da769460eb91f4f9b54b6dc7737095e4b98a145c697f72bf6381f",
       "reference": {
         "file": "references/long_gop.acvr",
         "sha256": "b3e8da92585a66a87c0b5fe2a1afa08f339611ed6d827713fd46ee823c8b399d",
@@ -193,7 +193,7 @@
     },
     {
       "file": "rotated.webm",
-      "sha256": "b7de87bcded4dbc1811d4ed38573f1c9166b997fc6777527b39bdebd83592e0d",
+      "sha256": "0c058c86ff24147a16d59e83fc3efd41cbdb1e1f69b35e7f59b21dfb212e5e6d",
       "reference": {
         "file": "references/rotated.acvr",
         "sha256": "4b3428fccade532fb32c2908ad558f7c485ff37e376daf787b63cd371d8c0da8",
@@ -240,7 +240,7 @@
     },
     {
       "file": "non_square_pixels.webm",
-      "sha256": "3ae77969d8a30dbc9be425a168abbb5005c601072d98a20092d73c1edab30d50",
+      "sha256": "0233250640e2d74cafa07b9f5d79583bd25308cbcad1f28f35a40fc01e459774",
       "reference": {
         "file": "references/non_square_pixels.acvr",
         "sha256": "c0cb9e893c1ade058c7f0f34d9d533c28a936364985a835f4e63841a7d2e5cbb",
@@ -287,7 +287,7 @@
     },
     {
       "file": "dynamic_resolution.webm",
-      "sha256": "5d5edc4832156f3db5ac012b286f9216d2bc9310a0aca6216ad0b9a647588dc0",
+      "sha256": "0be6a116245e89f4c8062b065962c4b3023349e2ecbd742164c86ecf51e55877",
       "reference": {
         "file": "references/dynamic_resolution.acvr",
         "sha256": "09842d6aa12d1a97690b678f8134f25089b3f9c133e294b9d0731ebbb84d1f81",
@@ -337,7 +337,7 @@
     },
     {
       "file": "audio_leading_video.webm",
-      "sha256": "0ddf8a56edcf21aa26c9df7a9f1a5599cc884953edb070c33c1267b612f22eeb",
+      "sha256": "a0e9d9a62d74962b4fdc9df710a4b673efb4d18379bc44b0f9bb78de6be7e4f3",
       "reference": {
         "file": "references/audio_leading_video.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -390,7 +390,7 @@
     },
     {
       "file": "audio_trailing_video.webm",
-      "sha256": "3a1070618d2eee34680497fe7bb6aff0e3d457cd890186cbea1f63e590004753",
+      "sha256": "67dbb8c19178b1292e9f8eba38f6cfe4b17d4724b98e8d39743525c23c99f428",
       "reference": {
         "file": "references/audio_trailing_video.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -443,7 +443,7 @@
     },
     {
       "file": "mono_audio.webm",
-      "sha256": "7d1c21cda33cdb9ab8ab4e352567a5ca0b51b1a23b5edd9e7f5077c0a6977f57",
+      "sha256": "1e3a1f20d9a9a1fc36efb9823f8ce5ce836e06ae1484a3d7eaac6369b82019da",
       "reference": {
         "file": "references/mono_audio.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -496,7 +496,7 @@
     },
     {
       "file": "stereo_audio.webm",
-      "sha256": "046ddc999d07d58bc2c4baab74ae62f77fa736f4660a8ed9133a7d2dbf704cf9",
+      "sha256": "cfaafe99e1c14e2e232b6e3dab188ef57233d21e08c9f9cfa3b4f11c991cb341",
       "reference": {
         "file": "references/stereo_audio.acvr",
         "sha256": "4171fc0a06e2f9cc3655e4f940666f6bc4c22a4262adb14a15ec2930c8ae9514",
@@ -549,7 +549,7 @@
     },
     {
       "file": "surround_5_1_audio.webm",
-      "sha256": "123ce1d6f3bd76a906e3d21236fba9d61749e4887cb595ff73818c316c91b143",
+      "sha256": "ce5ea92347fc39578c44bd5792e6724efdab822ba9cd63c6fb78ca95f9be4be9",
       "reference": {
         "file": "references/surround_5_1_audio.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -602,7 +602,7 @@
     },
     {
       "file": "limited_range.webm",
-      "sha256": "7906ca7393370fa69563c7e223f80caee0d26af0c3fbbbc0ea4260411b6b7b43",
+      "sha256": "28cbf8ed378be5ea79b6b809a7b370720a975ee6e06e0ec9edd8d2a50c952194",
       "reference": {
         "file": "references/limited_range.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -649,7 +649,7 @@
     },
     {
       "file": "full_range.webm",
-      "sha256": "3493306ad7da4322bf00aa0d42d033e7a0a63251b95f2f1cf551a88f7c13a2dc",
+      "sha256": "5ad583098bc6fae816f237816a948e780aac919be3d8b99eff752f6fc51bcfa9",
       "reference": {
         "file": "references/full_range.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -696,7 +696,7 @@
     },
     {
       "file": "bt601_primaries.webm",
-      "sha256": "abb3376b06ca08108a802b3c99c5f7584b808178794535a1520d51ea308a7ad4",
+      "sha256": "a131f550bce9a0a9a817b2ee54ca337ea3c1ca5978f58860a24cd25a2d18604b",
       "reference": {
         "file": "references/bt601_primaries.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -743,7 +743,7 @@
     },
     {
       "file": "bt709_primaries.webm",
-      "sha256": "01ef5356469ef0600e12b00621c2bc913b847bf114439de2be6b5c329b573bbd",
+      "sha256": "f5e1f487a4eaae29f78e019b60cabba0eecc30f21f2f39ed1ebb72de359f3090",
       "reference": {
         "file": "references/bt709_primaries.acvr",
         "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
@@ -789,50 +789,8 @@
       }
     },
     {
-      "file": "ten_bit.webm",
-      "sha256": "a0638f10c4a960f5a0b4917f45d1d2eebfe54fbeec702ff8c240fc5d91763275",
-      "reference": null,
-      "purpose": "Carries 10-bit AV1 so the runtime's named unsupported path is real media.",
-      "libraries": {
-        "libavcodec": "63.1.101",
-        "libavformat": "63.1.101"
-      },
-      "parameters": {
-        "container": "WebM",
-        "container_live_mode": false,
-        "video_codec": "AV1",
-        "video_encoder": "libsvtav1",
-        "video_encoder_controls": {
-          "preset": 9,
-          "crf": 35,
-          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
-        },
-        "coded_dimensions": [64, 64],
-        "frame_count": 1,
-        "presentation_timestamps_ms": [0],
-        "frame_durations_ms": [40],
-        "gop_frames": 30,
-        "reordering": "low delay; no deliberate reordering",
-        "rotation_degrees_clockwise": null,
-        "pixel_aspect_ratio": "1:1",
-        "color_range": "limited",
-        "color_primaries": "BT.709",
-        "bit_depth": 10,
-        "dynamic_resize": null,
-        "audio_codec": null,
-        "audio_encoder": null,
-        "audio_start_ms": null,
-        "audio_duration_ms": null,
-        "audio_channels": null,
-        "audio_encoder_controls": null,
-        "mutation": null,
-        "mutation_byte_offset": null,
-        "metadata_payload_bytes": 0
-      }
-    },
-    {
       "file": "truncated.webm",
-      "sha256": "273fb28e7041d50aeecbbf036c5ba5c85ad811318f921a4fb36c1e25e219f9a2",
+      "sha256": "db23ea951a1f1d00c0ffa57f5126de9a4170910931bc80ab21dd23fc269a7fbc",
       "reference": null,
       "purpose": "Ends inside a video packet after a valid WebM header and earlier packets.",
       "libraries": {
@@ -874,7 +832,7 @@
     },
     {
       "file": "damaged.webm",
-      "sha256": "5f708cddd33eaf3e80bb4f2c01f96702510c2a250bc4a4af25c522a335c25679",
+      "sha256": "ed02560226e6e705b8234fc921b30136df04723e964b3f61bdc9988bd06018ee",
       "reference": null,
       "purpose": "Corrupts coded bytes inside a packet while leaving the WebM header intact.",
       "libraries": {
@@ -916,13 +874,8 @@
     },
     {
       "file": "oversized_metadata.webm",
-      "sha256": "a59d168b9c289a96ad7b643767789c8a3d4139ec143e053e551873637bf76312",
-      "reference": {
-        "file": "references/oversized_metadata.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
-        "backend": "av1-software"
-      },
+      "sha256": "0fa39ad3b6c3ee3a997452e7333511e8585312ac21188176775ef8e9cb82cc67",
+      "reference": null,
       "purpose": "Places 128 KiB of container metadata ahead of a much smaller video payload.",
       "libraries": {
         "libavcodec": "63.1.101",
@@ -959,6 +912,208 @@
         "mutation": null,
         "mutation_byte_offset": null,
         "metadata_payload_bytes": 131072
+      }
+    },
+    {
+      "file": "hardware_decode_256.webm",
+      "sha256": "a48edb65e47beae7c2bb456d4a72b4a67e2d08d41a9fa55311dd129e6ed5d91b",
+      "reference": {
+        "file": "references/hardware_decode_256.acvr",
+        "sha256": "04b4e41a05e8bd18830445ec483f71fe38f230fff57058b791914ba87943e745",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Exercises AV1 hardware decode above an ordinary 128x128 minimum coded extent.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=2:hierarchical-levels=2:enable-tf=1:enable-overlays=1"
+        },
+        "coded_dimensions": [256, 256],
+        "frame_count": 6,
+        "presentation_timestamps_ms": [0, 40, 80, 120, 160, 200],
+        "frame_durations_ms": [40, 40, 40, 40, 40, 40],
+        "gop_frames": 30,
+        "reordering": "AV1 show_existing_frame reuses a frame decoded earlier; AV1 has no B-frames",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 0,
+        "audio_duration_ms": 240,
+        "audio_channels": 2,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 128000,
+          "mapping_family": 0,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    }
+  ],
+  "author_media": [
+    {
+      "file": "author/h264_aac.mp4",
+      "sha256": "f4734c640dd7f2ca2b04fff34a327a1fbbc1532515b4972d1cf7a3b549241b2e",
+      "purpose": "Represents the H.264 and AAC MP4 most commonly dragged into an editor.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "MP4",
+        "video_codec": "H.264",
+        "audio_codec": "AAC",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libx264", "aac"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "aac", "-b:a", "64k", "-shortest", "-movflags", "+faststart", "-f", "mp4", "<output>"]
+      }
+    },
+    {
+      "file": "author/vp9_opus.webm",
+      "sha256": "a37018117aff868d67d606e5cda62940d1b9383e4a56222037b9c669a6f374d1",
+      "purpose": "Proves WebM is inspected for VP9 rather than assumed to contain AV1.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": "VP9",
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libvpx-vp9", "libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-crf", "40", "-b:v", "0", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "libopus", "-b:a", "64k", "-shortest", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/hevc.mp4",
+      "sha256": "76e4fff899ceb931a4ff3484e31fbacd29f01acdaa087df764bc80e0c0f210e2",
+      "purpose": "Exercises HEVC author media while recording when libx265 is unavailable.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "MP4",
+        "video_codec": "HEVC",
+        "audio_codec": null,
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libx265"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-map", "0:v:0", "-c:v", "libx265", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-x265-params", "pools=1:frame-threads=1:log-level=error", "-tag:v", "hvc1", "-an", "-movflags", "+faststart", "-f", "mp4", "<output>"]
+      }
+    },
+    {
+      "file": "author/animated.gif",
+      "sha256": "d74a9704a3a86a06c8bedcfb82c3f327dcc83f94fa4fd2946560712994dc0830",
+      "purpose": "Carries multiple GIF frames so animation is not mistaken for one still image.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "gif",
+        "container": "GIF",
+        "video_codec": "GIF",
+        "audio_codec": null,
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["gif"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.6", "-map", "0:v:0", "-c:v", "gif", "-an", "-f", "gif", "<output>"]
+      }
+    },
+    {
+      "file": "author/audio_only.webm",
+      "sha256": "579989250200859ac2a7ed33700e7fef8baf7f3064fa4cb32c5f35ea4bf40d1f",
+      "purpose": "Carries Opus in a WebM container but deliberately has no video track.",
+      "disposition": "reject",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": null,
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:a:0", "-c:a", "libopus", "-b:a", "64k", "-vn", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/ten_bit_av1.webm",
+      "sha256": "a215504932350cc4afe6c40f8e0e846706494570e0691d2383f269434340b8e2",
+      "purpose": "Carries AV1 Main-profile 10-bit 4:2:0 author video for import-time conversion.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": "AV1",
+        "audio_codec": null,
+        "av1_profile": "Main; 10-bit; 4:2:0",
+        "engine_refusal": "AV1 Main profile at 10-bit 4:2:0 is refused because every engine backend publishes only 8-bit 4:2:0 planes; preserving it would defer a guaranteed failure to runtime",
+        "encoders": ["libsvtav1"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-map", "0:v:0", "-c:v", "libsvtav1", "-preset", "9", "-crf", "35", "-pix_fmt", "yuv420p10le", "-svtav1-params", "keyint=5:pred-struct=1:lp=1", "-an", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/webm_content.mp4",
+      "sha256": "3f9a0368c9a381ab97de310be0b88b0fa7a9596e977cac4106ee5f9f33ff870b",
+      "purpose": "Stores VP9 and Opus WebM bytes under an MP4 suffix so content must outrank the name.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "WebM",
+        "video_codec": "VP9",
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libvpx-vp9", "libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-crf", "40", "-b:v", "0", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "libopus", "-b:a", "64k", "-shortest", "-f", "webm", "<output>"]
       }
     }
   ],
