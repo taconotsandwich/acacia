@@ -4,7 +4,6 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Acacia.SourceGenerator
@@ -73,7 +72,7 @@ namespace Acacia.SourceGenerator
                 properties.Add(new Property(
                     propertyName,
                     propertyKind,
-                    ManagedPropertyName(propertyName),
+                    GeneratorNaming.ManagedPropertyName(propertyName),
                     managedPropertyType!,
                     getter!,
                     setter!));
@@ -138,7 +137,7 @@ namespace Acacia.SourceGenerator
             {
                 return new ParseResult(path, null, null);
             }
-            if (!TrySplitManagedType(managedType, out string? managedNamespace, out string? className))
+            if (!GeneratorNaming.TrySplitManagedType(managedType, out string? managedNamespace, out string? className))
             {
                 return new ParseResult(path, null, $"managed_type '{managedType}' must be a fully qualified C# type name");
             }
@@ -290,49 +289,6 @@ namespace Acacia.SourceGenerator
             };
             return managedType != null;
         }
-
-        private static bool TrySplitManagedType(
-            string fullName,
-            out string? managedNamespace,
-            out string? className)
-        {
-            int separator = fullName.LastIndexOf('.');
-            managedNamespace = separator > 0 ? fullName.Substring(0, separator) : null;
-            className = separator > 0 ? fullName.Substring(separator + 1) : null;
-            if (managedNamespace == null || className == null || !IsIdentifier(className))
-            {
-                return false;
-            }
-            return managedNamespace.Split('.').All(IsIdentifier);
-        }
-
-        private static string ManagedPropertyName(string name)
-        {
-            var result = new StringBuilder();
-            bool uppercase = true;
-            foreach (char character in name)
-            {
-                if (!char.IsLetterOrDigit(character))
-                {
-                    uppercase = true;
-                    continue;
-                }
-                result.Append(uppercase ? char.ToUpperInvariant(character) : character);
-                uppercase = false;
-            }
-            if (result.Length == 0 || char.IsDigit(result[0]))
-            {
-                result.Insert(0, '_');
-            }
-            return result.ToString();
-        }
-
-        private static bool IsIdentifier(string value) =>
-            value.Length > 0
-            && (char.IsLetter(value[0]) || value[0] == '_')
-            && value.Skip(1).All(character => char.IsLetterOrDigit(character) || character == '_')
-            && SyntaxFacts.GetKeywordKind(value) == SyntaxKind.None
-            && SyntaxFacts.GetContextualKeywordKind(value) == SyntaxKind.None;
 
         private sealed class ParseResult
         {

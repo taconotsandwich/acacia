@@ -1,0 +1,98 @@
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace Acacia.SourceGenerator
+{
+    /// <summary>Naming rules shared by the descriptor-driven binding generators.</summary>
+    internal static class GeneratorNaming
+    {
+        /// <summary>Namespace for generated project types when the build exposes no RootNamespace.</summary>
+        internal const string FallbackNamespace = "Acacia.Generated";
+
+        /// <summary>
+        /// The namespace generated project types live in: the MSBuild RootNamespace
+        /// (surfaced as build_property.RootNamespace through CompilerVisibleProperty),
+        /// sanitized segment by segment, or <see cref="FallbackNamespace"/>.
+        /// </summary>
+        internal static string ProjectNamespace(AnalyzerConfigOptionsProvider options)
+        {
+            if (!options.GlobalOptions.TryGetValue("build_property.RootNamespace", out string? rootNamespace)
+                || string.IsNullOrWhiteSpace(rootNamespace))
+            {
+                return FallbackNamespace;
+            }
+
+            string sanitized = string.Join(
+                ".",
+                rootNamespace.Split('.').Select(SanitizeSegment).Where(segment => segment.Length > 0));
+            return sanitized.Length == 0 ? FallbackNamespace : sanitized;
+        }
+
+        internal static bool TrySplitManagedType(
+            string fullName,
+            out string? managedNamespace,
+            out string? className)
+        {
+            int separator = fullName.LastIndexOf('.');
+            managedNamespace = separator > 0 ? fullName.Substring(0, separator) : null;
+            className = separator > 0 ? fullName.Substring(separator + 1) : null;
+            if (managedNamespace == null || className == null || !IsIdentifier(className))
+            {
+                return false;
+            }
+            return managedNamespace.Split('.').All(IsIdentifier);
+        }
+
+        internal static string ManagedPropertyName(string name)
+        {
+            var result = new StringBuilder();
+            bool uppercase = true;
+            foreach (char character in name)
+            {
+                if (!char.IsLetterOrDigit(character))
+                {
+                    uppercase = true;
+                    continue;
+                }
+                result.Append(uppercase ? char.ToUpperInvariant(character) : character);
+                uppercase = false;
+            }
+            if (result.Length == 0 || char.IsDigit(result[0]))
+            {
+                result.Insert(0, '_');
+            }
+            return result.ToString();
+        }
+
+        internal static bool IsIdentifier(string value) =>
+            value.Length > 0
+            && (char.IsLetter(value[0]) || value[0] == '_')
+            && value.Skip(1).All(character => char.IsLetterOrDigit(character) || character == '_')
+            && SyntaxFacts.GetKeywordKind(value) == SyntaxKind.None
+            && SyntaxFacts.GetContextualKeywordKind(value) == SyntaxKind.None;
+
+        private static string SanitizeSegment(string segment)
+        {
+            var result = new StringBuilder();
+            foreach (char character in segment)
+            {
+                if (char.IsLetterOrDigit(character) || character == '_')
+                {
+                    result.Append(character);
+                }
+            }
+            if (result.Length == 0)
+            {
+                return string.Empty;
+            }
+            if (char.IsDigit(result[0]))
+            {
+                result.Insert(0, '_');
+            }
+            string value = result.ToString();
+            return IsIdentifier(value) ? value : "_" + value;
+        }
+    }
+}
