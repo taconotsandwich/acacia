@@ -10,8 +10,9 @@ use acacia_window::WindowId;
 use crate::action_stream::UiActionStream;
 use crate::canvas::UICanvas;
 use crate::canvas_state::{UICanvasState, UiDocumentAssets, UiDocumentStore};
-use crate::dom::{DomNode, DomTree};
+use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
+use crate::packages::UiPackageRegistry;
 
 use super::push_ui_action;
 
@@ -99,6 +100,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     let mut stream = resources.borrow_mut::<UiActionStream>();
     let assets = resources.borrow::<UiDocumentAssets>();
     let server = resources.borrow::<AssetServer>();
+    let packages = resources.borrow::<UiPackageRegistry>();
     let mut scratch = resources
         .borrow_mut::<UiCanvasSyncScratch>()
         .expect("inserted above");
@@ -184,17 +186,23 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         if let Some(doc) = cached_document.as_ref() {
             if canvas.document.state() == acacia_loader::HandleState::NotLoaded {
                 canvas.document.set_loading();
-                canvas.document.set_loaded(crate::document::UIDocument {
-                    dom: doc.dom.clone(),
-                    stylesheets: doc.stylesheets.clone(),
-                    css_hrefs: doc.css_hrefs.clone(),
-                });
+                canvas.document.set_loaded(doc.as_ref().clone());
             }
         }
 
         let loaded_document = canvas.document.get();
         let document = loaded_document.as_deref().or(cached_document.as_deref());
         if let Some(doc) = document {
+            // A document names the engine packages its elements need. This
+            // runtime either has them or it does not mount the document at
+            // all: half of a document is not a document.
+            if let Some(refusal) = document_package_refusal(packages.as_deref(), doc) {
+                tracing::error!(
+                    target: "acacia_ui::mount",
+                    "refused to mount UI document: {refusal}"
+                );
+                return;
+            }
             // The document's own catalog key anchors relative `<link>` hrefs.
             let document_key = server
                 .as_deref()
@@ -278,6 +286,23 @@ pub(super) fn reloaded_asset_ids(world: &World) -> HashSet<acacia_core::AssetId>
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Why this runtime cannot mount `doc`, or `None` when it can.
+///
+/// A runtime assembled without the package registry has no engine packages, so
+/// a document that needs one is refused there too.
+fn document_package_refusal(
+    packages: Option<&UiPackageRegistry>,
+    doc: &crate::document::UIDocument,
+) -> Option<crate::packages::UiPackageRefusal> {
+    if doc.packages.is_empty() {
+        return None;
+    }
+    match packages {
+        Some(packages) => packages.refusal(&doc.packages),
+        None => UiPackageRegistry::new().refusal(&doc.packages),
+    }
 }
 
 pub(super) fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
@@ -411,7 +436,7 @@ fn canvas_state_document_matches(
     doc: &crate::document::UIDocument,
     external_css_keys: &[String],
 ) -> bool {
-    dom_content_matches(&state.dom, &doc.dom)
+    acacia_ui_core::dom::content_matches(&state.dom, &doc.dom)
         && state.inline_stylesheet_count == doc.stylesheets.len()
         && state.stylesheets.get(..state.inline_stylesheet_count) == Some(&doc.stylesheets)
         && state.external_css_keys == external_css_keys
@@ -441,28 +466,6 @@ fn resolve_document_css_keys(
         }
     }
     keys
-}
-
-fn dom_content_matches(left: &DomTree, right: &DomTree) -> bool {
-    left.root == right.root
-        && left.nodes.len() == right.nodes.len()
-        && left
-            .nodes
-            .iter()
-            .zip(&right.nodes)
-            .all(|(left, right)| dom_node_content_matches(left, right))
-}
-
-fn dom_node_content_matches(left: &DomNode, right: &DomNode) -> bool {
-    left.kind == right.kind
-        && left.tag == right.tag
-        && left.id == right.id
-        && left.classes == right.classes
-        && left.attributes == right.attributes
-        && left.parent == right.parent
-        && left.children == right.children
-        && left.pseudo_state == right.pseudo_state
-        && left.scroll_offset == right.scroll_offset
 }
 
 /// Resolve an external stylesheet `href` against the document's own catalog

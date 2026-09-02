@@ -468,11 +468,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
             "text layout should populate the measure cache"
         );
         (
-            crate::document::UIDocument {
-                dom: state.dom.clone(),
-                stylesheets: state.stylesheets.clone(),
-                css_hrefs: Vec::new(),
-            },
+            crate::document::UIDocument::new(state.dom.clone(), state.stylesheets.clone()),
             state.measure_cache.len(),
         )
     };
@@ -519,7 +515,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
 }
 
 fn scaled_overlay_state(reference_resolution: [f32; 2]) -> UICanvasState {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     build_canvas_state_from_doc(

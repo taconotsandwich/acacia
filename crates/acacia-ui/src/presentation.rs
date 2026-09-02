@@ -134,8 +134,7 @@ fn find_authored_node(dom: &DomTree, authored_id: &str) -> Option<u32> {
     dom.nodes
         .iter()
         .position(|node| {
-            node.attribute("data-acacia-id") == Some(authored_id)
-                || node.id.as_deref() == Some(authored_id)
+            node.local_id.as_deref() == Some(authored_id) || node.id.as_deref() == Some(authored_id)
         })
         .map(|index| index as u32)
 }

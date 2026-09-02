@@ -1,18 +1,11 @@
-use acacia_core::AssetId;
-use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
 
 fn state() -> UICanvasState {
-    let loader = crate::UIDocumentLoader;
-    let mut context = LoadContext::new(AssetId::new());
-    let document = loader
-        .load(
-            br#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
-            &mut context,
-        )
-        .unwrap();
+    let document = crate::tests::document(
+        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+    );
     crate::systems::build_canvas_state_from_doc(
         &document,
         None,

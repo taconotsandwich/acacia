@@ -5,10 +5,21 @@ use acacia_ui::systems::{
     ui_style_resolution_system, UICanvasBuildConfig,
 };
 use acacia_ui::{
-    parse_ui_document, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasState,
-    UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasState, UIDocument, UiActionKind,
+    UiActionRecord, UiActionStream, UiDocumentStore,
 };
+use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+
+/// Compile a scenario's authored markup the way an import does, then project
+/// it into the document a canvas mounts.
+fn compile_scenario_document(html: &str) -> UIDocument {
+    let manifest =
+        assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
+    let compiled = compile_ui_document("scenario.html", html, &manifest)
+        .unwrap_or_else(|errors| panic!("scenario markup must compile:\n{errors}"));
+    UIDocument::from_compiled(&compiled)
+}
 
 pub struct HeadlessCanvas {
     world: World,
@@ -22,7 +33,7 @@ pub struct HeadlessCanvas {
 impl HeadlessCanvas {
     #[must_use]
     pub fn new(html: &str, width: u32, height: u32) -> Self {
-        let document = parse_ui_document(html);
+        let document = compile_scenario_document(html);
         let state = build_canvas_state_from_doc(
             &document,
             None,

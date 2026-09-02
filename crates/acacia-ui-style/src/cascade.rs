@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
-use crate::parser::{parse_inline_declaration, parse_inline_style, Stylesheet};
+use crate::parser::{parse_inline_declaration, Stylesheet};
 use crate::property::*;
 use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
 
@@ -72,18 +72,16 @@ impl StyleResolver {
             );
         }
 
-        if let Some(style) = dom.inline_style(node_index) {
-            for decl in parse_inline_style(style) {
-                matched.push(MatchedDeclaration {
-                    property: decl.property,
-                    important: decl.important,
-                    specificity: u32::MAX,
-                    source_order: order,
-                    origin: CascadeOrigin::Author,
-                    _marker: std::marker::PhantomData,
-                });
-                order += 1;
-            }
+        for decl in dom.inline_declarations(node_index) {
+            matched.push(MatchedDeclaration {
+                property: decl.property.clone(),
+                important: decl.important,
+                specificity: u32::MAX,
+                source_order: order,
+                origin: CascadeOrigin::Author,
+                _marker: std::marker::PhantomData,
+            });
+            order += 1;
         }
 
         for (property, value) in dom.inline_style_properties(node_index) {

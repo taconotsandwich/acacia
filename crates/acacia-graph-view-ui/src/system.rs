@@ -68,9 +68,7 @@ pub fn graph_view_ui_system(world: &mut World) {
                 surface.bind_canvas(canvas);
             }
             let projection = project_graph_view(&asset, graph.state());
-            if surface.projected_markup() != projection.markup()
-                && surface.replace_projected_markup(projection.markup().to_owned())
-            {
+            if surface.replace_projected_document(projection.into_document()) {
                 updated_documents.push((entity, surface.document().clone()));
             }
         },

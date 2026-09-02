@@ -41,7 +41,6 @@ acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-style = { path = "../acacia-ui-style" }
@@ -61,4 +60,9 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
+# Tests author documents the way a project does — as HTML and CSS the compiler
+# turns into the bytes the runtime mounts. The compiler is a build-time crate:
+# the runtime never depends on it.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }

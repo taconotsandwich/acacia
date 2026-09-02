@@ -221,11 +221,7 @@ impl ViewportRenderer {
                         snapshot.node_id
                     )
                 })?;
-                let document = acacia_ui::UIDocument {
-                    dom,
-                    stylesheets: state.stylesheets.clone(),
-                    css_hrefs: Vec::new(),
-                };
+                let document = acacia_ui::UIDocument::new(dom, state.stylesheets.clone());
                 acacia_ui::systems::replace_canvas_state_document(state, &document);
             }
             Ok(())

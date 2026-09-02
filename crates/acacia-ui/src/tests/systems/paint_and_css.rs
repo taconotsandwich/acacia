@@ -1,6 +1,6 @@
 #[test]
 fn ui_paint_preserves_image_then_child_text_order() {
-    let doc = crate::parse_ui_document(
+    let doc = crate::tests::document(
         r##"
             <html>
               <head>
@@ -387,7 +387,7 @@ pub(super) fn input_canvas_scaled(
 ) -> (World, acacia_core::Entity) {
     let logical_width = width as f32 / scale_factor as f32;
     let logical_height = height as f32 / scale_factor as f32;
-    let doc = crate::parse_ui_document(html);
+    let doc = crate::tests::document(html);
     let state = build_canvas_state_from_doc(
         &doc,
         None,

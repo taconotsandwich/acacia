@@ -37,6 +37,26 @@ impl Plugin for VideoPlugin {
             app.add_resource(VideoLoaderRegistered);
         }
 
+        // A compiled document that writes `<video>` records the video package
+        // it needs; a canvas refuses to mount one whose package this runtime
+        // has not registered. Installing the plugin is what registers it.
+        #[cfg(feature = "ui")]
+        {
+            if app
+                .world
+                .get_resource::<acacia_ui::UiPackageRegistry>()
+                .is_none()
+            {
+                app.add_resource(acacia_ui::UiPackageRegistry::new());
+            }
+            app.world
+                .get_resource_mut::<acacia_ui::UiPackageRegistry>()
+                .expect("the registry was just inserted when absent")
+                .register(acacia_ui::UiPackageDescriptor::from_fragment(
+                    &crate::authoring::video_authoring_fragment(),
+                ));
+        }
+
         #[cfg(feature = "ui")]
         if app.world.get_resource::<VideoUiScratch>().is_none() {
             app.add_resource(VideoUiScratch::new());

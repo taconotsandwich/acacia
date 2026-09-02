@@ -4,11 +4,7 @@ fn canvas_state_layout_root_follows_dom_root() {
     dom.add_node(0, "head");
     let body = dom.add_node(0, "body");
     dom.root = body;
-    let document = crate::document::UIDocument {
-        dom,
-        stylesheets: Vec::new(),
-        css_hrefs: Vec::new(),
-    };
+    let document = crate::document::UIDocument::new(dom, Vec::new());
 
     let state = build_canvas_state_from_doc(
         &document,
@@ -85,7 +81,7 @@ fn overlay_authoring_pointer_maps_preview_rect_to_target_layout() {
 
 #[test]
 fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let camera = acacia_core::Entity::new(42, 0);
@@ -125,7 +121,7 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
 
 #[test]
 fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let camera = acacia_core::Entity::new(42, 0);

@@ -16,8 +16,8 @@ pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use parser::{
     parse_inline_declaration, parse_inline_style, parse_inline_style_with_diagnostics,
-    parse_stylesheet, parse_stylesheet_with_diagnostics, CanonicalSelector, CssDiagnostic,
-    CssDropReason, CssLocation, Declaration, StyleParseError, StyleRule, Stylesheet,
+    parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics, CanonicalSelector,
+    CssDiagnostic, CssDropReason, CssLocation, Declaration, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,

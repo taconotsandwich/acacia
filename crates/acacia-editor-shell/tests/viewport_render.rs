@@ -250,6 +250,17 @@ fn render_ready_with(renderer: &mut ViewportRenderer, ready: fn(&[u8]) -> bool) 
     latest
 }
 
+/// The bytes an import writes for `markup`. The fixture stages the same
+/// compiled document the importer would have staged, because that is the only
+/// form the authoring preview mounts.
+fn compiled_ui_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
+        .to_bytes()
+}
+
 fn write_ui_fixture(project: &std::path::Path) {
     let ui_dir = project.join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
@@ -293,7 +304,7 @@ importer_id = "ui-document"
     .expect("parse registry");
     let savepoint = write.begin_savepoint().expect("begin savepoint");
     let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
-    std::fs::copy(ui_dir.join("hud.html"), &staged).expect("stage UI document");
+    std::fs::write(&staged, compiled_ui_document(hud_html)).expect("stage UI document");
     let prepared = savepoint
         .prepare(std::slice::from_ref(&staged))
         .expect("prepare UI document");

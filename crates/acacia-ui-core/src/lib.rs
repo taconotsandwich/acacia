@@ -12,7 +12,7 @@ pub use compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
-pub use document::UIDocument;
+pub use document::{UIDocument, UIDocumentLoader, UiDocumentPackage};
 pub use dom::{DomNode, DomNodeKind, DomTree};
 
 #[cfg(test)]

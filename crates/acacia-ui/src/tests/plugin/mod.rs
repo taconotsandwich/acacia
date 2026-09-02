@@ -103,7 +103,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn loaded_ui_document(markup: &str) -> Handle<UIDocument> {
     let handle = Handle::<UIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(crate::parse_ui_document(markup)));
+    assert!(handle.set_loaded(crate::tests::document(markup)));
     handle
 }
 

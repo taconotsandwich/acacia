@@ -48,12 +48,8 @@ fn data_acacia_id_for(state: &acacia_ui::UICanvasState, dom_index: u32) -> Optio
     let mut current = Some(dom_index);
     while let Some(idx) = current {
         let node = state.dom.nodes.get(idx as usize)?;
-        if let Some((_, value)) = node
-            .attributes
-            .iter()
-            .find(|(name, _)| name == "data-acacia-id")
-        {
-            return Some(value.clone());
+        if let Some(local_id) = &node.local_id {
+            return Some(local_id.clone());
         }
         current = node.parent;
     }

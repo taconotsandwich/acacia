@@ -27,3 +27,8 @@ pub mod viewport_preview_key;
     feature = "editor-package-acacia-rendering3d"
 ))]
 pub mod viewport_world;
+
+/// Documents for tests, authored the way a project authors them.
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+#[path = "tests/ui_documents.rs"]
+pub(crate) mod test_ui_documents;

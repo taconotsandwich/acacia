@@ -27,7 +27,7 @@ impl TestDomBuilder {
             id: id.map(str::to_owned),
             classes: classes.iter().map(|c| (*c).to_owned()).collect(),
             attributes: Vec::new(),
-            inline_style: None,
+            inline_style: Vec::new(),
             inline_style_properties: Vec::new(),
             pseudo_state: PseudoState::empty(),
             checked: false,

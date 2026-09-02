@@ -1,4 +1,4 @@
-use acacia_ui_style::{DomAccess, PseudoState};
+use acacia_ui_style::{parse_inline_style, Declaration, DomAccess, PseudoState};
 
 use super::UiDocumentElement;
 
@@ -6,6 +6,8 @@ struct StyleMatchNode<'a> {
     element: &'a UiDocumentElement,
     tag: String,
     classes: Vec<String>,
+    /// The authored `style` attribute, parsed once, as the cascade reads it.
+    inline_style: Vec<Declaration>,
     parent: Option<u32>,
     children: Vec<u32>,
 }
@@ -51,6 +53,9 @@ fn push_element<'a>(
             .split_whitespace()
             .map(ToOwned::to_owned)
             .collect(),
+        inline_style: attribute(element, "style")
+            .map(parse_inline_style)
+            .unwrap_or_default(),
         parent,
         children: Vec::new(),
     });
@@ -116,8 +121,8 @@ impl DomAccess for StyleMatchTree<'_> {
         attribute(self.nodes[idx as usize].element, name)
     }
 
-    fn inline_style(&self, idx: u32) -> Option<&str> {
-        self.attribute(idx, "style")
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].inline_style
     }
 
     fn is_checked(&self, idx: u32) -> bool {

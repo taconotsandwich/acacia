@@ -92,3 +92,24 @@ fn unclosed_elements_are_recovered_into_a_tree() {
     assert_eq!(source.node(span).unwrap().parent, Some(div));
     assert_eq!(source.direct_text(span).as_deref(), Some("unclosed"));
 }
+
+#[test]
+fn stray_closing_tags_do_not_end_the_document() {
+    let source = parse_ui_source("<div>text</div></div></div>");
+    let div = source.element_by_tag("div").expect("the div is parsed");
+
+    assert_eq!(source.direct_text(div).as_deref(), Some("text"));
+}
+
+#[test]
+fn nested_unclosed_inline_elements_keep_their_nesting() {
+    let source = parse_ui_source("<div><p><b>bold<i>italic");
+    let paragraph = source.element_by_tag("p").expect("the paragraph is parsed");
+    let bold = source.element_by_tag("b").expect("the bold run is parsed");
+    let italic = source
+        .element_by_tag("i")
+        .expect("the italic run is parsed");
+
+    assert_eq!(source.node(bold).unwrap().parent, Some(paragraph));
+    assert_eq!(source.node(italic).unwrap().parent, Some(bold));
+}

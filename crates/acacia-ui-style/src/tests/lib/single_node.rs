@@ -1,4 +1,5 @@
 use super::*;
+use crate::parser::Declaration;
 use crate::selector::DomAccess;
 
 struct TestDom {
@@ -10,7 +11,7 @@ struct TestDomNode {
     id: Option<String>,
     classes: Vec<String>,
     attributes: Vec<(String, String)>,
-    inline_style: Option<String>,
+    inline_style: Vec<Declaration>,
     inline_style_properties: Vec<(String, String)>,
     pseudo_state: PseudoState,
     checked: bool,
@@ -27,7 +28,7 @@ impl TestDom {
                 id: None,
                 classes: Vec::new(),
                 attributes: Vec::new(),
-                inline_style: None,
+                inline_style: Vec::new(),
                 inline_style_properties: Vec::new(),
                 pseudo_state: PseudoState::empty(),
                 checked: false,
@@ -56,7 +57,7 @@ impl TestDom {
     }
 
     fn with_inline_style(mut self, style: &str) -> Self {
-        self.nodes[0].inline_style = Some(style.to_owned());
+        self.nodes[0].inline_style = crate::parser::parse_inline_style(style);
         self
     }
 
@@ -107,8 +108,8 @@ impl DomAccess for TestDom {
             .find(|(attribute_name, _)| attribute_name == name)
             .map(|(_, value)| value.as_str())
     }
-    fn inline_style(&self, idx: u32) -> Option<&str> {
-        self.nodes[idx as usize].inline_style.as_deref()
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].inline_style
     }
     fn inline_style_properties(&self, idx: u32) -> Vec<(String, String)> {
         self.nodes[idx as usize].inline_style_properties.clone()

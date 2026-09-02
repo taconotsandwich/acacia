@@ -13,7 +13,6 @@ use crate::action_stream::UiActionStream;
 use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiFontAssets};
 use crate::css_loader::CssLoader;
 use crate::integration::UiImageResolvers;
-use crate::runtime_document::UIDocumentLoader;
 use crate::systems::{
     ui_action_stream_begin_frame_system, ui_canvas_sync_system, ui_css_load_system,
     ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
@@ -21,6 +20,7 @@ use crate::systems::{
     ui_style_resolution_system, ui_text_shaping_system, ui_transition_system, UiFrameContext,
     UiTransitionScratch,
 };
+use acacia_ui_core::UIDocumentLoader;
 
 pub struct UiPlugin;
 
@@ -82,10 +82,21 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<UiImageResolvers>().is_none() {
         app.add_resource(UiImageResolvers::new());
     }
+    // Engine packages register their descriptors here; a canvas refuses to
+    // mount a document that needs a package this runtime was not assembled
+    // with.
+    if app
+        .world
+        .get_resource::<crate::packages::UiPackageRegistry>()
+        .is_none()
+    {
+        app.add_resource(crate::packages::UiPackageRegistry::new());
+    }
 
-    // Ensure AssetServer exists and register the UIDocument loader so
-    // `.html` cache files imported with `type_name = "acacia.uicore.uidocument"` can be
-    // hydrated into `UIDocument` handles at runtime.
+    // Ensure AssetServer exists and register the UIDocument loader so the
+    // compiled documents an import writes with
+    // `type_name = "acacia.uicore.uidocument"` hydrate into `UIDocument`
+    // handles at runtime.
     if app.world.get_resource::<AssetServer>().is_none() {
         app.add_resource(AssetServer::new());
     }

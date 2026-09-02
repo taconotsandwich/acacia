@@ -303,11 +303,9 @@ fn ui_image_keys_reuses_seen_scratch() {
 // -----------------------------------------------------------------------
 
 fn empty_doc(css_hrefs: Vec<String>) -> crate::document::UIDocument {
-    crate::document::UIDocument {
-        dom: DomTree::new(),
-        stylesheets: Vec::new(),
-        css_hrefs,
-    }
+    let mut document = crate::document::UIDocument::new(DomTree::new(), Vec::new());
+    document.css_hrefs = css_hrefs;
+    document
 }
 
 fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> UICanvasState {
@@ -462,7 +460,7 @@ fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
 
 #[test]
 fn authored_css_display_rules_resolve_for_preview_state() {
-    let doc = crate::parse_ui_document(
+    let doc = crate::tests::document(
         r#"
             <html>
               <head>
@@ -496,7 +494,7 @@ fn authored_css_display_rules_resolve_for_preview_state() {
 
 #[test]
 fn runtime_style_transition_repaints_nested_absolute_panel() {
-    let doc = crate::parse_ui_document(
+    let doc = crate::tests::document(
         r##"
             <html>
               <head>

@@ -60,7 +60,9 @@ acacia-ui = { path = "../acacia-ui" }
 # features rather than leaning on defaults.
 acacia-vfx = { path = "../acacia-vfx", features = ["particles2d", "particles3d"] }
 acacia-storage = { path = "../acacia-storage" }
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+# Content-group packing reads the compiled UI documents the import wrote;
+# nothing in a build parses markup, so the compiler stays out of the graph.
+acacia-ui-core = { path = "../acacia-ui-core" }
 cargo_metadata = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
@@ -74,4 +76,8 @@ libloading.workspace = true
 
 [dev-dependencies]
 acacia-import = { path = "../acacia-import", features = ["import-worker-fixtures"] }
+# Tests stage UI documents the way a project does: markup compiled to the
+# bytes an import writes.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }

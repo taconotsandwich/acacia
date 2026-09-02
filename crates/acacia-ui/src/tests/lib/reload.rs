@@ -8,7 +8,7 @@
 fn loaded_document_handle(markup: &str) -> Handle<UIDocument> {
     let handle = Handle::<UIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(crate::parse_ui_document(markup)));
+    assert!(handle.set_loaded(crate::tests::document(markup)));
     handle
 }
 
@@ -87,7 +87,7 @@ fn bound_document_reload_rebuilds_canvas_from_new_content() {
     // A rebuild clears cached geometry; seed an entry so we can prove it ran.
     seed_geometry_cache(&mut world, entity);
 
-    assert!(handle.reload_with(crate::parse_ui_document(r#"<div id="label">new</div>"#)));
+    assert!(handle.reload_with(crate::tests::document(r#"<div id="label">new</div>"#)));
     deliver_reload_event(&mut world, handle.id());
     ui_canvas_sync_system(&mut world);
 
@@ -111,7 +111,7 @@ fn unrelated_asset_reload_leaves_canvas_untouched() {
 
     // Swap genuinely different content onto the handle, then fire a reload for a
     // DIFFERENT asset id. The canvas binds a different id, so it must ignore it.
-    assert!(handle.reload_with(crate::parse_ui_document(r#"<div id="label">changed</div>"#)));
+    assert!(handle.reload_with(crate::tests::document(r#"<div id="label">changed</div>"#)));
     let unrelated = AssetId::new();
     assert_ne!(unrelated, handle.id());
     deliver_reload_event(&mut world, unrelated);
@@ -139,7 +139,7 @@ fn identical_document_reload_preserves_canvas_caches() {
     // Reload the bound document with byte-identical content and fire its reload
     // event. Per `replace_canvas_state_document`'s contract, identical content
     // is a no-op that preserves caches rather than churning the DOM arena.
-    assert!(handle.reload_with(crate::parse_ui_document(markup)));
+    assert!(handle.reload_with(crate::tests::document(markup)));
     deliver_reload_event(&mut world, handle.id());
     ui_canvas_sync_system(&mut world);
 

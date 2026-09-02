@@ -15,6 +15,16 @@ fn enter_loads_world_and_reports_logs() {
     assert!((body_y(&readback) - 10.0).abs() < 1e-4);
 }
 
+/// The bytes an import writes for `markup`. Play mounts the compiled document
+/// the importer staged, so the fixture stages exactly that.
+fn compiled_ui_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
+        .to_bytes()
+}
+
 #[test]
 fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let project = tempfile::tempdir().unwrap();
@@ -22,11 +32,8 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let asset_id = AssetId::new();
     let ui_dir = project.path().join("assets/ui");
     std::fs::create_dir_all(&ui_dir).unwrap();
-    std::fs::write(
-        ui_dir.join("hud.html"),
-        "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>",
-    )
-    .unwrap();
+    let markup = "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>";
+    std::fs::write(ui_dir.join("hud.html"), markup).unwrap();
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
@@ -35,7 +42,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
-    std::fs::copy(ui_dir.join("hud.html"), &staged).unwrap();
+    std::fs::write(&staged, compiled_ui_document(markup)).unwrap();
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let output = prepared.outputs().next().unwrap();
     let object_sha256 = output.object_sha256().clone();

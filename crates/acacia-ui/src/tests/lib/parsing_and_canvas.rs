@@ -13,10 +13,8 @@ use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};
-use crate::document::UIDocument;
-use crate::runtime_document::UIDocumentLoader;
+use crate::document::{UIDocument, UIDocumentLoader};
 use crate::geometry_cache::NodeGeometry;
-use crate::runtime_document::parse_html;
 use crate::plugin::UiPlugin;
 use crate::systems::{
     build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system, ui_paint_system,
@@ -24,11 +22,11 @@ use crate::systems::{
 };
 
 #[test]
-fn parse_simple_html() {
-    let dom = parse_html(r#"<div id="a"><span class="b">hello</span></div>"#);
+fn document_exposes_ids_classes_and_text() {
+    let dom = crate::tests::document(r#"<div id="a"><span class="b">hello</span></div>"#).dom;
 
-    // html5ever wraps content in html > head + body, so we look for our
-    // elements within the generated structure.
+    // The compiled document is the authored body, so the authored elements
+    // are the tree the runtime mounts.
     let div = dom.query_selector("#a").expect("should find div#a");
     let div_node = dom.node(div);
     assert_eq!(div_node.tag, "div");
@@ -42,8 +40,8 @@ fn parse_simple_html() {
 }
 
 #[test]
-fn parse_preserves_sibling_elements() {
-    let dom = parse_html(r#"<div id="a"></div><div id="b"></div>"#);
+fn sibling_elements_stay_siblings() {
+    let dom = crate::tests::document(r#"<div id="a"></div><div id="b"></div>"#).dom;
     let a = dom.query_selector("#a").expect("should find div#a");
     let b = dom.query_selector("#b").expect("should find div#b");
 
@@ -55,10 +53,10 @@ fn parse_preserves_sibling_elements() {
 }
 
 #[test]
-fn parse_preserves_mixed_content_in_source_order() {
-    let dom = parse_html(
+fn mixed_content_stays_in_source_order() {
+    let dom = crate::tests::document(
         r#"<div id="mixed">before<span id="middle">middle</span>after</div>"#,
-    );
+    ).dom;
     let mixed = dom.query_selector("#mixed").expect("mixed element");
     let middle = dom.query_selector("#middle").expect("middle element");
     let children = &dom.node(mixed).children;
@@ -74,9 +72,9 @@ fn parse_preserves_mixed_content_in_source_order() {
 
 #[test]
 fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
-    let dom = parse_html(
+    let dom = crate::tests::document(
         r#"<div id="mixed">before<span id="only"></span>after</div><div id="text-only">content</div>"#,
-    );
+    ).dom;
     let only = dom.query_selector("#only").expect("only element child");
     let text_only = dom.query_selector("#text-only").expect("text-only element");
     let sheet = parse_stylesheet(
@@ -92,16 +90,8 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 }
 
 #[test]
-fn parse_malformed_html() {
-    let dom = parse_html("<div><span>unclosed");
-    // html5ever recovers from malformed HTML gracefully
-    let span = dom.query_selector("span");
-    assert!(span.is_some(), "html5ever should recover and create span");
-}
-
-#[test]
 fn query_selector_by_tag() {
-    let dom = parse_html("<div><p>text</p></div>");
+    let dom = crate::tests::document("<div><p>text</p></div>").dom;
     let p = dom.query_selector("p");
     assert!(p.is_some());
     let p_node = dom.node(p.unwrap());
@@ -110,7 +100,7 @@ fn query_selector_by_tag() {
 
 #[test]
 fn query_selector_by_id() {
-    let dom = parse_html(r#"<div id="foo">test</div>"#);
+    let dom = crate::tests::document(r#"<div id="foo">test</div>"#).dom;
     let found = dom.query_selector("#foo");
     assert!(found.is_some());
     assert_eq!(dom.node(found.unwrap()).tag, "div");
@@ -118,7 +108,7 @@ fn query_selector_by_id() {
 
 #[test]
 fn query_selector_by_class() {
-    let dom = parse_html(r#"<span class="bar baz">test</span>"#);
+    let dom = crate::tests::document(r#"<span class="bar baz">test</span>"#).dom;
     let found = dom.query_selector(".bar");
     assert!(found.is_some());
     let found_baz = dom.query_selector(".baz");
@@ -127,7 +117,7 @@ fn query_selector_by_class() {
 
 #[test]
 fn query_selector_not_found() {
-    let dom = parse_html("<div>hello</div>");
+    let dom = crate::tests::document("<div>hello</div>").dom;
     assert!(dom.query_selector("#nonexistent").is_none());
     assert!(dom.query_selector(".nonexistent").is_none());
     assert!(dom.query_selector("button").is_none());
@@ -138,10 +128,12 @@ fn css_extraction_from_style_tag() {
     use acacia_core::AssetId;
     use acacia_loader::loader::{AssetLoader, LoadContext};
 
-    let html = r#"<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#;
+    let bytes = crate::tests::compiled_bytes(
+        r#"<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
+    );
     let loader = UIDocumentLoader;
     let mut ctx = LoadContext::new(AssetId::new());
-    let doc = loader.load(html.as_bytes(), &mut ctx).unwrap();
+    let doc = loader.load(&bytes, &mut ctx).unwrap();
     assert!(
         !doc.stylesheets.is_empty(),
         "should extract at least one stylesheet from <style> tag"
@@ -205,14 +197,14 @@ fn plugin_registers_ui_document_loader() {
         .get_resource::<AssetServer>()
         .expect("AssetServer should be inserted by UiPlugin");
 
-    let html = b"<html><body><div id=\"a\">hi</div></body></html>";
+    let bytes = crate::tests::compiled_bytes(r#"<html><body><div id="a">hi</div></body></html>"#);
     let id = AssetId::new();
-    let handle = server.load_from_bytes::<UIDocument>(id, html);
+    let handle = server.load_from_bytes::<UIDocument>(id, &bytes);
 
     assert_eq!(
         handle.state(),
         HandleState::Loaded,
-        "UIDocumentLoader should hydrate raw HTML bytes synchronously"
+        "UIDocumentLoader should hydrate compiled document bytes synchronously"
     );
     let doc = handle.get().expect("UIDocument should be available");
     assert!(
@@ -223,7 +215,7 @@ fn plugin_registers_ui_document_loader() {
 
 #[test]
 fn ui_layout_recomputes_when_screen_space_viewport_changes() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -292,7 +284,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
 
 #[test]
 fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -341,7 +333,7 @@ fn layout_size_for_screen_match_mode(
     screen_match_mode: CanvasScreenMatchMode,
     viewport_size: [u32; 2],
 ) -> [f32; 2] {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -408,7 +400,7 @@ fn scale_with_screen_size_shrink_keeps_layout_area_within_reference() {
 
 #[test]
 fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -461,7 +453,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
 
 #[test]
 fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -523,7 +515,7 @@ fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
 
 #[test]
 fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -579,7 +571,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
 
 #[test]
 fn screen_space_camera_authoring_preview_layout_uses_target_size() {
-    let document = crate::parse_ui_document(
+    let document = crate::tests::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();

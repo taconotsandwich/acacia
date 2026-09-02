@@ -12,10 +12,10 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
     app.world.insert_resource(UiDocumentStore::new());
 
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><video src=\"{}\" autoplay=\"true\"></video></div>",
         video.to_string_lossy()
     );
-    let document = parse_ui_document(&markup);
+    let document = document(&markup);
     let canvas = build_canvas_state_from_doc(
         &document,
         None,

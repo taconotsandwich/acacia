@@ -189,7 +189,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .expect("AssetServer should be registered")
         .load_from_bytes::<UIDocument>(
             document,
-            b"<html><body><div id=\"loaded\">hi</div></body></html>",
+            &crate::tests::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
         );
     assert!(
         loaded_doc.get().is_some(),
@@ -296,7 +296,7 @@ fn dom_tree_structure() {
 
 #[test]
 fn dom_node_attributes() {
-    let dom = parse_html(r#"<div id="main" class="container wide" data-x="42">text</div>"#);
+    let dom = crate::tests::document(r#"<div id="main" class="container wide" data-x="42">text</div>"#).dom;
     let main = dom.query_selector("#main").expect("should find #main");
     let node = dom.node(main);
     assert_eq!(node.id.as_deref(), Some("main"));
@@ -306,44 +306,6 @@ fn dom_node_attributes() {
         .attributes
         .iter()
         .any(|(k, v)| k == "data-x" && v == "42"));
-}
-
-// ---------------------------------------------------------------------------
-// Malformed HTML recovery tests
-// ---------------------------------------------------------------------------
-
-#[test]
-fn parse_malformed_html_unclosed_span() {
-    // html5ever should recover from an unclosed <span> inside <div>
-    let dom = parse_html("<div><span>hello</div>");
-    let span = dom.query_selector("span");
-    assert!(
-        span.is_some(),
-        "html5ever should recover and create span from unclosed markup"
-    );
-    let span_node = dom.node(span.unwrap());
-    assert_eq!(span_node.tag, "span");
-    assert_eq!(dom.direct_text_content(span.unwrap()).as_deref(), Some("hello"));
-}
-
-#[test]
-fn parse_malformed_html_extra_closing_tag() {
-    let dom = parse_html("<div>text</div></div></div>");
-    let div = dom.query_selector("div");
-    assert!(div.is_some(), "should still produce a div");
-}
-
-#[test]
-fn parse_malformed_html_nested_unclosed_tags() {
-    let dom = parse_html("<div><p><b>bold<i>italic");
-    // Should not panic and produce at least some structure
-    let b = dom.query_selector("b");
-    assert!(
-        b.is_some(),
-        "html5ever should recover from nested unclosed tags"
-    );
-    let i = dom.query_selector("i");
-    assert!(i.is_some(), "html5ever should recover and create <i> tag");
 }
 
 // ---------------------------------------------------------------------------

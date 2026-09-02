@@ -10,11 +10,12 @@ use acacia_graph_view::{
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
-    parse_ui_document_with_diagnostics, systems::ui_canvas_sync_system, CanvasScaleMode,
-    CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiActionModifiers, UiActionPayload,
-    UiActionPayloadData, UiActionScroll, UiActionStream, UiDocumentStore, UiPointerButton,
-    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    systems::ui_canvas_sync_system, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas,
+    UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll,
+    UiActionStream, UiDocumentStore, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiUnitScalar,
 };
+use acacia_ui_style::{parse_stylesheet_with_diagnostics, CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
 
 use crate::{
@@ -32,7 +33,18 @@ const GROUP: u128 = 8;
 const NOTE: u128 = 9;
 
 #[test]
-fn projection_is_supported_html_with_escaped_content_and_stable_ids() {
+fn the_fixed_stylesheet_uses_only_supported_properties() {
+    let (stylesheet, diagnostics) =
+        parse_stylesheet_with_diagnostics(crate::projection::style::GRAPH_VIEW_CSS);
+    assert!(
+        diagnostics.is_empty(),
+        "the graph view stylesheet must be fully supported: {diagnostics:#?}"
+    );
+    assert!(!stylesheet.rules.is_empty());
+}
+
+#[test]
+fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     let asset = fixture_asset();
     let node = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
     let mut state = acacia_graph_view::GraphViewState::default();
@@ -60,24 +72,24 @@ fn projection_is_supported_html_with_escaped_content_and_stable_ids() {
     state.set_telemetry(&asset, node, telemetry).unwrap();
 
     let projection = project_graph_view(&asset, &state);
-    let (_, diagnostics) = parse_ui_document_with_diagnostics(projection.markup());
-    assert!(
-        diagnostics.is_empty(),
-        "generated runtime CSS must be fully supported: {diagnostics:#?}"
-    );
-    assert!(!projection.markup().contains("<script"));
-    assert!(!projection.markup().contains("<img"));
-    assert!(!projection.markup().contains("injected-diagnostic\">"));
-    assert!(projection
-        .markup()
-        .contains("&lt;script id=&quot;injected&quot;&gt;"));
-    assert!(projection.markup().contains("is-selected is-hovered"));
-    assert!(projection
-        .markup()
-        .contains("telemetry-running diagnostic-warning"));
-    assert!(projection.markup().contains("left:42.000px"));
-
     let document = projection.document();
+
+    // Asset strings are content, never structure: the tag vocabulary is the
+    // one this crate writes, and an asset cannot add to it.
+    for dom_node in &document.dom.nodes {
+        assert!(
+            !matches!(dom_node.tag.as_str(), "script" | "img"),
+            "asset text never becomes an element: {}",
+            dom_node.tag
+        );
+    }
+    assert!(document.dom.query_selector("#injected").is_none());
+    assert!(document
+        .dom
+        .query_selector("#injected-diagnostic")
+        .is_none());
+    assert!(document.dom.query_selector("#injected-preview").is_none());
+
     let expected = [
         format!("graph-node-{}", Uuid::from_u128(NODE_A)),
         format!("graph-port-{}", Uuid::from_u128(PORT_A)),
@@ -100,11 +112,49 @@ fn projection_is_supported_html_with_escaped_content_and_stable_ids() {
             "stable graph DOM nodes expose their baked id"
         );
     }
-    assert!(document.dom.query_selector("#injected").is_none());
-    assert!(document
+
+    let node_index = document
         .dom
-        .query_selector("#injected-diagnostic")
-        .is_none());
+        .query_selector(&format!("#graph-node-{}", Uuid::from_u128(NODE_A)))
+        .expect("the selected node is projected");
+    let projected_node = document.dom.node(node_index);
+    assert_eq!(
+        projected_node.classes,
+        vec![
+            "graph-node".to_owned(),
+            "is-selected".to_owned(),
+            "is-hovered".to_owned(),
+            "has-telemetry".to_owned(),
+            "telemetry-running".to_owned(),
+            "diagnostic-warning".to_owned(),
+        ]
+    );
+    assert!(projected_node.inline_style.iter().any(
+        |declaration| declaration.property == CssProperty::Left(LengthPercentageAuto::Px(42.0))
+    ));
+
+    // The node label reaches the document verbatim, as text.
+    let header = document
+        .dom
+        .element_children(node_index)
+        .find(|child| document.dom.node(*child).tag == "header")
+        .expect("every node has a header");
+    let label = document
+        .dom
+        .element_children(header)
+        .next()
+        .expect("the header opens with its label");
+    assert_eq!(
+        document.dom.direct_text_content(label).as_deref(),
+        Some("Compute <script id=\"injected\">bad</script> & \"x\"")
+    );
+
+    let stylesheet = document
+        .stylesheets
+        .first()
+        .expect("the projection carries the fixed stylesheet");
+    assert!(!stylesheet.rules.is_empty());
+    assert!(document.packages.is_empty());
 }
 
 #[test]

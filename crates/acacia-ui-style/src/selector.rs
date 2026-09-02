@@ -12,6 +12,7 @@ use selectors::parser::{self, NonTSPseudoClass, ParseRelative, SelectorImpl};
 use selectors::Element;
 use selectors::SelectorList;
 
+use crate::parser::Declaration;
 use crate::pseudo::PseudoState;
 
 /// Trait providing read-only DOM tree access for CSS selector matching.
@@ -42,8 +43,11 @@ pub trait DomAccess {
         None
     }
 
-    fn inline_style(&self, _idx: u32) -> Option<&str> {
-        None
+    /// The element's `style` attribute, already parsed. A compiled document
+    /// carries declarations, never the authored text, so nothing downstream of
+    /// the compiler parses an inline style again.
+    fn inline_declarations(&self, _idx: u32) -> &[Declaration] {
+        &[]
     }
 
     fn inline_style_properties(&self, _idx: u32) -> Vec<(String, String)> {

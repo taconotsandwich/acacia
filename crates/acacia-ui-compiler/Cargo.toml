@@ -7,9 +7,6 @@ publish = false
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = [
-    "std",
-] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }

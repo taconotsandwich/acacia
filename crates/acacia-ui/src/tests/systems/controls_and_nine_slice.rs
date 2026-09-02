@@ -298,7 +298,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn native_control_state_resets_on_document_reload() {
-    let doc = crate::parse_ui_document(TOGGLE_DOC);
+    let doc = crate::tests::document(TOGGLE_DOC);
     let mut state = build_canvas_state_from_doc(
         &doc,
         None,

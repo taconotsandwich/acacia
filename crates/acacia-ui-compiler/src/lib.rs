@@ -14,7 +14,6 @@
 pub mod compile;
 pub mod diagnostic;
 pub mod manifest;
-pub mod runtime_document;
 pub mod source;
 
 pub use compile::compile_ui_document;

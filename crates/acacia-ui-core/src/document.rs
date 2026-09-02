@@ -1,7 +1,18 @@
-use acacia_core::{Asset, Resource};
-use acacia_ui_style::Stylesheet;
+//! The document a canvas mounts, and the loader that reads one.
+//!
+//! A document reaches the runtime as the compiled tables an import wrote:
+//! bytes carrying their schema version, nodes whose identity is already
+//! resolved, and declarations already parsed. Projecting them into the runtime
+//! DOM is copying, not parsing — the runtime has no HTML or stylesheet source
+//! to interpret.
 
-use crate::dom::DomTree;
+use acacia_core::{Asset, Resource};
+use acacia_loader::error::AssetError;
+use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_ui_style::{parse_style_rule, Declaration, StyleRule, Stylesheet};
+
+use crate::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
+use crate::dom::{DomNode, DomTree};
 
 #[derive(Clone)]
 pub struct UIDocument {
@@ -9,9 +20,174 @@ pub struct UIDocument {
     pub stylesheets: Vec<Stylesheet>,
     /// External stylesheet paths from `<link rel="stylesheet">` tags, for deferred loading.
     pub css_hrefs: Vec<String>,
+    /// The engine packages a runtime must have registered before it may mount
+    /// this document. Empty for a document a runtime built itself.
+    pub packages: Vec<UiDocumentPackage>,
 }
 
 impl Resource for UIDocument {}
 impl Asset for UIDocument {
     const TYPE_NAME: &'static str = "acacia.uicore.uidocument";
 }
+
+/// One engine package a document was compiled against.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiDocumentPackage {
+    /// The package's owner key.
+    pub owner: String,
+    /// The authoring schema version the document was compiled against.
+    pub schema_version: u32,
+    /// The mounted extension the package's elements need, when it names one.
+    pub runtime_extension: Option<String>,
+}
+
+impl UIDocument {
+    /// A document built by the runtime itself, from nodes and rules it owns.
+    pub fn new(dom: DomTree, stylesheets: Vec<Stylesheet>) -> Self {
+        Self {
+            dom,
+            stylesheets,
+            css_hrefs: Vec::new(),
+            packages: Vec::new(),
+        }
+    }
+
+    /// The runtime document `compiled` describes.
+    pub fn from_compiled(compiled: &CompiledUiDocument) -> Self {
+        Self {
+            dom: compiled_dom(compiled),
+            stylesheets: vec![compiled_stylesheet(compiled)],
+            css_hrefs: compiled.stylesheet_links().map(str::to_owned).collect(),
+            packages: compiled
+                .packages()
+                .iter()
+                .map(|package| UiDocumentPackage {
+                    owner: compiled.string(package.owner).to_owned(),
+                    schema_version: package.schema_version,
+                    runtime_extension: package
+                        .runtime_extension
+                        .map(|key| compiled.string(key).to_owned()),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The compiled node table as runtime DOM nodes, in document order from the
+/// compiled root.
+fn compiled_dom(compiled: &CompiledUiDocument) -> DomTree {
+    let mut nodes = Vec::with_capacity(compiled.nodes().len());
+    push_compiled_node(compiled, compiled.root(), None, &mut nodes);
+    DomTree { nodes, root: 0 }
+}
+
+fn push_compiled_node(
+    compiled: &CompiledUiDocument,
+    id: CompiledNodeId,
+    parent: Option<u32>,
+    nodes: &mut Vec<DomNode>,
+) -> u32 {
+    let index = nodes.len() as u32;
+    let Some(node) = compiled.node(id) else {
+        return index;
+    };
+    let mut dom = match &node.kind {
+        CompiledNodeKind::Text(text) => {
+            DomNode::new_text(compiled.strings().get(*text).unwrap_or_default())
+        }
+        CompiledNodeKind::Element(element) => {
+            let mut dom = DomNode::new(compiled.string(element.tag));
+            dom.id = element.dom_id.map(|id| compiled.string(id).to_owned());
+            dom.classes = element
+                .classes
+                .iter()
+                .map(|class| compiled.string(*class).to_owned())
+                .collect();
+            dom.local_id = element.local_id.map(|id| compiled.string(id).to_owned());
+            dom.attributes = element
+                .attributes
+                .iter()
+                .map(|attribute| {
+                    (
+                        compiled.string(attribute.name).to_owned(),
+                        compiled.string(attribute.value).to_owned(),
+                    )
+                })
+                .collect();
+            dom.inline_style = element
+                .inline_style
+                .iter()
+                .map(|declaration| Declaration {
+                    property: declaration.property.clone(),
+                    important: declaration.important,
+                })
+                .collect();
+            dom
+        }
+    };
+    dom.parent = parent;
+    nodes.push(dom);
+
+    if let CompiledNodeKind::Element(element) = &node.kind {
+        for child in &element.children {
+            let child = push_compiled_node(compiled, *child, Some(index), nodes);
+            nodes[index as usize].children.push(child);
+        }
+    }
+    index
+}
+
+/// The document's authored rules, in the order they were authored in.
+fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
+    let mut rules: Vec<_> = compiled.rules().iter().collect();
+    rules.sort_by_key(|rule| rule.order);
+    let rules: Vec<StyleRule> = rules
+        .into_iter()
+        .filter_map(|rule| {
+            let selector = compiled.string(rule.selector);
+            let declarations = rule
+                .declarations
+                .iter()
+                .map(|declaration| Declaration {
+                    property: declaration.property.clone(),
+                    important: declaration.important,
+                })
+                .collect();
+            match parse_style_rule(selector, declarations) {
+                Ok(rule) => Some(rule),
+                Err(error) => {
+                    // The compiler wrote this selector in the form this parser
+                    // produces, so a rejection here means the bytes disagree
+                    // with the runtime's selector grammar.
+                    tracing::warn!(
+                        target: "acacia_ui::css",
+                        "dropped compiled rule `{selector}`: {error}"
+                    );
+                    None
+                }
+            }
+        })
+        .collect();
+    Stylesheet { rules }
+}
+
+/// Loads the compiled bytes an import wrote into the document a canvas mounts.
+pub struct UIDocumentLoader;
+
+impl AssetLoader for UIDocumentLoader {
+    type Asset = UIDocument;
+
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<UIDocument, AssetError> {
+        let compiled = CompiledUiDocument::from_bytes(bytes)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        Ok(UIDocument::from_compiled(&compiled))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["html"]
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/document/mod.rs"]
+mod tests;

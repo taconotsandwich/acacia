@@ -169,7 +169,7 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
     let node_id = Uuid::new_v4();
     let entity = renderer.app.world.spawn();
     let authored_doc =
-        acacia_ui::parse_ui_document(r#"<html><body><div id="play">old</div></body></html>"#);
+        crate::test_ui_documents::document(r#"<html><body><div id="play">old</div></body></html>"#);
     let handle = Handle::<acacia_ui::UIDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored_doc);
@@ -182,7 +182,7 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
     acacia_ui::systems::ui_canvas_sync_system(&mut renderer.app.world);
 
     let mut document =
-        acacia_ui::parse_ui_document(r#"<html><body><div id="play">new</div></body></html>"#);
+        crate::test_ui_documents::document(r#"<html><body><div id="play">new</div></body></html>"#);
     let play = document
         .dom
         .nodes
@@ -234,7 +234,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .world
         .add_component(entity, LocalTransform2D::identity());
 
-    let authored_doc = acacia_ui::parse_ui_document(
+    let authored_doc = crate::test_ui_documents::document(
         r#"<html><body><div id="state">static edit document</div></body></html>"#,
     );
     let handle = Handle::<acacia_ui::UIDocument>::new(AssetId::new());
@@ -247,7 +247,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     acacia_ui::systems::ui_canvas_sync_system(&mut renderer.app.world);
 
     let live = test_world(vec![node_2d(node_id, [12.0, 34.0])]);
-    let runtime_doc = acacia_ui::parse_ui_document(
+    let runtime_doc = crate::test_ui_documents::document(
         r#"<html><body><div id="state">runtime composed document</div></body></html>"#,
     );
 
@@ -302,7 +302,7 @@ pub(super) const PREVIEW_PICK_FIXTURE: &str = concat!(
 
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn loaded_ui_document(source: &str) -> Handle<acacia_ui::UIDocument> {
-    let document = acacia_ui::parse_ui_document(source);
+    let document = crate::test_ui_documents::document(source);
     let handle = Handle::<acacia_ui::UIDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(document);
@@ -364,11 +364,7 @@ pub(super) fn preview_dom_index(state: &acacia_ui::UICanvasState, acacia_id: &st
         .dom
         .nodes
         .iter()
-        .position(|node| {
-            node.attributes
-                .iter()
-                .any(|(name, value)| name == "data-acacia-id" && value == acacia_id)
-        })
+        .position(|node| node.local_id.as_deref() == Some(acacia_id))
         .expect("element present in preview DOM") as u32
 }
 

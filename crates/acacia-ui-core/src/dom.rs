@@ -1,5 +1,5 @@
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{ComputedStyle, DomAccess, PseudoState};
+use acacia_ui_style::{ComputedStyle, Declaration, DomAccess, PseudoState};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomNodeKind {
@@ -13,7 +13,13 @@ pub struct DomNode {
     pub tag: String,
     pub id: Option<String>,
     pub classes: Vec<String>,
+    /// The authored `data-acacia-id`, the name a consumer addresses this
+    /// element by inside its document.
+    pub local_id: Option<String>,
     pub attributes: Vec<(String, String)>,
+    /// The authored `style` attribute, parsed once when the document was
+    /// compiled.
+    pub inline_style: Vec<Declaration>,
     pub parent: Option<u32>,
     /// Element and text children in source order.
     pub children: Vec<u32>,
@@ -32,7 +38,9 @@ impl DomNode {
             tag: tag.to_owned(),
             id: None,
             classes: Vec::new(),
+            local_id: None,
             attributes: Vec::new(),
+            inline_style: Vec::new(),
             parent: None,
             children: Vec::new(),
             dirty: DirtyFlags::all(),
@@ -262,6 +270,35 @@ impl Default for DomTree {
     }
 }
 
+/// Whether two trees hold the same authored and runtime content.
+///
+/// Compares what a document says, not what a mounted instance derived from it:
+/// computed style, dirty flags, layout nodes and taffy identity are excluded.
+/// This is how a rebuild decides whether anything actually changed.
+pub fn content_matches(left: &DomTree, right: &DomTree) -> bool {
+    left.root == right.root
+        && left.nodes.len() == right.nodes.len()
+        && left
+            .nodes
+            .iter()
+            .zip(&right.nodes)
+            .all(|(left, right)| node_content_matches(left, right))
+}
+
+fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
+    left.kind == right.kind
+        && left.tag == right.tag
+        && left.id == right.id
+        && left.classes == right.classes
+        && left.local_id == right.local_id
+        && left.attributes == right.attributes
+        && left.inline_style == right.inline_style
+        && left.parent == right.parent
+        && left.children == right.children
+        && left.pseudo_state == right.pseudo_state
+        && left.scroll_offset == right.scroll_offset
+}
+
 fn matches_simple_selector(node: &DomNode, selector: &str) -> bool {
     if let Some(id) = selector.strip_prefix('#') {
         node.id.as_deref() == Some(id)
@@ -312,12 +349,8 @@ impl DomAccess for DomTree {
         self.nodes[idx as usize].attribute(name)
     }
 
-    fn inline_style(&self, idx: u32) -> Option<&str> {
-        self.nodes[idx as usize]
-            .attributes
-            .iter()
-            .find(|(name, _)| name == "style")
-            .map(|(_, value)| value.as_str())
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].inline_style
     }
 
     fn inline_style_properties(&self, idx: u32) -> Vec<(String, String)> {

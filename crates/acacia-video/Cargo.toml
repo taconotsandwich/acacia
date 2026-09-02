@@ -51,4 +51,7 @@ ffmpeg-next = { version = "9", default-features = false, features = [
 [dev-dependencies]
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
 acacia-window = { path = "../acacia-window" }
+# Tests author `<video>` documents the way a project does: markup compiled
+# against the manifest a video-selecting build assembles.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }

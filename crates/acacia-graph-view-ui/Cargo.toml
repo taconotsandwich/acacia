@@ -23,6 +23,7 @@ acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-style = { path = "../acacia-ui-style" }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

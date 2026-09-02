@@ -3,7 +3,7 @@ use crate::clip::VideoClipLoader;
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
 use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
-use acacia_ui::{parse_ui_document, RenderMode};
+use acacia_ui::{RenderMode, UIDocument};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
 
@@ -16,6 +16,18 @@ fn write_temp_video(tag: &str) -> std::path::PathBuf {
     path
 }
 
+/// Compile authored markup against the engine surface plus the video package,
+/// the manifest a project that selected video builds with.
+fn document(markup: &str) -> UIDocument {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[
+        crate::authoring::video_authoring_fragment(),
+    ])
+    .expect("the video authoring surface merges with the engine's");
+    let compiled = acacia_ui_compiler::compile_ui_document("tests/video.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
+    UIDocument::from_compiled(&compiled)
+}
+
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
     world.insert_resource(VideoState::new());
@@ -25,7 +37,7 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     world.insert_resource(server);
     world.insert_resource(UiDocumentStore::new());
 
-    let doc = parse_ui_document(markup);
+    let doc = document(markup);
     let canvas = build_canvas_state_from_doc(
         &doc,
         None,
@@ -108,7 +120,7 @@ fn creates_streaming_playback_and_marks_node() {
     let key = "project://assets/videos/intro.webm";
     let asset_id = acacia_core::AssetId::new();
     let markup = format!(
-        "<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>"
+        "<div name=\"root\"><video name=\"screen\" src=\"{key}\" autoplay=\"true\"></video></div>"
     );
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, asset_id, WEBM);
@@ -204,7 +216,7 @@ fn supports_multiple_video_surfaces() {
     let first = write_temp_video("multiple-first");
     let second = write_temp_video("multiple-second");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><video src=\"{}\" autoplay=\"true\"></video><video src=\"{}\" autoplay=\"true\"></video></div>",
         first.to_string_lossy(),
         second.to_string_lossy()
     );
@@ -238,7 +250,7 @@ fn supports_multiple_video_surfaces() {
 fn seek_repositions_stream_and_publishes_status() {
     let video = write_temp_video("seek");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><video src=\"{}\" autoplay=\"true\"></video></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -322,7 +334,7 @@ fn seek_repositions_stream_and_publishes_status() {
 fn playing_again_after_end_restarts_from_zero() {
     let video = write_temp_video("restart-ended");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><video src=\"{}\" autoplay=\"true\"></video></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -370,7 +382,7 @@ fn missing_source_reports_error() {
     ));
     std::fs::remove_file(&video).ok();
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><video src=\"{}\" autoplay=\"true\"></video></div>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
@@ -427,7 +439,7 @@ fn missing_source_reports_error() {
 fn disappearing_or_empty_node_releases_stream() {
     let video = write_temp_video("cleanup");
     let markup = format!(
-        "<Panel><Video src=\"{}\"/></Panel>",
+        "<div><video src=\"{}\"></video></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);

@@ -189,6 +189,26 @@ pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
     parse_inline_style_with_diagnostics(style).0
 }
 
+/// Rebuild a rule from a canonical selector and declarations parsed earlier.
+///
+/// This is how a consumer that stored rules outside this crate — a compiled
+/// document, say — gets them back: the selector text produced by
+/// [`StyleRule::canonical_selectors`] round-trips through the same parser, and
+/// the declarations are carried across as they were parsed.
+pub fn parse_style_rule(
+    selector: &str,
+    declarations: Vec<Declaration>,
+) -> Result<StyleRule, StyleParseError> {
+    let mut input = ParserInput::new(selector);
+    let mut parser = Parser::new(&mut input);
+    let selectors = SelectorList::parse(&SelectorParser, &mut parser, ParseRelative::No)
+        .map_err(|error| StyleParseError::Parse(format!("{error:?}")))?;
+    Ok(StyleRule {
+        selectors,
+        declarations,
+    })
+}
+
 /// Parse the declarations of an inline `style="…"` attribute, also returning a
 /// diagnostic for each dropped declaration. The declaration list is identical
 /// to what [`parse_inline_style`] produces.

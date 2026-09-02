@@ -36,6 +36,16 @@ fn default_ffi_canvas() -> FfiUiCanvas {
     }
 }
 
+/// The bytes an import writes for `markup`, the only shape a UI document
+/// reaches a runtime in.
+fn compiled_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("tests/ui.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
+        .to_bytes()
+}
+
 fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
@@ -47,12 +57,10 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32) {
 
     let loader = acacia_ui::UIDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
-    let document = loader
-        .load(
-            br#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
-            &mut context,
-        )
-        .unwrap();
+    let bytes = compiled_document(
+        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+    );
+    let document = loader.load(&bytes, &mut context).unwrap();
     let state = acacia_ui::systems::build_canvas_state_from_doc(
         &document,
         None,
@@ -184,7 +192,7 @@ fn canvas_add_loads_document_through_asset_server() {
     let document_id = acacia_core::AssetId::new();
     let loaded = server.load_from_bytes::<acacia_ui::UIDocument>(
         document_id,
-        b"<html><body><div id=\"loaded\">hi</div></body></html>",
+        &compiled_document(r#"<html><body><div id="loaded">hi</div></body></html>"#),
     );
     assert!(loaded.get().is_some());
     world.insert_resource(server);
@@ -457,7 +465,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
 
 /// Markup whose only interactive element carries an authored action name, laid
 /// out at a known place so a pointer at (10, 10) lands on it.
-const ACTION_DOC: &[u8] = br#"<html><head><style>
+const ACTION_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
 </style></head><body><div id="hit" data-action="play"></div></body></html>"#;
@@ -479,7 +487,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     let document = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui::UIDocument>(document_id, ACTION_DOC);
+        .load_from_bytes::<acacia_ui::UIDocument>(document_id, &compiled_document(ACTION_DOC));
     assert!(document.get().is_some(), "the test document should load");
 
     let canvas = app.world.spawn();

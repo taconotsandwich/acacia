@@ -2,7 +2,8 @@ use acacia_core::AssetId;
 use acacia_ecs::{Component, World};
 use acacia_graph_view::{GraphView, GraphViewer};
 use acacia_loader::Handle;
-use acacia_ui::{parse_ui_document, UICanvas, UIDocument};
+use acacia_ui::dom::content_matches;
+use acacia_ui::{DomTree, UICanvas, UIDocument};
 
 /// Presentation surface paired with a [`acacia_graph_view::GraphViewer`] and a
 /// normal [`UICanvas`] on the same entity.
@@ -11,7 +12,9 @@ use acacia_ui::{parse_ui_document, UICanvas, UIDocument};
 /// markup or stylesheet enters the projection path.
 pub struct GraphViewUi {
     document: Handle<UIDocument>,
-    projected_markup: String,
+    /// The nodes of the document currently on the handle, so a frame that
+    /// projects to the same content does not remount the canvas.
+    projected: DomTree,
     interactive: bool,
 }
 
@@ -19,15 +22,14 @@ impl GraphViewUi {
     /// Create a runtime graph surface with selection, hover, and wheel zoom
     /// interaction enabled.
     pub fn new() -> Self {
+        let projected = loading_dom();
         let document = Handle::new(AssetId::new());
         let loaded = document.set_loading()
-            && document.set_loaded(parse_ui_document(
-                r#"<main class="acacia-graph-view is-loading" aria-busy="true"></main>"#,
-            ));
+            && document.set_loaded(UIDocument::new(projected.clone(), Vec::new()));
         debug_assert!(loaded, "new GraphView UI documents start unloaded");
         Self {
             document,
-            projected_markup: String::new(),
+            projected,
             interactive: true,
         }
     }
@@ -55,22 +57,33 @@ impl GraphViewUi {
         self.interactive
     }
 
-    pub(crate) fn projected_markup(&self) -> &str {
-        &self.projected_markup
-    }
-
-    pub(crate) fn replace_projected_markup(&mut self, markup: String) -> bool {
-        if self.projected_markup == markup {
+    /// Put `document` on the handle unless it holds the same content already.
+    /// Returns whether the handle changed.
+    pub(crate) fn replace_projected_document(&mut self, document: UIDocument) -> bool {
+        if content_matches(&self.projected, &document.dom) {
             return false;
         }
-        let document = parse_ui_document(&markup);
+        let projected = document.dom.clone();
         let replaced = self.document.reload_with(document);
         debug_assert!(replaced, "GraphView UI document handle remains loaded");
         if replaced {
-            self.projected_markup = markup;
+            self.projected = projected;
         }
         replaced
     }
+}
+
+/// The document a surface shows before its asset has loaded.
+fn loading_dom() -> DomTree {
+    let mut dom = DomTree::new();
+    let root = dom.root;
+    dom.node_mut(root).tag = "body".to_owned();
+    let surface = dom.add_node(root, "main");
+    let node = dom.node_mut(surface);
+    node.classes.push("acacia-graph-view".to_owned());
+    node.classes.push("is-loading".to_owned());
+    node.set_attribute("aria-busy", "true");
+    dom
 }
 
 impl Default for GraphViewUi {

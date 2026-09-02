@@ -6,6 +6,7 @@ pub mod canvas_serde;
 pub mod canvas_state;
 pub mod geometry_cache;
 pub mod integration;
+pub mod packages;
 pub mod plugin;
 pub mod presentation;
 pub mod systems;
@@ -17,13 +18,10 @@ pub use acacia_ui_api::{
     UiMessage, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
     UiPointerType, UiPropertyId, UiUnitScalar, UiValue, UiValueData,
 };
-pub use acacia_ui_compiler::runtime_document;
-pub use acacia_ui_compiler::runtime_document::{
-    parse_html, parse_ui_document, parse_ui_document_with_diagnostics, UIDocumentLoader,
-};
 pub use acacia_ui_core::{css_loader, document, dom, transition};
 pub use acacia_ui_core::{
     CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIDocument,
+    UIDocumentLoader, UiDocumentPackage,
 };
 pub use acacia_ui_style::longhand_id;
 pub use action_stream::{
@@ -33,6 +31,7 @@ pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{UICanvasState, UiDebugHighlight, UiDocumentAssets, UiDocumentStore};
 pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
+pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
 pub use presentation::{
     action_id_for_node, set_presentation_class, set_presentation_style, set_presentation_text,
