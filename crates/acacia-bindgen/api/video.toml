@@ -100,8 +100,11 @@ fields = [
     # Whether a stop returns the surface to its poster. A byte appended after
     # the two floats above, which the record had no room for without growing --
     # so it grows at the end, where nothing already asserted can move. The
-    # record is 8-aligned, so it sits at 72 with seven padding bytes after it.
+    # record is 8-aligned, so it sits at 72 and the two fields after it fill the
+    # padding that byte would otherwise have left: the ABI version at 76 and the
+    # underrun count at 80, where a u64 has to start anyway.
     { name = "poster_when_stopped", type = "u8" },
+    { name = "abi_version", type = "u32" },
     { name = "audio_underrun_frames", type = "u64" },
 ]
 
@@ -144,9 +147,10 @@ fields = [
     { name = "surface_stable", type = "u8" },
     # Which of the surface's sources the event is about. Appended rather than
     # placed beside the other identity fields so that every offset already
-    # asserted stays put; the record was three bytes of tail padding and is now
-    # four bytes of payload followed by seven.
+    # asserted stays put; the generation and ABI version together consume the
+    # record's former tail padding without growing it beyond 32 bytes.
     { name = "generation", type = "u32" },
+    { name = "abi_version", type = "u32" },
 ]
 
 [[functions]]
@@ -154,6 +158,7 @@ name = "acacia_video_events_read"
 returns = "i32"
 skip_csharp = true
 params = [
+    { name = "abi_version", type = "u32" },
     { name = "out_events", type = "*mut VideoEvent" },
     { name = "out_capacity", type = "i32" },
 ]
@@ -203,6 +208,7 @@ name = "acacia_video_read_snapshot"
 returns = "StatusCode"
 skip_csharp = true
 params = [
+    { name = "abi_version", type = "u32" },
     { name = "surface", type = "u64" },
     { name = "out_snapshot", type = "*mut VideoSnapshot" },
 ]

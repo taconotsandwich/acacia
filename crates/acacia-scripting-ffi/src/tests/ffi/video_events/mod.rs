@@ -15,6 +15,7 @@ fn blank_event() -> FfiVideoEvent {
         error_retryable: 0,
         surface_stable: 0,
         generation: 0,
+        abi_version: 0,
     }
 }
 
@@ -61,9 +62,11 @@ fn read_drains_lifecycle_events() {
     set_world_ptr(&mut world);
 
     let mut out = [blank_event()];
-    let count = unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) };
+    let count =
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) };
     assert_eq!(count, 1);
     assert_eq!(out[0].entity, FfiEntity::from(entity).0);
+    assert_eq!(out[0].abi_version, VIDEO_ABI_V1);
     assert_eq!(out[0].event_type, FfiVideoEventType::LOOPED);
     assert_eq!(
         out[0].surface,
@@ -72,12 +75,40 @@ fn read_drains_lifecycle_events() {
     );
     assert_eq!(out[0].surface_stable, 1);
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         0,
         "events are drained"
     );
 
     clear_world_ptr();
+}
+
+#[test]
+fn abi_mismatch_is_rejected_before_touching_the_event_buffer() {
+    let mut out = blank_event();
+    out.entity = 0xABCD;
+    out.abi_version = 99;
+    let before = out;
+
+    for (version, reason) in [
+        (0, "predates first supported version"),
+        (VIDEO_ABI_V1 + 1, "is newer than supported version"),
+    ] {
+        let result = unsafe { acacia_video_events_read(version, &mut out, 1) };
+        assert_eq!(result, -1);
+        assert_eq!(
+            out, before,
+            "ABI rejection must not write the output record"
+        );
+
+        let error = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(error.contains(&format!("version {version}")), "{error}");
+        assert!(
+            error.contains(&format!("version {VIDEO_ABI_V1}")),
+            "{error}"
+        );
+        assert!(error.contains(reason), "{error}");
+    }
 }
 
 #[test]
@@ -87,7 +118,7 @@ fn a_lifecycle_event_carries_no_failure() {
 
     let mut out = [blank_event()];
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         1
     );
     assert_eq!(
@@ -113,7 +144,7 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
 
     let mut out = [blank_event()];
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         1
     );
     assert_eq!(out[0].event_type, FfiVideoEventType::ERROR);
@@ -146,7 +177,7 @@ fn a_load_failure_is_retryable_and_names_no_backend() {
 
     let mut out = [blank_event()];
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         1
     );
     assert_eq!(
@@ -171,7 +202,7 @@ fn a_short_buffer_reports_the_size_it_needs_without_writing() {
 
     let mut out = [blank_event()];
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         1
     );
     let mut buf = [0xABu8; 4];
@@ -189,7 +220,7 @@ fn a_message_index_outside_the_last_drain_is_rejected() {
 
     let mut out = [blank_event()];
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         1
     );
     assert_eq!(
@@ -358,7 +389,7 @@ fn a_positional_surface_reports_that_its_token_will_move() {
 
     let mut out = [blank_event()];
     assert_eq!(
-        unsafe { acacia_video_events_read(out.as_mut_ptr(), out.len() as i32) },
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
         1
     );
     assert_ne!(out[0].surface, 0, "it is still a surface");

@@ -35,6 +35,7 @@ fn blank_snapshot() -> FfiVideoSnapshot {
         align_x: 0.0,
         align_y: 0.0,
         poster_when_stopped: 0,
+        abi_version: 0,
         audio_underrun_frames: 0,
     }
 }
@@ -58,7 +59,7 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
 
 fn read(surface: u64) -> (StatusCode, FfiVideoSnapshot) {
     let mut snapshot = blank_snapshot();
-    let status = unsafe { acacia_video_read_snapshot(surface, &mut snapshot) };
+    let status = unsafe { acacia_video_read_snapshot(VIDEO_ABI_V1, surface, &mut snapshot) };
     (status, snapshot)
 }
 
@@ -82,6 +83,7 @@ fn a_snapshot_reports_the_surface_it_names() {
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
+    assert_eq!(snapshot.abi_version, VIDEO_ABI_V1);
     assert_eq!(snapshot.surface, id.token().get());
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
@@ -89,6 +91,34 @@ fn a_snapshot_reports_the_surface_it_names() {
     assert_eq!(snapshot.readiness.0, Readiness::Loading.code());
     assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
     assert_eq!(snapshot.audio_underrun_frames, 0);
+}
+
+#[test]
+fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
+    let mut snapshot = blank_snapshot();
+    snapshot.surface = 0xABCD;
+    snapshot.abi_version = 99;
+    let before = snapshot;
+
+    for (version, reason) in [
+        (0, "predates first supported version"),
+        (VIDEO_ABI_V1 + 1, "is newer than supported version"),
+    ] {
+        let status = unsafe { acacia_video_read_snapshot(version, 1, &mut snapshot) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            snapshot, before,
+            "ABI rejection must not write the output record"
+        );
+
+        let error = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(error.contains(&format!("version {version}")), "{error}");
+        assert!(
+            error.contains(&format!("version {VIDEO_ABI_V1}")),
+            "{error}"
+        );
+        assert!(error.contains(reason), "{error}");
+    }
 }
 
 #[test]

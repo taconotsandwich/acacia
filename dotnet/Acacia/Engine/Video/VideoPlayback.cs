@@ -13,6 +13,15 @@ namespace Acacia.Engine.Video;
 /// </remarks>
 public readonly struct VideoSnapshot
 {
+    internal static void ValidateNative(in FfiVideoSnapshot native)
+    {
+        VideoAbi.Validate(native.AbiVersion, nameof(FfiVideoSnapshot));
+        EnumGuards.ThrowIfUndefined(native.Readiness, nameof(Readiness));
+        EnumGuards.ThrowIfUndefined(native.State, nameof(State));
+        EnumGuards.ThrowIfUndefined(native.Backend, nameof(Backend));
+        EnumGuards.ThrowIfUndefined(native.Fit, nameof(Fit));
+    }
+
     internal VideoSnapshot(in FfiVideoSnapshot native, VideoPlaybackError? error)
     {
         Surface = new VideoSurface(native.Surface);
@@ -360,17 +369,14 @@ public readonly partial struct VideoSurface
     private unsafe bool TryReadSnapshot(out VideoSnapshot snapshot, out StatusCode status)
     {
         FfiVideoSnapshot native;
-        status = NativeMethods.acacia_video_read_snapshot(Id, (nint)(&native));
+        status = NativeMethods.acacia_video_read_snapshot(VideoAbi.V1, Id, (nint)(&native));
         if (status != StatusCode.Ok)
         {
             snapshot = default;
             return false;
         }
 
-        EnumGuards.ThrowIfUndefined(native.Readiness, nameof(VideoSnapshot.Readiness));
-        EnumGuards.ThrowIfUndefined(native.State, nameof(VideoSnapshot.State));
-        EnumGuards.ThrowIfUndefined(native.Backend, nameof(VideoSnapshot.Backend));
-        EnumGuards.ThrowIfUndefined(native.Fit, nameof(VideoSnapshot.Fit));
+        VideoSnapshot.ValidateNative(native);
         snapshot = new VideoSnapshot(native, ReadError(native));
         return true;
     }

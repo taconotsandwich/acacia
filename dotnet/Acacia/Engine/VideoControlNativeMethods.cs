@@ -7,7 +7,10 @@ internal static partial class NativeMethods
 {
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_video_read_snapshot(ulong surface, IntPtr outSnapshot);
+    internal static partial StatusCode acacia_video_read_snapshot(
+        uint abiVersion,
+        ulong surface,
+        IntPtr outSnapshot);
 
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

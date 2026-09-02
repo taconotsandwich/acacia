@@ -69,6 +69,7 @@ pub use control::VideoSurface;
 pub use decode::registry::{
     BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend,
     DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,
+    VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
 };
 pub use decode::{
     default_registry, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect,
@@ -77,7 +78,9 @@ pub use decode::{
     VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
-pub use events::{VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY};
+pub use events::{
+    VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1,
+};
 pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
@@ -92,6 +95,14 @@ pub use session::{
 pub use snapshot::VideoSnapshot;
 pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;
+
+/// Version accepted before video ABI records are written or interpreted.
+pub const VIDEO_MANAGED_ABI_V1: u32 = 1;
+
+const _: () = {
+    assert!(VIDEO_EVENT_DISCRIMINANTS_V1 == VIDEO_MANAGED_ABI_V1);
+    assert!(VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1 == VIDEO_MANAGED_ABI_V1);
+};
 
 #[cfg(feature = "ui")]
 pub use ui::{video_ui_bind_pump, VideoCommand, VideoUiExtension};

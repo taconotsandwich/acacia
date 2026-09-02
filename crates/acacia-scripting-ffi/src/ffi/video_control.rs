@@ -9,8 +9,11 @@ use acacia_scripting_core::{
 };
 use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
 
+use super::video_abi::{require_video_abi, VIDEO_ABI_V1};
+
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
+    assert!(std::mem::align_of::<FfiVideoSnapshot>() == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -41,9 +44,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, align_x) == 64);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, align_y) == 68);
     // Whether a stop shows the poster, appended after the alignment because the
-    // record had no padding left to fill. The record is 8-aligned, so one byte
-    // takes it from 72 to 80. The aligned underrun count follows at 80.
+    // record had no padding left to fill. The record is 8-aligned, so that byte
+    // sits at 72; the ABI version fills the four bytes it would have wasted, and
+    // the underrun count starts at 80 where a u64 has to.
     assert!(std::mem::offset_of!(FfiVideoSnapshot, poster_when_stopped) == 72);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 76);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 80);
 };
 
@@ -106,9 +111,14 @@ fn with_surface(surface: u64, f: impl FnOnce(VideoSurface<'_>)) -> StatusCode {
 /// `out_snapshot` must point to one writable snapshot.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_read_snapshot(
+    abi_version: u32,
     surface: u64,
     out_snapshot: *mut FfiVideoSnapshot,
 ) -> StatusCode {
+    if let Err(status) = require_video_abi(abi_version) {
+        park_message(String::new());
+        return status;
+    }
     if out_snapshot.is_null() {
         set_last_error("invalid video snapshot output pointer");
         park_message(String::new());
@@ -164,6 +174,7 @@ pub unsafe extern "C" fn acacia_video_read_snapshot(
             align_x: snapshot.presentation.alignment()[0],
             align_y: snapshot.presentation.alignment()[1],
             poster_when_stopped: u8::from(snapshot.presentation.poster_when_stopped()),
+            abi_version: VIDEO_ABI_V1,
             audio_underrun_frames: snapshot.audio_underrun_frames,
         };
         Some((ffi, message))

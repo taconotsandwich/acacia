@@ -867,6 +867,7 @@ pub struct FfiVideoSnapshot {
     pub align_x: f32,
     pub align_y: f32,
     pub poster_when_stopped: u8,
+    pub abi_version: u32,
     pub audio_underrun_frames: u64,
 }
 
@@ -899,6 +900,7 @@ pub struct FfiVideoEvent {
     pub error_retryable: u8,
     pub surface_stable: u8,
     pub generation: u32,
+    pub abi_version: u32,
 }
 
 #[repr(C)]

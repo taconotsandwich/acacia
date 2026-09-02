@@ -170,11 +170,15 @@ public static class VideoEvents
             unsafe
             {
                 fixed (FfiVideoEvent* ptr = nativeEvents)
-                    count = NativeMethods.acacia_video_events_read((nint)ptr, nativeEvents.Length);
+                    count = NativeMethods.acacia_video_events_read(
+                        VideoAbi.V1,
+                        (nint)ptr,
+                        nativeEvents.Length);
             }
 
             if (count < 0)
-                throw new InvalidOperationException("Native video event drain failed.");
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Native video event drain failed"));
 
             // Failure messages live in a native buffer that the next drain
             // replaces, so they are read here rather than deferred.
@@ -214,6 +218,7 @@ public static class VideoEvents
         for (int index = 0; index < nativeEvents.Length; index++)
         {
             var native = nativeEvents[index];
+            VideoAbi.Validate(native.AbiVersion, nameof(FfiVideoEvent));
             EnumGuards.ThrowIfUndefined(native.EventType, nameof(VideoEvent.Type));
             result.Add(new VideoEvent(
                 native.EventType,

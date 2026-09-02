@@ -21,6 +21,26 @@ fn kinds(queue: &VideoEventQueue) -> Vec<VideoEventKind> {
 }
 
 #[test]
+fn v1_event_discriminants_are_exact() {
+    assert_eq!(VIDEO_EVENT_DISCRIMINANTS_V1, 1);
+    for (kind, expected) in [
+        (VideoEventKind::Started, 0),
+        (VideoEventKind::Ended, 1),
+        (VideoEventKind::Looped, 2),
+        (VideoEventKind::Error(PlaybackError::source("error")), 3),
+        (VideoEventKind::SourceLoading, 4),
+        (VideoEventKind::SourceReplaced, 5),
+        (VideoEventKind::Ready, 6),
+        (VideoEventKind::Paused, 7),
+        (VideoEventKind::Stopped, 8),
+        (VideoEventKind::SeekCompleted, 9),
+        (VideoEventKind::Stalled, 10),
+    ] {
+        assert_eq!(kind.code(), expected, "{kind:?} changed its v1 value");
+    }
+}
+
+#[test]
 fn queue_stays_bounded_and_counts_what_it_dropped() {
     let mut queue = VideoEventQueue::with_capacity(4);
     for _ in 0..64 {

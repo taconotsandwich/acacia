@@ -19,6 +19,44 @@ public class VideoApiTests
         Assert.Equal(19, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorRetryable)).ToInt32());
         Assert.Equal(20, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.SurfaceStable)).ToInt32());
         Assert.Equal(24, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Generation)).ToInt32());
+        Assert.Equal(28, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.AbiVersion)).ToInt32());
+    }
+
+    [Fact]
+    public void VideoAbi_RejectsVersionsOutsideTheFirstContract()
+    {
+        Assert.Equal(1u, VideoAbi.V1);
+
+        foreach ((uint version, string reason) in new[]
+        {
+            (0u, "predates first supported version"),
+            (VideoAbi.V1 + 1, "is newer than supported version"),
+        })
+        {
+            var exception = Assert.Throws<InvalidOperationException>(
+                () => VideoAbi.Validate(version, nameof(FfiVideoEvent)));
+            Assert.Contains($"version {version}", exception.Message);
+            Assert.Contains($"version {VideoAbi.V1}", exception.Message);
+            Assert.Contains(reason, exception.Message);
+        }
+    }
+
+    [Fact]
+    public void VideoEvent_RejectsAbiBeforeReadingDiscriminants()
+    {
+        FfiVideoEvent[] nativeEvents =
+        [
+            new()
+            {
+                EventType = (VideoEventType)byte.MaxValue,
+                AbiVersion = VideoAbi.V1 + 1,
+            },
+        ];
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => VideoEvents.DispatchNative(nativeEvents));
+        Assert.Contains($"version {VideoAbi.V1 + 1}", exception.Message);
+        Assert.Contains($"version {VideoAbi.V1}", exception.Message);
     }
 
     /// <summary>
@@ -65,6 +103,7 @@ public class VideoApiTests
                 EventType = VideoEventType.Looped,
                 SurfaceStable = 1,
                 Generation = 3,
+                AbiVersion = VideoAbi.V1,
             },
         });
         Events.Swap();
@@ -95,6 +134,7 @@ public class VideoApiTests
                 ErrorCategory = VideoErrorCategory.Source,
                 ErrorBackend = VideoBackend.Unknown,
                 ErrorRetryable = 1,
+                AbiVersion = VideoAbi.V1,
             },
         });
         Events.Swap();
@@ -209,19 +249,36 @@ public class VideoApiTests
         // And the stop behaviour after those, for the third time and the same
         // reason: the record had no room for a byte anywhere an offset already
         // asserted would have stayed put. The record is 8-aligned, so one byte
-        // takes it from 72 to 80. The aligned underrun counter follows there.
+        // leaves room for the aligned ABI version, and the underrun counter
+        // starts at 80 where a ulong has to.
         Assert.Equal(72, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.PosterWhenStopped)).ToInt32());
+        Assert.Equal(76, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
         Assert.Equal(80, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
     }
 
     [Fact]
     public void VideoSnapshot_ReportsCumulativeAudioUnderruns()
     {
-        var native = new FfiVideoSnapshot { AudioUnderrunFrames = 123 };
+        var native = new FfiVideoSnapshot { AbiVersion = VideoAbi.V1, AudioUnderrunFrames = 123 };
 
         var snapshot = new VideoSnapshot(native, null);
 
         Assert.Equal(123UL, snapshot.AudioUnderrunFrames);
+    }
+
+    [Fact]
+    public void VideoSnapshot_RejectsAbiBeforeReadingDiscriminants()
+    {
+        var native = new FfiVideoSnapshot
+        {
+            Readiness = (VideoReadiness)byte.MaxValue,
+            AbiVersion = VideoAbi.V1 + 1,
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => VideoSnapshot.ValidateNative(native));
+        Assert.Contains($"version {VideoAbi.V1 + 1}", exception.Message);
+        Assert.Contains($"version {VideoAbi.V1}", exception.Message);
     }
 
     [Fact]
@@ -299,7 +356,13 @@ public class VideoApiTests
 
         VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
         {
-            new() { Entity = 1, Surface = 42, EventType = VideoEventType.Started },
+            new()
+            {
+                Entity = 1,
+                Surface = 42,
+                EventType = VideoEventType.Started,
+                AbiVersion = VideoAbi.V1,
+            },
         });
         Events.Swap();
 

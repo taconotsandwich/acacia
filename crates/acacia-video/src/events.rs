@@ -12,6 +12,9 @@ use acacia_core::Entity;
 use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 
+/// Version of the script-visible video event discriminant table.
+pub const VIDEO_EVENT_DISCRIMINANTS_V1: u32 = 1;
+
 /// What happened to a playing video.
 ///
 /// Declared in lifecycle order. The ABI order is [`Self::code`]'s, which is the

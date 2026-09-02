@@ -29,6 +29,9 @@ use super::{VideoDecoder, VideoError};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 
+/// Version of the stable backend capability identifier table.
+pub const VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1: u32 = 1;
+
 /// Names a decode backend.
 ///
 /// `#[non_exhaustive]`: backends are added over the life of the contract.

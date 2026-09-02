@@ -7,8 +7,11 @@ use acacia_scripting_core::{
 };
 use acacia_video::{PlaybackError, VideoEventKind, VideoState, VideoSurfaceId};
 
+use super::video_abi::{require_video_abi, VIDEO_ABI_V1};
+
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoEvent>() == 32);
+    assert!(std::mem::align_of::<FfiVideoEvent>() == 8);
     assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface) == 8);
     assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 16);
@@ -17,6 +20,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoEvent, error_retryable) == 19);
     assert!(std::mem::offset_of!(FfiVideoEvent, surface_stable) == 20);
     assert!(std::mem::offset_of!(FfiVideoEvent, generation) == 24);
+    assert!(std::mem::offset_of!(FfiVideoEvent, abi_version) == 28);
 };
 
 thread_local! {
@@ -57,9 +61,14 @@ fn playback_error(kind: &VideoEventKind) -> Option<&PlaybackError> {
 /// greater than zero. The function drains the events it copies.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_events_read(
+    abi_version: u32,
     out_events: *mut FfiVideoEvent,
     out_capacity: i32,
 ) -> i32 {
+    if require_video_abi(abi_version).is_err() {
+        park_messages(Vec::new());
+        return -1;
+    }
     if out_capacity < 0 || (out_events.is_null() && out_capacity > 0) {
         set_last_error("invalid video event output buffer");
         park_messages(Vec::new());
@@ -94,6 +103,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
                 error_retryable: u8::from(error.is_some_and(PlaybackError::is_retryable)),
                 surface_stable: u8::from(event.surface.is_stable()),
                 generation: event.generation,
+                abi_version: VIDEO_ABI_V1,
             };
             unsafe {
                 out_events.add(index).write(ffi);
