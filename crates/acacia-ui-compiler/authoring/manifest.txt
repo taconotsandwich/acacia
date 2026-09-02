@@ -126,6 +126,7 @@ entry c4e36cd8-081c-58ca-bee1-692c2c66a0ab property text-align acacia-ui-style.p
 entry c8957632-f701-5563-ae48-ac3f8cc2a9f1 property z-index acacia-ui-style.property.z-index coverage=ui_style_cascade
 entry c957e9e6-484c-57d5-b79b-e79a49fe1e9c element button acacia-ui-core.element.button coverage=ui_controls
 entry cb19c0cc-4a38-5d0e-ac93-cd0d32d28943 shorthand flex acacia-ui-style.shorthand.flex coverage=ui_style_cascade
+entry cc24f8c1-a7c4-559b-96db-33c86bf81f5f property letter-spacing acacia-ui-style.property.letter-spacing coverage=ui_style_cascade
 entry cd5fb43a-51c0-56d0-b892-5ca9ec652cb1 property padding-top acacia-ui-style.property.padding-top coverage=ui_style_cascade
 entry cf572d3c-90a4-5b51-9602-299754410a99 element span acacia-ui-core.element.span coverage=ui_document_structure
 entry d093c3c9-ced4-5c86-817d-da53aa1c1cc3 attribute value acacia-ui-core.attribute.value coverage=ui_controls

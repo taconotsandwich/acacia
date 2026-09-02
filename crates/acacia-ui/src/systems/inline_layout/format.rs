@@ -239,6 +239,7 @@ impl Formatter<'_> {
                     font_size: style.font_size,
                     line_height: style.line_height.resolve(style.font_size),
                     weight: style.font_weight,
+                    letter_spacing: style.letter_spacing.resolve(),
                     metadata: *node as usize,
                 })
             })

@@ -29,8 +29,8 @@ pub use property::{
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Display,
     FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, Overflow, PointerEvents, Position, Sides, TextAlign, TimingFunction, TrackSize,
-    Transition, TransitionProperty, Visibility, WhiteSpace, ZIndex,
+    LetterSpacing, LineHeight, Overflow, PointerEvents, Position, Sides, TextAlign, TimingFunction,
+    TrackSize, Transition, TransitionProperty, Visibility, WhiteSpace, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};

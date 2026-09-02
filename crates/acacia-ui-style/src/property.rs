@@ -204,6 +204,28 @@ impl LineHeight {
     }
 }
 
+/// CSS `letter-spacing`: tracking added to every shaped cluster's advance.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum LetterSpacing {
+    /// The font's own advances, with nothing added.
+    Normal,
+    /// A pixel length. Negative values tighten the text.
+    Px(f32),
+}
+
+impl LetterSpacing {
+    /// The tracking to add at each cluster boundary, in logical pixels.
+    ///
+    /// `normal` is zero tracking: this engine never redistributes tracking for
+    /// justification, so `normal` and `0px` shape identically.
+    pub fn resolve(self) -> f32 {
+        match self {
+            Self::Normal => 0.0,
+            Self::Px(value) => value,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZIndex {
     Auto,
@@ -520,6 +542,7 @@ pub enum CssProperty {
     FontSize(LengthPercentage),
     FontWeight(u16),
     LineHeight(LineHeight),
+    LetterSpacing(LetterSpacing),
 
     TextAlign(TextAlign),
     WhiteSpace(WhiteSpace),

@@ -5,7 +5,8 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
 use acacia_ui_style::ComputedStyle;
 use acacia_ui_text::{
-    prepare_inline_fragments, FontSystem, InlineFragment, InlinePreparation, ShapedText, TextShaper,
+    prepare_inline_fragments, FontSystem, InlineFragment, InlinePreparation, ShapedText,
+    TextAttributes, TextShaper,
 };
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
@@ -147,6 +148,7 @@ pub(super) fn text_measure_key(
         font_size_bits: style.font_size.to_bits(),
         font_weight: style.font_weight,
         line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
+        letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
         white_space: style.white_space,
     }
 }
@@ -263,7 +265,12 @@ fn shape_node_text(
     )
     .pop()
     .expect("one fragment prepares to one text");
-    shaper.shape(font_system, &prepared, family_ref, Some(weight), max_width)
+    let attributes = TextAttributes {
+        family: family_ref,
+        weight: Some(weight),
+        letter_spacing: style.letter_spacing.resolve(),
+    };
+    shaper.shape(font_system, &prepared, attributes, max_width)
 }
 
 /// After layout settles, reshape any text node whose final layout width differs

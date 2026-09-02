@@ -556,6 +556,15 @@ properties! {
         inherit yes,
         kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+    // Tracking is added to every shaped cluster's advance, so it moves line
+    // breaks as well as ink. No length control offers `normal`, so an editor
+    // gets the free-text control.
+    177, "letter-spacing", LetterSpacing -> letter_spacing,
+        grammar grammar!(parse_letter_spacing => CssProperty::LetterSpacing),
+        initial "normal",
+        inherit yes,
+        kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

@@ -94,6 +94,7 @@ public enum UiPropertyId : uint
     LineHeight = 174,
     TextAlign = 175,
     WhiteSpace = 176,
+    LetterSpacing = 177,
 
     Opacity = 190,
     BoxShadow = 191,

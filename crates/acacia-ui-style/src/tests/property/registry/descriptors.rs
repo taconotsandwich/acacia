@@ -178,6 +178,7 @@ fn inheritance_matches_documented_css_behavior() {
             "line-height",
             "text-align",
             "white-space",
+            "letter-spacing",
         ]
     );
 }

@@ -415,3 +415,40 @@ fn white_space_modes_report_their_semantics() {
         assert_eq!(mode.wraps(), wraps, "{mode:?} wraps");
     }
 }
+
+#[test]
+fn parses_letter_spacing_as_normal_or_a_signed_length() {
+    for (css, expected) in [
+        ("normal", LetterSpacing::Normal),
+        ("0", LetterSpacing::Px(0.0)),
+        ("2px", LetterSpacing::Px(2.0)),
+        ("-1.5px", LetterSpacing::Px(-1.5)),
+    ] {
+        let sheet = parse_stylesheet(&format!(".x {{ letter-spacing: {css}; }}")).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::LetterSpacing(value) => assert_eq!(*value, expected, "{css}"),
+            other => panic!("expected LetterSpacing, got {other:?}"),
+        }
+    }
+}
+
+/// Tracking has no percentage form, so a percentage is dropped rather than
+/// silently read as pixels.
+#[test]
+fn invalid_letter_spacing_values_reported() {
+    for css in ["banana", "50%"] {
+        let (sheet, diags) =
+            parse_stylesheet_with_diagnostics(&format!(".x {{ letter-spacing: {css}; }}"));
+        assert!(sheet.rules[0].declarations.is_empty(), "{css}");
+        assert_eq!(diags.len(), 1, "{css}");
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+        assert_eq!(diags[0].property.as_deref(), Some("letter-spacing"));
+    }
+}
+
+#[test]
+fn normal_letter_spacing_is_zero_tracking() {
+    assert_eq!(LetterSpacing::Normal.resolve(), 0.0);
+    assert_eq!(LetterSpacing::Px(2.5).resolve(), 2.5);
+    assert_eq!(LetterSpacing::Px(-1.0).resolve(), -1.0);
+}

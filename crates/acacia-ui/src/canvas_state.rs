@@ -31,6 +31,10 @@ pub struct TextMeasureKey {
     pub font_weight: u16,
     /// `f32::to_bits` representation of CSS line height multiplier.
     pub line_height_bits: u32,
+    /// `f32::to_bits` representation of the resolved CSS `letter-spacing`.
+    /// Tracking lands in every cluster's advance, so it changes both the wrap
+    /// points and the measured width of the same text at the same width.
+    pub letter_spacing_bits: u32,
     /// CSS `white-space`, which decides both how the text was prepared and
     /// whether it wrapped at the bucketed width.
     pub white_space: WhiteSpace,

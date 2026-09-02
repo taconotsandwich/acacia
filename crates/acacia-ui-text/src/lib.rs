@@ -14,5 +14,5 @@ pub use font_system::FontSystem;
 pub use preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
 pub use prepared_text::{PreparedRun, PreparedText};
 pub use shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
-pub use shaper::{ShapingSpan, TextShaper};
+pub use shaper::{ShapingSpan, TextAttributes, TextShaper};
 pub use shelf_packer::ShelfPacker;

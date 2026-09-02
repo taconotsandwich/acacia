@@ -140,6 +140,23 @@ pub(crate) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Li
     }
 }
 
+pub(crate) fn parse_letter_spacing<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<LetterSpacing, ()> {
+    if input
+        .try_parse(|i| i.expect_ident_matching("normal"))
+        .is_ok()
+    {
+        return Ok(LetterSpacing::Normal);
+    }
+    // Tracking has no percentage form: there is no box dimension for it to
+    // resolve against.
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(value) => Ok(LetterSpacing::Px(value)),
+        LengthPercentage::Percent(_) => Err(()),
+    }
+}
+
 pub(crate) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ZIndex::Auto);

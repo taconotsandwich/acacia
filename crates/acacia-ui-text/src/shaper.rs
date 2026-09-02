@@ -14,7 +14,30 @@ pub struct ShapingSpan<'a> {
     pub font_size: f32,
     pub line_height: f32,
     pub weight: u16,
+    /// Tracking added to this span's shaped advances, in logical pixels.
+    /// See [`TextAttributes::letter_spacing`].
+    pub letter_spacing: f32,
     pub metadata: usize,
+}
+
+/// The font attributes one whole prepared text shapes under.
+///
+/// The rich path names these per span on [`ShapingSpan`]; this is the same set
+/// for a text that shapes alone. `Default` is the shaper's own defaults: the
+/// fallback family, the fallback weight, and no tracking.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TextAttributes<'a> {
+    /// Requested family name, or `None` for whichever family the font database
+    /// falls back to.
+    pub family: Option<&'a str>,
+    /// Requested weight, or `None` for the font's own.
+    pub weight: Option<u16>,
+    /// CSS `letter-spacing` in logical pixels, added at each shaped cluster
+    /// boundary. Because it lands in the advance rather than in a later
+    /// placement pass, the same value that widens the ink also moves the line
+    /// breaks and the reported width. Zero shapes exactly as an unspaced text
+    /// does.
+    pub letter_spacing: f32,
 }
 
 /// Guards the missing-faces warning so it fires once per process rather than
@@ -48,8 +71,7 @@ impl TextShaper {
         &mut self,
         font_system: &mut FontSystem,
         text: &PreparedText,
-        family: Option<&str>,
-        weight: Option<u16>,
+        attributes: TextAttributes<'_>,
         max_width: f32,
     ) -> ShapedText {
         if !faces_available(font_system) {
@@ -57,13 +79,16 @@ impl TextShaper {
         }
 
         let mut attrs = Attrs::new();
-        let resolved_family = family.and_then(|name| font_system.resolve_family_name(name));
+        let resolved_family = attributes
+            .family
+            .and_then(|name| font_system.resolve_family_name(name));
         if let Some(name) = resolved_family.as_deref() {
             attrs = attrs.family(Family::Name(name));
         }
-        if let Some(w) = weight {
+        if let Some(w) = attributes.weight {
             attrs = attrs.weight(Weight(w));
         }
+        attrs = with_letter_spacing(attrs, attributes.letter_spacing, self.metrics.font_size);
 
         let buffer = self
             .buffer
@@ -100,6 +125,7 @@ impl TextShaper {
             if let Some(name) = family.as_deref() {
                 attrs = attrs.family(Family::Name(name));
             }
+            attrs = with_letter_spacing(attrs, span.letter_spacing, span.font_size);
             (span.text.as_str(), attrs)
         });
         let default = Attrs::new();
@@ -126,6 +152,30 @@ impl TextShaper {
         // follow-up `shape` call.
         buffer.shape_until_scroll(font_system.inner_mut(), false);
     }
+}
+
+/// Hand tracking to Cosmic Text as a shaping attribute, so it lands in each
+/// shaped advance before lines are broken and the width is measured.
+///
+/// Cosmic Text states its tracking in em, while every length this crate takes
+/// is a logical pixel, so the conversion happens here rather than at each
+/// caller: the same authored `letter-spacing` then adds the same number of
+/// pixels whatever the font size is.
+///
+/// Zero tracking leaves the attribute unset rather than setting an explicit
+/// zero, so text that asks for no spacing shapes through exactly the path it
+/// did before spacing existed.
+///
+/// Cosmic Text adds the tracking to each shaped glyph, which is one gap per
+/// cluster for every cluster that shapes to a single glyph. A cluster that
+/// shapes to a base plus a combining mark receives one gap per glyph; that is
+/// upstream behaviour this adapter cannot redistribute without undoing the line
+/// breaking the tracking already fed.
+fn with_letter_spacing(attrs: Attrs<'_>, letter_spacing: f32, font_size: f32) -> Attrs<'_> {
+    if letter_spacing == 0.0 || font_size <= 0.0 {
+        return attrs;
+    }
+    attrs.letter_spacing(letter_spacing / font_size)
 }
 
 fn faces_available(font_system: &FontSystem) -> bool {
