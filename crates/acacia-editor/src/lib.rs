@@ -22,6 +22,7 @@ pub mod settings_fields;
 pub mod state;
 pub use acacia_editor_theme as theme;
 pub mod ui_document;
+pub mod ui_style_properties;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};

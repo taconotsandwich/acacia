@@ -2,13 +2,16 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
+use acacia_editor::ui_style_properties::{
+    ui_style_authoring_field, UiEditorControl, UiStyleAuthoringField,
+};
 use slint::{Color, SharedString};
 
 use crate::InspectorRow;
 
 use super::super::{blank_inspector_row, parse_swatch_color, vec_model};
 use super::linked_stylesheet::read_linked_stylesheet;
-use super::style_specs::{UiStyleEditor, UiStylePropertySpec, UI_STYLE_GROUPS};
+use super::style_specs::UI_STYLE_GROUPS;
 use super::UiDocumentStyleSource;
 
 pub(super) fn ui_document_style_sources(
@@ -77,13 +80,16 @@ pub(super) fn ui_document_style_property_rows(
 
     for group in UI_STYLE_GROUPS {
         rows.push(ui_style_section_row(group.title, group.summary));
-        for property in group.properties {
+        for css_name in group.properties {
+            let field = ui_style_authoring_field(css_name).unwrap_or_else(|| {
+                panic!("the inspector offers `{css_name}`, which the engine must implement")
+            });
             rows.push(ui_style_property_row(
                 asset,
                 selected,
                 group.title,
-                property,
-                by_property.get(property.property),
+                &field,
+                by_property.get(field.css_name()),
                 add_selector.as_deref(),
             ));
         }
@@ -135,20 +141,23 @@ fn ui_style_property_row(
     asset: &AssetEntry,
     selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
     group: &str,
-    spec: &UiStylePropertySpec,
+    field: &UiStyleAuthoringField,
     resolved: Option<&acacia_editor::ui_document::UiResolvedStyleProperty>,
     add_selector: Option<&str>,
 ) -> InspectorRow {
-    let mut row = blank_inspector_row(match spec.editor {
-        UiStyleEditor::Text => "ui-style-text",
-        UiStyleEditor::Enum(_) => "ui-style-enum",
-        UiStyleEditor::Color => "ui-style-color",
+    let mut row = blank_inspector_row(match field.control() {
+        UiEditorControl::Keyword => "ui-style-enum",
+        UiEditorControl::Color => "ui-style-color",
+        UiEditorControl::Length
+        | UiEditorControl::Number { .. }
+        | UiEditorControl::Integer
+        | UiEditorControl::Text => "ui-style-text",
     });
     row.group = SharedString::from(group);
-    row.name = SharedString::from(spec.label);
+    row.name = SharedString::from(field.label());
     row.value = SharedString::from(resolved.map(|style| style.value.as_str()).unwrap_or(""));
     row.editable = resolved.is_some() || add_selector.is_some();
-    row.field_key = SharedString::from(spec.property);
+    row.field_key = SharedString::from(field.css_name());
     row.component = SharedString::from(selected.id.as_str());
     row.raw_value = SharedString::from(asset.id.as_str());
     row.value_y = SharedString::from(
@@ -157,24 +166,28 @@ fn ui_style_property_row(
             .or_else(|| add_selector.map(|selector| format!("New rule {selector}")))
             .unwrap_or_else(|| "Needs id".to_string()),
     );
-    match spec.editor {
-        UiStyleEditor::Enum(variants) => {
+    match field.control() {
+        UiEditorControl::Keyword => {
+            let keywords = field.keywords();
             row.variants = vec_model(
-                variants
+                keywords
                     .iter()
-                    .map(|variant| SharedString::from(*variant))
+                    .map(|keyword| SharedString::from(*keyword))
                     .collect(),
             );
-            row.selected_index = variants
+            row.selected_index = keywords
                 .iter()
-                .position(|variant| *variant == row.value.as_str())
+                .position(|keyword| *keyword == row.value.as_str())
                 .map(|index| index as i32)
                 .unwrap_or(-1);
         }
-        UiStyleEditor::Color => {
+        UiEditorControl::Color => {
             row.swatch_color = css_swatch_color(row.value.as_str());
         }
-        UiStyleEditor::Text => {}
+        UiEditorControl::Length
+        | UiEditorControl::Number { .. }
+        | UiEditorControl::Integer
+        | UiEditorControl::Text => {}
     }
     row
 }

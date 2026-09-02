@@ -92,6 +92,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
+        let property_ids = acacia_bindgen::emit_ui_properties::emit_csharp_property_ids();
+        for (path, content) in property_ids.iter() {
+            if csharp_path_matches_project(project_subfolder, path) {
+                let path = csharp_project_relative_path(project_subfolder, path);
+                write_csharp_file(dir, &path, content)?;
+            }
+        }
+
         eprintln!("Wrote C# files to {}", dir.display());
     }
 

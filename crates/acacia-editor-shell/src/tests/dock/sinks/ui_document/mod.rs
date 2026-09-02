@@ -1,3 +1,5 @@
+mod style_rows;
+
 #[test]
 fn ui_document_sink_rows_are_split_by_concern() {
     let root_src = include_str!("../../../../dock/sinks/ui_document.rs");

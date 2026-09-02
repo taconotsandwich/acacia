@@ -18,9 +18,10 @@ public class UIPresentationApiValidationTests
     [Fact]
     public void PropertyIdsPinTheEngineNumbering()
     {
-        // These numbers are the engine's own property ids. They are written
-        // down on both sides and never derived from declaration order, so a
-        // new longhand inserted anywhere renumbers nothing.
+        // These numbers are the engine's own property ids. UiPropertyId.g.cs is
+        // generated from the style property registry, so this pin is the
+        // managed half of the lock: the generator may not renumber a longhand,
+        // and a new one inserted anywhere renumbers nothing.
         Assert.Equal(1u, (uint)UiPropertyId.Display);
         Assert.Equal(7u, (uint)UiPropertyId.ZIndex);
         Assert.Equal(60u, (uint)UiPropertyId.Width);

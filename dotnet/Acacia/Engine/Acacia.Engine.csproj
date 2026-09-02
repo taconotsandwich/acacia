@@ -75,6 +75,7 @@
     <Compile Remove="UI/UICanvas.cs" />
     <Compile Remove="UI/UIPresentation.cs" />
     <Compile Remove="UI/UIWorldPlacement.cs" />
+    <Compile Remove="UI/UiPropertyId.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))">
     <Compile Remove="Audio.cs" />

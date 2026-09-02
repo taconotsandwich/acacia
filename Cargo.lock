@@ -313,6 +313,7 @@ name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",
+ "acacia-ui-style",
  "insta",
  "serde",
  "thiserror 2.0.20",
