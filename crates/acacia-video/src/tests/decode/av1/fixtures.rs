@@ -13,27 +13,32 @@ const REORDERED_PRESENTATION: &[u8] =
 const LONG_GOP: &[u8] = include_bytes!("../../../decode/fixtures/long_gop.webm");
 const ROTATED: &[u8] = include_bytes!("../../../decode/fixtures/rotated.webm");
 const NON_SQUARE_PIXELS: &[u8] = include_bytes!("../../../decode/fixtures/non_square_pixels.webm");
-const MANIFEST: &str = include_str!("../../../decode/fixtures/manifest.json");
+const MANIFEST: &[u8] = include_bytes!("../../../decode/fixtures/manifest.json");
 
 fn fixture_directory() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/decode/fixtures")
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct ManifestEntry {
-    file: &'static str,
-    sha256: &'static str,
+    file: String,
+    sha256: String,
+    reference_file: Option<String>,
+    reference_sha256: Option<String>,
     frame_count: usize,
 }
 
 fn manifest_entries() -> Vec<ManifestEntry> {
+    let manifest = std::str::from_utf8(MANIFEST).expect("fixture manifest is valid UTF-8");
     let mut entries = Vec::new();
     let mut inside_fixtures = false;
     let mut file = None;
     let mut digest = None;
+    let mut reference_file = None;
+    let mut reference_digest = None;
     let mut frame_count = None;
 
-    for line in MANIFEST.lines() {
+    for line in manifest.lines() {
         if line == "  \"fixtures\": [" {
             inside_fixtures = true;
             continue;
@@ -48,6 +53,10 @@ fn manifest_entries() -> Vec<ManifestEntry> {
             file = Some(value);
         } else if let Some(value) = quoted_manifest_value(line, "      \"sha256\": ") {
             digest = Some(value);
+        } else if let Some(value) = quoted_manifest_value(line, "        \"file\": ") {
+            reference_file = Some(value);
+        } else if let Some(value) = quoted_manifest_value(line, "        \"sha256\": ") {
+            reference_digest = Some(value);
         } else if let Some(value) = line.strip_prefix("        \"frame_count\": ") {
             frame_count = Some(
                 value
@@ -59,10 +68,13 @@ fn manifest_entries() -> Vec<ManifestEntry> {
         } else if matches!(line, "    }," | "    }") {
             let file = file.take().expect("each fixture entry names its file");
             entries.push(ManifestEntry {
-                file,
+                file: file.to_owned(),
                 sha256: digest
                     .take()
-                    .unwrap_or_else(|| panic!("manifest entry for {file} records its SHA-256")),
+                    .unwrap_or_else(|| panic!("manifest entry for {file} records its SHA-256"))
+                    .to_owned(),
+                reference_file: reference_file.take().map(str::to_owned),
+                reference_sha256: reference_digest.take().map(str::to_owned),
                 frame_count: frame_count
                     .take()
                     .unwrap_or_else(|| panic!("manifest entry for {file} records its frame count")),
@@ -73,7 +85,7 @@ fn manifest_entries() -> Vec<ManifestEntry> {
     entries
 }
 
-fn quoted_manifest_value(line: &'static str, prefix: &str) -> Option<&'static str> {
+fn quoted_manifest_value<'a>(line: &'a str, prefix: &str) -> Option<&'a str> {
     let value = line.strip_prefix(prefix)?;
     let value = value.strip_suffix(',').unwrap_or(value);
     value.strip_prefix('"')?.strip_suffix('"')
@@ -93,10 +105,11 @@ fn every_committed_fixture_matches_the_manifest() {
     let entries = manifest_entries();
     let directory = fixture_directory();
     let mut manifested = BTreeSet::new();
+    let mut manifested_references = BTreeSet::new();
 
     for entry in entries {
-        let file = entry.file;
-        let expected = entry.sha256;
+        let file = entry.file.as_str();
+        let expected = entry.sha256.as_str();
         manifested.insert(file.to_owned());
 
         let path = directory.join(file);
@@ -108,6 +121,29 @@ fn every_committed_fixture_matches_the_manifest() {
             actual, expected,
             "fixture {file} changed without its manifest"
         );
+
+        match (
+            entry.reference_file.as_deref(),
+            entry.reference_sha256.as_deref(),
+        ) {
+            (Some(reference_file), Some(reference_sha256)) => {
+                manifested_references.insert(reference_file.to_owned());
+                let path = directory.join(reference_file);
+                let bytes = fs::read(&path).unwrap_or_else(|error| {
+                    panic!(
+                        "manifested reference {} is missing: {error}",
+                        path.display()
+                    )
+                });
+                let actual = sha256::digest_hex(&bytes);
+                assert_eq!(
+                    actual, reference_sha256,
+                    "reference {reference_file} changed without its manifest"
+                );
+            }
+            (None, None) => {}
+            _ => panic!("fixture {file} has an incomplete reference manifest entry"),
+        }
     }
 
     for entry in fs::read_dir(&directory).expect("the fixture directory exists") {
@@ -125,6 +161,27 @@ fn every_committed_fixture_matches_the_manifest() {
         assert!(
             manifested.contains(&file),
             "committed fixture {file} has no manifest entry"
+        );
+    }
+
+    let reference_directory = directory.join("references");
+    for entry in fs::read_dir(&reference_directory).expect("the reference directory exists") {
+        let entry = entry.expect("reference directory entries are readable");
+        if !entry
+            .file_type()
+            .expect("reference metadata reads")
+            .is_file()
+        {
+            continue;
+        }
+        let file = entry
+            .file_name()
+            .into_string()
+            .expect("reference names are UTF-8");
+        let relative = format!("references/{file}");
+        assert!(
+            manifested_references.contains(&relative),
+            "committed reference {relative} has no manifest entry"
         );
     }
 }

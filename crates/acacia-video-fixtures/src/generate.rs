@@ -37,6 +37,16 @@ pub(super) struct GeneratedFixture {
     pub(super) audio_controls: Option<AudioEncoderControls>,
     /// Structural post-encode mutation, absent for valid files.
     pub(super) applied_mutation: Option<AppliedMutation>,
+    /// Compressed rav1d planes, absent for intentional decode failures.
+    pub(super) reference: Option<GeneratedReference>,
+}
+
+/// Stored rav1d output generated beside one decodable fixture.
+pub(super) struct GeneratedReference {
+    /// Path relative to the fixture output directory, for the manifest.
+    pub(super) file: String,
+    /// Completed reference path used for hashing.
+    pub(super) path: PathBuf,
 }
 
 /// Exact byte ranges changed after a valid fixture was muxed.
@@ -157,6 +167,7 @@ fn generate_one(output_dir: &Path, spec: FixtureSpec) -> Result<GeneratedFixture
         video_controls,
         audio_controls,
         applied_mutation,
+        reference: None,
     })
 }
 

@@ -19,8 +19,9 @@ fn regenerated_checked_in_fixtures_have_the_properties_their_manifest_claims() {
     }
     let directory = TempDirectory::new("checked-in").expect("create checked-in fixture directory");
     let requested = spec::checked_in_specs();
-    let generated = crate::generate::generate_all(directory.path(), requested.clone())
+    let mut generated = crate::generate::generate_all(directory.path(), requested.clone())
         .expect("regenerate checked-in fixtures");
+    crate::reference::generate_all(&mut generated).expect("generate checked-in rav1d references");
     manifest::write_manifest(
         directory.path(),
         &generated,
@@ -56,6 +57,8 @@ fn regenerated_checked_in_fixtures_have_the_properties_their_manifest_claims() {
     assert!(manifest.contains("\"file\": \"hardware_decode_256.webm\""));
     assert!(manifest.contains("\"coded_dimensions\": [256, 256]"));
     assert!(manifest.contains("\"frame_count\": 6"));
+    assert!(manifest.contains("\"compression\": \"predictive-rle-v1\""));
+    assert!(manifest.contains("\"backend\": \"av1-software\""));
 }
 
 #[test]
@@ -67,8 +70,9 @@ fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_availab
         return;
     }
     let directory = TempDirectory::new("large").expect("create large fixture directory");
-    let generated = crate::generate::generate_all(directory.path(), spec::large_specs())
+    let mut generated = crate::generate::generate_all(directory.path(), spec::large_specs())
         .expect("generate on-demand 1080p and 4K fixtures");
+    crate::reference::generate_all(&mut generated).expect("generate on-demand rav1d references");
     assert!(generated.absent.is_empty());
     let expected = [
         ("full_hd.webm", (1_920, 1_080)),
@@ -82,6 +86,11 @@ fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_availab
         assert_eq!(inspection.video_frames.len(), 1, "{file}");
         assert_eq!(inspection.video_frames[0].dimensions, dimensions, "{file}");
         assert!(inspection.audio.is_none(), "{file}");
+        let reference = fixture
+            .reference
+            .as_ref()
+            .unwrap_or_else(|| panic!("{file} has a generated rav1d reference"));
+        assert!(reference.path.is_file(), "{file}");
     }
 }
 

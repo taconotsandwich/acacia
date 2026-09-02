@@ -290,6 +290,11 @@ impl FixtureSpec {
             metadata_payload_bytes: 0,
         }
     }
+
+    /// Whether rav1d is expected to produce eight-bit decoded planes.
+    pub(super) fn has_decoded_reference(&self) -> bool {
+        self.video.bit_depth == BitDepth::Eight && self.mutation.is_none()
+    }
 }
 
 /// Return every profile intended to be checked into the repository.

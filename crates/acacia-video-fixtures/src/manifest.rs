@@ -2,6 +2,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use acacia_video_fixtures::conformance::{RAV1D_BACKEND_NAME, REFERENCE_COMPRESSION};
 use ffmpeg_next as ff;
 
 use crate::author::{AbsentAuthorFixture, GeneratedAuthorFixture, GeneratedAuthorMedia};
@@ -187,6 +188,7 @@ fn write_fixture(
         quoted(&sha256(&fixture.path)?)
     )
     .expect("write to String");
+    write_reference(json, fixture)?;
     writeln!(json, "      \"purpose\": {},", quoted(spec.purpose)).expect("write to String");
     writeln!(json, "      \"libraries\": {{").expect("write to String");
     writeln!(json, "        \"libavcodec\": {},", quoted(codec_version)).expect("write to String");
@@ -301,6 +303,41 @@ fn write_fixture(
     )
     .expect("write to String");
     writeln!(json, "      }}").expect("write to String");
+    Ok(())
+}
+
+fn write_reference(json: &mut String, fixture: &GeneratedFixture) -> Result<(), String> {
+    match &fixture.reference {
+        Some(reference) => {
+            writeln!(json, "      \"reference\": {{").expect("write to String");
+            writeln!(json, "        \"file\": {},", quoted(&reference.file))
+                .expect("write to String");
+            writeln!(
+                json,
+                "        \"sha256\": {},",
+                quoted(&sha256(&reference.path)?)
+            )
+            .expect("write to String");
+            writeln!(
+                json,
+                "        \"compression\": {},",
+                quoted(REFERENCE_COMPRESSION)
+            )
+            .expect("write to String");
+            writeln!(json, "        \"backend\": {}", quoted(RAV1D_BACKEND_NAME))
+                .expect("write to String");
+            writeln!(json, "      }},").expect("write to String");
+        }
+        None if !fixture.spec.has_decoded_reference() => {
+            writeln!(json, "      \"reference\": null,").expect("write to String");
+        }
+        None => {
+            return Err(format!(
+                "{} is decodable but has no rav1d reference",
+                fixture.spec.file
+            ));
+        }
+    }
     Ok(())
 }
 
