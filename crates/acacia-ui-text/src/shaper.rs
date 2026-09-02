@@ -1,8 +1,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight};
+use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
 use crate::font_system::FontSystem;
+use crate::line_break::{is_word_joiner, suppress_word_opportunities, BreakPolicy, LineBreaks};
 use crate::prepared_text::PreparedText;
 use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
 use crate::source_spans::SourceSpans;
@@ -46,6 +47,27 @@ pub struct TextAttributes<'a> {
     /// moves line breaks and the reported width as well as the ink, and zero
     /// shapes exactly as an unspaced text does.
     pub word_spacing: f32,
+    /// Where the line breaker may break this text.
+    pub breaks: BreakPolicy,
+}
+
+/// The Cosmic Text wrap mode a break policy asks for.
+fn wrap_mode(breaks: LineBreaks) -> Wrap {
+    match breaks {
+        LineBreaks::None => Wrap::None,
+        LineBreaks::Opportunities => Wrap::Word,
+        LineBreaks::OpportunitiesOrClusters => Wrap::WordOrGlyph,
+        LineBreaks::Clusters => Wrap::Glyph,
+    }
+}
+
+/// The text `keep_all` shapes, or `None` when the policy or the text leaves the
+/// prepared text unchanged.
+fn keep_all_text(text: &PreparedText, breaks: BreakPolicy) -> Option<PreparedText> {
+    breaks
+        .keep_all
+        .then(|| suppress_word_opportunities(text))
+        .flatten()
 }
 
 /// Guards the missing-faces warning so it fires once per process rather than
@@ -96,29 +118,32 @@ impl TextShaper {
         if let Some(w) = attributes.weight {
             attrs = attrs.weight(Weight(w));
         }
+        let joined = keep_all_text(text, attributes.breaks);
+        let text = joined.as_ref().unwrap_or(text);
+
         let font_size = self.metrics.font_size;
         let uniform = with_tracking(attrs.clone(), attributes.letter_spacing, font_size);
-        // Only a text that has separators to widen pays for the split; every
-        // other text keeps the single-attribute path it had before word spacing
-        // existed, which also keeps its trailing blank line.
         let mut spans = Vec::new();
-        if separates_words(text.as_str(), attributes.word_spacing) {
-            push_spacing_spans(
-                &mut spans,
-                text.as_str(),
-                &attrs,
-                attributes.letter_spacing,
-                attributes.word_spacing,
-                font_size,
-            );
-        }
+        push_spacing_spans(
+            &mut spans,
+            text.as_str(),
+            &attrs,
+            attributes.letter_spacing,
+            attributes.word_spacing,
+            font_size,
+        );
 
         let buffer = self
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
         buffer.set_size(Some(max_width), None);
-        if spans.is_empty() {
-            buffer.set_text(text.as_str(), &uniform, Shaping::Advanced, None);
+        buffer.set_wrap(wrap_mode(attributes.breaks.breaks));
+        // A text that needs one attribute set keeps the plain path it had before
+        // spacing existed. That is not only cheaper: Cosmic Text's rich path
+        // reads line endings differently, and the plain path is the one whose
+        // trailing blank line the block layout depends on.
+        if let [(only, attrs)] = spans.as_slice() {
+            buffer.set_text(only, attrs, Shaping::Advanced, None);
         } else {
             buffer.set_rich_text(spans, &uniform, Shaping::Advanced, None);
         }
@@ -131,11 +156,22 @@ impl TextShaper {
         &mut self,
         font_system: &mut FontSystem,
         spans: &[ShapingSpan<'_>],
+        breaks: BreakPolicy,
         max_width: f32,
     ) -> ShapedText {
         if spans.is_empty() || !faces_available(font_system) {
             return empty_shape();
         }
+
+        let joined: Vec<Option<PreparedText>> = spans
+            .iter()
+            .map(|span| keep_all_text(span.text, breaks))
+            .collect();
+        let texts: Vec<&PreparedText> = spans
+            .iter()
+            .zip(&joined)
+            .map(|(span, joined)| joined.as_ref().unwrap_or(span.text))
+            .collect();
 
         let resolved_families: Vec<Option<String>> = spans
             .iter()
@@ -145,7 +181,7 @@ impl TextShaper {
             })
             .collect();
         let mut rich_spans = Vec::with_capacity(spans.len());
-        for (span, family) in spans.iter().zip(&resolved_families) {
+        for ((span, text), family) in spans.iter().zip(&texts).zip(&resolved_families) {
             let mut attrs = Attrs::new()
                 .weight(Weight(span.weight))
                 .metadata(span.metadata)
@@ -155,7 +191,7 @@ impl TextShaper {
             }
             push_spacing_spans(
                 &mut rich_spans,
-                span.text.as_str(),
+                text.as_str(),
                 &attrs,
                 span.letter_spacing,
                 span.word_spacing,
@@ -167,10 +203,11 @@ impl TextShaper {
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
         buffer.set_size(Some(max_width), None);
+        buffer.set_wrap(wrap_mode(breaks.breaks));
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system.inner_mut(), false);
 
-        let sources = SourceSpans::concatenated(spans.iter().map(|span| span.text));
+        let sources = SourceSpans::concatenated(texts.iter().copied());
         collect_shape(buffer, font_system, &sources)
     }
 
@@ -232,10 +269,27 @@ fn is_word_separator(character: char) -> bool {
     )
 }
 
-/// Whether word spacing changes anything for `text`: it takes a non-zero value
-/// and at least one separator to land on.
-fn separates_words(text: &str, word_spacing: f32) -> bool {
-    word_spacing != 0.0 && text.chars().any(is_word_separator)
+/// How much spacing a character takes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Spacing {
+    /// Ordinary text: letter spacing only.
+    Letter,
+    /// A word separator: letter spacing plus word spacing.
+    Word,
+    /// A joiner this crate inserted to tailor line breaking. It is not
+    /// something the author wrote, so it takes no spacing at all; without this
+    /// it would collect a tracking gap of its own and widen the text.
+    None,
+}
+
+fn spacing_of(character: char) -> Spacing {
+    if is_word_joiner(character) {
+        Spacing::None
+    } else if is_word_separator(character) {
+        Spacing::Word
+    } else {
+        Spacing::Letter
+    }
 }
 
 /// Push the attribute spans `text` shapes under, giving every word separator a
@@ -249,9 +303,10 @@ fn separates_words(text: &str, word_spacing: f32) -> bool {
 /// tracking is.
 ///
 /// The spans concatenate back to `text` byte for byte, so the mapping from
-/// prepared offsets to source offsets is untouched. With no word spacing this
-/// pushes one span for the whole text, and Cosmic Text drops spans that match
-/// the default attributes, so unspaced text shapes exactly as it did before.
+/// prepared offsets to source offsets is untouched. When nothing needs its own
+/// spacing this pushes one span for the whole text, and Cosmic Text drops spans
+/// that match the default attributes, so unspaced text shapes exactly as it did
+/// before.
 fn push_spacing_spans<'s, 'a>(
     out: &mut Vec<(&'s str, Attrs<'a>)>,
     text: &'s str,
@@ -261,27 +316,36 @@ fn push_spacing_spans<'s, 'a>(
     font_size: f32,
 ) {
     let uniform = with_tracking(attrs.clone(), letter_spacing, font_size);
-    if word_spacing == 0.0 {
+    let splits = text.chars().any(|character| match spacing_of(character) {
+        Spacing::Letter => false,
+        Spacing::Word => word_spacing != 0.0,
+        Spacing::None => letter_spacing != 0.0,
+    });
+    if !splits {
         out.push((text, uniform));
         return;
     }
 
-    let separated = with_tracking(attrs.clone(), letter_spacing + word_spacing, font_size);
-    let start = out.len();
+    let spaced = |spacing: Spacing| match spacing {
+        Spacing::Letter => uniform.clone(),
+        Spacing::Word => with_tracking(attrs.clone(), letter_spacing + word_spacing, font_size),
+        Spacing::None => attrs.clone(),
+    };
     let mut run = 0;
+    let mut current = text
+        .chars()
+        .next()
+        .map(spacing_of)
+        .unwrap_or(Spacing::Letter);
     for (offset, character) in text.char_indices() {
-        if !is_word_separator(character) {
-            continue;
+        let spacing = spacing_of(character);
+        if spacing != current {
+            out.push((&text[run..offset], spaced(current)));
+            run = offset;
+            current = spacing;
         }
-        if offset > run {
-            out.push((&text[run..offset], uniform.clone()));
-        }
-        run = offset + character.len_utf8();
-        out.push((&text[offset..run], separated.clone()));
     }
-    if run < text.len() || out.len() == start {
-        out.push((&text[run..], uniform));
-    }
+    out.push((&text[run..], spaced(current)));
 }
 
 fn faces_available(font_system: &FontSystem) -> bool {
@@ -322,13 +386,17 @@ fn collect_shape(
         let mut glyphs = Vec::new();
 
         for glyph in run.glyphs.iter() {
+            let cluster = run.text.get(glyph.start..glyph.end).unwrap_or_default();
+            // A joiner is this crate's own line-break tailoring, not authored
+            // text. It shapes to a zero-width glyph, and letting that glyph out
+            // would give selection, caret movement and the atlas a cluster the
+            // author never wrote.
+            if !cluster.is_empty() && cluster.chars().all(is_word_joiner) {
+                continue;
+            }
             let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);
             if glyph.glyph_id == 0 {
-                let cluster = source
-                    .text()
-                    .or_else(|| run.text.get(glyph.start..glyph.end))
-                    .unwrap_or_default();
-                font_system.report_missing_glyph(glyph.font_id, cluster);
+                font_system.report_missing_glyph(glyph.font_id, source.text().unwrap_or(cluster));
             }
             // Placement stays logical: the pen is snapped to the logical pixel
             // grid here, and the atlas contributes physical bearings converted

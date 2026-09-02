@@ -180,6 +180,8 @@ fn inheritance_matches_documented_css_behavior() {
             "white-space",
             "letter-spacing",
             "word-spacing",
+            "overflow-wrap",
+            "word-break",
         ]
     );
 }

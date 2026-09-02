@@ -1,8 +1,9 @@
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, PointerEvents,
-    Position, Sides, TextAlign, TextSpacing, TrackSize, Transition, Visibility, WhiteSpace, ZIndex,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowWrap,
+    PointerEvents, Position, Sides, TextAlign, TextSpacing, TrackSize, Transition, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,6 +57,8 @@ pub struct ComputedStyle {
 
     pub text_align: TextAlign,
     pub white_space: WhiteSpace,
+    pub overflow_wrap: OverflowWrap,
+    pub word_break: WordBreak,
     pub overflow: Overflow,
     pub pointer_events: PointerEvents,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
@@ -134,6 +137,8 @@ impl Default for ComputedStyle {
 
             text_align: TextAlign::Left,
             white_space: WhiteSpace::Normal,
+            overflow_wrap: OverflowWrap::Normal,
+            word_break: WordBreak::Normal,
             overflow: Overflow::Visible,
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,

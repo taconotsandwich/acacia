@@ -67,6 +67,7 @@ entry 5e4a7848-bc5a-5da7-b983-60b555742b98 pseudo-class active acacia-ui-style.p
 entry 5eca452a-1255-5762-981b-0e74ff98fa1d property max-height acacia-ui-style.property.max-height coverage=ui_style_cascade
 entry 60bd5c60-2e27-587e-bdef-d863d8158c39 property border-right-color acacia-ui-style.property.border-right-color coverage=ui_style_cascade
 entry 677db5ee-784c-552b-84c7-1d38416f58d3 pseudo-class first-child acacia-ui-style.pseudo-class.first-child coverage=ui_style_selectors
+entry 67c4ec60-11a9-56e5-9a40-a6ff9df0491f property word-break acacia-ui-style.property.word-break coverage=ui_style_cascade
 entry 67ea98da-76ee-5f6b-9f45-e2ad65f09365 element section acacia-ui-core.element.section coverage=ui_document_structure
 entry 6810f15d-a5f8-5e48-9053-b2cf829f9526 property word-spacing acacia-ui-style.property.word-spacing coverage=ui_style_cascade
 entry 687f1043-2ca4-5423-8cf8-1ef1081fd2e5 property white-space acacia-ui-style.property.white-space coverage=ui_style_cascade
@@ -119,6 +120,7 @@ entry b5535f7a-bcc1-5859-86a2-d6d4f3e3b073 shorthand padding acacia-ui-style.sho
 entry b97d6651-ca83-5fb0-9b8f-27979dc11813 property border-left-color acacia-ui-style.property.border-left-color coverage=ui_style_cascade
 entry b9f9fd3f-8f3c-58ac-867e-bb8d50b96658 shorthand border-color acacia-ui-style.shorthand.border-color coverage=ui_style_cascade
 entry bb22bb07-3307-5ca0-bafe-d0940a6304bc element panel acacia-ui-core.element.panel coverage=ui_document_structure
+entry bdfb1955-9b91-5728-b9b8-4abfdb09000a property overflow-wrap acacia-ui-style.property.overflow-wrap coverage=ui_style_cascade
 entry c0b5a36e-77db-5770-a47c-6cc035af80c2 element body acacia-ui-core.element.body coverage=ui_document_structure
 entry c0f773a8-e03a-58a4-9f04-81a543c78b77 element h3 acacia-ui-core.element.h3 coverage=ui_document_text
 entry c17cd422-a8af-5520-aff1-87f94022958c selector attribute acacia-ui-style.selector.attribute coverage=ui_style_selectors

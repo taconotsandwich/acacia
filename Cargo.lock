@@ -2443,6 +2443,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "thiserror 2.0.20",
  "tracing",
+ "unicode-linebreak",
  "unicode-segmentation",
 ]
 

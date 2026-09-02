@@ -5,8 +5,8 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
 use acacia_ui_style::ComputedStyle;
 use acacia_ui_text::{
-    prepare_inline_fragments, FontSystem, InlineFragment, InlinePreparation, ShapedText,
-    TextAttributes, TextShaper,
+    prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment, InlinePreparation,
+    ShapedText, TextAttributes, TextShaper,
 };
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
@@ -151,7 +151,13 @@ pub(super) fn text_measure_key(
         letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
+        breaks: break_policy(style),
     }
+}
+
+/// The break policy a computed style shapes under.
+fn break_policy(style: &ComputedStyle) -> BreakPolicy {
+    BreakPolicy::resolve(style.white_space, style.overflow_wrap, style.word_break)
 }
 
 /// The width text actually shapes at. A `white-space` mode that does not wrap
@@ -271,6 +277,7 @@ fn shape_node_text(
         weight: Some(weight),
         letter_spacing: style.letter_spacing.resolve(),
         word_spacing: style.word_spacing.resolve(),
+        breaks: break_policy(style),
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
 }

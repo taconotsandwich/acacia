@@ -6,7 +6,7 @@ use acacia_ecs::Resource;
 use acacia_loader::{Bytes, Handle};
 use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
-use acacia_ui_text::ShapedText;
+use acacia_ui_text::{BreakPolicy, ShapedText};
 
 use acacia_ui_style::{Stylesheet, WhiteSpace};
 
@@ -41,6 +41,10 @@ pub struct TextMeasureKey {
     /// CSS `white-space`, which decides both how the text was prepared and
     /// whether it wrapped at the bucketed width.
     pub white_space: WhiteSpace,
+    /// Where the line breaker was allowed to break, which `overflow-wrap` and
+    /// `word-break` resolve into. Two declarations that resolve to the same
+    /// policy shape identically and share this entry.
+    pub breaks: BreakPolicy,
 }
 
 // ---------------------------------------------------------------------------

@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::TextAlign;
 use acacia_ui_text::{
-    prepare_inline_fragments, FontSystem, InlineFragment, InlinePreparation, PreparedText,
-    ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper,
+    prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment, InlinePreparation,
+    LineBreaks, PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper,
 };
 
 use crate::canvas_state::UICanvasState;
@@ -68,10 +68,10 @@ struct Formatter<'a> {
     state: &'a UICanvasState,
     root: u32,
     width: f32,
-    /// Whether lines break to fit `width`. CSS puts line breaking under the
-    /// block container's control, so the context root's `white-space` decides
-    /// it for the whole context.
-    wraps: bool,
+    /// Where lines may break to fit `width`. CSS puts line breaking under the
+    /// block container's control, so the context root's `white-space`,
+    /// `overflow-wrap` and `word-break` decide it for the whole context.
+    breaks: BreakPolicy,
     default_line_height: f32,
     lines: Vec<LineBox>,
     glyphs: Vec<PlacedGlyph>,
@@ -92,7 +92,11 @@ pub(super) fn format_context(
         state,
         root,
         width,
-        wraps: root_style.white_space.wraps(),
+        breaks: BreakPolicy::resolve(
+            root_style.white_space,
+            root_style.overflow_wrap,
+            root_style.word_break,
+        ),
         default_line_height,
         lines: vec![LineBox {
             y: 0.0,
@@ -251,12 +255,12 @@ impl Formatter<'_> {
             root_style.font_size,
             root_style.line_height.resolve(root_style.font_size),
         );
-        let width = if self.wraps {
-            width.max(0.0)
-        } else {
+        let width = if self.breaks.breaks == LineBreaks::None {
             f32::INFINITY
+        } else {
+            width.max(0.0)
         };
-        shaper.shape_rich(font_system, &spans, width)
+        shaper.shape_rich(font_system, &spans, self.breaks, width)
     }
 
     fn box_size(&self, node: u32) -> [f32; 2] {

@@ -83,6 +83,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (176, "white-space", "pre-wrap"),
     (177, "letter-spacing", "2px"),
     (178, "word-spacing", "3px"),
+    (179, "overflow-wrap", "break-word"),
+    (180, "word-break", "keep-all"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
     (192, "transition", "opacity 0.2s ease"),

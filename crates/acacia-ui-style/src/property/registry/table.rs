@@ -574,6 +574,29 @@ properties! {
         inherit yes,
         kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
 
+    // Both break policies are handed to the shaper, which turns them into the
+    // line breaker's mode before it measures, so a change relays out as well
+    // as repaints.
+    179, "overflow-wrap", OverflowWrap -> overflow_wrap,
+        grammar keywords!(CssProperty::OverflowWrap {
+            "normal" => OverflowWrap::Normal,
+            "break-word" => OverflowWrap::BreakWord,
+            "anywhere" => OverflowWrap::Anywhere,
+        }),
+        initial "normal",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
+    180, "word-break", WordBreak -> word_break,
+        grammar keywords!(CssProperty::WordBreak {
+            "normal" => WordBreak::Normal,
+            "break-all" => WordBreak::BreakAll,
+            "keep-all" => WordBreak::KeepAll,
+        }),
+        initial "normal",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

@@ -229,6 +229,36 @@ impl TextSpacing {
     }
 }
 
+/// CSS `overflow-wrap`: whether a word too long for its line may be broken
+/// rather than left to overflow.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OverflowWrap {
+    /// Break only where Unicode offers an opportunity. A word longer than the
+    /// line overflows it.
+    #[default]
+    Normal,
+    /// Break inside a word when it cannot fit a line of its own.
+    BreakWord,
+    /// The same breaking as `break-word`. The two differ only in intrinsic
+    /// sizing, where `anywhere` lets the emergency breaks shrink a box's
+    /// min-content width and `break-word` does not.
+    Anywhere,
+}
+
+/// CSS `word-break`: how breaking works inside a word.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WordBreak {
+    /// Unicode's opportunities as they come, which break between the
+    /// characters of scripts written without spaces.
+    #[default]
+    Normal,
+    /// Break between any two characters, whether or not the word would fit.
+    BreakAll,
+    /// Suppress the opportunities inside a word, so a script written without
+    /// spaces breaks only where punctuation or a space allows it.
+    KeepAll,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZIndex {
     Auto,
@@ -550,6 +580,8 @@ pub enum CssProperty {
 
     TextAlign(TextAlign),
     WhiteSpace(WhiteSpace),
+    OverflowWrap(OverflowWrap),
+    WordBreak(WordBreak),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
     Visibility(Visibility),

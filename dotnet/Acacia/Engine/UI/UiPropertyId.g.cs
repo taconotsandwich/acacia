@@ -96,6 +96,9 @@ public enum UiPropertyId : uint
     WhiteSpace = 176,
     LetterSpacing = 177,
     WordSpacing = 178,
+    OverflowWrap = 179,
+
+    WordBreak = 180,
 
     Opacity = 190,
     BoxShadow = 191,

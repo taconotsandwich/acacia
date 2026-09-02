@@ -236,6 +236,10 @@ taffy = { version = "=0.14.0", default-features = false, features = [
 ] }
 cosmic-text = "=0.19.0"
 unicode-segmentation = "=1.13.3"
+# The same UAX #14 implementation Cosmic Text breaks lines with, pinned to the
+# version it resolves to, so a tailoring computed here agrees with the breaker
+# it is computed for.
+unicode-linebreak = "=0.1.5"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.4", default-features = false, features = ["rustls"] }
 webpki-root-certs = "=1.0.9"
