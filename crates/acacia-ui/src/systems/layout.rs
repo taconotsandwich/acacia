@@ -158,6 +158,7 @@ pub(super) fn text_measure_key(
         letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
+        text_transform: style.text_transform,
         breaks: break_policy(style),
         direction,
         elide_bucket: elide_bucket(overflow),
@@ -331,6 +332,7 @@ fn shape_node_text(
         &[InlineFragment {
             text,
             white_space: style.white_space,
+            text_transform: style.text_transform,
         }],
         InlinePreparation::default(),
     )

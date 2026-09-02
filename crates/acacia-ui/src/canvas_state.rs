@@ -8,7 +8,7 @@ use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::{BreakPolicy, Direction, ShapedText};
 
-use acacia_ui_style::{Stylesheet, WhiteSpace};
+use acacia_ui_style::{Stylesheet, TextTransform, WhiteSpace};
 
 use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
@@ -44,6 +44,9 @@ pub struct TextMeasureKey {
     /// Where the line breaker was allowed to break, which `overflow-wrap` and
     /// `word-break` resolve into. Two declarations that resolve to the same
     /// policy shape identically and share this entry.
+    /// The case the text was rendered in, which decides the glyphs shaped and
+    /// so the width every line reports.
+    pub text_transform: TextTransform,
     pub breaks: BreakPolicy,
     /// The base direction the text was laid out in, which decides the visual
     /// order of its runs and so the width every line reports.

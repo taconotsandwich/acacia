@@ -478,6 +478,7 @@ pub enum CssProperty {
     TextDecorationThickness(TextDecorationThickness),
     TextDecorationStyle(TextDecorationStyle),
     Direction(Direction),
+    TextTransform(TextTransform),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
     Visibility(Visibility),

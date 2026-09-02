@@ -1,5 +1,4 @@
 use super::*;
-use acacia_ui_style::WhiteSpace;
 
 use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
 
@@ -84,10 +83,7 @@ fn the_marks_move_no_source_position() {
 #[test]
 fn a_collapsed_text_keeps_the_mapping_preparation_gave_it() {
     let plain = prepare_inline_fragments(
-        &[InlineFragment {
-            text: "  a   b  ",
-            white_space: WhiteSpace::Normal,
-        }],
+        &[InlineFragment::normal("  a   b  ")],
         InlinePreparation::default(),
     )
     .pop()

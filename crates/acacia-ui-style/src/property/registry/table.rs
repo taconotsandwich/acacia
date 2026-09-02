@@ -664,6 +664,20 @@ properties! {
         inherit yes,
         kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+    // The transform is applied while the text is prepared, so the shaper only
+    // ever sees the transformed text: it decides the measured width and the
+    // line breaks as much as the ink, which is why a change relays out.
+    187, "text-transform", TextTransform -> text_transform,
+        grammar keywords!(CssProperty::TextTransform {
+            "none" => TextTransform::None,
+            "uppercase" => TextTransform::Uppercase,
+            "lowercase" => TextTransform::Lowercase,
+            "capitalize" => TextTransform::Capitalize,
+        }),
+        initial "none",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

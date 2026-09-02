@@ -246,3 +246,23 @@ pub enum Direction {
     /// Right to left, whatever the text says.
     Rtl,
 }
+
+/// CSS `text-transform`: the case an element's text is rendered in, whatever
+/// case it was authored in.
+///
+/// The transform runs during preparation, so it is the transformed text that is
+/// measured, broken into lines and painted, while selection and carets keep
+/// reporting the authored source positions.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextTransform {
+    /// Render the text as authored, the initial value.
+    #[default]
+    None,
+    /// Render every letter in upper case.
+    Uppercase,
+    /// Render every letter in lower case.
+    Lowercase,
+    /// Render the first letter of every word in upper case and leave the rest
+    /// of each word as authored.
+    Capitalize,
+}

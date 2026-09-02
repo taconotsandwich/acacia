@@ -187,6 +187,7 @@ fn inheritance_matches_documented_css_behavior() {
             "text-decoration-thickness",
             "text-decoration-style",
             "direction",
+            "text-transform",
         ]
     );
 }

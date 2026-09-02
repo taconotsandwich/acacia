@@ -1,21 +1,26 @@
-use acacia_ui_style::WhiteSpace;
+use acacia_ui_style::{TextTransform, WhiteSpace};
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
+use crate::transform::TextCase;
 
 /// One text fragment entering an inline formatting context, with the
-/// `white-space` mode computed for the element that owns it.
+/// `white-space` mode and `text-transform` computed for the element that owns
+/// it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InlineFragment<'a> {
     pub text: &'a str,
     pub white_space: WhiteSpace,
+    pub text_transform: TextTransform,
 }
 
 impl<'a> InlineFragment<'a> {
-    /// A fragment prepared under the initial `white-space` value.
+    /// A fragment prepared under the initial `white-space` and
+    /// `text-transform` values.
     pub fn normal(text: &'a str) -> Self {
         Self {
             text,
             white_space: WhiteSpace::Normal,
+            text_transform: TextTransform::None,
         }
     }
 }
@@ -38,7 +43,9 @@ pub struct InlinePreparation {
 /// Each fragment collapses under its own `white-space` mode: modes that
 /// preserve spaces copy white space through verbatim, modes that preserve
 /// breaks turn a segment break into a `\n` the shaper honours, and the
-/// remaining white space collapses to single spaces.
+/// remaining white space collapses to single spaces. What survives that is
+/// then case mapped by the fragment's own `text-transform`, which is the only
+/// preparation stage that can change a piece's length.
 ///
 /// Collapse state carries across fragment boundaries, so white space that
 /// straddles two fragments still produces exactly one separating space. That
@@ -51,6 +58,10 @@ pub fn prepare_inline_fragments(
     let mut builders: Vec<PreparedTextBuilder> = fragments
         .iter()
         .map(|fragment| PreparedTextBuilder::new(fragment.text))
+        .collect();
+    let cases: Vec<TextCase> = fragments
+        .iter()
+        .map(|fragment| TextCase::resolve(fragment.text, fragment.text_transform))
         .collect();
     let mut state = CollapseState {
         emitted: options.starts_after_content,
@@ -77,7 +88,12 @@ pub fn prepare_inline_fragments(
             }
             if fragment.white_space.preserves_spaces() {
                 state.flush(&mut builders);
-                builders[index].push(offset..end, &fragment.text[offset..end]);
+                push_transformed(
+                    &mut builders[index],
+                    &cases[index],
+                    fragment.text,
+                    offset..end,
+                );
                 state.emitted = true;
                 continue;
             }
@@ -86,7 +102,12 @@ pub fn prepare_inline_fragments(
                 continue;
             }
             state.flush(&mut builders);
-            builders[index].push(offset..end, &fragment.text[offset..end]);
+            push_transformed(
+                &mut builders[index],
+                &cases[index],
+                fragment.text,
+                offset..end,
+            );
             state.emitted = true;
         }
     }
@@ -101,6 +122,28 @@ pub fn prepare_inline_fragments(
         .into_iter()
         .map(PreparedTextBuilder::finish)
         .collect()
+}
+
+/// Emit the source character at `source` in the case `case` renders it in.
+///
+/// A character the transform leaves alone is pushed as its own source bytes, so
+/// untransformed text still maps byte for byte. One the transform rewrites is
+/// pushed as the whole piece it became, however many characters that is, and
+/// stands for the source character it was mapped from.
+fn push_transformed(
+    builder: &mut PreparedTextBuilder,
+    case: &TextCase,
+    text: &str,
+    source: std::ops::Range<usize>,
+) {
+    let character = text[source.clone()]
+        .chars()
+        .next()
+        .expect("a source range covers exactly one character");
+    match case.character(source.start, character) {
+        Some(mapped) => builder.push(source, &mapped),
+        None => builder.push(source.clone(), &text[source]),
+    }
 }
 
 /// The white-space collapsing that carries across fragment boundaries.

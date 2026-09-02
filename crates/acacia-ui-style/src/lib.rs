@@ -31,8 +31,8 @@ pub use property::{
     Display, FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage,
     LengthPercentageAuto, LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides,
     TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TimingFunction, TrackSize, Transition,
-    TransitionProperty, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TrackSize,
+    Transition, TransitionProperty, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};

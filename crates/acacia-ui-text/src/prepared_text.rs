@@ -100,10 +100,40 @@ impl PreparedText {
     }
 
     /// The source byte range a prepared byte range stands for.
+    ///
+    /// A range a transform grew inside one source grapheme -- the second `S`
+    /// an upper cased sharp s became, say -- has no source bytes of its own to
+    /// name. Reporting none would leave a shaped glyph the author can neither
+    /// select nor hit test, so such a range widens to the whole grapheme it was
+    /// mapped from, which is the smallest thing the source can address.
     pub fn source_range(&self, prepared: Range<usize>) -> Range<usize> {
         let start = self.source_offset(prepared.start);
         let end = self.source_offset(prepared.end).max(start);
-        start..end
+        if start < end || prepared.start >= prepared.end {
+            return start..end;
+        }
+        self.enclosing_grapheme(prepared.start, start)
+    }
+
+    /// The grapheme at source offset `source` inside the run that prepared
+    /// offset `prepared` falls in, or an empty range at `source` when that run
+    /// stands for no source bytes at all, which is what text preparation
+    /// inserted does.
+    fn enclosing_grapheme(&self, prepared: usize, source: usize) -> Range<usize> {
+        let index = self
+            .runs
+            .partition_point(|run| run.prepared.end <= prepared);
+        let Some(run) = self.runs.get(index).filter(|run| !run.source.is_empty()) else {
+            return source..source;
+        };
+        let mut grapheme = run.source.start..run.source.start;
+        for (offset, text) in self.source[run.source.clone()].grapheme_indices(true) {
+            grapheme = run.source.start + offset..run.source.start + offset + text.len();
+            if grapheme.contains(&source) {
+                break;
+            }
+        }
+        grapheme
     }
 
     /// The prepared byte offset a source byte offset reaches. Source bytes that

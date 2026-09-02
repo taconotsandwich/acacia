@@ -12,8 +12,8 @@ fn prepare(sources: &[&str], options: InlinePreparation) -> Vec<PreparedText> {
 fn prepare_as(source: &str, white_space: WhiteSpace) -> PreparedText {
     prepare_inline_fragments(
         &[InlineFragment {
-            text: source,
             white_space,
+            ..InlineFragment::normal(source)
         }],
         InlinePreparation::default(),
     )
@@ -162,8 +162,8 @@ fn a_preserved_break_restarts_collapsing_in_the_next_fragment() {
     let prepared = prepare_inline_fragments(
         &[
             InlineFragment {
-                text: "a\n",
                 white_space: WhiteSpace::PreLine,
+                ..InlineFragment::normal("a\n")
             },
             InlineFragment::normal("   b"),
         ],
@@ -180,8 +180,8 @@ fn preserving_and_collapsing_fragments_mix_without_losing_source_mapping() {
         &[
             InlineFragment::normal("a   "),
             InlineFragment {
-                text: "  b",
                 white_space: WhiteSpace::Pre,
+                ..InlineFragment::normal("  b")
             },
         ],
         InlinePreparation::default(),
@@ -230,4 +230,83 @@ fn a_no_break_space_maps_back_to_its_own_source_bytes() {
     // "a" is one byte, the nbsp two, so "b" starts at source byte 3.
     assert_eq!(text.source_offset(1), 1);
     assert_eq!(text.source_offset(3), 3);
+}
+
+fn prepare_cased(source: &str, text_transform: TextTransform) -> PreparedText {
+    prepare_inline_fragments(
+        &[InlineFragment {
+            text_transform,
+            ..InlineFragment::normal(source)
+        }],
+        InlinePreparation::default(),
+    )
+    .pop()
+    .expect("one fragment prepares to one text")
+}
+
+#[test]
+fn a_transform_is_applied_to_what_white_space_collapsing_leaves() {
+    let prepared = prepare_cased("  hello   world  ", TextTransform::Uppercase);
+    assert_eq!(prepared.as_str(), "HELLO WORLD");
+    // The collapsed space is still the one space the whole authored run
+    // became, and it still maps to all of it.
+    assert_eq!(prepared.source_range(5..6), 7..10);
+}
+
+#[test]
+fn an_untransformed_character_keeps_its_own_source_bytes() {
+    // Only the letters the transform rewrites cost a run, so a text already in
+    // the case asked for maps byte for byte as if nothing had happened.
+    let prepared = prepare_cased("HELLO", TextTransform::Uppercase);
+    assert_eq!(prepared.as_str(), "HELLO");
+    assert_eq!(prepared.runs().len(), 1);
+    assert!(prepared.runs()[0].verbatim);
+}
+
+#[test]
+fn a_transform_that_changes_length_maps_back_to_the_source_grapheme() {
+    // Three source characters become four prepared ones. Every prepared offset
+    // still resolves to the source character it was mapped from, and every
+    // source offset still reaches the prepared text that stands for it.
+    let prepared = prepare_cased("a\u{00df}b", TextTransform::Uppercase);
+    assert_eq!(prepared.as_str(), "ASSB");
+    assert_eq!(prepared.source_range(0..1), 0..1);
+    assert_eq!(prepared.source_range(1..3), 1..3);
+    assert_eq!(prepared.source_range(3..4), 3..4);
+    // Neither half of the grown mapping is addressable on its own, so each of
+    // them stands for the whole grapheme it came from.
+    assert_eq!(prepared.source_range(1..2), 1..3);
+    assert_eq!(prepared.source_range(2..3), 1..3);
+    assert_eq!(prepared.prepared_offset(1), 1);
+    assert_eq!(prepared.prepared_offset(3), 3);
+    assert_eq!(prepared.prepared_offset(4), 4);
+}
+
+#[test]
+fn a_caret_inside_a_grown_mapping_resolves_to_the_source_character_it_grew_from() {
+    // There is nowhere in the source between the two letters the sharp s
+    // became, so the position between them resolves to the end of the
+    // character itself.
+    let prepared = prepare_cased("\u{00df}", TextTransform::Uppercase);
+    assert_eq!(prepared.as_str(), "SS");
+    assert_eq!(prepared.source_offset(0), 0);
+    assert_eq!(prepared.source_offset(1), 2);
+    assert_eq!(prepared.source_offset(2), 2);
+}
+
+#[test]
+fn each_fragment_is_transformed_by_its_own_element() {
+    // `text-transform` applies to the element that holds the text, so a word
+    // split across two inline boxes is cased by each box in turn.
+    let prepared = prepare_inline_fragments(
+        &[
+            InlineFragment {
+                text_transform: TextTransform::Uppercase,
+                ..InlineFragment::normal("foo ")
+            },
+            InlineFragment::normal("bar"),
+        ],
+        InlinePreparation::default(),
+    );
+    assert_eq!(texts(&prepared), ["FOO ", "bar"]);
 }

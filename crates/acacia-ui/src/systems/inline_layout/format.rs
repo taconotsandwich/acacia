@@ -521,9 +521,11 @@ fn prepare_text_items(state: &UICanvasState, items: &mut [InlineItem], options: 
                 let InlineItem::Text { node, text, .. } = item else {
                     return None;
                 };
+                let style = &state.dom.node(*node).computed_style;
                 Some(InlineFragment {
                     text: text.source(),
-                    white_space: state.dom.node(*node).computed_style.white_space,
+                    white_space: style.white_space,
+                    text_transform: style.text_transform,
                 })
             })
             .collect();

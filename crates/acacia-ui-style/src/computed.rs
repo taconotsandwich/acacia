@@ -4,7 +4,7 @@ use crate::property::{
     GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow,
     OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
     TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextTransform, TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -66,6 +66,7 @@ pub struct ComputedStyle {
     pub text_decoration_thickness: TextDecorationThickness,
     pub text_decoration_style: TextDecorationStyle,
     pub direction: Direction,
+    pub text_transform: TextTransform,
     pub overflow: Overflow,
     pub pointer_events: PointerEvents,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
@@ -152,6 +153,7 @@ impl Default for ComputedStyle {
             text_decoration_thickness: TextDecorationThickness::Auto,
             text_decoration_style: TextDecorationStyle::Solid,
             direction: Direction::Auto,
+            text_transform: TextTransform::None,
             overflow: Overflow::Visible,
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,

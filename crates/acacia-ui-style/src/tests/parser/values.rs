@@ -531,3 +531,27 @@ fn a_direction_nobody_can_lay_text_out_in_is_reported() {
     assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diags[0].property.as_deref(), Some("direction"));
 }
+
+#[test]
+fn text_transform_keywords_parse() {
+    for (css, expected) in [
+        ("none", TextTransform::None),
+        ("uppercase", TextTransform::Uppercase),
+        ("lowercase", TextTransform::Lowercase),
+        ("capitalize", TextTransform::Capitalize),
+    ] {
+        match inline_longhand("text-transform", css) {
+            CssProperty::TextTransform(value) => assert_eq!(value, expected, "{css}"),
+            other => panic!("expected TextTransform, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_case_nobody_can_render_text_in_is_reported() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { text-transform: full-width; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("text-transform"));
+}
