@@ -23,6 +23,81 @@ struct SourceFingerprint {
 }
 
 #[derive(Clone, Debug)]
+pub(super) struct WatchedSource {
+    path: PathBuf,
+    fingerprint: Option<SourceFingerprint>,
+    failure: Option<ReloadFailure>,
+}
+
+#[derive(Clone, Debug)]
+struct ReloadFailure {
+    fingerprint: Option<SourceFingerprint>,
+    retry_at: Instant,
+}
+
+impl WatchedSource {
+    fn capture(path: PathBuf) -> Self {
+        Self {
+            fingerprint: source_fingerprint(&path),
+            path,
+            failure: None,
+        }
+    }
+
+    pub(super) fn reload_if_changed(
+        &mut self,
+        handle: &Handle<VideoClip>,
+        src: &str,
+    ) -> Result<bool, String> {
+        let fingerprint = source_fingerprint(&self.path);
+        if fingerprint == self.fingerprint {
+            self.failure = None;
+            return Ok(false);
+        }
+        let repeated_failure = self
+            .failure
+            .as_ref()
+            .is_some_and(|failed| failed.fingerprint == fingerprint);
+        if repeated_failure
+            && self
+                .failure
+                .as_ref()
+                .is_some_and(|failed| Instant::now() < failed.retry_at)
+        {
+            return Ok(false);
+        }
+        let reload = || {
+            let bytes = std::fs::read(&self.path)
+                .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
+            let replacement = VideoClip::from_bytes(&bytes)
+                .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
+            handle
+                .reload_with(replacement)
+                .then_some(())
+                .ok_or_else(|| format!("hot reload '{src}' lost the loaded asset handle"))
+        };
+        match reload() {
+            Ok(()) => {
+                self.fingerprint = fingerprint;
+                self.failure = None;
+                Ok(true)
+            }
+            Err(error) => {
+                self.failure = Some(ReloadFailure {
+                    fingerprint,
+                    retry_at: Instant::now() + Duration::from_millis(250),
+                });
+                if repeated_failure {
+                    Ok(false)
+                } else {
+                    Err(error)
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub(super) struct FailedSource {
     src: String,
     /// The file the fingerprint is of, which is the path the policy approved
@@ -66,6 +141,8 @@ pub(super) struct Loaded {
     /// The asset was created from bytes read here rather than found in the
     /// catalog, so it is the presenter's to release.
     pub(super) transient: bool,
+    /// A successful filesystem source, checked for authoring-time changes.
+    pub(super) watched: Option<WatchedSource>,
 }
 
 /// Resolve a catalog key first, with direct filesystem paths reserved for
@@ -88,6 +165,7 @@ pub(super) fn load_clip(
             return Ok(Loaded {
                 handle,
                 transient: false,
+                watched: None,
             });
         }
         Err(AssetError::NotFound(_)) => {}
@@ -97,10 +175,14 @@ pub(super) fn load_clip(
     let Some(path) = filesystem.resolve(src) else {
         return Err((filesystem.refusal(src), None));
     };
+    let watched = WatchedSource::capture(path.clone());
     let bytes =
         std::fs::read(&path).map_err(|e| (format!("read '{src}': {e}"), Some(path.clone())))?;
     let namespace = Uuid::new_v5(&Uuid::NAMESPACE_URL, b"acacia://runtime/video");
-    let id = AssetId::from_uuid(Uuid::new_v5(&namespace, &bytes));
+    let id = AssetId::from_uuid(Uuid::new_v5(
+        &namespace,
+        path.as_os_str().as_encoded_bytes(),
+    ));
     let handle = server.load_from_bytes::<VideoClip>(id, &bytes);
     if handle.state() == HandleState::Failed {
         let detail = handle
@@ -114,5 +196,6 @@ pub(super) fn load_clip(
     Ok(Loaded {
         handle,
         transient: true,
+        watched: Some(watched),
     })
 }

@@ -308,9 +308,20 @@ pub fn ui_video_system(world: &mut World) {
                 );
                 continue;
             }
-
-            // A source that failed is retried on a backoff, and immediately
-            // once the file behind it changes.
+            if let Some(session) = state
+                .sessions
+                .get(&id)
+                .filter(|session| session.src() == authored.src)
+            {
+                let asset_id = session.clip().id();
+                if let Some(watched) = scratch.watched_sources.get_mut(&asset_id) {
+                    if let Err(error) = watched.reload_if_changed(session.clip(), &authored.src) {
+                        tracing::warn!(%error, "video filesystem hot reload refused");
+                    }
+                }
+            }
+            // A failed source is retried on a backoff, immediately after its
+            // file changes.
             let failure_attempt = match scratch.failures.get(&id) {
                 Some(failure) if failure.is_same_source(&authored.src) => {
                     if Instant::now() < failure.retry_at {
@@ -335,6 +346,10 @@ pub fn ui_video_system(world: &mut World) {
                 remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 match load_clip(server, state.filesystem_sources(), &authored.src) {
                     Ok(loaded) => {
+                        let asset_id = loaded.handle.id();
+                        if let Some(watched) = loaded.watched {
+                            scratch.watched_sources.entry(asset_id).or_insert(watched);
+                        }
                         let mut session = PlaybackSession::new(
                             loaded.handle,
                             authored.src.clone(),
@@ -609,6 +624,12 @@ pub fn ui_video_system(world: &mut World) {
     scratch
         .transient
         .retain(|id| scratch.seen_surfaces.contains(id));
+    scratch.watched_sources.retain(|asset_id, _| {
+        state
+            .sessions
+            .iter()
+            .any(|(id, session)| scratch.transient.contains(id) && session.clip().id() == *asset_id)
+    });
     scratch.seen_surfaces.clear();
     world.insert_resource(scratch);
 }

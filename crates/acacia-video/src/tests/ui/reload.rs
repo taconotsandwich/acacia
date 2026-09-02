@@ -249,6 +249,56 @@ fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
     });
 }
 
+#[test]
+fn retargeting_an_earlier_surface_preserves_the_shared_file_watcher() {
+    let earlier = write_temp_video("reload-watcher-earlier");
+    let shared = write_temp_video("reload-watcher-shared");
+    let earlier_src = earlier.to_string_lossy().into_owned();
+    let shared_src = shared.to_string_lossy().into_owned();
+    let markup = format!(
+        "<Panel><Video id=\"earlier\" src=\"{earlier_src}\" autoplay=\"true\" />\
+         <Video id=\"existing\" src=\"{shared_src}\" autoplay=\"true\" /></Panel>"
+    );
+    let (mut world, entity) = world_with_video(&markup);
+    update_until(&mut world, |world| {
+        let state = world.resource::<VideoState>();
+        state.sessions.len() == 2
+            && state
+                .sessions
+                .values()
+                .all(|session| session.presented().is_some())
+    });
+
+    std::fs::write(&shared, FULL_RANGE).expect("replace shared source file");
+    set_video_src(&mut world, entity, &shared_src);
+    update_until(&mut world, |world| {
+        let state = world.resource::<VideoState>();
+        let shared_sessions: Vec<_> = state
+            .sessions
+            .values()
+            .filter(|session| session.src() == shared_src)
+            .collect();
+        shared_sessions.len() == 2
+            && shared_sessions.iter().all(|session| {
+                session.presented().is_some_and(|presented| {
+                    presented.frame.color.range == crate::decode::ColorRange::Full
+                })
+            })
+    });
+
+    let state = world.resource::<VideoState>();
+    let asset_ids: Vec<_> = state
+        .sessions
+        .values()
+        .map(|session| session.clip().id())
+        .collect();
+    assert_eq!(asset_ids.len(), 2);
+    assert_eq!(asset_ids[0], asset_ids[1], "shared path used two handles");
+    drop(state);
+    std::fs::remove_file(earlier).expect("remove earlier source");
+    std::fs::remove_file(shared).expect("remove shared source");
+}
+
 /// The replacement's first frame is a first frame: the surface reports itself
 /// ready for the clip it is now showing, and the wait for that frame is
 /// loading rather than a decoder falling behind.

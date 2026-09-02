@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_ui::{DomTree, UiDocumentStore};
@@ -9,7 +10,7 @@ use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload};
 use crate::decode::{compose, FramePayload};
 use crate::instance::{VideoState, VideoSurfaceId};
 
-use super::resolve::FailedSource;
+use super::resolve::{FailedSource, WatchedSource};
 
 #[derive(Debug, Default)]
 pub(crate) struct VideoUiScratch {
@@ -46,6 +47,8 @@ pub(crate) struct VideoUiScratch {
     /// last one releases the asset. Presenter bookkeeping: the session holds a
     /// handle and neither knows nor cares who else asked for the same file.
     pub(super) transient: HashSet<VideoSurfaceId>,
+    /// Successful direct-file sources, shared by surfaces using one handle.
+    pub(super) watched_sources: HashMap<AssetId, WatchedSource>,
     /// What each surface's markup last said. Presenter bookkeeping, because it
     /// records what the document asked for rather than what the session is
     /// doing -- and the difference between the two is the whole point of

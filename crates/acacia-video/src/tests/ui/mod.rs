@@ -43,6 +43,24 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
+fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {
+    let node = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("video canvas")
+        .dom
+        .nodes
+        .iter_mut()
+        .find(|node| node.tag == VIDEO_TAG)
+        .expect("video node");
+    node.attributes
+        .iter_mut()
+        .find(|(key, _)| key == "src")
+        .expect("video src")
+        .1
+        .clone_from(&src.to_string());
+}
+
 /// Swap the canvas under an entity, the way a hot reload does.
 fn reload_document(world: &mut World, entity: acacia_core::Entity, markup: &str) {
     let canvas = build_canvas(markup);
@@ -243,33 +261,68 @@ fn creates_streaming_playback_and_marks_node() {
 fn supports_multiple_video_surfaces() {
     let first = write_temp_video("multiple-first");
     let second = write_temp_video("multiple-second");
+    let first_src = first.to_string_lossy().into_owned();
+    let second_src = second.to_string_lossy().into_owned();
     let markup = format!(
         "<Panel><Video src=\"{}\" autoplay=\"true\"/><Video src=\"{}\" autoplay=\"true\"/></Panel>",
-        first.to_string_lossy(),
-        second.to_string_lossy()
+        first_src, second_src
     );
     let (mut world, _) = world_with_video(&markup);
 
     ui_video_system(&mut world);
 
     assert_eq!(streaming_count(&world), 2);
-    let state = world.resource::<VideoState>();
-    assert_eq!(state.sessions.len(), 2);
-    let ids: Vec<_> = state.sessions.keys().cloned().collect();
-    let scratch = world.resource::<VideoUiScratch>();
-    let keys: std::collections::HashSet<_> =
-        ids.iter().map(|id| scratch.surface_keys[id]).collect();
-    assert_eq!(keys.len(), 2);
-    let asset_ids: std::collections::HashSet<_> = state
+    {
+        let state = world.resource::<VideoState>();
+        assert_eq!(state.sessions.len(), 2);
+        let ids: Vec<_> = state.sessions.keys().cloned().collect();
+        let scratch = world.resource::<VideoUiScratch>();
+        let keys: std::collections::HashSet<_> =
+            ids.iter().map(|id| scratch.surface_keys[id]).collect();
+        assert_eq!(keys.len(), 2);
+        let asset_ids: std::collections::HashSet<_> = state
+            .sessions
+            .values()
+            .map(|session| session.clip().id())
+            .collect();
+        assert_eq!(
+            asset_ids.len(),
+            2,
+            "distinct source paths own independent hot-reload identities"
+        );
+    }
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .all(|session| session.presented().is_some())
+    });
+
+    std::fs::write(&first, FULL_RANGE).expect("replace only the first source");
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .any(|session| {
+                session.src() == first_src
+                    && session.presented().is_some_and(|presented| {
+                        presented.frame.color.range == crate::decode::ColorRange::Full
+                    })
+            })
+    });
+    let second_range = world
+        .resource::<VideoState>()
         .sessions
         .values()
-        .map(|session| session.clip().id())
-        .collect();
-    assert_eq!(
-        asset_ids.len(),
-        1,
-        "identical content shares one clip asset"
-    );
+        .find(|session| session.src() == second_src)
+        .and_then(|session| session.presented())
+        .expect("second source remains presented")
+        .frame
+        .color
+        .range;
+    assert_eq!(second_range, crate::decode::ColorRange::Limited);
 
     std::fs::remove_file(first).ok();
     std::fs::remove_file(second).ok();
