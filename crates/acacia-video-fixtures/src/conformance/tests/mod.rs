@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use acacia_video::{
     BackendId, BackendRegistry, DecodeBackend, DecodeOptions, DecodeRequest, FramePayload,
-    MemorySource, Unsupported, VideoAudioMetadata, VideoAudioTrack, VideoCodec, VideoContainer,
-    VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
+    MemorySource, Unsupported, VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder,
+    VideoError, VideoFrame, VideoSource, Yuv420Planes,
 };
 
 use super::{record_rav1d_reference, ConformanceFixture};
@@ -238,10 +238,6 @@ impl VideoDecoder for ScriptedDecoder {
 
     fn frame_count(&self) -> Option<usize> {
         Some(self.frames.len())
-    }
-
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        None
     }
 
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {

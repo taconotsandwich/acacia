@@ -6,13 +6,13 @@ use acacia_audio::{
 };
 
 use super::{supported_stream_channels, AudioDecodeStream, WorkerEvent};
-use crate::decode::av1::audio::{
+use crate::decode::opus::{
     pcm_working_set_bytes, OpusStreamDecoder, MAX_FRAME_SAMPLES, OUTPUT_SAMPLE_RATE,
 };
 use crate::decode::InterruptFlag;
 use crate::{VideoClip, VideoError};
 
-const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
 const BLOCK_FRAMES: usize = 256;
 
 fn clip() -> Arc<VideoClip> {

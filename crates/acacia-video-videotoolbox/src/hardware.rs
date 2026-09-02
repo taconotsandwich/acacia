@@ -25,7 +25,7 @@ impl DecodeBackend for VideoToolboxBackend {
             return Err(Unsupported::Container(request.container.clone()));
         }
         if let Some(audio) = &request.audio {
-            if request.decode_audio && !audio.is_playable() {
+            if !audio.is_playable() {
                 return Err(Unsupported::AudioCodec(audio.clone()));
             }
         }
@@ -47,7 +47,7 @@ impl DecodeBackend for VideoToolboxBackend {
     fn open(
         &self,
         source: Arc<dyn VideoSource>,
-        options: DecodeOptions,
+        _options: DecodeOptions,
     ) -> Result<Box<dyn VideoDecoder>, VideoError> {
         #[cfg(all(
             target_vendor = "apple",
@@ -61,7 +61,7 @@ impl DecodeBackend for VideoToolboxBackend {
                         .into(),
                 ));
             }
-            crate::decoder::VideoToolboxDecoder::open(source, options.decode_audio)
+            crate::decoder::VideoToolboxDecoder::open(source)
                 .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
         }
         #[cfg(not(all(
@@ -70,7 +70,7 @@ impl DecodeBackend for VideoToolboxBackend {
             not(any(target_os = "watchos", target_os = "tvos"))
         )))]
         {
-            let _ = (source, options);
+            let _ = source;
             Err(VideoError::Unsupported(
                 "VideoToolbox is available only on Apple platforms".into(),
             ))

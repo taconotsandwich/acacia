@@ -26,7 +26,7 @@ fn regenerated_author_media_have_the_properties_their_manifest_claims() {
         directory.path(),
         &runtime,
         &generated,
-        ProfileSet::Canonical,
+        ProfileSet::CheckedIn,
     )
     .expect("write author-media manifest");
 

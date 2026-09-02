@@ -9,12 +9,12 @@ mod cancellation;
 mod progress;
 
 const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
 /// AV1 pictures with an AAC soundtrack. Importable media rather than playable
 /// media: FFmpeg decodes all of it, and no engine backend decodes the audio.
 const MP4_AAC: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 
 fn damaged_mp4_payload() -> Vec<u8> {
     let mut damaged = MP4_AAC.to_vec();
@@ -470,8 +470,6 @@ fn import_refuses_a_soundtrack_no_engine_backend_can_play() {
     let source_file = source_dir.join("clip.mp4");
     fs::write(&source_file, MP4_AAC).expect("write source");
 
-    // The mode is named because auto now fixes this source instead of
-    // publishing it. Preserve is the path whose refusal this test specifies.
     let settings = authored(&VideoImportSettings {
         mode: VideoImportMode::Preserve,
         ..VideoImportSettings::default()
@@ -539,8 +537,6 @@ fn a_project_may_take_the_profile_question_on_itself() {
     fs::write(&source_file, MP4_AAC).expect("write source");
 
     let settings = authored(&VideoImportSettings {
-        // This test predates automatic transcoding and names preserve now so
-        // turning off the refusal remains the only behavior under test.
         mode: VideoImportMode::Preserve,
         reject_unsupported_profile: false,
         ..VideoImportSettings::default()

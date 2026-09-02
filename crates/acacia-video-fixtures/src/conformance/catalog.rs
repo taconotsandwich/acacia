@@ -48,10 +48,11 @@ macro_rules! rejecting_fixture {
 /// Return every committed fixture, and what a conforming backend owes each.
 ///
 /// The list covers the whole manifest rather than the decodable part of it.
-/// Media the reference decoder refuses -- ten-bit, truncated, and structurally
-/// damaged -- is conformance evidence too: a backend that decodes it is
-/// producing pictures no other backend in the engine can reproduce, and that
-/// is exactly the divergence a suite exists to catch.
+/// Media the reference decoder refuses -- oversized container metadata,
+/// truncated, and structurally damaged -- is conformance evidence too: a
+/// backend that decodes it is producing pictures no other backend in the
+/// engine can reproduce, and that is exactly the divergence a suite exists to
+/// catch.
 pub fn committed_fixtures() -> Vec<ConformanceFixture> {
     vec![
         fixture!("silent.webm", "silent.acvr", 64, 64),
@@ -95,8 +96,13 @@ pub fn committed_fixtures() -> Vec<ConformanceFixture> {
         fixture!("full_range.webm", "full_range.acvr", 64, 64),
         fixture!("bt601_primaries.webm", "bt601_primaries.acvr", 64, 64),
         fixture!("bt709_primaries.webm", "bt709_primaries.acvr", 64, 64),
-        fixture!("oversized_metadata.webm", "oversized_metadata.acvr", 64, 64),
-        rejecting_fixture!("ten_bit.webm", 64, 64),
+        fixture!(
+            "hardware_decode_256.webm",
+            "hardware_decode_256.acvr",
+            256,
+            256
+        ),
+        rejecting_fixture!("oversized_metadata.webm", 64, 64),
         rejecting_fixture!("truncated.webm", 64, 64),
         rejecting_fixture!("damaged.webm", 64, 64),
     ]

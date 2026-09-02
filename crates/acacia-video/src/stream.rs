@@ -524,6 +524,20 @@ fn decode_worker(
 
 impl DecoderPosition {
     fn frame_at(&mut self, clock: f64, seek: bool) -> Result<DecodeUpdate, VideoError> {
+        // Advancing a surface that has never shown a picture directly to the
+        // endpoint leaves it empty. An explicit seek still asks the backend for
+        // its clamped endpoint frame, and a surface with a current picture
+        // decodes forward and holds the last one it finds.
+        let duration = self.decoder.duration();
+        if self.current.is_none()
+            && !seek
+            && duration.is_finite()
+            && duration > 0.0
+            && clock >= duration
+        {
+            return Ok(DecodeUpdate::Unchanged);
+        }
+
         let mut replacement = None;
         if seek {
             self.decoder.seek(clock)?;

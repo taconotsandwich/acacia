@@ -9,6 +9,7 @@ mod generate;
 #[cfg(test)]
 mod inspect;
 mod manifest;
+mod reference;
 // The shipping runtime must not acquire a hashing dependency just to verify
 // test media, so the generator and provenance test compile one shared safe
 // implementation from test-owned source.
@@ -59,7 +60,7 @@ fn run() -> Result<(), RunError> {
     let profile_set = if arguments.large {
         ProfileSet::Large
     } else {
-        ProfileSet::Canonical
+        ProfileSet::CheckedIn
     };
     let output =
         match (arguments.output, arguments.large) {
@@ -72,7 +73,7 @@ fn run() -> Result<(), RunError> {
                 .join("../acacia-video/src/decode/fixtures"),
         };
     match profile_set {
-        ProfileSet::Canonical => {
+        ProfileSet::CheckedIn => {
             ffmpeg_next::init()
                 .map_err(|error| RunError::Failure(format!("initialize FFmpeg: {error}")))?;
         }
@@ -81,12 +82,13 @@ fn run() -> Result<(), RunError> {
         }
     }
     let specs = match profile_set {
-        ProfileSet::Canonical => spec::canonical_specs(),
+        ProfileSet::CheckedIn => spec::checked_in_specs(),
         ProfileSet::Large => spec::large_specs(),
     };
-    let generated = generate::generate_all(&output, specs)?;
+    let mut generated = generate::generate_all(&output, specs)?;
+    reference::generate_all(&mut generated)?;
     let author_media = match profile_set {
-        ProfileSet::Canonical => author::generate_all(&output, spec::author_media_specs())?,
+        ProfileSet::CheckedIn => author::generate_all(&output, spec::author_media_specs())?,
         ProfileSet::Large => author::GeneratedAuthorMedia::default(),
     };
     manifest::write_manifest(&output, &generated, &author_media, profile_set)?;
@@ -168,7 +170,8 @@ fn print_help() {
         "Generate Acacia's runtime and author-media video fixtures.\n\n\
          Usage:\n  acacia-video-fixtures [--output DIR]\n  \
          acacia-video-fixtures --large --output DIR\n\n\
-         The default writes the checked-in canonical matrix. --large writes one-frame \
+         The default writes the checked-in runtime and Vulkan hardware-conformance matrix. \
+         --large writes one-frame \
          1080p and 4K profiles only to the requested target directory."
     );
 }

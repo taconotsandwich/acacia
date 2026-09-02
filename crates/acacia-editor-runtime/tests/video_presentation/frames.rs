@@ -20,7 +20,7 @@ pub(crate) const BT709_PRIMARIES: &[u8] =
 pub(crate) const NON_SQUARE_PIXELS: &[u8] =
     include_bytes!("../../../acacia-video/src/decode/fixtures/non_square_pixels.webm");
 pub(crate) const TEN_BIT: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/ten_bit.webm");
+    include_bytes!("../../../acacia-video/src/decode/fixtures/author/ten_bit_av1.webm");
 
 /// A frame of one colour, with deliberately padded rows.
 ///

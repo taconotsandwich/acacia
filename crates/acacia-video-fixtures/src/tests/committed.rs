@@ -145,13 +145,21 @@ fn assert_committed_manifest_claims(entry: &Value, spec: &spec::FixtureSpec, byt
         "{} container claim",
         spec.file
     );
+    // Both the claim and the bytes are judged against the spec rather than
+    // against each other, so media that drifted from what the generator would
+    // now produce fails here instead of agreeing with a manifest that drifted
+    // with it.
     assert_eq!(
         parameters["container_live_mode"].as_bool(),
-        Some(
-            crate::ebml::segment_uses_unknown_size(bytes)
-                .unwrap_or_else(|error| panic!("inspect {} Segment size: {error}", spec.file))
-        ),
+        Some(spec.container_live_mode),
         "{} live-mode claim",
+        spec.file
+    );
+    assert_eq!(
+        crate::ebml::segment_uses_unknown_size(bytes)
+            .unwrap_or_else(|error| panic!("inspect {} Segment size: {error}", spec.file)),
+        spec.container_live_mode,
+        "{} live-mode bytes",
         spec.file
     );
     assert_eq!(
@@ -506,7 +514,7 @@ fn simulated_capability_gaps_retain_all_available_committed_evidence() {
 }
 
 fn declined_fixture(file: &str, capabilities: SimulatedGap) -> AbsentFixture {
-    let spec = spec::canonical_specs()
+    let spec = spec::checked_in_specs()
         .into_iter()
         .find(|spec| spec.file == file)
         .unwrap_or_else(|| panic!("canonical fixture specification has no {file}"));

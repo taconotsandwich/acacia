@@ -8,8 +8,9 @@ use crate::av1::{
 };
 
 const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
-const MP4: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
+const MP4: &[u8] =
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 const HARDWARE: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
 

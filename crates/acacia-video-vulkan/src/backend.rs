@@ -59,7 +59,7 @@ impl DecodeBackend for VulkanBackend {
             return Err(Unsupported::Container(request.container.clone()));
         }
         if let Some(audio) = &request.audio {
-            if request.decode_audio && !audio.is_playable() {
+            if !audio.is_playable() {
                 return Err(Unsupported::AudioCodec(audio.clone()));
             }
         }
@@ -89,7 +89,7 @@ impl DecodeBackend for VulkanBackend {
     fn open(
         &self,
         source: Arc<dyn VideoSource>,
-        options: DecodeOptions,
+        _options: DecodeOptions,
     ) -> Result<Box<dyn VideoDecoder>, VideoError> {
         // This check deliberately precedes demuxing. A device decline must not
         // leave a partly opened reader or any Vulkan resource behind.
@@ -102,7 +102,7 @@ impl DecodeBackend for VulkanBackend {
                 "the renderer does not expose a Vulkan device to video decode".to_owned(),
             )
         })?;
-        VulkanDecoder::open(interop, support, source, options.decode_audio)
+        VulkanDecoder::open(interop, support, source)
             .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 }

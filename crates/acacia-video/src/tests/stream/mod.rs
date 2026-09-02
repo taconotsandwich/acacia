@@ -38,6 +38,65 @@ fn frame(pts: f64) -> VideoFrame {
     }
 }
 
+struct UnknownDurationDecoder {
+    produced: bool,
+}
+
+impl VideoDecoder for UnknownDurationDecoder {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        if self.produced {
+            return Ok(None);
+        }
+        self.produced = true;
+        Ok(Some(frame(0.0)))
+    }
+
+    fn seek(&mut self, _time: f64) -> Result<(), VideoError> {
+        Ok(())
+    }
+
+    fn dimensions(&self) -> (u32, u32) {
+        (1, 1)
+    }
+
+    fn frame_rate(&self) -> f32 {
+        25.0
+    }
+
+    fn duration(&self) -> f64 {
+        0.0
+    }
+
+    fn frame_count(&self) -> Option<usize> {
+        None
+    }
+
+    fn audio_metadata(&self) -> Option<crate::VideoAudioMetadata> {
+        None
+    }
+
+    fn codec(&self) -> crate::VideoCodec {
+        crate::VideoCodec::Av1
+    }
+
+    fn container(&self) -> crate::VideoContainer {
+        crate::VideoContainer::WebM
+    }
+}
+
+#[test]
+fn an_unknown_duration_still_decodes_the_first_frame() {
+    let mut position = DecoderPosition {
+        decoder: Box::new(UnknownDurationDecoder { produced: false }),
+        current: None,
+    };
+
+    assert!(matches!(
+        position.frame_at(0.0, false),
+        Ok(DecodeUpdate::Replace(_))
+    ));
+}
+
 /// A budget of its own per test, which is what `VideoState` gives each world.
 /// Sharing one would make these tests depend on how many run at once.
 fn budget() -> Arc<DecodeBudget> {
@@ -150,10 +209,6 @@ impl VideoDecoder for SaturationDecoder {
 
     fn frame_count(&self) -> Option<usize> {
         Some(250)
-    }
-
-    fn audio(&self) -> Option<crate::VideoAudioTrack> {
-        None
     }
 
     fn audio_metadata(&self) -> Option<crate::VideoAudioMetadata> {
@@ -483,17 +538,43 @@ fn a_seek_to_exactly_the_duration_holds_the_last_frame() {
     let clip = clip();
     let duration = clip.duration;
     let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
+    let first = stream
+        .frame_at_blocking(0.0)
+        .expect("decode")
+        .expect("first frame")
+        .pts;
+
     let last = stream
         .frame_at_blocking(duration)
         .expect("decode")
         .expect("the last frame stands at the end of the clip");
-    assert!(last.pts > 0.0, "the endpoint returned the first frame");
+    assert!(
+        last.pts > first,
+        "the clip played forward: {} is not past {first}",
+        last.pts
+    );
     assert!(
         last.pts + last.duration >= duration - 1.5e-2,
         "frame at {} lasting {} is not the last of a {duration}s clip",
         last.pts,
         last.duration
     );
+}
+
+/// A position past the last frame has no picture of its own, so what stands
+/// there is whatever was on screen. A stream advanced to the end before
+/// anything decoded therefore shows nothing, while an explicit seek still
+/// uses the backend's clamped endpoint contract.
+#[test]
+fn seeking_past_the_picture_before_anything_decoded_shows_nothing() {
+    let clip = clip();
+    let duration = clip.duration;
+    let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
+
+    assert!(stream
+        .frame_at_blocking(duration)
+        .expect("decode")
+        .is_none());
 }
 
 /// The budget is a bound, not an intention: a world that has opened its share

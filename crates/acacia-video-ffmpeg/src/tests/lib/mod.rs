@@ -10,6 +10,10 @@ use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer, VideoError};
 /// copy that drifted would still pass, and would be saying nothing.
 pub(crate) const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+/// AAC in MP4, which no engine backend decodes. This is the shape of file the
+/// editor exists to look at.
+pub(crate) const MP4: &[u8] =
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 /// The ordinary profile's generated frame count, recorded in the adjacent manifest.
 pub(crate) const WEBM_FRAMES: usize = 3;
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 use acacia_audio::{streaming_voice, StreamingVoiceConsumer, StreamingVoiceProducer};
 
 use crate::clip::VideoClip;
-use crate::decode::av1::audio::{OpusStreamDecoder, PumpStatus, OUTPUT_SAMPLE_RATE};
+use crate::decode::opus::{OpusStreamDecoder, PumpStatus, OUTPUT_SAMPLE_RATE};
 use crate::decode::{DecodeInterrupt, InterruptFlag, VideoError};
 
 const REQUEST_QUEUE_CAPACITY: usize = 1;
@@ -26,7 +26,6 @@ fn supported_stream_channels(channels: u16) -> Result<u16, u16> {
 }
 
 pub(crate) struct AudioDecodeStream {
-    clip: Arc<VideoClip>,
     requests: Option<mpsc::SyncSender<SeekRequest>>,
     pending_seek: Option<SeekRequest>,
     events: Mutex<mpsc::Receiver<WorkerEvent>>,
@@ -120,7 +119,6 @@ impl AudioDecodeStream {
             .map_err(|error| VideoError::Decode(format!("spawn audio decoder worker: {error}")))?;
 
         Ok(Self {
-            clip,
             requests: Some(request_tx),
             pending_seek: None,
             events: Mutex::new(event_rx),
@@ -238,10 +236,6 @@ impl AudioDecodeStream {
 
     pub(crate) fn sample_rate(&self) -> u32 {
         self.monitor.sample_rate()
-    }
-
-    pub(crate) fn matches_clip(&self, clip: &Arc<VideoClip>) -> bool {
-        Arc::ptr_eq(&self.clip, clip)
     }
 
     pub(crate) fn is_claimed(&self) -> bool {

@@ -61,9 +61,10 @@ fn each_author_source_lands_as_canonical_video_or_names_its_unavailable_decoder(
                 continue;
             }
         };
-        let inspection = acacia_video_ffmpeg::inspect_path(&imported.artifact)
+        let media = imported.media_path();
+        let inspection = acacia_video_ffmpeg::inspect_path(&media)
             .unwrap_or_else(|error| panic!("inspect artifact from {file}: {error}"));
-        let profile = acacia_video_ffmpeg::inspect_video_profile_path(&imported.artifact)
+        let profile = acacia_video_ffmpeg::inspect_video_profile_path(&media)
             .unwrap_or_else(|error| panic!("inspect artifact profile from {file}: {error}"));
 
         assert_eq!(inspection.codec, VideoCodec::Av1, "{file}");
@@ -215,9 +216,10 @@ fn an_mp4_suffix_with_webm_content_is_judged_by_the_content() {
     assert_eq!(source.codec, VideoCodec::Vp9);
 
     let imported = import_without_engine_backend(&fixture).expect("import WebM content");
-    let artifact = acacia_video_ffmpeg::inspect_path(&imported.artifact)
+    let media = imported.media_path();
+    let artifact = acacia_video_ffmpeg::inspect_path(&media)
         .expect("inspect artifact produced from lying extension");
-    let profile = acacia_video_ffmpeg::inspect_video_profile_path(&imported.artifact)
+    let profile = acacia_video_ffmpeg::inspect_video_profile_path(&media)
         .expect("inspect artifact profile produced from lying extension");
     assert_eq!(artifact.container, VideoContainer::WebM);
     assert_eq!(artifact.codec, VideoCodec::Av1);
@@ -271,6 +273,21 @@ struct ImportedAuthorSource {
 }
 
 impl ImportedAuthorSource {
+    /// The canonical media inside the published artifact, as a file to inspect.
+    ///
+    /// The importer publishes a versioned envelope rather than loose media, so
+    /// FFmpeg is pointed at the payload the runtime would hand a decoder rather
+    /// than at the four magic bytes in front of it.
+    fn media_path(&self) -> PathBuf {
+        let artifact = fs::read(&self.artifact).expect("read published artifact");
+        let media = acacia_video::parse_canonical_video_artifact(&artifact)
+            .expect("the importer publishes a canonical artifact")
+            .expect("canonical artifact v1 parses");
+        let path = self.artifact.with_extension("media");
+        fs::write(&path, media).expect("write canonical media for inspection");
+        path
+    }
+
     fn assert_no_engine_backend_was_reached(&self, file: &str) {
         assert_eq!(
             self.registry_requests, 0,

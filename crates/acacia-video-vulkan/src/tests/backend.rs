@@ -16,9 +16,9 @@ use crate::VulkanBackend;
 mod device;
 
 const TINY_WEBM: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
 const TINY_MP4: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 const HARDWARE_WEBM: &[u8] =
     include_bytes!("../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
 
@@ -45,7 +45,7 @@ fn layout_answer(layout: Option<DpbLayout>) -> String {
     layout.map_or_else(|| "none".to_owned(), |layout| layout.to_string())
 }
 
-fn request(bytes: &'static [u8], decode_audio: bool) -> DecodeRequest {
+fn request(bytes: &'static [u8], with_audio: bool) -> DecodeRequest {
     let demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default())
         .expect("the checked-in fixture demuxes");
     let track = demuxer.video();
@@ -55,7 +55,7 @@ fn request(bytes: &'static [u8], decode_audio: bool) -> DecodeRequest {
         track.width,
         track.height,
     );
-    if decode_audio {
+    if with_audio {
         request.with_audio(demuxer.audio().map(|track| track.metadata.codec.clone()))
     } else {
         request
@@ -154,11 +154,11 @@ fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_
         return;
     }
 
-    for (fixture, bytes, decode_audio) in [
+    for (fixture, bytes, with_audio) in [
         ("tiny WebM", TINY_WEBM, true),
         ("tiny MP4", TINY_MP4, false),
     ] {
-        let request = request(bytes, decode_audio);
+        let request = request(bytes, with_audio);
         match backend.probe(&request) {
             Err(Unsupported::NoDeviceSupport(reason)) => {
                 eprintln!("decode {fixture}: declined because {reason}");
@@ -178,10 +178,8 @@ fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_
 
 #[test]
 fn the_hardware_fixture_is_a_six_frame_rav1d_reference() {
-    let mut options = DecodeOptions::default();
-    options.decode_audio = true;
     let mut software = Av1Backend
-        .open(MemorySource::new(HARDWARE_WEBM), options)
+        .open(MemorySource::new(HARDWARE_WEBM), DecodeOptions::default())
         .expect("rav1d opens the hardware fixture");
 
     assert_eq!(software.dimensions(), (256, 256));
@@ -215,8 +213,7 @@ fn assert_absent_device_declines_without_opening_source(
     request: DecodeRequest,
     expected_reason: &str,
 ) {
-    let mut options = DecodeOptions::default();
-    options.decode_audio = request.decode_audio;
+    let options = DecodeOptions::default();
     match backend.open(MemorySource::new(&[][..]), options) {
         Err(VideoError::Unsupported(reason)) => {
             assert!(reason.contains(expected_reason));
@@ -256,8 +253,7 @@ fn assert_fixture_matches_software(
     let dpb_layout = backend
         .selected_dpb_layout()
         .expect("supported Vulkan hardware selected a DPB layout");
-    let mut options = DecodeOptions::default();
-    options.decode_audio = request.decode_audio;
+    let options = DecodeOptions::default();
     let registry = forced_registry(backend);
     let (mut hardware, selection) = registry
         .open(&request, MemorySource::new(bytes), options)
@@ -272,14 +268,6 @@ fn assert_fixture_matches_software(
     assert_eq!(hardware.container(), request.container);
     assert!(hardware.interrupt_handle().is_some());
     assert_eq!(hardware.audio_metadata(), request_audio_metadata(bytes));
-    if request.decode_audio {
-        let audio = hardware.audio().expect("Opus audio was requested");
-        assert!(!audio.samples.is_empty());
-        assert_eq!(audio.sample_rate, 48_000);
-        assert_eq!(audio.channels, 2);
-    } else {
-        assert!(hardware.audio().is_none());
-    }
 
     let mut software = Av1Backend
         .open(MemorySource::new(bytes), options)

@@ -11,7 +11,7 @@ use acacia_loader::Handle;
 use super::*;
 use crate::clip::{VideoClip, VideoMetadata};
 use crate::decode::budget::DecodeBudget;
-use crate::decode::{DecodeInterrupt, VideoAudioMetadata, VideoAudioTrack, VideoDecoder};
+use crate::decode::{DecodeInterrupt, VideoAudioMetadata, VideoDecoder};
 use crate::events::VideoEventKind;
 use crate::session::PlaybackSession;
 use crate::source::{FileSource, VideoSource};
@@ -407,10 +407,6 @@ impl VideoDecoder for BurstDecoder {
 
     fn frame_count(&self) -> Option<usize> {
         Some(250)
-    }
-
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        None
     }
 
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {

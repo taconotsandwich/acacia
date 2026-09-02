@@ -164,6 +164,17 @@ impl<'a> ConformanceSuite<'a> {
                     reason,
                 }
             }
+            // Turning hostile media away before opening it is a refusal, not
+            // an absence. A fixture that exists to be refused is refused as
+            // often at the container guard as it is inside the decoder, and
+            // both are the same evidence.
+            Err(OpenFailure::Declined(reason)) if fixture.expects_refusal() => {
+                return ConformanceVerdict::Rejected {
+                    fixture: fixture.name.clone(),
+                    backend,
+                    error: reason,
+                }
+            }
             Err(OpenFailure::Declined(reason)) => {
                 return ConformanceVerdict::Declined {
                     fixture: fixture.name.clone(),

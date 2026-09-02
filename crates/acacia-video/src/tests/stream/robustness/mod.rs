@@ -173,14 +173,7 @@ fn decode_to_end(
     }
     let decoder_source: Arc<dyn VideoSource> = source;
     let opened = registry
-        .open(
-            &request,
-            decoder_source,
-            DecodeOptions {
-                decode_audio,
-                ..DecodeOptions::default()
-            },
-        )
+        .open(&request, decoder_source, DecodeOptions::default())
         .map_err(VideoError::from);
     let mut decoder = match opened {
         Ok((decoder, _)) => decoder,

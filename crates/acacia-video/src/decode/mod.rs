@@ -10,10 +10,12 @@
 pub mod budget;
 pub mod container;
 pub mod limits;
-pub mod opus;
 pub mod registry;
 
 pub mod av1;
+
+#[cfg(feature = "audio")]
+pub(crate) mod opus;
 
 mod backend;
 mod convert;
@@ -31,7 +33,6 @@ pub use backend::{DecodeInterrupt, InterruptFlag, VideoDecoder};
 pub use container::{AudioTrack, Demuxer, Packet, VideoTrack};
 pub use convert::PlaneError;
 pub use geometry::{compose, CropRect, DisplayGeometry, Rotation, IDENTITY_TRANSFORM};
-pub use opus::decode_opus_track;
 pub use seek::SeekLanding;
 pub use timing::{FrameTimeline, Placed};
 

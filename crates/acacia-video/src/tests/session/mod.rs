@@ -94,7 +94,7 @@ fn invalid_and_subfloor_speeds_follow_the_transport_policy() {
 #[cfg(feature = "audio")]
 #[test]
 fn engine_time_waits_while_cold_audio_is_priming() {
-    const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
+    const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
 
     let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("fixture loads"));
     let mut session = session();

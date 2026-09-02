@@ -12,10 +12,12 @@ use acacia_video::{
 
 use super::backend;
 
-const WEBM: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
-const MP4: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
+const WEBM: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
+const MP4: &[u8] =
+    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 const LONG_GOP_MP4: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/seek_av1_long_gop.mp4");
+    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/seek_av1_long_gop.mp4");
 const FRAME_EPSILON: f64 = 1.0e-6;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

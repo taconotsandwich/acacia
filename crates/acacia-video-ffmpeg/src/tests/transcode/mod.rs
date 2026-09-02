@@ -22,7 +22,7 @@ fn transcode_bytes(bytes: &[u8], mut options: TranscodeOptions<'_>) -> (Transcod
 /// one profile the player decodes.
 #[test]
 fn a_transcode_produces_the_profile_the_engine_plays() {
-    let (report, written) = transcode_bytes(MP4, TranscodeOptions::default());
+    let (report, written) = transcode_bytes(WEBM, TranscodeOptions::default());
     let inspection = inspect(&written).expect("the artifact reads");
 
     assert_eq!(inspection.codec, VideoCodec::Av1);

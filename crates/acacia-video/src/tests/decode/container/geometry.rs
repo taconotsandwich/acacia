@@ -2,7 +2,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{parse, read, MAX_HEADER_BYTES};
-use crate::decode::{Rotation, VideoError};
+use crate::decode::{DecodeInterrupt, InterruptFlag, Rotation, VideoError};
 use crate::source::VideoSource;
 
 const SEGMENT: &[u8] = &[0x18, 0x53, 0x80, 0x67];
@@ -93,10 +93,22 @@ fn non_rectangular_projection_does_not_rotate_the_picture() {
 fn header_reads_are_capped() {
     let source = RecordingSource::new((MAX_HEADER_BYTES as u64) * 2);
 
-    let geometry = read(&source);
+    let geometry = read(&source, &InterruptFlag::default());
 
     assert!(geometry.is_identity());
     assert_eq!(source.requested.load(Ordering::Relaxed), MAX_HEADER_BYTES);
+}
+
+#[test]
+fn a_preinterrupted_geometry_read_does_not_touch_the_source() {
+    let source = RecordingSource::new(MAX_HEADER_BYTES as u64);
+    let interrupt = InterruptFlag::default();
+    interrupt.interrupt();
+
+    let geometry = read(&source, &interrupt);
+
+    assert!(geometry.is_identity());
+    assert_eq!(source.requested.load(Ordering::Relaxed), 0);
 }
 
 fn matroska(video_fields: &[Vec<u8>]) -> Vec<u8> {

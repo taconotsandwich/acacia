@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use acacia_gpu::VulkanInterop;
 use acacia_video::decode::{
-    decode_opus_track, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer,
-    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, TransferFunction,
-    VideoAudioMetadata, VideoAudioTrack, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor,
+    FramePayload, FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata, VideoDecoder,
+    VideoError, VideoFrame, Yuv420Planes,
 };
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 use ash::vk;
@@ -33,7 +33,6 @@ pub(crate) struct VulkanDecoder {
     duration: f64,
     timeline: FrameTimeline,
     discard_before: Option<f64>,
-    audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
     interrupt: Arc<InterruptFlag>,
 }
@@ -43,10 +42,9 @@ impl VulkanDecoder {
         interop: VulkanInterop,
         support: ProbeSupport,
         source: Arc<dyn VideoSource>,
-        decode_audio: bool,
     ) -> Result<Self, VideoError> {
         let interrupt = Arc::new(InterruptFlag::default());
-        let mut demuxer = Demuxer::open(Arc::clone(&source), Arc::clone(&interrupt))?;
+        let mut demuxer = Demuxer::open(source, Arc::clone(&interrupt))?;
         let track = demuxer.video().clone();
         if !matches!(track.codec, VideoCodec::Av1 | VideoCodec::Other(_)) {
             return Err(VideoError::Unsupported(format!(
@@ -91,11 +89,6 @@ impl VulkanDecoder {
         );
 
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
-        let audio = if decode_audio {
-            decode_opus_track(Demuxer::open(source, Arc::clone(&interrupt))?, duration)?
-        } else {
-            None
-        };
 
         Ok(Self {
             interop,
@@ -112,7 +105,6 @@ impl VulkanDecoder {
             duration,
             timeline,
             discard_before: None,
-            audio,
             audio_metadata,
             interrupt,
         })
@@ -317,10 +309,6 @@ impl VideoDecoder for VulkanDecoder {
         None
     }
 
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        self.audio.clone()
-    }
-
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
         self.audio_metadata.clone()
     }
@@ -333,8 +321,8 @@ impl VideoDecoder for VulkanDecoder {
         self.demuxer.container().clone()
     }
 
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
-        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt>)
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
+        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt + Send + Sync>)
     }
 }
 

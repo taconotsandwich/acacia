@@ -164,8 +164,7 @@ impl VideoClip {
             duration: metadata.duration,
             codec: metadata.codec,
             container: metadata.container,
-            audio: None,
-            audio_metadata: metadata.audio,
+            audio: metadata.audio,
         }
     }
 

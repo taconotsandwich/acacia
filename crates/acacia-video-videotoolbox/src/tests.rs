@@ -235,7 +235,7 @@ mod apple {
 
     fn fixture_path() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4")
+            .join("../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4")
     }
 
     fn decode_all(decoder: &mut dyn VideoDecoder) -> Vec<VideoFrame> {
