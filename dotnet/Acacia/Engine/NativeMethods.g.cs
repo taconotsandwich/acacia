@@ -11247,6 +11247,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the load state of a SkinnedMeshRenderer3D's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_state_native(Entity entity, IntPtr out_state);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_blend_shape_state(Entity entity, IntPtr out_state)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_state_native(entity, out_state);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_state_native(entity, out_state);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_blend_shape_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Set a blend shape weight through a generated morph binding. Rejects a signature the mesh's targets no longer match.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_morph_binding_weight")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_skinned_mesh_renderer_set_morph_binding_weight_native(Entity entity, ulong binding_signature, IntPtr name_ptr, int name_len, float weight);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_set_morph_binding_weight(Entity entity, ulong binding_signature, IntPtr name_ptr, int name_len, float weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_set_morph_binding_weight_native(entity, binding_signature, name_ptr, name_len, weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_set_morph_binding_weight_native(entity, binding_signature, name_ptr, name_len, weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_set_morph_binding_weight", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read a blend shape weight through a generated morph binding. Rejects a signature the mesh's targets no longer match.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_morph_binding_weight")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_morph_binding_weight_native(Entity entity, ulong binding_signature, IntPtr name_ptr, int name_len, IntPtr out_weight);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_morph_binding_weight(Entity entity, ulong binding_signature, IntPtr name_ptr, int name_len, IntPtr out_weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_morph_binding_weight_native(entity, binding_signature, name_ptr, name_len, out_weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_morph_binding_weight_native(entity, binding_signature, name_ptr, name_len, out_weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_morph_binding_weight", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Read the MeshFilter3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

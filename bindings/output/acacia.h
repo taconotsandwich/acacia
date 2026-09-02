@@ -743,6 +743,7 @@ typedef enum acacia_status_code {
     ACACIA_STATUS_CODE_REFERENCE_CONTRACT_MISMATCH = 13,
     ACACIA_STATUS_CODE_REFERENCE_TYPE_MISMATCH = 14,
     ACACIA_STATUS_CODE_REFERENCE_LAYOUT_MISMATCH = 15,
+    ACACIA_STATUS_CODE_NOT_READY = 16,
 } acacia_status_code;
 
 typedef struct acacia_ffi_color {
@@ -1337,6 +1338,9 @@ int32_t acacia_skinned_mesh_renderer_get_blend_shape_name(acacia_entity entity, 
 acacia_status_code acacia_skinned_mesh_renderer_find_blend_shape(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out_index);
 acacia_status_code acacia_skinned_mesh_renderer_set_blend_shape_weight_index(acacia_entity entity, uint32_t index, float weight);
 acacia_status_code acacia_skinned_mesh_renderer_get_blend_shape_weight_index(acacia_entity entity, uint32_t index, float* out_weight);
+acacia_status_code acacia_skinned_mesh_renderer_get_blend_shape_state(acacia_entity entity, uint8_t* out_state);
+acacia_status_code acacia_skinned_mesh_renderer_set_morph_binding_weight(acacia_entity entity, uint64_t binding_signature, const uint8_t* name_ptr, int32_t name_len, float weight);
+acacia_status_code acacia_skinned_mesh_renderer_get_morph_binding_weight(acacia_entity entity, uint64_t binding_signature, const uint8_t* name_ptr, int32_t name_len, float* out_weight);
 acacia_status_code acacia_mesh_filter_get(acacia_entity entity, acacia_mesh_filter* out);
 acacia_status_code acacia_mesh_filter_set(acacia_entity entity, const acacia_mesh_filter* data);
 acacia_status_code acacia_decal_get(acacia_entity entity, acacia_decal* out);
