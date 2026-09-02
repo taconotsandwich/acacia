@@ -11,6 +11,8 @@ mod direction;
 #[cfg(feature = "embedded-font")]
 mod ellipsis;
 #[cfg(feature = "embedded-font")]
+mod font_style;
+#[cfg(feature = "embedded-font")]
 mod spacing;
 
 fn verbatim(text: &str) -> PreparedText {
@@ -110,6 +112,7 @@ fn rich_shaping_preserves_span_metadata() {
             font_size: 16.0,
             line_height: 20.0,
             weight: 400,
+            style: FontStyle::Normal,
             letter_spacing: 0.0,
             word_spacing: 0.0,
             metadata: 7,
@@ -120,6 +123,7 @@ fn rich_shaping_preserves_span_metadata() {
             font_size: 16.0,
             line_height: 20.0,
             weight: 700,
+            style: FontStyle::Normal,
             letter_spacing: 0.0,
             word_spacing: 0.0,
             metadata: 9,
@@ -217,6 +221,7 @@ fn clusters_report_source_offsets_across_collapsed_white_space() {
         font_size: 16.0,
         line_height: 20.0,
         weight: 400,
+        style: FontStyle::Normal,
         letter_spacing: 0.0,
         word_spacing: 0.0,
         metadata: 0,
@@ -261,6 +266,7 @@ fn rich_clusters_address_the_source_of_their_own_span() {
             font_size: 16.0,
             line_height: 20.0,
             weight: 400,
+            style: FontStyle::Normal,
             letter_spacing: 0.0,
             word_spacing: 0.0,
             metadata: index,

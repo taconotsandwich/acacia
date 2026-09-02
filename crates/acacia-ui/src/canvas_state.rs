@@ -6,7 +6,7 @@ use acacia_ecs::Resource;
 use acacia_loader::{Bytes, Handle};
 use acacia_ui_layout::{LayoutResult, LayoutTree};
 use acacia_ui_paint::PaintList;
-use acacia_ui_text::{BreakPolicy, Direction, ShapedText};
+use acacia_ui_text::{BreakPolicy, Direction, FontStyle, ShapedText};
 
 use acacia_ui_style::{Stylesheet, TextTransform, WhiteSpace};
 
@@ -29,6 +29,9 @@ pub struct TextMeasureKey {
     pub font_size_bits: u32,
     /// CSS font weight.
     pub font_weight: u16,
+    /// The slant the text was set in, which selects the face it shaped in and
+    /// so the advances every line reports.
+    pub font_style: FontStyle,
     /// `f32::to_bits` representation of CSS line height multiplier.
     pub line_height_bits: u32,
     /// `f32::to_bits` representation of the resolved CSS `letter-spacing`.
@@ -41,12 +44,12 @@ pub struct TextMeasureKey {
     /// CSS `white-space`, which decides both how the text was prepared and
     /// whether it wrapped at the bucketed width.
     pub white_space: WhiteSpace,
-    /// Where the line breaker was allowed to break, which `overflow-wrap` and
-    /// `word-break` resolve into. Two declarations that resolve to the same
-    /// policy shape identically and share this entry.
     /// The case the text was rendered in, which decides the glyphs shaped and
     /// so the width every line reports.
     pub text_transform: TextTransform,
+    /// Where the line breaker was allowed to break, which `overflow-wrap` and
+    /// `word-break` resolve into. Two declarations that resolve to the same
+    /// policy shape identically and share this entry.
     pub breaks: BreakPolicy,
     /// The base direction the text was laid out in, which decides the visual
     /// order of its runs and so the width every line reports.

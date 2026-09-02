@@ -15,6 +15,7 @@ use super::geometry::{
     union_rects,
 };
 use super::is_inline_text_element;
+use crate::systems::layout::font_style;
 
 pub(super) struct FormattedContext {
     pub(super) intrinsic_size: [f32; 2],
@@ -244,6 +245,7 @@ impl Formatter<'_> {
                     font_size: style.font_size,
                     line_height: style.line_height.resolve(style.font_size),
                     weight: style.font_weight,
+                    style: font_style(style),
                     letter_spacing: style.letter_spacing.resolve(),
                     word_spacing: style.word_spacing.resolve(),
                     metadata: *node as usize,

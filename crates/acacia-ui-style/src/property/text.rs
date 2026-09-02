@@ -266,3 +266,20 @@ pub enum TextTransform {
     /// of each word as authored.
     Capitalize,
 }
+
+/// CSS `font-style`: the slant of the face an element's text is set in.
+///
+/// This is a font-selection attribute, so it is answered by the faces a family
+/// registers: a family that ships a real italic is set in it, and one that
+/// ships none has the slant synthesized by the shaper rather than being left
+/// upright.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FontStyle {
+    /// The upright face, the initial value.
+    #[default]
+    Normal,
+    /// The italic face: a separate design, not a slanted upright.
+    Italic,
+    /// The oblique face: the upright design, slanted.
+    Oblique,
+}

@@ -75,6 +75,7 @@ entry 6810f15d-a5f8-5e48-9053-b2cf829f9526 property word-spacing acacia-ui-style
 entry 687f1043-2ca4-5423-8cf8-1ef1081fd2e5 property white-space acacia-ui-style.property.white-space coverage=ui_style_cascade
 entry 68911ca1-a97b-5395-ac84-6af6a67f40bc property box-sizing acacia-ui-style.property.box-sizing coverage=ui_style_cascade
 entry 6967cf2d-a98c-55e4-be15-ffa5fb1e45a7 element h2 acacia-ui-core.element.h2 coverage=ui_document_text
+entry 69bf8f1b-05c6-5d8a-a304-8d2d7462fc77 property font-style acacia-ui-style.property.font-style coverage=ui_style_cascade
 entry 6af0dbeb-a2e8-596e-9fbb-9bb2c5157bac attribute data-acacia-id acacia-ui-core.attribute.data-acacia-id coverage=ui_document_structure
 entry 6d2b1879-5575-53b1-9323-07794608215c attribute data-bind-checked acacia-ui-core.attribute.data-bind-checked coverage=ui_bindings
 entry 6f2464a6-2bd4-5cb0-b75d-b812366efa6e property left acacia-ui-style.property.left coverage=ui_style_cascade

@@ -678,6 +678,19 @@ properties! {
         inherit yes,
         kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+    // The slant picks the face the text is set in, so it changes the advances
+    // as well as the ink: a real italic is a different design with its own
+    // widths, and a synthesized one is skewed after the outline is chosen.
+    188, "font-style", FontStyle -> font_style,
+        grammar keywords!(CssProperty::FontStyle {
+            "normal" => FontStyle::Normal,
+            "italic" => FontStyle::Italic,
+            "oblique" => FontStyle::Oblique,
+        }),
+        initial "normal",
+        inherit yes,
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

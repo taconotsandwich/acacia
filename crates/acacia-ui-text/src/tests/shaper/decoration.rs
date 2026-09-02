@@ -83,6 +83,7 @@ fn a_rich_line_carries_one_run_per_span() {
             font_size,
             line_height: 20.0,
             weight: 400,
+            style: FontStyle::Normal,
             letter_spacing: 0.0,
             word_spacing: 0.0,
             metadata,

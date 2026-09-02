@@ -1,8 +1,8 @@
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, Corners, Cursor, Direction, Display, FlexDirection, FlexWrap,
-    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow,
-    OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
+    FontStyle, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    Overflow, OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
     TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
     TextTransform, TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
@@ -52,6 +52,7 @@ pub struct ComputedStyle {
     pub font_family: String,
     pub font_size: f32,
     pub font_weight: u16,
+    pub font_style: FontStyle,
     pub line_height: LineHeight,
     pub letter_spacing: TextSpacing,
     pub word_spacing: TextSpacing,
@@ -139,6 +140,7 @@ impl Default for ComputedStyle {
             font_family: String::from("sans-serif"),
             font_size: 16.0,
             font_weight: 400,
+            font_style: FontStyle::Normal,
             line_height: LineHeight::Normal,
             letter_spacing: TextSpacing::Normal,
             word_spacing: TextSpacing::Normal,

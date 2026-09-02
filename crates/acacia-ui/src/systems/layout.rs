@@ -2,19 +2,26 @@ use std::collections::{hash_map::Entry, HashMap};
 
 use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
-use acacia_ui_style::{ComputedStyle, Direction as AuthoredDirection, TextOverflow};
+use acacia_ui_style::{
+    ComputedStyle, Direction as AuthoredDirection, FontStyle as AuthoredFontStyle, TextOverflow,
+};
 use acacia_ui_text::{
-    prepare_inline_fragments, BreakPolicy, Direction, FontSystem, InlineFragment,
+    prepare_inline_fragments, BreakPolicy, Direction, FontStyle, FontSystem, InlineFragment,
     InlinePreparation, LineOverflow, ShapedText, TextAttributes, TextShaper,
 };
-use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 use crate::canvas_state::{TextMeasureKey, UICanvasState, UiDocumentStore};
 use crate::dom::DomTree;
 
 use super::{mark_canvas_layout_dirty, ui_frame_context};
+
+mod viewport;
+
+pub(super) use viewport::{
+    authoring_screen_camera_target, canvas_layout_size, canvas_viewport_size,
+    screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
+    window_logical_sizes_into, window_scale_factors_into,
+};
 
 // ---------------------------------------------------------------------------
 // Layout: run Taffy at the current viewport size
@@ -154,6 +161,7 @@ pub(super) fn text_measure_key(
         font_family: style.font_family.clone(),
         font_size_bits: style.font_size.to_bits(),
         font_weight: style.font_weight,
+        font_style: font_style(style),
         line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
         letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
@@ -199,6 +207,19 @@ fn block_text_overflow(dom: &DomTree, node: u32) -> TextOverflow {
 /// The break policy a computed style shapes under.
 fn break_policy(style: &ComputedStyle) -> BreakPolicy {
     BreakPolicy::resolve(style.white_space, style.overflow_wrap, style.word_break)
+}
+
+/// The slant a computed style shapes under.
+///
+/// Every authored slant names a face to select, so the mapping is one to one;
+/// which face a family actually answers with is the font system's decision, not
+/// this one's.
+pub(super) fn font_style(style: &ComputedStyle) -> FontStyle {
+    match style.font_style {
+        AuthoredFontStyle::Normal => FontStyle::Normal,
+        AuthoredFontStyle::Italic => FontStyle::Italic,
+        AuthoredFontStyle::Oblique => FontStyle::Oblique,
+    }
 }
 
 /// The base direction a computed style shapes under.
@@ -341,6 +362,7 @@ fn shape_node_text(
     let attributes = TextAttributes {
         family: family_ref,
         weight: Some(weight),
+        style: font_style(style),
         letter_spacing: style.letter_spacing.resolve(),
         word_spacing: style.word_spacing.resolve(),
         breaks: break_policy(style),
@@ -454,174 +476,4 @@ fn reshape_control_display_text(state: &mut UICanvasState, font_system: &mut Fon
         state.shaped_text_atlas_keys.remove(&control);
         state.shaped_text.insert(control, shaped);
     }
-}
-
-fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
-    let scale = (ws.scale_factor as f32).max(0.0001);
-    (
-        (ws.width as f32 / scale).max(1.0),
-        (ws.height as f32 / scale).max(1.0),
-    )
-}
-
-pub(super) fn window_logical_sizes_into(world: &World, sizes: &mut HashMap<WindowId, (f32, f32)>) {
-    sizes.clear();
-    if let Some(windows) = world.get_resource::<Windows>() {
-        for id in windows.ids() {
-            if let Some(state) = windows.get(id) {
-                sizes.insert(id, logical_size_from_window_state(state));
-            }
-        }
-    }
-    if let Some(ws) = world.get_resource::<WindowState>() {
-        sizes.insert(PRIMARY_WINDOW_ID, logical_size_from_window_state(&ws));
-    }
-    if sizes.is_empty() {
-        sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));
-    }
-}
-
-pub(super) fn window_scale_factors_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
-    scales.clear();
-    if let Some(windows) = world.get_resource::<Windows>() {
-        for id in windows.ids() {
-            if let Some(state) = windows.get(id) {
-                scales.insert(id, (state.scale_factor as f32).max(0.0001));
-            }
-        }
-    }
-    if let Some(ws) = world.get_resource::<WindowState>() {
-        scales.insert(PRIMARY_WINDOW_ID, (ws.scale_factor as f32).max(0.0001));
-    }
-}
-
-pub(super) fn authoring_screen_camera_target(
-    state: &UICanvasState,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
-) -> Option<UiScreenCameraAuthoringTarget> {
-    match state.render_mode {
-        crate::canvas::RenderMode::ScreenSpaceOverlay => {
-            preview.and_then(|preview| preview.main_target)
-        }
-        crate::canvas::RenderMode::ScreenSpaceCamera => {
-            preview.and_then(|preview| preview.target_for(state.target_camera))
-        }
-        crate::canvas::RenderMode::WorldSpace => None,
-    }
-}
-
-pub(super) fn screen_camera_viewports_into(
-    world: &World,
-    viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) {
-    acacia_render::collect_camera_viewports(world, viewports);
-}
-
-fn camera_viewport_to_array(viewport: acacia_render::CameraViewport) -> [f32; 4] {
-    let viewport = viewport.sanitized();
-    [viewport.x, viewport.y, viewport.width, viewport.height]
-}
-
-pub(super) fn screen_camera_viewport_for_state(
-    state: &UICanvasState,
-    viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) -> Option<[f32; 4]> {
-    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
-        return None;
-    }
-    state.target_camera.and_then(|target| {
-        viewports
-            .get(&target)
-            .copied()
-            .map(camera_viewport_to_array)
-    })
-}
-
-pub(super) fn canvas_viewport_size(
-    state: &UICanvasState,
-    sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
-    camera_viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) -> Option<(f32, f32)> {
-    if let Some(target) = authoring_screen_camera_target(state, preview) {
-        return Some(target.logical_target_size());
-    }
-    let (width, height) = sizes.get(&state.target_window).copied()?;
-    if let Some([_, _, vp_width, vp_height]) =
-        screen_camera_viewport_for_state(state, camera_viewports)
-    {
-        return Some(((width * vp_width).max(1.0), (height * vp_height).max(1.0)));
-    }
-    Some((width, height))
-}
-
-pub(super) fn canvas_layout_size(
-    state: &UICanvasState,
-    viewport_width: f32,
-    viewport_height: f32,
-) -> (f32, f32) {
-    match state.render_mode {
-        crate::canvas::RenderMode::WorldSpace => (
-            (state.world_size[0] * state.pixels_per_unit).max(1.0),
-            (state.world_size[1] * state.pixels_per_unit).max(1.0),
-        ),
-        crate::canvas::RenderMode::ScreenSpaceOverlay
-        | crate::canvas::RenderMode::ScreenSpaceCamera => match state.scale_mode {
-            CanvasScaleMode::ConstantPixelSize => (viewport_width, viewport_height),
-            CanvasScaleMode::ScaleWithScreenSize => {
-                scale_with_screen_size_canvas_size(state, viewport_width, viewport_height)
-            }
-        },
-    }
-}
-
-fn scale_with_screen_size_canvas_size(
-    state: &UICanvasState,
-    viewport_width: f32,
-    viewport_height: f32,
-) -> (f32, f32) {
-    let reference_width = state.reference_resolution[0].max(1.0);
-    let reference_height = state.reference_resolution[1].max(1.0);
-    let width_scale = (viewport_width / reference_width).max(0.0001);
-    let height_scale = (viewport_height / reference_height).max(0.0001);
-    let scale = match state.screen_match_mode {
-        CanvasScreenMatchMode::MatchWidthOrHeight => {
-            let match_height = state.match_width_or_height.clamp(0.0, 1.0);
-            let log_width = width_scale.ln();
-            let log_height = height_scale.ln();
-            ((1.0 - match_height) * log_width + match_height * log_height)
-                .exp()
-                .max(0.0001)
-        }
-        CanvasScreenMatchMode::Expand => width_scale.min(height_scale),
-        CanvasScreenMatchMode::Shrink => width_scale.max(height_scale),
-    };
-    (
-        (viewport_width / scale).max(1.0),
-        (viewport_height / scale).max(1.0),
-    )
-}
-
-pub(super) fn screen_space_rect(
-    state: &UICanvasState,
-    viewport_width: f32,
-    viewport_height: f32,
-    scale_factor: f32,
-    authoring_rect: Option<[i32; 4]>,
-    runtime_viewport: Option<[f32; 4]>,
-) -> Option<[i32; 4]> {
-    if let Some([x, y, width, height]) = authoring_rect {
-        return (width > 0 && height > 0).then_some([x, y, width, height]);
-    }
-    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
-        return runtime_viewport.map(|[x, y, width, height]| {
-            [
-                (x * viewport_width * scale_factor).round() as i32,
-                (y * viewport_height * scale_factor).round() as i32,
-                (width * viewport_width * scale_factor).round().max(1.0) as i32,
-                (height * viewport_height * scale_factor).round().max(1.0) as i32,
-            ]
-        });
-    }
-    None
 }

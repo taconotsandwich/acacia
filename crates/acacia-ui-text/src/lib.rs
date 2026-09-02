@@ -18,7 +18,7 @@ pub use decoration::DecorationRun;
 pub use direction::Direction;
 pub use ellipsis::LineOverflow;
 pub use error::TextError;
-pub use font_system::FontSystem;
+pub use font_system::{FontStyle, FontSystem};
 pub use line_break::{BreakPolicy, LineBreaks};
 pub use preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
 pub use prepared_text::{PreparedRun, PreparedText};

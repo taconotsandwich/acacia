@@ -1,10 +1,58 @@
 use super::*;
 
+/// A key for a glyph of a face that is drawn upright and not instanced to a
+/// weight, which every test here that is not about those inputs wants.
+fn upright(
+    font_id: cosmic_text::fontdb::ID,
+    glyph_id: u16,
+    font_size: f32,
+    target_scale: f32,
+) -> GlyphKey {
+    GlyphKey::new(
+        font_id,
+        glyph_id,
+        font_size,
+        target_scale,
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::empty(),
+    )
+}
+
+#[test]
+fn a_synthesized_slant_does_not_share_the_upright_entry() {
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let upright_key = upright(font_id, 42, 16.0, 1.0);
+    let slanted = GlyphKey::new(
+        font_id,
+        42,
+        16.0,
+        1.0,
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::FAKE_ITALIC,
+    );
+    assert_ne!(upright_key, slanted);
+}
+
+#[test]
+fn a_weight_a_variable_face_is_instanced_to_is_its_own_entry() {
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let regular = upright(font_id, 42, 16.0, 1.0);
+    let bold = GlyphKey::new(
+        font_id,
+        42,
+        16.0,
+        1.0,
+        cosmic_text::fontdb::Weight::BOLD,
+        cosmic_text::CacheKeyFlags::empty(),
+    );
+    assert_ne!(regular, bold);
+}
+
 #[test]
 fn glyph_key_quantization() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key_a = GlyphKey::new(font_id, 42, 16.0, 1.0);
-    let key_b = GlyphKey::new(font_id, 42, 16.04, 1.0);
+    let key_a = upright(font_id, 42, 16.0, 1.0);
+    let key_b = upright(font_id, 42, 16.04, 1.0);
     assert_eq!(key_a.raster_size_tenths, 160);
     assert_eq!(key_a, key_b);
 }
@@ -12,8 +60,8 @@ fn glyph_key_quantization() {
 #[test]
 fn glyph_key_different_sizes_differ() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key_a = GlyphKey::new(font_id, 42, 16.0, 1.0);
-    let key_b = GlyphKey::new(font_id, 42, 16.1, 1.0);
+    let key_a = upright(font_id, 42, 16.0, 1.0);
+    let key_b = upright(font_id, 42, 16.1, 1.0);
     assert_eq!(key_a.raster_size_tenths, 160);
     assert_eq!(key_b.raster_size_tenths, 161);
     assert_ne!(key_a, key_b);
@@ -25,8 +73,8 @@ fn glyph_key_different_sizes_differ() {
 #[test]
 fn glyph_key_separates_target_scales_by_physical_raster_size() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let unscaled = GlyphKey::new(font_id, 42, 16.0, 1.0);
-    let retina = GlyphKey::new(font_id, 42, 16.0, 2.0);
+    let unscaled = upright(font_id, 42, 16.0, 1.0);
+    let retina = upright(font_id, 42, 16.0, 2.0);
 
     assert_ne!(
         unscaled, retina,
@@ -34,9 +82,9 @@ fn glyph_key_separates_target_scales_by_physical_raster_size() {
     );
     assert_eq!(unscaled.raster_size(), 16.0);
     assert_eq!(retina.raster_size(), 32.0);
-    assert_eq!(retina, GlyphKey::new(font_id, 42, 32.0, 1.0));
+    assert_eq!(retina, upright(font_id, 42, 32.0, 1.0));
     assert_eq!(
-        GlyphKey::new(font_id, 42, 16.0, 1.5).raster_size(),
+        upright(font_id, 42, 16.0, 1.5).raster_size(),
         24.0,
         "fractional display scales are quantized like any other raster size"
     );
@@ -55,7 +103,7 @@ fn atlas_initial_dimensions() {
 fn atlas_lookup_missing_returns_none() {
     let atlas = GlyphAtlas::new();
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key = GlyphKey::new(font_id, 1, 12.0, 1.0);
+    let key = upright(font_id, 1, 12.0, 1.0);
     assert!(atlas.lookup(&key).is_none());
 }
 
@@ -99,8 +147,8 @@ fn read_region(atlas: &GlyphAtlas, region: AtlasRegion) -> Vec<u8> {
 #[test]
 fn atlas_growth_relocates_cached_glyph_pixels() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key_a = GlyphKey::new(font_id, 10, 12.0, 1.0);
-    let key_b = GlyphKey::new(font_id, 11, 12.0, 1.0);
+    let key_a = upright(font_id, 10, 12.0, 1.0);
+    let key_b = upright(font_id, 11, 12.0, 1.0);
     let region_a = AtlasRegion {
         x: 5,
         y: 1,
@@ -145,7 +193,7 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
 #[test]
 fn atlas_growth_drops_uncached_pixels() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key = GlyphKey::new(font_id, 10, 12.0, 1.0);
+    let key = upright(font_id, 10, 12.0, 1.0);
     let region = AtlasRegion {
         x: 1,
         y: 1,
@@ -268,7 +316,7 @@ fn atlas_uses_font_notdef_when_requested_glyph_cannot_rasterize() {
 #[test]
 fn atlas_renders_synthetic_box_when_font_and_notdef_are_unavailable() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key = GlyphKey::new(font_id, 77, 16.0, 1.0);
+    let key = upright(font_id, 77, 16.0, 1.0);
     let (cache_key, _, _) = cosmic_text::CacheKey::new(
         font_id,
         77,

@@ -188,6 +188,7 @@ fn inheritance_matches_documented_css_behavior() {
             "text-decoration-style",
             "direction",
             "text-transform",
+            "font-style",
         ]
     );
 }

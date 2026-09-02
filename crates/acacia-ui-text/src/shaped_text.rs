@@ -81,11 +81,21 @@ impl ShapedGlyph {
     /// one atlas key always names one bitmap.
     ///
     /// The bitmap is requested at the pixel-grid origin rather than at this
-    /// glyph's subpixel position: the atlas holds one entry per face, glyph,
-    /// and physical size, so a pen between pixels reuses that entry instead of
-    /// depending on whichever subpixel bin was rasterized into it first.
+    /// glyph's subpixel position: the atlas holds one entry per rasterization
+    /// of a glyph, so a pen between pixels reuses that entry instead of
+    /// depending on whichever subpixel bin was rasterized into it first. Every
+    /// other input the rasterizer reads -- the weight it instances a variable
+    /// face to, and the flags that synthesize a slant -- is in the atlas key,
+    /// so nothing else two glyphs disagree about can collide there.
     pub fn raster_keys(&self, target_scale: f32) -> (GlyphKey, cosmic_text::CacheKey) {
-        let key = GlyphKey::new(self.font_id, self.glyph_id, self.font_size, target_scale);
+        let key = GlyphKey::new(
+            self.font_id,
+            self.glyph_id,
+            self.font_size,
+            target_scale,
+            self.font_weight,
+            self.cache_key_flags,
+        );
         let (cache_key, _, _) = cosmic_text::CacheKey::new(
             self.font_id,
             self.glyph_id,

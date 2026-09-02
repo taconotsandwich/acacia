@@ -555,3 +555,33 @@ fn a_case_nobody_can_render_text_in_is_reported() {
     assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diags[0].property.as_deref(), Some("text-transform"));
 }
+
+#[test]
+fn font_style_keywords_parse() {
+    for (css, expected) in [
+        ("normal", FontStyle::Normal),
+        ("italic", FontStyle::Italic),
+        ("oblique", FontStyle::Oblique),
+    ] {
+        match inline_longhand("font-style", css) {
+            CssProperty::FontStyle(value) => assert_eq!(value, expected, "{css}"),
+            other => panic!("expected FontStyle, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_slant_nobody_can_set_text_in_is_reported() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { font-style: slanted; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("font-style"));
+}
+
+#[test]
+fn an_oblique_angle_is_dropped_rather_than_read_as_the_bare_keyword() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { font-style: oblique 30deg; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+}

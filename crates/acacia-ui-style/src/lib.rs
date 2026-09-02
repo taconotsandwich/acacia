@@ -28,7 +28,7 @@ pub use property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Direction,
-    Display, FlexDirection, FlexWrap, GridLine, JustifyContent, LengthPercentage,
+    Display, FlexDirection, FlexWrap, FontStyle, GridLine, JustifyContent, LengthPercentage,
     LengthPercentageAuto, LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides,
     TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
     TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TrackSize,

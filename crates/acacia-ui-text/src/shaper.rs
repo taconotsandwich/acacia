@@ -5,7 +5,7 @@ use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 use crate::decoration;
 use crate::direction::{self, is_direction_mark, Direction};
 use crate::ellipsis::{self, Elision, LineOverflow};
-use crate::font_system::FontSystem;
+use crate::font_system::{FontStyle, FontSystem};
 use crate::line_break::{is_word_joiner, suppress_word_opportunities, BreakPolicy, LineBreaks};
 use crate::prepared_text::PreparedText;
 use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
@@ -18,6 +18,8 @@ pub struct ShapingSpan<'a> {
     pub font_size: f32,
     pub line_height: f32,
     pub weight: u16,
+    /// Requested slant. See [`TextAttributes::style`].
+    pub style: FontStyle,
     /// Tracking added to this span's shaped advances, in logical pixels.
     /// See [`TextAttributes::letter_spacing`].
     pub letter_spacing: f32,
@@ -39,6 +41,10 @@ pub struct TextAttributes<'a> {
     pub family: Option<&'a str>,
     /// Requested weight, or `None` for the font's own.
     pub weight: Option<u16>,
+    /// Requested slant. It selects a face rather than transforming one, so the
+    /// advances it shapes are the selected face's own; only a family that ships
+    /// no slanted face has the slant synthesized from its upright design.
+    pub style: FontStyle,
     /// CSS `letter-spacing` in logical pixels, added at each shaped cluster
     /// boundary. Because it lands in the advance rather than in a later
     /// placement pass, the same value that widens the ink also moves the line
@@ -122,12 +128,14 @@ impl TextShaper {
         let resolved_family = attributes
             .family
             .and_then(|name| font_system.resolve_family_name(name));
+        let style = font_system.select_style(resolved_family.as_deref(), attributes.style);
         if let Some(name) = resolved_family.as_deref() {
             attrs = attrs.family(Family::Name(name));
         }
         if let Some(w) = attributes.weight {
             attrs = attrs.weight(Weight(w));
         }
+        attrs = attrs.style(style.attribute());
         let joined = keep_all_text(text, attributes.breaks);
         let text = joined.as_ref().unwrap_or(text);
         let directed = direction::directed_text(text, attributes.direction, true);
@@ -218,18 +226,22 @@ impl TextShaper {
             .map(|(text, directed)| directed.as_ref().unwrap_or(text))
             .collect();
 
-        let resolved_families: Vec<Option<String>> = spans
+        let faces: Vec<(Option<String>, FontStyle)> = spans
             .iter()
             .map(|span| {
-                span.family
-                    .and_then(|name| font_system.resolve_family_name(name))
+                let family = span
+                    .family
+                    .and_then(|name| font_system.resolve_family_name(name));
+                let style = font_system.select_style(family.as_deref(), span.style);
+                (family, style)
             })
             .collect();
         let mut rich_spans = Vec::with_capacity(spans.len());
         let mut span_attrs = Vec::with_capacity(spans.len());
-        for ((span, text), family) in spans.iter().zip(&texts).zip(&resolved_families) {
+        for ((span, text), (family, style)) in spans.iter().zip(&texts).zip(&faces) {
             let mut attrs = Attrs::new()
                 .weight(Weight(span.weight))
+                .style(style.attribute())
                 .metadata(span.metadata)
                 .metrics(Metrics::new(span.font_size, span.line_height));
             if let Some(name) = family.as_deref() {
