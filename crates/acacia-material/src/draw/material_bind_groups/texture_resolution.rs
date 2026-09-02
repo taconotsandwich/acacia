@@ -36,6 +36,12 @@ const STYLIZED_TEXTURE_COLOR_SPACES: [UploadColorSpace; 8] = [
     UploadColorSpace::Linear,
 ];
 
+/// One base texture and the color space its bytes are uploaded in.
+struct BaseTextureRequest<'a> {
+    source: BaseTextureSource<'a>,
+    color_space: UploadColorSpace,
+}
+
 pub(super) fn pipeline_texture_color_spaces(
     pipeline: MaterialPipelineKind,
 ) -> &'static [UploadColorSpace] {
@@ -73,8 +79,10 @@ impl MaterialBindGroupStore {
                 let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Unlit);
                 MaterialTextureBindings::Unlit(UnlitTextureBindings {
                     base: self.resolve_base(
-                        sources.base,
-                        color_spaces[0],
+                        BaseTextureRequest {
+                            source: sources.base,
+                            color_space: color_spaces[0],
+                        },
                         gpu,
                         textures,
                         runtime_textures,
@@ -87,8 +95,10 @@ impl MaterialBindGroupStore {
                 let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Lit);
                 MaterialTextureBindings::Lit(LitTextureBindings {
                     base: self.resolve_base(
-                        sources.base,
-                        color_spaces[0],
+                        BaseTextureRequest {
+                            source: sources.base,
+                            color_space: color_spaces[0],
+                        },
                         gpu,
                         textures,
                         runtime_textures,
@@ -100,8 +110,10 @@ impl MaterialBindGroupStore {
             MaterialTextureSources::Pbr(sources) => {
                 let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
                 let base = self.resolve_base(
-                    sources.base,
-                    color_spaces[0],
+                    BaseTextureRequest {
+                        source: sources.base,
+                        color_space: color_spaces[0],
+                    },
                     gpu,
                     textures,
                     runtime_textures,
@@ -132,8 +144,10 @@ impl MaterialBindGroupStore {
             MaterialTextureSources::Stylized(sources) => {
                 let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
                 let base = self.resolve_base(
-                    sources.base,
-                    color_spaces[0],
+                    BaseTextureRequest {
+                        source: sources.base,
+                        color_space: color_spaces[0],
+                    },
                     gpu,
                     textures,
                     runtime_textures,
@@ -159,14 +173,17 @@ impl MaterialBindGroupStore {
 
     fn resolve_base(
         &mut self,
-        source: BaseTextureSource<'_>,
-        color_space: UploadColorSpace,
+        request: BaseTextureRequest<'_>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
         samplers: &mut SamplerCache,
         white_texture: TextureHandle,
     ) -> ResolvedTextureBinding {
+        let BaseTextureRequest {
+            source,
+            color_space,
+        } = request;
         let (texture, ready, version) = if let Some(runtime) = source.runtime {
             self.texture_for_runtime_source(runtime, gpu, textures, runtime_textures, white_texture)
         } else {

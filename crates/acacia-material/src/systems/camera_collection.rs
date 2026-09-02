@@ -124,10 +124,12 @@ pub(super) fn collect_draw_lists_for_camera(
             );
             let model_bind_group = model_bind_groups.get_or_update(
                 entity,
-                &gpu,
-                &mut buffers,
-                &mut uploads,
-                &mut bind_groups,
+                ModelBindGroupUpdateResources {
+                    gpu: &gpu,
+                    buffers: &mut buffers,
+                    uploads: &mut uploads,
+                    bind_groups: &mut bind_groups,
+                },
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
             );
@@ -276,10 +278,12 @@ pub(super) fn collect_draw_lists_for_camera(
                 );
                 let model_bind_group = model_bind_groups.get_or_update(
                     entity,
-                    &gpu,
-                    &mut buffers,
-                    &mut uploads,
-                    &mut bind_groups,
+                    ModelBindGroupUpdateResources {
+                        gpu: &gpu,
+                        buffers: &mut buffers,
+                        uploads: &mut uploads,
+                        bind_groups: &mut bind_groups,
+                    },
                     unlit_pipeline.model_bg_layout,
                     &model_matrix,
                 );
@@ -401,10 +405,12 @@ pub(super) fn collect_draw_lists_for_camera(
             );
             let model_bind_group = model_bind_groups.get_or_update(
                 entity,
-                &gpu,
-                &mut buffers,
-                &mut uploads,
-                &mut bind_groups,
+                ModelBindGroupUpdateResources {
+                    gpu: &gpu,
+                    buffers: &mut buffers,
+                    uploads: &mut uploads,
+                    bind_groups: &mut bind_groups,
+                },
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
             );

@@ -24,7 +24,7 @@ use glam::{Mat4, Vec2, Vec3};
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 use crate::draw::{
     AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
-    MaterialPassBindGroups, ModelBindGroupStore,
+    MaterialPassBindGroups, ModelBindGroupStore, ModelBindGroupUpdateResources,
 };
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};

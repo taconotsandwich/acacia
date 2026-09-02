@@ -6,6 +6,14 @@ struct ModelBindGroupEntry {
     upload_snapshot: crate::upload_snapshot::UploadSnapshot,
 }
 
+/// The GPU-side stores `ModelBindGroupStore::get_or_update` writes through.
+pub struct ModelBindGroupUpdateResources<'a> {
+    pub gpu: &'a GpuDevice,
+    pub buffers: &'a mut BufferStore,
+    pub uploads: &'a mut FrameUploadBatch,
+    pub bind_groups: &'a mut BindGroupStore,
+}
+
 /// Reusable per-entity model matrix GPU bindings.
 pub struct ModelBindGroupStore {
     entries: HashMap<Entity, ModelBindGroupEntry>,
@@ -23,13 +31,16 @@ impl ModelBindGroupStore {
     pub fn get_or_update(
         &mut self,
         entity: Entity,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        uploads: &mut FrameUploadBatch,
-        bind_groups: &mut BindGroupStore,
+        resources: ModelBindGroupUpdateResources<'_>,
         layout: BindGroupLayoutHandle,
         model_matrix: &Mat4,
     ) -> BindGroupHandle {
+        let ModelBindGroupUpdateResources {
+            gpu,
+            buffers,
+            uploads,
+            bind_groups,
+        } = resources;
         if let Some(entry) = self.entries.get_mut(&entity) {
             let cols = model_matrix.to_cols_array_2d();
             let data = bytemuck::bytes_of(&cols);
