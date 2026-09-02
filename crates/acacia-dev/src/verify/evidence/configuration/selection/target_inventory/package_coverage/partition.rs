@@ -13,6 +13,7 @@ use crate::verify::Step;
 /// into an unverified allowlist.
 const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-dev",
+    "acacia-ecs",
     "acacia-editor",
     "acacia-editor-mcp",
     "acacia-editor-runtime",
@@ -21,6 +22,7 @@ const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-physics2d-rapier",
     "acacia-physics3d",
     "acacia-physics3d-rapier",
+    "acacia-script-rs",
 ];
 
 /// Packages that claim no test coverage at all, each with a reasoned rationale.

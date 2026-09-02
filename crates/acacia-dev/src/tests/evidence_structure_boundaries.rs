@@ -1,5 +1,7 @@
 const LEGACY_PACKAGE_WIDE_STEPS: &[&str] = &[
     "fast.dev-tests",
+    "fast.ecs-tests",
+    "fast.script-rs-tests",
     "fast.import-format-contracts",
     "fast.editor-tests",
     "fast.editor-runtime-tests",
@@ -19,6 +21,8 @@ const LEGACY_PACKAGE_WIDE_STEPS: &[&str] = &[
 ];
 
 const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
+    ("fast.ecs-tests", "acacia_ecs"),
+    ("fast.script-rs-tests", "acacia_script_rs"),
     ("fast.import-format-contracts", "acacia_import_cli"),
     ("fast.editor-tests", "acacia_editor"),
     ("fast.editor-runtime-tests", "acacia_editor_runtime"),

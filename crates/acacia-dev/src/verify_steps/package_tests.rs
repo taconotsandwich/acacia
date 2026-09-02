@@ -227,6 +227,80 @@ fn editor_host_package_test_step() -> Step {
     .with_timeout(Duration::from_secs(600))
 }
 
+fn ecs_package_test_step() -> Step {
+    libtest_step(
+        "fast.ecs-tests",
+        "ECS ordinary tests",
+        vec![
+            "test",
+            "-p",
+            "acacia-ecs",
+            "--features",
+            "dimension-2d",
+        ],
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new(
+                "acacia-ecs",
+                CargoTestTarget::Lib)
+            ,
+            LibtestSuite::new(
+                "acacia-ecs",
+                CargoTestTarget::IntegrationTest("integration"))
+            ,
+            LibtestSuite::new(
+                "acacia-ecs",
+                CargoTestTarget::IntegrationTest("transform_2d"))
+            ,
+            doc_tests_suite("acacia-ecs", "acacia_ecs"),
+        ],
+    )
+    // `dimension-2d` is what the generated breadth row selected, and it is the
+    // only configuration in which Cargo builds the `transform_2d` target at
+    // all; dropping it would silently drop that suite.
+    // Concurrent steps share one target directory, so the budget covers
+    // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(900))
+}
+
+fn script_rs_package_test_step() -> Step {
+    libtest_step(
+        "fast.script-rs-tests",
+        "Rust scripting ordinary tests",
+        vec![
+            "test",
+            "-p",
+            "acacia-script-rs",
+            "--features",
+            "acacia-ecs/parallel",
+        ],
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new(
+                "acacia-script-rs",
+                CargoTestTarget::Lib)
+            ,
+            LibtestSuite::new(
+                "acacia-script-rs",
+                CargoTestTarget::IntegrationTest("plugin"))
+            ,
+            doc_tests_suite("acacia-script-rs", "acacia_script_rs"),
+        ],
+    )
+    // This crate links the ECS with `default-features = false` and forwards no
+    // `parallel`, and `acacia-ecs/parallel` is deliberately outside that
+    // crate's defaults, so a bare `-p acacia-script-rs` compiles the sequential
+    // executor. Under it the parallel-runner tests observe two declared nodes
+    // serialize and the real-overlap rendezvous never completes, which is a
+    // property of the command rather than of the code under test. Only
+    // acacia-runtime forwards the switch today, so the step has to name the
+    // dependency feature itself to run these tests in the configuration they
+    // were written against.
+    // Concurrent steps share one target directory, so the budget covers
+    // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(900))
+}
+
 fn physics_3d_rapier_test_step() -> Step {
     libtest_step(
         "physics.3d-rapier",

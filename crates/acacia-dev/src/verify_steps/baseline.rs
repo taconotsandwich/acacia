@@ -159,6 +159,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
         dev_test_step(),
+        ecs_package_test_step(),
+        script_rs_package_test_step(),
         import_fixture_worker_step(),
         import_format_contract_step(),
         libtest_step(

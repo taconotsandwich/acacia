@@ -403,6 +403,10 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(steps
         .iter()
         .any(|step| step.name == "editor runtime ordinary tests"));
+    assert!(steps.iter().any(|step| step.name == "ECS ordinary tests"));
+    assert!(steps
+        .iter()
+        .any(|step| step.name == "Rust scripting ordinary tests"));
     let editor_shell = steps
         .iter()
         .find(|step| step.name == "editor shell unit tests")
