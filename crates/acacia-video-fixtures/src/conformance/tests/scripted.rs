@@ -17,8 +17,9 @@ use super::{
 };
 
 const VIDEOTOOLBOX_BACKEND_NAME: &str = "videotoolbox";
-/// A backend the shipping tolerance table names no measurement for.
 const VULKAN_BACKEND_NAME: &str = "vulkan";
+/// A backend the shipping tolerance table names no measurement for.
+const WEBCODECS_BACKEND_NAME: &str = "webcodecs";
 
 #[test]
 fn a_deliberately_perturbed_reference_makes_the_suite_fail_and_the_failure_names_the_fixture_the_backend_the_plane_and_the_pixel_count_that_differed(
@@ -272,14 +273,14 @@ fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowi
 ) {
     let reference = recorded_reference(vec![frame(1)]);
     let registry = scripted_registry(
-        BackendId::Vulkan,
+        BackendId::WebCodecs,
         Script::frames(vec![frame(1)]),
         Script::frames(vec![frame(1)]),
     );
     let fixture = fixture("hardware.webm", reference);
 
     let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
+        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(WEBCODECS_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(
@@ -287,7 +288,7 @@ fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowi
         "{report}"
     );
     assert!(
-        report.contains("backend vulkan has no measured pixel tolerance"),
+        report.contains("backend webcodecs has no measured pixel tolerance"),
         "{report}"
     );
 }

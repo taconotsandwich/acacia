@@ -1,6 +1,5 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
-use acacia_gpu::GpuDevice;
 use acacia_video::decode::av1::Av1Backend;
 use acacia_video::decode::registry::{
     BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions,
@@ -10,6 +9,7 @@ use acacia_video::decode::{FramePayload, VideoDecoder, VideoError, VideoFrame};
 use acacia_video::{Demuxer, MemorySource, VideoCodec};
 
 use self::device::{physical_device_support, PhysicalDeviceSupport};
+use super::device;
 use crate::probe::DpbLayout;
 use crate::VulkanBackend;
 
@@ -21,12 +21,6 @@ const TINY_MP4: &[u8] =
     include_bytes!("../../../acacia-video/src/decode/fixtures/tiny_av1_aac.mp4");
 const HARDWARE_WEBM: &[u8] =
     include_bytes!("../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
-
-static DEVICE: OnceLock<GpuDevice> = OnceLock::new();
-
-fn device() -> &'static GpuDevice {
-    DEVICE.get_or_init(|| GpuDevice::new(None).expect("the test machine opens its renderer GPU"))
-}
 
 /// Say out loud which adapter the renderer picked and whether it can decode
 /// AV1, so a run that took the no-hardware path is legible as unrun evidence
