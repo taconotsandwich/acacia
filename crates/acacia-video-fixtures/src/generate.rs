@@ -5,6 +5,9 @@ use ffmpeg_next as ff;
 
 use crate::audio::{AudioEncoder, AudioEncoderControls};
 use crate::av1;
+#[cfg(test)]
+use crate::capability::MissingCapability;
+use crate::capability::{missing_capabilities_reason, LinkedFfmpegCapabilities};
 use crate::ebml;
 use crate::spec::{FixtureSpec, Mutation};
 use crate::video::{VideoEncoder, VideoEncoderControls};
@@ -13,16 +16,19 @@ use crate::video::{VideoEncoder, VideoEncoderControls};
 pub(super) struct GeneratedFixtures {
     /// Files that were encoded and can be described by the manifest.
     pub(super) fixtures: Vec<GeneratedFixture>,
-    /// Honest omissions for capabilities the installed encoder cannot supply.
+    /// Honest omissions for capabilities the host FFmpeg installation cannot supply.
     pub(super) absent: Vec<AbsentFixture>,
 }
 
-/// A requested fixture intentionally omitted because its media property was unavailable.
+/// A requested fixture intentionally omitted because a host capability was unavailable.
 pub(super) struct AbsentFixture {
     /// Requested specification, retained so the manifest can explain its purpose.
     pub(super) spec: FixtureSpec,
     /// Human-readable capability failure observed on this host.
     pub(super) reason: String,
+    /// Named components absent during preflight; empty for behavioral gaps.
+    #[cfg(test)]
+    pub(super) missing_capabilities: Vec<MissingCapability>,
 }
 
 /// Provenance learned while one fixture was encoded and mutated.
@@ -73,39 +79,62 @@ pub(super) fn generate_all(
         .map_err(|error| format!("create fixture directory {}: {error}", output.display()))?;
     let mut fixtures = Vec::new();
     let mut absent = Vec::new();
+    let capabilities = LinkedFfmpegCapabilities;
     for spec in specs {
+        let missing = spec.ffmpeg_requirements.missing(&capabilities);
+        if !missing.is_empty() {
+            let reason = missing_capabilities_reason(&missing);
+            absent.push(AbsentFixture {
+                spec,
+                reason,
+                #[cfg(test)]
+                missing_capabilities: missing,
+            });
+            continue;
+        }
+        let path = output.join(spec.file);
+        let previous = spec
+            .video
+            .dynamic_resize
+            .is_some()
+            .then(|| PreviousFixture::capture(&path))
+            .transpose()?;
         match generate_one(output, spec.clone()) {
-            Ok(fixture) => {
-                if let Some(reason) = unavailable_dynamic_resize(&fixture)? {
-                    remove_unavailable_fixture(&fixture.path)?;
-                    absent.push(AbsentFixture { spec, reason });
-                } else {
-                    fixtures.push(fixture);
+            Ok(fixture) => match unavailable_dynamic_resize(&fixture) {
+                Ok(Some(reason)) => {
+                    restore_previous_fixture(&path, previous.as_ref())?;
+                    absent.push(AbsentFixture {
+                        spec,
+                        reason,
+                        #[cfg(test)]
+                        missing_capabilities: Vec::new(),
+                    });
                 }
-            }
+                Ok(None) => fixtures.push(fixture),
+                Err(error) => {
+                    restore_previous_fixture(&path, previous.as_ref())?;
+                    return Err(error);
+                }
+            },
             Err(error)
                 if spec.video.dynamic_resize.is_some() && is_resize_encoder_error(&error) =>
             {
-                remove_unavailable_fixture(&output.join(spec.file))?;
+                restore_previous_fixture(&path, previous.as_ref())?;
                 absent.push(AbsentFixture {
                     spec,
                     reason: format!(
                         "the installed libsvtav1 encoder could not produce a mid-stream resolution change: {error}"
                     ),
+                    #[cfg(test)]
+                    missing_capabilities: Vec::new(),
                 });
             }
-            Err(error)
-                if spec.video.needs_display_geometry() && is_missing_padding_error(&error) =>
-            {
-                remove_unavailable_fixture(&output.join(spec.file))?;
-                absent.push(AbsentFixture {
-                    spec,
-                    reason: format!(
-                        "the installed libavformat muxer reserved no TrackEntry padding to hold WebM display geometry: {error}"
-                    ),
-                });
+            Err(error) => {
+                if previous.is_some() {
+                    restore_previous_fixture(&path, previous.as_ref())?;
+                }
+                return Err(error);
             }
-            Err(error) => return Err(error),
         }
     }
     Ok(GeneratedFixtures { fixtures, absent })
@@ -134,10 +163,14 @@ fn generate_one(output_dir: &Path, spec: FixtureSpec) -> Result<GeneratedFixture
     // Audio is encoded first. Disabling the forced interleave flush keeps its
     // packets queued until video arrives instead of writing one track in a run.
     settings.set("max_interleave_delta", "0");
-    if spec.mutation == Some(Mutation::TruncateInsidePacket) {
-        // Live WebM omits forward SeekHead/Cues references and uses unknown
-        // enclosing sizes, so cutting a packet does not invalidate the header.
+    if spec.container_live_mode || spec.video.needs_display_geometry() {
+        // Live WebM uses unknown enclosing sizes and omits Cues, which is what
+        // lets geometry be inserted without moving a position FFmpeg wrote.
+        // Geometry insertion neutralizes the remaining SeekHead before growing
+        // Tracks, and closes the Segment again unless the fixture is meant to
+        // stay live.
         settings.set("live", "1");
+        settings.set("write_crc32", "0");
     }
     output
         .write_header_with(settings)
@@ -155,7 +188,7 @@ fn generate_one(output_dir: &Path, spec: FixtureSpec) -> Result<GeneratedFixture
         .map_err(|error| format!("write {} trailer: {error}", path.display()))?;
     drop(output);
 
-    ebml::write_display_geometry(&path, &spec.video)?;
+    ebml::write_display_geometry(&path, &spec.video, spec.container_live_mode)?;
 
     let applied_mutation = spec
         .mutation
@@ -310,23 +343,36 @@ fn is_resize_encoder_error(error: &str) -> bool {
     .any(|prefix| error.starts_with(prefix))
 }
 
-/// Whether the geometry writer found no reserved padding to overwrite.
-///
-/// FFmpeg 9 reserves a Void inside TrackEntry that the writer replaces in
-/// place, which is what keeps every later byte offset stable. Older muxers
-/// reserve nothing, so a fixture whose geometry is not the WebM default
-/// cannot be produced on that host at all.
-fn is_missing_padding_error(error: &str) -> bool {
-    error.ends_with(ebml::NO_RESERVED_PADDING)
+enum PreviousFixture {
+    Missing,
+    Bytes(Vec<u8>),
 }
 
-fn remove_unavailable_fixture(path: &Path) -> Result<(), String> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!(
-            "remove unavailable fixture {}: {error}",
-            path.display()
-        )),
+impl PreviousFixture {
+    fn capture(path: &Path) -> Result<Self, String> {
+        match fs::read(path) {
+            Ok(bytes) => Ok(Self::Bytes(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::Missing),
+            Err(error) => Err(format!(
+                "preserve existing dynamic fixture {}: {error}",
+                path.display()
+            )),
+        }
+    }
+}
+
+fn restore_previous_fixture(path: &Path, previous: Option<&PreviousFixture>) -> Result<(), String> {
+    match previous {
+        Some(PreviousFixture::Bytes(bytes)) => fs::write(path, bytes)
+            .map_err(|error| format!("restore existing fixture {}: {error}", path.display())),
+        Some(PreviousFixture::Missing) => match fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(format!(
+                "remove declined fixture {}: {error}",
+                path.display()
+            )),
+        },
+        None => Ok(()),
     }
 }

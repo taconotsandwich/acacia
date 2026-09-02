@@ -22,7 +22,11 @@ pub(super) enum AuthorVideoInspection {
         av1_profile: Option<u8>,
         frames: usize,
     },
-    MissingDecoder(ff::codec::Id),
+    MissingDecoder {
+        codec: ff::codec::Id,
+        packets: usize,
+        av1_profile: Option<u8>,
+    },
 }
 
 /// Inspect and decode a complete small author fixture.
@@ -53,46 +57,55 @@ pub(super) fn inspect(path: &Path) -> Result<AuthorInspection, String> {
     let mut decoder = match ff::codec::context::Context::from_parameters(parameters)
         .and_then(|context| context.decoder().video())
     {
-        Ok(decoder) => decoder,
-        Err(ff::Error::DecoderNotFound) => {
-            return Ok(AuthorInspection {
-                container,
-                video_codec: Some(video_codec),
-                audio_codec,
-                video: AuthorVideoInspection::MissingDecoder(video_codec),
-            })
-        }
+        Ok(decoder) => Some(decoder),
+        Err(ff::Error::DecoderNotFound) => None,
         Err(error) => return Err(format!("open {} video decoder: {error}", path.display())),
     };
-    let mut pixel_format = (decoder.format() != ff::format::Pixel::None).then(|| decoder.format());
+    let mut pixel_format = decoder
+        .as_ref()
+        .filter(|decoder| decoder.format() != ff::format::Pixel::None)
+        .map(ff::decoder::Video::format);
     let mut av1_profile = None;
+    let mut video_packets = 0;
     let mut video_frames = 0;
     for (stream, packet) in input.packets() {
         if stream.index() != video_index {
             continue;
         }
+        video_packets += 1;
         if video_codec == ff::codec::Id::AV1 && av1_profile.is_none() {
             av1_profile = av1::sequence_profile(packet.data().unwrap_or_default())?;
         }
-        decoder
-            .send_packet(&packet)
-            .map_err(|error| format!("send {} video packet: {error}", path.display()))?;
-        receive_frames(&mut decoder, &mut pixel_format, &mut video_frames, path)?;
+        if let Some(decoder) = decoder.as_mut() {
+            decoder
+                .send_packet(&packet)
+                .map_err(|error| format!("send {} video packet: {error}", path.display()))?;
+            receive_frames(decoder, &mut pixel_format, &mut video_frames, path)?;
+        }
     }
-    decoder
-        .send_eof()
-        .map_err(|error| format!("finish {} video decoder: {error}", path.display()))?;
-    receive_frames(&mut decoder, &mut pixel_format, &mut video_frames, path)?;
+    let video = if let Some(mut decoder) = decoder {
+        decoder
+            .send_eof()
+            .map_err(|error| format!("finish {} video decoder: {error}", path.display()))?;
+        receive_frames(&mut decoder, &mut pixel_format, &mut video_frames, path)?;
+        AuthorVideoInspection::Decoded {
+            pixel_format,
+            av1_profile,
+            frames: video_frames,
+        }
+    } else {
+        AuthorVideoInspection::MissingDecoder {
+            codec: video_codec,
+            packets: video_packets,
+            av1_profile,
+        }
+    };
 
     Ok(AuthorInspection {
         container,
         video_codec: Some(video_codec),
         audio_codec,
-        video: AuthorVideoInspection::Decoded {
-            pixel_format,
-            av1_profile,
-            frames: video_frames,
-        },
+        video,
     })
 }
 

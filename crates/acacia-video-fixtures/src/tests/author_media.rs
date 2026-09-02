@@ -3,9 +3,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ffmpeg_next as ff;
+use serde_json::Value;
 
 use super::TempDirectory;
 use crate::author_inspect::{self, AuthorInspection, AuthorVideoInspection};
+use crate::capability::{regeneration_summary, report_test_summary};
 use crate::generate::GeneratedFixtures;
 use crate::manifest::{self, ProfileSet};
 use crate::spec::{self, AuthorMediaKind, AuthorMediaSpec};
@@ -28,31 +30,56 @@ fn regenerated_author_media_have_the_properties_their_manifest_claims() {
     )
     .expect("write author-media manifest");
 
-    fail_for_absent_evidence(&generated);
     let manifest = fs::read_to_string(directory.path().join(manifest::MANIFEST_FILE))
         .expect("read regenerated author-media manifest");
     let entries = author_manifest_entries(&manifest);
     assert_eq!(entries.len(), generated.fixtures.len());
-    let mut fully_checked = Vec::new();
-    let mut missing_decoders = Vec::new();
     for fixture in &generated.fixtures {
         let inspection = author_inspect::inspect(&fixture.path)
             .unwrap_or_else(|error| panic!("inspect {}: {error}", fixture.spec.file));
         let entry = manifest_entry(&entries, fixture.spec.file);
-        match assert_author_properties(fixture.spec.kind, &inspection, fixture.spec.file) {
-            Some(codec) => missing_decoders.push(format!("{} ({codec})", fixture.spec.file)),
-            None => fully_checked.push(fixture.spec.file.to_owned()),
-        }
+        assert_eq!(
+            assert_author_properties(fixture.spec.kind, &inspection, fixture.spec.file),
+            None,
+            "{} was regenerated without its declared decoder capability",
+            fixture.spec.file
+        );
         assert_manifest_claims(entry, &fixture.spec, &inspection, &fixture.arguments);
     }
-    report_inspection_outcomes("regenerated", &fully_checked, &missing_decoders);
+    let committed_directory = fixture_directory();
+    let committed_manifest = fs::read_to_string(committed_directory.join(manifest::MANIFEST_FILE))
+        .expect("read checked-in fixture manifest for declined regeneration");
+    let committed_entries = author_manifest_entries(&committed_manifest);
+    for fixture in &generated.absent {
+        assert!(!fixture.missing_capabilities.is_empty());
+        let entry = manifest_entry(&committed_entries, fixture.spec.file);
+        let _ = assert_checked_in_author_fixture(&committed_directory, entry, &fixture.spec);
+    }
+    assert_eq!(
+        spec::author_media_specs().len(),
+        generated.fixtures.len() + generated.absent.len()
+    );
+    let regenerated = generated
+        .fixtures
+        .iter()
+        .map(|fixture| fixture.spec.file.to_owned())
+        .collect::<Vec<_>>();
+    let declined = generated
+        .absent
+        .iter()
+        .map(|fixture| format!("{} ({})", fixture.spec.file, fixture.reason))
+        .collect::<Vec<_>>();
+    report_test_summary(&regeneration_summary(
+        "author fixture",
+        &regenerated,
+        &declined,
+    ));
 }
 
 #[test]
 fn checked_in_author_media_match_the_manifest_and_their_declared_properties() {
     ff::init().expect("initialize FFmpeg for checked-in author fixtures");
-    let directory =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures");
+    let directory = fixture_directory();
     let manifest = fs::read_to_string(directory.join(manifest::MANIFEST_FILE))
         .expect("read checked-in fixture manifest");
     let entries = author_manifest_entries(&manifest);
@@ -67,28 +94,41 @@ fn checked_in_author_media_match_the_manifest_and_their_declared_properties() {
             panic!("author fixture {} was not run: {reason}", spec.file);
         };
         manifested.insert(spec.file.to_owned());
-        let path = directory.join(spec.file);
-        let bytes = fs::read(&path)
-            .unwrap_or_else(|error| panic!("read author fixture {}: {error}", path.display()));
-        assert_eq!(
-            crate::sha256::digest_hex(&bytes),
-            entry.sha256,
-            "{} changed without its manifest",
-            spec.file
-        );
-        let inspection = author_inspect::inspect(&path)
-            .unwrap_or_else(|error| panic!("inspect {}: {error}", spec.file));
-        let arguments = crate::author::recorded_arguments(spec.kind);
-        match assert_author_properties(spec.kind, &inspection, spec.file) {
+        match assert_checked_in_author_fixture(&directory, entry, &spec) {
             Some(codec) => missing_decoders.push(format!("{} ({codec})", spec.file)),
             None => fully_checked.push(spec.file.to_owned()),
         }
-        assert_manifest_claims(entry, &spec, &inspection, &arguments);
     }
 
     assert_eq!(entries.len(), manifested.len());
     assert_no_unmanifested_author_files(&directory, &manifested);
     report_inspection_outcomes("checked-in", &fully_checked, &missing_decoders);
+}
+
+fn fixture_directory() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures")
+}
+
+fn assert_checked_in_author_fixture(
+    directory: &Path,
+    entry: &AuthorManifestEntry,
+    spec: &AuthorMediaSpec,
+) -> Option<String> {
+    let path = directory.join(spec.file);
+    let bytes = fs::read(&path)
+        .unwrap_or_else(|error| panic!("read author fixture {}: {error}", path.display()));
+    assert_eq!(
+        crate::sha256::digest_hex(&bytes),
+        entry.sha256,
+        "{} changed without its manifest",
+        spec.file
+    );
+    let inspection = author_inspect::inspect(&path)
+        .unwrap_or_else(|error| panic!("inspect {}: {error}", spec.file));
+    let outcome = assert_author_properties(spec.kind, &inspection, spec.file);
+    let arguments = crate::author::recorded_arguments(spec.kind);
+    assert_manifest_claims(entry, spec, &inspection, &arguments);
+    outcome
 }
 
 fn report_inspection_outcomes(label: &str, fully_checked: &[String], missing_decoders: &[String]) {
@@ -102,23 +142,9 @@ fn report_inspection_outcomes(label: &str, fully_checked: &[String], missing_dec
     } else {
         missing_decoders.join(", ")
     };
-    eprintln!(
+    report_test_summary(&format!(
         "{label} author-fixture outcomes -- fully checked: {fully_checked}; header evidence retained because this FFmpeg build has no decoder: {missing_decoders}"
-    );
-}
-
-fn fail_for_absent_evidence(generated: &crate::author::GeneratedAuthorMedia) {
-    if generated.absent.is_empty() {
-        assert_eq!(generated.fixtures.len(), spec::author_media_specs().len());
-        return;
-    }
-    let absent = generated
-        .absent
-        .iter()
-        .map(|fixture| format!("{}: {}", fixture.spec.file, fixture.reason))
-        .collect::<Vec<_>>()
-        .join("; ");
-    panic!("author-media evidence was not run: {absent}");
+    ));
 }
 
 fn assert_no_unmanifested_author_files(directory: &Path, manifested: &BTreeSet<String>) {
@@ -195,8 +221,8 @@ fn assert_manifest_claims(
     assert_eq!(entry.engine_refusal.as_deref(), spec.engine_refusal);
     assert_eq!(
         entry.encoders,
-        spec.kind
-            .encoders()
+        spec.ffmpeg_requirements
+            .encoders
             .iter()
             .map(|encoder| (*encoder).to_owned())
             .collect::<Vec<_>>()
@@ -230,11 +256,21 @@ fn assert_author_properties(
             );
             return None;
         }
-        AuthorVideoInspection::MissingDecoder(codec) => {
+        AuthorVideoInspection::MissingDecoder {
+            codec,
+            packets,
+            av1_profile,
+        } => {
             assert_eq!(
                 Some(codec),
                 expected_video_codec(kind).as_ref(),
                 "{file} missing decoder does not match its video codec"
+            );
+            assert!(*packets > 0, "{file} has no encoded video packets");
+            assert_eq!(
+                *av1_profile,
+                (kind == AuthorMediaKind::TenBitAv1WebM).then_some(0),
+                "{file} decoder-free AV1 profile"
             );
             return Some(codec.name().to_owned());
         }
@@ -307,59 +343,41 @@ struct AuthorManifestEntry {
 }
 
 fn author_manifest_entries(manifest: &str) -> Vec<AuthorManifestEntry> {
-    author_entry_blocks(manifest)
+    let manifest: Value = serde_json::from_str(manifest).expect("parse fixture manifest");
+    manifest["author_media"]
+        .as_array()
+        .expect("author_media manifest section is an array")
         .iter()
-        .map(|block| AuthorManifestEntry {
-            file: required_string(block, "file"),
-            sha256: required_string(block, "sha256"),
-            purpose: required_string(block, "purpose"),
-            disposition: required_string(block, "disposition"),
-            libavcodec: required_string(block, "libavcodec"),
-            libavformat: required_string(block, "libavformat"),
-            ffmpeg_executable: required_string(block, "ffmpeg_executable"),
-            file_extension: required_string(block, "file_extension"),
-            container: required_string(block, "container"),
-            video_codec: optional_string(block, "video_codec"),
-            audio_codec: optional_string(block, "audio_codec"),
-            av1_profile: optional_string(block, "av1_profile"),
-            engine_refusal: optional_string(block, "engine_refusal"),
-            encoders: required_string_array(block, "encoders"),
-            ffmpeg_arguments: required_string_array(block, "ffmpeg_arguments"),
+        .map(|entry| AuthorManifestEntry {
+            file: required_string(&entry["file"], "file"),
+            sha256: required_string(&entry["sha256"], "sha256"),
+            purpose: required_string(&entry["purpose"], "purpose"),
+            disposition: required_string(&entry["disposition"], "disposition"),
+            libavcodec: required_string(&entry["libraries"]["libavcodec"], "libavcodec"),
+            libavformat: required_string(&entry["libraries"]["libavformat"], "libavformat"),
+            ffmpeg_executable: required_string(
+                &entry["libraries"]["ffmpeg_executable"],
+                "ffmpeg_executable",
+            ),
+            file_extension: required_string(
+                &entry["parameters"]["file_extension"],
+                "file_extension",
+            ),
+            container: required_string(&entry["parameters"]["container"], "container"),
+            video_codec: optional_string(&entry["parameters"]["video_codec"], "video_codec"),
+            audio_codec: optional_string(&entry["parameters"]["audio_codec"], "audio_codec"),
+            av1_profile: optional_string(&entry["parameters"]["av1_profile"], "av1_profile"),
+            engine_refusal: optional_string(
+                &entry["parameters"]["engine_refusal"],
+                "engine_refusal",
+            ),
+            encoders: required_string_array(&entry["parameters"]["encoders"], "encoders"),
+            ffmpeg_arguments: required_string_array(
+                &entry["parameters"]["ffmpeg_arguments"],
+                "ffmpeg_arguments",
+            ),
         })
         .collect()
-}
-
-fn author_entry_blocks(manifest: &str) -> Vec<String> {
-    let mut inside = false;
-    let mut depth = 0_i32;
-    let mut current = String::new();
-    let mut blocks = Vec::new();
-    for line in manifest.lines() {
-        if line == "  \"author_media\": [" {
-            inside = true;
-            continue;
-        }
-        if !inside {
-            continue;
-        }
-        if depth == 0 && line == "  ]," {
-            break;
-        }
-        if depth == 0 && line != "    {" {
-            continue;
-        }
-        if depth == 0 {
-            current.clear();
-        }
-        current.push_str(line);
-        current.push('\n');
-        depth += line.matches('{').count() as i32;
-        depth -= line.matches('}').count() as i32;
-        if depth == 0 {
-            blocks.push(current.clone());
-        }
-    }
-    blocks
 }
 
 fn manifest_entry<'a>(entries: &'a [AuthorManifestEntry], file: &str) -> &'a AuthorManifestEntry {
@@ -369,48 +387,30 @@ fn manifest_entry<'a>(entries: &'a [AuthorManifestEntry], file: &str) -> &'a Aut
         .unwrap_or_else(|| panic!("manifest has no author entry for {file}"))
 }
 
-fn field_value<'a>(block: &'a str, name: &str) -> &'a str {
-    let prefix = format!("\"{name}\": ");
-    block
-        .lines()
-        .find_map(|line| line.trim().strip_prefix(&prefix))
-        .map(|value| value.strip_suffix(',').unwrap_or(value))
-        .unwrap_or_else(|| panic!("author manifest entry has no {name}"))
+fn required_string(value: &Value, name: &str) -> String {
+    optional_string(value, name).unwrap_or_else(|| panic!("author manifest {name} is null"))
 }
 
-fn required_string(block: &str, name: &str) -> String {
-    optional_string(block, name).unwrap_or_else(|| panic!("author manifest {name} is null"))
-}
-
-fn optional_string(block: &str, name: &str) -> Option<String> {
-    let value = field_value(block, name);
-    if value == "null" {
+fn optional_string(value: &Value, name: &str) -> Option<String> {
+    if value.is_null() {
         return None;
     }
     Some(
         value
-            .strip_prefix('"')
-            .and_then(|value| value.strip_suffix('"'))
+            .as_str()
             .unwrap_or_else(|| panic!("author manifest {name} is not a string"))
             .to_owned(),
     )
 }
 
-fn required_string_array(block: &str, name: &str) -> Vec<String> {
-    let value = field_value(block, name);
-    let values = value
-        .strip_prefix('[')
-        .and_then(|value| value.strip_suffix(']'))
-        .unwrap_or_else(|| panic!("author manifest {name} is not an array"));
-    if values.is_empty() {
-        return Vec::new();
-    }
-    values
-        .split(", ")
+fn required_string_array(value: &Value, name: &str) -> Vec<String> {
+    value
+        .as_array()
+        .unwrap_or_else(|| panic!("author manifest {name} is not an array"))
+        .iter()
         .map(|value| {
             value
-                .strip_prefix('"')
-                .and_then(|value| value.strip_suffix('"'))
+                .as_str()
                 .unwrap_or_else(|| panic!("author manifest {name} contains a non-string"))
                 .to_owned()
         })
@@ -418,37 +418,12 @@ fn required_string_array(block: &str, name: &str) -> Vec<String> {
 }
 
 fn absent_manifest_reason(manifest: &str, wanted: &str) -> Option<String> {
-    let mut inside = false;
-    let mut file = None;
-    let mut reason = None;
-    for line in manifest.lines() {
-        if line == "  \"absent_fixtures\": [" {
-            inside = true;
-            continue;
-        }
-        if !inside {
-            continue;
-        }
-        if line == "  ]" {
-            break;
-        }
-        if let Some(value) = manifest_line_string(line, "      \"file\": ") {
-            file = Some(value);
-        } else if let Some(value) = manifest_line_string(line, "      \"reason\": ") {
-            reason = Some(value);
-        } else if matches!(line, "    }," | "    }") {
-            if file.as_deref() == Some(wanted) {
-                return reason;
-            }
-            file = None;
-            reason = None;
-        }
-    }
-    None
-}
-
-fn manifest_line_string(line: &str, prefix: &str) -> Option<String> {
-    let value = line.strip_prefix(prefix)?;
-    let value = value.strip_suffix(',').unwrap_or(value);
-    Some(value.strip_prefix('"')?.strip_suffix('"')?.to_owned())
+    let manifest: Value = serde_json::from_str(manifest).expect("parse fixture manifest");
+    manifest["absent_fixtures"]
+        .as_array()
+        .expect("absent_fixtures manifest section is an array")
+        .iter()
+        .find(|entry| entry["file"].as_str() == Some(wanted))
+        .and_then(|entry| entry["reason"].as_str())
+        .map(str::to_owned)
 }

@@ -1,8 +1,10 @@
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[cfg(test)]
+use crate::capability::MissingCapability;
+use crate::capability::{missing_capabilities_reason, ExecutableFfmpegCapabilities};
 use crate::spec::{AuthorMediaKind, AuthorMediaSpec};
 
 const VIDEO_SOURCE: &str = "testsrc2=size=64x64:rate=5:duration=0.4";
@@ -13,7 +15,7 @@ const AUDIO_SOURCE: &str = "sine=frequency=440:sample_rate=48000:duration=0.4";
 pub(super) struct GeneratedAuthorMedia {
     /// Sources that were encoded and inspected successfully.
     pub(super) fixtures: Vec<GeneratedAuthorFixture>,
-    /// Sources the installed FFmpeg build could not encode.
+    /// Sources the host FFmpeg installation could not regenerate and inspect.
     pub(super) absent: Vec<AbsentAuthorFixture>,
 }
 
@@ -29,12 +31,15 @@ pub(super) struct GeneratedAuthorFixture {
     pub(super) ffmpeg_version: String,
 }
 
-/// An author source omitted because a named encoder was unavailable.
+/// An author source omitted because a required host capability was unavailable.
 pub(super) struct AbsentAuthorFixture {
     /// Declarative source contract retained for the manifest.
     pub(super) spec: AuthorMediaSpec,
-    /// Capability failure naming every missing encoder.
+    /// Capability failure naming every missing decoder, encoder, or muxer.
     pub(super) reason: String,
+    /// Named decoder, encoder, or muxer capabilities missing on this host.
+    #[cfg(test)]
+    pub(super) missing_capabilities: Vec<MissingCapability>,
 }
 
 /// Generate every author-media specification without substituting codecs.
@@ -49,26 +54,17 @@ pub(super) fn generate_all(
         )
     })?;
     let ffmpeg_version = ffmpeg_version()?;
-    let available_encoders = ffmpeg_encoders()?;
+    let capabilities = ExecutableFfmpegCapabilities::probe()?;
     let mut generated = GeneratedAuthorMedia::default();
 
     for spec in specs {
-        let missing = spec
-            .kind
-            .encoders()
-            .iter()
-            .copied()
-            .filter(|name| !available_encoders.contains(*name))
-            .collect::<Vec<_>>();
+        let missing = spec.ffmpeg_requirements.missing(&capabilities);
         if !missing.is_empty() {
-            let path = output.join(spec.file);
-            remove_if_present(&path)?;
+            let reason = missing_capabilities_reason(&missing);
             generated.absent.push(AbsentAuthorFixture {
-                reason: format!(
-                    "the ffmpeg executable has no {} encoder{}",
-                    missing.join(", "),
-                    if missing.len() == 1 { "" } else { "s" }
-                ),
+                reason,
+                #[cfg(test)]
+                missing_capabilities: missing,
                 spec,
             });
             continue;
@@ -86,7 +82,7 @@ pub(super) fn generate_all(
             return Err(format!(
                 "ffmpeg failed to generate {} with {}: {}",
                 spec.file,
-                spec.kind.encoders().join(", "),
+                spec.ffmpeg_requirements.encoders.join(", "),
                 stderr.trim()
             ));
         }
@@ -110,37 +106,6 @@ pub(super) fn generate_all(
     }
 
     Ok(generated)
-}
-
-fn ffmpeg_encoders() -> Result<BTreeSet<String>, String> {
-    let output = Command::new("ffmpeg")
-        .args(["-hide_banner", "-encoders"])
-        .output()
-        .map_err(|error| format!("run ffmpeg -encoders: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "ffmpeg -encoders failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    let stdout = String::from_utf8(output.stdout)
-        .map_err(|error| format!("ffmpeg -encoders was not UTF-8: {error}"))?;
-    let encoders = stdout
-        .lines()
-        .filter_map(|line| {
-            let mut fields = line.split_whitespace();
-            let flags = fields.next()?;
-            let name = fields.next()?;
-            (flags.len() == 6
-                && matches!(flags.as_bytes().first(), Some(b'V' | b'A' | b'S'))
-                && name != "=")
-                .then(|| name.to_owned())
-        })
-        .collect::<BTreeSet<_>>();
-    if encoders.is_empty() {
-        return Err("ffmpeg -encoders reported no named encoders".to_owned());
-    }
-    Ok(encoders)
 }
 
 fn ffmpeg_version() -> Result<String, String> {

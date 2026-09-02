@@ -4,11 +4,16 @@ use std::path::Path;
 
 use acacia_video_fixtures::conformance::{RAV1D_BACKEND_NAME, REFERENCE_COMPRESSION};
 use ffmpeg_next as ff;
+use serde_json::Value;
 
 use crate::author::{AbsentAuthorFixture, GeneratedAuthorFixture, GeneratedAuthorMedia};
 use crate::generate::{AbsentFixture, GeneratedFixture, GeneratedFixtures};
 use crate::sha256;
 use crate::spec::{large_specs, AuthorMediaKind, FixtureSpec};
+
+mod preserve;
+
+use preserve::{write_entry as write_preserved_entry, PreservedEntries};
 
 /// Name shared by checked-in and on-demand manifest files.
 pub(super) const MANIFEST_FILE: &str = "manifest.json";
@@ -29,6 +34,7 @@ pub(super) fn write_manifest(
     author_media: &GeneratedAuthorMedia,
     profile_set: ProfileSet,
 ) -> Result<(), String> {
+    let preserved = PreservedEntries::load(output, generated, author_media)?;
     let codec_version = version_string(ff::codec::version());
     let format_version = version_string(ff::format::version());
     let mut json = String::new();
@@ -50,23 +56,28 @@ pub(super) fn write_manifest(
     )
     .expect("write to String");
     writeln!(json, "  \"fixtures\": [").expect("write to String");
+    let runtime_count = generated.fixtures.len() + preserved.fixtures.len();
     for (index, fixture) in generated.fixtures.iter().enumerate() {
         write_fixture(&mut json, fixture, &codec_version, &format_version)?;
         writeln!(
             json,
             "    }}{}",
-            if index + 1 == generated.fixtures.len() {
-                ""
-            } else {
-                ","
-            }
+            if index + 1 == runtime_count { "" } else { "," }
         )
         .expect("write to String");
+    }
+    for (offset, fixture) in preserved.fixtures.iter().enumerate() {
+        write_preserved_entry(
+            &mut json,
+            fixture,
+            generated.fixtures.len() + offset + 1 < runtime_count,
+        )?;
     }
     writeln!(json, "  ],").expect("write to String");
     write_author_media(
         &mut json,
         &author_media.fixtures,
+        &preserved.author_media,
         &codec_version,
         &format_version,
     )?;
@@ -80,18 +91,19 @@ pub(super) fn write_manifest(
 fn write_author_media(
     json: &mut String,
     fixtures: &[GeneratedAuthorFixture],
+    preserved: &[Value],
     codec_version: &str,
     format_version: &str,
 ) -> Result<(), String> {
     writeln!(json, "  \"author_media\": [").expect("write to String");
+    let total = fixtures.len() + preserved.len();
     for (index, fixture) in fixtures.iter().enumerate() {
         write_author_fixture(json, fixture, codec_version, format_version)?;
-        writeln!(
-            json,
-            "    }}{}",
-            if index + 1 == fixtures.len() { "" } else { "," }
-        )
-        .expect("write to String");
+        writeln!(json, "    }}{}", if index + 1 == total { "" } else { "," })
+            .expect("write to String");
+    }
+    for (offset, fixture) in preserved.iter().enumerate() {
+        write_preserved_entry(json, fixture, fixtures.len() + offset + 1 < total)?;
     }
     writeln!(json, "  ],").expect("write to String");
     Ok(())
@@ -160,7 +172,7 @@ fn write_author_fixture(
     writeln!(
         json,
         "        \"encoders\": {},",
-        string_array(spec.kind.encoders())
+        string_array(spec.ffmpeg_requirements.encoders)
     )
     .expect("write to String");
     writeln!(
@@ -199,7 +211,7 @@ fn write_fixture(
     writeln!(
         json,
         "        \"container_live_mode\": {},",
-        spec.mutation == Some(crate::spec::Mutation::TruncateInsidePacket)
+        spec.container_live_mode
     )
     .expect("write to String");
     writeln!(json, "        \"video_codec\": \"AV1\",").expect("write to String");

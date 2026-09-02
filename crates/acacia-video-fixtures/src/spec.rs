@@ -1,5 +1,17 @@
 use std::fmt;
 
+use crate::capability::{DecoderCapability, FfmpegRequirements};
+
+const CANONICAL_VIDEO_REQUIREMENTS: FfmpegRequirements =
+    FfmpegRequirements::new(&[DecoderCapability::Av1], &["libsvtav1"], &["webm"]);
+const CANONICAL_AUDIO_VIDEO_REQUIREMENTS: FfmpegRequirements = FfmpegRequirements::new(
+    &[DecoderCapability::Av1, DecoderCapability::Opus],
+    &["libsvtav1", "libopus"],
+    &["webm"],
+);
+const CANONICAL_MUTATED_REQUIREMENTS: FfmpegRequirements =
+    FfmpegRequirements::new(&[], &["libsvtav1"], &["webm"]);
+
 /// Canonical coded width for fixtures whose purpose is unrelated to size.
 pub(super) const DEFAULT_WIDTH: u32 = 64;
 /// Canonical coded height for fixtures whose purpose is unrelated to size.
@@ -137,8 +149,7 @@ impl VideoSpec {
     /// Whether this fixture needs geometry written into its WebM Video element.
     ///
     /// Square pixels and no rotation are the WebM defaults, so a fixture
-    /// carrying neither writes nothing and never needs the muxer's reserved
-    /// TrackEntry padding.
+    /// carrying neither writes nothing and never needs its container edited.
     pub(super) fn needs_display_geometry(&self) -> bool {
         self.pixel_aspect_ratio != (1, 1) || self.rotation_degrees_clockwise.is_some()
     }
@@ -179,6 +190,10 @@ pub(super) struct FixtureSpec {
     pub(super) mutation: Option<Mutation>,
     /// Size of the deliberately oversized comment value.
     pub(super) metadata_payload_bytes: usize,
+    /// Whether the muxer must use an unknown-size Segment for structural rewriting.
+    pub(super) container_live_mode: bool,
+    /// Host FFmpeg components needed to regenerate and inspect this fixture.
+    pub(super) ffmpeg_requirements: FfmpegRequirements,
 }
 
 /// Expected importer outcome for one author-media source.
@@ -250,18 +265,6 @@ impl AuthorMediaKind {
             Self::HevcMp4 | Self::AnimatedGif | Self::TenBitAv1WebM => None,
         }
     }
-
-    /// Named FFmpeg encoders required to reproduce the source.
-    pub(super) const fn encoders(self) -> &'static [&'static str] {
-        match self {
-            Self::H264AacMp4 => &["libx264", "aac"],
-            Self::Vp9OpusWebM | Self::WebMNamedMp4 => &["libvpx-vp9", "libopus"],
-            Self::HevcMp4 => &["libx265"],
-            Self::AnimatedGif => &["gif"],
-            Self::AudioOnlyWebM => &["libopus"],
-            Self::TenBitAv1WebM => &["libsvtav1"],
-        }
-    }
 }
 
 /// One small source an author can hand to the import pipeline.
@@ -277,6 +280,8 @@ pub(super) struct AuthorMediaSpec {
     pub(super) disposition: AuthorMediaDisposition,
     /// Named engine-profile refusal, present only for a decodable noncanonical profile.
     pub(super) engine_refusal: Option<&'static str>,
+    /// Host FFmpeg components needed to regenerate and inspect this source.
+    pub(super) ffmpeg_requirements: FfmpegRequirements,
 }
 
 impl FixtureSpec {
@@ -285,32 +290,43 @@ impl FixtureSpec {
             file,
             purpose,
             video: default_video(1),
-            audio: Some(stereo_audio()),
+            audio: None,
             mutation: None,
             metadata_payload_bytes: 0,
+            container_live_mode: false,
+            ffmpeg_requirements: CANONICAL_VIDEO_REQUIREMENTS,
         }
     }
 
     /// Whether rav1d is expected to produce eight-bit decoded planes.
+    ///
+    /// A fixture carrying a deliberately oversized comment is turned away by
+    /// the runtime's container guard before a decoder is ever built, so it has
+    /// no decoded output to store and its refusal is the evidence instead.
     pub(super) fn has_decoded_reference(&self) -> bool {
-        self.video.bit_depth == BitDepth::Eight && self.mutation.is_none()
+        self.video.bit_depth == BitDepth::Eight
+            && self.mutation.is_none()
+            && self.metadata_payload_bytes == 0
+    }
+
+    fn set_audio(&mut self, audio: AudioSpec) {
+        self.audio = Some(audio);
+        self.ffmpeg_requirements = CANONICAL_AUDIO_VIDEO_REQUIREMENTS;
     }
 }
 
-/// Return every profile intended to be checked into the repository.
+/// Return every small profile intended to be checked into the repository.
 pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
-    let mut silent = FixtureSpec::new(
+    let silent = FixtureSpec::new(
         "silent.webm",
         "Proves that a canonical video can have no audio track at all.",
     );
-    silent.audio = None;
 
     let mut variable = FixtureSpec::new(
         "variable_frame_rate.webm",
         "Carries unequal frame durations so timing cannot pass by assuming one rate.",
     );
     variable.video.frames = vec![timing(0, 20), timing(20, 50)];
-    variable.audio = None;
 
     let mut reordered = FixtureSpec::new(
         "reordered_presentation.webm",
@@ -318,7 +334,6 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
     );
     reordered.video = default_video(5);
     reordered.video.prediction = Prediction::ShowExistingFrames;
-    reordered.audio = None;
 
     let mut long_gop = FixtureSpec::new(
         "long_gop.webm",
@@ -326,21 +341,18 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
     );
     long_gop.video = constant_video(90, 33);
     long_gop.video.gop = 30;
-    long_gop.audio = None;
 
     let mut rotated = FixtureSpec::new(
         "rotated.webm",
         "Carries a clockwise quarter-turn in WebM track metadata.",
     );
     rotated.video.rotation_degrees_clockwise = Some(90);
-    rotated.audio = None;
 
     let mut non_square = FixtureSpec::new(
         "non_square_pixels.webm",
         "Carries a 2:1 pixel aspect ratio through WebM display dimensions.",
     );
     non_square.video.pixel_aspect_ratio = (2, 1);
-    non_square.audio = None;
 
     let mut dynamic = FixtureSpec::new(
         "dynamic_resolution.webm",
@@ -354,14 +366,13 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
         event_frame: 1,
         denominator: 16,
     });
-    dynamic.audio = None;
 
     let mut audio_leading = FixtureSpec::new(
         "audio_leading_video.webm",
         "Starts Opus before the first video presentation timestamp.",
     );
     shift_video(&mut audio_leading.video, 100);
-    audio_leading.audio = Some(AudioSpec {
+    audio_leading.set_audio(AudioSpec {
         channels: 2,
         start_ms: 0,
         duration_ms: 20,
@@ -371,7 +382,7 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
         "audio_trailing_video.webm",
         "Starts Opus after the first video presentation timestamp.",
     );
-    audio_trailing.audio = Some(AudioSpec {
+    audio_trailing.set_audio(AudioSpec {
         channels: 2,
         start_ms: 100,
         duration_ms: 20,
@@ -381,7 +392,7 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
         "mono_audio.webm",
         "Carries one Opus channel so mono routing is measured directly.",
     );
-    mono.audio = Some(AudioSpec {
+    mono.set_audio(AudioSpec {
         channels: 1,
         ..stereo_audio()
     });
@@ -391,7 +402,7 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
         "Carries two Opus channels and serves as the ordinary canonical profile.",
     );
     stereo.video = default_video(3);
-    stereo.audio = Some(AudioSpec {
+    stereo.set_audio(AudioSpec {
         duration_ms: 120,
         ..stereo_audio()
     });
@@ -400,58 +411,54 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
         "surround_5_1_audio.webm",
         "Carries six Opus channels in the standard 5.1 mapping family.",
     );
-    surround.audio = Some(AudioSpec {
+    surround.set_audio(AudioSpec {
         channels: 6,
         ..stereo_audio()
     });
 
-    let mut limited = FixtureSpec::new(
+    let limited = FixtureSpec::new(
         "limited_range.webm",
         "Signals studio-limited luma and chroma sample range in AV1.",
     );
-    limited.audio = None;
 
     let mut full = FixtureSpec::new(
         "full_range.webm",
         "Signals full luma and chroma sample range in AV1.",
     );
     full.video.range = ColorRange::Full;
-    full.audio = None;
 
     let mut bt601 = FixtureSpec::new(
         "bt601_primaries.webm",
         "Signals standard-definition BT.601-family colour primaries in AV1.",
     );
     bt601.video.primaries = ColorPrimaries::Bt601;
-    bt601.audio = None;
 
-    let mut bt709 = FixtureSpec::new(
+    let bt709 = FixtureSpec::new(
         "bt709_primaries.webm",
         "Signals BT.709 colour primaries in AV1 rather than relying on a default.",
     );
-    bt709.audio = None;
 
     let mut truncated = FixtureSpec::new(
         "truncated.webm",
         "Ends inside a video packet after a valid WebM header and earlier packets.",
     );
     truncated.video = default_video(2);
-    truncated.audio = None;
     truncated.mutation = Some(Mutation::TruncateInsidePacket);
+    truncated.container_live_mode = true;
+    truncated.ffmpeg_requirements = CANONICAL_MUTATED_REQUIREMENTS;
 
     let mut damaged = FixtureSpec::new(
         "damaged.webm",
         "Corrupts coded bytes inside a packet while leaving the WebM header intact.",
     );
     damaged.video = default_video(2);
-    damaged.audio = None;
     damaged.mutation = Some(Mutation::DamagePacketPayload);
+    damaged.ffmpeg_requirements = CANONICAL_MUTATED_REQUIREMENTS;
 
     let mut oversized = FixtureSpec::new(
         "oversized_metadata.webm",
         "Places 128 KiB of container metadata ahead of a much smaller video payload.",
     );
-    oversized.audio = None;
     oversized.metadata_payload_bytes = 128 * 1024;
 
     let mut hardware = FixtureSpec::new(
@@ -500,6 +507,11 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::H264AacMp4,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
+            ffmpeg_requirements: FfmpegRequirements::new(
+                &[DecoderCapability::H264],
+                &["libx264", "aac"],
+                &["mp4"],
+            ),
         },
         AuthorMediaSpec {
             file: "author/vp9_opus.webm",
@@ -507,6 +519,11 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::Vp9OpusWebM,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
+            ffmpeg_requirements: FfmpegRequirements::new(
+                &[DecoderCapability::Vp9],
+                &["libvpx-vp9", "libopus"],
+                &["webm"],
+            ),
         },
         AuthorMediaSpec {
             file: "author/hevc.mp4",
@@ -514,6 +531,11 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::HevcMp4,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
+            ffmpeg_requirements: FfmpegRequirements::new(
+                &[DecoderCapability::Hevc],
+                &["libx265"],
+                &["mp4"],
+            ),
         },
         AuthorMediaSpec {
             file: "author/animated.gif",
@@ -521,6 +543,11 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::AnimatedGif,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
+            ffmpeg_requirements: FfmpegRequirements::new(
+                &[DecoderCapability::Gif],
+                &["gif"],
+                &["gif"],
+            ),
         },
         AuthorMediaSpec {
             file: "author/audio_only.webm",
@@ -528,6 +555,7 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::AudioOnlyWebM,
             disposition: AuthorMediaDisposition::Reject,
             engine_refusal: None,
+            ffmpeg_requirements: FfmpegRequirements::new(&[], &["libopus"], &["webm"]),
         },
         AuthorMediaSpec {
             file: "author/ten_bit_av1.webm",
@@ -537,6 +565,11 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             engine_refusal: Some(
                 "AV1 Main profile at 10-bit 4:2:0 is refused because every engine backend publishes only 8-bit 4:2:0 planes; preserving it would defer a guaranteed failure to runtime",
             ),
+            ffmpeg_requirements: FfmpegRequirements::new(
+                &[DecoderCapability::Av1],
+                &["libsvtav1"],
+                &["webm"],
+            ),
         },
         AuthorMediaSpec {
             file: "author/webm_content.mp4",
@@ -544,6 +577,11 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::WebMNamedMp4,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
+            ffmpeg_requirements: FfmpegRequirements::new(
+                &[DecoderCapability::Vp9],
+                &["libvpx-vp9", "libopus"],
+                &["webm"],
+            ),
         },
     ]
 }
@@ -570,7 +608,6 @@ pub(super) fn large_specs() -> Vec<FixtureSpec> {
         spec.video = default_video(1);
         spec.video.width = width;
         spec.video.height = height;
-        spec.audio = None;
         spec
     })
     .collect()

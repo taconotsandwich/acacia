@@ -4,6 +4,7 @@ use std::path::Path;
 use crate::spec::VideoSpec;
 
 const SEGMENT: u64 = 0x1853_8067;
+const SEEK_HEAD: u64 = 0x114d_9b74;
 const TRACKS: u64 = 0x1654_ae6b;
 const TRACK_ENTRY: u64 = 0xae;
 const TRACK_NUMBER: u64 = 0xd7;
@@ -17,8 +18,11 @@ const PIXEL_HEIGHT: u64 = 0xba;
 const DISPLAY_WIDTH: u64 = 0x54b0;
 #[cfg(test)]
 const DISPLAY_HEIGHT: u64 = 0x54ba;
-const VOID: u64 = 0xec;
 const CLUSTER: u64 = 0x1f43_b675;
+const CUES: u64 = 0x1c53_bb6b;
+const CRC32: u64 = 0xbf;
+const VOID: u64 = 0xec;
+const POSITION: u64 = 0xa7;
 const SIMPLE_BLOCK: u64 = 0xa3;
 const BLOCK_GROUP: u64 = 0xa0;
 const BLOCK: u64 = 0xa1;
@@ -33,46 +37,147 @@ pub(super) struct PacketPayload {
     pub(super) key: bool,
 }
 
-/// Error tail naming a muxer that reserved no TrackEntry padding to overwrite.
+/// Insert standard WebM geometry into a live container without relying on muxer padding.
 ///
-/// Shared with the generator, which turns this one failure into an absent
-/// fixture rather than a hard error.
-pub(super) const NO_RESERVED_PADDING: &str = "has no reserved Video padding";
-
-/// Replace FFmpeg's reserved TrackEntry padding with standard WebM geometry.
-pub(super) fn write_display_geometry(path: &Path, spec: &VideoSpec) -> Result<(), String> {
+/// `keep_live` states whether the finished media is meant to be a live stream.
+/// Live muxing is how geometry is inserted at all, because an unknown-size
+/// Segment carries no Cues and no absolute positions to invalidate. A fixture
+/// that is not itself a live stream has its Segment closed again afterwards,
+/// so what ships is an ordinary WebM.
+pub(super) fn write_display_geometry(
+    path: &Path,
+    spec: &VideoSpec,
+    keep_live: bool,
+) -> Result<(), String> {
     if !spec.needs_display_geometry() {
         return Ok(());
     }
-    let needs_aspect_ratio = spec.pixel_aspect_ratio != (1, 1);
     let mut bytes = fs::read(path)
         .map_err(|error| format!("read {} for WebM geometry: {error}", path.display()))?;
-    let layout = find_video_padding(&bytes)
-        .ok_or_else(|| format!("{} {NO_RESERVED_PADDING}", path.display()))?;
-    let between = bytes[layout.video.data_end..layout.padding.start].to_vec();
-    let available = layout.padding.end - layout.video.data_end - between.len();
-    let geometry = if needs_aspect_ratio {
-        display_dimensions(spec)?
-    } else {
-        projection(
-            spec.rotation_degrees_clockwise
-                .expect("rotation was checked"),
-            available,
-        )?
-    };
-    let mut replacement = geometry.clone();
-    replacement.extend(between);
-    append_void(&mut replacement, layout.padding.end - layout.video.data_end)?;
-    bytes[layout.video.data_end..layout.padding.end].copy_from_slice(&replacement);
-    let new_video_size = layout
-        .video
-        .size
-        .checked_add(geometry.len())
-        .ok_or_else(|| "WebM Video size overflow".to_owned())?;
-    let encoded_size = encode_size_width(new_video_size, layout.video.size_len)?;
-    bytes[layout.video.size_start..layout.video.data_start].copy_from_slice(&encoded_size);
+    insert_display_geometry(&mut bytes, spec)
+        .map_err(|error| format!("edit {} WebM geometry: {error}", path.display()))?;
+    if !keep_live {
+        close_segment_size(&mut bytes)
+            .map_err(|error| format!("close {} WebM Segment: {error}", path.display()))?;
+    }
     fs::write(path, bytes)
         .map_err(|error| format!("write {} WebM geometry: {error}", path.display()))
+}
+
+/// Replace a live Segment's unknown-size marker with the length it reached.
+///
+/// The marker and a written size occupy the same number of bytes, so closing
+/// the Segment moves nothing after it and every position already in the file
+/// stays correct.
+fn close_segment_size(bytes: &mut [u8]) -> Result<(), String> {
+    let segment = children(bytes, 0..bytes.len())
+        .find(|element| element.id == SEGMENT)
+        .ok_or_else(|| "file has no Segment element".to_owned())?;
+    if !segment.unknown_size {
+        return Ok(());
+    }
+    let size = bytes
+        .len()
+        .checked_sub(segment.data_start)
+        .ok_or_else(|| "Segment begins past the end of the file".to_owned())?;
+    let encoded = encode_size_width(size, segment.size_len)?;
+    bytes[segment.size_start..segment.data_start].copy_from_slice(&encoded);
+    Ok(())
+}
+
+fn insert_display_geometry(bytes: &mut Vec<u8>, spec: &VideoSpec) -> Result<(), String> {
+    let needs_aspect_ratio = spec.pixel_aspect_ratio != (1, 1);
+    let layout = find_video_layout(bytes)
+        .ok_or_else(|| "file has no readable WebM video track".to_owned())?;
+    if !layout.segment.unknown_size {
+        return Err(
+            "geometry insertion requires WebM live mode with an unknown-size Segment".to_owned(),
+        );
+    }
+    neutralize_position_metadata(bytes, &layout)?;
+    let mut geometry = Vec::new();
+    if needs_aspect_ratio {
+        geometry.extend(display_dimensions(spec)?);
+    }
+    if let Some(rotation) = spec.rotation_degrees_clockwise {
+        geometry.extend(projection(rotation)?);
+    }
+    for (name, element) in [
+        ("Video", layout.video),
+        ("TrackEntry", layout.track_entry),
+        ("Tracks", layout.tracks),
+    ] {
+        let new_size = element
+            .size
+            .checked_add(geometry.len())
+            .ok_or_else(|| format!("WebM {name} size overflow"))?;
+        let encoded_size = encode_size_width(new_size, element.size_len)
+            .map_err(|error| format!("cannot grow WebM {name} for geometry: {error}"))?;
+        bytes[element.size_start..element.data_start].copy_from_slice(&encoded_size);
+    }
+    bytes.splice(layout.video.data_end..layout.video.data_end, geometry);
+    Ok(())
+}
+
+fn neutralize_position_metadata(bytes: &mut [u8], layout: &VideoLayout) -> Result<(), String> {
+    let segment_children =
+        children(bytes, layout.segment.data_start..layout.segment.data_end).collect::<Vec<_>>();
+    if segment_children.iter().any(|element| element.id == CUES) {
+        return Err("geometry insertion requires WebM live mode without Cues".to_owned());
+    }
+    if segment_children.iter().any(|element| element.id == CRC32) {
+        return Err("geometry insertion requires a Segment without CRC-32".to_owned());
+    }
+    for cluster in segment_children
+        .iter()
+        .filter(|element| element.id == CLUSTER)
+    {
+        if children(bytes, cluster.data_start..cluster.data_end)
+            .any(|element| element.id == POSITION)
+        {
+            return Err(
+                "geometry insertion requires Clusters without absolute Position elements"
+                    .to_owned(),
+            );
+        }
+    }
+    for (name, element) in [
+        ("Tracks", layout.tracks),
+        ("TrackEntry", layout.track_entry),
+        ("Video", layout.video),
+    ] {
+        if children(bytes, element.data_start..element.data_end).any(|child| child.id == CRC32) {
+            return Err(format!(
+                "geometry insertion requires WebM {name} without CRC-32"
+            ));
+        }
+    }
+    for seek_head in segment_children
+        .into_iter()
+        .filter(|element| element.id == SEEK_HEAD)
+    {
+        let replacement = void_element(seek_head.data_end - seek_head.start)?;
+        bytes[seek_head.start..seek_head.data_end].copy_from_slice(&replacement);
+    }
+    Ok(())
+}
+
+fn void_element(total_len: usize) -> Result<Vec<u8>, String> {
+    for size_len in 1..=8 {
+        let Some(payload_len) = total_len.checked_sub(1 + size_len) else {
+            continue;
+        };
+        let Ok(size) = encode_size_width(payload_len, size_len) else {
+            continue;
+        };
+        let mut element = vec![VOID as u8];
+        element.extend(size);
+        element.resize(total_len, 0);
+        return Ok(element);
+    }
+    Err(format!(
+        "WebM SeekHead is too small to replace with an equal-size Void ({total_len} bytes)"
+    ))
 }
 
 /// Locate video packet payloads by walking Segment, Cluster, and Block elements.
@@ -116,6 +221,41 @@ pub(super) fn video_packet_payloads(bytes: &[u8]) -> Result<Vec<PacketPayload>, 
 /// Read the display-to-coded geometry ratio from the WebM video track.
 #[cfg(test)]
 pub(super) fn video_pixel_aspect_ratio(bytes: &[u8]) -> Result<(i32, i32), String> {
+    let (pixel_width, pixel_height, display_width, display_height) = video_geometry(bytes)?;
+    let numerator = display_width
+        .checked_mul(pixel_height)
+        .ok_or_else(|| "WebM pixel aspect numerator overflows".to_owned())?;
+    let denominator = display_height
+        .checked_mul(pixel_width)
+        .filter(|value| *value != 0)
+        .ok_or_else(|| "WebM pixel aspect denominator is zero or overflows".to_owned())?;
+    let divisor = greatest_common_divisor(numerator, denominator);
+    let numerator = i32::try_from(numerator / divisor)
+        .map_err(|_| "WebM pixel aspect numerator does not fit i32".to_owned())?;
+    let denominator = i32::try_from(denominator / divisor)
+        .map_err(|_| "WebM pixel aspect denominator does not fit i32".to_owned())?;
+    Ok((numerator, denominator))
+}
+
+#[cfg(test)]
+pub(super) fn video_coded_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
+    let (width, height, _, _) = video_geometry(bytes)?;
+    Ok((
+        u32::try_from(width).map_err(|_| "WebM PixelWidth does not fit u32".to_owned())?,
+        u32::try_from(height).map_err(|_| "WebM PixelHeight does not fit u32".to_owned())?,
+    ))
+}
+
+#[cfg(test)]
+pub(super) fn segment_uses_unknown_size(bytes: &[u8]) -> Result<bool, String> {
+    children(bytes, 0..bytes.len())
+        .find(|element| element.id == SEGMENT)
+        .map(|segment| segment.unknown_size)
+        .ok_or_else(|| "WebM has no Segment element".to_owned())
+}
+
+#[cfg(test)]
+fn video_geometry(bytes: &[u8]) -> Result<(u64, u64, u64, u64), String> {
     let segment = children(bytes, 0..bytes.len())
         .find(|element| element.id == SEGMENT)
         .ok_or_else(|| "WebM has no Segment element".to_owned())?;
@@ -157,19 +297,7 @@ pub(super) fn video_pixel_aspect_ratio(bytes: &[u8]) -> Result<(i32, i32), Strin
             pixel_height.ok_or_else(|| "WebM Video has no PixelHeight".to_owned())?;
         let display_width = display_width.unwrap_or(pixel_width);
         let display_height = display_height.unwrap_or(pixel_height);
-        let numerator = display_width
-            .checked_mul(pixel_height)
-            .ok_or_else(|| "WebM pixel aspect numerator overflows".to_owned())?;
-        let denominator = display_height
-            .checked_mul(pixel_width)
-            .filter(|value| *value != 0)
-            .ok_or_else(|| "WebM pixel aspect denominator is zero or overflows".to_owned())?;
-        let divisor = greatest_common_divisor(numerator, denominator);
-        let numerator = i32::try_from(numerator / divisor)
-            .map_err(|_| "WebM pixel aspect numerator does not fit i32".to_owned())?;
-        let denominator = i32::try_from(denominator / divisor)
-            .map_err(|_| "WebM pixel aspect denominator does not fit i32".to_owned())?;
-        return Ok((numerator, denominator));
+        return Ok((pixel_width, pixel_height, display_width, display_height));
     }
     Err("WebM has no video TrackEntry".to_owned())
 }
@@ -267,16 +395,9 @@ fn display_dimensions(spec: &VideoSpec) -> Result<Vec<u8>, String> {
     Ok(elements)
 }
 
-fn projection(rotation_clockwise: u16, reserved_len: usize) -> Result<Vec<u8>, String> {
+fn projection(rotation_clockwise: u16) -> Result<Vec<u8>, String> {
     let roll = -(rotation_clockwise as f32);
-    let mut pose_roll = vec![0x76, 0x75];
-    if reserved_len == 11 {
-        // An EBML size may use more bytes than necessary. The two-byte form
-        // makes the Projection exactly fill FFmpeg's eleven reserved bytes.
-        pose_roll.extend([0x40, 0x04]);
-    } else {
-        pose_roll.push(0x84);
-    }
+    let mut pose_roll = vec![0x76, 0x75, 0x84];
     pose_roll.extend(roll.to_be_bytes());
     let size = encode_size(pose_roll.len())?;
     let mut projection = vec![0x76, 0x70];
@@ -293,30 +414,6 @@ fn unsigned_element(id: &[u8], value: u64) -> Result<Vec<u8>, String> {
     Ok(element)
 }
 
-fn append_void(bytes: &mut Vec<u8>, wanted: usize) -> Result<(), String> {
-    if bytes.len() > wanted {
-        return Err(format!(
-            "WebM geometry needs {} bytes but only {wanted} were reserved",
-            bytes.len()
-        ));
-    }
-    let remaining = wanted - bytes.len();
-    match remaining {
-        0 => Ok(()),
-        1 => Err("one reserved WebM byte cannot hold a valid Void element".to_owned()),
-        total => {
-            let payload = total - 2;
-            if payload > 126 {
-                return Err("reserved WebM padding is unexpectedly large".to_owned());
-            }
-            bytes.push(0xec);
-            bytes.push(0x80 | payload as u8);
-            bytes.resize(wanted, 0);
-            Ok(())
-        }
-    }
-}
-
 fn encode_size(value: usize) -> Result<Vec<u8>, String> {
     if value <= 126 {
         Ok(vec![0x80 | value as u8])
@@ -330,44 +427,45 @@ fn encode_size(value: usize) -> Result<Vec<u8>, String> {
 #[derive(Clone, Copy)]
 struct Element {
     id: u64,
+    start: usize,
     size: usize,
     size_start: usize,
     size_len: usize,
     data_start: usize,
     data_end: usize,
-    start: usize,
+    unknown_size: bool,
 }
 
-impl Element {
-    fn range(self) -> std::ops::Range<usize> {
-        self.start..self.data_end
-    }
-}
-
-struct VideoPadding {
+struct VideoLayout {
+    segment: Element,
+    tracks: Element,
+    track_entry: Element,
     video: Element,
-    padding: std::ops::Range<usize>,
 }
 
-fn find_video_padding(bytes: &[u8]) -> Option<VideoPadding> {
+fn find_video_layout(bytes: &[u8]) -> Option<VideoLayout> {
     let segment = children(bytes, 0..bytes.len()).find(|element| element.id == SEGMENT)?;
     let tracks = children(bytes, segment.data_start..segment.data_end)
         .find(|element| element.id == TRACKS)?;
     for entry in children(bytes, tracks.data_start..tracks.data_end)
         .filter(|element| element.id == TRACK_ENTRY)
     {
-        let mut video = None;
-        for field in children(bytes, entry.data_start..entry.data_end) {
-            if field.id == VIDEO {
-                video = Some(field);
-            } else if field.id == VOID {
-                if let Some(video) = video {
-                    return Some(VideoPadding {
-                        video,
-                        padding: field.range(),
-                    });
-                }
-            }
+        let fields = children(bytes, entry.data_start..entry.data_end).collect::<Vec<_>>();
+        let is_video = fields
+            .iter()
+            .find(|field| field.id == TRACK_TYPE)
+            .and_then(|field| unsigned_value(bytes, *field).ok())
+            == Some(1);
+        if !is_video {
+            continue;
+        }
+        if let Some(video) = fields.into_iter().find(|field| field.id == VIDEO) {
+            return Some(VideoLayout {
+                segment,
+                tracks,
+                track_entry: entry,
+                video,
+            });
         }
     }
     None
@@ -399,7 +497,8 @@ impl Iterator for Elements<'_> {
         let size_start = start + id_len;
         let (encoded_size, size_len) = read_vint(self.bytes, size_start, false)?;
         let data_start = start.checked_add(id_len + size_len)?;
-        let data_end = if encoded_size == (1u64 << (size_len * 7)) - 1 {
+        let unknown_size = encoded_size == (1u64 << (size_len * 7)) - 1;
+        let data_end = if unknown_size {
             self.end
         } else {
             let size = usize::try_from(encoded_size).ok()?;
@@ -413,12 +512,13 @@ impl Iterator for Elements<'_> {
         self.cursor = data_end;
         Some(Element {
             id,
+            start,
             size,
             size_start,
             size_len,
             data_start,
             data_end,
-            start,
+            unknown_size,
         })
     }
 }
@@ -454,3 +554,14 @@ fn read_vint(bytes: &[u8], offset: usize, keep_marker: bool) -> Option<(u64, usi
     }
     Some((value, width))
 }
+
+#[cfg(test)]
+#[path = "ebml_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "ebml_truncated.rs"]
+mod truncated;
+
+#[cfg(test)]
+pub(super) use truncated::video_packet_payload as truncated_video_packet_payload;

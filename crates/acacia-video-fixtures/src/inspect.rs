@@ -5,6 +5,16 @@ use ffmpeg_next as ff;
 
 use crate::{av1, ebml};
 
+/// Container and stream facts available without opening a decoder.
+pub(super) struct MediaHeaderInspection {
+    pub(super) container: &'static str,
+    pub(super) video_codec: ff::codec::Id,
+    pub(super) audio_codec: Option<ff::codec::Id>,
+    pub(super) rotation_degrees_clockwise: Option<u16>,
+    pub(super) pixel_aspect_ratio: (i32, i32),
+    pub(super) metadata_comment_bytes: usize,
+}
+
 /// Properties observed from a generated media file rather than its source spec.
 #[derive(Debug)]
 pub(super) struct MediaInspection {
@@ -69,6 +79,66 @@ pub(super) struct AudioInspection {
     pub(super) first_packet_ms: Option<i64>,
 }
 
+/// Inspect the container header and EBML geometry without requiring codec decoders.
+pub(super) fn inspect_header(path: &Path) -> Result<MediaHeaderInspection, String> {
+    let input = ff::format::input(path)
+        .map_err(|error| format!("open {} for header inspection: {error}", path.display()))?;
+    let names = input.format().name().to_ascii_lowercase();
+    let container = names
+        .split(',')
+        .any(|name| name.trim() == "webm")
+        .then_some("WebM")
+        .ok_or_else(|| format!("{} has unexpected container family {names}", path.display()))?;
+    let video_stream = input
+        .streams()
+        .best(ff::media::Type::Video)
+        .ok_or_else(|| format!("{} has no video stream", path.display()))?;
+    let video_codec = video_stream.parameters().id();
+    let rotation_degrees_clockwise = stream_rotation(&video_stream);
+    let audio_codec = input
+        .streams()
+        .best(ff::media::Type::Audio)
+        .map(|stream| stream.parameters().id());
+    let metadata = input.metadata();
+    let metadata_comment_bytes = metadata
+        .get("COMMENT")
+        .or_else(|| metadata.get("comment"))
+        .map(str::len)
+        .unwrap_or(0);
+    let container_bytes = fs::read(path)
+        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
+    let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
+        .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
+    Ok(MediaHeaderInspection {
+        container,
+        video_codec,
+        audio_codec,
+        rotation_degrees_clockwise,
+        pixel_aspect_ratio,
+        metadata_comment_bytes,
+    })
+}
+
+/// Inspect encoded video timing and frame-header facts without opening a decoder.
+pub(super) fn inspect_video_packets(path: &Path) -> Result<Vec<PacketInspection>, String> {
+    let mut input = ff::format::input(path)
+        .map_err(|error| format!("open {} for packet inspection: {error}", path.display()))?;
+    let video_stream = input
+        .streams()
+        .best(ff::media::Type::Video)
+        .ok_or_else(|| format!("{} has no video stream", path.display()))?;
+    let video_index = video_stream.index();
+    let video_time_base = video_stream.time_base();
+    let mut packets = Vec::new();
+    for (stream, packet) in input.packets() {
+        if stream.index() != video_index {
+            continue;
+        }
+        packets.push(inspect_video_packet(&packet, video_time_base, path)?);
+    }
+    Ok(packets)
+}
+
 /// Open and decode one complete, unmodified fixture through FFmpeg.
 ///
 /// The video and audio tracks are read in separate demux passes, each with its
@@ -77,33 +147,13 @@ pub(super) struct AudioInspection {
 /// leaves the AV1 decoder rejecting its next packet with "invalid data" on
 /// libavcodec 61, whatever that packet holds.
 pub(super) fn inspect(path: &Path) -> Result<MediaInspection, String> {
-    let video = inspect_video(path)?;
-    let audio = inspect_audio(path)?;
-    let container_bytes = fs::read(path)
-        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
-    let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
-        .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
-    Ok(MediaInspection {
-        video_codec: video.codec,
-        video_packets: video.packets,
-        video_frames: video.frames,
-        rotation_degrees_clockwise: video.rotation_degrees_clockwise,
-        pixel_aspect_ratio,
-        audio,
-        metadata_comment_bytes: video.metadata_comment_bytes,
-    })
+    let mut inspection = inspect_video(path)?;
+    inspection.audio = inspect_audio(path)?;
+    Ok(inspection)
 }
 
-/// Everything one demux pass over the video track observes.
-struct VideoInspection {
-    codec: ff::codec::Id,
-    packets: Vec<PacketInspection>,
-    frames: Vec<FrameInspection>,
-    rotation_degrees_clockwise: Option<u16>,
-    metadata_comment_bytes: usize,
-}
-
-fn inspect_video(path: &Path) -> Result<VideoInspection, String> {
+/// Decode only the video stream so an unavailable audio decoder loses no evidence.
+pub(super) fn inspect_video(path: &Path) -> Result<MediaInspection, String> {
     let mut input = ff::format::input(path)
         .map_err(|error| format!("open {} for property inspection: {error}", path.display()))?;
     let video_stream = input
@@ -111,10 +161,10 @@ fn inspect_video(path: &Path) -> Result<VideoInspection, String> {
         .best(ff::media::Type::Video)
         .ok_or_else(|| format!("{} has no video stream", path.display()))?;
     let video_index = video_stream.index();
-    let codec = video_stream.parameters().id();
-    let time_base = video_stream.time_base();
+    let video_codec = video_stream.parameters().id();
+    let video_time_base = video_stream.time_base();
     let rotation_degrees_clockwise = stream_rotation(&video_stream);
-    let mut decoder = ff::codec::context::Context::from_parameters(video_stream.parameters())
+    let mut video_decoder = ff::codec::context::Context::from_parameters(video_stream.parameters())
         .and_then(|context| context.decoder().video())
         .map_err(|error| format!("open {} AV1 decoder: {error}", path.display()))?;
 
@@ -124,43 +174,40 @@ fn inspect_video(path: &Path) -> Result<VideoInspection, String> {
         .or_else(|| metadata.get("comment"))
         .map(str::len)
         .unwrap_or(0);
-    let mut packets = Vec::new();
-    let mut frames = Vec::new();
+    let mut video_packets = Vec::new();
+    let mut video_frames = Vec::new();
     for (stream, packet) in input.packets() {
-        if stream.index() != video_index {
+        if stream.index() == video_index {
+            video_packets.push(inspect_video_packet(&packet, video_time_base, path)?);
+            video_decoder
+                .send_packet(&packet)
+                .map_err(|error| format!("send {} AV1 packet: {error}", path.display()))?;
+            receive_video_frames(&mut video_decoder, video_time_base, &mut video_frames, path)?;
             continue;
         }
-        let payload = packet.data().unwrap_or_default();
-        let shows_existing_frame = av1::parse(payload)
-            .map_err(|error| format!("inspect {} AV1 packet: {error}", path.display()))?
-            .iter()
-            .any(|obu| obu.shows_existing_frame(payload));
-        packets.push(PacketInspection {
-            pts_ms: packet.pts().and_then(|pts| timestamp_ms(pts, time_base)),
-            duration_ms: duration_ms(packet.duration(), time_base)?,
-            key: packet.is_key(),
-            shows_existing_frame,
-            payload_bytes: packet.size(),
-        });
-        decoder
-            .send_packet(&packet)
-            .map_err(|error| format!("send {} AV1 packet: {error}", path.display()))?;
-        receive_video_frames(&mut decoder, time_base, &mut frames, path)?;
     }
-    decoder
+    video_decoder
         .send_eof()
         .map_err(|error| format!("finish {} AV1 decoder: {error}", path.display()))?;
-    receive_video_frames(&mut decoder, time_base, &mut frames, path)?;
-    Ok(VideoInspection {
-        codec,
-        packets,
-        frames,
+    receive_video_frames(&mut video_decoder, video_time_base, &mut video_frames, path)?;
+    let container_bytes = fs::read(path)
+        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
+    let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
+        .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
+
+    Ok(MediaInspection {
+        video_codec,
+        video_packets,
+        video_frames,
         rotation_degrees_clockwise,
+        pixel_aspect_ratio,
+        audio: None,
         metadata_comment_bytes,
     })
 }
 
-fn inspect_audio(path: &Path) -> Result<Option<AudioInspection>, String> {
+/// Decode only the audio stream so an unavailable video decoder loses no evidence.
+pub(super) fn inspect_audio(path: &Path) -> Result<Option<AudioInspection>, String> {
     let mut input = ff::format::input(path)
         .map_err(|error| format!("open {} for audio inspection: {error}", path.display()))?;
     let Some(mut audio) = AudioDecoderInspection::open(&input)? else {
@@ -170,6 +217,25 @@ fn inspect_audio(path: &Path) -> Result<Option<AudioInspection>, String> {
         audio.send_packet(stream.index(), &packet, path)?;
     }
     audio.finish(path).map(Some)
+}
+
+fn inspect_video_packet(
+    packet: &ff::Packet,
+    time_base: ff::Rational,
+    path: &Path,
+) -> Result<PacketInspection, String> {
+    let payload = packet.data().unwrap_or_default();
+    let shows_existing_frame = av1::parse(payload)
+        .map_err(|error| format!("inspect {} AV1 packet: {error}", path.display()))?
+        .iter()
+        .any(|obu| obu.shows_existing_frame(payload));
+    Ok(PacketInspection {
+        pts_ms: packet.pts().and_then(|pts| timestamp_ms(pts, time_base)),
+        duration_ms: duration_ms(packet.duration(), time_base)?,
+        key: packet.is_key(),
+        shows_existing_frame,
+        payload_bytes: packet.size(),
+    })
 }
 
 struct AudioDecoderInspection {

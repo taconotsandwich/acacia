@@ -1,11 +1,14 @@
 mod audio;
+mod author;
+#[cfg(test)]
+mod author_inspect;
 mod av1;
+mod capability;
 mod ebml;
 mod generate;
 #[cfg(test)]
 mod inspect;
 mod manifest;
-mod reference;
 // The shipping runtime must not acquire a hashing dependency just to verify
 // test media, so the generator and provenance test compile one shared safe
 // implementation from test-owned source.
@@ -16,6 +19,7 @@ mod video;
 
 use std::path::PathBuf;
 
+use capability::regeneration_summary;
 use manifest::ProfileSet;
 
 fn main() {
@@ -51,19 +55,40 @@ fn run() -> Result<(), String> {
         ProfileSet::Canonical => spec::canonical_specs(),
         ProfileSet::Large => spec::large_specs(),
     };
-    let mut generated = generate::generate_all(&output, specs)?;
-    reference::generate_all(&mut generated)?;
-    manifest::write_manifest(&output, &generated, profile_set)?;
-    for absent in &generated.absent {
-        eprintln!("omitted {}: {}", absent.spec.file, absent.reason);
-    }
+    let generated = generate::generate_all(&output, specs)?;
+    let author_media = match profile_set {
+        ProfileSet::Canonical => author::generate_all(&output, spec::author_media_specs())?,
+        ProfileSet::Large => author::GeneratedAuthorMedia::default(),
+    };
+    manifest::write_manifest(&output, &generated, &author_media, profile_set)?;
+    let regenerated_names = generated
+        .fixtures
+        .iter()
+        .map(|fixture| fixture.spec.file.to_owned())
+        .chain(
+            author_media
+                .fixtures
+                .iter()
+                .map(|fixture| fixture.spec.file.to_owned()),
+        )
+        .collect::<Vec<_>>();
+    let declined_names = generated
+        .absent
+        .iter()
+        .map(|fixture| format!("{} ({})", fixture.spec.file, fixture.reason))
+        .chain(
+            author_media
+                .absent
+                .iter()
+                .map(|fixture| format!("{} ({})", fixture.spec.file, fixture.reason)),
+        )
+        .collect::<Vec<_>>();
     eprintln!(
-        "generated {} {} fixture(s) and {}",
-        generated.fixtures.len(),
-        match profile_set {
-            ProfileSet::Canonical => "canonical",
-            ProfileSet::Large => "on-demand large",
-        },
+        "{}",
+        regeneration_summary("fixture", &regenerated_names, &declined_names)
+    );
+    eprintln!(
+        "wrote fixture manifest {}",
         output.join(manifest::MANIFEST_FILE).display()
     );
     Ok(())
@@ -102,7 +127,7 @@ fn parse_arguments(
 
 fn print_help() {
     println!(
-        "Generate Acacia's AV1/Opus runtime fixtures.\n\n\
+        "Generate Acacia's runtime and author-media video fixtures.\n\n\
          Usage:\n  acacia-video-fixtures [--output DIR]\n  \
          acacia-video-fixtures --large --output DIR\n\n\
          The default writes the checked-in canonical matrix. --large writes one-frame \
