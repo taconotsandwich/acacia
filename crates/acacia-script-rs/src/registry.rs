@@ -24,6 +24,12 @@
 //!   seam the boot wiring fills with the managed store's names; a
 //!   collision names both claimants and both languages
 //!   ([`RegistryError::ForeignCollision`]).
+//!
+//! A binary that links its plugin in rather than loading one reaches the same
+//! table through `NativeScriptRegistry::register_linked`, which walks the
+//! `#[script]` derive's own record slice instead of a manifest built from it.
+//! Both paths stage through one core, so they validate identically; see
+//! `registry::linked`.
 
 use alloc::borrow::ToOwned;
 use alloc::string::String;
@@ -48,11 +54,15 @@ use crate::mask::Callback;
 
 mod data_registry;
 mod error;
+mod linked;
 mod manifest;
 
 pub use data_registry::{register_native_manifest, DataTypeEntry, NativeDataRegistry};
 pub use error::RegistryError;
-use manifest::{build_entry, callback_index};
+#[cfg(feature = "plugin")]
+pub use linked::register_linked_native;
+use linked::ScriptRecords;
+use manifest::callback_index;
 
 /// One authored `#[field]`'s host-side metadata: the safe mirror of a
 /// [`crate::abi::FieldMeta`]. The editor's native behaviour manifest is built
@@ -491,49 +501,16 @@ impl NativeScriptRegistry {
         }
 
         // SAFETY: the caller guarantees `records` points to `record_count`
-        // initialized ScriptRecords living for the call.
-        let records =
-            unsafe { core::slice::from_raw_parts(manifest.records, manifest.record_count) };
+        // initialized ScriptRecords living for the call, each naming spans that
+        // are readable for their stated lengths - `ScriptRecords`' whole pledge.
+        let records = ScriptRecords(unsafe {
+            core::slice::from_raw_parts(manifest.records, manifest.record_count)
+        });
 
-        // Validate and stage every record before mutating `self`, so a failure
-        // anywhere leaves the registry untouched (all-or-nothing).
-        let mut staged: HashMap<ScriptTypeId, ScriptTypeEntry> = HashMap::new();
-        for record in records {
-            // SAFETY: `record` is a valid ScriptRecord whose name/access
-            // pointers are valid per the caller's contract.
-            let entry = unsafe { build_entry(record) }?;
-            let id = entry.type_id;
-
-            // Rust-vs-Rust duplicate: check both the live table and this batch.
-            let existing = self
-                .by_id
-                .get(&id)
-                .or_else(|| staged.get(&id))
-                .map(|e| e.name.as_str().to_owned());
-            if let Some(first) = existing {
-                return Err(RegistryError::DuplicateScript {
-                    id,
-                    first,
-                    second: entry.name.as_str().to_owned(),
-                });
-            }
-
-            // Rust-vs-foreign (e.g. C#) collision via the seam.
-            if let Some(foreign) = foreign {
-                if let Some(claim) = foreign.claimant(id) {
-                    return Err(RegistryError::ForeignCollision {
-                        id,
-                        rust_name: entry.name.as_str().to_owned(),
-                        foreign_name: claim.name,
-                        foreign_language: claim.language,
-                    });
-                }
-            }
-
-            staged.insert(id, entry);
-        }
-
-        Ok(staged)
+        // Validation and staging are the shared core's: every record is checked
+        // and owned before the caller commits anything, so a failure anywhere
+        // leaves the registry untouched (all-or-nothing).
+        self.stage_records(records, foreign)
     }
 
     /// Assign the host-issued [`ComponentTypeId`] for a registered script. Called

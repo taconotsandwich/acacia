@@ -180,6 +180,10 @@ pub use registry::{
     ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo,
     ScriptTypeEntry,
 };
+// The in-graph registration entry point, which reads the record slices the
+// `plugin` feature compiles rather than a manifest built from them.
+#[cfg(feature = "plugin")]
+pub use registry::register_linked_native;
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
 };

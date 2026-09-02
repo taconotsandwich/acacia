@@ -14,6 +14,7 @@ use crate::abi::{
 };
 use crate::identity::{ScriptName, RUST_PATH_SEPARATOR};
 
+use super::linked::DataRecords;
 use super::manifest::{decode_record_fields, read_manifest_str};
 use super::{ForeignClaims, NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry};
 
@@ -176,30 +177,13 @@ impl NativeDataRegistry {
             });
         }
 
-        // SAFETY: the caller guarantees the pointer covers the stated count.
-        let records = unsafe {
+        // SAFETY: the caller guarantees the pointer covers the stated count and
+        // that every span those records name is readable for its stated length
+        // - `DataRecords`' whole pledge.
+        let records = DataRecords(unsafe {
             core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count)
-        };
-        let mut staged = HashMap::new();
-        for record in records {
-            // SAFETY: the caller guarantees every record span is valid.
-            let entry = unsafe { build_entry(record) }?;
-            let id = entry.type_id;
-            let existing = self
-                .by_id
-                .get(&id)
-                .or_else(|| staged.get(&id))
-                .map(|entry: &DataTypeEntry| entry.name.as_str().to_owned());
-            if let Some(first) = existing {
-                return Err(RegistryError::DuplicateDataType {
-                    id,
-                    first,
-                    second: entry.name.as_str().to_owned(),
-                });
-            }
-            staged.insert(id, entry);
-        }
-        Ok(staged)
+        });
+        self.stage_records(records)
     }
 }
 
@@ -227,7 +211,21 @@ pub unsafe fn register_native_manifest(
     let staged_scripts = unsafe { scripts.stage_manifest(manifest, foreign) }?;
     // SAFETY: the caller provides the data-section contract documented above.
     let staged_data = unsafe { data.stage_manifest(manifest) }?;
+    commit_native(scripts, data, staged_scripts, staged_data)
+}
 
+/// Commit two staged sections into their registries as one transaction.
+///
+/// The cross-kind check runs over the complete existing-plus-staged identity
+/// space of both kinds, so a script and a data type that hash to one id are
+/// rejected whichever section, and whichever registration path, brought them
+/// in - and both tables are left untouched when they are.
+pub(super) fn commit_native(
+    scripts: &mut NativeScriptRegistry,
+    data: &mut NativeDataRegistry,
+    staged_scripts: HashMap<ScriptTypeId, ScriptTypeEntry>,
+    staged_data: HashMap<ScriptTypeId, DataTypeEntry>,
+) -> Result<(), RegistryError> {
     for script in scripts.by_id.values().chain(staged_scripts.values()) {
         if let Some(data_type) = data
             .by_id
@@ -249,7 +247,7 @@ pub unsafe fn register_native_manifest(
 ///
 /// The record's name, field metadata and defaults spans must satisfy
 /// [`NativeDataRegistry::register_manifest`]'s contract.
-unsafe fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, RegistryError> {
+pub(super) unsafe fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, RegistryError> {
     // SAFETY: the caller guarantees a valid name span.
     let name_str =
         unsafe { read_manifest_str(record.name_ptr, record.name_len) }.ok_or_else(|| {

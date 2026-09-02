@@ -128,3 +128,7 @@ include!("fields.rs");
 
 mod asset_types;
 mod data_registration;
+// The linked-slice registration path exists only where the record slices are
+// compiled, so its equivalence suite rides the same feature.
+#[cfg(feature = "plugin")]
+mod linked_registration;
