@@ -143,24 +143,23 @@ impl PlaybackSession {
         audio: AudioTick<'_>,
     ) -> SessionUpdate {
         let duration = clip.duration;
+        let clip_reloaded = match &mut self.observed_clip {
+            Some(observed) if !Arc::ptr_eq(observed, clip) => {
+                *observed = Arc::clone(clip);
+                true
+            }
+            Some(_) => false,
+            None => {
+                self.observed_clip = Some(Arc::clone(clip));
+                false
+            }
+        };
 
         // A hot reload can swap the asset behind the handle. The running worker
         // decodes the clip it was opened on and the voice is playing the clip
         // it was started on, so both have to go, together and in this tick.
         // The full policy is on [`crate::session`].
-        let video_clip_changed = self
-            .stream
-            .as_ref()
-            .is_some_and(|stream| !stream.matches_clip(clip));
-        #[cfg(feature = "audio")]
-        let audio_clip_changed = self
-            .audio
-            .stream
-            .as_ref()
-            .is_some_and(|stream| !stream.matches_clip(clip));
-        #[cfg(not(feature = "audio"))]
-        let audio_clip_changed = false;
-        if video_clip_changed || audio_clip_changed {
+        if clip_reloaded {
             self.reloaded = true;
             self.stream = None;
             // Clamped before the voice is stopped, because stopping it records

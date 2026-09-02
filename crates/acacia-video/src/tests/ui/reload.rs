@@ -6,8 +6,9 @@
 fn playing_surface(tag: &str) -> (World, VideoSurfaceId, acacia_loader::Handle<VideoClip>) {
     let key = format!("project://assets/videos/{tag}.webm");
     let asset_id = acacia_core::AssetId::new();
-    let markup =
-        format!("<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>");
+    let markup = format!(
+        "<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>"
+    );
     let (mut world, _entity) = world_with_video(&markup);
     install_catalog_video(&mut world, &key, asset_id, WEBM);
 
@@ -48,6 +49,20 @@ fn clear_events(world: &mut World) {
     let state = world.resource_mut::<VideoState>();
     let count = state.events.len();
     state.events.drain_front(count);
+}
+
+fn source_change_events(state: &VideoState) -> Vec<(VideoEventKind, u32)> {
+    state
+        .events
+        .iter()
+        .filter(|event| {
+            matches!(
+                event.kind,
+                VideoEventKind::SourceReplaced | VideoEventKind::SourceLoading
+            )
+        })
+        .map(|event| (event.kind.clone(), event.generation))
+        .collect()
 }
 
 fn park(world: &mut World, id: &VideoSurfaceId, seconds: f64) {
@@ -156,17 +171,7 @@ fn a_hot_reload_is_reported_as_a_source_change() {
     let after = state.snapshot(id.token()).expect("snapshot").generation;
     assert_eq!(after, before + 1, "a reload is a source the surface had");
 
-    let reported: Vec<(VideoEventKind, u32)> = state
-        .events
-        .iter()
-        .filter(|event| {
-            matches!(
-                event.kind,
-                VideoEventKind::SourceReplaced | VideoEventKind::SourceLoading
-            )
-        })
-        .map(|event| (event.kind.clone(), event.generation))
-        .collect();
+    let reported = source_change_events(&state);
     assert_eq!(
         reported,
         vec![
@@ -175,6 +180,73 @@ fn a_hot_reload_is_reported_as_a_source_change() {
         ],
         "each event carries the generation it is about"
     );
+}
+
+#[test]
+fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
+    let key = "project://assets/videos/reload-hidden.webm";
+    let asset_id = acacia_core::AssetId::new();
+    let markup = format!("<Panel><Video id=\"hidden\" src=\"{key}\" autoplay=\"true\" /></Panel>");
+    let (mut world, entity) = world_with_video(&markup);
+    install_catalog_video(&mut world, key, asset_id, WEBM);
+    hide_video(&mut world, entity, true);
+
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| {
+                session.clip().get().is_some()
+                    && !session.picture_wanted()
+                    && session.stream().is_none()
+            })
+    });
+    let (id, handle, before) = {
+        let state = world.resource::<VideoState>();
+        let (id, session) = state.sessions.iter().next().expect("hidden session");
+        (
+            id.clone(),
+            session.clip().clone(),
+            state.snapshot(id.token()).expect("snapshot").generation,
+        )
+    };
+    clear_events(&mut world);
+
+    assert!(handle.reload_with(VideoClip::from_bytes(FULL_RANGE).expect("replacement clip")));
+    let replacement = handle.get().expect("replacement loaded");
+    ui_video_system(&mut world);
+
+    let state = world.resource::<VideoState>();
+    let session = state.sessions.get(&id).expect("hidden session survives");
+    assert!(session.stream().is_none(), "hidden reload opened a decoder");
+    let after = state.snapshot(id.token()).expect("snapshot").generation;
+    assert_eq!(after, before + 1, "hidden reload kept the old generation");
+    assert_eq!(
+        source_change_events(&state),
+        vec![
+            (VideoEventKind::SourceReplaced, before),
+            (VideoEventKind::SourceLoading, after),
+        ]
+    );
+    drop(state);
+
+    hide_video(&mut world, entity, false);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .get(&id)
+            .is_some_and(|session| {
+                session
+                    .stream()
+                    .is_some_and(|stream| stream.matches_clip(&replacement))
+                    && session.presented().is_some_and(|presented| {
+                        presented.frame.color.range == crate::decode::ColorRange::Full
+                    })
+            })
+    });
 }
 
 /// The replacement's first frame is a first frame: the surface reports itself

@@ -9,6 +9,7 @@ use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
 use acacia_ui::{parse_ui_document, RenderMode};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
+const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
 
 fn write_temp_video(tag: &str) -> std::path::PathBuf {
     let path = std::env::temp_dir().join(format!(

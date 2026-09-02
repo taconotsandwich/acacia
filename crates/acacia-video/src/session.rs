@@ -242,6 +242,9 @@ pub struct PlaybackSession {
     speed: f32,
     clock: PlaybackClock,
     stream: Option<StreamState>,
+    /// The last loaded clip this session ticked, even when no picture was
+    /// wanted and therefore no stream existed to identify a hot reload.
+    observed_clip: Option<Arc<VideoClip>>,
     /// A seek asked for since the last tick. Held rather than applied on the
     /// spot so it lands after the restart-from-end check and so a seek issued
     /// while the clip is still loading is not clamped against a duration
@@ -291,6 +294,7 @@ impl PlaybackSession {
             speed: 1.0,
             clock: PlaybackClock::default(),
             stream: None,
+            observed_clip: None,
             seek_request: None,
             stream_seek: false,
             picture_wanted: true,
