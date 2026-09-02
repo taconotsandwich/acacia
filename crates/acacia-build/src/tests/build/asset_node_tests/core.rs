@@ -89,13 +89,15 @@ fn import_output_index_reads_the_selected_target_manifest() {
     assert_eq!(std::fs::read(web_path).unwrap(), b"web");
 }
 
+/// The generator compiles whatever ids the file declares; only the build
+/// refuses a graph whose ids are wrong, so a project that would ship the
+/// Master bus under a non-zero id has to fail here or nowhere.
 #[test]
-fn build_step_generates_project_audio_buses() {
+fn build_step_validates_the_project_audio_bus_graph() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
 
     std::fs::create_dir_all(project_dir.join("settings/project")).unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
         r#"
@@ -109,8 +111,14 @@ enabled = []
 "#,
     )
     .unwrap();
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    // A project with no mixer graph has nothing to validate.
+    step_validate_project_audio_buses(&ctx).unwrap();
+
+    let config = project_dir.join("settings/project/audio_mixer.toml");
     std::fs::write(
-        project_dir.join("settings/project/audio_mixer.toml"),
+        &config,
         r#"
 [[buses]]
 name = "Master"
@@ -123,14 +131,29 @@ parent = "Master"
 "#,
     )
     .unwrap();
+    step_validate_project_audio_buses(&ctx).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_generate_project_audio_buses(&ctx).unwrap();
+    // Master off id 0: accepted by the file-shaped parse the generator does,
+    // rejected here.
+    std::fs::write(
+        &config,
+        r#"
+[[buses]]
+name = "Master"
+id = 7
 
-    let generated =
-        std::fs::read_to_string(project_dir.join("assets/scripts/ProjectAudioBuses.g.cs")).unwrap();
-    assert!(generated.contains("namespace TestGame.Scripts;"));
-    assert!(generated.contains("public static AudioBusId Music => new(1u);"));
+[[buses]]
+name = "Music"
+id = 1
+parent = "Master"
+"#,
+    )
+    .unwrap();
+    let error = step_validate_project_audio_buses(&ctx).unwrap_err();
+    assert!(
+        error.to_string().contains("Master"),
+        "unexpected validation error: {error}"
+    );
 }
 
 #[test]

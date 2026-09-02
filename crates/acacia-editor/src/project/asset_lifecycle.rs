@@ -317,18 +317,10 @@ fn collect_source_asset_files(
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
             collect_source_asset_files(&path, service, out)?;
-        } else if file_type.is_file() {
-            // Skip generated C# (`*.g.cs`) - not authoring assets.
-            if path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.ends_with(".g.cs"))
-            {
-                continue;
-            }
-            if is_direct_authored_asset(&path) || service.has_importer_for_file(&path)? {
-                out.push(path);
-            }
+        } else if file_type.is_file()
+            && (is_direct_authored_asset(&path) || service.has_importer_for_file(&path)?)
+        {
+            out.push(path);
         }
     }
     Ok(())

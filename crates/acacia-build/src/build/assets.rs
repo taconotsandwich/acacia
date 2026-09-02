@@ -26,18 +26,26 @@ pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
     Ok(())
 }
 
-pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
-    let config_path = ctx.project_dir.join("settings/project/audio_mixer.toml");
+/// Fail the build on a mixer graph the audio-bus generator cannot compile.
+///
+/// The `ProjectAudioBuses` surface is emitted by a Roslyn generator, which sees
+/// only what it can parse from one file and reports what it cannot as a
+/// compiler diagnostic. The graph rules that outlive a single file -- one root
+/// named Master at id 0, unique ids inside the project range, no cycles, no
+/// active bus on a retired id -- have no such home, so they are checked here:
+/// a graph that would silently generate the wrong ids must not ship.
+pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
+    let config_path = ctx
+        .project_dir
+        .join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG);
     if !config_path.exists() {
         eprintln!("  no audio_mixer.toml, skipping");
         return Ok(());
     }
 
-    let namespace = acacia_project::scaffold::csharp_project_namespace(&ctx.manifest.project.name);
-    let output_path =
-        acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
-            .map_err(|e| CliError::Other(e.to_string()))?;
-    eprintln!("  wrote {}", output_path.display());
+    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
+        .map_err(|e| CliError::Other(e.to_string()))?;
+    eprintln!("  {} buses in {}", buses.len(), config_path.display());
     Ok(())
 }
 

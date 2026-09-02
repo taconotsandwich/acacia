@@ -522,28 +522,6 @@ pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> 
     Ok(())
 }
 
-/// Generate the project-specific audio bus ID surface from settings/project/audio_mixer.toml.
-pub fn generate_project_audio_buses(
-    project_dir: &Path,
-    namespace: &str,
-) -> Result<PathBuf, ProjectError> {
-    let config_path = project_dir.join(PROJECT_AUDIO_MIXER_CONFIG);
-    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
-        .map_err(|e| ProjectError::Other(e.to_string()))?;
-    let csharp = acacia_bindgen::audio_bus_gen::emit_csharp_audio_buses(
-        &buses,
-        &format!("{namespace}.Scripts"),
-        "ProjectAudioBuses",
-    )
-    .map_err(|e| ProjectError::Other(e.to_string()))?;
-    let output_path = project_dir.join("assets/scripts/ProjectAudioBuses.g.cs");
-    if let Some(parent) = output_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&output_path, csharp)?;
-    Ok(output_path)
-}
-
 /// Ensure a `.sln` file exists in the project root. If one already exists it is
 /// returned as-is; otherwise a new one is created. Returns the path to the `.sln`.
 pub fn ensure_sln(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {

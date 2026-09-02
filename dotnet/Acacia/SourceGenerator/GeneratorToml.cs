@@ -1,3 +1,6 @@
+using System;
+using System.Globalization;
+
 namespace Acacia.SourceGenerator
 {
     internal static class GeneratorToml
@@ -20,6 +23,67 @@ namespace Acacia.SourceGenerator
 
             value = line.Substring(firstQuote + 1, lastQuote - firstQuote - 1);
             return true;
+        }
+
+        /// <summary>
+        /// Reads a bare TOML integer assignment (`key = 42`), tolerating a trailing
+        /// comment and the digit separators TOML permits (`1_000`).
+        /// </summary>
+        internal static bool TryReadIntegerAssignment(string line, string key, out long value)
+        {
+            value = 0;
+            int equals = line.IndexOf('=');
+            if (equals < 0 || line.Substring(0, equals).Trim() != key)
+            {
+                return false;
+            }
+
+            string raw = line.Substring(equals + 1);
+            int comment = raw.IndexOf('#');
+            if (comment >= 0)
+            {
+                raw = raw.Substring(0, comment);
+            }
+            raw = raw.Trim().Replace("_", string.Empty);
+            return raw.Length > 0
+                && long.TryParse(
+                    raw,
+                    NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture,
+                    out value);
+        }
+
+        /// <summary>
+        /// Recognises a TOML table header. <paramref name="name"/> receives the raw
+        /// dotted key (`maps.player.actions`), and <paramref name="isArrayElement"/>
+        /// distinguishes an array-of-tables element (`[[buses]]`) from a plain table.
+        /// </summary>
+        internal static bool TryReadTableHeader(string line, out string? name, out bool isArrayElement)
+        {
+            name = null;
+            isArrayElement = false;
+
+            string trimmed = line.Trim();
+            if (trimmed.Length < 3 || trimmed[0] != '[' || trimmed[trimmed.Length - 1] != ']')
+            {
+                return false;
+            }
+
+            if (trimmed.StartsWith("[[", StringComparison.Ordinal))
+            {
+                if (trimmed.Length < 5 || !trimmed.EndsWith("]]", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                isArrayElement = true;
+                name = trimmed.Substring(2, trimmed.Length - 4).Trim();
+            }
+            else
+            {
+                name = trimmed.Substring(1, trimmed.Length - 2).Trim();
+            }
+
+            return name.Length > 0;
         }
     }
 }

@@ -143,7 +143,7 @@ fn package_driven_registry_uses_the_strict_v1_shape() {
 }
 
 #[test]
-fn generated_project_audio_buses_match_default_graph() {
+fn scaffolded_audio_projects_carry_the_default_bus_graph() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("audio-bus-test");
 
@@ -153,13 +153,13 @@ fn generated_project_audio_buses_match_default_graph() {
         &["acacia-rendering3d", "acacia-audio", "acacia-script-cs"],
     );
 
+    // The bus surface is compiled from this file by a Roslyn generator, so the
+    // scaffold's job ends at writing a graph the generator can read.
     let content =
-        std::fs::read_to_string(project_path.join("assets/scripts/ProjectAudioBuses.g.cs"))
-            .unwrap();
-    assert!(content.contains("namespace AudioBusTest.Scripts;"));
-    assert!(content.contains("public static class ProjectAudioBuses"));
-    assert!(content.contains("public static AudioBusId Music => new(1u);"));
-    assert!(content.contains("public static AudioBus SfxBus => AudioMixer.GetBus(Sfx);"));
+        std::fs::read_to_string(project_path.join("settings/project/audio_mixer.toml")).unwrap();
+    assert!(content.contains("name = \"Master\""));
+    assert!(content.contains("id = 1"));
+    assert!(content.contains("name = \"SFX\""));
 }
 
 #[test]

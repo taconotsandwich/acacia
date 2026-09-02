@@ -95,8 +95,8 @@ pub use acacia_asset::ImportRole;
 #[cfg(test)]
 use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
 use assets::{
-    project_import_service_for_build, reset_build_data_dir, step_generate_project_audio_buses,
-    step_import, step_merge_package_assets, step_pack_nodes,
+    project_import_service_for_build, reset_build_data_dir, step_import, step_merge_package_assets,
+    step_pack_nodes, step_validate_project_audio_buses,
 };
 #[cfg(test)]
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
@@ -265,8 +265,8 @@ pub fn cmd_build_with_options(
     progress.run(BuildStage::MergePackageAssets, || {
         step_merge_package_assets(&ctx, &import_service)
     })?;
-    progress.run(BuildStage::GenerateAudioBuses, || {
-        step_generate_project_audio_buses(&ctx)
+    progress.run(BuildStage::ValidateAudioBuses, || {
+        step_validate_project_audio_buses(&ctx)
     })?;
     let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
     let shaders = progress.run(BuildStage::CompileShaders, || {

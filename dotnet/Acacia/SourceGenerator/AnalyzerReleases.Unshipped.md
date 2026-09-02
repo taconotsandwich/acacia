@@ -33,3 +33,4 @@ ACACIA301 | Acacia.Materials | Error | Invalid project material binding descript
 ACACIA302 | Acacia.Materials | Error | Duplicate project material managed type
 ACACIA401 | Acacia.Morphs | Error | Invalid morph binding descriptor
 ACACIA402 | Acacia.Morphs | Error | Duplicate morph binding managed type
+ACACIA501 | Acacia.Audio | Error | Invalid audio mixer configuration

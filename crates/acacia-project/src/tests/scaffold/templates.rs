@@ -121,12 +121,6 @@ fn template_2d_skips_csharp_scaffolding() {
     );
     assert!(
         !project_path
-            .join("assets/scripts/ProjectAudioBuses.g.cs")
-            .exists(),
-        "2D template must not emit ProjectAudioBuses.g.cs (no dotnet dep)"
-    );
-    assert!(
-        !project_path
             .join("settings/project/audio_mixer.toml")
             .exists(),
         "2D template must not emit audio_mixer.toml (the C# bus generator's input)"

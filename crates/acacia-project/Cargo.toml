@@ -10,7 +10,6 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-fs = { path = "../acacia-fs" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-core = { path = "../acacia-core" }
-acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-paths = { path = "../acacia-paths" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

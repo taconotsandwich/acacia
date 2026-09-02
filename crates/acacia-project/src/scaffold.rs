@@ -14,8 +14,8 @@ mod templates;
 
 pub use dotnet_project::{
     collect_csprojs, csproj_assembly_name, ensure_csproj, ensure_sln,
-    generate_directory_build_props, generate_project_audio_buses, resolve_entry_csproj,
-    write_dotnet_global_json, EntryProjectError,
+    generate_directory_build_props, resolve_entry_csproj, write_dotnet_global_json,
+    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG,
 };
 pub use sample_templates::{
     bundled_template_presets, default_template_id, sample_project_path, template_project_packages,
@@ -58,9 +58,10 @@ pub struct EnginePaths {
 /// becomes `_3dMinimal` rather than the invalid `3dMinimal`.
 ///
 /// This is the single derivation for the scripts-build pipeline: the scaffolded
-/// `RootNamespace`, `.csproj`/`.sln` stems and `SampleBehaviour.cs`, the
-/// generated `ProjectAudioBuses.g.cs`, and editor-created scripts all route
-/// through it so every generated `.cs` in a project shares one namespace root.
+/// `RootNamespace`, `.csproj`/`.sln` stems and `SampleBehaviour.cs`, and
+/// editor-created scripts all route through it, so every `.cs` in a project --
+/// including what the generators emit under the `RootNamespace` -- shares one
+/// namespace root.
 pub fn csharp_project_namespace(name: &str) -> String {
     let mut out = String::new();
     for part in name
@@ -246,14 +247,6 @@ fn finalize_sample_project(
 
     if project_has_csharp(project_dir)? {
         write_dotnet_global_json(project_dir)?;
-        let namespace = csharp_project_namespace(name);
-        if project_dir
-            .join("settings/project/audio_mixer.toml")
-            .is_file()
-        {
-            generate_project_audio_buses(project_dir, &namespace)?;
-        }
-
         match engine_paths {
             Some(paths) => {
                 let manifest = crate::manifest::ProjectManifest::load(project_dir)
@@ -439,8 +432,8 @@ fn create_project_package_driven(
     // the sample's, not the set the user asked for.
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
 
-    let namespace = csharp_project_namespace(name);
     if scaffold_csharp {
+        let namespace = csharp_project_namespace(name);
         write_dotnet_global_json(project_dir)?;
         std::fs::write(
             project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
@@ -509,7 +502,7 @@ fn create_project_package_driven(
     // C# scaffolding is enabled so render-only starter projects do not need dotnet.
     if scaffold_csharp && has_audio_settings {
         std::fs::write(
-            project_dir.join("settings/project/audio_mixer.toml"),
+            project_dir.join(PROJECT_AUDIO_MIXER_CONFIG),
             DEFAULT_AUDIO_MIXER_GRAPH,
         )?;
     }
@@ -529,10 +522,6 @@ fn create_project_package_driven(
         project_dir.join("settings/project/tags.acaciadata"),
         DEFAULT_TAGS,
     )?;
-    if scaffold_csharp && has_audio_settings {
-        generate_project_audio_buses(project_dir, &namespace)?;
-    }
-
     if !skip_git_init {
         init_git(project_dir)?;
     }
