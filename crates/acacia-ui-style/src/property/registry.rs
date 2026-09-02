@@ -393,8 +393,41 @@ macro_rules! animation_fn {
 /// The field the row names is what inheritance copies, what interpolation
 /// moves, what a declaration writes, and what a restyle compares; a row states
 /// `apply` or `changed` only where the value is not one plain field.
+///
+/// The rows themselves live one module per reserved identifier range, so this
+/// is invoked with the list of those groups rather than with the rows:
+///
+/// ```text
+/// properties! { [rows_flex, rows_grid, ...] }
+/// ```
+///
+/// Each group is a macro of the shape
+///
+/// ```text
+/// macro_rules! rows_flex {
+///     ($cb:ident [$($rest:ident),*] $($rows:tt)*) => {
+///         $cb! { [$($rest),*] $($rows)* <its own rows> }
+///     };
+/// }
+/// ```
+///
+/// so the groups are asked for their rows one after another, each appending to
+/// what the ones before it gathered. Only when the list runs out are the rows
+/// expanded, as one array and one match: splitting the rows across files
+/// therefore costs neither the identifier order nor the compile-time
+/// exhaustiveness of `CssProperty::id`.
 macro_rules! properties {
-    ($(
+    // Hand the rows gathered so far to the next group, which appends its own.
+    ([$head:ident $(, $tail:ident)* $(,)?] $($rows:tt)*) => {
+        $head! { properties [$($tail),*] $($rows)* }
+    };
+
+    // Every group has spoken: expand what they gathered.
+    ([] $($rows:tt)*) => {
+        properties! { @table $($rows)* }
+    };
+
+    (@table $(
         $id:literal, $css:literal, $variant:ident -> $($field:ident).+,
             grammar $grammar:expr,
             initial $initial:literal,
