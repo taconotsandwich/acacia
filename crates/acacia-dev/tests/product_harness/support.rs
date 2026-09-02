@@ -26,9 +26,19 @@ pub(super) fn workspace_root() -> PathBuf {
         .expect("canonical workspace root")
 }
 
-pub(super) fn fixture_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/backend-conformance")
+pub(super) fn fixture_root(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
 }
+
+// Build output a local in-place `acacia build` leaves inside the fixture tree.
+// It is gitignored, so neither `git status` nor the verifier's source-stability
+// guard reports it, yet staging it hands the staged build a foreign
+// configuration: an `obj/` from another output path makes MSBuild emit a second
+// `TargetFrameworkAttribute` and the C# compile fails before any process is
+// spawned. The fixture tracks no directory under these names.
+const UNSTAGED_BUILD_OUTPUT: [&str; 4] = ["bin", "obj", "build", ".acacia-cache"];
 
 pub(super) fn copy_dir_recursive(source: &Path, destination: &Path) {
     fs::create_dir_all(destination)
@@ -40,6 +50,12 @@ pub(super) fn copy_dir_recursive(source: &Path, destination: &Path) {
         let source_path = entry.path();
         let destination_path = destination.join(entry.file_name());
         if entry.file_type().expect("read fixture entry type").is_dir() {
+            if UNSTAGED_BUILD_OUTPUT
+                .iter()
+                .any(|excluded| entry.file_name() == *excluded)
+            {
+                continue;
+            }
             copy_dir_recursive(&source_path, &destination_path);
         } else {
             fs::copy(&source_path, &destination_path).unwrap_or_else(|error| {

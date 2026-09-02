@@ -231,7 +231,7 @@ fn advance_tick(app: &mut App, timing: ServerLoopTiming) -> Result<(), ServerLoo
     if let Some(error) = app
         .world
         .get_resource::<acacia_http::HttpServer>()
-        .and_then(acacia_http::HttpServer::fatal_error)
+        .and_then(|server| server.fatal_error())
     {
         return Err(ServerLoopError::Startup(error));
     }

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Acacia.Engine;
 using Acacia.Engine.Http;
+using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 
@@ -123,6 +124,7 @@ internal static class ConformanceServerRole
             ?? throw new InvalidOperationException("Join-ticket authentication was not initialized.");
         ushort port = RequiredPort("ACACIA_CONFORMANCE_NETWORK_PORT");
         string transport = Required("ACACIA_CONFORMANCE_TRANSPORT");
+        string host = Optional("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1");
 
         s_subscriptions.Add(Network.OnMessage<ConformancePing>(HandlePing));
         s_subscriptions.Add(Network.OnMessage<ConformanceReady>(HandleReady));
@@ -135,13 +137,13 @@ internal static class ConformanceServerRole
                     port,
                     s_quicIdentity.ServerIdentity,
                     authenticator,
-                    "127.0.0.1"));
+                    host));
                 break;
             case "websocket":
                 Network.StartServer(NetworkServerOptions.WebSocket(
                     port,
                     authenticator,
-                    "127.0.0.1",
+                    host,
                     "/acacia",
                     secure: false,
                     credentialTransportPolicy:
@@ -159,7 +161,7 @@ internal static class ConformanceServerRole
         s_httpOptions = new HttpServerOptions
         {
             Required = true,
-            Host = "127.0.0.1",
+            Host = Optional("ACACIA_CONFORMANCE_HTTP_HOST", "127.0.0.1"),
             Port = RequiredPort("ACACIA_CONFORMANCE_HTTP_PORT"),
             MaxConcurrentRequests = 64,
             MaxPendingRequests = 64,
@@ -316,6 +318,7 @@ internal static class ConformanceServerRole
             subjects = s_authenticatedSubjects.Count;
             readyClients = s_readyClients.Count;
         }
+        var stats = Network.Stats;
         return new StateResponse(
             s_instanceToken,
             ServerHttp.Status.Generation,
@@ -326,6 +329,14 @@ internal static class ConformanceServerRole
             Network.Connections.Count,
             Network.EngineEventsDropped,
             Network.ManagedEventsDropped,
+            stats.FrameDecodeErrors,
+            stats.TypedDecodeErrors,
+            stats.UnknownMessageIds,
+            stats.TypedInboxMessagesDropped,
+            stats.RawInboxMessagesDropped,
+            stats.CommandBackpressure,
+            stats.ConnectionsOpened,
+            stats.ConnectionsClosed,
             ServerHttp.IsReady);
     }
 
@@ -335,6 +346,12 @@ internal static class ConformanceServerRole
         return string.IsNullOrWhiteSpace(value)
             ? throw new InvalidOperationException($"{name} is required.")
             : value;
+    }
+
+    private static string Optional(string name, string defaultValue)
+    {
+        string? value = Environment.GetEnvironmentVariable(name);
+        return string.IsNullOrWhiteSpace(value) ? defaultValue : value;
     }
 
     private static ushort RequiredPort(string name)

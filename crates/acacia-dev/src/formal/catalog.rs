@@ -60,6 +60,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "feature-isolated contracts",
     },
     DomainDefinition {
+        id: "net",
+        subject: "network transport contracts",
+    },
+    DomainDefinition {
         id: "physics",
         subject: "physics backend contracts",
     },

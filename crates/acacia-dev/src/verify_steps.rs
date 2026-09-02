@@ -91,4 +91,5 @@ include!("verify_steps/gpu_inventory.rs");
 include!("verify_steps/platform.rs");
 include!("verify_steps/isolation.rs");
 include!("verify_steps/release.rs");
+include!("verify_steps/server_features.rs");
 include!("verify_steps/quality.rs");

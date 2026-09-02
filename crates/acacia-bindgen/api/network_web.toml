@@ -17,6 +17,41 @@ fields = [
 ]
 
 [[types]]
+name = "FfiNetStats"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "connect_commands", type = "u64" },
+    { name = "cancel_connect_commands", type = "u64" },
+    { name = "disconnect_commands", type = "u64" },
+    { name = "send_commands", type = "u64" },
+    { name = "broadcast_commands", type = "u64" },
+    { name = "command_backpressure", type = "u64" },
+    { name = "command_byte_backpressure", type = "u64" },
+    { name = "command_disconnected", type = "u64" },
+    { name = "transport_errors", type = "u64" },
+    { name = "connections_opened", type = "u64" },
+    { name = "connections_closed", type = "u64" },
+    { name = "frames_sent", type = "u64" },
+    { name = "bytes_sent", type = "u64" },
+    { name = "transport_payloads_received", type = "u64" },
+    { name = "bytes_received", type = "u64" },
+    { name = "frames_received", type = "u64" },
+    { name = "frame_decode_errors", type = "u64" },
+    { name = "partial_frames", type = "u64" },
+    { name = "unknown_message_ids", type = "u64" },
+    { name = "raw_messages_routed", type = "u64" },
+    { name = "raw_inbox_messages_dropped", type = "u64" },
+    { name = "raw_inbox_bytes_dropped", type = "u64" },
+    { name = "typed_messages_routed", type = "u64" },
+    { name = "typed_inbox_messages_dropped", type = "u64" },
+    { name = "typed_inbox_bytes_dropped", type = "u64" },
+    { name = "typed_decode_errors", type = "u64" },
+    { name = "tap_messages_dropped", type = "u64" },
+    { name = "tap_bytes_dropped", type = "u64" },
+]
+
+[[types]]
 name = "FfiReplicationBridgeLease"
 kind = "struct"
 skip_csharp = true
@@ -43,6 +78,15 @@ skip_csharp = true
 package = "acacia-networking"
 params = [
     { name = "out_status", type = "*mut FfiSessionStatus", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_session_stats"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "out_stats", type = "*mut FfiNetStats", web_single_value = true },
 ]
 
 [[functions]]

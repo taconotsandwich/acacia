@@ -337,6 +337,7 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
 
     for symbol in [
         "acacia_net_session_status",
+        "acacia_net_session_stats",
         "acacia_net_ecs_ir_message_type_id",
         "acacia_net_ecs_ir_set_session",
         "acacia_net_ecs_ir_peer_connected",

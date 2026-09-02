@@ -403,6 +403,41 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
             CargoTestTarget::IntegrationTest("backend_conformance"))],
     )
     .requiring_host(HostPlatform::LinuxX86_64)
+    // These steps drive `acacia build`, which builds the shared in-repo
+    // engine project, so they contend with the dotnet program steps for the
+    // same MSBuild intermediate tree.
+    .using_exclusive_resource(StepResource::DotnetOutput)
+    .with_env("RUST_TEST_THREADS", "1")
+    .with_timeout(Duration::from_secs(1_800))
+    .no_cache()]
+}
+
+pub(crate) fn net_impairment_steps() -> Vec<Step> {
+    vec![required_libtest_step(
+        "net.impairment",
+        "network impairment conformance",
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-dev",
+            "--test",
+            "net_impairment",
+            "net_impairment",
+            "--",
+            "--ignored",
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+        ],
+        RequiredCapabilityKind::LinuxNetworkIsolation,
+        LibtestSelection::new(Some("net_impairment"), true, true),
+        vec![LibtestSuite::new(
+            "acacia-dev",
+            CargoTestTarget::IntegrationTest("net_impairment"))],
+    )
+    .requiring_host(HostPlatform::LinuxX86_64)
+    .using_exclusive_resource(StepResource::DotnetOutput)
     .with_env("RUST_TEST_THREADS", "1")
     .with_timeout(Duration::from_secs(1_800))
     .no_cache()]

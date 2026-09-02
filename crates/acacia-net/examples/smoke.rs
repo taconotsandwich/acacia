@@ -5,7 +5,7 @@
 //! channel, the server replies with one `Pong` per `Ping`. The process
 //! exits 0 when 10 round-trips have completed.
 
-use std::net::SocketAddr;
+use std::net::{SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -101,10 +101,15 @@ fn client_app(server: SocketAddr, trust: QuicClientTrust) -> (App, acacia_net::S
     (app, ping_tx)
 }
 
+fn available_quic_addr() -> SocketAddr {
+    let socket = UdpSocket::bind("127.0.0.1:0").expect("reserve UDP address");
+    socket.local_addr().expect("reserved UDP address")
+}
+
 fn main() {
     tracing_subscriber::fmt::try_init().ok();
 
-    let server_addr: SocketAddr = "127.0.0.1:34567".parse().unwrap();
+    let server_addr = available_quic_addr();
     let development_identity =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
 

@@ -6,7 +6,8 @@ use super::common::{
     map_net_error, status_invalid, status_ok, with_net, write_out, write_out_slice,
 };
 use super::{
-    net_status, FfiAuthenticatedIdentity, FfiSessionRole, FfiSessionState, FfiSessionStatus,
+    net_status, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState,
+    FfiSessionStatus,
 };
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
@@ -55,6 +56,33 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
             // this call. The storage need not be initialized because `write_out`
             // does not read or drop it.
             unsafe { write_out(out_status, status) };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+/// Copy the current runtime network counters into `out_stats`.
+///
+/// # Safety
+///
+/// `out_stats` must be non-null, aligned for [`FfiNetStats`], and exclusively
+/// writable for one stats record for this call. It is out-only: its prior
+/// contents are not read or dropped, so the storage may be uninitialized. The
+/// pointer is not retained.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_session_stats(out_stats: *mut FfiNetStats) -> u32 {
+    if out_stats.is_null() {
+        return status_invalid("out_stats is null");
+    }
+    match with_net(|net| Ok(FfiNetStats::from(net.stats()))) {
+        Ok(stats) => {
+            // SAFETY: The null check above enforces that `out_stats` is
+            // non-null. The managed caller guarantees it is aligned and
+            // writable for one `FfiNetStats` without concurrent access for
+            // this call. The storage need not be initialized because
+            // `write_out` does not read or drop it.
+            unsafe { write_out(out_stats, stats) };
             status_ok()
         }
         Err(code) => code,

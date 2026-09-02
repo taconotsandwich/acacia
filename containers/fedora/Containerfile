@@ -11,7 +11,15 @@
 # --arch amd64 (container):
 #
 #   docker build -f containers/fedora/Containerfile -t acacia-fedora:43 .
-#   docker run --rm -it -v "$PWD":/src acacia-fedora:43
+#   docker run --rm -it --security-opt seccomp=unconfined -v "$PWD":/src acacia-fedora:43
+#
+# Network-impairment tests need unshare, which the default OCI seccomp profile
+# blocks. Fedora 43 on linux/aarch64 was verified under Colima with Docker
+# 29.2.1 on 2026-08-27: without the security option unshare fails with
+# "Operation not permitted"; with it all three namespace checks pass, including
+# a live sch_netem qdisc with 1ms delay. It adds no container capabilities;
+# the user namespace supplies CAP_NET_ADMIN inside. It is preferred over
+# --cap-add=SYS_ADMIN, and --privileged is never needed.
 #
 # `image-smoke-test` inside the image checks every tool again later.
 
@@ -103,7 +111,7 @@ COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
 RUN set -eu \
     && chmod 0755 /usr/local/bin/image-smoke-test \
     && printf 'ACACIA_IMAGE_BUILT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>/etc/acacia-image.env \
-    && image-smoke-test
+    && ACACIA_IMAGE_BUILD=1 image-smoke-test
 
 WORKDIR /src
 CMD ["/bin/bash"]

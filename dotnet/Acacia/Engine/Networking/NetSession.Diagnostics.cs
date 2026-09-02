@@ -19,7 +19,43 @@ using System.Threading;
 
 namespace Acacia.Engine.Networking;
 
+/// <summary>
+/// Immutable snapshot of the native network runtime counters. Counters are
+/// monotonic until the world-owned network session is rebuilt.
+/// </summary>
+public readonly record struct NetStats(
+    ulong ConnectCommands,
+    ulong CancelConnectCommands,
+    ulong DisconnectCommands,
+    ulong SendCommands,
+    ulong BroadcastCommands,
+    ulong CommandBackpressure,
+    ulong CommandByteBackpressure,
+    ulong CommandDisconnected,
+    ulong TransportErrors,
+    ulong ConnectionsOpened,
+    ulong ConnectionsClosed,
+    ulong FramesSent,
+    ulong BytesSent,
+    ulong TransportPayloadsReceived,
+    ulong BytesReceived,
+    ulong FramesReceived,
+    ulong FrameDecodeErrors,
+    ulong PartialFrames,
+    ulong UnknownMessageIds,
+    ulong RawMessagesRouted,
+    ulong RawInboxMessagesDropped,
+    ulong RawInboxBytesDropped,
+    ulong TypedMessagesRouted,
+    ulong TypedInboxMessagesDropped,
+    ulong TypedInboxBytesDropped,
+    ulong TypedDecodeErrors,
+    ulong TapMessagesDropped,
+    ulong TapBytesDropped);
+
 public sealed partial class NetSession {
+
+    private NetStats _stats;
 
     /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
     public bool LastErrorDetailTruncated
@@ -45,6 +81,68 @@ public sealed partial class NetSession {
         get
         {
             lock (_stateLock) return _managedEventsDropped;
+        }
+    }
+
+    /// <summary>Latest engine-pump snapshot of the native runtime counters.</summary>
+    public NetStats Stats
+    {
+        get
+        {
+            lock (_stateLock) return _stats;
+        }
+    }
+
+    private void ObserveNetStats()
+    {
+        if (_backend.Kind != NetworkTransportKind.Quic)
+        {
+            lock (_stateLock) _stats = default;
+            return;
+        }
+
+        FfiNetStats stats = default;
+        unsafe
+        {
+            uint result = NativeMethods.acacia_net_session_stats((IntPtr)(&stats));
+            if (result != 0)
+            {
+                NetStatus.ConsumeAndIgnoreLastError();
+                return;
+            }
+        }
+
+        lock (_stateLock)
+        {
+            _stats = new NetStats(
+                stats.ConnectCommands,
+                stats.CancelConnectCommands,
+                stats.DisconnectCommands,
+                stats.SendCommands,
+                stats.BroadcastCommands,
+                stats.CommandBackpressure,
+                stats.CommandByteBackpressure,
+                stats.CommandDisconnected,
+                stats.TransportErrors,
+                stats.ConnectionsOpened,
+                stats.ConnectionsClosed,
+                stats.FramesSent,
+                stats.BytesSent,
+                stats.TransportPayloadsReceived,
+                stats.BytesReceived,
+                stats.FramesReceived,
+                stats.FrameDecodeErrors,
+                stats.PartialFrames,
+                stats.UnknownMessageIds,
+                stats.RawMessagesRouted,
+                stats.RawInboxMessagesDropped,
+                stats.RawInboxBytesDropped,
+                stats.TypedMessagesRouted,
+                stats.TypedInboxMessagesDropped,
+                stats.TypedInboxBytesDropped,
+                stats.TypedDecodeErrors,
+                stats.TapMessagesDropped,
+                stats.TapBytesDropped);
         }
     }
 
@@ -292,6 +390,7 @@ public sealed partial class NetSession {
         }
         while (written == small.Length && total < 4096);
         ObserveSessionStatus();
+        ObserveNetStats();
     }
 
     internal void DrainInboxes()

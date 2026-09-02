@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acacia-server
+  labels:
+    app.kubernetes.io/name: acacia-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: acacia-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: acacia-server
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      # The timed shutdown stages total roughly 16s, but managed admission,
+      # network quiescence, and the final runtime join are untimed. Thirty
+      # seconds is margin, not a proof; kubelet's SIGKILL is the real bound.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: acacia-server
+          # Podman stores an unregistried local tag under a `localhost/` prefix
+          # and the node containerd resolves a bare name as `docker.io/library`,
+          # so the loaded image only matches a manifest that qualifies it.
+          image: localhost/acacia-server:backend-conformance
+          imagePullPolicy: Never
+          # Keep the image entrypoint unchanged: it execs the server as PID 1,
+          # allowing kubelet's SIGTERM to reach the draining runtime directly.
+          env:
+            - name: ACACIA_CONFORMANCE_ROLE
+              value: server
+            - name: ACACIA_CONFORMANCE_TRANSPORT
+              # The fixture client pins the returned development certificate
+              # to localhost while dialing the loopback NodePort. A real
+              # deployment must issue a certificate for its client address.
+              value: quic
+            - name: ACACIA_CONFORMANCE_INSTANCE_TOKEN
+              value: kubernetes-conformance
+            # Both fixture hosts default to 127.0.0.1, which a Service cannot
+            # reach through the Pod IP, so the Pod must bind all interfaces.
+            - name: ACACIA_CONFORMANCE_GAME_HOST
+              value: "0.0.0.0"
+            - name: ACACIA_CONFORMANCE_HTTP_HOST
+              value: "0.0.0.0"
+            - name: ACACIA_CONFORMANCE_NETWORK_PORT
+              value: "7777"
+            - name: ACACIA_CONFORMANCE_HTTP_PORT
+              value: "8080"
+          ports:
+            - name: quic
+              containerPort: 7777
+              protocol: UDP
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # /health/live, /health/ready, and /metrics are engine-reserved native
+          # routes. Metrics are only raw unlabeled name/value samples, so this
+          # baseline does not attach richer scrape metadata.
+          #
+          # The fixture intentionally starts with readiness at 503 and only
+          # POST /control/ready changes it. The long startup budget preserves
+          # that observable NotReady window; the conformance recipe admits it.
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            failureThreshold: 120
+            periodSeconds: 1
+            timeoutSeconds: 1
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            failureThreshold: 3
+            periodSeconds: 1
+            timeoutSeconds: 1
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            failureThreshold: 3
+            periodSeconds: 5
+            timeoutSeconds: 1
+          # Give the endpoint controller a short observation window after Pod
+          # deletion before kubelet sends SIGTERM. This hook does not wrap PID 1
+          # and shares the 30s grace budget with the server's own drain.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 2"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi

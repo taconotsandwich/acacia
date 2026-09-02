@@ -30,6 +30,7 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(acceptance_steps());
     steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
+    steps.extend(net_impairment_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
@@ -59,6 +60,7 @@ pub(crate) fn linux_steps() -> Vec<Step> {
     ]));
     steps.extend(gpu_software_steps());
     steps.extend(dogfood_steps());
+    steps.extend(net_impairment_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     dedup_steps(steps)

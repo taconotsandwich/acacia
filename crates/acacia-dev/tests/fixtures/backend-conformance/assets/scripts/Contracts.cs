@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 
@@ -62,6 +63,14 @@ public sealed record StateResponse(
     int ActiveConnections,
     ulong EngineEventsDropped,
     ulong ManagedEventsDropped,
+    ulong FrameDecodeErrors,
+    ulong TypedDecodeErrors,
+    ulong UnknownMessageIds,
+    ulong TypedInboxMessagesDropped,
+    ulong RawInboxMessagesDropped,
+    ulong CommandBackpressure,
+    ulong ConnectionsOpened,
+    ulong ConnectionsClosed,
     bool Ready);
 
 public sealed record ClientResult(

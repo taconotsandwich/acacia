@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Checks that a packaged dedicated-server image's labeled payload matches its
+# contents, becomes live, remains not ready until explicitly admitted, becomes
+# ready after admission, and handles SIGTERM cleanly. Publishes both server
+# ports and uses docker when present, otherwise podman:
+#   containers/server/image-smoke-test <image-tag>
+# Exit status is the number of failed checks. The container is removed on every
+# exit path.
+
+failures=0
+container_engine=""
+container_id=""
+temporary_dir=""
+cid_file=""
+
+cleanup() {
+    local cleanup_id="$container_id"
+    if [[ -z "$cleanup_id" && -n "$cid_file" && -s "$cid_file" ]]; then
+        IFS= read -r cleanup_id <"$cid_file" || true
+    fi
+    if [[ -n "$cleanup_id" && -n "$container_engine" ]]; then
+        "$container_engine" rm --force "$cleanup_id" >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$cid_file" ]]; then
+        rm -f -- "$cid_file"
+    fi
+    if [[ -n "$temporary_dir" ]]; then
+        rmdir -- "$temporary_dir" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+
+pass() {
+    printf 'ok    %-18s %s\n' "$1" "$2"
+}
+
+fail() {
+    printf 'FAIL  %-18s %s\n' "$1" "$2" >&2
+    failures=$((failures + 1))
+}
+
+finish() {
+    if [[ "$failures" -eq 0 ]]; then
+        printf 'all checks passed\n'
+    else
+        printf '%s check(s) failed\n' "$failures" >&2
+    fi
+    exit "$failures"
+}
+
+if (( $# != 1 )); then
+    fail usage "expected: containers/server/image-smoke-test <image-tag>"
+    finish
+fi
+image_tag="$1"
+
+if command -v docker >/dev/null 2>&1; then
+    container_engine=docker
+elif command -v podman >/dev/null 2>&1; then
+    container_engine=podman
+else
+    fail container-engine "docker or podman is required"
+    finish
+fi
+pass container-engine "$container_engine"
+
+if ! command -v curl >/dev/null 2>&1; then
+    fail curl "curl is required"
+    finish
+fi
+
+# The build argument is deliberately not runtime state; its image label is the
+# durable contract between bundle classification and this finished-image audit.
+payload_class=""
+if payload_class="$(
+    "$container_engine" image inspect \
+        --format '{{ index .Config.Labels "acacia.payload-class" }}' \
+        "$image_tag" 2>/dev/null
+)"; then
+    case "$payload_class" in
+        managed | pure-rust)
+            pass payload-class "$payload_class"
+            ;;
+        "")
+            fail payload-class "image label acacia.payload-class is missing"
+            ;;
+        *)
+            fail payload-class "unrecognized acacia.payload-class label: $payload_class"
+            ;;
+    esac
+else
+    fail payload-class "could not inspect acacia.payload-class on $image_tag"
+fi
+
+container_network_port=7777
+container_http_port=8080
+
+if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-server-smoke.XXXXXX")"; then
+    cid_file="$temporary_dir/container.cid"
+else
+    fail temporary-dir "could not create a private temporary directory"
+    finish
+fi
+
+# The managed WebSocket backend refuses unencrypted development credentials on
+# any non-loopback bind, and reaching the server from outside the container
+# requires binding all interfaces, so this runs the QUIC transport the
+# Kubernetes deployment also uses. QUIC is UDP, hence the published protocol.
+if container_id="$(
+    "$container_engine" run --detach \
+        --platform linux/amd64 \
+        --cidfile "$cid_file" \
+        --env ACACIA_CONFORMANCE_ROLE=server \
+        --env ACACIA_CONFORMANCE_TRANSPORT=quic \
+        --env ACACIA_CONFORMANCE_INSTANCE_TOKEN=image-smoke-test \
+        --env ACACIA_CONFORMANCE_GAME_HOST=0.0.0.0 \
+        --env ACACIA_CONFORMANCE_HTTP_HOST=0.0.0.0 \
+        --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
+        --env "ACACIA_CONFORMANCE_HTTP_PORT=$container_http_port" \
+        --publish "127.0.0.1::${container_network_port}/udp" \
+        --publish "127.0.0.1::${container_http_port}/tcp" \
+        "$image_tag"
+)"; then
+    if [[ -z "$container_id" && -s "$cid_file" ]]; then
+        IFS= read -r container_id <"$cid_file" || true
+    fi
+    if [[ -n "$container_id" ]]; then
+        pass container-start "$container_id"
+    else
+        fail container-start "engine returned no container ID for $image_tag"
+        finish
+    fi
+else
+    container_id=""
+    fail container-start "could not start $image_tag"
+    finish
+fi
+
+# Reuse the lifecycle container before SIGTERM so payload inspection needs no
+# second container or separate cleanup path.
+case "$payload_class" in
+    managed)
+        if "$container_engine" exec "$container_id" /bin/sh -c \
+            'test -f /opt/acacia/scripts/libcoreclr.so'; then
+            pass payload-closure "managed image contains scripts/libcoreclr.so"
+        else
+            fail payload-closure "managed image is missing scripts/libcoreclr.so"
+        fi
+        # Fedora's versioned SONAME links test the runtime ABI itself without
+        # making RPM tooling part of the minimal image's smoke-test contract.
+        if "$container_engine" exec "$container_id" /bin/sh -c \
+            'test -f /usr/lib64/libgssapi_krb5.so.2 &&
+                test -f /usr/lib64/libssl.so.3 &&
+                test -f /usr/lib64/libcrypto.so.3'; then
+            pass managed-libs "krb5-libs and openssl-libs runtime files are present"
+        else
+            fail managed-libs "krb5-libs or openssl-libs runtime files are missing"
+        fi
+        ;;
+    pure-rust)
+        if "$container_engine" exec "$container_id" /bin/sh -c \
+            'set -- /opt/acacia/scripts/*.so; [ ! -e "$1" ] && [ ! -L "$1" ]'; then
+            pass payload-closure "pure-rust image contains no scripts/*.so"
+        else
+            fail payload-closure "pure-rust image contains scripts/*.so"
+        fi
+        ;;
+esac
+
+http_binding="$(
+    "$container_engine" port "$container_id" "${container_http_port}/tcp" 2>/dev/null
+)"
+if [[ "$http_binding" =~ ^127\.0\.0\.1:([0-9]+)$ ]]; then
+    host_http_port="${BASH_REMATCH[1]}"
+    pass http-port "$http_binding"
+else
+    fail http-port "could not resolve the published HTTP port: $http_binding"
+    finish
+fi
+base_url="http://127.0.0.1:$host_http_port"
+
+http_status() {
+    local method="$1" path="$2" status
+    if status="$(
+        curl --silent --show-error \
+            --request "$method" \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            --max-time 2 \
+            "$base_url$path" 2>/dev/null
+    )"; then
+        printf '%s\n' "$status"
+    else
+        printf '000\n'
+    fi
+}
+
+wait_for_status() {
+    local path="$1" expected="$2" timeout_seconds="$3"
+    local deadline status
+    deadline=$((SECONDS + timeout_seconds))
+    while (( SECONDS < deadline )); do
+        status="$(http_status GET "$path")"
+        if [[ "$status" == "$expected" ]]; then
+            return 0
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+
+if wait_for_status /health/live 200 60; then
+    pass health-live "GET /health/live returned 200"
+else
+    fail health-live "GET /health/live did not return 200 within 60s"
+fi
+
+initial_ready_status="$(http_status GET /health/ready)"
+if [[ "$initial_ready_status" == 503 ]]; then
+    pass ready-closed "GET /health/ready returned 503 before admission"
+else
+    fail ready-closed "expected 503 before admission, got $initial_ready_status"
+fi
+
+ready_post_status="$(http_status POST /control/ready)"
+if [[ "$ready_post_status" == 202 ]]; then
+    pass ready-request "POST /control/ready returned 202"
+else
+    fail ready-request "expected 202 from POST /control/ready, got $ready_post_status"
+fi
+
+if wait_for_status /health/ready 200 30; then
+    pass health-ready "GET /health/ready returned 200"
+else
+    fail health-ready "GET /health/ready did not return 200 within 30s"
+fi
+
+if "$container_engine" kill --signal TERM "$container_id" >/dev/null; then
+    pass sigterm "SIGTERM sent"
+else
+    fail sigterm "could not send SIGTERM"
+fi
+
+# The timed shutdown stages total roughly 16s. Thirty seconds is operational
+# margin for untimed stages and emulation, not proof that shutdown is bounded.
+stopped=0
+deadline=$((SECONDS + 30))
+while (( SECONDS < deadline )); do
+    running="$(
+        "$container_engine" inspect --format '{{.State.Running}}' "$container_id" 2>/dev/null
+    )"
+    if [[ "$running" == false ]]; then
+        stopped=1
+        break
+    fi
+    sleep 0.25
+done
+
+if [[ "$stopped" -eq 1 ]]; then
+    pass graceful-stop "container exited within the 30s grace period"
+    exit_state=""
+    exit_code=""
+    oom_killed=""
+    if exit_state="$(
+        "$container_engine" inspect \
+            --format '{{.State.ExitCode}} {{.State.OOMKilled}}' \
+            "$container_id" 2>/dev/null
+    )"; then
+        read -r exit_code oom_killed <<<"$exit_state"
+    fi
+    if [[ "$exit_code" =~ ^[0-9]+$ && "$oom_killed" =~ ^(true|false)$ ]]; then
+        if [[ "$exit_code" == 0 ]]; then
+            pass clean-exit "exit code 0"
+        else
+            fail clean-exit "expected exit code 0, got $exit_code"
+        fi
+        if [[ "$exit_code" != 137 && "$oom_killed" == false ]]; then
+            pass force-kill "container was not force-killed"
+        else
+            fail force-kill "exit state indicates a force kill: $exit_state"
+        fi
+    else
+        fail clean-exit "could not read a valid exit state: ${exit_state:-unknown}"
+        fail force-kill "could not verify that the container avoided a force kill"
+    fi
+else
+    fail graceful-stop "container did not exit within the 30s grace period"
+    fail force-kill "cleanup must force-remove the still-running container"
+fi
+
+if [[ "$failures" -ne 0 ]]; then
+    printf 'container logs:\n' >&2
+    "$container_engine" logs "$container_id" >&2 || true
+fi
+
+finish
