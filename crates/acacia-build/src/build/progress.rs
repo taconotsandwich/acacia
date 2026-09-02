@@ -134,12 +134,13 @@ mod tests {
     #[test]
     fn progress_reports_component_boundaries_and_optional_measurement() {
         let mut output = Vec::new();
-        let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT + 1);
+        {
+            let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT + 1);
 
-        progress.run(BuildStage::CompileShaders, || Ok(())).unwrap();
-        progress.run(BuildStage::CompileRuntime, || Ok(())).unwrap();
-        progress.run(BuildStage::MeasureBundle, || Ok(())).unwrap();
-        drop(progress);
+            progress.run(BuildStage::CompileShaders, || Ok(())).unwrap();
+            progress.run(BuildStage::CompileRuntime, || Ok(())).unwrap();
+            progress.run(BuildStage::MeasureBundle, || Ok(())).unwrap();
+        }
 
         let output = String::from_utf8(output).unwrap();
         assert!(output.contains("[build 1/16] rendering: compile shader library"));
@@ -150,16 +151,18 @@ mod tests {
     #[test]
     fn failed_stage_is_named_and_does_not_advance_progress() {
         let mut output = Vec::new();
-        let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT);
+        let error = {
+            let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT);
 
-        let error = progress
-            .run(BuildStage::ImportAssets, || {
-                Err::<(), _>(CliError::Other("fixture failure".to_string()))
-            })
-            .unwrap_err();
+            let error = progress
+                .run(BuildStage::ImportAssets, || {
+                    Err::<(), _>(CliError::Other("fixture failure".to_string()))
+                })
+                .unwrap_err();
+            progress.run(BuildStage::ImportAssets, || Ok(())).unwrap();
+            error
+        };
         assert_eq!(error.to_string(), "fixture failure");
-        progress.run(BuildStage::ImportAssets, || Ok(())).unwrap();
-        drop(progress);
 
         let output = String::from_utf8(output).unwrap();
         assert!(output.contains("[build 1/15] assets: failed after"));
