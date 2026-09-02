@@ -107,6 +107,8 @@ mod selection;
 mod settings_inspector_state;
 #[path = "state/snapshot.rs"]
 mod snapshot;
+#[path = "state/snapshot_handle.rs"]
+mod snapshot_handle;
 #[cfg(test)]
 #[path = "tests/state/test_project_import/mod.rs"]
 mod test_project_import;
@@ -162,6 +164,7 @@ pub use script_model::{
     script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
 };
 pub use snapshot::{EditorDirtyState, EditorPanelSnapshot};
+pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};
 pub use tool::EditorTool;
 pub use views::{
     AnimationKeyView, AnimationLaneView, AnimationPanelView, TimelineClipView, TimelinePanelView,

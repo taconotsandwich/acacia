@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
@@ -6,7 +7,7 @@ use acacia_import::ProjectImportService;
 use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
 use crate::{
     project::LoadedProjectInfo,
-    state::{EditorPanelSnapshot, EditorState},
+    state::{EditorPanelSnapshot, EditorState, SnapshotHandle},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -456,7 +457,29 @@ impl EditorSession {
         drop(import_lease);
     }
 
+    /// The current panel snapshot, as an owned value.
+    ///
+    /// Building one also publishes it through [`Self::snapshot_handle`], so a
+    /// reader on another thread always sees the newest snapshot the session
+    /// produced. Callers that do not need to own the value should take the
+    /// shared `Arc` from [`Self::publish_snapshot`] instead of cloning.
     pub fn snapshot(&self) -> EditorPanelSnapshot {
+        (*self.publish_snapshot()).clone()
+    }
+
+    /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone
+    /// it to read the snapshot and its version from another thread.
+    pub fn snapshot_handle(&self) -> SnapshotHandle {
+        self.snapshots.clone()
+    }
+
+    /// Build the current panel snapshot, publish it through the shared handle,
+    /// and return the published value. The version rises on every call.
+    pub fn publish_snapshot(&self) -> Arc<EditorPanelSnapshot> {
+        self.snapshots.publish(self.build_snapshot())
+    }
+
+    fn build_snapshot(&self) -> EditorPanelSnapshot {
         let mut snapshot = self.workspace.state.snapshot();
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
         // override it here. The shell's Jobs refresh hint reads this to feed the

@@ -142,6 +142,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
         fields,
         [
             "workspace: WorkspaceDomain,",
+            "snapshots: SnapshotHandle,",
             "launcher: LauncherService,",
             "extensions: ExtensionDomain,",
             "#[cfg(feature = \"editor-package-acacia-graph\")]",
