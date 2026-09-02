@@ -500,6 +500,12 @@ pub enum CssProperty {
     GridTemplateRows(Vec<TrackSize>),
     GridColumn(GridLine),
     GridRow(GridLine),
+    /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
+    /// a grid creates outside its template take, cycled once the list runs out.
+    /// `auto` is that list with one entry rather than a keyword, so every value
+    /// this property holds has the same shape.
+    GridAutoColumns(Vec<TrackSize>),
+    GridAutoRows(Vec<TrackSize>),
 
     Position(Position),
     ZIndex(ZIndex),

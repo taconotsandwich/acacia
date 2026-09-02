@@ -6,6 +6,18 @@ pub(crate) fn parse_track_list<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
+    parse_auto_track_list(input)
+}
+
+/// `<track-size>+`, the grammar `grid-auto-columns` and `grid-auto-rows` take.
+///
+/// There is no `none` here and no empty list: a grid always sizes the tracks it
+/// creates outside its template, and the initial `auto` is a one-entry list
+/// rather than an absence. Keeping the list non-empty is what lets the layout
+/// mapping hand the list straight over instead of inventing a fallback track.
+pub(crate) fn parse_auto_track_list<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<Vec<TrackSize>, ()> {
     let mut tracks = Vec::new();
     loop {
         let result = input.try_parse(|i| {

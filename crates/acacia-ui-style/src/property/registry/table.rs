@@ -207,6 +207,21 @@ properties! {
         initial "1 / 2",
         kinds [], editor control::TEXT, damage LAYOUT;
 
+    // The tracks a grid creates for items placed outside its template. The
+    // list cycles over those tracks, so `40px 80px` alternates, and the
+    // initial `auto` is the same list with one entry rather than a keyword.
+    // Text is the editor control for the same reason the templates use it:
+    // the value is a track list, not one length or one keyword.
+    44, "grid-auto-columns", GridAutoColumns -> grid_auto_columns,
+        grammar grammar!(parse_auto_track_list => CssProperty::GridAutoColumns),
+        initial "auto",
+        kinds [TrackList], editor control::TEXT, damage LAYOUT;
+
+    45, "grid-auto-rows", GridAutoRows -> grid_auto_rows,
+        grammar grammar!(parse_auto_track_list => CssProperty::GridAutoRows),
+        initial "auto",
+        kinds [TrackList], editor control::TEXT, damage LAYOUT;
+
     // Sizing: 60-79.
 
     60, "width", Width -> width,

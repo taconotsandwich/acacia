@@ -135,13 +135,11 @@ fn convert_overflow(overflow: &Overflow) -> taffy::Point<taffy::Overflow> {
     taffy::Point { x: v, y: v }
 }
 
-/// A track is always a single non-repeated sizing function here, so the custom
-/// identifier type `S` (which only names `repeat()` line names and grid areas)
-/// is left to be inferred from the [`taffy::Style`] the tracks land in.
-fn convert_track_size<S: taffy::CheapCloneStr>(
-    track: &TrackSize,
-) -> taffy::GridTemplateComponent<S> {
-    let sizing = match track {
+/// The min and max sizing pair a single track resolves to. Explicit and
+/// implicit tracks share it: `grid-template-*` wraps it in a template
+/// component, `grid-auto-*` hands it to taffy as-is.
+fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
+    match track {
         TrackSize::Fr(v) => taffy::TrackSizingFunction {
             min: taffy::MinTrackSizingFunction::auto(),
             max: taffy::MaxTrackSizingFunction::fr(*v),
@@ -166,8 +164,16 @@ fn convert_track_size<S: taffy::CheapCloneStr>(
             min: taffy::MinTrackSizingFunction::auto(),
             max: taffy::MaxTrackSizingFunction::auto(),
         },
-    };
-    taffy::GridTemplateComponent::Single(sizing)
+    }
+}
+
+/// A track is always a single non-repeated sizing function here, so the custom
+/// identifier type `S` (which only names `repeat()` line names and grid areas)
+/// is left to be inferred from the [`taffy::Style`] the tracks land in.
+fn convert_track_size<S: taffy::CheapCloneStr>(
+    track: &TrackSize,
+) -> taffy::GridTemplateComponent<S> {
+    taffy::GridTemplateComponent::Single(convert_track_sizing(track))
 }
 
 fn convert_grid_placement(start: i16, end: i16) -> taffy::Line<taffy::GridPlacement> {
@@ -233,6 +239,20 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
             .grid_template_rows
             .iter()
             .map(convert_track_size)
+            .collect(),
+        // taffy cycles these lists over the tracks a grid creates outside its
+        // template, exactly as CSS does. The cascade guarantees at least one
+        // entry, so an empty list never reaches taffy's own `auto` fallback and
+        // the authored value is the only thing deciding an implicit track.
+        grid_auto_columns: style
+            .grid_auto_columns
+            .iter()
+            .map(convert_track_sizing)
+            .collect(),
+        grid_auto_rows: style
+            .grid_auto_rows
+            .iter()
+            .map(convert_track_sizing)
             .collect(),
         grid_column: convert_grid_placement(style.grid_column.start, style.grid_column.end),
         grid_row: convert_grid_placement(style.grid_row.start, style.grid_row.end),

@@ -27,6 +27,8 @@ public class UIPresentationApiValidationTests
         Assert.Equal(29u, (uint)UiPropertyId.AlignContent);
         Assert.Equal(30u, (uint)UiPropertyId.RowGap);
         Assert.Equal(31u, (uint)UiPropertyId.ColumnGap);
+        Assert.Equal(44u, (uint)UiPropertyId.GridAutoColumns);
+        Assert.Equal(45u, (uint)UiPropertyId.GridAutoRows);
         Assert.Equal(60u, (uint)UiPropertyId.Width);
         Assert.Equal(66u, (uint)UiPropertyId.BoxSizing);
         Assert.Equal(67u, (uint)UiPropertyId.AspectRatio);

@@ -65,6 +65,12 @@ pub struct ComputedStyle {
     pub grid_template_rows: Vec<TrackSize>,
     pub grid_column: GridLine,
     pub grid_row: GridLine,
+    /// CSS `grid-auto-columns` and `grid-auto-rows`: the sizes of the tracks a
+    /// grid creates for items that land outside its template. Never empty — the
+    /// initial is the one-entry list `auto` — and the list cycles when more
+    /// implicit tracks are created than it has entries.
+    pub grid_auto_columns: Vec<TrackSize>,
+    pub grid_auto_rows: Vec<TrackSize>,
 
     pub position: Position,
     pub z_index: ZIndex,
@@ -131,6 +137,8 @@ impl Default for ComputedStyle {
             grid_template_rows: Vec::new(),
             grid_column: GridLine { start: 1, end: 2 },
             grid_row: GridLine { start: 1, end: 2 },
+            grid_auto_columns: vec![TrackSize::Auto],
+            grid_auto_rows: vec![TrackSize::Auto],
 
             position: Position::Static,
             z_index: ZIndex::Auto,

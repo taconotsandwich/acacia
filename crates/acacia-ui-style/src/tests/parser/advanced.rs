@@ -166,3 +166,57 @@ fn checked_and_disabled_pseudo_classes_are_supported_selectors() {
         );
     }
 }
+
+/// The track list an implicit-track declaration parses into.
+fn auto_tracks(css: &str) -> Vec<TrackSize> {
+    match single_property(css) {
+        CssProperty::GridAutoColumns(tracks) | CssProperty::GridAutoRows(tracks) => tracks,
+        other => panic!("expected an implicit track list, got {other:?}"),
+    }
+}
+
+#[test]
+fn parses_the_track_list_a_grid_sizes_its_implicit_tracks_with() {
+    assert_eq!(
+        auto_tracks(".x { grid-auto-columns: auto; }"),
+        vec![TrackSize::Auto]
+    );
+    assert_eq!(
+        auto_tracks(".x { grid-auto-rows: 40px min-content 2fr; }"),
+        vec![
+            TrackSize::Px(40.0),
+            TrackSize::MinContent,
+            TrackSize::Fr(2.0),
+        ]
+    );
+    assert_eq!(
+        auto_tracks(".x { grid-auto-columns: 25% max-content; }"),
+        vec![TrackSize::Percent(25.0), TrackSize::MaxContent]
+    );
+}
+
+#[test]
+fn an_implicit_track_list_has_no_none_and_is_never_empty() {
+    // `none` says a box has no explicit tracks, which is a statement only
+    // `grid-template-*` can make. There is no equivalent for the tracks a grid
+    // creates on demand: accepting one would leave an empty list and no size to
+    // give an item placed outside the template.
+    for value in ["none", "10", "sideways", "40px none"] {
+        let css = format!(".x {{ grid-auto-rows: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`grid-auto-rows: {value}` must be refused"
+        );
+        assert!(
+            !diagnostics.is_empty(),
+            "`grid-auto-rows: {value}` must say why"
+        );
+    }
+
+    assert_eq!(
+        single_property(".x { grid-template-rows: none; }"),
+        CssProperty::GridTemplateRows(Vec::new()),
+        "`none` stays a value the template grammar takes"
+    );
+}

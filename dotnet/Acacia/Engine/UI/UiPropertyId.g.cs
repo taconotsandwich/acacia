@@ -34,6 +34,8 @@ public enum UiPropertyId : uint
     GridTemplateRows = 41,
     GridColumn = 42,
     GridRow = 43,
+    GridAutoColumns = 44,
+    GridAutoRows = 45,
 
     Width = 60,
     Height = 61,

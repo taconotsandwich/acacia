@@ -159,3 +159,26 @@ fn box_sizing_and_aspect_ratio_reach_computed_style() {
     let style = cascade_rule(".x { aspect-ratio: 16 / 9; aspect-ratio: auto; }");
     assert_eq!(style.aspect_ratio, None);
 }
+
+/// The initial implicit-track size is the one-entry list `auto`, so an
+/// unstyled grid still has a size to give a track it creates on demand.
+#[test]
+fn implicit_track_sizes_reach_computed_style() {
+    let initial = ComputedStyle::default();
+    assert_eq!(initial.grid_auto_columns, vec![TrackSize::Auto]);
+    assert_eq!(initial.grid_auto_rows, vec![TrackSize::Auto]);
+
+    let style = cascade_rule(".x { grid-auto-columns: 40px 80px; grid-auto-rows: min-content; }");
+    assert_eq!(
+        style.grid_auto_columns,
+        vec![TrackSize::Px(40.0), TrackSize::Px(80.0)]
+    );
+    assert_eq!(style.grid_auto_rows, vec![TrackSize::MinContent]);
+
+    // The lists replace rather than accumulate, and the explicit template is
+    // left alone by a declaration about the implicit tracks.
+    let style =
+        cascade_rule(".x { grid-template-rows: 10px; grid-auto-rows: 1fr; grid-auto-rows: 2fr; }");
+    assert_eq!(style.grid_template_rows, vec![TrackSize::Px(10.0)]);
+    assert_eq!(style.grid_auto_rows, vec![TrackSize::Fr(2.0)]);
+}
