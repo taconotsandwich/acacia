@@ -25,7 +25,10 @@ public enum UiPropertyId : uint
     FlexGrow = 25,
     FlexShrink = 26,
     FlexBasis = 27,
-    Gap = 28,
+    AlignContent = 29,
+
+    RowGap = 30,
+    ColumnGap = 31,
 
     GridTemplateColumns = 40,
     GridTemplateRows = 41,

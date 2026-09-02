@@ -1,6 +1,6 @@
 use acacia_ui_style::{
-    AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, Overflow, Position, Sides, TrackSize,
+    AlignContent, AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -94,6 +94,20 @@ fn convert_align_items(ai: &AlignItems) -> Option<taffy::AlignItems> {
     })
 }
 
+/// Taffy treats a missing `align_content` as `stretch`, so the initial computed
+/// value maps to the same distribution the default would have produced.
+fn convert_align_content(ac: &AlignContent) -> Option<taffy::AlignContent> {
+    Some(match ac {
+        AlignContent::FlexStart => taffy::AlignContent::FLEX_START,
+        AlignContent::FlexEnd => taffy::AlignContent::FLEX_END,
+        AlignContent::Center => taffy::AlignContent::CENTER,
+        AlignContent::SpaceBetween => taffy::AlignContent::SPACE_BETWEEN,
+        AlignContent::SpaceAround => taffy::AlignContent::SPACE_AROUND,
+        AlignContent::SpaceEvenly => taffy::AlignContent::SPACE_EVENLY,
+        AlignContent::Stretch => taffy::AlignContent::STRETCH,
+    })
+}
+
 fn convert_flex_wrap(wrap: &FlexWrap) -> taffy::FlexWrap {
     match wrap {
         FlexWrap::NoWrap => taffy::FlexWrap::NoWrap,
@@ -163,6 +177,7 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         justify_content: convert_justify_content(&style.justify_content),
         align_items: convert_align_items(&style.align_items),
         align_self: style.align_self.as_ref().and_then(convert_align_items),
+        align_content: convert_align_content(&style.align_content),
 
         flex_grow: style.flex_grow,
         flex_shrink: style.flex_shrink,
@@ -187,9 +202,12 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         padding: convert_sides_lp(&style.padding),
         border: convert_sides_lp(&style.border_width),
 
+        // Taffy's gap size is (inline, block): its width is the space between
+        // columns and its height the space between rows, so each axis longhand
+        // maps to exactly one taffy field.
         gap: taffy::Size {
-            width: convert_lp(&style.gap),
-            height: convert_lp(&style.gap),
+            width: convert_lp(&style.column_gap),
+            height: convert_lp(&style.row_gap),
         },
 
         grid_template_columns: style

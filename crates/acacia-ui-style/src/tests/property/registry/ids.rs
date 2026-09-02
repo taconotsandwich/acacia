@@ -24,7 +24,9 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (25, "flex-grow", "1"),
     (26, "flex-shrink", "0"),
     (27, "flex-basis", "10px"),
-    (28, "gap", "4px"),
+    (29, "align-content", "space-between"),
+    (30, "row-gap", "4px"),
+    (31, "column-gap", "8px"),
     (40, "grid-template-columns", "1fr 2fr"),
     (41, "grid-template-rows", "auto"),
     (42, "grid-column", "1"),
@@ -185,6 +187,7 @@ fn shorthands_have_no_identifier_and_are_not_longhands() {
 fn every_shorthand_declares_the_longhands_its_expansion_writes() {
     let sample = [
         ("flex", "1 1 auto"),
+        ("gap", "4px 8px"),
         ("margin", "1px"),
         ("padding", "2px"),
         ("border-width", "3px"),

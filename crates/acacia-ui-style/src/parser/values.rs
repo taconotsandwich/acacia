@@ -32,6 +32,26 @@ pub(crate) fn parse_length_percentage<'i, 't>(
     }
 }
 
+/// `row-gap` and `column-gap`: `normal | <length-percentage [0,inf]>`.
+///
+/// `normal` is zero for both layout modes this engine has: CSS only gives it a
+/// nonzero meaning in multi-column layout, which does not exist here. Storing
+/// it as zero keeps one computed value per axis, so the layout mapping never
+/// re-decides what the keyword meant.
+pub(crate) fn parse_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LengthPercentage, ()> {
+    if input
+        .try_parse(|i| i.expect_ident_matching("normal"))
+        .is_ok()
+    {
+        return Ok(LengthPercentage::Px(0.0));
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(value) if value >= 0.0 => Ok(LengthPercentage::Px(value)),
+        LengthPercentage::Percent(value) if value >= 0.0 => Ok(LengthPercentage::Percent(value)),
+        _ => Err(()),
+    }
+}
+
 pub(crate) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     let value = parse_number(input)?;
     (value >= 0.0).then_some(value).ok_or(())

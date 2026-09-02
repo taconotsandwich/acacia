@@ -244,3 +244,62 @@ fn invalid_visibility_value_reported() {
     assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diags[0].property.as_deref(), Some("visibility"));
 }
+
+#[test]
+fn parses_align_content_keywords() {
+    for (value, expected) in [
+        ("flex-start", AlignContent::FlexStart),
+        ("flex-end", AlignContent::FlexEnd),
+        ("center", AlignContent::Center),
+        ("space-between", AlignContent::SpaceBetween),
+        ("space-around", AlignContent::SpaceAround),
+        ("space-evenly", AlignContent::SpaceEvenly),
+        ("stretch", AlignContent::Stretch),
+    ] {
+        match inline_longhand("align-content", value) {
+            CssProperty::AlignContent(actual) => assert_eq!(actual, expected, "{value}"),
+            other => panic!("expected AlignContent, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn an_align_content_keyword_outside_the_grammar_is_dropped_with_a_reason() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { align-content: middle; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("align-content"));
+}
+
+/// The one length an axis-gap declaration computes to.
+fn gap_value(name: &str, value: &str) -> LengthPercentage {
+    match inline_longhand(name, value) {
+        CssProperty::RowGap(length) | CssProperty::ColumnGap(length) => length,
+        other => panic!("expected an axis gap, got {other:?}"),
+    }
+}
+
+/// `normal` is zero in both layout modes this engine has, so it computes to a
+/// length like every other accepted value instead of surviving as a keyword.
+#[test]
+fn axis_gaps_accept_normal_lengths_and_percentages() {
+    for name in ["row-gap", "column-gap"] {
+        assert_eq!(gap_value(name, "normal"), LengthPercentage::Px(0.0));
+        assert_eq!(gap_value(name, "0"), LengthPercentage::Px(0.0));
+        assert_eq!(gap_value(name, "12px"), LengthPercentage::Px(12.0));
+        assert_eq!(gap_value(name, "25%"), LengthPercentage::Percent(25.0));
+    }
+}
+
+#[test]
+fn a_negative_axis_gap_is_refused() {
+    for name in ["row-gap", "column-gap"] {
+        for value in ["-4px", "-10%"] {
+            assert!(
+                parse_inline_declaration(name, value).is_empty(),
+                "`{name}: {value}` must be refused"
+            );
+        }
+    }
+}

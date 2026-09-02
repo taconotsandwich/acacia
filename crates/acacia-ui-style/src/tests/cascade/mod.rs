@@ -121,3 +121,20 @@ fn background_fitting_longhands_reach_computed_style() {
     assert_eq!(style.background_position, position);
     assert_eq!(style.background_repeat, repeat);
 }
+
+/// `gap` is a shorthand, so the two axes it writes are ordinary longhands the
+/// cascade can override one at a time.
+#[test]
+fn axis_gaps_and_align_content_reach_computed_style() {
+    let style = cascade_rule(".x { gap: 4px 8px; align-content: space-between; }");
+    assert_eq!(style.row_gap, LengthPercentage::Px(4.0));
+    assert_eq!(style.column_gap, LengthPercentage::Px(8.0));
+    assert_eq!(style.align_content, AlignContent::SpaceBetween);
+
+    let style = cascade_rule(".x { gap: 4px; column-gap: 20%; }");
+    assert_eq!(style.row_gap, LengthPercentage::Px(4.0));
+    assert_eq!(style.column_gap, LengthPercentage::Percent(20.0));
+
+    let style = cascade_rule(".x { column-gap: 20%; gap: 4px; }");
+    assert_eq!(style.column_gap, LengthPercentage::Px(4.0));
+}

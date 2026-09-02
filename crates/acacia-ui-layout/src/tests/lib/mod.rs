@@ -1,7 +1,10 @@
 use super::*;
 use acacia_ui_style::{
-    ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentageAuto, Position, TrackSize,
+    AlignContent, ComputedStyle, Display, FlexDirection, FlexWrap, GridLine, LengthPercentage,
+    LengthPercentageAuto, Position, Sides, TrackSize,
 };
+
+include!("gaps.rs");
 
 #[test]
 fn basic_flex_column_layout() {

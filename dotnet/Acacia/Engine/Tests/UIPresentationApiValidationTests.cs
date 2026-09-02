@@ -24,6 +24,9 @@ public class UIPresentationApiValidationTests
         // and a new one inserted anywhere renumbers nothing.
         Assert.Equal(1u, (uint)UiPropertyId.Display);
         Assert.Equal(7u, (uint)UiPropertyId.ZIndex);
+        Assert.Equal(29u, (uint)UiPropertyId.AlignContent);
+        Assert.Equal(30u, (uint)UiPropertyId.RowGap);
+        Assert.Equal(31u, (uint)UiPropertyId.ColumnGap);
         Assert.Equal(60u, (uint)UiPropertyId.Width);
         Assert.Equal(93u, (uint)UiPropertyId.MarginLeft);
         Assert.Equal(150u, (uint)UiPropertyId.BackgroundColor);
@@ -36,6 +39,9 @@ public class UIPresentationApiValidationTests
         uint[] ids = Enum.GetValues<UiPropertyId>().Select(id => (uint)id).ToArray();
         Assert.Equal(ids.Length, ids.Distinct().Count());
         Assert.DoesNotContain(0u, ids);
+
+        // A retired identifier is never handed to another longhand.
+        Assert.DoesNotContain(28u, ids);
     }
 
     [Theory]

@@ -157,6 +157,22 @@ pub enum AlignItems {
     Baseline,
 }
 
+/// CSS `align-content`: how a wrapped flex container's lines, or a grid's rows,
+/// are distributed along the cross axis.
+///
+/// It has no effect on a single-line flex container, which is why `stretch`
+/// (the initial value) reads as "no distribution" almost everywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AlignContent {
+    FlexStart,
+    FlexEnd,
+    Center,
+    SpaceBetween,
+    SpaceAround,
+    SpaceEvenly,
+    Stretch,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LineHeight {
     Normal,
@@ -411,7 +427,9 @@ pub enum CssProperty {
     FlexShrink(f32),
     FlexBasis(LengthPercentageAuto),
     FlexWrap(FlexWrap),
-    Gap(LengthPercentage),
+    AlignContent(AlignContent),
+    RowGap(LengthPercentage),
+    ColumnGap(LengthPercentage),
 
     Width(LengthPercentageAuto),
     Height(LengthPercentageAuto),

@@ -29,8 +29,8 @@
 //! Shorthands are absent on purpose. A shorthand is expanded into longhands
 //! before the cascade sees it, so it has no identifier and can never be a
 //! runtime mutation target. Some CSS shorthands are single longhands here
-//! because the engine stores exactly one computed value for them: `gap`,
-//! `overflow`, and `transition` have no per-axis or per-part longhands.
+//! because the engine stores exactly one computed value for them: `overflow`
+//! and `transition` have no per-axis or per-part longhands.
 
 use acacia_ui_api::{UiPropertyId, UiStyleValueKind};
 use cssparser::Parser;

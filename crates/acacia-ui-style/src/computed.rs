@@ -1,6 +1,6 @@
 use crate::property::{
-    AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow,
-    Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine, JustifyContent,
+    AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
+    BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine, JustifyContent,
     LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, PointerEvents, Position, Sides,
     TextAlign, TrackSize, Transition, Visibility, ZIndex,
 };
@@ -16,7 +16,12 @@ pub struct ComputedStyle {
     pub flex_shrink: f32,
     pub flex_basis: LengthPercentageAuto,
     pub flex_wrap: FlexWrap,
-    pub gap: LengthPercentage,
+    pub align_content: AlignContent,
+    /// CSS `row-gap`: the gap between flex lines, or between grid rows.
+    pub row_gap: LengthPercentage,
+    /// CSS `column-gap`: the gap between items within a flex line, or between
+    /// grid columns.
+    pub column_gap: LengthPercentage,
 
     pub width: LengthPercentageAuto,
     pub height: LengthPercentageAuto,
@@ -81,7 +86,9 @@ impl Default for ComputedStyle {
             flex_shrink: 1.0,
             flex_basis: LengthPercentageAuto::Auto,
             flex_wrap: FlexWrap::NoWrap,
-            gap: LengthPercentage::Px(0.0),
+            align_content: AlignContent::Stretch,
+            row_gap: LengthPercentage::Px(0.0),
+            column_gap: LengthPercentage::Px(0.0),
 
             width: LengthPercentageAuto::Auto,
             height: LengthPercentageAuto::Auto,

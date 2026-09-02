@@ -25,7 +25,7 @@ pub use property::registry::{
     UiInterpolation, UiPropertyDescriptor,
 };
 pub use property::{
-    AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
+    AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, Color, Corners, CssProperty, Cursor, Display, FlexDirection,
     FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,

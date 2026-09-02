@@ -298,3 +298,48 @@ fn unparseable_shorthand_expands_to_nothing_and_is_reported_once() {
 
     assert!(parse_inline_declaration("margin", "banana").is_empty());
 }
+
+/// The two axis lengths a `gap` expansion writes, in the row/column order the
+/// cascade applies them.
+fn axis_gaps(css: &str) -> (LengthPercentage, LengthPercentage) {
+    let props = properties(css);
+    assert_eq!(props.len(), 2, "gap expands to two longhands");
+    match (&props[0], &props[1]) {
+        (CssProperty::RowGap(row), CssProperty::ColumnGap(column)) => (*row, *column),
+        other => panic!("expected row-gap then column-gap, got {other:?}"),
+    }
+}
+
+#[test]
+fn parse_gap_shorthand_one_value_fills_both_axes() {
+    assert_eq!(
+        axis_gaps(".x { gap: 6px; }"),
+        (LengthPercentage::Px(6.0), LengthPercentage::Px(6.0))
+    );
+}
+
+#[test]
+fn parse_gap_shorthand_two_values_are_row_then_column() {
+    assert_eq!(
+        axis_gaps(".x { gap: 4px 8px; }"),
+        (LengthPercentage::Px(4.0), LengthPercentage::Px(8.0))
+    );
+    assert_eq!(
+        axis_gaps(".x { gap: normal 25%; }"),
+        (LengthPercentage::Px(0.0), LengthPercentage::Percent(25.0))
+    );
+}
+
+#[test]
+fn an_invalid_gap_shorthand_writes_no_axis() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { gap: -4px; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("gap"));
+
+    // A rejected second value drops the whole declaration, so a half-parsed
+    // shorthand never writes one axis and leaves the other at its initial.
+    let (sheet, _) = parse_stylesheet_with_diagnostics(".x { gap: 4px -8px; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+}

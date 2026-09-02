@@ -28,6 +28,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["flex-grow", "flex-shrink", "flex-basis"],
     },
     Shorthand {
+        name: "gap",
+        expand: expand_gap,
+        longhands: &["row-gap", "column-gap"],
+    },
+    Shorthand {
         name: "margin",
         expand: expand_margin,
         longhands: &["margin-top", "margin-right", "margin-bottom", "margin-left"],
@@ -98,6 +103,16 @@ fn expand_flex<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, (
         CssProperty::FlexGrow(grow),
         CssProperty::FlexShrink(shrink),
         CssProperty::FlexBasis(basis),
+    ])
+}
+
+/// `gap: <row-gap> <column-gap>?`. One value sets both axes.
+fn expand_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let row = parse_gap(input)?;
+    let column = input.try_parse(parse_gap).unwrap_or(row);
+    Ok(vec![
+        CssProperty::RowGap(row),
+        CssProperty::ColumnGap(column),
     ])
 }
 

@@ -156,9 +156,32 @@ properties! {
         initial "auto",
         kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
-    28, "gap", Gap -> gap,
-        grammar grammar!(parse_length_percentage => CssProperty::Gap),
-        initial "0px",
+    // 28 named the single `gap` longhand this table used to carry. `gap` is now
+    // a shorthand over the two axis longhands below, so 28 stays retired.
+
+    29, "align-content", AlignContent -> align_content,
+        grammar keywords!(CssProperty::AlignContent {
+            "flex-start" => AlignContent::FlexStart,
+            "flex-end" => AlignContent::FlexEnd,
+            "center" => AlignContent::Center,
+            "space-between" => AlignContent::SpaceBetween,
+            "space-around" => AlignContent::SpaceAround,
+            "space-evenly" => AlignContent::SpaceEvenly,
+            "stretch" => AlignContent::Stretch,
+        }),
+        initial "stretch",
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
+
+    // `normal` computes to zero here, so the value an axis gap stores is one
+    // nonnegative length and never a keyword layout would have to interpret.
+    30, "row-gap", RowGap -> row_gap,
+        grammar grammar!(parse_gap => CssProperty::RowGap),
+        initial "normal",
+        kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT;
+
+    31, "column-gap", ColumnGap -> column_gap,
+        grammar grammar!(parse_gap => CssProperty::ColumnGap),
+        initial "normal",
         kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
     // Grid: 40-59.
