@@ -84,6 +84,17 @@ pub(super) fn generate_all(
                     ),
                 });
             }
+            Err(error)
+                if spec.video.needs_display_geometry() && is_missing_padding_error(&error) =>
+            {
+                remove_unavailable_fixture(&output.join(spec.file))?;
+                absent.push(AbsentFixture {
+                    spec,
+                    reason: format!(
+                        "the installed libavformat muxer reserved no TrackEntry padding to hold WebM display geometry: {error}"
+                    ),
+                });
+            }
             Err(error) => return Err(error),
         }
     }
@@ -286,6 +297,16 @@ fn is_resize_encoder_error(error: &str) -> bool {
     ]
     .iter()
     .any(|prefix| error.starts_with(prefix))
+}
+
+/// Whether the geometry writer found no reserved padding to overwrite.
+///
+/// FFmpeg 9 reserves a Void inside TrackEntry that the writer replaces in
+/// place, which is what keeps every later byte offset stable. Older muxers
+/// reserve nothing, so a fixture whose geometry is not the WebM default
+/// cannot be produced on that host at all.
+fn is_missing_padding_error(error: &str) -> bool {
+    error.ends_with(ebml::NO_RESERVED_PADDING)
 }
 
 fn remove_unavailable_fixture(path: &Path) -> Result<(), String> {

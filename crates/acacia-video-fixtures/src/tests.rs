@@ -117,12 +117,15 @@ fn assert_requested_fixtures_are_accounted_for(
         generated.fixtures.len() + generated.absent.len()
     );
     for omitted in &generated.absent {
-        assert_eq!(omitted.spec.file, "dynamic_resolution.webm");
-        assert!(
-            omitted.reason.contains("mid-stream resolution change"),
-            "{}",
-            omitted.reason
-        );
+        // Each tolerated absence names one host limitation. Anything else is a
+        // fixture that silently stopped being generated, which is the failure
+        // this assertion exists to catch.
+        let expected = match omitted.spec.file {
+            "dynamic_resolution.webm" => "mid-stream resolution change",
+            "rotated.webm" | "non_square_pixels.webm" => "reserved no TrackEntry padding",
+            unexpected => panic!("{unexpected} was omitted: {}", omitted.reason),
+        };
+        assert!(omitted.reason.contains(expected), "{}", omitted.reason);
     }
 }
 

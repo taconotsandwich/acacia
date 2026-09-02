@@ -33,17 +33,22 @@ pub(super) struct PacketPayload {
     pub(super) key: bool,
 }
 
+/// Error tail naming a muxer that reserved no TrackEntry padding to overwrite.
+///
+/// Shared with the generator, which turns this one failure into an absent
+/// fixture rather than a hard error.
+pub(super) const NO_RESERVED_PADDING: &str = "has no reserved Video padding";
+
 /// Replace FFmpeg's reserved TrackEntry padding with standard WebM geometry.
 pub(super) fn write_display_geometry(path: &Path, spec: &VideoSpec) -> Result<(), String> {
-    let needs_aspect_ratio = spec.pixel_aspect_ratio != (1, 1);
-    let needs_rotation = spec.rotation_degrees_clockwise.is_some();
-    if !needs_aspect_ratio && !needs_rotation {
+    if !spec.needs_display_geometry() {
         return Ok(());
     }
+    let needs_aspect_ratio = spec.pixel_aspect_ratio != (1, 1);
     let mut bytes = fs::read(path)
         .map_err(|error| format!("read {} for WebM geometry: {error}", path.display()))?;
     let layout = find_video_padding(&bytes)
-        .ok_or_else(|| format!("{} has no reserved Video padding", path.display()))?;
+        .ok_or_else(|| format!("{} {NO_RESERVED_PADDING}", path.display()))?;
     let between = bytes[layout.video.data_end..layout.padding.start].to_vec();
     let available = layout.padding.end - layout.video.data_end - between.len();
     let geometry = if needs_aspect_ratio {

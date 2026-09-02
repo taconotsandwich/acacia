@@ -133,6 +133,17 @@ pub(super) struct VideoSpec {
     pub(super) dynamic_resize: Option<DynamicResize>,
 }
 
+impl VideoSpec {
+    /// Whether this fixture needs geometry written into its WebM Video element.
+    ///
+    /// Square pixels and no rotation are the WebM defaults, so a fixture
+    /// carrying neither writes nothing and never needs the muxer's reserved
+    /// TrackEntry padding.
+    pub(super) fn needs_display_geometry(&self) -> bool {
+        self.pixel_aspect_ratio != (1, 1) || self.rotation_degrees_clockwise.is_some()
+    }
+}
+
 /// One SVT-AV1 resize event expressed in encoder-native controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct DynamicResize {
