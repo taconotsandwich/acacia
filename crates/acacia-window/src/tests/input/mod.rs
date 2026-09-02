@@ -1,5 +1,10 @@
 use super::*;
-use crate::{WindowEvent, WindowEventKind, WindowId, WindowMouseButton, PRIMARY_WINDOW_ID};
+use crate::{
+    WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId, WindowMouseButton,
+    PRIMARY_WINDOW_ID,
+};
+
+mod text_and_clipboard;
 
 const SECONDARY: WindowId = WindowId(1);
 const TOUCH: WindowPointerId = WindowPointerId(7);

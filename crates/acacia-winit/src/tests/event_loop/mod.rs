@@ -2,6 +2,7 @@ use super::*;
 use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{DeviceInfo, InputProvider};
+use acacia_input_core::raw::TextInputEvent;
 
 #[test]
 fn frame_work_maps_to_independent_schedule_execution() {

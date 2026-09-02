@@ -29,17 +29,17 @@ use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorSta
 use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
-use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
-    CurrentRenderWindow, WindowCommand, WindowCommands, WindowDescriptor,
-    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
-    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState, Windows,
+    CurrentRenderWindow, WindowCandidateArea, WindowClipboardOutcome, WindowClipboardResult,
+    WindowCommand, WindowCommands, WindowDescriptor, WindowEvent as AcaciaWindowEvent,
+    WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
+    WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState, WindowTextEvent, Windows,
     PRIMARY_WINDOW_ID,
 };
 use winit::application::ApplicationHandler;
-use winit::dpi::PhysicalSize;
+use winit::dpi::{PhysicalPosition, PhysicalSize};
 // `LogicalSize` feeds desktop windows and the explicit fixed-size web policy.
 // Mobile lets the OS size the window to the device screen.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -208,6 +208,10 @@ struct AcaciaApp {
     /// Reused buffer for the backend events drained into the window input
     /// frames at each frame boundary.
     window_event_scratch: Vec<AcaciaWindowEvent>,
+    /// Where each window last asked its platform candidate window to sit. The
+    /// standing request survives focus loss, which withdraws the candidate
+    /// window from the platform without forgetting where it belongs.
+    candidate_areas: BTreeMap<AcaciaWindowId, WindowCandidateArea>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,
     /// Active when the `ACACIA_CAPTURE_*` env vars request a headless

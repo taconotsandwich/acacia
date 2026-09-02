@@ -175,6 +175,7 @@ impl AcaciaApp {
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
         self.surfaces.remove(&id);
+        self.candidate_areas.remove(&id);
         if let Some(window) = self.windows.remove(&id) {
             self.native_window_ids.remove(&window.id());
         }

@@ -204,12 +204,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.focused = focused;
                 });
                 self.push_window_event(id, WindowEventKind::Focused(focused));
+                self.apply_text_capture(id);
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
                     if let Some(text) = event.text.as_ref() {
-                        self.push_committed_text_input(id, text.as_str());
+                        self.push_committed_text(id, text.as_str());
                     }
                 }
                 if let PhysicalKey::Code(key_code) = event.physical_key {
@@ -228,25 +229,34 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 }
             }
 
-            WindowEvent::Ime(ime) => {
-                if id == PRIMARY_WINDOW_ID {
-                    match ime {
-                        Ime::Enabled if self.window_text_input_enabled(id) => {
-                            self.push_text_input_event(TextInputEvent::CompositionEnabled);
-                        }
-                        Ime::Preedit(text, selection) if self.window_text_input_enabled(id) => {
-                            self.push_text_input_event(TextInputEvent::Preedit { text, selection });
-                        }
-                        Ime::Commit(text) => {
-                            self.push_committed_text_input(id, &text);
-                        }
-                        Ime::Disabled => {
-                            self.push_text_input_event(TextInputEvent::CompositionDisabled);
-                        }
-                        Ime::Enabled | Ime::Preedit(_, _) => {}
-                    }
+            // Composition belongs to the window the platform reported it for.
+            // An end is never suppressed: it can only clear state, so a window
+            // whose capture was withdrawn mid-composition still hears it close.
+            WindowEvent::Ime(ime) => match ime {
+                Ime::Enabled if self.window_text_input_enabled(id) => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Text(WindowTextEvent::CompositionStarted),
+                    );
                 }
-            }
+                Ime::Preedit(text, selection) if self.window_text_input_enabled(id) => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Text(WindowTextEvent::CompositionUpdated {
+                            text,
+                            selection,
+                        }),
+                    );
+                }
+                Ime::Commit(text) => self.push_committed_text(id, &text),
+                Ime::Disabled => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Text(WindowTextEvent::CompositionEnded),
+                    );
+                }
+                Ime::Enabled | Ime::Preedit(_, _) => {}
+            },
 
             WindowEvent::MouseInput { button, state, .. } => {
                 self.push_window_event(

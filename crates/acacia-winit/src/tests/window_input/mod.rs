@@ -52,16 +52,44 @@ fn key(id: WindowId, control_path: &str, pressed: bool) -> WindowEvent {
     }
 }
 
-/// Fold backend events into per-window frames, then adapt one window's frame
-/// the way the frame boundary does for the primary window.
-fn adapt(window: WindowId, events: &[WindowEvent]) -> Vec<(String, ActionValue)> {
+fn text(id: WindowId, event: WindowTextEvent) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::Text(event),
+    }
+}
+
+fn focus(id: WindowId, focused: bool) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::Focused(focused),
+    }
+}
+
+fn frames_with(events: &[WindowEvent]) -> WindowInputFrames {
     let mut frames = WindowInputFrames::default();
     frames.begin_frame();
     for event in events {
         frames.ingest(event);
     }
+    frames
+}
+
+/// Fold backend events into per-window frames, then adapt one window's text the
+/// way the frame boundary does for the primary window.
+fn adapt_text(window: WindowId, events: &[WindowEvent]) -> Vec<TextInputEvent> {
     let mut adapted = Vec::new();
-    if let Some(frame) = frames.get(window) {
+    if let Some(frame) = frames_with(events).get(window) {
+        adapt_gameplay_text(frame, |event| adapted.push(event));
+    }
+    adapted
+}
+
+/// Fold backend events into per-window frames, then adapt one window's frame
+/// the way the frame boundary does for the primary window.
+fn adapt(window: WindowId, events: &[WindowEvent]) -> Vec<(String, ActionValue)> {
+    let mut adapted = Vec::new();
+    if let Some(frame) = frames_with(events).get(window) {
         adapt_gameplay_input(frame, |event| {
             adapted.push((event.control_path, event.value));
         });
@@ -220,4 +248,113 @@ fn adapted_events_carry_the_raw_input_device() {
         |event| devices.push(event.device_id),
     );
     assert_eq!(devices, vec![DeviceId(0)]);
+}
+
+#[test]
+fn primary_text_reaches_gameplay_in_the_order_the_platform_reported_it() {
+    let adapted = adapt_text(
+        PRIMARY_WINDOW_ID,
+        &[
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionStarted),
+            text(
+                PRIMARY_WINDOW_ID,
+                WindowTextEvent::CompositionUpdated {
+                    text: "ni".to_owned(),
+                    selection: Some((2, 2)),
+                },
+            ),
+            text(
+                PRIMARY_WINDOW_ID,
+                WindowTextEvent::Committed("\u{65e5}".to_owned()),
+            ),
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionEnded),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![
+            TextInputEvent::CompositionEnabled,
+            TextInputEvent::Preedit {
+                text: "ni".to_owned(),
+                selection: Some((2, 2)),
+            },
+            TextInputEvent::Commit("\u{65e5}".to_owned()),
+            TextInputEvent::CompositionDisabled,
+        ]
+    );
+}
+
+#[test]
+fn text_reported_for_another_window_never_reaches_gameplay() {
+    let adapted = adapt_text(
+        PRIMARY_WINDOW_ID,
+        &[
+            text(SECONDARY, WindowTextEvent::CompositionStarted),
+            text(SECONDARY, WindowTextEvent::Committed("b".to_owned())),
+        ],
+    );
+
+    assert!(adapted.is_empty());
+}
+
+#[test]
+fn losing_focus_closes_the_composition_for_gameplay_too() {
+    let adapted = adapt_text(
+        PRIMARY_WINDOW_ID,
+        &[
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionStarted),
+            text(
+                PRIMARY_WINDOW_ID,
+                WindowTextEvent::CompositionUpdated {
+                    text: "ni".to_owned(),
+                    selection: None,
+                },
+            ),
+            focus(PRIMARY_WINDOW_ID, false),
+        ],
+    );
+
+    assert_eq!(adapted.last(), Some(&TextInputEvent::CompositionDisabled));
+}
+
+const CARET: WindowCandidateArea = WindowCandidateArea {
+    x: 120.0,
+    y: 48.0,
+    width: 2.0,
+    height: 18.0,
+};
+
+#[test]
+fn a_focused_text_window_opens_its_ime_at_the_candidate_rectangle() {
+    assert_eq!(
+        text_capture_for(true, true, Some(CARET)),
+        WindowTextCapture {
+            ime_allowed: true,
+            candidate_area: Some(CARET),
+        }
+    );
+    assert_eq!(
+        text_capture_for(true, true, None),
+        WindowTextCapture {
+            ime_allowed: true,
+            candidate_area: None,
+        }
+    );
+}
+
+#[test]
+fn an_unfocused_window_captures_no_text_and_shows_no_candidate_window() {
+    assert_eq!(
+        text_capture_for(false, true, Some(CARET)),
+        WindowTextCapture::default()
+    );
+}
+
+#[test]
+fn a_window_that_asked_for_no_text_input_captures_none() {
+    assert_eq!(
+        text_capture_for(true, false, Some(CARET)),
+        WindowTextCapture::default()
+    );
 }

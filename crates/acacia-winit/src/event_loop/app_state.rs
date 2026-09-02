@@ -16,6 +16,7 @@ impl AcaciaApp {
             input_enabled,
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
+            candidate_areas: BTreeMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
@@ -54,6 +55,7 @@ impl AcaciaApp {
             input_enabled,
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
+            candidate_areas: BTreeMap::new(),
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),
             web_input_bridge: None,
@@ -166,22 +168,47 @@ impl AcaciaApp {
             .push_control(event);
     }
 
-    fn push_committed_text_input(&self, id: AcaciaWindowId, text: &str) {
-        if id != PRIMARY_WINDOW_ID || !self.window_text_input_enabled(id) || !is_text_input(text) {
+    /// Report text the platform committed to `id` as that window's own text
+    /// fact. A window that asked for no text input captures none, and control
+    /// characters are key edges rather than text.
+    fn push_committed_text(&mut self, id: AcaciaWindowId, text: &str) {
+        if !self.window_text_input_enabled(id) || !is_text_input(text) {
             return;
         }
-        self.push_text_input_event(TextInputEvent::Commit(text.to_owned()));
+        self.push_window_event(
+            id,
+            WindowEventKind::Text(WindowTextEvent::Committed(text.to_owned())),
+        );
     }
 
-    fn push_text_input_event(&self, event: TextInputEvent) {
-        if !self.input_enabled {
+    /// Tell the platform what `id` captures: whether its input method may open,
+    /// and where its candidate window belongs. Reapplied whenever focus, the
+    /// standing text-input request, or the candidate rectangle changes, so a
+    /// window that loses focus stops capturing and drops its candidate window.
+    fn apply_text_capture(&self, id: AcaciaWindowId) {
+        let capture = crate::window_input::text_capture_for(
+            self.window_focused(id),
+            self.window_text_input_enabled(id),
+            self.candidate_areas.get(&id).copied(),
+        );
+        let Some(window) = self.windows.get(&id) else {
             return;
+        };
+        window.set_ime_allowed(capture.ime_allowed);
+        if let Some(area) = capture.candidate_area {
+            window.set_ime_cursor_area(
+                PhysicalPosition::new(area.x, area.y),
+                PhysicalSize::new(area.width, area.height),
+            );
         }
-        self.request_frame();
-        self.input_queue
-            .lock()
-            .expect("input queue lock poisoned")
-            .push_text(event);
+    }
+
+    fn window_focused(&self, id: AcaciaWindowId) -> bool {
+        self.app
+            .world
+            .get_resource::<Windows>()
+            .and_then(|windows| windows.get(id).map(|state| state.focused))
+            .unwrap_or(false)
     }
 
     fn window_text_input_enabled(&self, id: AcaciaWindowId) -> bool {
@@ -223,7 +250,7 @@ impl AcaciaApp {
 
     /// Fold the backend events that arrived since the previous frame into each
     /// window's retained input frame, then replay the primary window's frame as
-    /// gameplay raw input.
+    /// gameplay raw input and text.
     ///
     /// Runs once per update frame, before the schedule: UI routing and gameplay
     /// input read the same per-window facts, produced once by the backend.
@@ -245,6 +272,9 @@ impl AcaciaApp {
                     let mut queue = self.input_queue.lock().expect("input queue lock poisoned");
                     crate::window_input::adapt_gameplay_input(frame, |event| {
                         queue.push_control(event);
+                    });
+                    crate::window_input::adapt_gameplay_text(frame, |event| {
+                        queue.push_text(event);
                     });
                 }
             }

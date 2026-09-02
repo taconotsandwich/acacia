@@ -267,10 +267,28 @@ impl AcaciaApp {
                     self.update_window_state(id, |state| state.cursor_grab = mode);
                 }
                 WindowCommand::SetTextInputEnabled { id, enabled } => {
-                    if let Some(window) = self.windows.get(&id) {
-                        window.set_ime_allowed(enabled);
-                    }
                     self.update_window_state(id, |state| state.text_input_enabled = enabled);
+                    self.apply_text_capture(id);
+                }
+                WindowCommand::SetImeCandidateArea { id, area } => {
+                    match area {
+                        Some(area) => self.candidate_areas.insert(id, area),
+                        None => self.candidate_areas.remove(&id),
+                    };
+                    self.apply_text_capture(id);
+                }
+                // No platform clipboard is wired to the window backend yet.
+                // Refuse the exchange explicitly so the window that asked
+                // resolves it instead of waiting for an answer forever.
+                WindowCommand::ReadClipboardText { id, request }
+                | WindowCommand::WriteClipboardText { id, request, .. } => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Clipboard(WindowClipboardResult {
+                            request,
+                            outcome: WindowClipboardOutcome::Unavailable,
+                        }),
+                    );
                 }
                 WindowCommand::RequestClose { id } => {
                     self.update_window_state(id, |state| state.close_requested = true);

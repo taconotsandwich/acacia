@@ -16,7 +16,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::Resource;
 
-use crate::{WindowEvent, WindowEventKind, WindowId, WindowMouseButton};
+use crate::clipboard::{WindowClipboardExchange, WindowClipboardRequestId, WindowClipboardResult};
+use crate::text::{WindowComposition, WindowTextEvent, WindowTextInput};
+use crate::{
+    WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowMouseButton,
+};
 
 /// Identity of one pointer on a window.
 ///
@@ -236,6 +240,8 @@ pub struct WindowInputFrame {
     pointers: BTreeMap<WindowPointerId, WindowPointer>,
     keys_held: BTreeSet<String>,
     key_transitions: Vec<WindowKeyTransition>,
+    text: WindowTextInput,
+    clipboard: WindowClipboardExchange,
 }
 
 impl WindowInputFrame {
@@ -247,6 +253,8 @@ impl WindowInputFrame {
             pointers: BTreeMap::new(),
             keys_held: BTreeSet::new(),
             key_transitions: Vec::new(),
+            text: WindowTextInput::default(),
+            clipboard: WindowClipboardExchange::default(),
         }
     }
 
@@ -305,6 +313,32 @@ impl WindowInputFrame {
         self.keys_held.iter().map(String::as_str)
     }
 
+    /// Text the platform committed to this window inside this frame.
+    pub fn committed_text(&self) -> &str {
+        self.text.committed()
+    }
+
+    /// Text events reported inside this frame, in arrival order.
+    pub fn text_events(&self) -> &[WindowTextEvent] {
+        self.text.events()
+    }
+
+    /// The uncommitted composition this window holds. It survives across
+    /// frames until the platform commits or ends it, or focus leaves.
+    pub fn composition(&self) -> &WindowComposition {
+        self.text.composition()
+    }
+
+    /// Clipboard answers reported inside this frame, in arrival order.
+    pub fn clipboard_results(&self) -> &[WindowClipboardResult] {
+        self.clipboard.results()
+    }
+
+    /// Whether this window is still waiting for an answer to `request`.
+    pub fn is_clipboard_pending(&self, request: WindowClipboardRequestId) -> bool {
+        self.clipboard.is_pending(request)
+    }
+
     /// Drop the previous frame's edges and accumulations, keeping held state.
     pub fn begin_frame(&mut self) {
         self.focus_lost = false;
@@ -312,6 +346,8 @@ impl WindowInputFrame {
         for pointer in self.pointers.values_mut() {
             pointer.begin_frame();
         }
+        self.text.begin_frame();
+        self.clipboard.begin_frame();
     }
 
     /// Fold one backend event into this frame. Events that carry no input fact
@@ -352,10 +388,18 @@ impl WindowInputFrame {
                 pointer.wheel[0] += *delta_x;
                 pointer.wheel[1] += *delta_y;
             }
+            WindowEventKind::Text(event) => self.text.ingest(event),
+            WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
             WindowEventKind::Resized { .. }
             | WindowEventKind::Minimized(_)
             | WindowEventKind::CloseRequested => {}
         }
+    }
+
+    /// Wait for the backend's answer to one clipboard exchange this window
+    /// asked for.
+    pub(crate) fn expect_clipboard(&mut self, request: WindowClipboardRequestId) {
+        self.clipboard.expect(request);
     }
 
     fn pointer_mut(&mut self, id: WindowPointerId, kind: WindowPointerKind) -> &mut WindowPointer {
@@ -392,18 +436,23 @@ impl WindowInputFrame {
         for pointer in self.pointers.values_mut() {
             pointer.release_all();
         }
+        self.text.lose_focus();
+        self.clipboard.lose_focus();
     }
 }
 
-/// Whether an event reports a pointer, keyboard, or focus fact. Resize,
-/// minimize, and close belong to `Windows`, not to an input frame.
+/// Whether an event reports a pointer, keyboard, text, clipboard, or focus
+/// fact. Resize, minimize, and close belong to `Windows`, not to an input
+/// frame.
 fn carries_input_fact(kind: &WindowEventKind) -> bool {
     match kind {
         WindowEventKind::Focused(_)
         | WindowEventKind::KeyboardInput { .. }
         | WindowEventKind::PointerButton { .. }
         | WindowEventKind::PointerMoved { .. }
-        | WindowEventKind::PointerWheel { .. } => true,
+        | WindowEventKind::PointerWheel { .. }
+        | WindowEventKind::Text(_)
+        | WindowEventKind::Clipboard(_) => true,
         WindowEventKind::Resized { .. }
         | WindowEventKind::Minimized(_)
         | WindowEventKind::CloseRequested => false,
@@ -414,6 +463,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
 #[derive(Debug, Default, Clone)]
 pub struct WindowInputFrames {
     frames: BTreeMap<WindowId, WindowInputFrame>,
+    next_clipboard_request: u64,
 }
 
 impl Resource for WindowInputFrames {}
@@ -434,10 +484,66 @@ impl WindowInputFrames {
         if !carries_input_fact(&event.kind) {
             return;
         }
+        // A clipboard answer only means something to the window that asked, and
+        // asking already built that window's frame. It never materializes one.
+        if matches!(event.kind, WindowEventKind::Clipboard(_)) {
+            if let Some(frame) = self.frames.get_mut(&event.id) {
+                frame.ingest(&event.kind);
+            }
+            return;
+        }
         self.frames
             .entry(event.id)
             .or_insert_with(|| WindowInputFrame::new(event.id))
             .ingest(&event.kind);
+    }
+
+    /// Ask `window`'s backend to read its clipboard as text.
+    ///
+    /// The request is queued for the backend and stays pending on that window's
+    /// frame until the backend answers it through
+    /// [`WindowInputFrame::clipboard_results`]. Focus loss abandons it.
+    pub fn read_clipboard_text(
+        &mut self,
+        window: WindowId,
+        commands: &mut WindowCommands,
+    ) -> WindowClipboardRequestId {
+        let request = self.begin_clipboard_request(window);
+        commands.queue.push(WindowCommand::ReadClipboardText {
+            id: window,
+            request,
+        });
+        request
+    }
+
+    /// Ask `window`'s backend to put `text` on its clipboard. The write is
+    /// answered like a read, so a platform that refuses it is never silent.
+    pub fn write_clipboard_text(
+        &mut self,
+        window: WindowId,
+        commands: &mut WindowCommands,
+        text: impl Into<String>,
+    ) -> WindowClipboardRequestId {
+        let request = self.begin_clipboard_request(window);
+        commands.queue.push(WindowCommand::WriteClipboardText {
+            id: window,
+            request,
+            text: text.into(),
+        });
+        request
+    }
+
+    /// Allocate the next request id and record it as pending on `window`. Ids
+    /// are unique across windows, so an answer can never be taken by a window
+    /// that did not ask for it.
+    fn begin_clipboard_request(&mut self, window: WindowId) -> WindowClipboardRequestId {
+        self.next_clipboard_request = self.next_clipboard_request.wrapping_add(1);
+        let request = WindowClipboardRequestId(self.next_clipboard_request);
+        self.frames
+            .entry(window)
+            .or_insert_with(|| WindowInputFrame::new(window))
+            .expect_clipboard(request);
+        request
     }
 
     pub fn get(&self, window: WindowId) -> Option<&WindowInputFrame> {

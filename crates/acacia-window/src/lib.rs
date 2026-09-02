@@ -3,12 +3,16 @@ use std::collections::BTreeMap;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
+mod clipboard;
 mod input;
+mod text;
 
+pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
     WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
 };
+pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is
@@ -97,6 +101,10 @@ pub enum WindowEventKind {
         delta_x: f32,
         delta_y: f32,
     },
+    /// Committed text or a composition change reported for this window.
+    Text(WindowTextEvent),
+    /// The platform's answer to one clipboard exchange this window asked for.
+    Clipboard(WindowClipboardResult),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -404,6 +412,26 @@ pub enum WindowCommand {
         id: WindowId,
         enabled: bool,
     },
+    /// Where this window's platform candidate window belongs, or `None` to
+    /// forget the last position.
+    SetImeCandidateArea {
+        id: WindowId,
+        area: Option<WindowCandidateArea>,
+    },
+    /// Read this window's clipboard as text. Queued by
+    /// [`WindowInputFrames::read_clipboard_text`], which also retains the
+    /// request so the answer has somewhere to land.
+    ReadClipboardText {
+        id: WindowId,
+        request: WindowClipboardRequestId,
+    },
+    /// Put `text` on this window's clipboard. Queued by
+    /// [`WindowInputFrames::write_clipboard_text`].
+    WriteClipboardText {
+        id: WindowId,
+        request: WindowClipboardRequestId,
+        text: String,
+    },
     RequestClose {
         id: WindowId,
     },
@@ -491,6 +519,15 @@ impl WindowCommands {
     pub fn set_text_input_enabled_for(&mut self, id: WindowId, enabled: bool) {
         self.queue
             .push(WindowCommand::SetTextInputEnabled { id, enabled });
+    }
+
+    pub fn set_ime_candidate_area(&mut self, area: Option<WindowCandidateArea>) {
+        self.set_ime_candidate_area_for(PRIMARY_WINDOW_ID, area);
+    }
+
+    pub fn set_ime_candidate_area_for(&mut self, id: WindowId, area: Option<WindowCandidateArea>) {
+        self.queue
+            .push(WindowCommand::SetImeCandidateArea { id, area });
     }
 
     pub fn close(&mut self) {
