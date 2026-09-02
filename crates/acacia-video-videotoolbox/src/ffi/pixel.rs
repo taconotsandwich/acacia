@@ -8,6 +8,7 @@ use acacia_video::{
 use super::bindings as b;
 
 const NV12_VIDEO_RANGE: u32 = u32::from_be_bytes(*b"420v");
+const NV12_FULL_RANGE: u32 = u32::from_be_bytes(*b"420f");
 const READ_ONLY_LOCK: u64 = 1;
 
 pub(crate) struct RawFrame {
@@ -51,7 +52,7 @@ fn copy_locked(
             b::cv_pixel_buffer_get_plane_count(buffer),
         )
     };
-    validate_header(format, plane_count)?;
+    let range = validate_header(format, plane_count)?;
     // SAFETY: The validated buffer is 420v with exactly two planes, so indices
     // zero and one are in range while PixelLock keeps their storage accessible.
     let layout = unsafe {
@@ -90,7 +91,7 @@ fn copy_locked(
             .map_err(|_| VideoError::Decode("420v pixel width exceeds u32".into()))?,
         height: u32::try_from(layout.height)
             .map_err(|_| VideoError::Decode("420v pixel height exceeds u32".into()))?,
-        color: frame_color(buffer, layout.width, layout.height)?,
+        color: frame_color(buffer, range, layout.width, layout.height)?,
         pts,
         duration,
     })
@@ -146,18 +147,29 @@ impl Layout {
     }
 }
 
-fn validate_header(format: u32, plane_count: usize) -> Result<(), VideoError> {
-    if format != NV12_VIDEO_RANGE {
-        return Err(VideoError::Decode(format!(
-            "VideoToolbox returned pixel format 0x{format:08x}, expected 420v"
-        )));
-    }
+/// Accept an NV12 buffer and report the sample range its format states.
+///
+/// The session asks for either NV12 format and lets VideoToolbox pick the one
+/// the stream is already in, because the alternative -- naming one -- makes
+/// VideoToolbox rescale samples whenever the stream is in the other, and
+/// rescaled samples are not the ones the reference decoder produced. Which
+/// format arrived is therefore the answer to what range the picture is in.
+fn validate_header(format: u32, plane_count: usize) -> Result<ColorRange, VideoError> {
+    let range = match format {
+        NV12_VIDEO_RANGE => ColorRange::Limited,
+        NV12_FULL_RANGE => ColorRange::Full,
+        other => {
+            return Err(VideoError::Decode(format!(
+                "VideoToolbox returned pixel format 0x{other:08x}, expected 420v or 420f"
+            )))
+        }
+    };
     if plane_count != 2 {
         return Err(VideoError::Decode(format!(
-            "VideoToolbox returned {plane_count} planes for 420v, expected 2"
+            "VideoToolbox returned {plane_count} planes for NV12, expected 2"
         )));
     }
-    Ok(())
+    Ok(range)
 }
 
 fn reserving_vec(length: Option<usize>, plane: &str) -> Result<Vec<u8>, VideoError> {
@@ -215,11 +227,12 @@ fn plane_span(stride: usize, row_bytes: usize, height: usize) -> Result<usize, V
     stride
         .checked_mul(height - 1)
         .and_then(|prefix| prefix.checked_add(row_bytes))
-        .ok_or_else(|| VideoError::Decode("420v plane address range overflow".into()))
+        .ok_or_else(|| VideoError::Decode("NV12 plane address range overflow".into()))
 }
 
 fn frame_color(
     buffer: b::CVImageBufferRef,
+    range: ColorRange,
     width: usize,
     height: usize,
 ) -> Result<FrameColor, VideoError> {
@@ -265,7 +278,7 @@ fn frame_color(
     };
     Ok(FrameColor {
         matrix,
-        range: ColorRange::Limited,
+        range,
         primaries,
         transfer,
     })

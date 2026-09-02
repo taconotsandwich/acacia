@@ -2,9 +2,9 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use acacia_video::{
-    decode_opus_track, ColorRange, DecodeInterrupt, Demuxer, FramePayload, FrameTimeline,
-    InterruptFlag, SeekLanding, VideoAudioMetadata, VideoAudioTrack, VideoCodec, VideoContainer,
-    VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
+    DecodeInterrupt, Demuxer, DisplayGeometry, FramePayload, FrameTimeline, InterruptFlag,
+    SeekLanding, VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError,
+    VideoFrame, VideoSource, Yuv420Planes,
 };
 
 use crate::ffi::{RawFrame, Session};
@@ -35,22 +35,19 @@ pub(crate) struct VideoToolboxDecoder {
     next_arrival: u64,
     width: u32,
     height: u32,
+    geometry: DisplayGeometry,
     frame_rate: f32,
     duration: f64,
     timeline: FrameTimeline,
     seek_landing: Option<SeekLanding>,
-    audio: Option<VideoAudioTrack>,
     audio_metadata: Option<VideoAudioMetadata>,
     interrupt: Arc<InterruptFlag>,
 }
 
 impl VideoToolboxDecoder {
-    pub(crate) fn open(
-        source: Arc<dyn VideoSource>,
-        decode_audio: bool,
-    ) -> Result<Self, VideoError> {
+    pub(crate) fn open(source: Arc<dyn VideoSource>) -> Result<Self, VideoError> {
         let interrupt = Arc::new(InterruptFlag::default());
-        let mut demuxer = Demuxer::open(Arc::clone(&source), Arc::clone(&interrupt))?;
+        let mut demuxer = Demuxer::open(source, Arc::clone(&interrupt))?;
         let track = demuxer.video().clone();
         if !matches!(track.codec, VideoCodec::Av1 | VideoCodec::Other(_)) {
             return Err(VideoError::Unsupported(format!(
@@ -86,11 +83,6 @@ impl VideoToolboxDecoder {
         let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
 
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
-        let audio = if decode_audio {
-            decode_opus_track(Demuxer::open(source, Arc::clone(&interrupt))?, duration)?
-        } else {
-            None
-        };
         let session = Session::new(track.width, track.height, &configuration)?;
 
         Ok(Self {
@@ -101,11 +93,11 @@ impl VideoToolboxDecoder {
             next_arrival: 0,
             width: track.width,
             height: track.height,
+            geometry: track.geometry,
             frame_rate,
             duration,
             timeline,
             seek_landing: None,
-            audio,
             audio_metadata,
             interrupt,
         })
@@ -193,7 +185,7 @@ impl VideoToolboxDecoder {
         };
         let mut frame = VideoFrame::new(FramePayload::Yuv420Planar(planes), raw.width, raw.height);
         frame.color = raw.color;
-        frame.color.range = ColorRange::Limited;
+        frame.geometry = self.geometry;
         frame.pts = placed.pts;
         frame.duration = placed.duration;
         frame
@@ -239,10 +231,6 @@ impl VideoDecoder for VideoToolboxDecoder {
         None
     }
 
-    fn audio(&self) -> Option<VideoAudioTrack> {
-        self.audio.clone()
-    }
-
     fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
         self.audio_metadata.clone()
     }
@@ -255,8 +243,8 @@ impl VideoDecoder for VideoToolboxDecoder {
         self.demuxer.container().clone()
     }
 
-    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt>> {
-        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt>)
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
+        Some(Arc::clone(&self.interrupt) as Arc<dyn DecodeInterrupt + Send + Sync>)
     }
 }
 

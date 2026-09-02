@@ -5,6 +5,7 @@ pub type CFIndex = isize;
 pub type CFTypeRef = *const c_void;
 pub type CFStringRef = *const c_void;
 pub type CFDictionaryRef = *const c_void;
+pub type CFArrayRef = *const c_void;
 pub type CFAllocatorRef = *const c_void;
 pub type CMBlockBufferRef = *mut c_void;
 pub type CMFormatDescriptionRef = *mut c_void;
@@ -55,6 +56,20 @@ pub struct CFDictionaryKeyCallBacks {
     pub hash: Option<DictionaryHashCallback>,
 }
 
+/// The CFArray callback vector.
+///
+/// Shares its four function slots with the dictionary value callbacks by
+/// coincidence of layout, not by relation, so it is declared separately rather
+/// than aliased -- the two vectors are free to diverge upstream.
+#[repr(C)]
+pub struct CFArrayCallBacks {
+    pub version: CFIndex,
+    pub retain: Option<DictionaryRetainCallback>,
+    pub release: Option<DictionaryReleaseCallback>,
+    pub copy_description: Option<DictionaryDescriptionCallback>,
+    pub equal: Option<DictionaryEqualCallback>,
+}
+
 #[repr(C)]
 pub struct CFDictionaryValueCallBacks {
     pub version: CFIndex,
@@ -86,6 +101,13 @@ unsafe extern "C" {
         number_type: CFIndex,
         value: *const c_void,
     ) -> CFTypeRef;
+    #[link_name = "CFArrayCreate"]
+    pub fn cf_array_create(
+        allocator: CFAllocatorRef,
+        values: *const *const c_void,
+        count: CFIndex,
+        callbacks: *const CFArrayCallBacks,
+    ) -> CFArrayRef;
     #[link_name = "CFDictionaryCreate"]
     pub fn cf_dictionary_create(
         allocator: CFAllocatorRef,
@@ -98,6 +120,8 @@ unsafe extern "C" {
 
     #[link_name = "kCFBooleanTrue"]
     pub static CF_BOOLEAN_TRUE: CFTypeRef;
+    #[link_name = "kCFTypeArrayCallBacks"]
+    pub static CF_TYPE_ARRAY_CALLBACKS: CFArrayCallBacks;
     #[link_name = "kCFTypeDictionaryKeyCallBacks"]
     pub static CF_TYPE_DICTIONARY_KEY_CALLBACKS: CFDictionaryKeyCallBacks;
     #[link_name = "kCFTypeDictionaryValueCallBacks"]

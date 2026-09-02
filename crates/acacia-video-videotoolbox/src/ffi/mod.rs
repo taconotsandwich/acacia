@@ -14,6 +14,7 @@ pub(crate) use self::pixel::RawFrame;
 
 const AV1_CODEC_TYPE: u32 = u32::from_be_bytes(*b"av01");
 const NV12_VIDEO_RANGE: i32 = i32::from_be_bytes(*b"420v");
+const NV12_FULL_RANGE: i32 = i32::from_be_bytes(*b"420f");
 const CF_NUMBER_SINT32_TYPE: b::CFIndex = 3;
 const CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 const CM_BLOCK_BUFFER_ASSURE_MEMORY_NOW: u32 = 1;
@@ -325,18 +326,19 @@ fn hardware_decoder_specification() -> Result<OwnedCf, VideoError> {
     dictionary(&[(key.raw(), value)])
 }
 
+/// Ask for NV12 in whichever sample range the stream already carries.
+///
+/// Naming a single pixel format makes VideoToolbox convert anything that
+/// arrives in the other one, and a video-range buffer converted from full-range
+/// media no longer holds the samples the bitstream coded: black clamps to 16
+/// and white to 235, so the picture stops matching the reference decoder and
+/// the loss is not recoverable downstream. Offering both lets the hardware hand
+/// back what it decoded, and the format that arrives tells the frame path which
+/// range it is in.
 fn image_buffer_attributes() -> Result<OwnedCf, VideoError> {
-    let pixel_format = NV12_VIDEO_RANGE;
-    // SAFETY: CFNumberCreate copies the pointed-to i32 and returns a Create Rule
-    // reference whose numeric type matches kCFNumberSInt32Type.
-    let number = unsafe {
-        b::cf_number_create(
-            ptr::null(),
-            CF_NUMBER_SINT32_TYPE,
-            (&pixel_format as *const i32).cast(),
-        )
-    };
-    let number = OwnedCf::from_create(number.cast_mut(), "create 420v pixel format number")?;
+    let video_range = pixel_format_number(NV12_VIDEO_RANGE, "420v")?;
+    let full_range = pixel_format_number(NV12_FULL_RANGE, "420f")?;
+    let formats = array(&[video_range.raw(), full_range.raw()])?;
     let io_surface_properties = dictionary(&[])?;
     // SAFETY: CoreVideo exports both immutable keys for the process lifetime.
     let (format_key, io_surface_key) = unsafe {
@@ -346,9 +348,42 @@ fn image_buffer_attributes() -> Result<OwnedCf, VideoError> {
         )
     };
     dictionary(&[
-        (format_key, number.raw()),
+        (format_key, formats.raw()),
         (io_surface_key, io_surface_properties.raw()),
     ])
+}
+
+fn pixel_format_number(format: i32, name: &str) -> Result<OwnedCf, VideoError> {
+    // SAFETY: CFNumberCreate copies the pointed-to i32 and returns a Create Rule
+    // reference whose numeric type matches kCFNumberSInt32Type.
+    let number = unsafe {
+        b::cf_number_create(
+            ptr::null(),
+            CF_NUMBER_SINT32_TYPE,
+            (&format as *const i32).cast(),
+        )
+    };
+    OwnedCf::from_create(
+        number.cast_mut(),
+        &format!("create {name} pixel format number"),
+    )
+}
+
+fn array(values: &[b::CFTypeRef]) -> Result<OwnedCf, VideoError> {
+    let count = b::CFIndex::try_from(values.len())
+        .map_err(|_| VideoError::Decode("Core Foundation array is too large".into()))?;
+    // SAFETY: Every element names a live CF object, the slice covers `count`
+    // entries, and the standard CFType callbacks retain each one for the Create
+    // Rule array returned here.
+    let array = unsafe {
+        b::cf_array_create(
+            ptr::null(),
+            values.as_ptr(),
+            count,
+            ptr::addr_of!(b::CF_TYPE_ARRAY_CALLBACKS),
+        )
+    };
+    OwnedCf::from_create(array.cast_mut(), "create Core Foundation array")
 }
 
 fn dictionary(entries: &[(b::CFTypeRef, b::CFTypeRef)]) -> Result<OwnedCf, VideoError> {
