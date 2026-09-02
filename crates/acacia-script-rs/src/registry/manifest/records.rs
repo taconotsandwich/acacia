@@ -1,165 +1,28 @@
-//! Validation and ownership conversion for plugin-provided script manifests.
+//! Record walking: the authored-field, defaults and layout-claim readers over
+//! one record's ABI arrays.
 
-use alloc::borrow::ToOwned;
 use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_core::__private::collections::{HashMap, HashSet};
 
-use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 use acacia_scripting_core::field_tlv::decode_fields;
-use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
-use acacia_scripting_core::CallbackMask;
-use uuid::Uuid;
 
 use crate::abi::{
-    AccessList, CallbackThunk, FieldKind, FieldMeta, LayoutClaim, ScriptRecord, CLAIM_AXIS_COUNT,
-    FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST,
+    FieldKind, FieldMeta, LayoutClaim, ScriptRecord, CLAIM_AXIS_COUNT, FIELD_FLAGS_KNOWN,
+    FIELD_FLAG_LIST,
 };
 use crate::access::AccessAxis;
-use crate::identity::ScriptName;
-use crate::mask::Callback;
+use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
-use super::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo, ScriptTypeEntry};
-
-/// Canonical array index for a callback, matching [`Callback::ALL`] order.
-pub(super) const fn callback_index(cb: Callback) -> usize {
-    match cb {
-        Callback::Awake => 0,
-        Callback::OnEnable => 1,
-        Callback::Start => 2,
-        Callback::Update => 3,
-        Callback::FixedUpdate => 4,
-        Callback::LateUpdate => 5,
-        Callback::OnDisable => 6,
-        Callback::OnDestroy => 7,
-        Callback::OnApplicationQuit => 8,
-        Callback::OnApplicationFocusGained => 9,
-        Callback::OnApplicationFocusLost => 10,
-    }
-}
-
-/// The record's thunk slot for `cb`.
-fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
-    match cb {
-        Callback::Awake => record.awake,
-        Callback::OnEnable => record.on_enable,
-        Callback::Start => record.start,
-        Callback::Update => record.update,
-        Callback::FixedUpdate => record.fixed_update,
-        Callback::LateUpdate => record.late_update,
-        Callback::OnDisable => record.on_disable,
-        Callback::OnDestroy => record.on_destroy,
-        Callback::OnApplicationQuit => record.on_application_quit,
-        Callback::OnApplicationFocusGained => record.on_application_focus_gained,
-        Callback::OnApplicationFocusLost => record.on_application_focus_lost,
-    }
-}
-
-/// Validate one record and build its safe host-side entry.
-///
-/// # Safety
-///
-/// `record`'s name and access-name pointers must reference valid UTF-8 bytes for
-/// their stated lengths (per
-/// [`super::NativeScriptRegistry::register_manifest`]).
-pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, RegistryError> {
-    // SAFETY: caller guarantees name_ptr/name_len describe valid bytes.
-    let name_str =
-        unsafe { read_manifest_str(record.name_ptr, record.name_len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: "script name pointer is null or not valid UTF-8".to_owned(),
-            }
-        })?;
-    let name = ScriptName::parse(&name_str).map_err(|source| RegistryError::InvalidName {
-        raw: name_str.clone(),
-        source,
-    })?;
-
-    // Mask must agree with the null-ness of every thunk slot, both directions.
-    let mask = CallbackMask(record.callback_mask);
-    let mut callbacks: [Option<CallbackThunk>; 11] = [None; 11];
-    for cb in Callback::ALL {
-        let mask_declares = mask.has(cb.mask_bit());
-        let slot = record_slot(record, cb);
-        let thunk_present = slot.is_some();
-        if mask_declares != thunk_present {
-            return Err(RegistryError::MaskThunkMismatch {
-                script: name.as_str().to_owned(),
-                callback: cb,
-                mask_declares,
-                thunk_present,
-            });
-        }
-        callbacks[callback_index(cb)] = slot;
-    }
-
-    // SAFETY: caller guarantees each access list's names/len describe valid
-    // bytes; each helper checks its own count/null invariants.
-    let component_reads = unsafe { read_access_list(&record.component_reads) }?;
-    let component_writes = unsafe { read_access_list(&record.component_writes) }?;
-    let resource_reads = unsafe { read_access_list(&record.resource_reads) }?;
-    let resource_writes = unsafe { read_access_list(&record.resource_writes) }?;
-    let event_reads = unsafe { read_access_list(&record.event_reads) }?;
-
-    // SAFETY: caller guarantees the field-metadata array describes valid entries
-    // for its stated length; the helper checks count/null invariants and kinds.
-    let fields = unsafe {
-        decode_record_fields(
-            record.fields,
-            record.field_count,
-            record.field_defaults,
-            record.field_defaults_len,
-            "script",
-            name.as_str(),
-        )
-    }?;
-
-    // SAFETY: caller guarantees the layout-claim array describes valid entries
-    // for its stated length with valid UTF-8 name spans.
-    let layout_claims = unsafe {
-        read_layout_claims(
-            record,
-            name.as_str(),
-            [
-                &component_reads,
-                &component_writes,
-                &resource_reads,
-                &resource_writes,
-                &event_reads,
-            ],
-        )
-    }?;
-
-    let type_id = name.type_id();
-    Ok(ScriptTypeEntry {
-        name,
-        type_id,
-        callback_mask: mask,
-        execution_order: record.execution_order,
-        size: record.size,
-        align: record.align,
-        construct: record.construct,
-        drop_in_place: record.drop_in_place,
-        clone: record.clone,
-        deserialize: record.deserialize,
-        callbacks,
-        component_reads,
-        component_writes,
-        resource_reads,
-        resource_writes,
-        event_reads,
-        fields,
-        layout_claims,
-        component_type_id: None,
-        resolved_access: None,
-    })
-}
+use super::decode::{check_default_value, read_manifest_str};
 
 /// Decode one record's authored fields and defaults into their owned host-side
 /// representation. Shared by script and data records; callback, access and
-/// layout-claim validation remains on the script-only path in [`build_entry`].
+/// layout-claim validation remains on the script-only path in
+/// [`super::entry::build_entry`].
 ///
 /// # Safety
 ///
@@ -167,7 +30,7 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
 /// and non-null asset-type spans cover their stated readable byte lengths. When
 /// `field_defaults_len > 0`, `field_defaults` must point to that many readable
 /// bytes. All spans must outlive the call.
-pub(super) unsafe fn decode_record_fields(
+pub(in crate::registry) unsafe fn decode_record_fields(
     fields: *const FieldMeta,
     field_count: usize,
     field_defaults: *const u8,
@@ -345,8 +208,8 @@ unsafe fn read_field_metas(
 ///
 /// `record.layout_claims` must point to `record.layout_claim_count` valid
 /// [`LayoutClaim`]s whose name spans are valid UTF-8 (per
-/// [`super::NativeScriptRegistry::register_manifest`]).
-unsafe fn read_layout_claims(
+/// [`crate::registry::NativeScriptRegistry::register_manifest`]).
+pub(super) unsafe fn read_layout_claims(
     record: &ScriptRecord,
     script: &str,
     declared: [&[String]; CLAIM_AXIS_COUNT],
@@ -492,134 +355,4 @@ unsafe fn read_field_defaults(
         field.default = Some(value);
     }
     Ok(())
-}
-
-/// Run one declared field's default through the same typed reader the attach
-/// path applies to authored values, discarding the decoded result.
-fn check_default_value(
-    table: &AuthoredScriptFields,
-    field: &ScriptFieldInfo,
-) -> Result<(), AuthoredFieldError> {
-    let key = field.name.as_str();
-    if field.list {
-        match field.kind {
-            FieldKind::Bool => table.read_list::<bool>(key).map(drop),
-            FieldKind::I8 => table.read_list::<i8>(key).map(drop),
-            FieldKind::I16 => table.read_list::<i16>(key).map(drop),
-            FieldKind::I32 => table.read_list::<i32>(key).map(drop),
-            FieldKind::I64 => table.read_list::<i64>(key).map(drop),
-            FieldKind::U8 => table.read_list::<u8>(key).map(drop),
-            FieldKind::U16 => table.read_list::<u16>(key).map(drop),
-            FieldKind::U32 => table.read_list::<u32>(key).map(drop),
-            FieldKind::U64 => table.read_list::<u64>(key).map(drop),
-            FieldKind::F32 => table.read_list::<f32>(key).map(drop),
-            FieldKind::F64 => table.read_list::<f64>(key).map(drop),
-            FieldKind::Char => table.read_list::<char>(key).map(drop),
-            FieldKind::String => table.read_list::<String>(key).map(drop),
-            FieldKind::Vec2 => table.read_list::<Vec2>(key).map(drop),
-            FieldKind::Vec3 => table.read_list::<Vec3>(key).map(drop),
-            FieldKind::Vec4 => table.read_list::<Vec4>(key).map(drop),
-            FieldKind::Quat => table.read_list::<Quat>(key).map(drop),
-            FieldKind::NodeRef | FieldKind::AssetRef => {
-                let texts = table.read_list::<String>(key)?;
-                for (index, text) in texts.iter().flatten().enumerate() {
-                    check_ref_uuid(text, &format!("{key}[{index}]"))?;
-                }
-                Ok(())
-            }
-        }
-    } else {
-        match field.kind {
-            FieldKind::Bool => table.read_bool(key).map(drop),
-            FieldKind::I8 => table.read_i8(key).map(drop),
-            FieldKind::I16 => table.read_i16(key).map(drop),
-            FieldKind::I32 => table.read_i32(key).map(drop),
-            FieldKind::I64 => table.read_i64(key).map(drop),
-            FieldKind::U8 => table.read_u8(key).map(drop),
-            FieldKind::U16 => table.read_u16(key).map(drop),
-            FieldKind::U32 => table.read_u32(key).map(drop),
-            FieldKind::U64 => table.read_u64(key).map(drop),
-            FieldKind::F32 => table.read_f32(key).map(drop),
-            FieldKind::F64 => table.read_f64(key).map(drop),
-            FieldKind::Char => table.read_char(key).map(drop),
-            FieldKind::String => table.read_string(key).map(drop),
-            FieldKind::Vec2 => table.read_vec2(key).map(drop),
-            FieldKind::Vec3 => table.read_vec3(key).map(drop),
-            FieldKind::Vec4 => table.read_vec4(key).map(drop),
-            FieldKind::Quat => table.read_quat(key).map(drop),
-            FieldKind::NodeRef | FieldKind::AssetRef => {
-                if let Some(text) = table.read_string(key)? {
-                    check_ref_uuid(&text, key)?;
-                }
-                Ok(())
-            }
-        }
-    }
-}
-
-/// Validate a reference field's authored text: empty (after trimming) means
-/// unset, anything else must parse as a UUID. Mirrors the plugin-side
-/// reference reader's rule, restated here because that reader lives behind the
-/// `plugin` feature the host does not enable.
-fn check_ref_uuid(text: &str, slot: &str) -> Result<(), AuthoredFieldError> {
-    let trimmed = text.trim_ascii();
-    if trimmed.is_empty() {
-        return Ok(());
-    }
-    Uuid::parse_str(trimmed)
-        .map(drop)
-        .map_err(|e| AuthoredFieldError::TypeMismatch {
-            field: slot.to_owned(),
-            expected: "reference UUID",
-            detail: e.to_string(),
-        })
-}
-
-/// Copy a `(ptr, len)` UTF-8 span into an owned `String`. `len == 0` yields the
-/// empty string. Returns `None` for a null pointer (with `len > 0`) or invalid
-/// UTF-8.
-///
-/// # Safety
-///
-/// When `len > 0`, `ptr` must point to `len` readable bytes.
-pub(super) unsafe fn read_manifest_str(ptr: *const u8, len: usize) -> Option<String> {
-    if len == 0 {
-        return Some(String::new());
-    }
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: caller guarantees `ptr` is valid for `len` bytes.
-    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
-    core::str::from_utf8(bytes).ok().map(|s| s.to_owned())
-}
-
-/// Read a declared-access list into an owned `Vec<String>`.
-///
-/// # Safety
-///
-/// `list.names` must point to `list.count` valid [`crate::abi::AccessName`]s
-/// whose byte spans are valid UTF-8.
-unsafe fn read_access_list(list: &AccessList) -> Result<Vec<String>, RegistryError> {
-    if list.count == 0 {
-        return Ok(Vec::new());
-    }
-    if list.names.is_null() {
-        return Err(RegistryError::MalformedManifest {
-            reason: "access list count > 0 but names pointer is null".to_owned(),
-        });
-    }
-    // SAFETY: caller guarantees `names` points to `count` valid AccessNames.
-    let names = unsafe { core::slice::from_raw_parts(list.names, list.count) };
-    let mut out = Vec::with_capacity(names.len());
-    for entry in names {
-        // SAFETY: each AccessName's ptr/len describes valid bytes per contract.
-        let name = unsafe { read_manifest_str(entry.ptr, entry.len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: "declared-access name is null or not valid UTF-8".to_owned(),
-            }
-        })?;
-        out.push(name);
-    }
-    Ok(out)
 }
