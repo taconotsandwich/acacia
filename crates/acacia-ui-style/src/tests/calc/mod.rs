@@ -202,8 +202,13 @@ fn a_unitless_zero_is_a_number_inside_a_math_function() {
 
 #[test]
 fn a_unit_the_engine_does_not_have_is_no_value() {
-    assert!(!parses("calc(10em + 1px)"));
+    assert!(!parses("calc(10q + 1px)"));
     assert!(!parses("calc(1deg)"));
+    assert!(
+        !parses("calc(10em + 1px)"),
+        "an element-dependent unit is worth pixels before math reads it, so \
+         math itself never meets one"
+    );
 }
 
 #[test]

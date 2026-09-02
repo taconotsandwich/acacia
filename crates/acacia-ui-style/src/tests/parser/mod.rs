@@ -1,6 +1,7 @@
 use super::*;
 use crate::custom::CustomProperties;
 use crate::specified::presentation_declarations;
+use crate::units;
 
 /// Every longhand the first rule of `css` declares, in cascade order.
 fn properties(css: &str) -> Vec<CssProperty> {
@@ -30,8 +31,9 @@ fn inline_longhand(name: &str, value: &str) -> CssProperty {
     };
     declaration
         .value
-        .compute(&CustomProperties::default())
+        .compute(&CustomProperties::default(), &units::Context::default())
         .expect("the value must be readable")
+        .value
         .into_owned()
 }
 

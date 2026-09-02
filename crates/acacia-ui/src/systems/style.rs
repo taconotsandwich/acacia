@@ -223,6 +223,21 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
             restyle_custom_property_readers(&mut state.dom, idx, &changed);
         }
 
+        // A font size that changed is inherited by the elements under it, and
+        // is what their `em` lengths measure against, so they are read again.
+        // How far the change carries is their own answer to the same question:
+        // an element that pins its font size ends the walk there.
+        if old_style.font_size != computed.font_size {
+            restyle_inherited_font_size(&mut state.dom, idx);
+        }
+        // The root's font size is what every `rem` in the document stands for.
+        // It reaches an element by inheritance rather than by its own
+        // declarations, so it is carried down as it is and only the elements
+        // that wrote `rem` have anything to recompute.
+        if old_style.root_font_size != computed.root_font_size {
+            restyle_root_font_size_readers(&mut state.dom, idx, computed.root_font_size);
+        }
+
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
         let damage = damage_between(&old_style, &computed);
@@ -270,6 +285,43 @@ fn restyle_custom_property_readers(dom: &mut DomTree, node: u32, changed: &[&str
             dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
         }
         restyle_custom_property_readers(dom, child, &inherited);
+    }
+}
+
+/// Mark the children of an element whose computed font size changed for
+/// restyling.
+///
+/// A child that sets no font size of its own inherits this one, and the `em`
+/// lengths in its declarations were measured against it. Recomputing the child
+/// says whether its own font size changed in turn, which is what carries the
+/// walk further down: a child that pins its font size stops it.
+fn restyle_inherited_font_size(dom: &mut DomTree, node: u32) {
+    for slot in 0..dom.nodes[node as usize].children.len() {
+        let child = dom.nodes[node as usize].children[slot];
+        dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+    }
+}
+
+/// Give every descendant of `node` the root font size `rem` now stands for,
+/// and mark the ones whose own winning declarations wrote `rem` for restyling.
+///
+/// The root's font size is document-wide: an element holds it to resolve the
+/// `rem` lengths written on it, so the value is carried down to all of them
+/// while only the elements that used it are read again.
+fn restyle_root_font_size_readers(dom: &mut DomTree, node: u32, root_font_size: f32) {
+    let mut slot = 0;
+    while slot < dom.nodes[node as usize].children.len() {
+        let child = dom.nodes[node as usize].children[slot];
+        slot += 1;
+        let reads_root = {
+            let style = &mut dom.nodes[child as usize].computed_style;
+            style.root_font_size = root_font_size;
+            style.unit_dependencies.root_font()
+        };
+        if reads_root {
+            dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+        }
+        restyle_root_font_size_readers(dom, child, root_font_size);
     }
 }
 

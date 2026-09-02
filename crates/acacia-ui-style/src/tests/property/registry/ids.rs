@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::custom::CustomProperties;
 use crate::specified::{presentation_declarations, Declaration};
+use crate::units;
 
 /// Every canonical longhand with the identifier it must keep forever, and a
 /// value the parser accepts for it.
@@ -172,8 +173,9 @@ fn every_longhand_name_parses_back_to_its_own_identifier() {
             descriptor_of(
                 &declarations[0]
                     .value
-                    .compute(&CustomProperties::default())
+                    .compute(&CustomProperties::default(), &units::Context::default())
                     .unwrap()
+                    .value
             )
             .id()
             .get(),

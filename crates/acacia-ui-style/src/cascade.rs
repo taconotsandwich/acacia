@@ -1,16 +1,18 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
+use acacia_ui_api::UiPropertyId;
 use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
-use crate::custom::{self, CustomDependencies};
+use crate::custom::{self, CustomDependencies, CustomProperties};
 use crate::parser::Stylesheet;
 use crate::property::*;
 use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
 use crate::specified::{
     presentation_declarations, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic,
 };
+use crate::units;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
@@ -23,6 +25,10 @@ html, body, div, section, article, nav, aside, header, footer, main { display: b
 head, style, script, link, meta, title { display: none; }
 body { margin: 8px; }
 "#;
+
+/// The longhand `em` measures against, by the name its registry row states.
+static FONT_SIZE: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("font-size").expect("`font-size` is a longhand"));
 
 static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
@@ -140,19 +146,61 @@ impl StyleResolver {
         let environment = custom::environment(&style.custom_properties, &declared);
         let declares = declared.keys().map(|name| (*name).to_owned()).collect();
 
+        // `em` is the element's own font size, so the winning `font-size` is
+        // read first, against the font size the element inherited, and every
+        // other declaration is read against what it settled on. `rem` is the
+        // root's font size, which the root element settles for its whole
+        // subtree; in the root's own `font-size` it is still the initial font
+        // size, because that declaration is what decides it.
+        let mut context = units::Context {
+            font_size: style.font_size,
+            root_font_size: match parent_style {
+                Some(parent) => parent.root_font_size,
+                None => units::INITIAL_FONT_SIZE,
+            },
+        };
+        let mut dependencies = units::Dependencies::default();
+        let font_size = winners
+            .iter()
+            .copied()
+            .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
+        if let Some(index) = font_size {
+            apply_declaration(
+                matched[index].value,
+                &environment,
+                &context,
+                &mut style,
+                &mut dependencies,
+                &mut diagnostics,
+            );
+        }
+        context.font_size = style.font_size;
+        if parent_style.is_none() {
+            style.root_font_size = style.font_size;
+        }
+        context.root_font_size = style.root_font_size;
+
         for &index in &winners {
+            if Some(index) == font_size {
+                continue;
+            }
             let value = matched[index].value;
             if value.custom_property().is_some() {
                 continue;
             }
-            match value.compute(&environment) {
-                Ok(computed) => registry::apply(&mut style, &computed),
-                Err(diagnostic) => diagnostics.push(diagnostic),
-            }
+            apply_declaration(
+                value,
+                &environment,
+                &context,
+                &mut style,
+                &mut dependencies,
+                &mut diagnostics,
+            );
         }
 
         style.custom_properties = environment;
         style.custom_dependencies = CustomDependencies::new(reads, declares);
+        style.unit_dependencies = dependencies;
         (style, diagnostics)
     }
 
@@ -201,6 +249,25 @@ impl StyleResolver {
             });
             *order += 1;
         }
+    }
+}
+
+/// Read one winning declaration and give its longhand what it says, keeping
+/// what the reading depended on and reporting a value the grammar refused.
+fn apply_declaration(
+    value: &SpecifiedValue,
+    environment: &CustomProperties,
+    context: &units::Context,
+    style: &mut ComputedStyle,
+    dependencies: &mut units::Dependencies,
+    diagnostics: &mut Vec<StyleDiagnostic>,
+) {
+    match value.compute(environment, context) {
+        Ok(computed) => {
+            *dependencies = dependencies.union(computed.dependencies);
+            registry::apply(style, &computed.value);
+        }
+        Err(diagnostic) => diagnostics.push(diagnostic),
     }
 }
 

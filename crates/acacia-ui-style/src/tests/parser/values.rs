@@ -301,7 +301,10 @@ fn a_negative_axis_gap_is_refused() {
                 panic!("one longhand takes one declaration");
             };
             assert!(
-                declaration.value.compute(&CustomProperties::default()).is_err(),
+                declaration
+                    .value
+                    .compute(&CustomProperties::default(), &units::Context::default())
+                    .is_err(),
                 "`{name}: {value}` must be refused"
             );
         }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::custom::CustomProperties;
 use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
+use crate::units;
 
 #[test]
 fn browserquest_layout_and_stacking_properties_reach_computed_style() {
@@ -66,8 +67,9 @@ fn cascade_rule(css: &str) -> ComputedStyle {
             &mut style,
             &declaration
                 .value
-                .compute(&CustomProperties::default())
-                .unwrap(),
+                .compute(&CustomProperties::default(), &units::Context::default())
+                .unwrap()
+                .value,
         );
     }
     style
@@ -89,8 +91,9 @@ fn border_image_shorthand_expansion_resets_unspecified_longhands() {
             &mut style,
             &declaration
                 .value
-                .compute(&CustomProperties::default())
-                .unwrap(),
+                .compute(&CustomProperties::default(), &units::Context::default())
+                .unwrap()
+                .value,
         );
     }
 

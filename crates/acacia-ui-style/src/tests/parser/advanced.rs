@@ -136,7 +136,7 @@ fn parses_background_repeat_axis_forms() {
 fn rejects_background_values_without_supported_semantics() {
     for css in [
         ".x { background-size: -1px; }",
-        ".x { background-size: 10em; }",
+        ".x { background-size: 10q; }",
         ".x { background-repeat: repeat banana; }",
         ".x { background-position: left right top; }",
     ] {

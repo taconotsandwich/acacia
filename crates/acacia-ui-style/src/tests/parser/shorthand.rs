@@ -264,7 +264,13 @@ fn shorthand_expands_in_place_so_a_later_longhand_wins() {
 fn runtime_declaration_expands_a_shorthand_into_longhands() {
     let longhands: Vec<CssProperty> = presentation_declarations("padding", "2px 4px")
         .iter()
-        .map(|d| d.value.compute(&CustomProperties::default()).expect("a padding value").into_owned())
+        .map(|d| {
+            d.value
+                .compute(&CustomProperties::default(), &units::Context::default())
+                .expect("a padding value")
+                .value
+                .into_owned()
+        })
         .collect();
     assert_eq!(
         longhands,
@@ -301,7 +307,12 @@ fn unparseable_shorthand_expands_to_nothing_and_is_reported_once() {
     assert!(
         refused
             .iter()
-            .all(|declaration| declaration.value.compute(&CustomProperties::default()).is_err()),
+            .all(|declaration| {
+                declaration
+                    .value
+                    .compute(&CustomProperties::default(), &units::Context::default())
+                    .is_err()
+            }),
         "and every one of them refuses the value rather than dropping it in silence"
     );
 }

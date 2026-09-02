@@ -526,6 +526,9 @@ pub fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
     // Custom properties inherit as one environment rather than a row at a
     // time, and the child shares its parent's until it declares one itself.
     style.custom_properties = parent.custom_properties.clone();
+    // The root's font size is settled for the whole document: `rem` is worth
+    // the same on every element under it, however deep.
+    style.root_font_size = parent.root_font_size;
     style
 }
 

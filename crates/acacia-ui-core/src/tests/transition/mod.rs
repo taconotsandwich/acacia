@@ -10,8 +10,12 @@ fn declared(value: &str) -> Vec<Transition> {
     };
     match declaration
         .value
-        .compute(&acacia_ui_style::CustomProperties::default())
+        .compute(
+            &acacia_ui_style::CustomProperties::default(),
+            &acacia_ui_style::units::Context::default(),
+        )
         .expect("a transition list")
+        .value
         .into_owned()
     {
         CssProperty::Transition(entries) => entries,

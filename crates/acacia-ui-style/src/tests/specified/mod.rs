@@ -3,6 +3,7 @@ use crate::custom::CustomProperties;
 use crate::parser::parse_stylesheet;
 use crate::property::registry::{longhand_css_name, longhand_id};
 use crate::property::{LengthPercentage, LengthPercentageAuto};
+use crate::units;
 
 /// The one declaration `css` writes for the first rule's only longhand.
 fn only_declaration(css: &str) -> Declaration {
@@ -95,8 +96,9 @@ fn a_runtime_override_is_not_read_until_it_is_asked_for() {
     assert_eq!(
         declaration
             .value
-            .compute(&CustomProperties::default())
+            .compute(&CustomProperties::default(), &units::Context::default())
             .unwrap()
+            .value
             .into_owned(),
         CssProperty::Width(LengthPercentageAuto::Px(10.0))
     );
@@ -129,8 +131,9 @@ fn a_runtime_shorthand_override_writes_every_longhand_from_one_value() {
     assert_eq!(
         declarations[1]
             .value
-            .compute(&CustomProperties::default())
+            .compute(&CustomProperties::default(), &units::Context::default())
             .unwrap()
+            .value
             .into_owned(),
         CssProperty::PaddingRight(LengthPercentage::Px(2.0)),
         "each longhand takes its own part of the shorthand"
@@ -155,7 +158,7 @@ fn a_refused_runtime_override_names_the_longhand_the_value_and_where_it_came_fro
     let declaration = only_override("width", "banana");
     let diagnostic = declaration
         .value
-        .compute(&CustomProperties::default())
+        .compute(&CustomProperties::default(), &units::Context::default())
         .expect_err("`banana` is no width");
 
     assert_eq!(
@@ -176,7 +179,7 @@ fn a_refused_runtime_shorthand_override_names_the_longhand_it_was_setting() {
     let declarations = presentation_declarations("margin", "banana");
     let diagnostic = declarations[0]
         .value
-        .compute(&CustomProperties::default())
+        .compute(&CustomProperties::default(), &units::Context::default())
         .expect_err("`banana` is no margin");
 
     assert_eq!(

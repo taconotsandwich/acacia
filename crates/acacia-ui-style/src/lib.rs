@@ -9,6 +9,7 @@ pub mod property;
 pub mod pseudo;
 pub mod selector;
 pub mod specified;
+pub mod units;
 
 pub use acacia_ui_api::UiPropertyId;
 pub use animation::{interpolate, AnimatableValue};
@@ -41,9 +42,10 @@ pub use property::{
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
 pub use specified::{
-    presentation_declaration, presentation_declarations, Declaration, DeclarationTarget,
-    SpecifiedOrigin, SpecifiedValue, StyleDiagnostic, StyleRefusal,
+    presentation_declaration, presentation_declarations, ComputedValue, Declaration,
+    DeclarationTarget, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic, StyleRefusal,
 };
+pub use units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

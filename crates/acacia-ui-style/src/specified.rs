@@ -23,6 +23,7 @@ use crate::custom::{self, CustomProperties, SubstitutionError};
 use crate::parser::{parse_property_value, split_important, CssLocation, PropertyError};
 use crate::property::registry;
 use crate::property::CssProperty;
+use crate::units;
 
 /// What a declaration sets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -231,18 +232,28 @@ impl SpecifiedValue {
     ///
     /// A value already read where it was written costs nothing here. A
     /// deferred value has its `var()` references substituted from
-    /// `environment` and is then read with the grammar of the name it was
-    /// written under; a grammar that refuses the result says so.
+    /// `environment`, its element-dependent units resolved against `context`,
+    /// and is then read with the grammar of the name it was written under; a
+    /// grammar that refuses the result says so.
     pub fn compute(
         &self,
         environment: &CustomProperties,
-    ) -> Result<Cow<'_, CssProperty>, StyleDiagnostic> {
+        context: &units::Context,
+    ) -> Result<ComputedValue<'_>, StyleDiagnostic> {
         match &self.reading {
-            Reading::Parsed(parsed) => Ok(Cow::Borrowed(parsed)),
+            Reading::Parsed(parsed) => Ok(ComputedValue {
+                value: Cow::Borrowed(parsed),
+                dependencies: units::Dependencies::default(),
+            }),
             Reading::Deferred => {
-                let css = self.substituted(environment)?;
+                let substituted = self.substituted(environment)?;
+                let (css, dependencies) = units::resolve(&substituted, context)
+                    .map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
                 self.read(&css)
-                    .map(Cow::Owned)
+                    .map(|value| ComputedValue {
+                        value: Cow::Owned(value),
+                        dependencies,
+                    })
                     .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))
             }
         }
@@ -270,6 +281,19 @@ impl SpecifiedValue {
     }
 }
 
+/// What the cascade got from one winning declaration.
+///
+/// The typed value is what the longhand takes. The dependencies are what about
+/// the element the reading needed, so a change to that restyles the elements
+/// whose values used it and nothing else.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComputedValue<'a> {
+    /// The typed value the declaration gives its longhand.
+    pub value: Cow<'a, CssProperty>,
+    /// The element-dependent units the value was read with.
+    pub dependencies: units::Dependencies,
+}
+
 /// The declarations `name: css` writes.
 ///
 /// A value that names a custom property is valid wherever it is written, and
@@ -289,9 +313,13 @@ pub(crate) fn declarations(
         return Ok(vec![Declaration { value, important }]);
     }
     let shorthand = registry::is_shorthand(name).then_some(name);
-    // Authored component values that read no custom property say the same
-    // thing for every element, so they are read where they are written.
-    if references.is_empty() && matches!(origin, SpecifiedOrigin::Authored(_)) {
+    // Authored component values that read no custom property and use no
+    // element-dependent unit say the same thing for every element, so they are
+    // read where they are written.
+    if references.is_empty()
+        && !units::dependencies(css).any()
+        && matches!(origin, SpecifiedOrigin::Authored(_))
+    {
         return Ok(parse_property_value(name, css)?
             .into_iter()
             .map(|parsed| Declaration {

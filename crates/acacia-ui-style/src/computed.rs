@@ -9,6 +9,7 @@ use crate::property::{
     TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
     TextTransform, TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
+use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComputedStyle {
@@ -112,6 +113,14 @@ pub struct ComputedStyle {
     /// the ones it declares. A change to a custom property restyles the
     /// elements that read it and nothing else.
     pub custom_dependencies: Arc<CustomDependencies>,
+    /// The document root's computed font size, which every `rem` written under
+    /// it is a multiple of. Inherited whole, so an element resolves `rem`
+    /// without walking up to the root.
+    pub root_font_size: f32,
+    /// The element-dependent units this element's own winning declarations
+    /// were read with. A change to what one of them is worth restyles the
+    /// elements whose values used it and nothing else.
+    pub unit_dependencies: UnitDependencies,
 }
 
 impl Default for ComputedStyle {
@@ -195,6 +204,8 @@ impl Default for ComputedStyle {
 
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
+            root_font_size: INITIAL_FONT_SIZE,
+            unit_dependencies: UnitDependencies::default(),
         }
     }
 }
