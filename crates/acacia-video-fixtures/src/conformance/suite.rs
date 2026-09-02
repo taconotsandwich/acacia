@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::sync::Arc;
 
-use acacia_video::decode::registry::parse_forced_backend;
+use acacia_video::decode::registry::{parse_forced_backend, DeclineReason, Unsupported};
 use acacia_video::{
     BackendId, BackendPolicy, BackendRegistry, DecodeOptions, DecodeRequest, DisplayGeometry,
     SelectionError, VideoDecoder, VideoFrame, VideoSource,
@@ -323,12 +323,24 @@ fn open_forced(
             "backend {backend} is not compiled into this build"
         ))),
         Err(SelectionError::NoBackend(declined)) => {
-            let reason = declined
-                .iter()
-                .find(|entry| entry.backend == backend)
-                .map(|entry| entry.reason.to_string())
-                .unwrap_or_else(|| "registry recorded no reason for the forced backend".to_owned());
-            Err(OpenFailure::Declined(reason))
+            let Some(entry) = declined.iter().find(|entry| entry.backend == backend) else {
+                return Err(OpenFailure::Declined(
+                    "registry recorded no reason for the forced backend".to_owned(),
+                ));
+            };
+            match &entry.reason {
+                // A device that is not there and a backend switched off by
+                // policy both answered without reading the bitstream, so
+                // neither refused anything. Reported as absence rather than as
+                // a decline, because the suite credits a decline on hostile
+                // media as a correct refusal, and crediting a machine with no
+                // decoder for refusing a broken clip puts hardware evidence in
+                // the report for hardware that does not exist.
+                DeclineReason::Probe(Unsupported::NoDeviceSupport(_) | Unsupported::Disabled) => {
+                    Err(OpenFailure::Absent(entry.reason.to_string()))
+                }
+                reason => Err(OpenFailure::Declined(reason.to_string())),
+            }
         }
     }
 }

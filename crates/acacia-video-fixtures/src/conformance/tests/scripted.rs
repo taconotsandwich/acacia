@@ -206,6 +206,67 @@ fn a_backend_missing_from_the_registry_produces_a_not_run_row_on_every_fixture_n
     );
 }
 
+/// Hostile media refused by a machine with no decoder is not evidence.
+///
+/// A fixture that exists to be refused is the one case where a decline counts
+/// as a pass, so a backend whose device is missing would otherwise collect
+/// three correct refusals on any host and report itself partly validated. The
+/// row has to say the backend never ran.
+#[test]
+fn a_backend_whose_device_is_absent_is_not_credited_with_refusing_media_it_never_read() {
+    let registry = scripted_registry(
+        BackendId::Vulkan,
+        Script::without_device("the renderer owns no Vulkan instance here"),
+        Script::refusing("rav1d refuses this clip"),
+    );
+    let fixture = rejecting_fixture("damaged.webm");
+
+    let verdict =
+        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
+    let report = verdict.to_string();
+
+    assert!(
+        matches!(verdict, ConformanceVerdict::Absent { .. }),
+        "{report}"
+    );
+    assert!(!verdict.passed(), "{report}");
+    assert_eq!(
+        verdict.not_run_reason(),
+        Some("unavailable on this device: the renderer owns no Vulkan instance here")
+    );
+}
+
+/// A backend that read the clip and refused it is still credited.
+///
+/// The companion to the case above: the distinction being drawn is between a
+/// missing device and a refusal, so a refusal that came from a present backend
+/// has to keep counting or the fix would have traded one wrong answer for
+/// another.
+#[test]
+fn a_present_backend_that_refuses_hostile_media_still_passes_the_fixture_that_exists_to_be_refused()
+{
+    let registry = scripted_registry(
+        BackendId::Vulkan,
+        Script::refusing("the bitstream ended inside a frame"),
+        Script::refusing("rav1d refuses this clip"),
+    );
+    let fixture = rejecting_fixture("truncated.webm");
+
+    let verdict =
+        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
+    let report = verdict.to_string();
+
+    assert!(
+        matches!(verdict, ConformanceVerdict::Rejected { .. }),
+        "{report}"
+    );
+    assert!(verdict.passed(), "{report}");
+    assert!(
+        report.contains("the bitstream ended inside a frame"),
+        "{report}"
+    );
+}
+
 #[test]
 fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowing_another_backends(
 ) {

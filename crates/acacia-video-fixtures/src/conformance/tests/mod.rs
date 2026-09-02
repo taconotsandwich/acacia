@@ -36,6 +36,12 @@ enum Tail {
 struct Script {
     frames: Vec<VideoFrame>,
     open_error: Option<String>,
+    /// What the probe answers when it answers no.
+    ///
+    /// Held apart from `open_error` because the two are different evidence: a
+    /// probe refusal says nothing about the media, while an open failure says
+    /// the backend looked at it and could not proceed.
+    probe_refusal: Option<Unsupported>,
     tail: Tail,
 }
 
@@ -44,6 +50,7 @@ impl Script {
         Self {
             frames,
             open_error: None,
+            probe_refusal: None,
             tail: Tail::Stable,
         }
     }
@@ -52,6 +59,17 @@ impl Script {
         Self {
             frames: Vec::new(),
             open_error: Some(open_error.to_owned()),
+            probe_refusal: None,
+            tail: Tail::Stable,
+        }
+    }
+
+    /// A backend that is compiled in and finds no decoder on the machine.
+    fn without_device(detail: &str) -> Self {
+        Self {
+            frames: Vec::new(),
+            open_error: None,
+            probe_refusal: Some(Unsupported::NoDeviceSupport(detail.to_owned())),
             tail: Tail::Stable,
         }
     }
@@ -155,7 +173,10 @@ impl DecodeBackend for ScriptedBackend {
     }
 
     fn probe(&self, _request: &DecodeRequest) -> Result<(), Unsupported> {
-        Ok(())
+        match &self.script.probe_refusal {
+            Some(reason) => Err(reason.clone()),
+            None => Ok(()),
+        }
     }
 
     fn open(
