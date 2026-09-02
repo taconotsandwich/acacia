@@ -8,7 +8,7 @@ use acacia_ui_paint::{
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
-use acacia_ui_style::{parse_stylesheet, StyleResolver};
+use acacia_ui_style::{parse_stylesheet, StyleResolver, Viewport};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
@@ -82,8 +82,14 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
     )
     .expect("valid stylesheet");
 
-    let only_style = StyleResolver::resolve(&dom, only, None, std::slice::from_ref(&sheet));
-    let text_only_style = StyleResolver::resolve(&dom, text_only, None, &[sheet]);
+    let only_style = StyleResolver::resolve(
+        &dom,
+        only,
+        None,
+        std::slice::from_ref(&sheet),
+        Viewport::ZERO,
+    );
+    let text_only_style = StyleResolver::resolve(&dom, text_only, None, &[sheet], Viewport::ZERO);
 
     assert_eq!(only_style.opacity, 0.25);
     assert_eq!(text_only_style.opacity, 1.0);

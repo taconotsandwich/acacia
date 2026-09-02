@@ -386,6 +386,7 @@ pub fn build_canvas_state_from_doc(
         external_stylesheets,
         needs_full_rebuild: true,
         last_layout_size: None,
+        last_style_viewport: None,
         render_mode: mode,
         scale_mode,
         target_window,

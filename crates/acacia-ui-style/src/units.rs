@@ -3,7 +3,9 @@
 //! A length written in `px` says the same thing wherever it is written. `em`
 //! and `rem` do not: they are multiples of the element's own computed font
 //! size and of the document root's, so a value that uses one has no reading
-//! until the cascade knows which element took it.
+//! until the cascade knows which element took it. Neither do `vw`, `vh`,
+//! `vmin` and `vmax`, which are hundredths of the box the document is laid
+//! out in.
 //!
 //! They are resolved on the token stream, before any grammar reads it: the
 //! unit becomes the pixel length it stands for on that element. Every place a
@@ -19,6 +21,35 @@ use cssparser::{ParseError, Parser, ParserInput, Token};
 /// The font size an element has before any declaration sets one.
 pub const INITIAL_FONT_SIZE: f32 = 16.0;
 
+/// The box `vw`, `vh`, `vmin` and `vmax` are hundredths of: what the document
+/// is laid out in, which is also what a percentage on the root element covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Viewport {
+    /// Its width in pixels.
+    pub width: f32,
+    /// Its height in pixels.
+    pub height: f32,
+}
+
+impl Viewport {
+    /// The viewport of a document that is laid out in nothing: a canvas with
+    /// no window covers no pixels, and a `vw` on it is worth none.
+    pub const ZERO: Self = Self {
+        width: 0.0,
+        height: 0.0,
+    };
+
+    /// The shorter of its axes, which `vmin` is a hundredth of.
+    fn shorter(self) -> f32 {
+        self.width.min(self.height)
+    }
+
+    /// The longer of its axes, which `vmax` is a hundredth of.
+    fn longer(self) -> f32 {
+        self.width.max(self.height)
+    }
+}
+
 /// What the element-dependent units are worth on one element.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Context {
@@ -26,6 +57,9 @@ pub struct Context {
     pub font_size: f32,
     /// The document root's computed font size, which `rem` is a multiple of.
     pub root_font_size: f32,
+    /// The box the document is laid out in, which the viewport units are
+    /// hundredths of.
+    pub viewport: Viewport,
 }
 
 impl Default for Context {
@@ -35,6 +69,7 @@ impl Default for Context {
         Self {
             font_size: INITIAL_FONT_SIZE,
             root_font_size: INITIAL_FONT_SIZE,
+            viewport: Viewport::ZERO,
         }
     }
 }
@@ -47,12 +82,14 @@ impl Default for Context {
 pub struct Dependencies {
     font: bool,
     root_font: bool,
+    viewport_width: bool,
+    viewport_height: bool,
 }
 
 impl Dependencies {
-    /// Whether the value depends on the element at all.
+    /// Whether the value depends on anything outside itself at all.
     pub fn any(self) -> bool {
-        self.font || self.root_font
+        self.font || self.root_font || self.viewport_width || self.viewport_height
     }
 
     /// Whether it used `em`, which the element's own font size decides.
@@ -65,11 +102,23 @@ impl Dependencies {
         self.root_font
     }
 
+    /// Whether it used a unit the viewport's width decides.
+    pub fn viewport_width(self) -> bool {
+        self.viewport_width
+    }
+
+    /// Whether it used a unit the viewport's height decides.
+    pub fn viewport_height(self) -> bool {
+        self.viewport_height
+    }
+
     /// Everything either side depends on.
     pub fn union(self, other: Self) -> Self {
         Self {
             font: self.font || other.font,
             root_font: self.root_font || other.root_font,
+            viewport_width: self.viewport_width || other.viewport_width,
+            viewport_height: self.viewport_height || other.viewport_height,
         }
     }
 
@@ -78,6 +127,21 @@ impl Dependencies {
             Unit::Em => Self { font: true, ..self },
             Unit::Rem => Self {
                 root_font: true,
+                ..self
+            },
+            Unit::ViewportWidth => Self {
+                viewport_width: true,
+                ..self
+            },
+            Unit::ViewportHeight => Self {
+                viewport_height: true,
+                ..self
+            },
+            // Which axis is the shorter one is decided by both of them, so a
+            // change to either can change what these units are worth.
+            Unit::ViewportShorter | Unit::ViewportLonger => Self {
+                viewport_width: true,
+                viewport_height: true,
                 ..self
             },
         }
@@ -91,6 +155,14 @@ enum Unit {
     Em,
     /// The root element's computed font size.
     Rem,
+    /// A hundredth of the viewport's width.
+    ViewportWidth,
+    /// A hundredth of the viewport's height.
+    ViewportHeight,
+    /// A hundredth of the viewport's shorter axis.
+    ViewportShorter,
+    /// A hundredth of the viewport's longer axis.
+    ViewportLonger,
 }
 
 impl Unit {
@@ -101,6 +173,14 @@ impl Unit {
             Some(Self::Em)
         } else if written.eq_ignore_ascii_case("rem") {
             Some(Self::Rem)
+        } else if written.eq_ignore_ascii_case("vw") {
+            Some(Self::ViewportWidth)
+        } else if written.eq_ignore_ascii_case("vh") {
+            Some(Self::ViewportHeight)
+        } else if written.eq_ignore_ascii_case("vmin") {
+            Some(Self::ViewportShorter)
+        } else if written.eq_ignore_ascii_case("vmax") {
+            Some(Self::ViewportLonger)
         } else {
             None
         }
@@ -111,6 +191,10 @@ impl Unit {
         match self {
             Self::Em => value * context.font_size,
             Self::Rem => value * context.root_font_size,
+            Self::ViewportWidth => value * context.viewport.width / 100.0,
+            Self::ViewportHeight => value * context.viewport.height / 100.0,
+            Self::ViewportShorter => value * context.viewport.shorter() / 100.0,
+            Self::ViewportLonger => value * context.viewport.longer() / 100.0,
         }
     }
 }

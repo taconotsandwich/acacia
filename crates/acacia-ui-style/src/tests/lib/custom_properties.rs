@@ -17,7 +17,7 @@ fn a_var_takes_the_custom_property_declared_on_the_same_element() {
     let sheet = crate::parser::parse_stylesheet(".x { --gap: 12px; width: var(--gap); }")
         .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(12.0));
 }
@@ -27,8 +27,8 @@ fn a_custom_property_inherits_and_a_descendant_reads_it() {
     let (dom, sheet, parent, child) =
         parent_and_child(".parent { --gap: 7px; } .child { width: var(--gap); }");
 
-    let parent_style = StyleResolver::resolve(&dom, parent, None, std::slice::from_ref(&sheet));
-    let child_style = StyleResolver::resolve(&dom, child, Some(&parent_style), &[sheet]);
+    let parent_style = resolve_style(&dom, parent, None, std::slice::from_ref(&sheet));
+    let child_style = resolve_style(&dom, child, Some(&parent_style), &[sheet]);
 
     assert_eq!(parent_style.custom_properties.get("--gap"), Some("7px"));
     assert_eq!(child_style.width, LengthPercentageAuto::Px(7.0));
@@ -43,8 +43,8 @@ fn a_custom_property_inherits_and_a_descendant_reads_it() {
 fn an_element_that_declares_nothing_shares_the_environment_it_inherited() {
     let (dom, sheet, parent, child) = parent_and_child(".parent { --gap: 7px; }");
 
-    let parent_style = StyleResolver::resolve(&dom, parent, None, std::slice::from_ref(&sheet));
-    let child_style = StyleResolver::resolve(&dom, child, Some(&parent_style), &[sheet]);
+    let parent_style = resolve_style(&dom, parent, None, std::slice::from_ref(&sheet));
+    let child_style = resolve_style(&dom, child, Some(&parent_style), &[sheet]);
 
     assert!(std::sync::Arc::ptr_eq(
         &parent_style.custom_properties,
@@ -60,7 +60,7 @@ fn the_cascade_picks_one_winner_per_custom_property() {
     )
     .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(
         style.width,
@@ -75,7 +75,7 @@ fn a_var_in_a_shorthand_writes_every_longhand_it_can_write() {
     let sheet = crate::parser::parse_stylesheet(".x { --sides: 1px 2px; margin: var(--sides); }")
         .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(1.0));
     assert_eq!(style.margin.right, LengthPercentageAuto::Px(2.0));
@@ -89,7 +89,7 @@ fn a_var_with_a_fallback_uses_it_when_nothing_declares_the_name() {
     let sheet = crate::parser::parse_stylesheet(".x { width: var(--gap, 5px); }")
         .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(5.0));
 }
@@ -100,7 +100,7 @@ fn a_declaration_whose_var_stands_for_nothing_leaves_its_longhand_alone() {
     let sheet = crate::parser::parse_stylesheet(".x { width: 3px; height: var(--gap); }")
         .expect("test css must parse");
 
-    let (style, refused) = StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet]);
+    let (style, refused) = resolve_style_with_diagnostics(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(3.0));
     assert_eq!(
@@ -125,7 +125,7 @@ fn a_declaration_whose_var_reads_a_value_the_grammar_refuses_is_reported() {
     let sheet = crate::parser::parse_stylesheet(".x { --gap: banana; width: var(--gap); }")
         .expect("test css must parse");
 
-    let (style, refused) = StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet]);
+    let (style, refused) = resolve_style_with_diagnostics(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Auto);
     assert_eq!(refused.len(), 1);
@@ -140,7 +140,7 @@ fn a_custom_property_in_a_cycle_reaches_no_declaration_that_reads_it() {
     )
     .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(
         style.width,
@@ -157,7 +157,7 @@ fn a_runtime_override_may_read_a_custom_property() {
     let sheet =
         crate::parser::parse_stylesheet(".x { --gap: 4px; }").expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(4.0));
 }
@@ -168,7 +168,7 @@ fn a_custom_property_declaration_is_never_read_as_a_longhand() {
     let sheet = crate::parser::parse_stylesheet(".x { --width: 40px; }")
         .expect("test css must parse");
 
-    let (style, refused) = StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet]);
+    let (style, refused) = resolve_style_with_diagnostics(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Auto);
     assert!(refused.is_empty());
@@ -181,7 +181,7 @@ fn a_math_function_may_read_a_custom_property() {
     let sheet = crate::parser::parse_stylesheet(".x { --gap: 4px; width: calc(var(--gap) * 2); }")
         .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(8.0));
 }
@@ -192,7 +192,7 @@ fn a_custom_property_may_hold_a_whole_math_function() {
     let sheet = crate::parser::parse_stylesheet(".x { --half: calc(50% / 2); width: var(--half); }")
         .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Percent(25.0));
 }
@@ -203,7 +203,7 @@ fn a_math_function_may_be_a_var_fallback() {
     let sheet = crate::parser::parse_stylesheet(".x { width: var(--gap, calc(2px * 3)); }")
         .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(6.0));
 }
@@ -217,7 +217,7 @@ fn a_math_function_whose_var_stands_for_nothing_has_no_value() {
     let sheet = crate::parser::parse_stylesheet(".x { width: calc(var(--gap) * 2); }")
         .expect("test css must parse");
 
-    let (style, refused) = StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet]);
+    let (style, refused) = resolve_style_with_diagnostics(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Auto);
     assert_eq!(refused.len(), 1);
@@ -238,7 +238,7 @@ fn a_math_function_reading_a_custom_property_is_read_after_substitution() {
     )
     .expect("test css must parse");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(6.0));
 }

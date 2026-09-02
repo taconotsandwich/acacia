@@ -199,6 +199,9 @@ pub struct UICanvasState {
     pub external_stylesheets: Vec<Option<Stylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
+    /// Viewport the styles were last resolved against, so a canvas that is
+    /// drawn at a new size reads its viewport-relative lengths again.
+    pub last_style_viewport: Option<acacia_ui_style::Viewport>,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: acacia_window::WindowId,

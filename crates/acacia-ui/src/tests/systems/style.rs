@@ -478,7 +478,7 @@ fn authored_css_display_rules_resolve_for_preview_state() {
     );
     let mut state = build_test_state(&doc, None);
 
-    resolve_styles_for_canvas(&mut state, 0.0);
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
 
     let play = state
         .dom
@@ -565,7 +565,7 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
             face_camera: false,
         },
     );
-    resolve_styles_for_canvas(&mut state, 0.0);
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
     let title = state
         .dom
         .query_selector("#title-screen")

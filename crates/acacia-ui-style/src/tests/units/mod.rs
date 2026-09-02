@@ -1,17 +1,32 @@
 use super::*;
 
 /// The context of an element whose font size is `font_size` in a document
-/// whose root font size is `root_font_size`.
+/// whose root font size is `root_font_size`, laid out in no viewport.
 fn context(font_size: f32, root_font_size: f32) -> Context {
     Context {
         font_size,
         root_font_size,
+        viewport: Viewport::ZERO,
+    }
+}
+
+/// The context of an element in a document laid out in a `width` by `height`
+/// viewport, whose font sizes are the initial one.
+fn viewport_context(width: f32, height: f32) -> Context {
+    Context {
+        viewport: Viewport { width, height },
+        ..Context::default()
     }
 }
 
 /// `css` with its element-dependent units resolved on such an element.
 fn resolved(css: &str, font_size: f32, root_font_size: f32) -> String {
-    resolve(css, &context(font_size, root_font_size))
+    resolved_in(css, &context(font_size, root_font_size))
+}
+
+/// `css` with its element-dependent units resolved in `context`.
+fn resolved_in(css: &str, context: &Context) -> String {
+    resolve(css, context)
         .expect("the lengths must resolve")
         .0
         .into_owned()
@@ -30,6 +45,92 @@ fn a_rem_is_a_multiple_of_the_root_font_size() {
 #[test]
 fn unit_identifiers_are_case_insensitive() {
     assert_eq!(resolved("1EM 1Rem", 20.0, 10.0), "20px 10px");
+    assert_eq!(
+        resolved_in("1VW 1Vh", &viewport_context(800.0, 600.0)),
+        "8px 6px"
+    );
+}
+
+#[test]
+fn a_vw_is_a_hundredth_of_the_viewport_width() {
+    assert_eq!(
+        resolved_in("100vw", &viewport_context(800.0, 600.0)),
+        "800px"
+    );
+    assert_eq!(
+        resolved_in("25vw", &viewport_context(800.0, 600.0)),
+        "200px"
+    );
+}
+
+#[test]
+fn a_vh_is_a_hundredth_of_the_viewport_height() {
+    assert_eq!(
+        resolved_in("100vh", &viewport_context(800.0, 600.0)),
+        "600px"
+    );
+    assert_eq!(
+        resolved_in("50vh", &viewport_context(800.0, 600.0)),
+        "300px"
+    );
+}
+
+#[test]
+fn vmin_and_vmax_are_hundredths_of_the_shorter_and_the_longer_side() {
+    let landscape = viewport_context(800.0, 600.0);
+    assert_eq!(resolved_in("10vmin 10vmax", &landscape), "60px 80px");
+
+    let portrait = viewport_context(600.0, 800.0);
+    assert_eq!(
+        resolved_in("10vmin 10vmax", &portrait),
+        "60px 80px",
+        "which side is shorter is what decides, not which one is the width"
+    );
+
+    let square = viewport_context(500.0, 500.0);
+    assert_eq!(resolved_in("10vmin 10vmax", &square), "50px 50px");
+}
+
+#[test]
+fn a_viewport_unit_written_inside_a_function_is_resolved_too() {
+    assert_eq!(
+        resolved_in(
+            "min(50vw, calc(100vh - 2rem))",
+            &viewport_context(800.0, 600.0)
+        ),
+        "min(400px, calc(600px - 32px))"
+    );
+}
+
+#[test]
+fn a_reading_says_which_viewport_axis_it_measured() {
+    assert!(dependencies("100vw").viewport_width());
+    assert!(!dependencies("100vw").viewport_height());
+    assert!(dependencies("100vh").viewport_height());
+    assert!(!dependencies("100vh").viewport_width());
+
+    for both_axes in ["100vmin", "100vmax"] {
+        let dependencies = dependencies(both_axes);
+        assert!(
+            dependencies.viewport_width() && dependencies.viewport_height(),
+            "`{both_axes}` is worth whichever side wins, so either one changing changes it"
+        );
+    }
+}
+
+#[test]
+fn a_viewport_unit_is_no_font_dependency_and_a_font_unit_is_no_viewport_one() {
+    let viewport = dependencies("1vw + 1vh");
+    assert!(!viewport.font() && !viewport.root_font());
+    let font = dependencies("calc(1em + 1rem)");
+    assert!(!font.viewport_width() && !font.viewport_height());
+}
+
+#[test]
+fn a_document_laid_out_in_no_viewport_measures_viewport_units_at_nothing() {
+    let context = Context::default();
+    assert_eq!(context.viewport, Viewport::ZERO);
+    assert_eq!(resolved_in("100vw 100vh", &context), "0px 0px");
 }
 
 #[test]
@@ -70,6 +171,8 @@ fn a_reading_says_which_units_it_used() {
 
     let both = dependencies("calc(1em + 1rem)");
     assert!(both.font() && both.root_font() && both.any());
+
+    assert!(dependencies("100vw").any());
 }
 
 #[test]
@@ -84,6 +187,9 @@ fn a_unit_written_in_a_var_fallback_is_a_dependency_too() {
 fn dependencies_are_the_union_of_what_each_value_used() {
     let font = dependencies("2em");
     let root = dependencies("2rem");
+    let both = font.union(root).union(dependencies("100vh"));
+    assert!(both.font() && both.root_font() && both.viewport_height());
+    assert!(!both.viewport_width());
     let both = font.union(root);
     assert!(both.font() && both.root_font());
     assert_eq!(both, root.union(font), "the union does not depend on order");

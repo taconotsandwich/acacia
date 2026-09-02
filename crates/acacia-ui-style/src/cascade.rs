@@ -48,13 +48,18 @@ struct MatchedDeclaration<'a> {
 }
 
 impl StyleResolver {
+    /// The computed style of one element.
+    ///
+    /// `viewport` is the box the document is laid out in, which the cascade
+    /// cannot know by itself and which the viewport units are hundredths of.
     pub fn resolve(
         dom: &dyn DomAccess,
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
+        viewport: units::Viewport,
     ) -> ComputedStyle {
-        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets).0
+        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets, viewport).0
     }
 
     /// Resolve, also returning a diagnostic for every longhand whose winning
@@ -69,6 +74,7 @@ impl StyleResolver {
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
+        viewport: units::Viewport,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
         // The element's own declarations outlive the match list that borrows
         // them.
@@ -158,6 +164,7 @@ impl StyleResolver {
                 Some(parent) => parent.root_font_size,
                 None => units::INITIAL_FONT_SIZE,
             },
+            viewport,
         };
         let mut dependencies = units::Dependencies::default();
         let font_size = winners

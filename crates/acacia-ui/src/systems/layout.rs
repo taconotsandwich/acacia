@@ -18,10 +18,14 @@ use super::{mark_canvas_layout_dirty, ui_frame_context};
 mod viewport;
 
 pub(super) use viewport::{
-    authoring_screen_camera_target, canvas_layout_size, canvas_viewport_size,
+    authoring_screen_camera_target, canvas_layout_size, canvas_size,
     screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
     window_logical_sizes_into, window_scale_factors_into,
 };
+// The layout size is what this crate asks for; the viewport the canvas sits in
+// is a step on the way to it, and only the tests read that step on its own.
+#[cfg(test)]
+pub(super) use viewport::canvas_viewport_size;
 
 // ---------------------------------------------------------------------------
 // Layout: run Taffy at the current viewport size
@@ -40,15 +44,9 @@ pub fn ui_layout_system(world: &mut World) {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        let Some((vp_w, vp_h)) = canvas_viewport_size(
-            state,
-            &frame_context.window_sizes,
-            frame_context.authoring_preview.as_ref(),
-            &frame_context.camera_viewports,
-        ) else {
+        let Some((canvas_w, canvas_h)) = canvas_size(state, &frame_context) else {
             continue;
         };
-        let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
         if layout_size_changed(state.last_layout_size, canvas_w, canvas_h) {
             mark_canvas_layout_dirty(state);
             state.last_layout_size = Some([canvas_w, canvas_h]);

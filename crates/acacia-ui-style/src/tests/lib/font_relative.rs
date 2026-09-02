@@ -6,7 +6,7 @@
 fn one_element(css: &str) -> ComputedStyle {
     let dom = TestDom::single("div").with_class("x");
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
-    StyleResolver::resolve(&dom, 0, None, &[sheet])
+    resolve_style(&dom, 0, None, &[sheet])
 }
 
 /// The computed styles of a root element and a child under it, both matched by
@@ -18,8 +18,8 @@ fn root_and_child(css: &str) -> (ComputedStyle, ComputedStyle) {
     let dom = builder.build();
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
 
-    let root_style = StyleResolver::resolve(&dom, root, None, std::slice::from_ref(&sheet));
-    let child_style = StyleResolver::resolve(&dom, child, Some(&root_style), &[sheet]);
+    let root_style = resolve_style(&dom, root, None, std::slice::from_ref(&sheet));
+    let child_style = resolve_style(&dom, child, Some(&root_style), &[sheet]);
     (root_style, child_style)
 }
 
@@ -157,7 +157,7 @@ fn a_font_relative_value_the_grammar_refuses_is_reported() {
     let sheet = crate::parser::parse_stylesheet(".x { width: calc(2em + 10%); }")
         .expect("test css must parse");
 
-    let (style, diagnostics) = StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet]);
+    let (style, diagnostics) = resolve_style_with_diagnostics(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.width, LengthPercentageAuto::Auto);
     assert_eq!(diagnostics.len(), 1);

@@ -60,6 +60,7 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
         external_stylesheets: Vec::new(),
         needs_full_rebuild: false,
         last_layout_size: None,
+        last_style_viewport: None,
         render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

@@ -45,7 +45,7 @@ pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,
     DeclarationTarget, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic, StyleRefusal,
 };
-pub use units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
+pub use units::{Dependencies as UnitDependencies, Viewport, INITIAL_FONT_SIZE};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

@@ -2,6 +2,27 @@ use super::*;
 use crate::specified::Declaration;
 use crate::selector::DomAccess;
 
+/// Resolve one element of a document that is laid out in no viewport: a test
+/// that writes no viewport-relative unit does not depend on one.
+fn resolve_style(
+    dom: &dyn DomAccess,
+    node: u32,
+    parent: Option<&ComputedStyle>,
+    stylesheets: &[Stylesheet],
+) -> ComputedStyle {
+    StyleResolver::resolve(dom, node, parent, stylesheets, Viewport::ZERO)
+}
+
+/// The same, with every value the cascade refused.
+fn resolve_style_with_diagnostics(
+    dom: &dyn DomAccess,
+    node: u32,
+    parent: Option<&ComputedStyle>,
+    stylesheets: &[Stylesheet],
+) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+    StyleResolver::resolve_with_diagnostics(dom, node, parent, stylesheets, Viewport::ZERO)
+}
+
 struct TestDom {
     nodes: Vec<TestDomNode>,
 }
@@ -133,7 +154,7 @@ fn specificity_ordering_id_beats_class_beats_type() {
 
     let dom = TestDom::single("div").with_id("myid").with_class("cls");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
         (style.color.b - 1.0).abs() < 0.01,
         "ID selector should win: color should be blue, got {:?}",
@@ -149,7 +170,7 @@ fn cascade_later_rule_wins() {
         "#;
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("a");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
         (style.color.g - 0.502).abs() < 0.01,
         "Later rule should win: color should be green, got {:?}",
@@ -166,7 +187,7 @@ fn important_overrides_specificity() {
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_id("myid").with_class("cls");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
         (style.color.r - 1.0).abs() < 0.01,
         "!important should override higher specificity: got {:?}",
@@ -182,10 +203,10 @@ fn inherited_properties_from_parent() {
     let sheet = parse_stylesheet(css).unwrap();
 
     let parent_dom = TestDom::single("div").with_class("parent");
-    let parent_style = StyleResolver::resolve(&parent_dom, 0, None, std::slice::from_ref(&sheet));
+    let parent_style = resolve_style(&parent_dom, 0, None, std::slice::from_ref(&sheet));
 
     let child_dom = TestDom::single("span");
-    let child_style = StyleResolver::resolve(
+    let child_style = resolve_style(
         &child_dom,
         0,
         Some(&parent_style),
@@ -210,7 +231,7 @@ fn parses_font_family_fallback_list() {
         "#;
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("text");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.font_family, "GraphicPixel,monospace");
 }
@@ -220,7 +241,7 @@ fn invalid_css_falls_back_to_initial() {
     let css = ".x { width: banana; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(
         style.width,
         LengthPercentageAuto::Auto,
@@ -233,7 +254,7 @@ fn ua_defaults_apply_when_no_author_rules() {
     // The UA stylesheet sets `body { margin: 8px; }`.
     // With no author rules, a "body" element should get margin 8px.
     let dom = TestDom::single("body");
-    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    let style = resolve_style(&dom, 0, None, &[]);
     assert_eq!(
         style.margin.top,
         LengthPercentageAuto::Px(8.0),
@@ -247,7 +268,7 @@ fn ua_defaults_apply_when_no_author_rules() {
 fn ua_hides_document_metadata_elements() {
     for tag in ["head", "style", "script", "link", "meta", "title"] {
         let dom = TestDom::single(tag);
-        let style = StyleResolver::resolve(&dom, 0, None, &[]);
+        let style = resolve_style(&dom, 0, None, &[]);
         assert_eq!(
             style.display,
             Display::None,
@@ -264,7 +285,7 @@ fn author_overrides_ua_at_equal_specificity() {
     let css = "body { margin: 0; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("body");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(
         style.margin.top,
         LengthPercentageAuto::Px(0.0),
@@ -283,7 +304,7 @@ fn author_important_overrides_ua_important() {
     let css = "body { margin: 0 !important; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("body");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(
         style.margin.top,
         LengthPercentageAuto::Px(0.0),
@@ -300,7 +321,7 @@ fn inline_style_overrides_author_stylesheet() {
         .with_class("x")
         .with_inline_style("color: blue; width: 32px;");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert!(
         (style.color.b - 1.0).abs() < 0.01,
@@ -316,7 +337,7 @@ fn runtime_inline_style_property_overrides_style_attribute() {
         .with_inline_style("width: 10px; color: red;")
         .with_inline_style_property("width", "64px");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    let style = resolve_style(&dom, 0, None, &[]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(64.0));
     assert!(
@@ -330,7 +351,7 @@ fn shorthand_expands_before_the_cascade_so_a_later_longhand_wins() {
     let sheet = parse_stylesheet(".x { margin: 4px; margin-left: 10px; }").unwrap();
     let dom = TestDom::single("div").with_class("x");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
@@ -344,7 +365,7 @@ fn runtime_longhand_overrides_a_shorthand_from_the_style_attribute() {
         .with_inline_style("margin: 4px;")
         .with_inline_style_property("margin-left", "10px");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    let style = resolve_style(&dom, 0, None, &[]);
 
     assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));

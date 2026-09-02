@@ -21,3 +21,4 @@ include!("text_transform.rs");
 include!("font_style.rs");
 include!("custom_properties.rs");
 include!("font_relative_units.rs");
+include!("viewport_units.rs");

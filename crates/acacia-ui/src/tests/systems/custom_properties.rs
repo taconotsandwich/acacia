@@ -27,7 +27,7 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
         custom_property_css("4px")
     ));
     let mut state = build_test_state(&doc, None);
-    resolve_styles_for_canvas(&mut state, 0.0);
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
 
     let root = state.dom.query_selector("#root").expect("root");
     let reader = state.dom.query_selector("#reader").expect("reader");
@@ -60,7 +60,7 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
         acacia_ui_style::LengthPercentageAuto::Px(42.0);
     state.dom.node_mut(root).dirty |= DirtyFlags::STYLE_DIRTY;
 
-    resolve_styles_for_canvas(&mut state, 0.0);
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
 
     assert_eq!(
         state.dom.node(reader).computed_style.width,

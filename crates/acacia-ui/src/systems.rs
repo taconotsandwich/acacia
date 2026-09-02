@@ -74,7 +74,7 @@ use acacia_ui_paint::{
     UiTextInstance, UiWorldSpaceDrawList,
 };
 #[cfg(test)]
-use acacia_ui_style::{Display, TextAlign};
+use acacia_ui_style::{Display, TextAlign, Viewport};
 #[cfg(test)]
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 #[cfg(test)]

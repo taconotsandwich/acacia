@@ -4,7 +4,7 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
-use acacia_ui_style::{damage_between, descriptor, StyleResolver, UiDamage};
+use acacia_ui_style::{damage_between, descriptor, StyleResolver, UiDamage, Viewport};
 
 use crate::canvas_state::{UICanvasState, UiDocumentStore};
 use crate::css_loader::CascadingStyleSheets;
@@ -158,16 +158,34 @@ pub fn ui_css_restyle_system(world: &mut World) {
 
 pub fn ui_style_resolution_system(world: &mut World) {
     let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+    let frame_context = super::ui_frame_context(world);
 
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        resolve_styles_for_canvas(state, time_secs);
+        // A canvas whose viewport is not known yet is laid out in nothing, and
+        // hundredths of nothing are nothing. The size is recorded either way,
+        // so the values that read it are resolved again once it is known.
+        let (width, height) =
+            super::layout::canvas_size(state, &frame_context).unwrap_or((0.0, 0.0));
+        resolve_styles_for_canvas(state, Viewport { width, height }, time_secs);
     }
 }
 
-pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f64) {
+pub(super) fn resolve_styles_for_canvas(
+    state: &mut UICanvasState,
+    viewport: Viewport,
+    time_secs: f64,
+) {
+    // The viewport is the whole document's, not one element's: a dimension of
+    // it that changed reaches every element that measured against that axis,
+    // wherever it sits in the tree.
+    if state.last_style_viewport != Some(viewport) {
+        let previous = state.last_style_viewport.replace(viewport);
+        restyle_viewport_readers(&mut state.dom, previous, viewport);
+    }
     let node_count = state.dom.nodes.len();
     for i in 0..node_count {
         let idx = i as u32;
@@ -192,6 +210,7 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
                 idx,
                 parent_style.as_ref(),
                 &state.stylesheets,
+                viewport,
             );
             // A winning declaration the cascade cannot read leaves its longhand
             // at the value it inherited. Say so: a runtime override that never
@@ -299,6 +318,34 @@ fn restyle_inherited_font_size(dom: &mut DomTree, node: u32) {
     for slot in 0..dom.nodes[node as usize].children.len() {
         let child = dom.nodes[node as usize].children[slot];
         dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+    }
+}
+
+/// Mark every element that measured a length against a viewport dimension
+/// that changed for restyling.
+///
+/// A viewport unit says nothing about where its element sits, so this is a
+/// pass over the document rather than a walk down it, and each axis is asked
+/// separately: a window that grew only wider leaves the `vh` lengths alone.
+/// A canvas that had no viewport yet has both axes to answer for.
+fn restyle_viewport_readers(dom: &mut DomTree, previous: Option<Viewport>, viewport: Viewport) {
+    let (width_changed, height_changed) = match previous {
+        Some(previous) => (
+            previous.width != viewport.width,
+            previous.height != viewport.height,
+        ),
+        None => (true, true),
+    };
+    if !width_changed && !height_changed {
+        return;
+    }
+    for node in &mut dom.nodes {
+        let dependencies = node.computed_style.unit_dependencies;
+        if (width_changed && dependencies.viewport_width())
+            || (height_changed && dependencies.viewport_height())
+        {
+            node.dirty |= DirtyFlags::STYLE_DIRTY;
+        }
     }
 }
 

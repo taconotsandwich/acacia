@@ -13,6 +13,7 @@ use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 use crate::canvas_state::UICanvasState;
+use crate::systems::UiFrameContext;
 
 fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
     let scale = (ws.scale_factor as f32).max(0.0001);
@@ -131,6 +132,24 @@ pub(crate) fn canvas_layout_size(
             }
         },
     }
+}
+
+/// The box the document is laid out in: the canvas' own size inside the
+/// viewport it is drawn into.
+///
+/// Layout measures the document against it and the viewport units are
+/// hundredths of it, so both read the same answer from here.
+pub(crate) fn canvas_size(
+    state: &UICanvasState,
+    frame_context: &UiFrameContext,
+) -> Option<(f32, f32)> {
+    let (viewport_width, viewport_height) = canvas_viewport_size(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    Some(canvas_layout_size(state, viewport_width, viewport_height))
 }
 
 fn scale_with_screen_size_canvas_size(
