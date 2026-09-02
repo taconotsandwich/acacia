@@ -203,7 +203,10 @@ fn a_unitless_zero_is_a_number_inside_a_math_function() {
 #[test]
 fn a_unit_the_engine_does_not_have_is_no_value() {
     assert!(!parses("calc(10q + 1px)"));
-    assert!(!parses("calc(1deg)"));
+    assert!(
+        !parses("calc(1grad)"),
+        "an angle unit this engine has no reading for is no angle here either"
+    );
     assert!(
         !parses("calc(10em + 1px)"),
         "an element-dependent unit is worth pixels before math reads it, so \
@@ -237,4 +240,20 @@ fn an_empty_or_unfinished_function_is_no_value() {
 fn a_reference_that_was_never_substituted_has_no_value() {
     assert!(!parses("calc(var(--gap) * 2)"));
     assert!(!parses("min(var(--gap), 4px)"));
+}
+
+#[test]
+fn an_angle_and_a_time_are_dimensions_of_their_own() {
+    assert_eq!(value("calc(1turn / 4)"), Ok(Value::Deg(90.0)));
+    assert_eq!(value("calc(30deg + 60deg)"), Ok(Value::Deg(90.0)));
+    assert_eq!(value("min(1s, 500ms)"), Ok(Value::Seconds(0.5)));
+    assert_eq!(value("calc(250ms * 2)"), Ok(Value::Seconds(0.5)));
+}
+
+#[test]
+fn dimensions_that_do_not_combine_have_no_value_whichever_they_are() {
+    assert_eq!(value("calc(1deg + 1s)"), Err(MathError::Dimension));
+    assert_eq!(value("calc(1s + 1px)"), Err(MathError::Dimension));
+    assert_eq!(value("calc(90deg * 90deg)"), Err(MathError::Dimension));
+    assert_eq!(value("calc(1px / 1s)"), Err(MathError::Dimension));
 }

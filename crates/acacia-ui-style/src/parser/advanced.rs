@@ -134,22 +134,15 @@ pub(crate) fn parse_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     }
 }
 
+/// `<time [0s,inf]>`: how long a transition takes, in seconds.
+///
+/// A negative duration is no duration at all, and refusing it here drops the
+/// whole `transition` value: one unreadable entry in a comma-separated list
+/// leaves the declaration saying nothing, which is what CSS asks for and what
+/// keeps a half-read list from reaching the transition runtime.
 pub(crate) fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
-    let token = input.next().map_err(|_| ())?;
-    match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } => {
-            if unit.eq_ignore_ascii_case("s") {
-                Ok(value)
-            } else if unit.eq_ignore_ascii_case("ms") {
-                Ok(value / 1000.0)
-            } else {
-                Err(())
-            }
-        }
-        _ => Err(()),
-    }
+    let seconds = crate::dimension::time(input)?;
+    (seconds >= 0.0).then_some(seconds).ok_or(())
 }
 
 pub(crate) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {

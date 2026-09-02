@@ -4,6 +4,7 @@ pub mod calc;
 pub mod cascade;
 pub mod computed;
 pub mod custom;
+pub mod dimension;
 pub mod parser;
 pub mod property;
 pub mod pseudo;
@@ -19,6 +20,7 @@ pub use authoring::{
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
+pub use dimension::{parse_angle, parse_time, Angle};
 pub use parser::{
     parse_inline_style, parse_inline_style_with_diagnostics, parse_style_rule, parse_stylesheet,
     parse_stylesheet_with_diagnostics, CanonicalSelector, CssDiagnostic, CssDropReason,

@@ -13,6 +13,11 @@
 //! finite numbers: every node is checked as it is evaluated, so an overflow is
 //! caught where it happens instead of being stored as an infinity.
 //!
+//! An angle and a time are dimensions here too, each normalized to the one
+//! unit the engine keeps it in, so `calc(1turn / 4)` is a quarter turn and
+//! `min(1s, 500ms)` is half a second. Mixing dimensions is refused the same
+//! way as anywhere else: `calc(1deg + 1s)` has no value.
+//!
 //! A length and a percentage are two dimensions here, so `calc(100% - 20px)`
 //! has no value either. A computed length in this engine is one number in one
 //! unit, and there is nowhere to keep a sum whose two halves resolve against
@@ -31,13 +36,21 @@ pub enum Value {
     /// A percentage, on the same 0-to-100 scale as the computed values that
     /// take one.
     Percent(f32),
+    /// An angle in degrees, whichever unit it was written in.
+    Deg(f32),
+    /// A duration in seconds, whichever unit it was written in.
+    Seconds(f32),
 }
 
 impl Value {
     /// The magnitude, without its dimension.
     fn scalar(self) -> f32 {
         match self {
-            Self::Number(value) | Self::Px(value) | Self::Percent(value) => value,
+            Self::Number(value)
+            | Self::Px(value)
+            | Self::Percent(value)
+            | Self::Deg(value)
+            | Self::Seconds(value) => value,
         }
     }
 
@@ -47,6 +60,8 @@ impl Value {
             Self::Number(_) => Self::Number(scalar),
             Self::Px(_) => Self::Px(scalar),
             Self::Percent(_) => Self::Percent(scalar),
+            Self::Deg(_) => Self::Deg(scalar),
+            Self::Seconds(_) => Self::Seconds(scalar),
         }
     }
 
@@ -84,7 +99,8 @@ pub enum MathError {
 /// arguments fold into nested nodes, which is the same value either way.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
-    /// A number, a length, or a percentage written in the expression.
+    /// A number, a length, a percentage, an angle, or a time written in the
+    /// expression.
     Leaf(Value),
     /// `left + right`, of one dimension.
     Sum(Box<Expression>, Box<Expression>),
@@ -252,6 +268,22 @@ fn sum<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i, 
     Ok(left)
 }
 
+/// The value a dimension token carries, when its unit is one this engine
+/// reads.
+///
+/// Angles and times are normalized here exactly as they are outside a math
+/// function, and by the same reading: `calc(1turn / 4)` and `90deg` are the
+/// same quarter turn.
+fn dimension_leaf(value: f32, unit: &str) -> Option<Value> {
+    if unit.eq_ignore_ascii_case("px") {
+        return Some(Value::Px(value));
+    }
+    if let Some(angle) = crate::dimension::in_angle_unit(value, unit) {
+        return Some(Value::Deg(angle.degrees()));
+    }
+    crate::dimension::in_time_unit(value, unit).map(Value::Seconds)
+}
+
 /// A `+` or `-` with the whitespace CSS requires on both sides of it.
 ///
 /// The space is part of the operator: the tokenizer reads `10px -5px` as two
@@ -314,7 +346,9 @@ fn value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i
         }
         Token::Dimension {
             value, ref unit, ..
-        } if unit.eq_ignore_ascii_case("px") => Ok(Expression::Leaf(Value::Px(value))),
+        } => dimension_leaf(value, unit)
+            .map(Expression::Leaf)
+            .ok_or_else(|| location.new_custom_error(())),
         Token::ParenthesisBlock => input.parse_nested_block(sum),
         other => Err(location.new_unexpected_token_error(other)),
     }

@@ -32,7 +32,7 @@ pub(crate) fn parse_length_percentage<'i, 't>(
     let math = input.try_parse(|input| match calc::parse(input)? {
         calc::Value::Px(value) => Ok(LengthPercentage::Px(value)),
         calc::Value::Percent(value) => Ok(LengthPercentage::Percent(value)),
-        calc::Value::Number(_) => Err(()),
+        calc::Value::Number(_) | calc::Value::Deg(_) | calc::Value::Seconds(_) => Err(()),
     });
     if let Ok(value) = math {
         return Ok(value);
