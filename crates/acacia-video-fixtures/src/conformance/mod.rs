@@ -14,6 +14,7 @@
 //! stated per-backend amount, and that amount is measured by
 //! [`BackendRun::measured_max_delta`] rather than assumed.
 
+mod catalog;
 mod reference;
 mod suite;
 
@@ -22,6 +23,7 @@ use std::sync::Arc;
 
 use acacia_video::{BackendId, DecodeRequest, VideoSource};
 
+pub use catalog::committed_fixtures;
 pub use suite::{record_rav1d_reference, run_every_backend, BackendRun, ConformanceSuite};
 
 /// The canonical registry name of the backend that defines stored references.
@@ -281,3 +283,6 @@ impl fmt::Display for ReferenceRecordError {
 }
 
 impl std::error::Error for ReferenceRecordError {}
+
+#[cfg(test)]
+mod tests;
