@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::verify::{InventoryPackage, StepResource};
+use crate::verify::{HostPlatform, InventoryPackage, StepKind, StepResource};
 
 fn inventory() -> CargoInventory {
     CargoInventory {
@@ -74,6 +74,30 @@ fn each_feature_entry_selects_only_that_feature() {
 
     assert_eq!(selections, BTreeSet::from(["default", "parallel", "std"]));
     assert!(selections.iter().all(|feature| !feature.contains(',')));
+}
+
+#[test]
+fn editor_closure_checks_require_a_unix_desktop_host() {
+    let unix_desktop = StepKind::HostRequired(HostPlatform::UnixDesktop);
+    assert_eq!(feature_step("acacia-editor", None).kind, unix_desktop);
+    assert_eq!(
+        feature_step("acacia-editor-shell", Some("default")).kind,
+        unix_desktop
+    );
+    assert_eq!(
+        feature_step("acacia-cli", Some("editor")).kind,
+        unix_desktop
+    );
+    assert_eq!(feature_step("acacia-cli", Some("full")).kind, unix_desktop);
+    assert_eq!(
+        feature_step("acacia-cli", Some("import")).kind,
+        StepKind::Command
+    );
+    assert_eq!(feature_step("acacia-cli", None).kind, StepKind::Command);
+    assert_eq!(
+        feature_step("acacia-core", Some("std")).kind,
+        StepKind::Command
+    );
 }
 
 #[test]
