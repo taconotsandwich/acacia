@@ -152,6 +152,27 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
         }
     }
 
+    /// <summary>
+    /// Load state of the morph target data backing this renderer's blend shapes.
+    /// Weights may be written before the data loads; they are buffered and applied
+    /// once the state reaches <see cref="AssetState.Loaded"/>.
+    /// </summary>
+    public AssetState State
+    {
+        get
+        {
+            unsafe
+            {
+                byte state;
+                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity.Inner, (nint)(&state)));
+                return (AssetState)state;
+            }
+        }
+    }
+
+    /// <summary>True once this renderer's morph target data has finished loading.</summary>
+    public bool IsReady => State == AssetState.Loaded;
+
     /// <summary>Returns the blend shape name at the given index, or null when the index is out of range.</summary>
     public string? GetBlendShapeName(int index)
     {
@@ -386,12 +407,12 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
             throw new ArgumentOutOfRangeException(nameof(index), "Blend shape index must be non-negative.");
     }
 
-    private static byte[] EncodeBlendShapeName(string name)
+    internal static byte[] EncodeBlendShapeName(string name)
     {
         return RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
     }
 
-    private static void ThrowIfFailed(StatusCode status)
+    internal static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Native SkinnedMeshRenderer3D call failed", status));

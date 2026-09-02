@@ -94,6 +94,7 @@
     <Compile Remove="Animation/AnimationCurve.cs" />
     <Compile Remove="Animation3D/AnimationGraph*.cs" />
     <Compile Remove="Animation3D/Animator3D*.cs" />
+    <Compile Remove="Animation3D/ImportedMorphBinding.cs" />
     <Compile Remove="Animation3D/MontageHandle.cs" />
     <Compile Remove="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
@@ -160,6 +161,7 @@
     <Compile Remove="Rendering3D/BillboardRenderer.cs" />
     <Compile Remove="Cameras3D/**/*.cs" />
     <Compile Remove="Rendering3D/Decal.cs" />
+    <Compile Remove="Animation3D/ImportedMorphBinding.cs" />
     <Compile Remove="Lighting3D/**/*.cs" />
     <Compile Remove="Rendering3D/LineRenderer3D.cs" />
     <Compile Remove="Rendering/LitMaterial.cs" />

@@ -62,6 +62,20 @@ name = "vrc.v_ih"
     }
 
     [Fact]
+    public void MorphBindingsGenerator_EmitsCodeThatCompilesAgainstTheEngine()
+    {
+        GeneratorRunResult result = RunMorphGenerator(
+            "Lapwing.Game",
+            out Compilation output,
+            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", LapwingHeadDescriptor));
+
+        Assert.Empty(result.Diagnostics);
+        Assert.DoesNotContain(
+            output.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
     public void MorphBindingsGenerator_SignatureIgnoresTargetOrder()
     {
         const string reversed = """

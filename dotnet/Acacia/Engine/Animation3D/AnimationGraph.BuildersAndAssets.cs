@@ -163,8 +163,20 @@ public sealed class MirrorMappingAsset : Asset;
 [AssetCatalogType("acacia.animation3d.motiondatabase")]
 public sealed class MotionDatabaseAsset : Asset;
 
+/// <summary>Morph target data loaded through the AssetServer.</summary>
 [AssetCatalogType("acacia.animation3d.morphtargetdata")]
-public sealed class MorphTargetDataAsset : Asset;
+public sealed class MorphTargetDataAsset : Asset
+{
+    private readonly AssetServerAssetState _state;
+
+    internal MorphTargetDataAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _state = new AssetServerAssetState(handle);
+    }
+
+    internal ulong Handle => _state.Handle;
+}
 
 [AssetCatalogType("acacia.animation3d.parameterlayout")]
 public sealed class ParameterLayoutAsset : Asset;
