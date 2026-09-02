@@ -96,7 +96,7 @@ mod package_manifest_refresh;
 mod paths;
 #[path = "project/script_freshness.rs"]
 mod script_freshness;
-#[path = "project/scripts.rs"]
+#[path = "project/scripts/mod.rs"]
 mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
