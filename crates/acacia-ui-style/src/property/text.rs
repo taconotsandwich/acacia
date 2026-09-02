@@ -1,0 +1,208 @@
+//! The value types of the text and font longhands.
+//!
+//! They are grouped here because they are one concern: what an author may
+//! write about text, and what the shaper and the painter read back.
+
+use serde::{Deserialize, Serialize};
+
+use super::Color;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextAlign {
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+/// How white space in an element's text is collapsed and whether its lines
+/// wrap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WhiteSpace {
+    Normal,
+    Nowrap,
+    Pre,
+    PreWrap,
+    PreLine,
+    BreakSpaces,
+}
+
+impl WhiteSpace {
+    /// Whether a segment break in the source survives preparation as a forced
+    /// line break instead of collapsing with the white space around it.
+    pub fn preserves_breaks(self) -> bool {
+        !matches!(self, Self::Normal | Self::Nowrap)
+    }
+
+    /// Whether a run of spaces and tabs is kept verbatim instead of collapsing
+    /// to a single space.
+    pub fn preserves_spaces(self) -> bool {
+        matches!(self, Self::Pre | Self::PreWrap | Self::BreakSpaces)
+    }
+
+    /// Whether lines break to fit the available width.
+    pub fn wraps(self) -> bool {
+        !matches!(self, Self::Nowrap | Self::Pre)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum LineHeight {
+    Normal,
+    Number(f32),
+    Px(f32),
+    Percent(f32),
+}
+
+impl LineHeight {
+    pub fn resolve(self, font_size: f32) -> f32 {
+        match self {
+            Self::Normal => font_size * 1.2,
+            Self::Number(value) => font_size * value,
+            Self::Px(value) => value,
+            Self::Percent(value) => font_size * value / 100.0,
+        }
+    }
+}
+
+/// The `normal | <length>` value shared by CSS `letter-spacing`, which spaces
+/// every shaped cluster, and CSS `word-spacing`, which spaces only the word
+/// separators. The two properties differ in where the spacing lands, not in
+/// what an author may write.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum TextSpacing {
+    /// The font's own advances, with nothing added.
+    Normal,
+    /// A pixel length. Negative values tighten the text.
+    Px(f32),
+}
+
+impl TextSpacing {
+    /// The spacing to add at each affected boundary, in logical pixels.
+    ///
+    /// `normal` is zero spacing: this engine never redistributes spacing for
+    /// justification, so `normal` and `0px` shape identically.
+    pub fn resolve(self) -> f32 {
+        match self {
+            Self::Normal => 0.0,
+            Self::Px(value) => value,
+        }
+    }
+}
+
+/// CSS `overflow-wrap`: whether a word too long for its line may be broken
+/// rather than left to overflow.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OverflowWrap {
+    /// Break only where Unicode offers an opportunity. A word longer than the
+    /// line overflows it.
+    #[default]
+    Normal,
+    /// Break inside a word when it cannot fit a line of its own.
+    BreakWord,
+    /// The same breaking as `break-word`. The two differ only in intrinsic
+    /// sizing, where `anywhere` lets the emergency breaks shrink a box's
+    /// min-content width and `break-word` does not.
+    Anywhere,
+}
+
+/// CSS `word-break`: how breaking works inside a word.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WordBreak {
+    /// Unicode's opportunities as they come, which break between the
+    /// characters of scripts written without spaces.
+    #[default]
+    Normal,
+    /// Break between any two characters, whether or not the word would fit.
+    BreakAll,
+    /// Suppress the opportunities inside a word, so a script written without
+    /// spaces breaks only where punctuation or a space allows it.
+    KeepAll,
+}
+
+/// CSS `text-overflow`: how a line that does not fit its box ends.
+///
+/// This is a property of the block container, not of the text inside it, and
+/// like CSS it is not inherited: a box states how its own lines end.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextOverflow {
+    /// Keep every cluster. The box clips whatever hangs out of it, mid-glyph if
+    /// that is where its edge falls.
+    #[default]
+    Clip,
+    /// Replace the clusters that hang out of the box with a horizontal
+    /// ellipsis, placed so that the ellipsis itself stays inside the box.
+    Ellipsis,
+}
+
+/// CSS `text-decoration-line`: which rules a text draws through, under, and
+/// over itself.
+///
+/// CSS writes this as `none | [underline || overline || line-through]`, so the
+/// three combine freely and `none` is simply all of them off. It inherits here
+/// even though CSS does not inherit it: CSS instead propagates a box's
+/// decoration onto the text of its in-flow descendants, and because this engine
+/// paints each text run with its own style, inheriting is what draws the
+/// ancestor's rule across the descendants it covers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TextDecorationLine {
+    pub underline: bool,
+    pub overline: bool,
+    pub line_through: bool,
+}
+
+impl TextDecorationLine {
+    /// No rule at all, which is the initial value.
+    pub const NONE: Self = Self {
+        underline: false,
+        overline: false,
+        line_through: false,
+    };
+
+    /// Whether this value draws nothing.
+    pub const fn is_none(self) -> bool {
+        !self.underline && !self.overline && !self.line_through
+    }
+}
+
+/// CSS `text-decoration-color`: the colour the rules paint in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum TextDecorationColor {
+    /// `currentcolor`, the initial value: the rules take the colour the text
+    /// they decorate paints in.
+    #[default]
+    CurrentColor,
+    /// An explicit colour, which lets a rule differ from its text.
+    Color(Color),
+}
+
+impl TextDecorationColor {
+    /// The colour to paint a rule in, given the colour its text paints in.
+    pub fn resolve(self, current: Color) -> Color {
+        match self {
+            Self::CurrentColor => current,
+            Self::Color(color) => color,
+        }
+    }
+}
+
+/// CSS `text-decoration-thickness`: how thick the rules are.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum TextDecorationThickness {
+    /// The thickness the font states for the rule being drawn, which is the
+    /// initial value and the reason a decoration follows the text it marks.
+    #[default]
+    Auto,
+    /// A pixel length, which overrides the font for every rule alike.
+    Px(f32),
+}
+
+impl TextDecorationThickness {
+    /// The thickness to paint, given the one the font states for this rule.
+    pub fn resolve(self, from_font: f32) -> f32 {
+        match self {
+            Self::Auto => from_font,
+            Self::Px(value) => value,
+        }
+    }
+}

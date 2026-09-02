@@ -4,6 +4,9 @@ pub mod registry;
 
 use acacia_ui_api::UiPropertyId;
 
+mod text;
+pub use text::*;
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LengthPercentageAuto {
     Px(f32),
@@ -185,95 +188,6 @@ pub enum AlignContent {
     Stretch,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum LineHeight {
-    Normal,
-    Number(f32),
-    Px(f32),
-    Percent(f32),
-}
-
-impl LineHeight {
-    pub fn resolve(self, font_size: f32) -> f32 {
-        match self {
-            Self::Normal => font_size * 1.2,
-            Self::Number(value) => font_size * value,
-            Self::Px(value) => value,
-            Self::Percent(value) => font_size * value / 100.0,
-        }
-    }
-}
-
-/// The `normal | <length>` value shared by CSS `letter-spacing`, which spaces
-/// every shaped cluster, and CSS `word-spacing`, which spaces only the word
-/// separators. The two properties differ in where the spacing lands, not in
-/// what an author may write.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum TextSpacing {
-    /// The font's own advances, with nothing added.
-    Normal,
-    /// A pixel length. Negative values tighten the text.
-    Px(f32),
-}
-
-impl TextSpacing {
-    /// The spacing to add at each affected boundary, in logical pixels.
-    ///
-    /// `normal` is zero spacing: this engine never redistributes spacing for
-    /// justification, so `normal` and `0px` shape identically.
-    pub fn resolve(self) -> f32 {
-        match self {
-            Self::Normal => 0.0,
-            Self::Px(value) => value,
-        }
-    }
-}
-
-/// CSS `overflow-wrap`: whether a word too long for its line may be broken
-/// rather than left to overflow.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum OverflowWrap {
-    /// Break only where Unicode offers an opportunity. A word longer than the
-    /// line overflows it.
-    #[default]
-    Normal,
-    /// Break inside a word when it cannot fit a line of its own.
-    BreakWord,
-    /// The same breaking as `break-word`. The two differ only in intrinsic
-    /// sizing, where `anywhere` lets the emergency breaks shrink a box's
-    /// min-content width and `break-word` does not.
-    Anywhere,
-}
-
-/// CSS `word-break`: how breaking works inside a word.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum WordBreak {
-    /// Unicode's opportunities as they come, which break between the
-    /// characters of scripts written without spaces.
-    #[default]
-    Normal,
-    /// Break between any two characters, whether or not the word would fit.
-    BreakAll,
-    /// Suppress the opportunities inside a word, so a script written without
-    /// spaces breaks only where punctuation or a space allows it.
-    KeepAll,
-}
-
-/// CSS `text-overflow`: how a line that does not fit its box ends.
-///
-/// This is a property of the block container, not of the text inside it, and
-/// like CSS it is not inherited: a box states how its own lines end.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextOverflow {
-    /// Keep every cluster. The box clips whatever hangs out of it, mid-glyph if
-    /// that is where its edge falls.
-    #[default]
-    Clip,
-    /// Replace the clusters that hang out of the box with a horizontal
-    /// ellipsis, placed so that the ellipsis itself stays inside the box.
-    Ellipsis,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZIndex {
     Auto,
@@ -294,45 +208,6 @@ pub enum FlexWrap {
     NoWrap,
     Wrap,
     WrapReverse,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextAlign {
-    Left,
-    Center,
-    Right,
-    Justify,
-}
-
-/// How white space in an element's text is collapsed and whether its lines
-/// wrap.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum WhiteSpace {
-    Normal,
-    Nowrap,
-    Pre,
-    PreWrap,
-    PreLine,
-    BreakSpaces,
-}
-
-impl WhiteSpace {
-    /// Whether a segment break in the source survives preparation as a forced
-    /// line break instead of collapsing with the white space around it.
-    pub fn preserves_breaks(self) -> bool {
-        !matches!(self, Self::Normal | Self::Nowrap)
-    }
-
-    /// Whether a run of spaces and tabs is kept verbatim instead of collapsing
-    /// to a single space.
-    pub fn preserves_spaces(self) -> bool {
-        matches!(self, Self::Pre | Self::PreWrap | Self::BreakSpaces)
-    }
-
-    /// Whether lines break to fit the available width.
-    pub fn wraps(self) -> bool {
-        !matches!(self, Self::Nowrap | Self::Pre)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -598,6 +473,9 @@ pub enum CssProperty {
     OverflowWrap(OverflowWrap),
     WordBreak(WordBreak),
     TextOverflow(TextOverflow),
+    TextDecorationLine(TextDecorationLine),
+    TextDecorationColor(TextDecorationColor),
+    TextDecorationThickness(TextDecorationThickness),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
     Visibility(Visibility),

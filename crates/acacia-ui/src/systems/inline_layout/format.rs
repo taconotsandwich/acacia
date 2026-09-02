@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::{TextAlign, TextOverflow};
 use acacia_ui_text::{
-    prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment, InlinePreparation,
-    LineBreaks, LineOverflow, PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan,
-    TextShaper,
+    decoration, prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment,
+    InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph, ShapedLine, ShapedText,
+    ShapingSpan, TextShaper,
 };
 
 use crate::canvas_state::UICanvasState;
@@ -126,7 +126,7 @@ pub(super) fn format_context(
         }
     }
 
-    formatter.finish()
+    formatter.finish(font_system)
 }
 
 impl Formatter<'_> {
@@ -307,12 +307,12 @@ impl Formatter<'_> {
         [width.max(0.0), height.max(0.0)]
     }
 
-    fn finish(mut self) -> FormattedContext {
+    fn finish(mut self, font_system: &mut FontSystem) -> FormattedContext {
         if self.lines.len() == 1 && self.lines[0].height == 0.0 {
             self.lines[0].height = self.default_line_height;
         }
         self.apply_line_alignment();
-        self.build_result()
+        self.build_result(font_system)
     }
 
     fn apply_line_alignment(&mut self) {
@@ -343,7 +343,7 @@ impl Formatter<'_> {
         }
     }
 
-    fn build_result(self) -> FormattedContext {
+    fn build_result(self, font_system: &mut FontSystem) -> FormattedContext {
         let mut bounds: HashMap<(u32, usize), LayoutResult> = HashMap::new();
         for glyph in &self.glyphs {
             let line = self.lines[glyph.line];
@@ -407,6 +407,14 @@ impl Formatter<'_> {
             per_node.entry(node).or_default().push((
                 line,
                 ShapedLine {
+                    // The rules go where the glyphs ended up: this context
+                    // moved them onto its own lines and aligned them, so the
+                    // ones the shaper placed no longer describe this line.
+                    decorations: decoration::line_runs(
+                        &shape_line.glyphs,
+                        shape_line.baseline,
+                        font_system,
+                    ),
                     glyphs: shape_line.glyphs,
                     source_line: shape_line.source_line,
                     rtl: shape_line.rtl,

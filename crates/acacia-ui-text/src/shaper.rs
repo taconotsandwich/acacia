@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
+use crate::decoration;
 use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::FontSystem;
 use crate::line_break::{is_word_joiner, suppress_word_opportunities, BreakPolicy, LineBreaks};
@@ -455,6 +456,7 @@ fn collect_shape(
 
         let mut line = ShapedLine {
             glyphs,
+            decorations: Vec::new(),
             source_line: run.line_i,
             rtl: run.rtl,
             top: line_top,
@@ -467,6 +469,9 @@ fn collect_shape(
         let line_width = elision
             .and_then(|elision| elision.elide_line(&mut line, run.line_w))
             .unwrap_or(run.line_w);
+        // The rules follow the glyphs that survived the cut, so they are placed
+        // after it rather than over text an ellipsis replaced.
+        line.decorations = decoration::line_runs(&line.glyphs, line_y, font_system);
         total_width = total_width.max(line_width);
         lines.push(line);
     }

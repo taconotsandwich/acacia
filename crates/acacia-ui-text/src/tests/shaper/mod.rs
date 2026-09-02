@@ -5,6 +5,8 @@ use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePrepara
 #[cfg(feature = "embedded-font")]
 mod breaking;
 #[cfg(feature = "embedded-font")]
+mod decoration;
+#[cfg(feature = "embedded-font")]
 mod ellipsis;
 #[cfg(feature = "embedded-font")]
 mod spacing;

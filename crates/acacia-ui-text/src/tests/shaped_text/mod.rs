@@ -28,6 +28,7 @@ fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> Shaped
 fn line(glyphs: Vec<ShapedGlyph>, rtl: bool) -> ShapedLine {
     ShapedLine {
         glyphs,
+        decorations: Vec::new(),
         source_line: 0,
         rtl,
         top: 0.0,

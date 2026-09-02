@@ -182,6 +182,9 @@ fn inheritance_matches_documented_css_behavior() {
             "word-spacing",
             "overflow-wrap",
             "word-break",
+            "text-decoration-line",
+            "text-decoration-color",
+            "text-decoration-thickness",
         ]
     );
 }

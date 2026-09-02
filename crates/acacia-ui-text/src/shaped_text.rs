@@ -1,6 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::atlas::GlyphKey;
+use crate::decoration::DecorationRun;
 
 #[derive(Debug, Clone)]
 pub struct ShapedText {
@@ -12,6 +13,11 @@ pub struct ShapedText {
 #[derive(Debug, Clone)]
 pub struct ShapedLine {
     pub glyphs: Vec<ShapedGlyph>,
+    /// Where the rules of `text-decoration` go for the runs on this line, in
+    /// this shape's own coordinates. They are placed from the fonts the line
+    /// shaped in whether or not anything asked for a rule, so drawing one is a
+    /// paint decision that never reshapes the text.
+    pub decorations: Vec<DecorationRun>,
     /// Original hard-line index in the shaped source text.
     pub source_line: usize,
     /// Paragraph base direction reported by the shaper.

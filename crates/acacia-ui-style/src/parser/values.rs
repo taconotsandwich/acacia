@@ -313,3 +313,80 @@ pub(crate) fn parse_font_weight<'i, 't>(input: &mut Parser<'i, 't>) -> Result<u1
     }
     Ok(n as u16)
 }
+
+/// One rule of `text-decoration-line`. The keywords are read one at a time so
+/// that an ident belonging to another part of the `text-decoration` shorthand
+/// ends the list instead of failing it.
+#[derive(Clone, Copy)]
+enum DecorationKeyword {
+    Underline,
+    Overline,
+    LineThrough,
+}
+
+fn parse_decoration_keyword<'i, 't>(input: &mut Parser<'i, 't>) -> Result<DecorationKeyword, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.as_ref() {
+        "underline" => Ok(DecorationKeyword::Underline),
+        "overline" => Ok(DecorationKeyword::Overline),
+        "line-through" => Ok(DecorationKeyword::LineThrough),
+        _ => Err(()),
+    }
+}
+
+/// CSS `text-decoration-line`: `none | [underline || overline || line-through]`.
+///
+/// The three rules combine in any order and none may repeat, which is what CSS's
+/// `||` means. `none` stands alone.
+pub(crate) fn parse_text_decoration_line<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<TextDecorationLine, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(TextDecorationLine::NONE);
+    }
+    let mut line = TextDecorationLine::NONE;
+    while let Ok(keyword) = input.try_parse(parse_decoration_keyword) {
+        let seen = match keyword {
+            DecorationKeyword::Underline => &mut line.underline,
+            DecorationKeyword::Overline => &mut line.overline,
+            DecorationKeyword::LineThrough => &mut line.line_through,
+        };
+        if *seen {
+            return Err(());
+        }
+        *seen = true;
+    }
+    if line.is_none() {
+        return Err(());
+    }
+    Ok(line)
+}
+
+/// CSS `text-decoration-color`: `currentcolor | <color>`.
+pub(crate) fn parse_text_decoration_color<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<TextDecorationColor, ()> {
+    if input
+        .try_parse(|i| i.expect_ident_matching("currentcolor"))
+        .is_ok()
+    {
+        return Ok(TextDecorationColor::CurrentColor);
+    }
+    parse_color(input).map(TextDecorationColor::Color)
+}
+
+/// CSS `text-decoration-thickness`: `auto | <length>`.
+///
+/// A percentage has no form here: CSS resolves one against the font size, which
+/// `auto` already follows through the font's own thickness.
+pub(crate) fn parse_text_decoration_thickness<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<TextDecorationThickness, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(TextDecorationThickness::Auto);
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(value) if value >= 0.0 => Ok(TextDecorationThickness::Px(value)),
+        _ => Err(()),
+    }
+}

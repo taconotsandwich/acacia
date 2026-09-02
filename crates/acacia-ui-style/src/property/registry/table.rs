@@ -610,6 +610,32 @@ properties! {
         initial "clip",
         kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+    // The three decoration rows inherit, which CSS does not do: CSS keeps them
+    // on the decorating box and propagates the rule it draws onto the text of
+    // its in-flow descendants. Each text run here paints with its own computed
+    // style, so inheriting is what carries an ancestor's rule across the runs
+    // it covers. A rule is drawn from the shaped runs already on the line and
+    // never moves one, so all three damage paint alone.
+    182, "text-decoration-line", TextDecorationLine -> text_decoration_line,
+        grammar grammar!(parse_text_decoration_line => CssProperty::TextDecorationLine),
+        initial "none",
+        inherit yes,
+        kinds [Keyword], editor control::TEXT, damage PAINT;
+
+    183, "text-decoration-color", TextDecorationColor -> text_decoration_color,
+        grammar grammar!(parse_text_decoration_color => CssProperty::TextDecorationColor),
+        initial "currentcolor",
+        inherit yes,
+        kinds [Keyword, Color], editor control::COLOR, damage PAINT;
+
+    // `auto` is the font's own thickness for the rule being drawn, so the
+    // initial value follows the face the text shaped in.
+    184, "text-decoration-thickness", TextDecorationThickness -> text_decoration_thickness,
+        grammar grammar!(parse_text_decoration_thickness => CssProperty::TextDecorationThickness),
+        initial "auto",
+        inherit yes,
+        kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
+
     // Effects and animation: 190-209.
 
     // A transition on opacity is handed to the compositor; a cascade change

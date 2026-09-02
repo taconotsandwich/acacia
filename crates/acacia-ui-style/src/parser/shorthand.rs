@@ -87,6 +87,15 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
             "border-image-repeat",
         ],
     },
+    Shorthand {
+        name: "text-decoration",
+        expand: expand_text_decoration,
+        longhands: &[
+            "text-decoration-line",
+            "text-decoration-color",
+            "text-decoration-thickness",
+        ],
+    },
 ];
 
 /// The expansion for `name`, when `name` is a shorthand.
@@ -408,4 +417,42 @@ pub(crate) fn parse_shorthand_lp<'i, 't>(
     } else {
         Ok(values)
     }
+}
+
+/// `text-decoration: <line> || <color> || <thickness>`. Each part may appear
+/// once, in any order; the parts left out reset to their initial values, as a
+/// CSS shorthand does.
+fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let mut line = None;
+    let mut color = None;
+    let mut thickness = None;
+    while !input.is_exhausted() {
+        if line.is_none() {
+            if let Ok(value) = input.try_parse(parse_text_decoration_line) {
+                line = Some(value);
+                continue;
+            }
+        }
+        if thickness.is_none() {
+            if let Ok(value) = input.try_parse(parse_text_decoration_thickness) {
+                thickness = Some(value);
+                continue;
+            }
+        }
+        if color.is_none() {
+            if let Ok(value) = input.try_parse(parse_text_decoration_color) {
+                color = Some(value);
+                continue;
+            }
+        }
+        return Err(());
+    }
+    if line.is_none() && color.is_none() && thickness.is_none() {
+        return Err(());
+    }
+    Ok(vec![
+        CssProperty::TextDecorationLine(line.unwrap_or_default()),
+        CssProperty::TextDecorationColor(color.unwrap_or_default()),
+        CssProperty::TextDecorationThickness(thickness.unwrap_or_default()),
+    ])
 }

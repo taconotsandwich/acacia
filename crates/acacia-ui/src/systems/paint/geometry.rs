@@ -162,6 +162,7 @@ fn append_shaped_text(
             }
             TextPositioning::Positioned => 0.0,
         };
+        append_decorations(geo, style, layout, line, text_offset_x, opacity, color);
         for glyph in &line.glyphs {
             if glyph.width > 0.0 && glyph.height > 0.0 {
                 // The pen position is logical and the atlas bearing has already
@@ -178,6 +179,57 @@ fn append_shaped_text(
                     color: [color.r, color.g, color.b, color.a * opacity],
                 });
             }
+        }
+    }
+}
+
+/// Emit the rules `text-decoration` asks for on one shaped line.
+///
+/// The rules come from the shape, which placed them from the fonts its runs
+/// shaped in; the style decides which of them are drawn, in what colour, and
+/// how thick. Underline and overline go in with the other rects, behind the
+/// glyphs; line-through goes over them, which is the painting order CSS Text
+/// Decoration states.
+#[allow(clippy::too_many_arguments)]
+fn append_decorations(
+    geo: &mut NodeGeometry,
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    line: &acacia_ui_text::ShapedLine,
+    text_offset_x: f32,
+    opacity: f32,
+    color: Color,
+) {
+    let lines = style.text_decoration_line;
+    if lines.is_none() {
+        return;
+    }
+    let color = style.text_decoration_color.resolve(color);
+    let color = [color.r, color.g, color.b, color.a * opacity];
+    let thickness = style.text_decoration_thickness;
+    for run in &line.decorations {
+        let x = layout.x + text_offset_x + run.x;
+        let mut rule = |top: f32, from_font: f32, over_text: bool| {
+            let height = thickness.resolve(from_font);
+            if height <= 0.0 || run.width <= 0.0 {
+                return;
+            }
+            let instance =
+                UiRectInstance::fill([x, layout.y + top], [run.width, height], color, [0.0; 4]);
+            if over_text {
+                geo.over_text_rects.push(instance);
+            } else {
+                geo.rects.push(instance);
+            }
+        };
+        if lines.underline {
+            rule(run.underline_top, run.underline_thickness, false);
+        }
+        if lines.overline {
+            rule(run.overline_top, run.underline_thickness, false);
+        }
+        if lines.line_through {
+            rule(run.line_through_top, run.line_through_thickness, true);
         }
     }
 }
@@ -318,6 +370,13 @@ pub(super) fn replay_geometry_with_opacity(
             t.color[3] *= opacity;
         }
         builder.push_text(t);
+    }
+    for r in &geo.over_text_rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
     }
 }
 

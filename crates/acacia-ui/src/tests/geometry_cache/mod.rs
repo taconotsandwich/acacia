@@ -85,6 +85,7 @@ fn replay_with_opacity_scales_alpha() {
             uv_max: [0.5, 0.5],
             color: [0.0, 0.0, 0.0, 0.9],
         }],
+        over_text_rects: Vec::new(),
     };
 
     let adjusted = geo.replay_with_opacity(0.5);

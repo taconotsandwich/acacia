@@ -111,5 +111,13 @@ pub(super) fn translate_shape(shape: &mut ShapedText, x: f32, y: f32) {
             glyph.x += x;
             glyph.y += y;
         }
+        // The rules are placed against the same origin as the glyphs they
+        // mark, so a shape that moves takes them with it.
+        for rule in &mut line.decorations {
+            rule.x += x;
+            rule.underline_top += y;
+            rule.line_through_top += y;
+            rule.overline_top += y;
+        }
     }
 }

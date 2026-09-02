@@ -29,6 +29,10 @@ pub struct NodeGeometry {
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
+    /// Rules drawn over the glyphs. CSS paints `line-through` after the text it
+    /// strikes, while `underline` and `overline` go behind it with the other
+    /// rects, so this is the one bucket that replays last.
+    pub over_text_rects: Vec<UiRectInstance>,
 }
 
 impl NodeGeometry {
@@ -39,6 +43,7 @@ impl NodeGeometry {
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
+        self.over_text_rects.append(&mut other.over_text_rects);
     }
 
     /// Return a clone of this geometry with every instance's colour alpha
@@ -101,6 +106,15 @@ impl NodeGeometry {
                 t
             })
             .collect();
+        let over_text_rects = self
+            .over_text_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
         NodeGeometry {
             shadows,
             rects,
@@ -108,6 +122,7 @@ impl NodeGeometry {
             nine_slices,
             control_rects,
             text,
+            over_text_rects,
         }
     }
 }
