@@ -47,6 +47,24 @@ pub fn project_packages_dir(project_root: &Path) -> PathBuf {
         .join(PROJECT_PACKAGES_DIR)
 }
 
+/// Name of the generated-binding root inside [`PROJECT_MACHINE_LOCAL_DIR`].
+pub const PROJECT_BINDINGS_DIR: &str = "bindings";
+
+/// A project's generated-binding root: `<project_root>/.acacia/bindings`.
+///
+/// Descriptors published here are the input of the managed source generators,
+/// fed to the compiler as `AdditionalFiles`. They are deliberately *not* under
+/// [`PROJECT_CACHE_DIR`], which a `dotnet clean` wipes -- a build that deletes
+/// its own generator input would not recover until the next import -- and
+/// deliberately not under the asset root, where the watcher would take them for
+/// new assets and import them right back. They are republished from the import
+/// store on demand, so the tree is disposable and never tracked.
+pub fn project_bindings_dir(project_root: &Path) -> PathBuf {
+    project_root
+        .join(PROJECT_MACHINE_LOCAL_DIR)
+        .join(PROJECT_BINDINGS_DIR)
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AcaciaPathError {
     #[error("the platform {0} directory is unavailable")]

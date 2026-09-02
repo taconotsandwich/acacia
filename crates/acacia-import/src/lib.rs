@@ -31,6 +31,7 @@ mod image_importer;
 mod integration_tests;
 #[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
 mod mesh_importer;
+mod morph_bindings;
 #[cfg(any(test, feature = "import-worker"))]
 mod node_importer;
 #[cfg(all(feature = "acacia-import-obj", any(test, feature = "import-worker")))]

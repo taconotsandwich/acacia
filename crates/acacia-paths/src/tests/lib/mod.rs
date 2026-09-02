@@ -162,3 +162,29 @@ fn per_project_user_files_are_outside_the_project() {
     assert!(!overrides.starts_with(&project));
     assert!(!play_data.starts_with(&project));
 }
+
+/// The three machine-local roots are siblings under one ignorable directory,
+/// and each is distinct: a binding descriptor published into the cache would be
+/// deleted by `dotnet clean`, and one published into the project root would not
+/// be ignored at all.
+#[test]
+fn machine_local_roots_are_distinct_siblings() {
+    let project_root = Path::new("/projects/hero");
+
+    assert_eq!(
+        project_bindings_dir(project_root),
+        Path::new("/projects/hero/.acacia/bindings")
+    );
+    assert_eq!(
+        project_cache_dir(project_root),
+        Path::new("/projects/hero/.acacia/cache")
+    );
+    assert_eq!(
+        project_packages_dir(project_root),
+        Path::new("/projects/hero/.acacia/packages")
+    );
+    assert_ne!(
+        project_bindings_dir(project_root),
+        project_cache_dir(project_root)
+    );
+}

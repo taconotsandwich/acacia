@@ -1,6 +1,8 @@
 use acacia_asset::{ImportManifest, Sha256Digest};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use crate::morph_bindings::publish_morph_bindings;
+
 use super::failure::project_failure;
 use super::ImportPipeline;
 
@@ -58,7 +60,30 @@ impl ImportPipeline {
             .cloned()
             .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
         self.snapshot = Some(snapshot);
+        self.publish_generated_bindings();
         Ok(generation_sha256)
+    }
+
+    /// Republish the generated-binding tree from the generation just committed.
+    ///
+    /// This is the one place every import path funnels through, so it is the one
+    /// place the tree is reconciled. The generation is already durable when this
+    /// runs and the tree is derived from it, so a failure here costs a stale set
+    /// of descriptors until the next import and nothing else -- it must never
+    /// turn a committed import into a reported failure.
+    fn publish_generated_bindings(&self) {
+        let Some(snapshot) = self.snapshot.as_ref() else {
+            return;
+        };
+        if let Err(error) =
+            publish_morph_bindings(&self.project_root, &self.target, &self.manifest, snapshot)
+        {
+            tracing::warn!(
+                %error,
+                project_root = %self.project_root.display(),
+                "could not publish generated morph bindings"
+            );
+        }
     }
 
     pub(crate) fn abort_state(
