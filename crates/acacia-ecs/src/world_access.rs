@@ -490,3 +490,10 @@ mod split;
 #[cfg(test)]
 #[path = "tests/world_access/mod.rs"]
 mod tests;
+
+// Declared here rather than inside `tests` so the overlap characterization is
+// reachable as `world_access::scoped::...`, which is what the plan's
+// `access::scoped` test filter selects.
+#[cfg(test)]
+#[path = "tests/world_access/scoped.rs"]
+mod scoped;
