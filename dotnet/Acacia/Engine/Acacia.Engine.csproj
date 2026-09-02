@@ -171,6 +171,7 @@
     <Compile Remove="Rendering3D/MeshRenderer3D.cs" />
     <Compile Remove="Rendering/PbrMaterial.cs" />
     <Compile Remove="Rendering/PrimitiveMesh.cs" />
+    <Compile Remove="Rendering/ProjectMaterial.cs" />
     <Compile Remove="Rendering3D/SkinnedMeshRenderer3D.cs" />
     <Compile Remove="Rendering/StylizedMaterial.cs" />
     <Compile Remove="Rendering3D/TrailRenderer3D.cs" />
