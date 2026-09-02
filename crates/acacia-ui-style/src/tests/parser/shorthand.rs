@@ -6,7 +6,7 @@ fn parse_per_side_border_colors() {
     let props: Vec<_> = sheet.rules[0]
         .declarations
         .iter()
-        .map(|d| d.property.clone())
+        .map(|d| d.parsed().unwrap().clone())
         .collect();
     assert!(matches!(props[0], CssProperty::BorderTopColor(c) if (c.r - 1.0).abs() < 0.01));
     assert!(matches!(props[1], CssProperty::BorderRightColor(c) if (c.g - 1.0).abs() < 0.01));
@@ -262,9 +262,9 @@ fn shorthand_expands_in_place_so_a_later_longhand_wins() {
 
 #[test]
 fn runtime_declaration_expands_a_shorthand_into_longhands() {
-    let longhands: Vec<CssProperty> = parse_inline_declaration("padding", "2px 4px")
-        .into_iter()
-        .map(|d| d.property)
+    let longhands: Vec<CssProperty> = presentation_declarations("padding", "2px 4px")
+        .iter()
+        .map(|d| d.value.compute().expect("a padding value").into_owned())
         .collect();
     assert_eq!(
         longhands,
@@ -279,7 +279,7 @@ fn runtime_declaration_expands_a_shorthand_into_longhands() {
 
 #[test]
 fn important_reaches_every_longhand_a_shorthand_expands_to() {
-    let declarations = parse_inline_declaration("margin", "1px !important");
+    let declarations = presentation_declarations("margin", "1px !important");
     assert_eq!(declarations.len(), 4);
     assert!(declarations.iter().all(|d| d.important));
 
@@ -296,7 +296,14 @@ fn unparseable_shorthand_expands_to_nothing_and_is_reported_once() {
     assert_eq!(diagnostics[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diagnostics[0].property.as_deref(), Some("margin"));
 
-    assert!(parse_inline_declaration("margin", "banana").is_empty());
+    let refused = presentation_declarations("margin", "banana");
+    assert_eq!(refused.len(), 4, "a runtime shorthand still writes its longhands");
+    assert!(
+        refused
+            .iter()
+            .all(|declaration| declaration.value.compute().is_err()),
+        "and every one of them refuses the value rather than dropping it in silence"
+    );
 }
 
 /// The two axis lengths a `gap` expansion writes, in the row/column order the

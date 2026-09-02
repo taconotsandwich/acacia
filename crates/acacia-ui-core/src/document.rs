@@ -9,7 +9,7 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_style::{parse_style_rule, Declaration, StyleRule, Stylesheet};
+use acacia_ui_style::{parse_style_rule, StyleRule, Stylesheet};
 
 use crate::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
 use crate::dom::{DomNode, DomTree};
@@ -114,14 +114,9 @@ fn push_compiled_node(
                     )
                 })
                 .collect();
-            dom.inline_style = element
-                .inline_style
-                .iter()
-                .map(|declaration| Declaration {
-                    property: declaration.property.clone(),
-                    important: declaration.important,
-                })
-                .collect();
+            // A compiled declaration is the specified declaration the style
+            // parser produced, so the runtime takes it as it is.
+            dom.inline_style = element.inline_style.clone();
             dom
         }
     };
@@ -145,14 +140,7 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
         .into_iter()
         .filter_map(|rule| {
             let selector = compiled.string(rule.selector);
-            let declarations = rule
-                .declarations
-                .iter()
-                .map(|declaration| Declaration {
-                    property: declaration.property.clone(),
-                    important: declaration.important,
-                })
-                .collect();
+            let declarations = rule.declarations.clone();
             match parse_style_rule(selector, declarations) {
                 Ok(rule) => Some(rule),
                 Err(error) => {

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::parser::parse_inline_declaration;
+use crate::specified::{presentation_declarations, Declaration};
 
 /// Every canonical longhand with the identifier it must keep forever, and a
 /// value the parser accepts for it.
@@ -154,21 +154,23 @@ fn descriptors_are_ordered_by_id_so_lookup_can_binary_search() {
 #[test]
 fn every_longhand_name_parses_back_to_its_own_identifier() {
     for (id, name, value) in PINNED {
-        let declarations = parse_inline_declaration(name, value);
+        let declarations = presentation_declarations(name, value);
         assert_eq!(
             declarations.len(),
             1,
             "`{name}: {value}` must produce exactly one longhand"
         );
         assert_eq!(
-            declarations[0].property.id().get(),
+            declarations[0].property().get(),
             *id,
             "`{name}` parsed into the wrong identifier"
         );
         assert_eq!(longhand_id(name), Some(UiPropertyId::new(*id)));
         assert_eq!(longhand_css_name(UiPropertyId::new(*id)), Some(*name));
         assert_eq!(
-            descriptor_of(&declarations[0].property).id().get(),
+            descriptor_of(&declarations[0].value.compute().unwrap())
+                .id()
+                .get(),
             *id,
             "`{name}` resolved to the wrong descriptor"
         );
@@ -218,9 +220,9 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
     assert_eq!(names, sampled, "every shorthand must be exercised here");
 
     for (name, value) in sample {
-        let written: Vec<UiPropertyId> = parse_inline_declaration(name, value)
+        let written: Vec<UiPropertyId> = presentation_declarations(name, value)
             .iter()
-            .map(|declaration| declaration.property.id())
+            .map(Declaration::property)
             .collect();
         assert!(!written.is_empty(), "`{name}: {value}` must expand");
         assert_eq!(

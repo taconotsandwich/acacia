@@ -12,8 +12,8 @@ use selectors::parser::{self, NonTSPseudoClass, ParseRelative, SelectorImpl};
 use selectors::Element;
 use selectors::SelectorList;
 
-use crate::parser::Declaration;
 use crate::pseudo::PseudoState;
+use crate::specified::Declaration;
 
 /// Trait providing read-only DOM tree access for CSS selector matching.
 ///

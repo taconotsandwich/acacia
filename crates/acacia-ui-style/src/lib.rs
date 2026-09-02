@@ -6,6 +6,7 @@ pub mod parser;
 pub mod property;
 pub mod pseudo;
 pub mod selector;
+pub mod specified;
 
 pub use acacia_ui_api::UiPropertyId;
 pub use animation::{interpolate, AnimatableValue};
@@ -15,9 +16,9 @@ pub use authoring::{
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use parser::{
-    parse_inline_declaration, parse_inline_style, parse_inline_style_with_diagnostics,
-    parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics, CanonicalSelector,
-    CssDiagnostic, CssDropReason, CssLocation, Declaration, StyleParseError, StyleRule, Stylesheet,
+    parse_inline_style, parse_inline_style_with_diagnostics, parse_style_rule, parse_stylesheet,
+    parse_stylesheet_with_diagnostics, CanonicalSelector, CssDiagnostic, CssDropReason,
+    CssLocation, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
@@ -36,6 +37,10 @@ pub use property::{
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
+pub use specified::{
+    presentation_declaration, presentation_declarations, Declaration, SpecifiedOrigin,
+    SpecifiedValue, StyleDiagnostic,
+};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

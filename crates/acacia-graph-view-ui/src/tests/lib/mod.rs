@@ -129,9 +129,9 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
             "diagnostic-warning".to_owned(),
         ]
     );
-    assert!(projected_node.inline_style.iter().any(
-        |declaration| declaration.property == CssProperty::Left(LengthPercentageAuto::Px(42.0))
-    ));
+    assert!(projected_node.inline_style.iter().any(|declaration| {
+        declaration.parsed() == Some(&CssProperty::Left(LengthPercentageAuto::Px(42.0)))
+    }));
 
     // The node label reaches the document verbatim, as text.
     let header = document

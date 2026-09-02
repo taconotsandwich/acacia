@@ -258,7 +258,12 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
 
     let div = document.element(document.root()).unwrap().children[0];
     let inline = &document.element(div).unwrap().inline_style;
-    assert!(matches!(inline[0].property, CssProperty::Width(_)));
+    assert!(matches!(inline[0].parsed(), Some(CssProperty::Width(_))));
+    assert_eq!(
+        inline[0].value.css(),
+        "5px",
+        "a compiled declaration keeps the component values the author wrote"
+    );
 }
 
 #[test]

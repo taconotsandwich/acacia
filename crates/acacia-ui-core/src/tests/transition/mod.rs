@@ -4,12 +4,17 @@ use super::*;
 
 /// The `transition` list an author would have written.
 fn declared(value: &str) -> Vec<Transition> {
-    let declarations = acacia_ui_style::parse_inline_declaration("transition", value);
+    let declarations = acacia_ui_style::presentation_declarations("transition", value);
     let [declaration] = declarations.as_slice() else {
-        panic!("`transition: {value}` must parse into one declaration");
+        panic!("`transition: {value}` must write one declaration");
     };
-    match &declaration.property {
-        CssProperty::Transition(entries) => entries.clone(),
+    match declaration
+        .value
+        .compute()
+        .expect("a transition list")
+        .into_owned()
+    {
+        CssProperty::Transition(entries) => entries,
         other => panic!("`transition: {value}` parsed into {other:?}"),
     }
 }

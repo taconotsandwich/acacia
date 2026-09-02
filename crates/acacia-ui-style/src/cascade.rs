@@ -1,11 +1,13 @@
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
-use crate::parser::{parse_inline_declaration, Stylesheet};
+use crate::parser::Stylesheet;
 use crate::property::*;
 use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
+use crate::specified::{presentation_declarations, Declaration, SpecifiedValue, StyleDiagnostic};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
@@ -24,13 +26,16 @@ static UA_STYLESHEET: LazyLock<Stylesheet> =
 
 pub struct StyleResolver;
 
+/// One declaration that reached the cascade, with everything the cascade
+/// orders it by. It borrows its specified value: the cascade decides which
+/// declaration wins before any value is read, so a value that loses is never
+/// copied and never read.
 struct MatchedDeclaration<'a> {
-    property: CssProperty,
+    value: &'a SpecifiedValue,
     important: bool,
     specificity: u32,
     source_order: usize,
     origin: CascadeOrigin,
-    _marker: std::marker::PhantomData<&'a ()>,
 }
 
 impl StyleResolver {
@@ -40,15 +45,38 @@ impl StyleResolver {
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
     ) -> ComputedStyle {
-        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
-        let mut order = 0usize;
+        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets).0
+    }
+
+    /// Resolve, also returning a diagnostic for every longhand whose winning
+    /// declaration the cascade could not read.
+    ///
+    /// The returned [`ComputedStyle`] is identical to what [`Self::resolve`]
+    /// produces: a refused value leaves its longhand at the value it inherited
+    /// or its initial one, exactly as if the declaration had never been
+    /// written, and the diagnostic only says so out loud.
+    pub fn resolve_with_diagnostics(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        parent_style: Option<&ComputedStyle>,
+        stylesheets: &[Stylesheet],
+    ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+        // The element's own declarations outlive the match list that borrows
+        // them.
+        let overrides: Vec<Declaration> = dom
+            .inline_style_properties(node_index)
+            .iter()
+            .filter(|(_, value)| !value.trim().is_empty())
+            .flat_map(|(property, value)| presentation_declarations(property, value))
+            .collect();
 
         let element = UiElement {
             dom,
             index: node_index,
         };
-
         let mut caches = SelectorCaches::default();
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
 
         // Collect UA stylesheet matches first.
         Self::collect_matches(
@@ -72,34 +100,12 @@ impl StyleResolver {
             );
         }
 
-        for decl in dom.inline_declarations(node_index) {
-            matched.push(MatchedDeclaration {
-                property: decl.property.clone(),
-                important: decl.important,
-                specificity: u32::MAX,
-                source_order: order,
-                origin: CascadeOrigin::Author,
-                _marker: std::marker::PhantomData,
-            });
-            order += 1;
-        }
-
-        for (property, value) in dom.inline_style_properties(node_index) {
-            if value.trim().is_empty() {
-                continue;
-            }
-            for decl in parse_inline_declaration(&property, &value) {
-                matched.push(MatchedDeclaration {
-                    property: decl.property,
-                    important: decl.important,
-                    specificity: u32::MAX,
-                    source_order: order,
-                    origin: CascadeOrigin::Author,
-                    _marker: std::marker::PhantomData,
-                });
-                order += 1;
-            }
-        }
+        Self::collect_declarations(
+            dom.inline_declarations(node_index),
+            &mut matched,
+            &mut order,
+        );
+        Self::collect_declarations(&overrides, &mut matched, &mut order);
 
         matched.sort_by(|a, b| {
             let a_imp = a.important as u8;
@@ -114,12 +120,16 @@ impl StyleResolver {
         let mut style = parent_style
             .map(ComputedStyle::inherited_from)
             .unwrap_or_default();
+        let mut diagnostics = Vec::new();
 
-        for m in &matched {
-            registry::apply(&mut style, &m.property);
+        for index in winning_declarations(&matched) {
+            match matched[index].value.compute() {
+                Ok(value) => registry::apply(&mut style, &value),
+                Err(diagnostic) => diagnostics.push(diagnostic),
+            }
         }
 
-        style
+        (style, diagnostics)
     }
 
     fn collect_matches<'a>(
@@ -133,14 +143,13 @@ impl StyleResolver {
         for rule in &stylesheet.rules {
             for selector in rule.selectors.slice() {
                 if let Some(spec) = selector_specificity_if_matches(selector, element, caches) {
-                    for decl in &rule.declarations {
+                    for declaration in &rule.declarations {
                         matched.push(MatchedDeclaration {
-                            property: decl.property.clone(),
-                            important: decl.important,
+                            value: &declaration.value,
+                            important: declaration.important,
                             specificity: spec,
                             source_order: *order,
                             origin,
-                            _marker: std::marker::PhantomData,
                         });
                         *order += 1;
                     }
@@ -148,6 +157,44 @@ impl StyleResolver {
             }
         }
     }
+
+    /// Collect declarations written on the element itself: its `style`
+    /// attribute and its runtime style overrides. Both outweigh every selector,
+    /// so both carry the highest specificity and are ordered against each other
+    /// by source order alone.
+    fn collect_declarations<'a>(
+        declarations: &'a [Declaration],
+        matched: &mut Vec<MatchedDeclaration<'a>>,
+        order: &mut usize,
+    ) {
+        for declaration in declarations {
+            matched.push(MatchedDeclaration {
+                value: &declaration.value,
+                important: declaration.important,
+                specificity: u32::MAX,
+                source_order: *order,
+                origin: CascadeOrigin::Author,
+            });
+            *order += 1;
+        }
+    }
+}
+
+/// The index of every declaration that wins its longhand, in cascade order.
+///
+/// A declaration a weightier one beats gives its longhand nothing, so the
+/// cascade never reads its value: only the declaration an element actually
+/// takes is turned into a computed value.
+fn winning_declarations(matched: &[MatchedDeclaration<'_>]) -> Vec<usize> {
+    let mut won = HashSet::with_capacity(matched.len());
+    let mut winners = Vec::new();
+    for (index, declaration) in matched.iter().enumerate().rev() {
+        if won.insert(declaration.value.property()) {
+            winners.push(index);
+        }
+    }
+    winners.reverse();
+    winners
 }
 
 #[cfg(test)]

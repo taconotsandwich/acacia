@@ -32,7 +32,7 @@ fn unknown_property_reported_and_valid_decls_survive() {
     // The valid declaration still applies alongside the diagnostic.
     assert_eq!(sheet.rules[0].declarations.len(), 1);
     assert!(matches!(
-        sheet.rules[0].declarations[0].property,
+        *sheet.rules[0].declarations[0].parsed().unwrap(),
         CssProperty::Color(_)
     ));
     assert_eq!(diags.len(), 1);

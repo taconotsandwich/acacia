@@ -1,22 +1,17 @@
 //! Compiled style: normalized declarations and the selectors that carry them.
 
-use acacia_ui_style::CssProperty;
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::strings::CompiledStringId;
 
-/// One normalized declaration.
+/// One normalized declaration: the longhand it sets, the component values the
+/// author wrote for it, and where they were written.
 ///
-/// The value is the parsed [`CssProperty`], not the authored text: a compiled
-/// document never carries a declaration a consumer would have to parse, and a
-/// declaration the style parser rejects never reaches one.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CompiledDeclaration {
-    /// The longhand and its value.
-    pub property: CssProperty,
-    /// Whether the author marked it `!important`.
-    pub important: bool,
-}
+/// A compiled document stores the declarations the style parser produced, as
+/// they are. It is the same specified value the runtime cascade consumes, so
+/// nothing re-reads a declaration on the way in and a declaration the style
+/// parser rejects never reaches one.
+pub type CompiledDeclaration = acacia_ui_style::Declaration;
 
 /// One compiled style rule.
 ///

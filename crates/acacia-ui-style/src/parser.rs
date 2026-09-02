@@ -9,6 +9,7 @@ use selectors::SelectorList;
 
 use crate::property::*;
 use crate::selector::{AcaciaSelector, SelectorParser};
+use crate::specified::{Declaration, SpecifiedValue};
 
 pub(crate) mod advanced;
 pub(crate) mod shorthand;
@@ -26,7 +27,7 @@ pub enum StyleParseError {
 /// A 1-based source position within a stylesheet, for author-facing
 /// diagnostics. Columns are counted in UTF-16 code units, matching the
 /// underlying CSS tokenizer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CssLocation {
     pub line: u32,
     pub column: u32,
@@ -108,12 +109,6 @@ impl std::fmt::Display for CssDiagnostic {
 pub struct StyleRule {
     pub selectors: SelectorList<AcaciaSelector>,
     pub declarations: Vec<Declaration>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Declaration {
-    pub property: CssProperty,
-    pub important: bool,
 }
 
 impl StyleRule {
@@ -280,28 +275,61 @@ fn tidy_snippet(raw: &str) -> String {
     }
 }
 
-/// Parse one `name: value` declaration into canonical longhands. A shorthand
-/// expands into every longhand it sets, in the order the cascade must apply
-/// them; an unknown name or unparseable value yields no declarations.
-pub fn parse_inline_declaration(name: &str, value: &str) -> Vec<Declaration> {
-    let mut input = ParserInput::new(value);
+/// Read `css` with the grammar of the property named `name`, into the
+/// canonical longhands it sets.
+///
+/// This is the one reading of a value's component values: the parser calls it
+/// where a declaration is written, and the cascade calls it for a value whose
+/// meaning was not known until the declaration won.
+pub(crate) fn parse_property_value(
+    name: &str,
+    css: &str,
+) -> Result<Vec<CssProperty>, PropertyError> {
+    let mut input = ParserInput::new(css);
     let mut parser = Parser::new(&mut input);
-    let Ok(properties) = parse_property(name, &mut parser) else {
-        return Vec::new();
+    let properties = parse_property(name, &mut parser)?;
+    // A declaration is all of what was written or none of it: component
+    // values the grammar stopped short of are not silently dropped.
+    if parser.is_exhausted() {
+        Ok(properties)
+    } else {
+        Err(PropertyError::UnsupportedValue)
+    }
+}
+
+/// Split a declaration value into its component values and whether the author
+/// marked it `!important`.
+///
+/// `!important` is a declaration's weight, not part of its value, so it is
+/// taken off before the component values are stored and never reaches the
+/// grammar that reads them.
+pub(crate) fn split_important(css: &str) -> (&str, bool) {
+    let mut input = ParserInput::new(css);
+    let mut parser = Parser::new(&mut input);
+    let mut bang = None;
+    loop {
+        let start = parser.position();
+        match parser.next() {
+            Ok(Token::Delim('!')) => bang = Some(start.byte_index()),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    let Some(bang) = bang else {
+        return (css, false);
     };
-    let important = parser.try_parse(cssparser::parse_important).is_ok();
-    properties
-        .into_iter()
-        .map(|property| Declaration {
-            property,
-            important,
-        })
-        .collect()
+    let mut tail_input = ParserInput::new(&css[bang..]);
+    let mut tail = Parser::new(&mut tail_input);
+    if tail.try_parse(cssparser::parse_important).is_ok() && tail.is_exhausted() {
+        (&css[..bang], true)
+    } else {
+        (css, false)
+    }
 }
 
 /// Classification the property parser returns so a dropped declaration can be
 /// reported precisely.
-enum PropertyError {
+pub(crate) enum PropertyError {
     /// The property name is not implemented by the runtime.
     Unknown,
     /// The property is recognized but its value could not be parsed.
@@ -409,7 +437,16 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
         input: &mut Parser<'i, 't>,
         _declaration_start: &cssparser::ParserState,
     ) -> Result<Self::Declaration, CssParseError<'i>> {
-        let properties = parse_property(&name, input).map_err(|e| {
+        // The component values come first and the reading second, so the
+        // declaration keeps what the author wrote and not a rendering of what
+        // it was read as. Everything up to the end of the declaration is part
+        // of them, save the `!important` weight.
+        input.skip_whitespace();
+        let start = input.position();
+        let written_at = input.current_source_location();
+        while input.next().is_ok() {}
+        let (css, important) = split_important(input.slice_from(start));
+        let properties = parse_property_value(&name, css).map_err(|e| {
             let payload = match e {
                 PropertyError::Unknown => DropPayload::UnknownProperty(name.as_ref().to_owned()),
                 PropertyError::UnsupportedValue => {
@@ -418,14 +455,15 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
             };
             ParseError {
                 kind: ParseErrorKind::Custom(payload),
-                location: input.current_source_location(),
+                location: written_at,
             }
         })?;
-        let important = input.try_parse(cssparser::parse_important).is_ok();
+        let location = css_location(written_at);
+        let shorthand = registry::is_shorthand(&name).then(|| name.as_ref());
         Ok(properties
             .into_iter()
             .map(|property| Declaration {
-                property,
+                value: SpecifiedValue::authored(css, location, shorthand, property),
                 important,
             })
             .collect())

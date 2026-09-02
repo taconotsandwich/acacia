@@ -1,4 +1,5 @@
 use super::*;
+use crate::specified::presentation_declarations;
 
 /// Every longhand the first rule of `css` declares, in cascade order.
 fn properties(css: &str) -> Vec<CssProperty> {
@@ -6,7 +7,11 @@ fn properties(css: &str) -> Vec<CssProperty> {
     sheet.rules[0]
         .declarations
         .iter()
-        .map(|d| d.property.clone())
+        .map(|d| {
+            d.parsed()
+                .expect("authored CSS is read where it is written")
+                .clone()
+        })
         .collect()
 }
 
@@ -16,15 +21,17 @@ fn single_property(css: &str) -> CssProperty {
     props.remove(0)
 }
 
-/// The one longhand a `name: value` runtime declaration parses into.
+/// The one longhand a `name: value` runtime override writes.
 fn inline_longhand(name: &str, value: &str) -> CssProperty {
-    let mut declarations = parse_inline_declaration(name, value);
-    assert_eq!(
-        declarations.len(),
-        1,
-        "expected one longhand from `{name}: {value}`"
-    );
-    declarations.remove(0).property
+    let declarations = presentation_declarations(name, value);
+    let [declaration] = declarations.as_slice() else {
+        panic!("expected one longhand from `{name}: {value}`");
+    };
+    declaration
+        .value
+        .compute()
+        .expect("the value must be readable")
+        .into_owned()
 }
 
 include!("values.rs");

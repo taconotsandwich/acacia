@@ -22,14 +22,6 @@ impl DocumentBuilder<'_> {
             let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
             self.report_css(&diagnostics, line);
             for rule in &stylesheet.rules {
-                let declarations: Vec<CompiledDeclaration> = rule
-                    .declarations
-                    .iter()
-                    .map(|declaration| CompiledDeclaration {
-                        property: declaration.property.clone(),
-                        important: declaration.important,
-                    })
-                    .collect();
                 for selector in rule.canonical_selectors() {
                     let order = self.rules.len() as u32;
                     let text = self.strings.intern(&selector.text);
@@ -37,7 +29,7 @@ impl DocumentBuilder<'_> {
                         selector: text,
                         specificity: selector.specificity,
                         order,
-                        declarations: declarations.clone(),
+                        declarations: rule.declarations.clone(),
                     });
                 }
             }
@@ -64,12 +56,6 @@ impl DocumentBuilder<'_> {
             );
         }
         declarations
-            .into_iter()
-            .map(|declaration| CompiledDeclaration {
-                property: declaration.property,
-                important: declaration.important,
-            })
-            .collect()
     }
 
     /// Report what the style parser dropped, on the authored line it was on.

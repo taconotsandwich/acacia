@@ -48,7 +48,7 @@ fn parse_named_color() {
     let css = ".x { color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
     let decl = &sheet.rules[0].declarations[0];
-    match &decl.property {
+    match decl.parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!((c.r - 1.0).abs() < 0.01);
             assert!(c.g.abs() < 0.01);
@@ -62,7 +62,7 @@ fn parse_named_color() {
 fn parse_hex_color_variants() {
     let css = ".x { color: #00ff00; background-color: #0000ff80; }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!(c.r.abs() < 0.01);
             assert!((c.g - 1.0).abs() < 0.01);
@@ -70,7 +70,7 @@ fn parse_hex_color_variants() {
         }
         other => panic!("expected Color, got {:?}", other),
     }
-    match &sheet.rules[0].declarations[1].property {
+    match sheet.rules[0].declarations[1].parsed().unwrap() {
         CssProperty::BackgroundColor(c) => {
             assert!(c.r.abs() < 0.01);
             assert!(c.g.abs() < 0.01);
@@ -93,7 +93,7 @@ fn invalid_value_skipped() {
     let css = ".x { width: banana; color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
     assert_eq!(sheet.rules[0].declarations.len(), 1);
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(_) => {}
         other => panic!("expected Color, got {:?}", other),
     }
@@ -103,7 +103,7 @@ fn invalid_value_skipped() {
 fn parse_zero_without_unit() {
     let css = ".x { padding-top: 0; }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::PaddingTop(LengthPercentage::Px(v)) => {
             assert!((v - 0.0).abs() < f32::EPSILON);
         }
@@ -115,7 +115,7 @@ fn parse_zero_without_unit() {
 fn parse_font_weight_keywords() {
     let css = ".x { font-weight: bold; }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::FontWeight(700) => {}
         other => panic!("expected FontWeight(700), got {:?}", other),
     }
@@ -125,7 +125,7 @@ fn parse_font_weight_keywords() {
 fn parse_hsl_red() {
     let css = ".x { color: hsl(0, 100%, 50%); }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!((c.r - 1.0).abs() < 0.01, "r={}", c.r);
             assert!(c.g.abs() < 0.01, "g={}", c.g);
@@ -140,7 +140,7 @@ fn parse_hsl_red() {
 fn parse_hsl_green() {
     let css = ".x { color: hsl(120, 100%, 50%); }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!(c.r.abs() < 0.01, "r={}", c.r);
             assert!((c.g - 1.0).abs() < 0.01, "g={}", c.g);
@@ -154,7 +154,7 @@ fn parse_hsl_green() {
 fn parse_hsl_blue() {
     let css = ".x { color: hsl(240, 100%, 50%); }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!(c.r.abs() < 0.01, "r={}", c.r);
             assert!(c.g.abs() < 0.01, "g={}", c.g);
@@ -168,7 +168,7 @@ fn parse_hsl_blue() {
 fn parse_hsl_black() {
     let css = ".x { color: hsl(0, 0%, 0%); }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!(c.r.abs() < 0.01);
             assert!(c.g.abs() < 0.01);
@@ -182,7 +182,7 @@ fn parse_hsl_black() {
 fn parse_hsl_white() {
     let css = ".x { color: hsl(0, 0%, 100%); }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!((c.r - 1.0).abs() < 0.01);
             assert!((c.g - 1.0).abs() < 0.01);
@@ -196,7 +196,7 @@ fn parse_hsl_white() {
 fn parse_hsla_with_alpha() {
     let css = ".x { color: hsla(0, 100%, 50%, 0.5); }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
             assert!((c.r - 1.0).abs() < 0.01, "r={}", c.r);
             assert!(c.g.abs() < 0.01, "g={}", c.g);
@@ -211,7 +211,7 @@ fn parse_hsla_with_alpha() {
 fn parse_grid_template() {
     let css = ".x { grid-template-columns: 100px 1fr auto; }";
     let sheet = parse_stylesheet(css).unwrap();
-    match &sheet.rules[0].declarations[0].property {
+    match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::GridTemplateColumns(tracks) => {
             assert_eq!(tracks.len(), 3);
             assert_eq!(tracks[0], TrackSize::Px(100.0));
@@ -229,7 +229,7 @@ fn parses_visibility_keyword() {
         (".x { visibility: visible; }", Visibility::Visible),
     ] {
         let sheet = parse_stylesheet(css).unwrap();
-        match &sheet.rules[0].declarations[0].property {
+        match sheet.rules[0].declarations[0].parsed().unwrap() {
             CssProperty::Visibility(v) => assert_eq!(*v, expected),
             other => panic!("expected Visibility, got {other:?}"),
         }
@@ -296,8 +296,12 @@ fn axis_gaps_accept_normal_lengths_and_percentages() {
 fn a_negative_axis_gap_is_refused() {
     for name in ["row-gap", "column-gap"] {
         for value in ["-4px", "-10%"] {
+            let declarations = presentation_declarations(name, value);
+            let [declaration] = declarations.as_slice() else {
+                panic!("one longhand takes one declaration");
+            };
             assert!(
-                parse_inline_declaration(name, value).is_empty(),
+                declaration.value.compute().is_err(),
                 "`{name}: {value}` must be refused"
             );
         }
@@ -382,7 +386,7 @@ fn parses_every_white_space_keyword() {
         ("break-spaces", WhiteSpace::BreakSpaces),
     ] {
         let sheet = parse_stylesheet(&format!(".x {{ white-space: {css}; }}")).unwrap();
-        match &sheet.rules[0].declarations[0].property {
+        match sheet.rules[0].declarations[0].parsed().unwrap() {
             CssProperty::WhiteSpace(mode) => assert_eq!(*mode, expected, "{css}"),
             other => panic!("expected WhiteSpace, got {other:?}"),
         }
@@ -425,7 +429,7 @@ fn parses_letter_spacing_as_normal_or_a_signed_length() {
         ("-1.5px", TextSpacing::Px(-1.5)),
     ] {
         let sheet = parse_stylesheet(&format!(".x {{ letter-spacing: {css}; }}")).unwrap();
-        match &sheet.rules[0].declarations[0].property {
+        match sheet.rules[0].declarations[0].parsed().unwrap() {
             CssProperty::LetterSpacing(value) => assert_eq!(*value, expected, "{css}"),
             other => panic!("expected LetterSpacing, got {other:?}"),
         }
@@ -464,7 +468,7 @@ fn parses_word_spacing_as_normal_or_a_signed_length() {
         ("-2px", TextSpacing::Px(-2.0)),
     ] {
         let sheet = parse_stylesheet(&format!(".x {{ word-spacing: {css}; }}")).unwrap();
-        match &sheet.rules[0].declarations[0].property {
+        match sheet.rules[0].declarations[0].parsed().unwrap() {
             CssProperty::WordSpacing(value) => assert_eq!(*value, expected, "{css}"),
             other => panic!("expected WordSpacing, got {other:?}"),
         }

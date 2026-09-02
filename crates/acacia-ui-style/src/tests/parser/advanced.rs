@@ -5,18 +5,18 @@ fn parses_background_image_fitting_properties() {
 
     assert!(diagnostics.is_empty(), "diagnostics: {diagnostics:?}");
     assert_eq!(
-        sheet.rules[0].declarations[0].property,
+        *sheet.rules[0].declarations[0].parsed().unwrap(),
         CssProperty::BackgroundSize(BackgroundSize::Contain)
     );
     assert_eq!(
-        sheet.rules[0].declarations[1].property,
+        *sheet.rules[0].declarations[1].parsed().unwrap(),
         CssProperty::BackgroundPosition(BackgroundPosition {
             x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
             y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
         })
     );
     assert_eq!(
-        sheet.rules[0].declarations[2].property,
+        *sheet.rules[0].declarations[2].parsed().unwrap(),
         CssProperty::BackgroundRepeat(BackgroundRepeat {
             x: BackgroundRepeatStyle::NoRepeat,
             y: BackgroundRepeatStyle::NoRepeat,

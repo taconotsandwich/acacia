@@ -8,7 +8,9 @@
 
 use std::sync::LazyLock;
 
-use acacia_ui_style::{parse_stylesheet, Color, CssProperty, Declaration, Stylesheet};
+use acacia_ui_style::{
+    parse_stylesheet, presentation_declaration, Color, CssProperty, Declaration, Stylesheet,
+};
 
 /// The graph view's stylesheet, parsed once.
 pub(crate) fn stylesheet() -> Stylesheet {
@@ -20,10 +22,7 @@ pub(crate) fn stylesheet() -> Stylesheet {
 
 /// One declaration, as an author writes it without `!important`.
 pub(crate) fn declaration(property: CssProperty) -> Declaration {
-    Declaration {
-        property,
-        important: false,
-    }
+    presentation_declaration(property)
 }
 
 /// The absolute box `left`, `top`, `width` and `height` describe.

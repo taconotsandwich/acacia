@@ -13,6 +13,9 @@ use crate::compiled::{
     CompiledStringsBuilder, CompiledStyleRule, CompiledUiDocument, CompiledUiDocumentParts,
 };
 
+/// The one rule the fixture document carries, as its author wrote it.
+const RULE: &str = ".a { width: 8px; }";
+
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const PANEL: CompiledNodeId = CompiledNodeId::new(1);
 const TEXT: CompiledNodeId = CompiledNodeId::new(2);
@@ -100,7 +103,7 @@ fn fixture() -> Fixture {
             selector,
             specificity: 1 << 10,
             order: 0,
-            declarations: declarations("width: 8px"),
+            declarations: rule_declarations(RULE),
         }],
         stylesheet_links: vec![href],
         local_ids: Vec::new(),
@@ -124,12 +127,13 @@ fn fixture() -> Fixture {
 
 fn declarations(style: &str) -> Vec<CompiledDeclaration> {
     parse_inline_style(style)
-        .into_iter()
-        .map(|declaration| CompiledDeclaration {
-            property: declaration.property,
-            important: declaration.important,
-        })
-        .collect()
+}
+
+/// The declarations the compiler writes for a rule: the ones the style parser
+/// read out of that rule's source, the places they were written included.
+fn rule_declarations(css: &str) -> Vec<CompiledDeclaration> {
+    let mut stylesheet = parse_stylesheet(css).expect("the fixture parses");
+    stylesheet.rules.remove(0).declarations
 }
 
 fn document(parts: CompiledUiDocumentParts) -> CompiledUiDocument {
@@ -170,7 +174,7 @@ fn inline_declarations_reach_the_cascade_without_being_reparsed() {
 
     let inline = projected.dom.inline_declarations(1);
     assert_eq!(inline.len(), 1);
-    assert!(matches!(inline[0].property, CssProperty::Color(_)));
+    assert!(matches!(inline[0].parsed(), Some(CssProperty::Color(_))));
 }
 
 #[test]
@@ -178,7 +182,7 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
     let compiled = document(parts());
     let projected = UIDocument::from_compiled(&compiled);
 
-    let expected = parse_stylesheet(".a { width: 8px; }").expect("the fixture parses");
+    let expected = parse_stylesheet(RULE).expect("the fixture parses");
     assert_eq!(projected.stylesheets, vec![expected]);
     assert_eq!(projected.css_hrefs, vec!["ui/theme.css".to_owned()]);
 }

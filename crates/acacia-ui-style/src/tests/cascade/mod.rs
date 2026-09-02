@@ -61,7 +61,7 @@ fn cascade_rule(css: &str) -> ComputedStyle {
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
     let mut style = ComputedStyle::default();
     for declaration in &sheet.rules[0].declarations {
-        registry::apply(&mut style, &declaration.property);
+        registry::apply(&mut style, &declaration.value.compute().unwrap());
     }
     style
 }
@@ -78,7 +78,7 @@ fn border_image_shorthand_expansion_resets_unspecified_longhands() {
     let sheet = crate::parser::parse_stylesheet(".x { border-image: url(\"ui/frame.png\") 8; }")
         .expect("test css must parse");
     for declaration in &sheet.rules[0].declarations {
-        registry::apply(&mut style, &declaration.property);
+        registry::apply(&mut style, &declaration.value.compute().unwrap());
     }
 
     assert_eq!(style.border_image.source, "ui/frame.png");

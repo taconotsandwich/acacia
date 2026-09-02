@@ -1,5 +1,5 @@
 use super::*;
-use crate::parser::Declaration;
+use crate::specified::Declaration;
 use crate::selector::DomAccess;
 
 struct TestDom {

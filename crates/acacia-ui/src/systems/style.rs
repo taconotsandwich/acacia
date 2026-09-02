@@ -184,7 +184,23 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
                 .map(acacia_ui_style::ComputedStyle::inherited_from)
                 .unwrap_or_default()
         } else {
-            StyleResolver::resolve(&state.dom, idx, parent_style.as_ref(), &state.stylesheets)
+            let (computed, refused) = StyleResolver::resolve_with_diagnostics(
+                &state.dom,
+                idx,
+                parent_style.as_ref(),
+                &state.stylesheets,
+            );
+            // A winning declaration the cascade cannot read leaves its longhand
+            // at the value it inherited. Say so: a runtime override that never
+            // takes effect is otherwise indistinguishable from one that did.
+            for diagnostic in &refused {
+                tracing::warn!(
+                    target: "acacia_ui::css",
+                    node = idx,
+                    "refused style value: {diagnostic}"
+                );
+            }
+            computed
         };
 
         // Detect transitions before overwriting the style.
