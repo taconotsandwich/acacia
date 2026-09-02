@@ -155,10 +155,7 @@ pub enum MaterialTextureSources<'a> {
 pub struct ResolvedTextureBinding {
     pub texture: TextureHandle,
     pub sampler: SamplerHandle,
-    pub asset_id: Option<AssetId>,
-    pub runtime_id: Option<u64>,
     pub ready: bool,
-    pub version: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

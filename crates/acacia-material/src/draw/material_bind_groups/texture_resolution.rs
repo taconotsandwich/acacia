@@ -184,7 +184,7 @@ impl MaterialBindGroupStore {
             source,
             color_space,
         } = request;
-        let (texture, ready, version) = if let Some(runtime) = source.runtime {
+        let (texture, ready) = if let Some(runtime) = source.runtime {
             self.texture_for_runtime_source(runtime, gpu, textures, runtime_textures, white_texture)
         } else {
             self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture)
@@ -192,10 +192,7 @@ impl MaterialBindGroupStore {
         ResolvedTextureBinding {
             texture,
             sampler: samplers.get_or_create(gpu, &source.sampler.descriptor()),
-            asset_id: source.asset.map(Handle::id),
-            runtime_id: source.runtime.map(GpuHandle::to_bits),
             ready,
-            version,
         }
     }
 
@@ -208,15 +205,12 @@ impl MaterialBindGroupStore {
         samplers: &mut SamplerCache,
         white_texture: TextureHandle,
     ) -> ResolvedTextureBinding {
-        let (texture, ready, version) =
+        let (texture, ready) =
             self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture);
         ResolvedTextureBinding {
             texture,
             sampler: samplers.get_or_create(gpu, &source.sampler.descriptor()),
-            asset_id: source.asset.map(Handle::id),
-            runtime_id: None,
             ready,
-            version,
         }
     }
 
@@ -227,21 +221,21 @@ impl MaterialBindGroupStore {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         white_texture: TextureHandle,
-    ) -> (TextureHandle, bool, u64) {
+    ) -> (TextureHandle, bool) {
         let Some(texture_source) = texture_source else {
-            return (white_texture, false, 0);
+            return (white_texture, false);
         };
         let Some(image) = texture_source.get() else {
-            return (white_texture, false, 0);
+            return (white_texture, false);
         };
         if !image.is_data_complete() {
-            return (white_texture, false, 0);
+            return (white_texture, false);
         }
 
         let key = MaterialTextureKey::new(texture_source.id(), color_space);
         if let Some(entry) = self.textures.get(&key) {
             if Arc::ptr_eq(&entry.source, &image) {
-                return (entry.texture, true, entry.version);
+                return (entry.texture, true);
             }
         }
 
@@ -255,19 +249,16 @@ impl MaterialBindGroupStore {
             &image,
             color_space,
         ) else {
-            return (white_texture, false, 0);
+            return (white_texture, false);
         };
-        let version = self.next_texture_version;
-        self.next_texture_version = self.next_texture_version.saturating_add(1).max(1);
         self.textures.insert(
             key,
             MaterialTextureEntry {
                 texture,
                 source: image,
-                version,
             },
         );
-        (texture, true, version)
+        (texture, true)
     }
 
     fn texture_for_runtime_source(
@@ -277,12 +268,12 @@ impl MaterialBindGroupStore {
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
         white_texture: TextureHandle,
-    ) -> (TextureHandle, bool, u64) {
+    ) -> (TextureHandle, bool) {
         let Some(texture) = runtime_textures.ensure_gpu_texture(texture_source, gpu, textures)
         else {
-            return (white_texture, false, 0);
+            return (white_texture, false);
         };
-        (texture, true, texture_source.to_bits())
+        (texture, true)
     }
 
     pub(super) fn collect_live_pipeline_textures(

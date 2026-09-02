@@ -1,7 +1,6 @@
 use std::any::Any;
 use std::collections::HashMap;
 
-use acacia_core::AssetId;
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
@@ -245,10 +244,7 @@ pub struct MaterialGpuSignature {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct TextureBindingSignature {
-    asset_id: Option<AssetId>,
-    runtime_id: Option<u64>,
     ready: bool,
-    version: u64,
     texture: u64,
     sampler: u64,
 }
@@ -256,10 +252,7 @@ struct TextureBindingSignature {
 impl From<ResolvedTextureBinding> for TextureBindingSignature {
     fn from(binding: ResolvedTextureBinding) -> Self {
         Self {
-            asset_id: binding.asset_id,
-            runtime_id: binding.runtime_id,
             ready: binding.ready,
-            version: binding.version,
             texture: binding.texture.to_bits(),
             sampler: binding.sampler.to_bits(),
         }

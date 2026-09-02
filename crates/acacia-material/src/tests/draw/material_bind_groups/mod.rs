@@ -8,10 +8,7 @@ fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedT
     ResolvedTextureBinding {
         texture,
         sampler,
-        asset_id: None,
-        runtime_id: None,
         ready: false,
-        version: 0,
     }
 }
 
@@ -162,7 +159,6 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
                 data: vec![255, 255, 255, 255],
                 mips: Vec::new(),
             }),
-            version: 1,
         },
     );
     store.textures.insert(
@@ -170,7 +166,6 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             source: Arc::new((*current_image).clone()),
-            version: 2,
         },
     );
 
@@ -190,7 +185,6 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             source: Arc::clone(&current_image),
-            version: 3,
         },
     );
     store.cleanup_stale(
@@ -337,7 +331,6 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
         MaterialTextureEntry {
             texture: srgb_texture,
             source: Arc::clone(&source),
-            version: 1,
         },
     );
     store.textures.insert(
@@ -345,7 +338,6 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
         MaterialTextureEntry {
             texture: linear_texture,
             source,
-            version: 2,
         },
     );
 

@@ -49,9 +49,7 @@ struct ShaderGpuEntry {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TextureSignature {
-    asset_id: Option<AssetId>,
     ready: bool,
-    version: u64,
     texture: u64,
     sampler: u64,
 }
@@ -144,9 +142,7 @@ impl AuthoredMaterialGpuStore {
             textures: resolved
                 .iter()
                 .map(|binding| TextureSignature {
-                    asset_id: binding.asset_id,
                     ready: binding.ready,
-                    version: binding.version,
                     texture: binding.texture.to_bits(),
                     sampler: binding.sampler.to_bits(),
                 })

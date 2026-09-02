@@ -53,7 +53,6 @@ impl DefaultMaterialBindGroups {
 struct MaterialTextureEntry {
     texture: TextureHandle,
     source: Arc<Texture>,
-    version: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -78,7 +77,6 @@ struct MaterialBindGroupEntry {
 pub struct MaterialBindGroupStore {
     entries: HashMap<MaterialId, MaterialBindGroupEntry>,
     textures: HashMap<MaterialTextureKey, MaterialTextureEntry>,
-    next_texture_version: u64,
 }
 
 impl Resource for MaterialBindGroupStore {}
@@ -88,7 +86,6 @@ impl MaterialBindGroupStore {
         Self {
             entries: HashMap::new(),
             textures: HashMap::new(),
-            next_texture_version: 1,
         }
     }
 
