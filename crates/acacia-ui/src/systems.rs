@@ -233,3 +233,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/systems/stacking_tests/mod.rs"]
 mod stacking_tests;
+
+#[cfg(test)]
+#[path = "tests/systems/grid_placement/mod.rs"]
+mod grid_placement;

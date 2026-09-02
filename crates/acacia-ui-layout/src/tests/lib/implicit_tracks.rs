@@ -30,12 +30,12 @@ fn grid_tree(
 fn at(column: i16, row: i16) -> ComputedStyle {
     ComputedStyle {
         grid_column: GridLine {
-            start: column,
-            end: column + 1,
+            start: Some(column),
+            end: Some(column + 1),
         },
         grid_row: GridLine {
-            start: row,
-            end: row + 1,
+            start: Some(row),
+            end: Some(row + 1),
         },
         ..Default::default()
     }

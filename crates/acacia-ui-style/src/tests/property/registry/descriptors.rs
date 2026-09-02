@@ -115,6 +115,7 @@ fn damage_classes_match_documented_css_behavior() {
         ("aspect-ratio", UiDamage::LAYOUT),
         ("grid-auto-columns", UiDamage::LAYOUT),
         ("grid-auto-rows", UiDamage::LAYOUT),
+        ("grid-auto-flow", UiDamage::LAYOUT),
         // A border occupies space as well as ink.
         ("border-top-width", UiDamage::LAYOUT | UiDamage::PAINT),
         ("font-size", UiDamage::LAYOUT | UiDamage::PAINT),

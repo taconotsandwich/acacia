@@ -256,3 +256,113 @@ fn a_transition_whose_duration_has_no_reading_says_nothing_at_all() {
         assert_eq!(diagnostics.len(), 1, "css: {css}");
     }
 }
+
+/// The flow a grid places its automatic items with. `dense` names the packing
+/// alone, so it carries the initial `row` axis with it.
+#[test]
+fn parses_every_grid_auto_flow_the_engine_implements() {
+    for (value, expected) in [
+        ("row", GridAutoFlow::Row),
+        ("column", GridAutoFlow::Column),
+        ("dense", GridAutoFlow::RowDense),
+        ("row dense", GridAutoFlow::RowDense),
+        ("column dense", GridAutoFlow::ColumnDense),
+    ] {
+        assert_eq!(
+            single_property(&format!(".x {{ grid-auto-flow: {value}; }}")),
+            CssProperty::GridAutoFlow(expected),
+            "`grid-auto-flow: {value}`"
+        );
+    }
+}
+
+#[test]
+fn a_grid_auto_flow_the_engine_does_not_implement_is_refused() {
+    // The engine's flows are exactly the five spellings above. Anything else,
+    // including CSS orderings this grid does not implement, is refused with a
+    // diagnostic rather than stored as some nearby flow.
+    for value in ["dense row", "row column", "sparse", "dense dense", "1"] {
+        let css = format!(".x {{ grid-auto-flow: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`grid-auto-flow: {value}` must be refused"
+        );
+        assert!(
+            !diagnostics.is_empty(),
+            "`grid-auto-flow: {value}` must say why"
+        );
+    }
+}
+
+/// A grid line is `auto` or a numbered line. Omitting the second line leaves
+/// the end edge automatic, which is CSS's one-track-from-the-start rule.
+#[test]
+fn parses_the_lines_a_grid_item_is_placed_between() {
+    for (value, expected) in [
+        (
+            "auto",
+            GridLine {
+                start: None,
+                end: None,
+            },
+        ),
+        (
+            "3",
+            GridLine {
+                start: Some(3),
+                end: None,
+            },
+        ),
+        (
+            "-2",
+            GridLine {
+                start: Some(-2),
+                end: None,
+            },
+        ),
+        (
+            "2 / 4",
+            GridLine {
+                start: Some(2),
+                end: Some(4),
+            },
+        ),
+        (
+            "auto / 4",
+            GridLine {
+                start: None,
+                end: Some(4),
+            },
+        ),
+        (
+            "2 / auto",
+            GridLine {
+                start: Some(2),
+                end: None,
+            },
+        ),
+    ] {
+        assert_eq!(
+            single_property(&format!(".x {{ grid-column: {value}; }}")),
+            CssProperty::GridColumn(expected),
+            "`grid-column: {value}`"
+        );
+    }
+}
+
+#[test]
+fn a_grid_line_that_names_no_line_is_refused() {
+    // Lines are numbered from 1 at the start of the explicit grid and -1 at its
+    // end, so there is no line 0 and no line between two of them: rounding one
+    // into the nearest line would place a box where nobody asked for it.
+    for value in ["0", "1.5", "2 / 0", "span 2", "first"] {
+        let css = format!(".x {{ grid-row: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`grid-row: {value}` must be refused"
+        );
+        assert!(!diagnostics.is_empty(), "`grid-row: {value}` must say why");
+    }
+}

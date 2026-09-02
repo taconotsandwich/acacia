@@ -1,6 +1,7 @@
 use acacia_ui_style::{
     AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackSize,
+    GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow,
+    Position, Sides, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -176,10 +177,28 @@ fn convert_track_size<S: taffy::CheapCloneStr>(
     taffy::GridTemplateComponent::Single(convert_track_sizing(track))
 }
 
-fn convert_grid_placement(start: i16, end: i16) -> taffy::Line<taffy::GridPlacement> {
+/// One axis of a grid item's placement. An `auto` edge is what hands the item
+/// to automatic placement, so it must reach taffy as `Auto` and not as some
+/// stand-in line number.
+fn convert_grid_placement(line: &GridLine) -> taffy::Line<taffy::GridPlacement> {
+    fn edge(line: Option<i16>) -> taffy::GridPlacement {
+        match line {
+            Some(index) => taffy::GridPlacement::from_line_index(index),
+            None => taffy::GridPlacement::Auto,
+        }
+    }
     taffy::Line {
-        start: taffy::GridPlacement::from_line_index(start),
-        end: taffy::GridPlacement::from_line_index(end),
+        start: edge(line.start),
+        end: edge(line.end),
+    }
+}
+
+fn convert_grid_auto_flow(flow: &GridAutoFlow) -> taffy::GridAutoFlow {
+    match flow {
+        GridAutoFlow::Row => taffy::GridAutoFlow::Row,
+        GridAutoFlow::Column => taffy::GridAutoFlow::Column,
+        GridAutoFlow::RowDense => taffy::GridAutoFlow::RowDense,
+        GridAutoFlow::ColumnDense => taffy::GridAutoFlow::ColumnDense,
     }
 }
 
@@ -254,8 +273,12 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
             .iter()
             .map(convert_track_sizing)
             .collect(),
-        grid_column: convert_grid_placement(style.grid_column.start, style.grid_column.end),
-        grid_row: convert_grid_placement(style.grid_row.start, style.grid_row.end),
+        grid_column: convert_grid_placement(&style.grid_column),
+        grid_row: convert_grid_placement(&style.grid_row),
+        // Only the geometry of a box moves with the flow. Paint and hit testing
+        // walk the document, so a densely packed item still paints and tests in
+        // the order it was authored in.
+        grid_auto_flow: convert_grid_auto_flow(&style.grid_auto_flow),
 
         position: match style.position {
             Position::Static => taffy::Position::Relative,

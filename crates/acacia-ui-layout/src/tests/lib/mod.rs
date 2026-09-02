@@ -1,9 +1,10 @@
 use super::*;
 use acacia_ui_style::{
-    AlignContent, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridLine,
-    LengthPercentage, LengthPercentageAuto, Position, Sides, TrackSize,
+    AlignContent, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow,
+    GridLine, LengthPercentage, LengthPercentageAuto, Position, Sides, TrackSize,
 };
 
+include!("auto_placement.rs");
 include!("box_sizing.rs");
 include!("gaps.rs");
 include!("implicit_tracks.rs");

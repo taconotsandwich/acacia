@@ -56,19 +56,61 @@ pub(crate) fn parse_auto_track_list<'i, 't>(
     }
 }
 
+/// `<grid-line> [ / <grid-line> ]?`, one grid item's area on one axis.
+///
+/// Omitting the second line leaves the end edge `auto`, which CSS reads as one
+/// track from the start edge, and lets `grid-column: auto` say the whole axis
+/// is up to automatic placement.
 pub(crate) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
     let start = parse_grid_line_value(input)?;
     let end = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
         parse_grid_line_value(input)?
     } else {
-        start + 1
+        None
     };
     Ok(GridLine { start, end })
 }
 
-pub(crate) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i16, ()> {
-    let n = input.expect_number().map_err(|_| ())?;
-    Ok(n as i16)
+/// `auto | <integer>`, one edge of a grid item's area. `auto` is [`None`].
+///
+/// Grid lines are numbered from 1 at the start of the explicit grid and -1 at
+/// its end, so there is no line 0 and no fractional line: both are refused
+/// rather than silently rounded into a line the author did not write.
+pub(crate) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Option<i16>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(None);
+    }
+    let line = input.expect_integer().map_err(|_| ())?;
+    i16::try_from(line)
+        .ok()
+        .filter(|line| *line != 0)
+        .map(Some)
+        .ok_or(())
+}
+
+/// `row | column | dense | row dense | column dense`.
+///
+/// `dense` alone is row-dense: CSS states the axis and the packing separately,
+/// and an omitted axis is the initial `row`.
+pub(crate) fn parse_grid_auto_flow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridAutoFlow, ()> {
+    let column = {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        match ident.as_ref() {
+            "row" => false,
+            "column" => true,
+            "dense" => return Ok(GridAutoFlow::RowDense),
+            _ => return Err(()),
+        }
+    };
+    let dense = input
+        .try_parse(|i| i.expect_ident_matching("dense"))
+        .is_ok();
+    Ok(match (column, dense) {
+        (false, false) => GridAutoFlow::Row,
+        (false, true) => GridAutoFlow::RowDense,
+        (true, false) => GridAutoFlow::Column,
+        (true, true) => GridAutoFlow::ColumnDense,
+    })
 }
 
 pub(crate) fn parse_timing_function<'i, 't>(

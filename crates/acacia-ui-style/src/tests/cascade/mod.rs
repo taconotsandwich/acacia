@@ -198,3 +198,31 @@ fn implicit_track_sizes_reach_computed_style() {
     assert_eq!(style.grid_template_rows, vec![TrackSize::Px(10.0)]);
     assert_eq!(style.grid_auto_rows, vec![TrackSize::Fr(2.0)]);
 }
+
+/// A box states nothing about its grid placement until an author does, so the
+/// initial value of both axes is `auto` and automatic placement owns them.
+#[test]
+fn automatic_placement_and_flow_reach_computed_style() {
+    let initial = ComputedStyle::default();
+    assert_eq!(initial.grid_column.start, None);
+    assert_eq!(initial.grid_column.end, None);
+    assert_eq!(initial.grid_row.start, None);
+    assert_eq!(initial.grid_row.end, None);
+    assert_eq!(initial.grid_auto_flow, crate::GridAutoFlow::Row);
+
+    // Naming one line pins that edge and leaves the other automatic, which is
+    // what makes an item span one track from the line it names.
+    let style = cascade_rule(".x { grid-column: 3; grid-row: 2 / 4; }");
+    assert_eq!(style.grid_column.start, Some(3));
+    assert_eq!(style.grid_column.end, None);
+    assert_eq!(style.grid_row.start, Some(2));
+    assert_eq!(style.grid_row.end, Some(4));
+
+    // `auto` gives an edge back to automatic placement.
+    let style = cascade_rule(".x { grid-column: 3; grid-column: auto; }");
+    assert_eq!(style.grid_column.start, None);
+    assert_eq!(style.grid_column.end, None);
+
+    let style = cascade_rule(".x { grid-auto-flow: column dense; }");
+    assert_eq!(style.grid_auto_flow, crate::GridAutoFlow::ColumnDense);
+}

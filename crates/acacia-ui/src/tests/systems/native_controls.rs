@@ -307,7 +307,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 }
 
-fn node_layout(
+pub(super) fn node_layout(
     world: &World,
     entity: acacia_core::Entity,
     idx: u32,

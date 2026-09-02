@@ -296,9 +296,20 @@ macro_rules! keywords {
 }
 
 /// A grammar parsed by `$parse`, whose result becomes `$wrap`'s declaration.
+///
+/// The `values` form states the closed set of authored spellings the grammar
+/// accepts where that set is not one identifier per value (`row dense`). The
+/// list is published exactly like a [`keywords!`] one, so such a property still
+/// edits as a choice instead of free text.
 macro_rules! grammar {
     ($parse:path => $wrap:path) => {
         $crate::property::registry::UiGrammar::new(|input| $parse(input).map($wrap))
+    };
+    ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| $parse(input).map($wrap),
+            keywords: &[$($css),+],
+        }
     };
 }
 

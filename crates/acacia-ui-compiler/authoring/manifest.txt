@@ -152,6 +152,7 @@ entry e9488e7b-bbb4-5059-b3a9-fe94620b7b87 property column-gap acacia-ui-style.p
 entry e94c6ed6-1e0d-5b65-86bb-2f3eb9741914 property font-family acacia-ui-style.property.font-family coverage=ui_style_cascade
 entry ea10fac4-f98f-54b1-a53c-c9bd6dc10fe7 property direction acacia-ui-style.property.direction coverage=ui_style_cascade
 entry ead7c8d9-e858-5343-adc7-739b8ef2fa4a property grid-auto-columns acacia-ui-style.property.grid-auto-columns coverage=ui_style_cascade
+entry eb43b973-620c-5c81-a332-7ab2f9658e0f property grid-auto-flow acacia-ui-style.property.grid-auto-flow coverage=ui_style_cascade
 entry eccd1033-3a16-5d56-93be-db3c100f0425 attribute alt acacia-ui-core.attribute.alt coverage=ui_document_images
 entry ed753510-43a2-52fc-a624-5f7ca17f9800 shorthand text-decoration acacia-ui-style.shorthand.text-decoration coverage=ui_style_cascade
 entry edc4aa85-fca3-5013-8768-f20d9755b15e property right acacia-ui-style.property.right coverage=ui_style_cascade

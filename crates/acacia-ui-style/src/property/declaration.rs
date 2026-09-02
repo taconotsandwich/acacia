@@ -1,0 +1,125 @@
+//! One parsed CSS declaration.
+//!
+//! [`CssProperty`] is the canonical typed form of a declaration's value: what
+//! a grammar produces, what the cascade stores, and what a registry row writes
+//! onto a [`crate::computed::ComputedStyle`]. One variant per longhand, named
+//! after it, so a declaration can never name a property the registry lacks.
+
+use serde::{Deserialize, Serialize};
+
+use super::*;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum CssProperty {
+    Display(Display),
+    FlexDirection(FlexDirection),
+    JustifyContent(JustifyContent),
+    AlignItems(AlignItems),
+    AlignSelf(Option<AlignItems>),
+    FlexGrow(f32),
+    FlexShrink(f32),
+    FlexBasis(LengthPercentageAuto),
+    FlexWrap(FlexWrap),
+    AlignContent(AlignContent),
+    RowGap(LengthPercentage),
+    ColumnGap(LengthPercentage),
+
+    Width(LengthPercentageAuto),
+    Height(LengthPercentageAuto),
+    MinWidth(LengthPercentageAuto),
+    MaxWidth(LengthPercentageAuto),
+    MinHeight(LengthPercentageAuto),
+    MaxHeight(LengthPercentageAuto),
+    BoxSizing(BoxSizing),
+    /// `aspect-ratio`. `None` is `auto`: the box takes no ratio of its own.
+    /// A value is the finite, positive width-to-height ratio a `<ratio>`
+    /// reduces to, so `16 / 9` and `1.7778` are one computed value.
+    AspectRatio(Option<f32>),
+
+    MarginTop(LengthPercentageAuto),
+    MarginRight(LengthPercentageAuto),
+    MarginBottom(LengthPercentageAuto),
+    MarginLeft(LengthPercentageAuto),
+
+    PaddingTop(LengthPercentage),
+    PaddingRight(LengthPercentage),
+    PaddingBottom(LengthPercentage),
+    PaddingLeft(LengthPercentage),
+
+    BorderTopWidth(LengthPercentage),
+    BorderRightWidth(LengthPercentage),
+    BorderBottomWidth(LengthPercentage),
+    BorderLeftWidth(LengthPercentage),
+
+    Color(Color),
+    BackgroundColor(Color),
+
+    BorderTopColor(Color),
+    BorderRightColor(Color),
+    BorderBottomColor(Color),
+    BorderLeftColor(Color),
+
+    BorderTopLeftRadius(LengthPercentage),
+    BorderTopRightRadius(LengthPercentage),
+    BorderBottomRightRadius(LengthPercentage),
+    BorderBottomLeftRadius(LengthPercentage),
+
+    Opacity(f32),
+
+    FontFamily(String),
+    FontSize(LengthPercentage),
+    FontWeight(u16),
+    LineHeight(LineHeight),
+    LetterSpacing(TextSpacing),
+    WordSpacing(TextSpacing),
+
+    TextAlign(TextAlign),
+    WhiteSpace(WhiteSpace),
+    OverflowWrap(OverflowWrap),
+    WordBreak(WordBreak),
+    TextOverflow(TextOverflow),
+    TextDecorationLine(TextDecorationLine),
+    TextDecorationColor(TextDecorationColor),
+    TextDecorationThickness(TextDecorationThickness),
+    TextDecorationStyle(TextDecorationStyle),
+    Direction(Direction),
+    TextTransform(TextTransform),
+    FontStyle(FontStyle),
+    Overflow(Overflow),
+    PointerEvents(PointerEvents),
+    Visibility(Visibility),
+    Cursor(Cursor),
+
+    GridTemplateColumns(Vec<TrackSize>),
+    GridTemplateRows(Vec<TrackSize>),
+    GridColumn(GridLine),
+    GridRow(GridLine),
+    /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
+    /// a grid creates outside its template take, cycled once the list runs out.
+    /// `auto` is that list with one entry rather than a keyword, so every value
+    /// this property holds has the same shape.
+    GridAutoColumns(Vec<TrackSize>),
+    GridAutoRows(Vec<TrackSize>),
+    GridAutoFlow(GridAutoFlow),
+
+    Position(Position),
+    ZIndex(ZIndex),
+    Top(LengthPercentageAuto),
+    Right(LengthPercentageAuto),
+    Bottom(LengthPercentageAuto),
+    Left(LengthPercentageAuto),
+
+    Transition(Vec<Transition>),
+    BackgroundImage(String),
+    BackgroundSize(BackgroundSize),
+    BackgroundPosition(BackgroundPosition),
+    BackgroundRepeat(BackgroundRepeat),
+    BoxShadow(Vec<BoxShadow>),
+
+    BorderImageSource(String),
+    /// Sides plus the `fill` keyword.
+    BorderImageSlice(Sides<BorderImageSliceValue>, bool),
+    BorderImageWidth(Sides<BorderImageWidthValue>),
+    /// V1's supported `border-image-repeat` value, `stretch`.
+    BorderImageRepeat,
+}

@@ -4,10 +4,11 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, Corners, Cursor, Direction, Display, FlexDirection, FlexWrap,
-    FontStyle, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    Overflow, OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TextTransform, TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
+    FontStyle, GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides, TextAlign,
+    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TextTransform, TrackSize, Transition, Visibility, WhiteSpace,
+    WordBreak, ZIndex,
 };
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -82,6 +83,9 @@ pub struct ComputedStyle {
 
     pub grid_template_columns: Vec<TrackSize>,
     pub grid_template_rows: Vec<TrackSize>,
+    /// CSS `grid-column` and `grid-row`: where an item sits on each axis. Both
+    /// edges are `auto` initially, which is what leaves an item to automatic
+    /// placement instead of pinning every box into the grid's first cell.
     pub grid_column: GridLine,
     pub grid_row: GridLine,
     /// CSS `grid-auto-columns` and `grid-auto-rows`: the sizes of the tracks a
@@ -90,6 +94,9 @@ pub struct ComputedStyle {
     /// implicit tracks are created than it has entries.
     pub grid_auto_columns: Vec<TrackSize>,
     pub grid_auto_rows: Vec<TrackSize>,
+    /// CSS `grid-auto-flow`: the axis automatic placement fills first and
+    /// whether it backfills holes.
+    pub grid_auto_flow: GridAutoFlow,
 
     pub position: Position,
     pub z_index: ZIndex,
@@ -185,10 +192,17 @@ impl Default for ComputedStyle {
 
             grid_template_columns: Vec::new(),
             grid_template_rows: Vec::new(),
-            grid_column: GridLine { start: 1, end: 2 },
-            grid_row: GridLine { start: 1, end: 2 },
+            grid_column: GridLine {
+                start: None,
+                end: None,
+            },
+            grid_row: GridLine {
+                start: None,
+                end: None,
+            },
             grid_auto_columns: vec![TrackSize::Auto],
             grid_auto_rows: vec![TrackSize::Auto],
+            grid_auto_flow: GridAutoFlow::Row,
 
             position: Position::Static,
             z_index: ZIndex::Auto,
