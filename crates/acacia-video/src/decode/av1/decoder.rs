@@ -149,10 +149,12 @@ impl Av1Decoder {
         // out: rav1d reorders, so by the time a picture emerges the packet it
         // came from is several packets back and a variable-frame-rate clip's
         // durations would be attached to the wrong frames.
-        let timestamp = packet.pts.map(|pts| (pts / TIMESTAMP_TICK).round() as i64);
+        let timestamp = packet
+            .pts
+            .map(|pts| (pts * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
         let duration = packet
             .duration
-            .map(|duration| (duration / TIMESTAMP_TICK).round() as i64);
+            .map(|duration| (duration * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
         match self
             .decoder
             .send_data(packet.data, None, timestamp, duration)
@@ -195,8 +197,8 @@ impl Av1Decoder {
         let placed = self.timeline.place(
             picture
                 .timestamp()
-                .map(|ticks| ticks as f64 * TIMESTAMP_TICK),
-            Some(picture.duration() as f64 * TIMESTAMP_TICK),
+                .map(|ticks| ticks as f64 / TIMESTAMP_TICKS_PER_SECOND),
+            Some(picture.duration() as f64 / TIMESTAMP_TICKS_PER_SECOND),
         );
 
         // rav1d owns its plane memory and lends it out; `Yuv420Planes` owns
@@ -349,7 +351,15 @@ const APPLY_FILM_GRAIN: bool = true;
 /// rav1d carries timestamps as opaque `i64`s, so the engine picks the unit.
 /// Microseconds hold a 30 fps frame boundary exactly and do not overflow
 /// before roughly 290,000 years.
-const TIMESTAMP_TICK: f64 = 1e-6;
+///
+/// Stated as a tick rate rather than a tick length so both conversions are one
+/// correctly rounded operation. A tick length of 1e-6 is not exactly a double,
+/// so multiplying by it rounds a second time and lands a whole microsecond
+/// count one unit in the last place below the value the container states --
+/// 99,000 ticks reads as 0.09899999999999999 rather than 0.099. Every other
+/// backend divides by its own integer timescale, so the multiplying form is
+/// the one that makes two backends disagree about when a frame is shown.
+const TIMESTAMP_TICKS_PER_SECOND: f64 = 1e6;
 
 fn decode_error(what: &str, error: Rav1dError) -> VideoError {
     VideoError::Decode(format!("{what}: {error}"))

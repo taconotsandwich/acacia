@@ -149,7 +149,7 @@
       "sha256": "f69aa365257da769460eb91f4f9b54b6dc7737095e4b98a145c697f72bf6381f",
       "reference": {
         "file": "references/long_gop.acvr",
-        "sha256": "b3e8da92585a66a87c0b5fe2a1afa08f339611ed6d827713fd46ee823c8b399d",
+        "sha256": "af90022fca10fe2549964740d191eb63d888b3e9c5daa79a0de9ca8dc796d6d6",
         "compression": "predictive-rle-v1",
         "backend": "av1-software"
       },
@@ -290,7 +290,7 @@
       "sha256": "0be6a116245e89f4c8062b065962c4b3023349e2ecbd742164c86ecf51e55877",
       "reference": {
         "file": "references/dynamic_resolution.acvr",
-        "sha256": "09842d6aa12d1a97690b678f8134f25089b3f9c133e294b9d0731ebbb84d1f81",
+        "sha256": "6ee5d4d49aab1c5726efb960fb4a5f4f1f57127db2e7b18e60a1b4dace5084ce",
         "compression": "predictive-rle-v1",
         "backend": "av1-software"
       },
@@ -919,7 +919,7 @@
       "sha256": "a48edb65e47beae7c2bb456d4a72b4a67e2d08d41a9fa55311dd129e6ed5d91b",
       "reference": {
         "file": "references/hardware_decode_256.acvr",
-        "sha256": "04b4e41a05e8bd18830445ec483f71fe38f230fff57058b791914ba87943e745",
+        "sha256": "fd5d31b165602ee093dbe9ea86aaa0374c55783b7079a25ede91dbe2b25a786a",
         "compression": "predictive-rle-v1",
         "backend": "av1-software"
       },

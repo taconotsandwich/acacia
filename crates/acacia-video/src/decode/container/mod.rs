@@ -481,8 +481,14 @@ impl Demuxer {
 }
 
 /// Convert a tick count into seconds against a track's timebase.
+///
+/// Multiplied before it is divided. Reducing the timebase to a double first
+/// rounds it once and then multiplies that error by the tick count, which on a
+/// microsecond-based track puts a frame time one unit in the last place away
+/// from the value the container states -- far enough for two backends reading
+/// the same file to disagree about when a frame is shown.
 fn seconds(base: TimeBase, ticks: i64) -> f64 {
-    f64::from(base) * ticks as f64
+    (f64::from(base.numer.get()) * ticks as f64) / f64::from(base.denom.get())
 }
 
 /// The engine's name for what Symphonia opened.
