@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -7,6 +7,7 @@ use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::{BackendId, Selection};
 
 mod robustness;
+mod stress_soak;
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 
@@ -67,6 +68,7 @@ fn stream_with_worker(
         generation: 0,
         requested_clock: None,
         pending_request: None,
+        completed_sequence: Arc::new(AtomicU64::new(0)),
         settled: true,
         // A hand-built stream bypasses the registry, so it names the backend
         // the fixture would have reached.
@@ -92,58 +94,192 @@ fn take_one_response(stream: &mut StreamState) {
         .expect("a queued response");
 }
 
+/// Wait for every decode lease this test took to come back.
+fn wait_for_budget(budget: &DecodeBudget) {
+    let timeout = Duration::from_secs(5);
+    let deadline = Instant::now() + timeout;
+    loop {
+        let observed = budget.live_decoders();
+        if observed == 0 {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "decoder leases did not return: expected=0 observed={observed} timeout_ms={}",
+            timeout.as_millis()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+struct SaturationDecoder {
+    decode_attempts: Arc<AtomicUsize>,
+    /// Presentation time the next frame carries.
+    ///
+    /// A seek moves it, so a decoder positioned at the clock a request asked
+    /// for hands back one frame that already covers that clock. Standing still
+    /// instead would leave the worker advancing for ever towards a clock its
+    /// pictures never reach.
+    next_pts: f64,
+}
+
+impl VideoDecoder for SaturationDecoder {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        self.decode_attempts.fetch_add(1, Ordering::SeqCst);
+        let frame = frame(self.next_pts);
+        self.next_pts += frame.duration;
+        Ok(Some(frame))
+    }
+
+    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+        self.next_pts = time;
+        Ok(())
+    }
+
+    fn dimensions(&self) -> (u32, u32) {
+        (1, 1)
+    }
+
+    fn frame_rate(&self) -> f32 {
+        25.0
+    }
+
+    fn duration(&self) -> f64 {
+        10.0
+    }
+
+    fn frame_count(&self) -> Option<usize> {
+        Some(250)
+    }
+
+    fn audio(&self) -> Option<crate::VideoAudioTrack> {
+        None
+    }
+
+    fn audio_metadata(&self) -> Option<crate::VideoAudioMetadata> {
+        None
+    }
+
+    fn codec(&self) -> crate::VideoCodec {
+        crate::VideoCodec::Av1
+    }
+
+    fn container(&self) -> crate::VideoContainer {
+        crate::VideoContainer::WebM
+    }
+}
+
 /// The response channel is what bounds decoded frames in flight. A worker
-/// producing flat out fills it and then blocks inside `send`, so it can never
-/// be more than `DECODED_QUEUE_CAPACITY` frames ahead of what has been taken.
-/// Swap the bounded channel for an unbounded one and this fails.
+/// driven through the production stream wiring fills it and then blocks inside
+/// `send`. Two responses complete and one decode may be waiting to publish;
+/// changing the production channel to an unbounded one makes both counts run.
 #[test]
-fn a_decoder_cannot_run_further_ahead_than_the_response_queue_holds() {
-    let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
-    let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
-    let produced = Arc::new(AtomicUsize::new(0));
-    let worker_produced = Arc::clone(&produced);
-    let worker = std::thread::spawn(move || {
-        // Produce unasked: what bounds a decoder is the queue it publishes
-        // into, not the request that ordinarily precedes each frame. The run
-        // is finite so a broken bound overshoots rather than hanging.
-        for sequence in 1..=(DECODED_QUEUE_CAPACITY as u64 + 64) {
-            let sent = response_tx.send(DecodeResponse {
-                sequence,
-                generation: 0,
-                update: Ok(DecodeUpdate::Replace(frame(sequence as f64 * 0.04))),
-            });
-            if sent.is_err() {
+fn saturated_consumer_blocks_after_2_responses_from_512_requests() {
+    const FRAME_ATTEMPTS: u64 = 512;
+    let decode_attempts = Arc::new(AtomicUsize::new(0));
+    let decode_budget = budget();
+    let lease = decode_budget
+        .reserve()
+        .expect("budget room for saturation decoder");
+    let decoder = SaturationDecoder {
+        decode_attempts: Arc::clone(&decode_attempts),
+        next_pts: 0.0,
+    };
+    let mut stream = StreamState::over_decoder(
+        clip(),
+        lease,
+        Box::new(decoder),
+        Selection {
+            chosen: BackendId::Av1Software,
+            declined: Vec::new(),
+        },
+    )
+    .expect("saturation worker starts");
+    let request_tx = stream
+        .requests
+        .as_ref()
+        .expect("live stream owns a request sender")
+        .clone();
+    let stop = Arc::new(AtomicBool::new(false));
+    let producer_stop = Arc::clone(&stop);
+    let producer = std::thread::spawn(move || {
+        for sequence in 1..=FRAME_ATTEMPTS {
+            if producer_stop.load(Ordering::Acquire) {
                 break;
             }
-            worker_produced.fetch_add(1, Ordering::SeqCst);
+            if request_tx
+                .send(FrameRequest {
+                    sequence,
+                    generation: 0,
+                    clock: sequence as f64 * 0.04,
+                    seek: true,
+                })
+                .is_err()
+            {
+                break;
+            }
         }
-        drop(request_rx);
     });
-    let (mut stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
 
     let deadline = Instant::now() + Duration::from_secs(5);
-    while produced.load(Ordering::SeqCst) < DECODED_QUEUE_CAPACITY {
+    loop {
+        let completed = stream.completed_sequence.load(Ordering::Acquire);
+        let attempted = decode_attempts.load(Ordering::SeqCst);
+        if completed >= DECODED_QUEUE_CAPACITY as u64 && attempted > DECODED_QUEUE_CAPACITY {
+            break;
+        }
         assert!(Instant::now() < deadline, "decoder worker timed out");
         std::thread::sleep(Duration::from_millis(1));
     }
+    std::thread::sleep(Duration::from_millis(20));
+    let produced_before_drain = stream.completed_sequence.load(Ordering::Acquire) as usize;
+    let attempted_before_drain = decode_attempts.load(Ordering::SeqCst);
     assert_eq!(
-        produced.load(Ordering::SeqCst),
-        DECODED_QUEUE_CAPACITY,
-        "nothing has been taken, so a full queue is all the decoder can have made",
+        produced_before_drain, DECODED_QUEUE_CAPACITY,
+        "nothing has been taken, so a full queue is all the worker can publish",
+    );
+    assert_eq!(
+        attempted_before_drain,
+        DECODED_QUEUE_CAPACITY + 1,
+        "one decoder call may block while publishing into the full queue",
     );
 
-    // Take exactly one. Advancing by exactly one is what says the worker was
-    // blocked on the queue rather than merely slow.
+    // Taking one response releases the blocked send, after which exactly one
+    // further decode can start and block on the full production queue.
     take_one_response(&mut stream);
-    while produced.load(Ordering::SeqCst) < DECODED_QUEUE_CAPACITY + 1 {
+    loop {
+        let completed = stream.completed_sequence.load(Ordering::Acquire);
+        let attempted = decode_attempts.load(Ordering::SeqCst);
+        if completed > DECODED_QUEUE_CAPACITY as u64 && attempted > DECODED_QUEUE_CAPACITY + 1 {
+            break;
+        }
         assert!(Instant::now() < deadline, "decoder worker did not resume");
         std::thread::sleep(Duration::from_millis(1));
     }
+    std::thread::sleep(Duration::from_millis(20));
+    let produced_after_one_drain = stream.completed_sequence.load(Ordering::Acquire) as usize;
+    let attempted_after_one_drain = decode_attempts.load(Ordering::SeqCst);
     assert_eq!(
-        produced.load(Ordering::SeqCst),
+        produced_after_one_drain,
         DECODED_QUEUE_CAPACITY + 1,
-        "one frame taken buys the decoder exactly one more",
+        "one frame taken buys the worker exactly one more published response",
     );
+    assert_eq!(
+        attempted_after_one_drain,
+        DECODED_QUEUE_CAPACITY + 2,
+        "one frame taken buys the decoder exactly one more call",
+    );
+    println!(
+        "saturated_queue requested={FRAME_ATTEMPTS} produced_before_drain={produced_before_drain} threshold={DECODED_QUEUE_CAPACITY} attempted_before_drain={attempted_before_drain} threshold={} produced_after_one_drain={produced_after_one_drain} threshold_after_one_drain={} attempted_after_one_drain={attempted_after_one_drain} attempt_threshold_after_one_drain={}",
+        DECODED_QUEUE_CAPACITY + 1,
+        DECODED_QUEUE_CAPACITY + 1,
+        DECODED_QUEUE_CAPACITY + 2,
+    );
+
+    stop.store(true, Ordering::Release);
+    drop(stream);
+    producer.join().expect("request producer stops");
+    wait_for_budget(&decode_budget);
 }
 
 #[test]

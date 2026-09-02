@@ -80,3 +80,6 @@ acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 crossbeam-channel.workspace = true
 libc.workspace = true
 tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }

@@ -94,6 +94,8 @@
 //!   FFmpeg is that backend today, deliberately and permanently: see
 //!   `interrupt_handle` on its decoder.
 
+#[cfg(test)]
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -137,6 +139,8 @@ pub struct StreamState {
     generation: u64,
     requested_clock: Option<f64>,
     pending_request: Option<FrameRequest>,
+    #[cfg(test)]
+    completed_sequence: Arc<AtomicU64>,
     /// Whether [`Self::current`] answers the position last asked for.
     ///
     /// False from the moment a seek is requested until that seek's own frame
@@ -209,9 +213,22 @@ impl StreamState {
         // half: it is what makes a presenter that stops draining stop the
         // decoder rather than accumulate its output.
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+        #[cfg(test)]
+        let completed_sequence = Arc::new(AtomicU64::new(0));
+        #[cfg(test)]
+        let worker_completed_sequence = Arc::clone(&completed_sequence);
         let worker = std::thread::Builder::new()
             .name("acacia-video-decode".to_string())
-            .spawn(move || decode_worker(decoder, request_rx, response_tx, lease))
+            .spawn(move || {
+                decode_worker(
+                    decoder,
+                    request_rx,
+                    response_tx,
+                    #[cfg(test)]
+                    worker_completed_sequence,
+                    lease,
+                )
+            })
             .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
         Ok(Self {
             requests: Some(request_tx),
@@ -225,6 +242,8 @@ impl StreamState {
             generation: 0,
             requested_clock: None,
             pending_request: None,
+            #[cfg(test)]
+            completed_sequence,
             settled: true,
             selection,
         })
@@ -256,6 +275,37 @@ impl StreamState {
             self.flush_pending_request()?;
         }
         Ok(self.current.as_ref())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_latest_response(&mut self) -> Result<(), VideoError> {
+        const TIMEOUT: Duration = Duration::from_secs(5);
+
+        let target = self.next_sequence;
+        if target == 0 {
+            return Ok(());
+        }
+        let deadline = Instant::now() + TIMEOUT;
+        loop {
+            self.flush_pending_request()?;
+            self.drain_responses()?;
+            let completed = self.completed_sequence.load(Ordering::Acquire);
+            if completed == target {
+                // The completion store follows a successful send. Draining
+                // after observing it therefore consumes that response unless
+                // the first drain above already did.
+                self.drain_responses()?;
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(VideoError::Decode(format!(
+                    "decoder response did not quiesce: target_sequence={target} completed_sequence={completed} pending_sequence={:?} timeout_ms={}",
+                    self.pending_request.map(|request| request.sequence),
+                    TIMEOUT.as_millis()
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     pub(crate) fn poll_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
@@ -447,6 +497,7 @@ fn decode_worker(
     mut decoder: DecoderPosition,
     requests: mpsc::Receiver<FrameRequest>,
     responses: mpsc::SyncSender<DecodeResponse>,
+    #[cfg(test)] completed_sequence: Arc<AtomicU64>,
     // The stream's room in its world's decode budget. Held here rather than by
     // the stream because dropping it is what returns the room, and what the
     // room paid for is this thread's decoder and the threads it runs -- which
@@ -455,16 +506,19 @@ fn decode_worker(
     _lease: DecodeLease,
 ) {
     for request in requests {
+        let update = decoder.frame_at(request.clock, request.seek);
         if responses
             .send(DecodeResponse {
                 sequence: request.sequence,
                 generation: request.generation,
-                update: decoder.frame_at(request.clock, request.seek),
+                update,
             })
             .is_err()
         {
             break;
         }
+        #[cfg(test)]
+        completed_sequence.store(request.sequence, Ordering::Release);
     }
 }
 

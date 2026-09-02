@@ -1,5 +1,6 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct MeasuringAllocator;
 
@@ -8,6 +9,8 @@ thread_local! {
     static LARGEST: Cell<usize> = const { Cell::new(0) };
     static ALLOCATED_BYTES: Cell<u64> = const { Cell::new(0) };
 }
+
+static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
 
 fn record_allocation(bytes: usize) {
     let measuring = MEASURING.try_with(Cell::get).unwrap_or(false);
@@ -22,21 +25,38 @@ fn record_allocation(bytes: usize) {
 unsafe impl GlobalAlloc for MeasuringAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record_allocation(layout.size());
-        unsafe { System.alloc(layout) }
+        let pointer = unsafe { System.alloc(layout) };
+        if !pointer.is_null() {
+            LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
+        }
+        pointer
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         record_allocation(layout.size());
-        unsafe { System.alloc_zeroed(layout) }
+        let pointer = unsafe { System.alloc_zeroed(layout) };
+        if !pointer.is_null() {
+            LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
+        }
+        pointer
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         unsafe { System.dealloc(ptr, layout) }
+        LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         record_allocation(new_size);
-        unsafe { System.realloc(ptr, layout, new_size) }
+        let pointer = unsafe { System.realloc(ptr, layout, new_size) };
+        if !pointer.is_null() {
+            if new_size >= layout.size() {
+                LIVE_BYTES.fetch_add(new_size - layout.size(), Ordering::Relaxed);
+            } else {
+                LIVE_BYTES.fetch_sub(layout.size() - new_size, Ordering::Relaxed);
+            }
+        }
+        pointer
     }
 }
 
@@ -83,4 +103,8 @@ pub(crate) fn largest_allocation_during<T>(run: impl FnOnce() -> T) -> (T, usize
 pub(crate) fn measure_allocated_bytes<T>(run: impl FnOnce() -> T) -> (T, u64) {
     let (output, measurement) = measure(run);
     (output, measurement.allocated_bytes)
+}
+
+pub(crate) fn live_allocated_bytes() -> usize {
+    LIVE_BYTES.load(Ordering::Relaxed)
 }

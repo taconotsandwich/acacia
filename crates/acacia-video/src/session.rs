@@ -537,9 +537,14 @@ impl PlaybackSession {
     }
 
     /// The decode worker, for the crate's own tests to inspect.
-    #[cfg(all(test, feature = "ui"))]
+    #[cfg(test)]
     pub(crate) fn stream(&self) -> Option<&StreamState> {
         self.stream.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stream_mut(&mut self) -> Option<&mut StreamState> {
+        self.stream.as_mut()
     }
 
     /// Put the session where a completed non-looping run leaves it: clock at
