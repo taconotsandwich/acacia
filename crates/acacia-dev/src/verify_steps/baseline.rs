@@ -32,6 +32,7 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(dogfood_steps());
     steps.extend(net_impairment_steps());
     steps.extend(quality_steps());
+    steps.extend(soundness_steps());
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
     steps.extend(breadth_steps());

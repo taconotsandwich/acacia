@@ -24,6 +24,7 @@ mod inspect;
 mod line_cap;
 mod machete;
 mod managed_artifacts;
+mod miri;
 mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;
@@ -109,6 +110,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "line-cap" => line_cap::line_cap(args),
         "machete" => machete::machete(args),
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
+        "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nativeaot-link" => nativeaot_link::nativeaot_link(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),

@@ -30,6 +30,9 @@ line-cap:
 unsafe-budget:
     @cargo run --quiet -p acacia-dev -- unsafe-budget
 
+miri:
+    @cargo run --quiet -p acacia-dev -- miri
+
 complexity:
     @cargo run --quiet -p acacia-dev -- complexity
 
