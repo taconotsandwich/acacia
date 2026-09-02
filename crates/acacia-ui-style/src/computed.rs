@@ -1,8 +1,8 @@
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
-    BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, PointerEvents, Position, Sides,
-    TextAlign, TrackSize, Transition, Visibility, ZIndex,
+    BoxShadow, BoxSizing, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, PointerEvents,
+    Position, Sides, TextAlign, TrackSize, Transition, Visibility, ZIndex,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +29,12 @@ pub struct ComputedStyle {
     pub max_width: LengthPercentageAuto,
     pub min_height: LengthPercentageAuto,
     pub max_height: LengthPercentageAuto,
+    /// CSS `box-sizing`: whether the sizing longhands above name the content
+    /// box or the border box.
+    pub box_sizing: BoxSizing,
+    /// CSS `aspect-ratio`. `None` is `auto`; a value is the width-to-height
+    /// ratio the box keeps when one axis is left to be derived.
+    pub aspect_ratio: Option<f32>,
 
     pub margin: Sides<LengthPercentageAuto>,
     pub padding: Sides<LengthPercentage>,
@@ -96,6 +102,8 @@ impl Default for ComputedStyle {
             max_width: LengthPercentageAuto::Auto,
             min_height: LengthPercentageAuto::Auto,
             max_height: LengthPercentageAuto::Auto,
+            box_sizing: BoxSizing::ContentBox,
+            aspect_ratio: None,
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
             padding: Sides::all(LengthPercentage::Px(0.0)),

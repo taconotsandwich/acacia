@@ -157,6 +157,18 @@ pub enum AlignItems {
     Baseline,
 }
 
+/// CSS `box-sizing`: whether a definite `width`/`height` (and the min and max
+/// bounds) names the content box or the border box.
+///
+/// `content-box` is the CSS initial value: the size names the content alone and
+/// padding and border are added outside it. `border-box` makes the size include
+/// them, so padding and border eat into the content instead of growing the box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BoxSizing {
+    ContentBox,
+    BorderBox,
+}
+
 /// CSS `align-content`: how a wrapped flex container's lines, or a grid's rows,
 /// are distributed along the cross axis.
 ///
@@ -437,6 +449,11 @@ pub enum CssProperty {
     MaxWidth(LengthPercentageAuto),
     MinHeight(LengthPercentageAuto),
     MaxHeight(LengthPercentageAuto),
+    BoxSizing(BoxSizing),
+    /// `aspect-ratio`. `None` is `auto`: the box takes no ratio of its own.
+    /// A value is the finite, positive width-to-height ratio a `<ratio>`
+    /// reduces to, so `16 / 9` and `1.7778` are one computed value.
+    AspectRatio(Option<f32>),
 
     MarginTop(LengthPercentageAuto),
     MarginRight(LengthPercentageAuto),

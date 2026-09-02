@@ -52,6 +52,33 @@ pub(crate) fn parse_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LengthPerc
     }
 }
 
+/// `aspect-ratio`: `auto | <ratio>`, where `<ratio>` is `<number> [ / <number> ]?`.
+///
+/// The ratio is reduced to the single width-to-height number layout needs, so
+/// `16 / 9` and `1.7778` are the same computed value and nothing downstream
+/// divides again. Only a finite, positive ratio is a ratio: a zero or negative
+/// number, or a division by zero, is degenerate and refused rather than stored
+/// as a value that would make a box collapse.
+///
+/// CSS also allows `auto && <ratio>` for replaced elements, which layout here
+/// cannot express: it is one optional ratio per box, so that form is refused
+/// instead of being accepted and half-applied.
+pub(crate) fn parse_aspect_ratio<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Option<f32>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(None);
+    }
+    let width = parse_number(input)?;
+    let height = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+        parse_number(input)?
+    } else {
+        1.0
+    };
+    let ratio = width / height;
+    (ratio.is_finite() && ratio > 0.0)
+        .then_some(Some(ratio))
+        .ok_or(())
+}
+
 pub(crate) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     let value = parse_number(input)?;
     (value >= 0.0).then_some(value).ok_or(())

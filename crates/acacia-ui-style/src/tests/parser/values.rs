@@ -303,3 +303,70 @@ fn a_negative_axis_gap_is_refused() {
         }
     }
 }
+
+#[test]
+fn parses_both_box_sizing_keywords() {
+    for (value, expected) in [
+        ("content-box", BoxSizing::ContentBox),
+        ("border-box", BoxSizing::BorderBox),
+    ] {
+        match inline_longhand("box-sizing", value) {
+            CssProperty::BoxSizing(actual) => assert_eq!(actual, expected, "{value}"),
+            other => panic!("expected BoxSizing, got {other:?}"),
+        }
+    }
+}
+
+/// The ratio a declaration computes to, or `None` for `auto`.
+fn aspect_ratio(value: &str) -> Option<f32> {
+    match inline_longhand("aspect-ratio", value) {
+        CssProperty::AspectRatio(ratio) => ratio,
+        other => panic!("expected AspectRatio, got {other:?}"),
+    }
+}
+
+/// A `<ratio>` is reduced to one width-to-height number here, so the two
+/// spellings of the same ratio are one computed value and layout never divides.
+#[test]
+fn an_aspect_ratio_reduces_to_one_width_to_height_number() {
+    assert_eq!(aspect_ratio("auto"), None);
+    assert_eq!(aspect_ratio("1"), Some(1.0));
+    assert_eq!(aspect_ratio("2 / 1"), Some(2.0));
+
+    let sixteen_by_nine = aspect_ratio("16 / 9").expect("16 / 9 is a ratio");
+    assert!(
+        (sixteen_by_nine - 16.0 / 9.0).abs() < 1e-6,
+        "got {sixteen_by_nine}"
+    );
+    let written_out = aspect_ratio("1.7777778").expect("a bare number is a ratio");
+    assert!(
+        (sixteen_by_nine - written_out).abs() < 1e-6,
+        "`16 / 9` and its decimal must compute to the same ratio"
+    );
+}
+
+/// A degenerate ratio would make a box collapse, and `auto && <ratio>` is a
+/// second ratio per box that layout here cannot express. Both are refused
+/// rather than stored half-applied, and the authored path refuses the trailing
+/// half of `auto 16 / 9` instead of accepting `auto` and dropping the rest.
+#[test]
+fn a_degenerate_or_unsupported_aspect_ratio_is_refused() {
+    for value in ["0", "-2", "16 / 0", "1 / -1", "auto 16 / 9", "16 /"] {
+        let css = format!(".x {{ aspect-ratio: {value}; }}");
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`aspect-ratio: {value}` must be refused"
+        );
+        assert!(!diags.is_empty(), "`aspect-ratio: {value}` must say why");
+    }
+}
+
+#[test]
+fn an_unsupported_box_sizing_keyword_is_dropped_with_a_reason() {
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { box-sizing: padding-box; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+    assert_eq!(diags[0].property.as_deref(), Some("box-sizing"));
+}

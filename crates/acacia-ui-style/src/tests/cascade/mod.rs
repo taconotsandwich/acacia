@@ -138,3 +138,24 @@ fn axis_gaps_and_align_content_reach_computed_style() {
     let style = cascade_rule(".x { column-gap: 20%; gap: 4px; }");
     assert_eq!(style.column_gap, LengthPercentage::Px(4.0));
 }
+
+/// The initial `box-sizing` is CSS's `content-box`, not the `border-box` the
+/// layout backend defaults to, so an unstyled box measures its content.
+#[test]
+fn box_sizing_and_aspect_ratio_reach_computed_style() {
+    let initial = ComputedStyle::default();
+    assert_eq!(initial.box_sizing, BoxSizing::ContentBox);
+    assert_eq!(initial.aspect_ratio, None);
+
+    let style = cascade_rule(".x { box-sizing: border-box; aspect-ratio: 16 / 9; }");
+    assert_eq!(style.box_sizing, BoxSizing::BorderBox);
+    let ratio = style
+        .aspect_ratio
+        .expect("a ratio reaches the computed style");
+    assert!((ratio - 16.0 / 9.0).abs() < 1e-6, "got {ratio}");
+
+    // `auto` is the absence of a ratio, so a later declaration clears an
+    // earlier one rather than layering a second ratio on the box.
+    let style = cascade_rule(".x { aspect-ratio: 16 / 9; aspect-ratio: auto; }");
+    assert_eq!(style.aspect_ratio, None);
+}

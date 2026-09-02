@@ -241,6 +241,25 @@ properties! {
         initial "auto",
         kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
+    // Decides what the six sizing longhands above measure, so it damages
+    // layout for the whole subtree the same way a size change does.
+    66, "box-sizing", BoxSizing -> box_sizing,
+        grammar keywords!(CssProperty::BoxSizing {
+            "content-box" => BoxSizing::ContentBox,
+            "border-box" => BoxSizing::BorderBox,
+        }),
+        initial "content-box",
+        kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
+
+    // `auto` is stored as no ratio rather than as a sentinel number, so the
+    // layout mapping hands taffy the same `Option` the cascade produced. The
+    // editor gets text because no number control spells both `auto` and the
+    // two-number `16 / 9` form, and zero is not a ratio a spinner could floor.
+    67, "aspect-ratio", AspectRatio -> aspect_ratio,
+        grammar grammar!(parse_aspect_ratio => CssProperty::AspectRatio),
+        initial "auto",
+        kinds [Keyword, Number], editor control::TEXT, damage LAYOUT;
+
     // Inset: 80-89.
 
     80, "top", Top -> inset.top,

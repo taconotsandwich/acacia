@@ -111,6 +111,8 @@ fn damage_classes_match_documented_css_behavior() {
         ("align-content", UiDamage::LAYOUT),
         ("row-gap", UiDamage::LAYOUT),
         ("column-gap", UiDamage::LAYOUT),
+        ("box-sizing", UiDamage::LAYOUT),
+        ("aspect-ratio", UiDamage::LAYOUT),
         // A border occupies space as well as ink.
         ("border-top-width", UiDamage::LAYOUT | UiDamage::PAINT),
         ("font-size", UiDamage::LAYOUT | UiDamage::PAINT),

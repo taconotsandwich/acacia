@@ -37,6 +37,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (63, "min-height", "2px"),
     (64, "max-width", "100px"),
     (65, "max-height", "200px"),
+    (66, "box-sizing", "border-box"),
+    (67, "aspect-ratio", "16 / 9"),
     (80, "top", "1px"),
     (81, "right", "2px"),
     (82, "bottom", "3px"),

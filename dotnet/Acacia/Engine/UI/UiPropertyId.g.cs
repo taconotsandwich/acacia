@@ -41,6 +41,8 @@ public enum UiPropertyId : uint
     MinHeight = 63,
     MaxWidth = 64,
     MaxHeight = 65,
+    BoxSizing = 66,
+    AspectRatio = 67,
 
     Top = 80,
     Right = 81,

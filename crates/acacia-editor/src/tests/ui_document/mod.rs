@@ -6,6 +6,7 @@ use super::{
     set_stylesheet_property, stylesheet_rules, UiDocumentContent, UiElementTemplateDescriptor,
     UiElementTemplateRegistry, UiStyleSourceKind, UiStylesheetSource,
 };
+use acacia_ui_style::{parse_stylesheet, BoxSizing, CssProperty, LengthPercentageAuto};
 
 const MARKUP: &str = r#"<html>
   <head>
@@ -561,4 +562,72 @@ fn rejects_invalid_generic_tag_names_and_descriptor_conflicts() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("already registered"));
+}
+
+#[test]
+fn chrome_that_declares_padding_or_a_border_measures_the_border_box() {
+    // The engine's `box-sizing` initial is CSS's `content-box`, so a chrome rule
+    // that declares a size next to padding or a border would draw wider and
+    // taller than the numbers it states. Each such rule says `border-box` so the
+    // authored size is the size the chrome occupies; the check is derived from
+    // the parsed declarations rather than a list, so a new template with padding
+    // cannot quietly skip it.
+    for template in UiElementTemplateRegistry::with_builtins().descriptors() {
+        let sheet = parse_stylesheet(template.css()).expect("builtin chrome CSS parses");
+        for rule in &sheet.rules {
+            let spaced = rule.declarations.iter().any(|declaration| {
+                matches!(
+                    declaration.property,
+                    CssProperty::PaddingTop(..)
+                        | CssProperty::PaddingRight(..)
+                        | CssProperty::PaddingBottom(..)
+                        | CssProperty::PaddingLeft(..)
+                        | CssProperty::BorderTopWidth(..)
+                        | CssProperty::BorderRightWidth(..)
+                        | CssProperty::BorderBottomWidth(..)
+                        | CssProperty::BorderLeftWidth(..)
+                )
+            });
+            let border_box = rule.declarations.iter().any(|declaration| {
+                declaration.property == CssProperty::BoxSizing(BoxSizing::BorderBox)
+            });
+            assert_eq!(
+                spaced,
+                border_box,
+                "`{}` chrome declares padding or a border ({spaced}) and border-box ({border_box}); \
+                 the two must agree so its authored size is the size it draws",
+                template.key()
+            );
+        }
+    }
+}
+
+#[test]
+fn the_sized_chrome_keeps_the_extent_its_rule_states() {
+    // The templates that pair a declared extent with padding or a border. Under
+    // `content-box` each would draw its padding and border on top of the number
+    // below, so pinning the parsed extents catches the other way a chrome rule
+    // could drift: inflating its numbers instead of naming the box it measures.
+    let px = LengthPercentageAuto::Px;
+    for (key, extent) in [
+        ("button", CssProperty::MinWidth(px(96.0))),
+        ("button", CssProperty::MinHeight(px(32.0))),
+        ("input", CssProperty::MinWidth(px(160.0))),
+        ("input", CssProperty::MinHeight(px(28.0))),
+        ("toggle", CssProperty::Width(px(20.0))),
+        ("toggle", CssProperty::Height(px(20.0))),
+        ("video", CssProperty::Width(px(320.0))),
+        ("video", CssProperty::Height(px(180.0))),
+    ] {
+        let registry = UiElementTemplateRegistry::with_builtins();
+        let css = registry.get(key).expect("builtin chrome template").css();
+        let sheet = parse_stylesheet(css).expect("builtin chrome CSS parses");
+        assert!(
+            sheet.rules[0]
+                .declarations
+                .iter()
+                .any(|declaration| declaration.property == extent),
+            "`{key}` must still occupy the extent its rule states: {extent:?}"
+        );
+    }
 }

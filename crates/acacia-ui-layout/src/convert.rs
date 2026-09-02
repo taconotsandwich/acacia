@@ -1,6 +1,6 @@
 use acacia_ui_style::{
-    AlignContent, AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackSize,
+    AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -108,6 +108,16 @@ fn convert_align_content(ac: &AlignContent) -> Option<taffy::AlignContent> {
     })
 }
 
+/// Taffy defaults to `border-box`, so the CSS initial `content-box` has to be
+/// written out: without this the sizing longhands would keep naming the border
+/// box and padding would silently eat the content.
+fn convert_box_sizing(sizing: &BoxSizing) -> taffy::BoxSizing {
+    match sizing {
+        BoxSizing::ContentBox => taffy::BoxSizing::ContentBox,
+        BoxSizing::BorderBox => taffy::BoxSizing::BorderBox,
+    }
+}
+
 fn convert_flex_wrap(wrap: &FlexWrap) -> taffy::FlexWrap {
     match wrap {
         FlexWrap::NoWrap => taffy::FlexWrap::NoWrap,
@@ -197,6 +207,10 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
             width: convert_lpa(&style.max_width),
             height: convert_lpa(&style.max_height),
         },
+        box_sizing: convert_box_sizing(&style.box_sizing),
+        // Already reduced to one width-to-height number by the grammar, and
+        // `auto` is the same absence of a ratio taffy spells `None`.
+        aspect_ratio: style.aspect_ratio,
 
         margin: convert_sides_lpa(&style.margin),
         padding: convert_sides_lp(&style.padding),
