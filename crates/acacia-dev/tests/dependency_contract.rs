@@ -41,17 +41,19 @@ fn api_desc_has_no_first_party_dependencies() {
 }
 
 #[test]
-fn ui_controls_has_no_dependencies() {
+fn ui_controls_depends_only_on_grapheme_segmentation() {
     let metadata = metadata();
     let nodes = node_index(metadata);
     let root = workspace_member(metadata, "acacia-ui-controls");
     let node = nodes
         .get(&root)
         .expect("acacia-ui-controls should appear in the resolve graph");
-    let deps: Vec<&String> = node.deps.iter().map(|dep| &dep.name).collect();
-    assert!(
-        deps.is_empty(),
-        "acacia-ui-controls must have zero dependencies of any kind, found: {deps:?}"
+    let deps: BTreeSet<&str> = node.deps.iter().map(|dep| dep.name.as_str()).collect();
+    assert_eq!(
+        deps,
+        BTreeSet::from(["unicode_segmentation"]),
+        "acacia-ui-controls may depend on unicode-segmentation for grapheme-aware text \
+         editing and on nothing else, found: {deps:?}"
     );
 }
 
