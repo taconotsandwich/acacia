@@ -55,9 +55,6 @@ impl StepKind {
             | Self::UiSessionRequired(UiPlatform::LinuxKde) => Some(ModeledHostScope::LinuxX86_64),
             Self::HostRequired(HostPlatform::MacOsAarch64)
             | Self::UiSessionRequired(UiPlatform::MacOs) => Some(ModeledHostScope::MacosAarch64),
-            Self::HostRequired(HostPlatform::WindowsX86_64) => {
-                Some(ModeledHostScope::WindowsX86_64)
-            }
             Self::HostRequired(HostPlatform::UnixDesktop) => Some(ModeledHostScope::UnixDesktop),
         }
     }
@@ -67,7 +64,6 @@ impl StepKind {
 pub(crate) enum HostPlatform {
     LinuxX86_64,
     MacOsAarch64,
-    WindowsX86_64,
     UnixDesktop,
 }
 
@@ -264,7 +260,6 @@ impl Step {
             StepKind::Command => "",
             StepKind::HostRequired(HostPlatform::LinuxX86_64) => "[requires-linux-x86_64] ",
             StepKind::HostRequired(HostPlatform::MacOsAarch64) => "[requires-macos-aarch64] ",
-            StepKind::HostRequired(HostPlatform::WindowsX86_64) => "[requires-windows-x86_64] ",
             StepKind::HostRequired(HostPlatform::UnixDesktop) => "[requires-unix-desktop] ",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "[requires-linux-kde-gui] ",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "[requires-macos-gui] ",

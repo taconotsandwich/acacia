@@ -360,9 +360,6 @@ fn every_executing_cargo_suite_has_exact_host_applicability() {
                 | StepKind::UiSessionRequired(UiPlatform::LinuxKde) => Some([false, true, false]),
                 StepKind::HostRequired(HostPlatform::MacOsAarch64)
                 | StepKind::UiSessionRequired(UiPlatform::MacOs) => Some([true, false, false]),
-                StepKind::HostRequired(HostPlatform::WindowsX86_64) => {
-                    Some([false, false, true])
-                }
             };
             for suite in &target.required_suites {
                 suite_inventories

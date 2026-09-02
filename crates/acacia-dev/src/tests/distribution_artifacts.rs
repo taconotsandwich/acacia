@@ -41,9 +41,7 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
             match host {
                 HostPlatform::MacOsAarch64 => "macos-aarch64",
                 HostPlatform::UnixDesktop => "unix-desktop",
-                HostPlatform::LinuxX86_64 | HostPlatform::WindowsX86_64 => {
-                    unreachable!("not an E7 distribution host")
-                }
+                HostPlatform::LinuxX86_64 => unreachable!("not an E7 distribution host"),
             }
         );
         assert_eq!(step.timeout, timeout);
@@ -73,9 +71,7 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
                 suite.expectations.macos_aarch64.as_ref(),
                 suite.expectations.linux_x86_64.as_ref(),
             ],
-            HostPlatform::LinuxX86_64 | HostPlatform::WindowsX86_64 => {
-                unreachable!("not an E7 distribution host")
-            }
+            HostPlatform::LinuxX86_64 => unreachable!("not an E7 distribution host"),
         };
         for applicable in modeled {
             assert!(

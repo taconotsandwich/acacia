@@ -72,20 +72,6 @@ pub(super) fn host_unavailable(platform: HostPlatform) -> Option<String> {
             std::env::consts::OS,
             std::env::consts::ARCH
         )),
-        HostPlatform::WindowsX86_64
-            if cfg!(all(
-                target_os = "windows",
-                target_arch = "x86_64",
-                target_env = "msvc"
-            )) =>
-        {
-            None
-        }
-        HostPlatform::WindowsX86_64 => Some(format!(
-            "requires an x86_64 MSVC Windows host; current host is {} {}",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        )),
         HostPlatform::UnixDesktop
             if cfg!(any(
                 all(target_os = "macos", target_arch = "aarch64"),
