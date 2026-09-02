@@ -57,12 +57,11 @@ impl Event for Bumped {}
 struct Scored;
 impl Event for Scored {}
 
-/// Wrap a `'static` name as an [`AccessName`] (the same encoding the derive emits).
-fn an(s: &'static str) -> AccessName {
-    AccessName {
-        ptr: s.as_ptr(),
-        len: s.len(),
-    }
+/// Own a declared-access list as the `'static` slice a record borrows. The
+/// derive emits one `static` array per axis; leaking here is the same shape
+/// with the same lifetime.
+fn access(names: &[AccessName]) -> AccessList {
+    Vec::leak(names.to_vec())
 }
 
 /// Build a zero-callback [`ScriptRecord`] for `T` carrying the four
@@ -79,8 +78,7 @@ fn record<T: Default + Clone>(
 }
 
 /// Build a zero-callback [`ScriptRecord`] for `T` carrying every declared-access
-/// list. Uses the crate's real always-present thunks; the name and access-name
-/// slices must outlive the `register_manifest` call.
+/// list. Uses the crate's real always-present thunks.
 fn record_ev<T: Default + Clone>(
     name: &'static str,
     cr: &[AccessName],
@@ -91,8 +89,7 @@ fn record_ev<T: Default + Clone>(
 ) -> ScriptRecord {
     use crate::__private::{clone_thunk, construct_thunk, deserialize_thunk, drop_thunk};
     ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         callback_mask: 0,
         execution_order: 0,
         size: size_of::<T>(),
@@ -112,32 +109,14 @@ fn record_ev<T: Default + Clone>(
         on_application_quit: None,
         on_application_focus_gained: None,
         on_application_focus_lost: None,
-        component_reads: AccessList {
-            names: cr.as_ptr(),
-            count: cr.len(),
-        },
-        component_writes: AccessList {
-            names: cw.as_ptr(),
-            count: cw.len(),
-        },
-        resource_reads: AccessList {
-            names: rr.as_ptr(),
-            count: rr.len(),
-        },
-        resource_writes: AccessList {
-            names: rw.as_ptr(),
-            count: rw.len(),
-        },
-        event_reads: AccessList {
-            names: er.as_ptr(),
-            count: er.len(),
-        },
-        fields: core::ptr::null(),
-        field_count: 0,
-        field_defaults: core::ptr::null(),
-        field_defaults_len: 0,
-        layout_claims: core::ptr::null(),
-        layout_claim_count: 0,
+        component_reads: access(cr),
+        component_writes: access(cw),
+        resource_reads: access(rr),
+        resource_writes: access(rw),
+        event_reads: access(er),
+        fields: &[],
+        field_defaults: &[],
+        layout_claims: &[],
     }
 }
 
@@ -151,7 +130,7 @@ fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
         data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `records` and every name/access pointer it holds outlive the call.
+    // SAFETY: `records` outlives the call and every thunk it holds is real.
     unsafe { registry.register_manifest(&manifest, None) }.expect("manifest registers");
     registry
 }
@@ -225,10 +204,10 @@ fn resolved<'r>(registry: &'r NativeScriptRegistry, name: &str) -> &'r Access {
 
 #[test]
 fn resolves_all_four_axes_to_the_right_ids() {
-    let cr = [an("Position"), an("Velocity")];
-    let cw = [an("Health")];
-    let rr = [an("TimeRes")];
-    let rw = [an("ScoreRes")];
+    let cr = ["Position", "Velocity"];
+    let cw = ["Health"];
+    let rr = ["TimeRes"];
+    let rw = ["ScoreRes"];
     let records = [record::<Alpha>("test_game::Alpha", &cr, &cw, &rr, &rw)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -255,7 +234,7 @@ fn resolves_all_four_axes_to_the_right_ids() {
 
 #[test]
 fn self_write_is_auto_added_even_with_only_reads_declared() {
-    let cr = [an("Position")];
+    let cr = ["Position"];
     let records = [record::<Alpha>("test_game::Alpha", &cr, &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -273,7 +252,7 @@ fn self_write_is_auto_added_even_with_only_reads_declared() {
 #[test]
 fn a_script_can_declare_access_to_another_script_type() {
     // Gamma declares write access to Alpha's script struct (a component too).
-    let cw = [an("test_game::Alpha")];
+    let cw = ["test_game::Alpha"];
     let records = [
         record::<Alpha>("test_game::Alpha", &[], &[], &[], &[]),
         record::<Gamma>("test_game::Gamma", &[], &cw, &[], &[]),
@@ -299,7 +278,7 @@ fn a_script_can_declare_access_to_another_script_type() {
 
 #[test]
 fn repeated_names_on_one_axis_dedupe_silently() {
-    let cr = [an("Velocity"), an("Velocity"), an("Position")];
+    let cr = ["Velocity", "Velocity", "Position"];
     let records = [record::<Alpha>("test_game::Alpha", &cr, &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -315,7 +294,7 @@ fn repeated_names_on_one_axis_dedupe_silently() {
 
 #[test]
 fn resolution_is_idempotent() {
-    let cw = [an("Health")];
+    let cw = ["Health"];
     let records = [record::<Alpha>("test_game::Alpha", &[], &cw, &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -332,9 +311,9 @@ fn resolution_is_idempotent() {
 fn overlapping_writes_conflict_disjoint_do_not() {
     // Alpha writes Health; Beta reads Health -> conflict. Gamma reads Position ->
     // disjoint from Alpha, so no conflict.
-    let a_cw = [an("Health")];
-    let b_cr = [an("Health")];
-    let g_cr = [an("Position")];
+    let a_cw = ["Health"];
+    let b_cr = ["Health"];
+    let g_cr = ["Position"];
     let records = [
         record::<Alpha>("test_game::Alpha", &[], &a_cw, &[], &[]),
         record::<Beta>("test_game::Beta", &b_cr, &[], &[], &[]),
@@ -362,9 +341,9 @@ fn overlapping_writes_conflict_disjoint_do_not() {
 fn cross_script_write_conflicts_with_the_targets_self_write() {
     // Gamma writes Alpha's struct; Alpha's implicit self write is over that same
     // column, so the two must be serialized (soundness of &mut aliasing).
-    let g_cw = [an("test_game::Alpha")];
+    let g_cw = ["test_game::Alpha"];
     // Give Alpha a declared read so it is non-exclusive and carries an Access.
-    let a_cr = [an("Position")];
+    let a_cr = ["Position"];
     let records = [
         record::<Alpha>("test_game::Alpha", &a_cr, &[], &[], &[]),
         record::<Gamma>("test_game::Gamma", &[], &g_cw, &[], &[]),
@@ -383,8 +362,8 @@ fn cross_script_write_conflicts_with_the_targets_self_write() {
 
 #[test]
 fn overlapping_resource_writes_conflict() {
-    let a_rw = [an("ScoreRes")];
-    let b_rr = [an("ScoreRes")];
+    let a_rw = ["ScoreRes"];
+    let b_rr = ["ScoreRes"];
     let records = [
         record::<Alpha>("test_game::Alpha", &[], &[], &[], &a_rw),
         record::<Beta>("test_game::Beta", &[], &[], &b_rr, &[]),
@@ -419,7 +398,7 @@ fn a_script_with_no_declarations_stays_exclusive_and_unresolved() {
 
 #[test]
 fn unknown_component_names_script_list_and_name() {
-    let cr = [an("Nonexistent")];
+    let cr = ["Nonexistent"];
     let records = [record::<Alpha>("test_game::Alpha", &cr, &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -447,7 +426,7 @@ fn unknown_component_names_script_list_and_name() {
 
 #[test]
 fn unknown_resource_names_script_list_and_name() {
-    let rw = [an("Mystery")];
+    let rw = ["Mystery"];
     let records = [record::<Alpha>("test_game::Alpha", &[], &[], &[], &rw)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -466,7 +445,7 @@ fn unknown_resource_names_script_list_and_name() {
 #[test]
 fn declaring_access_to_own_type_is_a_hard_error() {
     // Alpha names its own struct in its write list.
-    let cw = [an("test_game::Alpha")];
+    let cw = ["test_game::Alpha"];
     let records = [record::<Alpha>("test_game::Alpha", &[], &cw, &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -484,8 +463,8 @@ fn declaring_access_to_own_type_is_a_hard_error() {
 
 #[test]
 fn component_in_both_read_and_write_is_a_conflict() {
-    let cr = [an("Health")];
-    let cw = [an("Health")];
+    let cr = ["Health"];
+    let cw = ["Health"];
     let records = [record::<Alpha>("test_game::Alpha", &cr, &cw, &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -501,8 +480,8 @@ fn component_in_both_read_and_write_is_a_conflict() {
 
 #[test]
 fn resource_in_both_read_and_write_is_a_conflict() {
-    let rr = [an("ScoreRes")];
-    let rw = [an("ScoreRes")];
+    let rr = ["ScoreRes"];
+    let rw = ["ScoreRes"];
     let records = [record::<Alpha>("test_game::Alpha", &[], &[], &rr, &rw)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
@@ -520,8 +499,8 @@ fn resource_in_both_read_and_write_is_a_conflict() {
 fn a_bad_declaration_leaves_the_whole_pass_unresolved() {
     // A good script and a bad one in the same registry: the pass fails and the
     // good script is *not* left half-resolved (all-or-nothing).
-    let good_cw = [an("Health")];
-    let bad_cr = [an("Nonexistent")];
+    let good_cw = ["Health"];
+    let bad_cr = ["Nonexistent"];
     let records = [
         record::<Alpha>("test_game::Alpha", &[], &good_cw, &[], &[]),
         record::<Beta>("test_game::Beta", &bad_cr, &[], &[], &[]),

@@ -422,8 +422,7 @@ fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
             [ #(#entries),* ];
     };
     let assign = quote! {
-        __acacia_record.layout_claims = __ACACIA_CLAIMS.as_ptr();
-        __acacia_record.layout_claim_count = __ACACIA_CLAIMS.len();
+        __acacia_record.layout_claims = &__ACACIA_CLAIMS;
     };
     (decl, assign)
 }
@@ -431,8 +430,8 @@ fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
 /// Build the field-defaults blob statements for the builder: render
 /// `T::default()`, encode each `#[field]`'s value through its `FieldValue`
 /// inverse, and leak the TLV bytes into the record (the manifest is `'static`
-/// and built once). A field-less script emits nothing and the record's span
-/// stays null.
+/// and built once). A field-less script emits nothing and the record's slice
+/// stays empty.
 fn field_defaults(
     field_keys: &[String],
     field_idents: &[&syn::Ident],
@@ -455,7 +454,6 @@ fn field_defaults(
         )*
         let __acacia_defaults =
             ::acacia_script_rs::__private::leak_field_defaults(__acacia_entries);
-        __acacia_record.field_defaults = __acacia_defaults.as_ptr();
-        __acacia_record.field_defaults_len = __acacia_defaults.len();
+        __acacia_record.field_defaults = __acacia_defaults;
     }
 }

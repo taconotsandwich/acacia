@@ -62,7 +62,7 @@ pub use crate::abi::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, CloneThunk, ConstructThunk, DataRecord,
     DeserializeStatus, DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim,
     OptCallbackThunk, ScriptManifest, ScriptRecord, CLAIM_AXIS_EVENT_READ,
-    CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
+    CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -211,8 +211,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     }
 
     ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         callback_mask: mask,
         execution_order: 0,
         size: core::mem::size_of::<T>(),
@@ -237,12 +236,9 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         resource_reads: access[2],
         resource_writes: access[3],
         event_reads: access[4],
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: core::ptr::null(),
-        field_defaults_len: 0,
-        layout_claims: core::ptr::null(),
-        layout_claim_count: 0,
+        fields,
+        field_defaults: &[],
+        layout_claims: &[],
     }
 }
 
@@ -274,17 +270,14 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
     fields: &'static [FieldMeta],
 ) -> DataRecord {
     DataRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
         drop_in_place: drop_thunk::<T>,
         deserialize,
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: core::ptr::null(),
-        field_defaults_len: 0,
+        fields,
+        field_defaults: &[],
     }
 }
 
@@ -324,42 +317,32 @@ pub const fn field_meta(
     list: bool,
     asset_type: Option<&'static str>,
 ) -> FieldMeta {
-    let (asset_type_ptr, asset_type_len) = match asset_type {
-        Some(asset_type) => (asset_type.as_ptr(), asset_type.len()),
-        None => (core::ptr::null(), 0),
-    };
     FieldMeta {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
-        asset_type_ptr,
-        asset_type_len,
-        kind: kind as u32,
-        flags: if list { FIELD_FLAG_LIST } else { 0 },
+        name,
+        asset_type,
+        kind,
+        list,
     }
 }
 
 /// The empty authored-field metadata array (a script with no `#[field]`s).
 pub const EMPTY_FIELDS: &[FieldMeta] = &[];
 
-/// Wrap a `'static` name string as an [`AccessName`] (a `const` the generated
-/// per-axis static arrays are built from).
+/// Name one declared-access entry (the `const` the generated per-axis static
+/// arrays are built from). An identity on the name now that an [`AccessName`]
+/// *is* the name; the derive keeps naming it so the generated arrays stay
+/// readable and typed.
 pub const fn access_name(s: &'static str) -> AccessName {
-    AccessName {
-        ptr: s.as_ptr(),
-        len: s.len(),
-    }
+    s
 }
 
-/// Wrap a `'static` [`AccessName`] array as an [`AccessList`].
+/// Borrow a `'static` [`AccessName`] array as an [`AccessList`].
 pub const fn access_list(names: &'static [AccessName]) -> AccessList {
-    AccessList {
-        names: names.as_ptr(),
-        count: names.len(),
-    }
+    names
 }
 
 /// The empty declared-access list (an axis with no declared access).
-pub const EMPTY_ACCESS: AccessList = AccessList::EMPTY;
+pub const EMPTY_ACCESS: AccessList = &[];
 
 /// Default-construct a `T` into caller-provided storage. The always-present
 /// construct thunk; requires `T: Default` (the `#[script]` requirement).
@@ -584,13 +567,9 @@ mod tests {
         assert_eq!(manifest.data_record_count, 1);
         assert!(!manifest.data_records.is_null());
 
-        // SAFETY: the section holds exactly `data_record_count` records, and
-        // the name span points into a `'static` str of that length.
-        let name = unsafe {
-            let record = &*manifest.data_records;
-            core::slice::from_raw_parts(record.name_ptr, record.name_len)
-        };
-        assert_eq!(name, b"acacia_script_rs::OnlyData");
+        // SAFETY: the section holds exactly `data_record_count` records.
+        let record = unsafe { &*manifest.data_records };
+        assert_eq!(record.name, "acacia_script_rs::OnlyData");
     }
 
     #[test]

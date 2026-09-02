@@ -62,10 +62,7 @@ fn size_and_align_recorded_correctly() {
         DeserializeStatus::OK
     }
 
-    let name = "test_game::Bulky";
     let record = ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
         size: size_of::<Bulky>(),
         align: align_of::<Bulky>(),
         construct: ctor,
@@ -115,7 +112,7 @@ fn mask_bit_without_thunk_is_rejected() {
     );
     assert!(registry.is_empty());
     let msg = err.to_string();
-    assert!(msg.contains("Update") && msg.contains("null"), "{msg}");
+    assert!(msg.contains("Update") && msg.contains("empty"), "{msg}");
 }
 
 #[test]
@@ -383,38 +380,17 @@ fn access_lists_default_empty() {
 
 #[test]
 fn populated_access_lists_are_read() {
-    const T3D: &str = "Transform3D";
-    const VEL: &str = "Velocity";
-    const PHYS: &str = "PhysicsWorld";
-    let reads = [
-        AccessName {
-            ptr: T3D.as_ptr(),
-            len: T3D.len(),
-        },
-        AccessName {
-            ptr: VEL.as_ptr(),
-            len: VEL.len(),
-        },
-    ];
-    let res_writes = [AccessName {
-        ptr: PHYS.as_ptr(),
-        len: PHYS.len(),
-    }];
+    const READS: AccessList = &["Transform3D", "Velocity"];
+    const RES_WRITES: AccessList = &["PhysicsWorld"];
 
     let mut record = mover_record("test_game::Mover");
-    record.component_reads = AccessList {
-        names: reads.as_ptr(),
-        count: reads.len(),
-    };
-    record.resource_writes = AccessList {
-        names: res_writes.as_ptr(),
-        count: res_writes.len(),
-    };
+    record.component_reads = READS;
+    record.resource_writes = RES_WRITES;
     let records = [record];
     let m = manifest(&records);
 
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: reads/res_writes outlive the call; pointers valid.
+    // SAFETY: `records` outlives the call; all thunks are valid.
     unsafe { registry.register_manifest(&m, None) }.unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Mover"))

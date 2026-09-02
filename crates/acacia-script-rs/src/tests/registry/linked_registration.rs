@@ -8,7 +8,6 @@ use super::*;
 
 use crate::__private::{scripts_manifest, DATA_RECORD_BUILDERS, SCRIPT_RECORD_BUILDERS};
 use crate::abi::CallbackThunk;
-use crate::registry::linked::ScriptRecords;
 use crate::registry::register_linked_native;
 
 /// Whether two callback slots hold the same thunk. Function pointers carry no
@@ -134,18 +133,13 @@ fn a_record_run_stages_exactly_as_the_manifest_section_does() {
     // layout claim, authored fields and an execution order - so the entry
     // comparison has something to compare on the script side too.
     static FIELDS: [FieldMeta; 1] = [FieldMeta {
-        name_ptr: b"speed".as_ptr(),
-        name_len: 5,
-        asset_type_ptr: core::ptr::null(),
-        asset_type_len: 0,
-        kind: FieldKind::F32 as u32,
-        flags: 0,
+        name: "speed",
+        asset_type: None,
+        kind: FieldKind::F32,
+        list: false,
     }];
     static CLAIMS: [LayoutClaim; 1] = [LayoutClaim {
-        name: AccessName {
-            ptr: b"test_game::Clock".as_ptr(),
-            len: 16,
-        },
+        name: "test_game::Clock",
         axis: CLAIM_AXIS_RESOURCE_READ,
         size: 16,
         align: 8,
@@ -154,20 +148,19 @@ fn a_record_run_stages_exactly_as_the_manifest_section_does() {
         callback_mask: CallbackMask::CB_UPDATE,
         update: Some(mover_update),
         execution_order: -7,
-        fields: FIELDS.as_ptr(),
-        field_count: FIELDS.len(),
+        fields: &FIELDS,
         ..claiming_record(&CLAIMS)
     };
     let records = [rich, bare_record("test_game::Second")];
 
     let m = manifest(&records);
     let mut via_manifest = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call; every span outlives it.
+    // SAFETY: valid manifest for the call; the records outlive it.
     unsafe { via_manifest.register_manifest(&m, None) }.expect("manifest registration");
 
     let mut via_records = NativeScriptRegistry::new();
     let staged = via_records
-        .stage_records(ScriptRecords(&records), None)
+        .stage_records(&records, None)
         .expect("record-run staging");
     via_records.by_id.extend(staged);
 
@@ -211,8 +204,7 @@ fn a_foreign_claim_stops_a_record_run_as_it_stops_a_manifest() {
     let via_records = NativeScriptRegistry::new();
     // `unwrap_err` would want the staged table to be `Debug`, which an entry
     // full of raw thunks is not.
-    let Err(records_error) = via_records.stage_records(ScriptRecords(&records), Some(&foreign))
-    else {
+    let Err(records_error) = via_records.stage_records(&records, Some(&foreign)) else {
         panic!("the foreign claim should stop the record run");
     };
 

@@ -3,63 +3,19 @@
 //! boundary relies on (null callback niche, fn-pointer addresses).
 
 use core::ffi::c_void;
-use core::mem::{align_of, offset_of, size_of};
+use core::mem::{align_of, size_of};
 
 use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0x7C21_4E9B);
+    assert_eq!(SCRIPT_ABI_REVISION, 0x1B4F_2D63);
 }
 
 #[test]
 fn symbol_name_is_canonical_and_unversioned() {
     assert_eq!(SCRIPTS_MANIFEST_SYMBOL_STR, "_acacia_scripts");
     assert_eq!(SCRIPTS_MANIFEST_SYMBOL, b"_acacia_scripts\0");
-}
-
-#[test]
-fn record_size_and_align_pinned() {
-    // Concrete pins for the 64-bit host, complementing the target-relative
-    // const assertions in the parent module: 35 pointers plus the packed
-    // mask/execution_order 8-byte unit.
-    assert_eq!(size_of::<ScriptRecord>(), 288);
-    assert_eq!(align_of::<ScriptRecord>(), 8);
-}
-
-#[test]
-fn record_mask_and_execution_order_share_one_word() {
-    // `callback_mask` is the only sub-word field in the record, and it pays
-    // for itself out of the padding `execution_order`'s 4-byte alignment
-    // already demands. Pin both offsets plus the field after them: the total
-    // size alone cannot tell a widened mask from a shifted tail.
-    let ptr = size_of::<usize>();
-    assert_eq!(offset_of!(ScriptRecord, callback_mask), 2 * ptr);
-    assert_eq!(offset_of!(ScriptRecord, execution_order), 2 * ptr + 4);
-    assert_eq!(offset_of!(ScriptRecord, size), 3 * ptr);
-}
-
-#[test]
-fn data_record_size_and_align_pinned() {
-    // The data-relevant subset of ScriptRecord, on the same 64-bit terms:
-    // eleven pointer-sized words and no packed sub-word remainder, because a
-    // data type carries no mask and no execution order.
-    assert_eq!(size_of::<DataRecord>(), 88);
-    assert_eq!(align_of::<DataRecord>(), 8);
-}
-
-#[test]
-fn field_meta_size_and_align_pinned() {
-    // Two (ptr, len) spans followed by the kind and flags u32 words.
-    assert_eq!(size_of::<FieldMeta>(), 40);
-    assert_eq!(align_of::<FieldMeta>(), 8);
-}
-
-#[test]
-fn layout_claim_size_and_align_pinned() {
-    // An AccessName (two pointers) plus axis/size/align: five pointer slots.
-    assert_eq!(size_of::<LayoutClaim>(), 40);
-    assert_eq!(align_of::<LayoutClaim>(), 8);
 }
 
 #[test]
@@ -76,25 +32,33 @@ fn claim_axis_constants_are_pinned_and_dense() {
 }
 
 #[test]
-fn field_flags_are_a_disjoint_known_set() {
-    assert_eq!(FIELD_FLAG_LIST, 1);
-    assert_eq!(FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST);
-    // Anything outside the known set must be visible as unknown, which is
-    // what the registry rejects a manifest on.
-    assert_ne!(0b10 & !FIELD_FLAGS_KNOWN, 0);
-}
-
-#[test]
-fn field_kind_round_trips_through_u32() {
-    // Every discriminant `0..=MAX` recovers its variant, and the first
-    // out-of-range value is rejected rather than transmuted.
-    for raw in 0..=FieldKind::MAX {
-        let kind = FieldKind::from_u32(raw).expect("in-range kind");
-        assert_eq!(kind as u32, raw);
+fn field_kind_discriminants_are_pinned_and_dense() {
+    // The discriminant is the number editor-facing manifests write, so it is
+    // pinned variant by variant: dense from zero, in declaration order.
+    let kinds = [
+        FieldKind::Bool,
+        FieldKind::I8,
+        FieldKind::I16,
+        FieldKind::I32,
+        FieldKind::I64,
+        FieldKind::U8,
+        FieldKind::U16,
+        FieldKind::U32,
+        FieldKind::U64,
+        FieldKind::F32,
+        FieldKind::F64,
+        FieldKind::Char,
+        FieldKind::String,
+        FieldKind::Vec2,
+        FieldKind::Vec3,
+        FieldKind::Vec4,
+        FieldKind::Quat,
+        FieldKind::NodeRef,
+        FieldKind::AssetRef,
+    ];
+    for (expected, kind) in kinds.into_iter().enumerate() {
+        assert_eq!(kind as u32, expected as u32);
     }
-    assert_eq!(FieldKind::from_u32(FieldKind::MAX + 1), None);
-    assert_eq!(FieldKind::Bool as u32, 0);
-    assert_eq!(FieldKind::AssetRef as u32, FieldKind::MAX);
 }
 
 #[test]
@@ -103,12 +67,6 @@ fn manifest_size_and_align_pinned() {
     // - which the 64-bit host packs into five pointer slots.
     assert_eq!(size_of::<ScriptManifest>(), 40);
     assert_eq!(align_of::<ScriptManifest>(), 8);
-}
-
-#[test]
-fn access_list_and_name_size_pinned() {
-    assert_eq!(size_of::<AccessList>(), 16);
-    assert_eq!(size_of::<AccessName>(), 16);
 }
 
 #[test]
@@ -177,35 +135,29 @@ fn manifest_carries_its_data_records() {
     }
 
     const NAMES: [&str; 2] = ["demo::WeaponStats", "demo::LootTable"];
-    // A plugin's data section is a `'static` array of records - which is what
-    // the Send/Sync impls exist for. The layout numbers are arbitrary here;
-    // what crosses and is read back is the name span and the count.
+    // A plugin's data section is a `'static` array of records the manifest
+    // points at. The layout numbers are arbitrary here; what crosses and is
+    // read back is the name and the count.
     static RECORDS: [DataRecord; 2] = [
         DataRecord {
-            name_ptr: NAMES[0].as_ptr(),
-            name_len: NAMES[0].len(),
+            name: NAMES[0],
             size: 8,
             align: 8,
             construct: noop_construct,
             drop_in_place: noop_drop,
             deserialize: noop_deserialize,
-            fields: core::ptr::null(),
-            field_count: 0,
-            field_defaults: core::ptr::null(),
-            field_defaults_len: 0,
+            fields: &[],
+            field_defaults: &[],
         },
         DataRecord {
-            name_ptr: NAMES[1].as_ptr(),
-            name_len: NAMES[1].len(),
+            name: NAMES[1],
             size: 24,
             align: 8,
             construct: noop_construct,
             drop_in_place: noop_drop,
             deserialize: noop_deserialize,
-            fields: core::ptr::null(),
-            field_count: 0,
-            field_defaults: core::ptr::null(),
-            field_defaults_len: 0,
+            fields: &[],
+            field_defaults: &[],
         },
     ];
 
@@ -220,18 +172,16 @@ fn manifest_carries_its_data_records() {
     assert_eq!(manifest.data_record_count, NAMES.len());
     for (index, expected) in NAMES.iter().enumerate() {
         // SAFETY: `data_records` points at RECORDS, a `'static` array of
-        // exactly `data_record_count` elements, and each record's name span
-        // points into a `'static` string of that length.
-        let name = unsafe {
-            let record = &*manifest.data_records.add(index);
-            core::slice::from_raw_parts(record.name_ptr, record.name_len)
-        };
-        assert_eq!(name, expected.as_bytes());
+        // exactly `data_record_count` elements.
+        let record = unsafe { &*manifest.data_records.add(index) };
+        assert_eq!(record.name, *expected);
     }
 }
 
 #[test]
-fn empty_access_list_const_is_empty() {
-    assert_eq!(AccessList::EMPTY.count, 0);
-    assert!(AccessList::EMPTY.names.is_null());
+fn an_undeclared_access_axis_is_an_empty_slice() {
+    // Declaring nothing on an axis is the empty list, which the record holds
+    // directly - there is no null span to distinguish from it.
+    let empty: AccessList = &[];
+    assert!(empty.is_empty());
 }

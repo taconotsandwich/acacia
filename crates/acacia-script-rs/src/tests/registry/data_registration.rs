@@ -59,19 +59,20 @@ unsafe extern "C" fn data_deserialize(
     DeserializeStatus::OK
 }
 
-fn data_record(name: &'static str, fields: &[FieldMeta], defaults: &[u8]) -> DataRecord {
+fn data_record(
+    name: &'static str,
+    fields: &'static [FieldMeta],
+    field_defaults: &'static [u8],
+) -> DataRecord {
     DataRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         size: size_of::<WeaponData>(),
         align: align_of::<WeaponData>(),
         construct: data_construct,
         drop_in_place: data_drop,
         deserialize: data_deserialize,
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: defaults.as_ptr(),
-        field_defaults_len: defaults.len(),
+        fields,
+        field_defaults,
     }
 }
 
@@ -89,46 +90,42 @@ fn native_manifest(scripts: &[ScriptRecord], data: &[DataRecord]) -> ScriptManif
     }
 }
 
-fn field_metadata() -> [FieldMeta; 2] {
-    const DAMAGE: &str = "damage";
-    const TITLE: &str = "title";
-    [
-        FieldMeta {
-            name_ptr: DAMAGE.as_ptr(),
-            name_len: DAMAGE.len(),
-            asset_type_ptr: core::ptr::null(),
-            asset_type_len: 0,
-            kind: FieldKind::U32 as u32,
-            flags: 0,
-        },
-        FieldMeta {
-            name_ptr: TITLE.as_ptr(),
-            name_len: TITLE.len(),
-            asset_type_ptr: core::ptr::null(),
-            asset_type_len: 0,
-            kind: FieldKind::String as u32,
-            flags: 0,
-        },
-    ]
-}
+static FIELD_METADATA: [FieldMeta; 2] = [
+    FieldMeta {
+        name: "damage",
+        asset_type: None,
+        kind: FieldKind::U32,
+        list: false,
+    },
+    FieldMeta {
+        name: "title",
+        asset_type: None,
+        kind: FieldKind::String,
+        list: false,
+    },
+];
 
-fn default_payload() -> Vec<u8> {
-    encode_fields(&[
+/// The defaults blob as the `'static` bytes a record borrows - leaked here for
+/// the same reason the derive leaks its own.
+fn default_payload() -> &'static [u8] {
+    Vec::leak(encode_fields(&[
         ("damage".to_owned(), AuthoredValue::Integer(11)),
         ("title".to_owned(), AuthoredValue::Str("starter".to_owned())),
-    ])
+    ]))
 }
 
 #[test]
 fn data_manifest_round_trips_layout_thunks_fields_and_defaults() {
-    let fields = field_metadata();
-    let defaults = default_payload();
-    let records = [data_record("test_game::WeaponData", &fields, &defaults)];
+    let records = [data_record(
+        "test_game::WeaponData",
+        &FIELD_METADATA,
+        default_payload(),
+    )];
     let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
 
-    // SAFETY: all record spans remain live for the call and the thunks describe
-    // WeaponData storage exactly.
+    // SAFETY: the records outlive the call and the thunks describe WeaponData
+    // storage exactly.
     unsafe { registry.register_manifest(&manifest) }.expect("data manifest should register");
 
     let id = ScriptTypeId::from_name("test_game::WeaponData");
@@ -177,7 +174,7 @@ fn data_catalog_id_preserves_crate_and_lowercases_type_ident() {
     let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
 
-    // SAFETY: both records and their name spans remain live for the call.
+    // SAFETY: both records outlive the call.
     unsafe { registry.register_manifest(&manifest) }.unwrap();
 
     let settings = registry
@@ -195,7 +192,7 @@ fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
     let records = [data_record("test_game::WeaponData", &[], &[])];
     let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-    // SAFETY: the record and its name remain live for the call.
+    // SAFETY: the record outlives the call.
     unsafe { registry.register_manifest(&manifest) }.unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::WeaponData"))
@@ -233,7 +230,7 @@ fn data_abi_revision_mismatch_is_specific_and_preserves_registry() {
     let records = [data_record("test_game::ExistingData", &[], &[])];
     let valid = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-    // SAFETY: the valid record remains live for the call.
+    // SAFETY: the valid record outlives the call.
     unsafe { registry.register_manifest(&valid) }.unwrap();
     let before = registry.len();
     let invalid = ScriptManifest {
@@ -258,7 +255,7 @@ fn null_data_records_pointer_is_specific_and_preserves_registry() {
     let records = [data_record("test_game::ExistingData", &[], &[])];
     let valid = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-    // SAFETY: the valid record remains live for the call.
+    // SAFETY: the valid record outlives the call.
     unsafe { registry.register_manifest(&valid) }.unwrap();
     let invalid = ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
@@ -288,7 +285,7 @@ fn duplicate_data_type_is_specific_and_stages_nothing() {
     let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
 
-    // SAFETY: both records and their name spans remain live for the call.
+    // SAFETY: both records outlive the call.
     let error = unsafe { registry.register_manifest(&manifest) }.unwrap_err();
     let id = ScriptTypeId::from_name("test_game::WeaponData");
     assert_eq!(
@@ -311,12 +308,12 @@ fn cross_kind_collision_rejects_data_after_script_without_mutation() {
     let scripts_manifest = native_manifest(&scripts_records, &[]);
     let mut scripts = NativeScriptRegistry::new();
     let mut data = NativeDataRegistry::new();
-    // SAFETY: the script record remains live and satisfies its ABI contract.
+    // SAFETY: the script record outlives the call and satisfies its contract.
     unsafe { register_native_manifest(&mut scripts, &mut data, &scripts_manifest, None) }.unwrap();
 
     let data_records = [data_record("test_game::Shared", &[], &[])];
     let data_manifest = native_manifest(&[], &data_records);
-    // SAFETY: the data record remains live and satisfies its ABI contract.
+    // SAFETY: the data record outlives the call and satisfies its contract.
     let error = unsafe { register_native_manifest(&mut scripts, &mut data, &data_manifest, None) }
         .unwrap_err();
     assert_cross_kind_error(&error);
@@ -330,12 +327,12 @@ fn cross_kind_collision_rejects_script_after_data_without_mutation() {
     let data_manifest = native_manifest(&[], &data_records);
     let mut scripts = NativeScriptRegistry::new();
     let mut data = NativeDataRegistry::new();
-    // SAFETY: the data record remains live and satisfies its ABI contract.
+    // SAFETY: the data record outlives the call and satisfies its contract.
     unsafe { register_native_manifest(&mut scripts, &mut data, &data_manifest, None) }.unwrap();
 
     let script_records = [bare_record("test_game::Shared")];
     let script_manifest = native_manifest(&script_records, &[]);
-    // SAFETY: the script record remains live and satisfies its ABI contract.
+    // SAFETY: the script record outlives the call and satisfies its contract.
     let error =
         unsafe { register_native_manifest(&mut scripts, &mut data, &script_manifest, None) }
             .unwrap_err();

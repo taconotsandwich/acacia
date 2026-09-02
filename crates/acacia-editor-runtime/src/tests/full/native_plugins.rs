@@ -490,48 +490,41 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         acacia_script_rs::DeserializeStatus::OK
     }
 
-    let fields = [
+    static FIELDS: [acacia_script_rs::FieldMeta; 3] = [
         acacia_script_rs::FieldMeta {
-            name_ptr: DAMAGE_FIELD.as_ptr(),
-            name_len: DAMAGE_FIELD.len(),
-            asset_type_ptr: std::ptr::null(),
-            asset_type_len: 0,
-            kind: acacia_script_rs::FieldKind::U32 as u32,
-            flags: 0,
+            name: DAMAGE_FIELD,
+            asset_type: None,
+            kind: acacia_script_rs::FieldKind::U32,
+            list: false,
         },
         acacia_script_rs::FieldMeta {
-            name_ptr: ICON_FIELD.as_ptr(),
-            name_len: ICON_FIELD.len(),
-            asset_type_ptr: ASSET_TYPE.as_ptr(),
-            asset_type_len: ASSET_TYPE.len(),
-            kind: acacia_script_rs::FieldKind::AssetRef as u32,
-            flags: 0,
+            name: ICON_FIELD,
+            asset_type: Some(ASSET_TYPE),
+            kind: acacia_script_rs::FieldKind::AssetRef,
+            list: false,
         },
         acacia_script_rs::FieldMeta {
-            name_ptr: TEXTURES_FIELD.as_ptr(),
-            name_len: TEXTURES_FIELD.len(),
-            asset_type_ptr: ASSET_TYPE.as_ptr(),
-            asset_type_len: ASSET_TYPE.len(),
-            kind: acacia_script_rs::FieldKind::AssetRef as u32,
-            flags: acacia_script_rs::FIELD_FLAG_LIST,
+            name: TEXTURES_FIELD,
+            asset_type: Some(ASSET_TYPE),
+            kind: acacia_script_rs::FieldKind::AssetRef,
+            list: true,
         },
     ];
-    let defaults = acacia_scripting_core::encode_fields(&[(
+    // A record borrows its defaults for as long as the plugin image lives; the
+    // derive leaks them for that reason, and so does this fixture.
+    let defaults: &'static [u8] = Vec::leak(acacia_scripting_core::encode_fields(&[(
         DAMAGE_FIELD.to_owned(),
         acacia_scripting_core::AuthoredValue::Integer(7),
-    )]);
+    )]));
     let records = [acacia_script_rs::DataRecord {
-        name_ptr: DATA_NAME.as_ptr(),
-        name_len: DATA_NAME.len(),
+        name: DATA_NAME,
         size: std::mem::size_of::<u32>(),
         align: std::mem::align_of::<u32>(),
         construct,
         drop_in_place,
         deserialize,
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: defaults.as_ptr(),
-        field_defaults_len: defaults.len(),
+        fields: &FIELDS,
+        field_defaults: defaults,
     }];
     let manifest = acacia_script_rs::ScriptManifest {
         abi_revision: acacia_script_rs::SCRIPT_ABI_REVISION,
@@ -541,8 +534,8 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         data_records: records.as_ptr(),
     };
     let mut data = acacia_script_rs::NativeDataRegistry::new();
-    // SAFETY: every record span remains live for registration and the thunks
-    // describe u32 storage exactly.
+    // SAFETY: the records outlive registration and the thunks describe u32
+    // storage exactly.
     unsafe { data.register_manifest(&manifest) }.unwrap();
 
     let project = tempfile::tempdir().unwrap();

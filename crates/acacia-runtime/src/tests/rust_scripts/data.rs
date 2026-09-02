@@ -24,17 +24,14 @@ unsafe extern "C" fn data_only_deserialize(
 }
 
 static DATA_ONLY_RECORDS: [DataRecord; 1] = [DataRecord {
-    name_ptr: DATA_ONLY_NAME.as_ptr(),
-    name_len: DATA_ONLY_NAME.len(),
+    name: DATA_ONLY_NAME,
     size: std::mem::size_of::<u32>(),
     align: std::mem::align_of::<u32>(),
     construct: data_only_construct,
     drop_in_place: data_only_drop,
     deserialize: data_only_deserialize,
-    fields: std::ptr::null(),
-    field_count: 0,
-    field_defaults: std::ptr::null(),
-    field_defaults_len: 0,
+    fields: &[],
+    field_defaults: &[],
 }];
 
 static DATA_ONLY_MANIFEST: ScriptManifest = ScriptManifest {

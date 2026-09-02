@@ -10,13 +10,11 @@
 //! `SCRIPT_RECORD_BUILDERS` and `DATA_RECORD_BUILDERS` slices, so the records
 //! can be built and staged where they are and the manifest is pure indirection.
 //!
-//! Both shapes end at the same place. [`ScriptRecords`] and [`DataRecords`] are
-//! the seam: a borrowed run of records whose out-of-line spans are pledged
-//! good, obtained either from a manifest section (its caller signed the
-//! contract) or from the builder slices (the derive discharges it by
-//! construction). Every validation, duplicate check, foreign-claim check and
-//! all-or-nothing guarantee lives in the staging core below, so the two paths
-//! accept and reject exactly the same records.
+//! Both shapes end at the same place: a borrowed run of records, obtained
+//! either from a manifest section or from the builder slices. Every validation,
+//! duplicate check, foreign-claim check and all-or-nothing guarantee lives in
+//! the staging core below, so the two paths accept and reject exactly the same
+//! records.
 
 use alloc::borrow::ToOwned;
 
@@ -42,22 +40,6 @@ use alloc::vec::Vec;
 #[cfg(feature = "plugin")]
 use crate::__private::{DATA_RECORD_BUILDERS, SCRIPT_RECORD_BUILDERS};
 
-/// A borrowed run of [`ScriptRecord`]s whose out-of-line spans are known good:
-/// every name, access-name, field-metadata, defaults and layout-claim pointer
-/// covers its stated length in readable memory outliving the borrow, and every
-/// recorded thunk is the real ABI thunk for the record's representation.
-///
-/// The pledge has exactly two sources, one per registration path, and the field
-/// is visible to the registry module alone so no third one appears: the
-/// manifest path builds a run beside its `from_raw_parts`, on the contract its
-/// own caller signed, and the linked path builds one from the derive-emitted
-/// builders of this very binary.
-pub(in crate::registry) struct ScriptRecords<'a>(pub(in crate::registry) &'a [ScriptRecord]);
-
-/// The data-asset twin of [`ScriptRecords`], carrying the same pledge over the
-/// spans a [`DataRecord`] names (its type name, field metadata and defaults).
-pub(in crate::registry) struct DataRecords<'a>(pub(in crate::registry) &'a [DataRecord]);
-
 impl NativeScriptRegistry {
     /// Validate and own every record in `records` without mutating the registry.
     ///
@@ -68,14 +50,12 @@ impl NativeScriptRegistry {
     /// table so the caller commits every record or none.
     pub(in crate::registry) fn stage_records(
         &self,
-        records: ScriptRecords<'_>,
+        records: &[ScriptRecord],
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<HashMap<ScriptTypeId, ScriptTypeEntry>, RegistryError> {
         let mut staged: HashMap<ScriptTypeId, ScriptTypeEntry> = HashMap::new();
-        for record in records.0 {
-            // SAFETY: `ScriptRecords` pledges every span this record names is
-            // readable for its stated length and outlives the call.
-            let entry = unsafe { build_entry(record) }?;
+        for record in records {
+            let entry = build_entry(record)?;
             let id = entry.type_id();
 
             // Rust-vs-Rust duplicate: check both the live table and this batch.
@@ -119,13 +99,11 @@ impl NativeDataRegistry {
     /// access, and cross-language claims are a script concern.
     pub(in crate::registry) fn stage_records(
         &self,
-        records: DataRecords<'_>,
+        records: &[DataRecord],
     ) -> Result<HashMap<ScriptTypeId, DataTypeEntry>, RegistryError> {
         let mut staged = HashMap::new();
-        for record in records.0 {
-            // SAFETY: `DataRecords` pledges every span this record names is
-            // readable for its stated length and outlives the call.
-            let entry = unsafe { build_data_entry(record) }?;
+        for record in records {
+            let entry = build_data_entry(record)?;
             let id = entry.type_id();
             let existing = self
                 .get(id)
@@ -155,14 +133,6 @@ impl NativeScriptRegistry {
     /// in [`SCRIPT_RECORD_BUILDERS`] and stages what they return through the
     /// same core, so both paths accept and reject exactly the same records.
     ///
-    /// It asks its caller for no contract, and needs none: every element of the
-    /// slice is emitted by the `#[script]` derive and returns a record
-    /// [`make_record`](crate::__private::make_record) assembled out of this
-    /// binary's own `'static` name, field-metadata, defaults and layout-claim
-    /// data, so the record-span pledge the staging core rests on is discharged
-    /// by construction. Appending a builder by hand is already outside the
-    /// contract of the `__private` module, which exists for the derive alone.
-    ///
     /// `foreign` is the cross-language collision seam and validation is
     /// all-or-nothing, both exactly as in the manifest path.
     pub fn register_linked(
@@ -181,7 +151,7 @@ impl NativeScriptRegistry {
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<HashMap<ScriptTypeId, ScriptTypeEntry>, RegistryError> {
         let built: Vec<ScriptRecord> = SCRIPT_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        self.stage_records(ScriptRecords(&built), foreign)
+        self.stage_records(&built, foreign)
     }
 }
 
@@ -209,7 +179,7 @@ impl NativeDataRegistry {
         &self,
     ) -> Result<HashMap<ScriptTypeId, DataTypeEntry>, RegistryError> {
         let built: Vec<DataRecord> = DATA_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        self.stage_records(DataRecords(&built))
+        self.stage_records(&built)
     }
 }
 

@@ -18,7 +18,7 @@ use super::*;
 
 #[test]
 fn resolves_declared_event_reads_to_host_type_ids() {
-    let er = [an("Bumped"), an("Scored")];
+    let er = ["Bumped", "Scored"];
     let records = [record_ev::<Alpha>(
         "test_game::Alpha",
         &[],
@@ -43,7 +43,7 @@ fn resolves_declared_event_reads_to_host_type_ids() {
 /// run alone by the exclusive runner.
 #[test]
 fn declaring_only_an_event_read_makes_a_script_declared() {
-    let er = [an("Bumped")];
+    let er = ["Bumped"];
     let records = [record_ev::<Alpha>(
         "test_game::Alpha",
         &[],
@@ -73,7 +73,7 @@ fn declaring_only_an_event_read_makes_a_script_declared() {
 /// the read/read rule the scheduler already applies to every other axis.
 #[test]
 fn two_event_readers_do_not_conflict() {
-    let er = [an("Bumped")];
+    let er = ["Bumped"];
     let records = [
         record_ev::<Alpha>("test_game::Alpha", &[], &[], &[], &[], &er),
         record_ev::<Beta>("test_game::Beta", &[], &[], &[], &[], &er),
@@ -87,7 +87,7 @@ fn two_event_readers_do_not_conflict() {
 
 #[test]
 fn unknown_event_names_script_list_and_name() {
-    let er = [an("Mystery")];
+    let er = ["Mystery"];
     let records = [record_ev::<Alpha>(
         "test_game::Alpha",
         &[],

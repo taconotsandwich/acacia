@@ -42,7 +42,7 @@ pub enum RegistryError {
         callback: Callback,
         /// Whether the mask declared the callback.
         mask_declares: bool,
-        /// Whether a (non-null) thunk was present.
+        /// Whether a thunk was present.
         thunk_present: bool,
     },
     /// Two Rust script records hash to the same [`ScriptTypeId`].
@@ -119,7 +119,7 @@ impl core::fmt::Display for RegistryError {
                     write!(
                         f,
                         "script `{script}` declares callback `{name}` in its mask \
-                         but its {name} thunk slot is null"
+                         but its {name} thunk slot is empty"
                     )
                 } else {
                     debug_assert!(!*mask_declares && *thunk_present);

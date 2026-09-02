@@ -1,5 +1,5 @@
-//! Pointer decoding and value validation: the leaf helpers the entry points
-//! and record walkers share.
+//! Authored-value validation: the leaf helpers the entry points and record
+//! walkers share.
 
 use alloc::borrow::ToOwned;
 use alloc::format;
@@ -91,23 +91,4 @@ fn check_ref_uuid(text: &str, slot: &str) -> Result<(), AuthoredFieldError> {
             expected: "reference UUID",
             detail: e.to_string(),
         })
-}
-
-/// Copy a `(ptr, len)` UTF-8 span into an owned `String`. `len == 0` yields the
-/// empty string. Returns `None` for a null pointer (with `len > 0`) or invalid
-/// UTF-8.
-///
-/// # Safety
-///
-/// When `len > 0`, `ptr` must point to `len` readable bytes.
-pub(in crate::registry) unsafe fn read_manifest_str(ptr: *const u8, len: usize) -> Option<String> {
-    if len == 0 {
-        return Some(String::new());
-    }
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: caller guarantees `ptr` is valid for `len` bytes.
-    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
-    core::str::from_utf8(bytes).ok().map(|s| s.to_owned())
 }

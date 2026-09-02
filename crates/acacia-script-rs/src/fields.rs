@@ -81,8 +81,8 @@ pub trait FieldValue: Sized {
     const ASSET_TYPE: Option<&'static str> = None;
 
     /// Whether this field holds a `Vec` of [`Self::KIND`] rather than a single
-    /// value. The derive stamps it into the manifest as
-    /// [`FIELD_FLAG_LIST`](crate::abi::FIELD_FLAG_LIST).
+    /// value. The derive stamps it into the record's
+    /// [`FieldMeta::list`](crate::abi::FieldMeta::list).
     const IS_LIST: bool = false;
 
     /// Read this type's value for `key`, or `None` if the field was not authored

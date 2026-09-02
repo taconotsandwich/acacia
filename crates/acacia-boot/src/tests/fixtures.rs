@@ -4,8 +4,7 @@ use core::mem::{align_of, size_of};
 
 use acacia_binary::Table;
 use acacia_script_rs::{
-    AccessList, CallbackStatus, DeserializeStatus, ScriptCtx, ScriptManifest, ScriptRecord,
-    SCRIPT_ABI_REVISION,
+    CallbackStatus, DeserializeStatus, ScriptCtx, ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION,
 };
 use acacia_scripting_core::CallbackMask;
 
@@ -62,8 +61,7 @@ unsafe extern "C" fn counter_update(instance: *mut c_void, ctx: *mut ScriptCtx) 
 }
 
 static SCRIPT_RECORDS: [ScriptRecord; 1] = [ScriptRecord {
-    name_ptr: SCRIPT_NAME.as_ptr(),
-    name_len: SCRIPT_NAME.len(),
+    name: SCRIPT_NAME,
     callback_mask: CallbackMask::CB_UPDATE,
     execution_order: 0,
     size: size_of::<CounterScript>(),
@@ -83,17 +81,14 @@ static SCRIPT_RECORDS: [ScriptRecord; 1] = [ScriptRecord {
     on_application_quit: None,
     on_application_focus_gained: None,
     on_application_focus_lost: None,
-    component_reads: AccessList::EMPTY,
-    component_writes: AccessList::EMPTY,
-    resource_reads: AccessList::EMPTY,
-    resource_writes: AccessList::EMPTY,
-    event_reads: AccessList::EMPTY,
-    fields: core::ptr::null(),
-    field_count: 0,
-    field_defaults: core::ptr::null(),
-    field_defaults_len: 0,
-    layout_claims: core::ptr::null(),
-    layout_claim_count: 0,
+    component_reads: &[],
+    component_writes: &[],
+    resource_reads: &[],
+    resource_writes: &[],
+    event_reads: &[],
+    fields: &[],
+    field_defaults: &[],
+    layout_claims: &[],
 }];
 
 pub(super) static SCRIPT_MANIFEST: ScriptManifest = ScriptManifest {

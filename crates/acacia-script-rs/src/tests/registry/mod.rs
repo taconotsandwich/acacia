@@ -17,7 +17,7 @@ use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTy
 use super::*;
 use crate::abi::{
     AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim,
-    ScriptManifest, ScriptRecord, CLAIM_AXIS_RESOURCE_READ, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
+    ScriptManifest, ScriptRecord, CLAIM_AXIS_RESOURCE_READ, SCRIPT_ABI_REVISION,
 };
 use crate::access::AccessAxis;
 use crate::callbacks::Update;
@@ -66,8 +66,7 @@ unsafe extern "C" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) -> Cal
 /// A default record with *no* callbacks; callers set mask/slots as needed.
 fn bare_record(name: &'static str) -> ScriptRecord {
     ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         callback_mask: CallbackMask::NONE.0,
         execution_order: 0,
         size: size_of::<Mover>(),
@@ -87,17 +86,14 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         on_application_quit: None,
         on_application_focus_gained: None,
         on_application_focus_lost: None,
-        component_reads: AccessList::EMPTY,
-        component_writes: AccessList::EMPTY,
-        resource_reads: AccessList::EMPTY,
-        resource_writes: AccessList::EMPTY,
-        event_reads: AccessList::EMPTY,
-        fields: core::ptr::null(),
-        field_count: 0,
-        field_defaults: core::ptr::null(),
-        field_defaults_len: 0,
-        layout_claims: core::ptr::null(),
-        layout_claim_count: 0,
+        component_reads: &[],
+        component_writes: &[],
+        resource_reads: &[],
+        resource_writes: &[],
+        event_reads: &[],
+        fields: &[],
+        field_defaults: &[],
+        layout_claims: &[],
     }
 }
 

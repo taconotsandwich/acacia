@@ -25,10 +25,7 @@ fn drop_thunk_runs_destructor() {
         DeserializeStatus::OK
     }
 
-    let name = "test_game::DropSpy";
     let record = ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
         size: size_of::<DropSpy>(),
         align: align_of::<DropSpy>(),
         construct: ctor,
@@ -90,10 +87,7 @@ fn clone_thunk_deep_copies_and_is_independent() {
         DeserializeStatus::OK
     }
 
-    let name = "test_game::Heapy";
     let record = ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
         size: size_of::<Heapy>(),
         align: align_of::<Heapy>(),
         construct: ctor,

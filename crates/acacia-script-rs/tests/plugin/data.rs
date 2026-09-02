@@ -6,9 +6,7 @@ use std::mem::{align_of, size_of};
 
 use acacia_core::{Asset, AssetRef};
 use acacia_script_rs::__private::{AuthoredScriptFields, DeserializeFields};
-use acacia_script_rs::{
-    data, DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, FIELD_FLAG_LIST,
-};
+use acacia_script_rs::{data, DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId};
 use acacia_scripting_core::{decode_fields, encode_fields, AuthoredValue};
 
 use super::{_acacia_scripts, derived};
@@ -75,18 +73,11 @@ fn data_records() -> &'static [DataRecord] {
     unsafe { core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count) }
 }
 
-fn record_name(record: &DataRecord) -> &'static str {
-    // SAFETY: macro-emitted names point into `'static` UTF-8 string literals for
-    // exactly `name_len` bytes.
-    let bytes = unsafe { core::slice::from_raw_parts(record.name_ptr, record.name_len) };
-    core::str::from_utf8(bytes).expect("derived data name must be UTF-8")
-}
-
 fn data_record(ty: &str) -> &'static DataRecord {
     let expected = derived(ty);
     data_records()
         .iter()
-        .find(|record| record_name(record) == expected)
+        .find(|record| record.name == expected)
         .unwrap_or_else(|| panic!("data record `{expected}` must be registered"))
 }
 
@@ -100,58 +91,17 @@ fn native_data_registry() -> NativeDataRegistry {
     registry
 }
 
-fn record_fields(record: &DataRecord) -> &'static [acacia_script_rs::FieldMeta] {
-    if record.field_count == 0 {
-        return &[];
-    }
-    // SAFETY: a positive field count carries a pointer to that many immutable
-    // macro-emitted metadata entries.
-    unsafe { core::slice::from_raw_parts(record.fields, record.field_count) }
-}
-
-fn metadata_names(field: &acacia_script_rs::FieldMeta) -> (&'static str, Option<&'static str>) {
-    // SAFETY: field and asset-type names point into `'static` UTF-8 string
-    // literals for exactly their recorded lengths. A non-asset field carries
-    // the ABI's null/zero asset-type span.
-    let (name, asset_type) = unsafe {
-        let name = core::slice::from_raw_parts(field.name_ptr, field.name_len);
-        let asset_type = if field.asset_type_ptr.is_null() {
-            assert_eq!(field.asset_type_len, 0);
-            None
-        } else {
-            Some(core::slice::from_raw_parts(
-                field.asset_type_ptr,
-                field.asset_type_len,
-            ))
-        };
-        (name, asset_type)
-    };
-    (
-        core::str::from_utf8(name).expect("authored field name must be UTF-8"),
-        asset_type.map(|name| core::str::from_utf8(name).expect("asset type name must be UTF-8")),
-    )
-}
-
-fn authored_name(field: &acacia_script_rs::FieldMeta) -> &'static str {
-    metadata_names(field).0
-}
-
 #[test]
 fn data_manifest_carries_derived_name_layout_and_fields() {
     let record = data_record("WeaponStats");
-    assert_eq!(record_name(record), derived("WeaponStats"));
+    assert_eq!(record.name, derived("WeaponStats"));
     assert_eq!(record.size, size_of::<WeaponStats>());
     assert_eq!(record.align, align_of::<WeaponStats>());
 
-    let fields: Vec<(&str, FieldKind, bool)> = record_fields(record)
+    let fields: Vec<(&str, FieldKind, bool)> = record
+        .fields
         .iter()
-        .map(|field| {
-            (
-                authored_name(field),
-                FieldKind::from_u32(field.kind).expect("macro emits a valid field kind"),
-                field.flags & FIELD_FLAG_LIST != 0,
-            )
-        })
+        .map(|field| (field.name, field.kind, field.list))
         .collect();
     assert_eq!(
         fields,
@@ -257,15 +207,12 @@ fn data_asset_ref_field_carries_target_type_through_manifest_and_registry() {
     const AUTHORED_UUID: &str = "2f3f590b-74c7-468a-8c65-e230bf4772a6";
 
     let record = data_record("WeaponLoadout");
-    let fields = record_fields(record);
+    let fields = record.fields;
     assert_eq!(fields.len(), 1);
-    assert_eq!(authored_name(&fields[0]), "stats");
-    assert_eq!(
-        FieldKind::from_u32(fields[0].kind),
-        Some(FieldKind::AssetRef)
-    );
-    assert_eq!(fields[0].flags & FIELD_FLAG_LIST, 0);
-    assert_eq!(metadata_names(&fields[0]).1, Some(WeaponStats::TYPE_NAME));
+    assert_eq!(fields[0].name, "stats");
+    assert_eq!(fields[0].kind, FieldKind::AssetRef);
+    assert!(!fields[0].list);
+    assert_eq!(fields[0].asset_type, Some(WeaponStats::TYPE_NAME));
 
     let registry = native_data_registry();
     let entry = registry
@@ -293,13 +240,9 @@ fn data_asset_ref_field_carries_target_type_through_manifest_and_registry() {
 #[test]
 fn data_defaults_blob_matches_default_values() {
     let record = data_record("WeaponStats");
-    assert!(record.field_defaults_len > 0);
-    assert!(!record.field_defaults.is_null());
-    // SAFETY: a non-empty defaults span points to exactly
-    // `field_defaults_len` immutable bytes leaked by the record builder.
-    let bytes =
-        unsafe { core::slice::from_raw_parts(record.field_defaults, record.field_defaults_len) };
-    let defaults = decode_fields(bytes).expect("macro defaults must be valid field TLV");
+    assert!(!record.field_defaults.is_empty());
+    let defaults =
+        decode_fields(record.field_defaults).expect("macro defaults must be valid field TLV");
     let value = WeaponStats::default();
     assert_eq!(
         defaults,
@@ -327,10 +270,8 @@ fn data_defaults_blob_matches_default_values() {
 #[test]
 fn fieldless_data_has_empty_metadata_and_defaults() {
     let record = data_record("EmptyData");
-    assert_eq!(record.field_count, 0);
-    assert!(record_fields(record).is_empty());
-    assert_eq!(record.field_defaults_len, 0);
-    assert!(record.field_defaults.is_null());
+    assert!(record.fields.is_empty());
+    assert!(record.field_defaults.is_empty());
 }
 
 #[test]
@@ -377,8 +318,8 @@ fn data_construct_and_deserialize_thunks_round_trip() {
 fn data_expansion_is_hygienic_against_support_names() {
     let _author_support_value = field_meta();
     let record = data_record("ShadowedData");
-    let fields = record_fields(record);
+    let fields = record.fields;
     assert_eq!(fields.len(), 1);
-    assert_eq!(authored_name(&fields[0]), "count");
-    assert_eq!(FieldKind::from_u32(fields[0].kind), Some(FieldKind::U32));
+    assert_eq!(fields[0].name, "count");
+    assert_eq!(fields[0].kind, FieldKind::U32);
 }

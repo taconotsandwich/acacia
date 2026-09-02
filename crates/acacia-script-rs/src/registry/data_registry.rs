@@ -14,8 +14,7 @@ use crate::abi::{
 };
 use crate::identity::{ScriptName, RUST_PATH_SEPARATOR};
 
-use super::linked::DataRecords;
-use super::manifest::{decode_record_fields, read_manifest_str};
+use super::manifest::decode_record_fields;
 use super::{ForeignClaims, NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry};
 
 /// A registered Rust data-asset type: the safe host-side mirror of one
@@ -132,17 +131,13 @@ impl NativeDataRegistry {
     /// # Safety
     ///
     /// `manifest` must use the current ABI revision for the duration of the
-    /// call. `data_records` must point to `data_record_count` initialized
-    /// [`DataRecord`]s. Each record's name must reference valid UTF-8 bytes; its
-    /// field pointer must cover the declared count, and every field-name and
-    /// non-null asset-type span must reference its stated number of readable
-    /// bytes. Each non-empty field-defaults span must reference readable bytes;
-    /// all spans must outlive the call. Every represented data
-    /// type must be `Send + Sync + 'static`, and its recorded size, alignment,
-    /// construct, drop and deserialize thunks must describe that representation
-    /// exactly. This function retains the thunk pointers, so their code must
-    /// remain loaded and callable for the lifetime of the registry and every
-    /// object derived from it.
+    /// call, and `data_records` must point to `data_record_count` initialized
+    /// [`DataRecord`]s that outlive it. Every represented data type must be
+    /// `Send + Sync + 'static`, and its recorded size, alignment, construct,
+    /// drop and deserialize thunks must describe that representation exactly.
+    /// This function retains the thunk pointers, so their code must remain
+    /// loaded and callable for the lifetime of the registry and every object
+    /// derived from it.
     pub unsafe fn register_manifest(
         &mut self,
         manifest: &ScriptManifest,
@@ -177,12 +172,11 @@ impl NativeDataRegistry {
             });
         }
 
-        // SAFETY: the caller guarantees the pointer covers the stated count and
-        // that every span those records name is readable for its stated length
-        // - `DataRecords`' whole pledge.
-        let records = DataRecords(unsafe {
+        // SAFETY: the caller guarantees the pointer covers the stated count of
+        // initialized records that outlive the call.
+        let records = unsafe {
             core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count)
-        });
+        };
         self.stage_records(records)
     }
 }
@@ -242,34 +236,17 @@ pub(super) fn commit_native(
 }
 
 /// Validate one data record and build its safe host-side entry.
-///
-/// # Safety
-///
-/// The record's name, field metadata and defaults spans must satisfy
-/// [`NativeDataRegistry::register_manifest`]'s contract.
-pub(super) unsafe fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, RegistryError> {
-    // SAFETY: the caller guarantees a valid name span.
-    let name_str =
-        unsafe { read_manifest_str(record.name_ptr, record.name_len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: "data type name pointer is null or not valid UTF-8".to_owned(),
-            }
-        })?;
-    let name = ScriptName::parse(&name_str).map_err(|source| RegistryError::InvalidName {
-        raw: name_str,
+pub(super) fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, RegistryError> {
+    let name = ScriptName::parse(record.name).map_err(|source| RegistryError::InvalidName {
+        raw: record.name.to_owned(),
         source,
     })?;
-    // SAFETY: the caller guarantees valid field and defaults spans.
-    let fields = unsafe {
-        decode_record_fields(
-            record.fields,
-            record.field_count,
-            record.field_defaults,
-            record.field_defaults_len,
-            "data type",
-            name.as_str(),
-        )
-    }?;
+    let fields = decode_record_fields(
+        record.fields,
+        record.field_defaults,
+        "data type",
+        name.as_str(),
+    )?;
     let type_id = name.type_id();
     Ok(DataTypeEntry {
         name,
