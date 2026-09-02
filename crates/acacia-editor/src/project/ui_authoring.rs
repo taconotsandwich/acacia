@@ -20,16 +20,16 @@ pub use styles::{
     edit_ui_document_stylesheet_field_journaled, set_ui_document_style_property_journaled,
 };
 
-/// Default markup for a freshly created UI document. Valid HTML-style markup that
-/// `acacia_ui::parse_ui_document` parses into a panel with a label and a button.
-/// Every element carries the editor's stable `data-acacia-id` so the Inspector
-/// can expose an authoring hierarchy without deriving ids from order or tags.
+/// Default markup for a freshly created UI document: a panel with a label and a
+/// button, compiling clean against the authoring manifest. Every element
+/// carries the editor's stable `data-acacia-id` so the Inspector can expose an
+/// authoring hierarchy without deriving ids from order or tags.
 const DEFAULT_UI_DOCUMENT: &str = "<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      #title { font-size: 18px; }\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" id=\"title\">New Document</label>\n      <button data-acacia-id=\"button\" id=\"button\">Click</button>\n    </panel>\n  </body>\n</html>\n";
 
 /// Create a UI document asset at `assets/ui/<name>.html` from the default
 /// template and reconcile it into the registry. Returns the project-relative
-/// path. The runtime loads UI markup via the UIDocument loader; the editor only
-/// needs the file plus a registry record.
+/// path. The runtime mounts the compiled document the importer writes; the
+/// editor only needs the file plus a registry record.
 pub fn create_ui_document_asset(
     service: &ProjectImportService,
     state: &mut EditorState,

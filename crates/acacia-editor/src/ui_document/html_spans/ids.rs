@@ -31,7 +31,7 @@ pub(super) fn restamp_authoring_ids(
         edits.push((
             value_range.start,
             value_range.end,
-            escape_attr_value(&fresh, quote),
+            escape_attribute_value(&fresh, quote),
         ));
     }
     let root_id = root_id.ok_or(HtmlSpanError::UnlocatableSpan {

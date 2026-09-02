@@ -15,30 +15,22 @@ pub(super) fn ui_document_stylesheet_rows(
     let Ok((source_file, markup)) = read_ui_document_source(snapshot, asset) else {
         return Vec::new();
     };
-    let hrefs = match acacia_editor::ui_document::linked_stylesheet_hrefs(&markup) {
-        Ok(hrefs) => hrefs,
-        Err(err) => {
-            return vec![ui_stylesheet_error_row(
-                asset,
-                "Stylesheet",
-                &err.to_string(),
-            )];
-        }
-    };
+    let source = acacia_editor::ui_document::ui_source(&markup);
+    let hrefs = source.stylesheet_links();
     if hrefs.is_empty() {
         return Vec::new();
     }
 
     let mut rows = Vec::new();
     for href in hrefs {
-        match read_linked_stylesheet(&snapshot.project_path, &source_file, &href) {
+        match read_linked_stylesheet(&snapshot.project_path, &source_file, href) {
             Ok(css) => {
                 let rules = acacia_editor::ui_document::stylesheet_rules(&css);
-                rows.push(ui_stylesheet_header_row(asset, &href, rules.len()));
+                rows.push(ui_stylesheet_header_row(asset, href, rules.len()));
                 if rules.is_empty() {
                     rows.push(ui_stylesheet_note_row(
                         asset,
-                        &href,
+                        href,
                         "Rules",
                         "No editable selector rules.",
                     ));
@@ -47,7 +39,7 @@ pub(super) fn ui_document_stylesheet_rows(
                 for rule in rules {
                     rows.push(ui_stylesheet_field_row(
                         asset,
-                        &href,
+                        href,
                         "Selector",
                         &format!("selector:{}", rule.index),
                         &rule.selector,
@@ -55,7 +47,7 @@ pub(super) fn ui_document_stylesheet_rows(
                     for declaration in rule.declarations {
                         rows.push(ui_stylesheet_field_row(
                             asset,
-                            &href,
+                            href,
                             &declaration.property,
                             &format!("decl:{}:{}", rule.index, declaration.index),
                             &declaration.value,
@@ -64,7 +56,7 @@ pub(super) fn ui_document_stylesheet_rows(
                 }
             }
             Err(message) => {
-                rows.push(ui_stylesheet_error_row(asset, &href, &message));
+                rows.push(ui_stylesheet_error_row(asset, href, &message));
             }
         }
     }

@@ -3,6 +3,8 @@
 mod elements;
 mod styles;
 
+pub use elements::is_authoring_identity;
+
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement,

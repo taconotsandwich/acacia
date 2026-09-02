@@ -18,6 +18,7 @@ pub(super) fn ui_document_style_sources(
     snapshot: &EditorPanelSnapshot,
     source_file: &Path,
     markup: &str,
+    source: &acacia_editor::ui_document::UiSourceDocument,
 ) -> Result<Vec<UiDocumentStyleSource>, String> {
     let mut sources = acacia_editor::ui_document::embedded_style_blocks(markup)
         .into_iter()
@@ -28,13 +29,11 @@ pub(super) fn ui_document_style_sources(
         })
         .collect::<Vec<_>>();
 
-    let hrefs = acacia_editor::ui_document::linked_stylesheet_hrefs(markup)
-        .map_err(|err| err.to_string())?;
-    for href in hrefs {
-        let css = read_linked_stylesheet(&snapshot.project_path, source_file, &href)?;
+    for href in source.stylesheet_links() {
+        let css = read_linked_stylesheet(&snapshot.project_path, source_file, href)?;
         sources.push(UiDocumentStyleSource {
             kind: acacia_editor::ui_document::UiStyleSourceKind::LinkedStylesheet,
-            key: href,
+            key: href.to_string(),
             css,
         });
     }
@@ -47,10 +46,10 @@ pub(super) fn ui_document_style_property_rows(
     asset: &AssetEntry,
     source_file: &Path,
     markup: &str,
-    root: &acacia_editor::ui_document::UiDocumentElement,
+    source: &acacia_editor::ui_document::UiSourceDocument,
     selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
 ) -> Vec<InspectorRow> {
-    let sources = match ui_document_style_sources(snapshot, source_file, markup) {
+    let sources = match ui_document_style_sources(snapshot, source_file, markup, source) {
         Ok(sources) => sources,
         Err(message) => return vec![ui_style_error_row(asset, selected, &message)],
     };
@@ -63,7 +62,7 @@ pub(super) fn ui_document_style_property_rows(
         })
         .collect::<Vec<_>>();
     let resolved = match acacia_editor::ui_document::resolve_element_style_properties(
-        root,
+        source,
         selected.id.as_str(),
         &source_refs,
     ) {
@@ -75,7 +74,7 @@ pub(super) fn ui_document_style_property_rows(
         .map(|property| (property.property.clone(), property))
         .collect::<HashMap<_, _>>();
     let add_selector =
-        acacia_editor::ui_document::css_selector_for_element(root, selected.id.as_str()).ok();
+        acacia_editor::ui_document::css_selector_for_element(source, selected.id.as_str()).ok();
     let mut rows = Vec::new();
 
     for group in UI_STYLE_GROUPS {

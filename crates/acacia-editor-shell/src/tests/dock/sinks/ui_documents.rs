@@ -561,11 +561,10 @@ Power = 9
 
 #[test]
 fn asset_structure_collapses_and_filters_html_elements() {
-    let root = acacia_editor::ui_document::parse_ui_document(
-            "<html><body><panel data-acacia-id=\"panel\"><label data-acacia-id=\"title\">Title</label><button data-acacia-id=\"button\">Play</button></panel></body></html>",
-        )
-        .unwrap();
-    let outline = acacia_editor::ui_document::outline_rows(&root);
+    let source = acacia_editor::ui_document::ui_source(
+        "<html><body><panel data-acacia-id=\"panel\"><label data-acacia-id=\"title\">Title</label><button data-acacia-id=\"button\">Play</button></panel></body></html>",
+    );
+    let outline = acacia_editor::ui_document::outline_rows(&source);
     let collapsed = HashSet::from(["panel".to_string()]);
 
     let collapsed_rows = flatten_ui_structure(&outline, "panel", &collapsed, "");

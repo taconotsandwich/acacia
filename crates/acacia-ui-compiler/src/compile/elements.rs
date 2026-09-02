@@ -192,7 +192,7 @@ impl DocumentBuilder<'_> {
             self.error(line, UiCompileErrorKind::EmptyLocalId);
             return None;
         }
-        if !is_identity(value) {
+        if !is_authoring_identity(value) {
             self.error(
                 line,
                 UiCompileErrorKind::InvalidLocalId {
@@ -338,9 +338,12 @@ fn text_slot(
     Some(text)
 }
 
-/// Whether `value` is an authored identity: a letter, then letters, digits,
-/// `-` or `_`.
-fn is_identity(value: &str) -> bool {
+/// Whether `value` is an authoring identity.
+///
+/// One statement of the `data-acacia-id` grammar: a letter, then letters,
+/// digits, `-` or `_`. The editor stamps ids against this rather than keeping
+/// a second idea of what an identity is.
+pub fn is_authoring_identity(value: &str) -> bool {
     let mut characters = value.chars();
     characters
         .next()

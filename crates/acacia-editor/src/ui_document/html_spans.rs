@@ -6,9 +6,9 @@
 //! regenerate. Everything outside a touched span — doctype, comments, inline
 //! `<style>` blocks, formatting, quote styles — survives byte-for-byte.
 //!
-//! Every splice is validated by reparsing the result with the crate authoring
-//! parser ([`super::parse_ui_document`]); a splice that would produce markup the
-//! parser rejects returns an error carrying the operation and the reason rather
+//! Every splice is validated by compiling the result the way the importer
+//! will ([`super::check`]); a splice that would produce a document the project
+//! cannot import returns an error carrying the operation and the reason rather
 //! than letting a corrupt file escape.
 
 use std::collections::HashSet;
@@ -17,7 +17,7 @@ use std::ops::Range;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
-use super::{parse_ui_document, UI_ELEMENT_ID_ATTR};
+use super::{authoring::check, UI_ELEMENT_ID_ATTR};
 
 /// Where a new element sits relative to a target element.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,7 +44,7 @@ pub enum HtmlSpanError {
     MoveIntoOwnSubtree(String),
     #[error("'{0}' is not a valid HTML attribute name")]
     InvalidAttributeName(String),
-    #[error("{op} produced markup the authoring parser rejects: {reason}")]
+    #[error("{op} produced a document the importer rejects: {reason}")]
     Validation { op: String, reason: String },
 }
 
@@ -73,13 +73,16 @@ pub fn set_attribute(
         let mut result = original.to_string();
         match (attr.quote, attr.value_range.clone()) {
             (Some(quote), Some(value_range)) => {
-                result.replace_range(value_range, &escape_attr_value(value, quote));
+                result.replace_range(value_range, &escape_attribute_value(value, quote));
             }
             _ => {
                 let existing_name = original[attr.name_range.clone()].to_string();
                 result.replace_range(
                     attr.full_range.clone(),
-                    &format!("{existing_name}=\"{}\"", escape_attr_value(value, b'"')),
+                    &format!(
+                        "{existing_name}=\"{}\"",
+                        escape_attribute_value(value, b'"')
+                    ),
                 );
             }
         }
@@ -89,7 +92,7 @@ pub fn set_attribute(
         let mut result = original.to_string();
         result.insert_str(
             offset,
-            &format!(" {name}=\"{}\"", escape_attr_value(value, b'"')),
+            &format!(" {name}=\"{}\"", escape_attribute_value(value, b'"')),
         );
         result
     };
@@ -303,8 +306,8 @@ fn apply_disjoint_edits(original: &str, mut edits: Vec<(usize, usize, String)>) 
 // --- validation + escaping ----------------------------------------------
 
 fn validate(result: String, op: &str) -> Result<String, HtmlSpanError> {
-    match parse_ui_document(&result) {
-        Ok(_) => Ok(result),
+    match check(&result) {
+        Ok(()) => Ok(result),
         Err(err) => Err(HtmlSpanError::Validation {
             op: op.to_string(),
             reason: err.to_string(),
@@ -319,7 +322,7 @@ fn is_valid_attr_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b':' | b'.'))
 }
 
-fn escape_attr_value(value: &str, quote: u8) -> String {
+pub(super) fn escape_attribute_value(value: &str, quote: u8) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
         match ch {

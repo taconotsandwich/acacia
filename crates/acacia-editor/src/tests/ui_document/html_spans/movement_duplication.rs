@@ -24,15 +24,9 @@ fn move_element_before_inline_target_reparents_without_escaping_parent() {
         edited,
         r#"<html><body><panel data-acacia-id="left"></panel><panel data-acacia-id="right"><label data-acacia-id="moving">Moving</label><label data-acacia-id="target">Target</label><label data-acacia-id="last">Last</label></panel></body></html>"#
     );
-    let root = parse_ui_document(&edited).unwrap();
-    let left = find_child(&root, "left").expect("left panel");
-    assert!(!left.has_element_children());
-    let right = find_child(&root, "right").expect("right panel");
+    assert!(child_ids(&edited, "left").is_empty());
     assert_eq!(
-        right
-            .element_children()
-            .map(|child| child.id.as_str())
-            .collect::<Vec<_>>(),
+        child_ids(&edited, "right"),
         vec!["moving", "target", "last"]
     );
 }
@@ -48,12 +42,9 @@ fn move_element_reparents_into_another_element() {
     </panel>
   </body></html>"#;
     let edited = move_element(markup, "item", "right", InsertPosition::Into).unwrap();
-    let root = parse_ui_document(&edited).unwrap();
     // `item` now lives under `right`.
-    let right = find_child(&root, "right").expect("right panel");
-    assert!(right.element_children().any(|c| c.id == "item"));
-    let left = find_child(&root, "left").expect("left panel");
-    assert!(left.element_children().all(|c| c.id != "item"));
+    assert!(child_ids(&edited, "right").iter().any(|id| id == "item"));
+    assert!(child_ids(&edited, "left").iter().all(|id| id != "item"));
 }
 
 #[test]
@@ -82,7 +73,7 @@ fn duplicate_element_inserts_copy_after_original() {
     // doctype, comment, and inline style survive.
     assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
     assert!(edited.contains("#panel { padding: 8px; }"));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -95,7 +86,7 @@ fn duplicate_subtree_restamps_every_descendant_id() {
   </body></html>"#;
     let (edited, new_id) = duplicate_element(markup, "group").unwrap();
     assert_eq!(new_id, "group-copy");
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 
     let ids = document_ids(&edited);
     let mut seen = std::collections::HashSet::new();
@@ -122,7 +113,7 @@ fn duplicate_element_disambiguates_when_copy_id_taken() {
     assert_eq!(first, "start-copy");
     let (twice, second) = duplicate_element(&once, "start").unwrap();
     assert_eq!(second, "start-copy-2");
-    parse_ui_document(&twice).unwrap();
+    check(&twice).unwrap();
 
     let mut seen = std::collections::HashSet::new();
     for id in document_ids(&twice) {

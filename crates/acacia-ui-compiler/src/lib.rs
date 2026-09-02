@@ -16,7 +16,7 @@ pub mod diagnostic;
 pub mod manifest;
 pub mod source;
 
-pub use compile::compile_ui_document;
+pub use compile::{compile_ui_document, is_authoring_identity};
 pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 pub use manifest::{assemble_authoring_manifest, AUTHORING_MANIFEST_PATH};
 pub use source::{

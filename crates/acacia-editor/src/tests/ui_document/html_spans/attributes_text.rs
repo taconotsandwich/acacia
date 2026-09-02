@@ -34,14 +34,14 @@ fn set_attribute_escapes_special_characters() {
     let edited = set_attribute(SMALL, "quit", "title", "a & b < c \"d\"").unwrap();
     assert!(edited.contains("title=\"a &amp; b &lt; c &quot;d&quot;\""));
     // Escaped output still parses.
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
 fn set_attribute_accepts_multibyte_value() {
     let edited = set_attribute(SMALL, "title", "aria-label", "Café ☕ 日本語").unwrap();
     assert!(edited.contains("aria-label=\"Café ☕ 日本語\""));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
     let (before, after) = diff_region(SMALL, &edited);
     assert_eq!(before, "");
     assert_eq!(after, " aria-label=\"Café ☕ 日本語\"");
@@ -84,7 +84,7 @@ fn set_text_escapes_and_supports_multibyte() {
     let (before, after) = diff_region(SMALL, &edited);
     assert_eq!(before, "Title");
     assert_eq!(after, "1 &lt; 2 &amp; café ☕");
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]

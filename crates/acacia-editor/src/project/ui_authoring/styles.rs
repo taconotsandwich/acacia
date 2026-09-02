@@ -132,8 +132,8 @@ pub fn set_ui_document_style_property_journaled(
     let before_markup_bytes = std::fs::read(&source_file)?;
     let markup = String::from_utf8(before_markup_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
-    let root = crate::ui_document::parse_ui_document(&markup)?;
-    let sources = ui_style_source_buffers(&project_dir, &source_file, asset_id, &markup)?;
+    let source = crate::ui_document::ui_source(&markup);
+    let sources = ui_style_source_buffers(&project_dir, &source_file, asset_id, &markup, &source)?;
     let source_refs = sources
         .iter()
         .map(|source| crate::ui_document::UiStylesheetSource {
@@ -143,8 +143,8 @@ pub fn set_ui_document_style_property_journaled(
         })
         .collect::<Vec<_>>();
     let resolved =
-        crate::ui_document::resolve_element_style_properties(&root, element_id, &source_refs)?;
-    let selector = crate::ui_document::css_selector_for_element(&root, element_id)?;
+        crate::ui_document::resolve_element_style_properties(&source, element_id, &source_refs)?;
+    let selector = crate::ui_document::css_selector_for_element(&source, element_id)?;
     let property = property.trim();
 
     let mut after_markup: Option<String> = None;
@@ -233,7 +233,9 @@ pub fn set_ui_document_style_property_journaled(
         }
     } else {
         let rule = format!("{selector} {{\n  {property}: {};\n}}\n", value.trim());
-        after_markup = Some(insert_embedded_style_block(&markup, &rule)?);
+        after_markup = Some(crate::ui_document::insert_embedded_style_block(
+            &markup, &rule,
+        )?);
         edited_source_label = "style:0".to_string();
     }
 
@@ -356,6 +358,7 @@ fn ui_style_source_buffers(
     ui_document_file: &Path,
     asset_id: &str,
     markup: &str,
+    source: &acacia_ui_compiler::UiSourceDocument,
 ) -> Result<Vec<UiStyleSourceBuffer>, EditorProjectError> {
     let mut sources = Vec::new();
     for block in crate::ui_document::embedded_style_blocks(markup) {
@@ -367,18 +370,18 @@ fn ui_style_source_buffers(
             embedded_range: Some(block.content_range),
         });
     }
-    for href in crate::ui_document::linked_stylesheet_hrefs(markup)? {
+    for href in source.stylesheet_links() {
         let stylesheet_file =
-            resolve_ui_stylesheet_source_file(project_dir, ui_document_file, asset_id, &href)?;
+            resolve_ui_stylesheet_source_file(project_dir, ui_document_file, asset_id, href)?;
         let css = std::fs::read_to_string(&stylesheet_file).map_err(|_| {
             EditorProjectError::InvalidUiStylesheetHref {
                 asset: asset_id.to_string(),
-                href: href.clone(),
+                href: href.to_string(),
             }
         })?;
         sources.push(UiStyleSourceBuffer {
             kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
-            key: href,
+            key: href.to_string(),
             css,
             linked_file: Some(stylesheet_file),
             embedded_range: None,
@@ -411,25 +414,5 @@ fn replace_embedded_style_block(
     next.push_str(&markup[..range.start]);
     next.push_str(css);
     next.push_str(&markup[range.end..]);
-    Ok(next)
-}
-
-fn insert_embedded_style_block(markup: &str, css: &str) -> Result<String, EditorProjectError> {
-    let lower = markup.to_ascii_lowercase();
-    let Some(head_close) = lower.find("</head>") else {
-        return Err(crate::ui_document::UiDocumentError::MissingRoot.into());
-    };
-    let mut next = String::with_capacity(markup.len() + css.len() + 20);
-    next.push_str(&markup[..head_close]);
-    if !next.ends_with('\n') {
-        next.push('\n');
-    }
-    next.push_str("<style>\n");
-    next.push_str(css);
-    if !css.ends_with('\n') {
-        next.push('\n');
-    }
-    next.push_str("</style>\n");
-    next.push_str(&markup[head_close..]);
     Ok(next)
 }

@@ -200,6 +200,8 @@ acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 quick-xml = "=0.41.0"

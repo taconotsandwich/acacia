@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
+use acacia_ui_compiler::UiSourceDocument;
+
 use super::{
-    embedded_style_blocks, find_element, html_spans, parse_ui_document, render_ui_element,
-    UiDocumentContent, UiDocumentElement, UiDocumentError, UI_ELEMENT_ID_ATTR,
+    element_with_local_id, embedded_style_blocks, html_spans, insert_embedded_style_block,
+    local_id, ui_source, UiDocumentError, UI_ELEMENT_ID_ATTR,
 };
 
 /// Editor-authorable creation defaults for one ordinary HTML element.
@@ -256,11 +258,12 @@ pub fn insert_ui_element_template_with_registry(
     registry: &UiElementTemplateRegistry,
 ) -> Result<(String, String), UiDocumentError> {
     let template = registry.resolve_or_generic(template_key)?;
-    let root = parse_ui_document(markup)?;
-    let new_id = next_template_element_id(&root, template.id_base());
+    let source = ui_source(markup);
+    let new_id = next_template_element_id(&source, template.id_base());
 
     let parent_element_id = parent_element_id.trim();
-    if !parent_element_id.is_empty() && find_element(&root, parent_element_id).is_none() {
+    if !parent_element_id.is_empty() && element_with_local_id(&source, parent_element_id).is_none()
+    {
         return Err(UiDocumentError::MissingElement(
             parent_element_id.to_string(),
         ));
@@ -270,9 +273,10 @@ pub fn insert_ui_element_template_with_registry(
     //    surgical splice, never a whole-file regenerate.
     let with_css = ensure_template_styles(markup, &template)?;
 
-    // 2. Render the new element and place it with an indentation-aware splice.
-    //    Rendering a new element is the serializer's only remaining job.
-    let fragment = render_ui_element(&template_element(&template, &new_id));
+    // 2. Write the new element and place it with an indentation-aware splice.
+    //    A template is the only markup the editor emits; every other edit
+    //    splices the author's own bytes.
+    let fragment = template_markup(&template, &new_id);
     let inserted = if parent_element_id.is_empty() {
         html_spans::insert_into_body(&with_css, &fragment)?
     } else {
@@ -287,9 +291,10 @@ pub fn insert_ui_element_template_with_registry(
     Ok((inserted, new_id))
 }
 
-fn next_template_element_id(root: &UiDocumentElement, base: &str) -> String {
-    let mut ids = HashSet::new();
-    collect_element_ids(root, &mut ids);
+fn next_template_element_id(source: &UiSourceDocument, base: &str) -> String {
+    let ids = (0..source.nodes().len() as u32)
+        .filter_map(|index| local_id(source, index))
+        .collect::<HashSet<_>>();
     if !ids.contains(base) {
         return base.to_string();
     }
@@ -302,34 +307,29 @@ fn next_template_element_id(root: &UiDocumentElement, base: &str) -> String {
     unreachable!("unbounded id suffix search should always find a free id")
 }
 
-fn collect_element_ids(element: &UiDocumentElement, ids: &mut HashSet<String>) {
-    if !element.id.is_empty() {
-        ids.insert(element.id.clone());
+/// The markup one insertion adds: the template's tag carrying its identity, its
+/// author-facing `id`, its class, and its text.
+fn template_markup(template: &UiElementTemplateDescriptor, id: &str) -> String {
+    let tag = template.tag();
+    let mut markup = format!("<{tag} {UI_ELEMENT_ID_ATTR}=\"{id}\" id=\"{id}\"");
+    if !template.class_name().is_empty() {
+        markup.push_str(&format!(
+            " class=\"{}\"",
+            escape_text(template.class_name())
+        ));
     }
-    for child in element.element_children() {
-        collect_element_ids(child, ids);
-    }
+    markup.push('>');
+    markup.push_str(&escape_text(template.text()));
+    markup.push_str(&format!("</{tag}>\n"));
+    markup
 }
 
-fn template_element(template: &UiElementTemplateDescriptor, id: &str) -> UiDocumentElement {
-    let mut attrs = vec![
-        (UI_ELEMENT_ID_ATTR.to_string(), id.to_string()),
-        ("id".to_string(), id.to_string()),
-    ];
-    if !template.class_name().is_empty() {
-        attrs.push(("class".to_string(), template.class_name().to_string()));
-    }
-    let content = if template.text().is_empty() {
-        Vec::new()
-    } else {
-        vec![UiDocumentContent::Text(template.text().to_string())]
-    };
-    UiDocumentElement {
-        id: id.to_string(),
-        tag: template.tag().to_string(),
-        attrs,
-        content,
-    }
+fn escape_text(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// Add the template's authoring CSS rule to the document's embedded `<style>`
@@ -354,7 +354,7 @@ fn ensure_template_styles(
             let content = append_rule_to_style_content(&block.css, rule);
             Ok(splice(markup, block.content_range.clone(), &content))
         }
-        None => insert_style_block(markup, rule),
+        None => insert_embedded_style_block(markup, rule),
     }
 }
 
@@ -383,28 +383,6 @@ fn append_rule_to_style_content(content: &str, rule: &str) -> String {
             format!("{content}{separator}{rule}\n")
         }
     }
-}
-
-/// Create a `<style>` block for a document that has none, placing it just inside
-/// the existing `<head>`, or synthesizing a `<head>` before `<body>` when the
-/// document has no head. `parse_ui_document` has already guaranteed a `<body>`.
-fn insert_style_block(markup: &str, rule: &str) -> Result<String, UiDocumentError> {
-    let lower = markup.to_ascii_lowercase();
-    if let Some(head_close) = lower.find("</head>") {
-        return Ok(splice(
-            markup,
-            head_close..head_close,
-            &format!("<style>\n{rule}\n</style>\n"),
-        ));
-    }
-    if let Some(body_open) = lower.find("<body") {
-        return Ok(splice(
-            markup,
-            body_open..body_open,
-            &format!("<head>\n<style>\n{rule}\n</style>\n</head>\n"),
-        ));
-    }
-    Err(UiDocumentError::MissingBody)
 }
 
 fn splice(original: &str, range: Range<usize>, replacement: &str) -> String {
