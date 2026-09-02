@@ -154,6 +154,13 @@ impl ImporterRegistry {
         self.catalog.validate_registry(registry)
     }
 
+    pub fn materialize_registry_defaults(
+        &self,
+        registry: &mut AssetRegistry,
+    ) -> Result<usize, AssetRegistryError> {
+        self.catalog.materialize_registry_defaults(registry)
+    }
+
     pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
         self.catalog.validate_registry_entry(entry)
     }

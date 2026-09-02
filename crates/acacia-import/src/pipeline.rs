@@ -227,6 +227,8 @@ impl ImportPipeline {
             .manifest(&self.target)
             .cloned()
             .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
+        self.importer_registry
+            .materialize_registry_defaults(&mut self.registry)?;
         self.validate_registry_for_mode()?;
         self.snapshot = None;
         self.write = Some(write);

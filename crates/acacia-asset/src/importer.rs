@@ -269,6 +269,45 @@ impl ImporterCatalog {
             .try_for_each(|entry| self.validate_registry_entry(entry))
     }
 
+    pub fn materialize_registry_defaults(
+        &self,
+        registry: &mut AssetRegistry,
+    ) -> Result<usize, AssetRegistryError> {
+        let mut updates = Vec::new();
+        for entry in registry.all_entries() {
+            if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
+                continue;
+            }
+            let Some(binding) = entry.importer.as_ref() else {
+                continue;
+            };
+            let Some(owner) = self.entry_for_source(Path::new(&entry.path)) else {
+                continue;
+            };
+            if owner.metadata().id != binding.importer_id() {
+                continue;
+            }
+            let settings = owner
+                .settings_schema()
+                .materialize_optional_defaults(binding.settings())
+                .map_err(|error| {
+                    AssetRegistryError::Import(format!(
+                        "asset '{}' has invalid settings for importer '{}': {error}",
+                        entry.path,
+                        binding.importer_id()
+                    ))
+                })?;
+            if &settings != binding.settings() {
+                updates.push((entry.id(), binding.importer_id().to_owned(), settings));
+            }
+        }
+        let count = updates.len();
+        for (id, importer_id, settings) in updates {
+            registry.replace_validated_importer_settings(id, &importer_id, settings)?;
+        }
+        Ok(count)
+    }
+
     pub fn validate_registry_tolerating_unbound(
         &self,
         registry: &AssetRegistry,
@@ -327,7 +366,7 @@ impl ImporterCatalog {
                 }
                 owner
                     .settings_schema()
-                    .validate(binding.settings())
+                    .materialize_optional_defaults(binding.settings())
                     .map_err(|error| {
                         AssetRegistryError::Import(format!(
                             "asset '{}' has invalid settings for importer '{}': {error}",
@@ -373,7 +412,9 @@ impl ImporterCatalog {
             .iter()
             .find(|entry| entry.metadata().id == importer_id)
             .expect("validated importer binding must resolve through this catalog");
-        owner.settings_schema().validate(&settings)?;
+        let settings = owner
+            .settings_schema()
+            .materialize_optional_defaults(&settings)?;
         registry.replace_validated_importer_settings(id, &importer_id, settings)
     }
 

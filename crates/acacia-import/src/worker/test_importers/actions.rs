@@ -232,6 +232,21 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
             )
             .expect("valid quality field"),
         ),
+        (
+            "aliases",
+            acacia_asset::ImporterSettingField::new(
+                acacia_asset::ImporterSettingType::Optional {
+                    value: Box::new(acacia_asset::ImporterSettingType::Map {
+                        value: Box::new(acacia_asset::ImporterSettingType::String),
+                    }),
+                    default: acacia_asset::ImporterSettingValue::Table(
+                        std::collections::BTreeMap::new(),
+                    ),
+                },
+                acacia_asset::ImporterSettingValue::Table(std::collections::BTreeMap::new()),
+            )
+            .expect("valid aliases field"),
+        ),
     ])
     .expect("valid settings probe schema")
 }
