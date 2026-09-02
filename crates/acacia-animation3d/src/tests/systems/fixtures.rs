@@ -6,6 +6,7 @@ use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
 use crate::morph::{
     scoped_morph_target_name, MorphTarget, MorphTargetData, MorphTrack, MorphWeights,
+    ScriptedMorphWeights,
 };
 use crate::motion_matching::database::{
     MotionDatabase, MotionDatabaseLoader, PoseFeature, TrajectoryFeature,

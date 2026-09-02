@@ -11,7 +11,7 @@ use crate::components::{
 use crate::graph::descriptor::AnimationGraphLoader;
 use crate::graph::node::MirrorMappingLoader;
 use crate::montage::MontageLoader;
-use crate::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights};
+use crate::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights, ScriptedMorphWeights};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::lod::MotionMatchLodConfig;
@@ -58,6 +58,8 @@ impl Plugin for AnimationRuntimePlugin {
             ));
         app.world.component_registry_mut().rebuild_required_by();
         app.world.register_component::<MorphWeights>("MorphWeights");
+        app.world
+            .register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
         app.world
             .register_component::<MorphTargetRef>("MorphTargetRef");
         app.world

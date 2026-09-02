@@ -225,7 +225,7 @@ fn test_accumulate_morph_deltas_uses_named_weights() {
     weights.set_weight("Smile", 0.25);
     weights.set_weight("Blink", 0.5);
 
-    let (positions, normals) = accumulate_morph_deltas(&morphs, &weights, 2).unwrap();
+    let (positions, normals) = accumulate_morph_deltas(&morphs, &weights, &[], 2).unwrap();
 
     assert_eq!(positions[0], [0.25, 0.0, 2.0]);
     assert_eq!(positions[1], [0.0, 0.5, 4.0]);

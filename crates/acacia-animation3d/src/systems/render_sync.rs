@@ -96,14 +96,17 @@ pub fn sync_morph_targets_to_render(
     mut vertex_overrides: Option<ResMut<MeshVertexOverrideStore>>,
 ) {
     sync_cache.seen.clear();
-    for (entity, morph_ref, weights, mesh_filter, mut skinned_renderer) in query.iter_mut() {
+    for (entity, morph_ref, weights, scripted, mesh_filter, mut skinned_renderer) in
+        query.iter_mut()
+    {
         if skinned_renderer.is_some() {
             sync_cache.seen.insert(entity);
         } else {
             sync_cache.entries.remove(&entity);
         }
+        let scripted_weights = scripted.map_or(&[][..], |scripted| scripted.weights.as_slice());
         let morph_id = morph_ref.morphs.id();
-        if morph_id == AssetId::NIL || weights.is_empty() {
+        if morph_id == AssetId::NIL || (weights.is_empty() && scripted_weights.is_empty()) {
             clear_morph_output(
                 entity,
                 skinned_renderer,
@@ -137,16 +140,26 @@ pub fn sync_morph_targets_to_render(
         let vertex_count = morphs.vertex_count as usize;
         if let Some(renderer) = skinned_renderer.as_deref_mut() {
             let morph_identity = Arc::as_ptr(&morphs) as usize;
-            let unchanged = sync_cache.entries.get(&entity).is_some_and(|state| {
+            let cached = sync_cache.entries.get(&entity);
+            let unchanged = cached.is_some_and(|state| {
                 state.morph_identity == morph_identity
                     && state.weights.as_slice() == weights.weights.as_slice()
+                    && state.scripted_weights.as_slice() == scripted_weights
                     && state.output_revision == renderer.morph_revision()
             });
             if unchanged {
                 continue;
             }
+            // Only the frames where the scripted set actually moved are worth a
+            // diagnostic; the cache is what tells them apart from the steady
+            // state this system otherwise runs in every frame.
+            let scripted_changed =
+                cached.is_none_or(|state| state.scripted_weights.as_slice() != scripted_weights);
+            if scripted_changed {
+                warn_unknown_scripted_targets(&morphs, scripted_weights);
+            }
 
-            let deltas = accumulate_morph_deltas(&morphs, weights, vertex_count);
+            let deltas = accumulate_morph_deltas(&morphs, weights, scripted_weights, vertex_count);
             destroy_morph_vertex_override(
                 entity,
                 vertex_overrides.as_deref_mut(),
@@ -162,6 +175,7 @@ pub fn sync_morph_targets_to_render(
                 SkinnedMorphSyncState {
                     morph_identity,
                     weights: weights.weights.clone(),
+                    scripted_weights: scripted_weights.to_vec(),
                     output_revision: renderer.morph_revision(),
                 },
             );
@@ -169,7 +183,7 @@ pub fn sync_morph_targets_to_render(
         }
 
         let Some((position_deltas, normal_deltas)) =
-            accumulate_morph_deltas(&morphs, weights, vertex_count)
+            accumulate_morph_deltas(&morphs, weights, scripted_weights, vertex_count)
         else {
             clear_morph_output(
                 entity,
@@ -266,25 +280,49 @@ fn destroy_morph_vertex_override(
 
 type MorphDeltas = (Vec<[f32; 3]>, Vec<[f32; 3]>);
 
+/// Resolve the weight each target ends up rendering with.
+///
+/// Animation lays down its evaluated weights first and the scripted layer
+/// overrides them by name, so a script that poses a target keeps that pose for
+/// as long as it holds the entry. Names neither list shares with the asset have
+/// nothing to displace and drop out here.
+fn resolve_target_weights(
+    morphs: &MorphTargetData,
+    weights: &MorphWeights,
+    scripted_weights: &[(String, f32)],
+) -> Vec<Option<f32>> {
+    let indices: HashMap<&str, usize> = morphs
+        .targets
+        .iter()
+        .enumerate()
+        .map(|(index, target)| (target.name.as_str(), index))
+        .collect();
+    let mut resolved = vec![None; morphs.targets.len()];
+    for (target_name, weight) in weights.weights.iter().chain(scripted_weights) {
+        if let Some(index) = indices.get(target_name.as_str()) {
+            resolved[*index] = Some(*weight);
+        }
+    }
+    resolved
+}
+
 fn accumulate_morph_deltas(
     morphs: &MorphTargetData,
     weights: &MorphWeights,
+    scripted_weights: &[(String, f32)],
     vertex_count: usize,
 ) -> Option<MorphDeltas> {
+    let resolved = resolve_target_weights(morphs, weights, scripted_weights);
     let mut position_deltas = vec![[0.0, 0.0, 0.0]; vertex_count];
     let mut normal_deltas = vec![[0.0, 0.0, 0.0]; vertex_count];
     let mut any_weight = false;
-    for (target_name, weight) in &weights.weights {
+    for (target, weight) in morphs.targets.iter().zip(resolved) {
+        let Some(weight) = weight else {
+            continue;
+        };
         if !weight.is_finite() || weight.abs() <= f32::EPSILON {
             continue;
         }
-        let Some(target) = morphs
-            .targets
-            .iter()
-            .find(|target| target.name == *target_name)
-        else {
-            continue;
-        };
         if target.position_deltas.len() != vertex_count
             || (!target.normal_deltas.is_empty() && target.normal_deltas.len() != vertex_count)
         {
@@ -295,14 +333,35 @@ fn accumulate_morph_deltas(
             add_weighted_delta(
                 &mut position_deltas[index],
                 target.position_deltas[index],
-                *weight,
+                weight,
             );
             if let Some(delta) = target.normal_deltas.get(index) {
-                add_weighted_delta(&mut normal_deltas[index], *delta, *weight);
+                add_weighted_delta(&mut normal_deltas[index], *delta, weight);
             }
         }
     }
     any_weight.then_some((position_deltas, normal_deltas))
+}
+
+/// Report scripted weights the mesh has no target for.
+///
+/// The FFI rejects unknown names once the morph asset is loaded, so what
+/// reaches here is a name that was buffered before the asset resolved, or one
+/// left behind when the mesh was reimported without it. Either way it silently
+/// renders as nothing, which is worth saying once per change.
+fn warn_unknown_scripted_targets(morphs: &MorphTargetData, scripted_weights: &[(String, f32)]) {
+    for (target_name, _) in scripted_weights {
+        if !morphs
+            .targets
+            .iter()
+            .any(|target| target.name == *target_name)
+        {
+            tracing::warn!(
+                target_name = target_name.as_str(),
+                "scripted morph weight names no target on this mesh; it will not render"
+            );
+        }
+    }
 }
 
 fn add_weighted_delta(out: &mut [f32; 3], delta: [f32; 3], weight: f32) {

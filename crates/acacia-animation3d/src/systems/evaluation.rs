@@ -79,6 +79,7 @@ impl acacia_core::Resource for SkinnedMorphSyncCache {}
 struct SkinnedMorphSyncState {
     morph_identity: usize,
     weights: Vec<(String, f32)>,
+    scripted_weights: Vec<(String, f32)>,
     output_revision: u64,
 }
 
@@ -252,6 +253,7 @@ type MorphTargetSyncItem<'a> = (
     Entity,
     &'a mut MorphTargetRef,
     &'a MorphWeights,
+    Option<&'a ScriptedMorphWeights>,
     &'a mut MeshFilter3D,
     Option<&'a mut SkinnedMeshRenderer3D>,
 );

@@ -5,6 +5,24 @@ use serde::{Deserialize, Serialize};
 use crate::curve::AnimationCurve;
 
 const SCOPED_MORPH_PREFIX: &str = "__acacia_node_morph/";
+const MORPH_BINDING_DOMAIN: &[u8] = b"Acacia.MorphBinding:v1\0";
+
+/// Hash the morph target names a generated binding was written against.
+///
+/// Names are hashed sorted, so the signature describes the set of targets a
+/// mesh exposes rather than the order its importer happened to emit them in.
+/// Callers pass the signature back with every weight write; a mismatch means
+/// the mesh changed under a binding that was generated from the old names.
+pub fn morph_binding_signature<S: AsRef<str>>(names: &[S]) -> u64 {
+    let mut sorted: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    sorted.sort_unstable();
+    let mut schema = Vec::from(MORPH_BINDING_DOMAIN);
+    for name in sorted {
+        schema.extend_from_slice(name.as_bytes());
+        schema.push(0);
+    }
+    xxhash_rust::xxh64::xxh64(&schema, 0)
+}
 
 pub fn scoped_morph_target_name(bone_index: u16, target_name: &str) -> String {
     format!("{SCOPED_MORPH_PREFIX}{bone_index}/{target_name}")
@@ -31,6 +49,18 @@ pub struct MorphTarget {
 pub struct MorphTargetData {
     pub vertex_count: u32,
     pub targets: Vec<MorphTarget>,
+}
+
+impl MorphTargetData {
+    /// The binding signature for this asset's target names.
+    pub fn binding_signature(&self) -> u64 {
+        let names: Vec<&str> = self
+            .targets
+            .iter()
+            .map(|target| target.name.as_str())
+            .collect();
+        morph_binding_signature(&names)
+    }
 }
 
 impl acacia_core::Resource for MorphTargetData {}
@@ -125,6 +155,48 @@ impl MorphWeights {
 impl Default for MorphWeights {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Morph target weights a script asked for, layered over [`MorphWeights`].
+///
+/// Animation owns `MorphWeights` and rewrites it whole every frame, so a
+/// script that wrote there would be erased on the next evaluation. This
+/// component is the script's own storage: render sync reads both and lets the
+/// scripted value win per target name.
+///
+/// It is deliberately runtime-only -- neither serialized nor a node component.
+/// Besides being live state, it doubles as the set-before-load buffer, holding
+/// names that cannot be validated until the morph asset resolves.
+#[derive(Debug, Default, Clone, Component)]
+pub struct ScriptedMorphWeights {
+    pub weights: Vec<(String, f32)>,
+}
+
+impl ScriptedMorphWeights {
+    /// Set the weight for the named morph target.
+    ///
+    /// Unlike [`MorphWeights::set_weight`], `0.0` is stored rather than
+    /// removed: a script zeroing a target is overriding whatever animation
+    /// produced for it, not withdrawing its opinion.
+    pub fn set_weight(&mut self, name: &str, weight: f32) {
+        if let Some(entry) = self.weights.iter_mut().find(|(n, _)| n == name) {
+            entry.1 = weight;
+        } else {
+            self.weights.push((name.to_owned(), weight));
+        }
+    }
+
+    /// The weight this layer sets for `name`, or `None` when it sets none.
+    pub fn get_weight(&self, name: &str) -> Option<f32> {
+        self.weights
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, weight)| *weight)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.weights.is_empty()
     }
 }
 

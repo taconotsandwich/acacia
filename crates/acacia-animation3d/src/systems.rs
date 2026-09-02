@@ -26,7 +26,10 @@ use crate::graph::eval::{
 };
 use crate::graph::node::AnimationGraph;
 use crate::montage::Montage;
-use crate::morph::{parse_scoped_morph_target_name, MorphTargetData, MorphTargetRef, MorphWeights};
+use crate::morph::{
+    parse_scoped_morph_target_name, MorphTargetData, MorphTargetRef, MorphWeights,
+    ScriptedMorphWeights,
+};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::pose::PoseArena;
