@@ -435,9 +435,16 @@ impl BackendRegistry {
         })
     }
 
-    pub fn with_policy(mut self, policy: BackendPolicy) -> Self {
-        self.policy = policy;
-        self
+    /// Return this backend set under another selection policy.
+    ///
+    /// The backend handles are shared rather than rebuilt. This lets a
+    /// conformance suite force a fresh selection for each row without naming
+    /// or reconstructing the concrete backend types held by the registry.
+    pub fn with_policy(&self, policy: BackendPolicy) -> Self {
+        Self {
+            backends: self.backends.clone(),
+            policy,
+        }
     }
 
     pub fn policy(&self) -> &BackendPolicy {
