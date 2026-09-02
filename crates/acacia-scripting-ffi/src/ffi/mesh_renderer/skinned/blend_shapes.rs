@@ -1,9 +1,9 @@
-use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights};
+use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_render3d::SkinnedMeshRenderer3D;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::FFI_ERROR_I32;
@@ -175,6 +175,61 @@ fn loaded_morph_targets(
     }
 }
 
+/// Reject a blend shape name the loaded asset does not declare.
+///
+/// While the asset is unresolved every name is accepted: scripts routinely pose
+/// a mesh from `Start()`, frames before the morph asset lands, and there is
+/// nothing to check the name against yet. Once it is loaded a name that matches
+/// no target is a typo, and accepting one under a success status is what let
+/// `SetBlendShapeWeight("vrc.v_a")` against a `"vrc.v_aa"` target do nothing,
+/// forever, without a word.
+fn require_known_blend_shape(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    name: &str,
+) -> Result<(), StatusCode> {
+    let Some(morphs) = resolve_morph_payload(world, entity) else {
+        return Ok(());
+    };
+    if morphs.targets.iter().any(|target| target.name == name) {
+        return Ok(());
+    }
+    set_last_error(&format!("mesh has no blend shape target named '{name}'"));
+    Err(StatusCode::InvalidArgument)
+}
+
+/// Store a weight in the entity's scripted layer, creating it when this is the
+/// first weight a script has set.
+///
+/// The scripted layer is deliberately not `MorphWeights`: animation clears and
+/// refills that component every frame for any entity it drives, so a weight
+/// written there would never reach the renderer.
+fn write_scripted_weight(world: &mut World, entity: acacia_core::Entity, name: &str, weight: f32) {
+    if let Some(weights) = world.get_component_mut::<ScriptedMorphWeights>(entity) {
+        weights.set_weight(name, weight);
+    } else {
+        let mut weights = ScriptedMorphWeights::default();
+        weights.set_weight(name, weight);
+        world.add_component(entity, weights);
+    }
+}
+
+/// Read back a scripted weight, or the status explaining why the name cannot
+/// have one. A name the script has not set reads as zero, including every name
+/// while the asset is still loading.
+fn blend_shape_weight_on_world(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    name: &str,
+) -> Result<f32, StatusCode> {
+    require_blend_shape_entity(world, entity)?;
+    require_known_blend_shape(world, entity, name)?;
+    Ok(world
+        .get_component::<ScriptedMorphWeights>(entity)
+        .and_then(|weights| weights.get_weight(name))
+        .unwrap_or(0.0))
+}
+
 fn copy_utf8_result(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
     let bytes = text.as_bytes();
     if out_ptr.is_null() || out_len < bytes.len() as i32 {
@@ -199,13 +254,10 @@ fn set_blend_shape_weight_on_world(
         set_last_error("blend shape weight must be finite and in [0, 1]");
         return StatusCode::InvalidArgument;
     }
-    if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {
-        weights.set_weight(name, weight);
-    } else {
-        let mut weights = MorphWeights::new();
-        weights.set_weight(name, weight);
-        world.add_component(entity, weights);
+    if let Err(status) = require_known_blend_shape(world, entity, name) {
+        return status;
     }
+    write_scripted_weight(world, entity, name, weight);
     StatusCode::Ok
 }
 
@@ -254,17 +306,15 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
         Ok(name) => name,
         Err(status) => return status,
     };
-    match with_world(|world| {
+    match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
-        if let Err(status) = require_blend_shape_entity(world, e) {
-            return status;
+        match blend_shape_weight_on_world(world, e, name) {
+            Ok(weight) => {
+                unsafe { *out_weight = weight };
+                StatusCode::Ok
+            }
+            Err(status) => status,
         }
-        let weight = world
-            .get_component::<MorphWeights>(e)
-            .map(|weights| weights.get_weight(name))
-            .unwrap_or(0.0);
-        unsafe { *out_weight = weight };
-        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {
@@ -283,7 +333,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
         if let Err(status) = require_blend_shape_entity(world, e) {
             return status;
         }
-        if let Some(weights) = world.get_component_mut::<MorphWeights>(e) {
+        if let Some(weights) = world.get_component_mut::<ScriptedMorphWeights>(e) {
             weights.weights.clear();
         }
         StatusCode::Ok
@@ -479,12 +529,13 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_ind
             set_last_error("blend shape index is out of range");
             return StatusCode::InvalidArgument;
         };
-        let weight = world
-            .get_component::<MorphWeights>(e)
-            .map(|weights| weights.get_weight(&target.name))
-            .unwrap_or(0.0);
-        unsafe { *out_weight = weight };
-        StatusCode::Ok
+        match blend_shape_weight_on_world(world, e, &target.name) {
+            Ok(weight) => {
+                unsafe { *out_weight = weight };
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     }) {
         Some(status) => status,
         None => {
@@ -493,3 +544,9 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_ind
         }
     }
 }
+
+mod bindings;
+pub use bindings::{
+    acacia_skinned_mesh_renderer_get_morph_binding_weight,
+    acacia_skinned_mesh_renderer_set_morph_binding_weight,
+};

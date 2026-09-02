@@ -222,6 +222,30 @@ params = [
 doc = "Read the load state of a SkinnedMeshRenderer3D's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading."
 
 [[functions]]
+name = "acacia_skinned_mesh_renderer_set_morph_binding_weight"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "binding_signature", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "weight", type = "f32" },
+]
+doc = "Set a blend shape weight through a generated morph binding. Rejects a signature the mesh's targets no longer match."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_morph_binding_weight"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "binding_signature", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_weight", type = "*mut f32" },
+]
+doc = "Read a blend shape weight through a generated morph binding. Rejects a signature the mesh's targets no longer match."
+
+[[functions]]
 name = "acacia_mesh_filter_get"
 returns = "StatusCode"
 params = [

@@ -190,6 +190,8 @@ pub use blend_shapes::{
     acacia_skinned_mesh_renderer_get_blend_shape_state,
     acacia_skinned_mesh_renderer_get_blend_shape_weight,
     acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
+    acacia_skinned_mesh_renderer_get_morph_binding_weight,
     acacia_skinned_mesh_renderer_set_blend_shape_weight,
     acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
+    acacia_skinned_mesh_renderer_set_morph_binding_weight,
 };

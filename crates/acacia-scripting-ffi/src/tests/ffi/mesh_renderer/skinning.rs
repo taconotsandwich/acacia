@@ -334,3 +334,249 @@
 
         clear_world_ptr();
     }
+
+    #[cfg(feature = "acacia-animation3d")]
+    fn blink_and_smile_morph_data() -> MorphTargetData {
+        MorphTargetData {
+            vertex_count: 1,
+            targets: vec![
+                acacia_animation3d::MorphTarget {
+                    name: "Blink".to_string(),
+                    default_weight: 0.0,
+                    position_deltas: vec![[0.0, 0.1, 0.0]],
+                    normal_deltas: vec![[0.0, 0.0, 0.0]],
+                },
+                acacia_animation3d::MorphTarget {
+                    name: "Smile".to_string(),
+                    default_weight: 0.0,
+                    position_deltas: vec![[0.2, 0.0, 0.0]],
+                    normal_deltas: vec![[0.0, 0.0, 0.0]],
+                },
+            ],
+        }
+    }
+
+    /// An entity carrying a morph handle that has not resolved yet, plus the
+    /// handle so the test can land the asset when it chooses.
+    #[cfg(feature = "acacia-animation3d")]
+    fn spawn_loading_morph_entity(
+        world: &mut World,
+        entity: FfiEntity,
+    ) -> Handle<MorphTargetData> {
+        let native_entity = acacia_core::Entity::from(entity);
+        let handle = Handle::<MorphTargetData>::new(AssetId::new());
+        assert!(handle.set_loading());
+        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
+        world.add_component(
+            native_entity,
+            MorphTargetRef {
+                morphs: handle.clone(),
+            },
+        );
+        handle
+    }
+
+    #[test]
+    #[cfg(feature = "acacia-animation3d")]
+    fn skinned_mesh_renderer_rejects_unknown_blend_shape_names_once_loaded() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let handle = spawn_loading_morph_entity(&mut world, entity);
+
+        // Nothing to check a name against yet, so the write is accepted.
+        let unknown = b"Grin";
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                entity,
+                unknown.as_ptr(),
+                unknown.len() as i32,
+                0.5,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        assert!(handle.set_loaded(blink_and_smile_morph_data()));
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                entity,
+                unknown.as_ptr(),
+                unknown.len() as i32,
+                0.5,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        // A typo used to read back as a contented 0.0, which is how it went
+        // unnoticed in the first place.
+        let mut weight = -1.0f32;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_weight(
+                entity,
+                unknown.as_ptr(),
+                unknown.len() as i32,
+                &mut weight as *mut f32,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let known = b"Smile";
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                entity,
+                known.as_ptr(),
+                known.len() as i32,
+                0.75,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    #[cfg(feature = "acacia-animation3d")]
+    fn skinned_mesh_renderer_blend_shape_weights_buffered_before_load_survive_it() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let native_entity = acacia_core::Entity::from(entity);
+        let handle = spawn_loading_morph_entity(&mut world, entity);
+
+        let name = b"Smile";
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                entity,
+                name.as_ptr(),
+                name.len() as i32,
+                0.25,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut weight = 0.0f32;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_weight(
+                entity,
+                name.as_ptr(),
+                name.len() as i32,
+                &mut weight as *mut f32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!((weight - 0.25).abs() < 1e-5);
+
+        assert!(handle.set_loaded(blink_and_smile_morph_data()));
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_blend_shape_weight(
+                entity,
+                name.as_ptr(),
+                name.len() as i32,
+                &mut weight as *mut f32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!((weight - 0.25).abs() < 1e-5);
+
+        // Animation owns MorphWeights and rewrites it whole every frame, so the
+        // weight has to live in the scripted layer to reach the renderer.
+        let scripted = world
+            .get_component::<ScriptedMorphWeights>(native_entity)
+            .expect("scripted layer should hold the weight");
+        assert_eq!(scripted.get_weight("Smile"), Some(0.25));
+        assert!(world
+            .get_component::<MorphWeights>(native_entity)
+            .is_none());
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    #[cfg(feature = "acacia-animation3d")]
+    fn skinned_mesh_renderer_morph_binding_weights_check_the_signature() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let handle = spawn_loading_morph_entity(&mut world, entity);
+        let signature = blink_and_smile_morph_data().binding_signature();
+        let stale = signature ^ 1;
+        let name = b"Smile";
+
+        // Before the asset lands there is no signature to disagree with, so the
+        // write buffers like any other set made from Start().
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_morph_binding_weight(
+                entity,
+                stale,
+                name.as_ptr(),
+                name.len() as i32,
+                0.5,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        assert!(handle.set_loaded(blink_and_smile_morph_data()));
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_morph_binding_weight(
+                entity,
+                stale,
+                name.as_ptr(),
+                name.len() as i32,
+                0.5,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        let mut weight = -1.0f32;
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_morph_binding_weight(
+                entity,
+                stale,
+                name.as_ptr(),
+                name.len() as i32,
+                &mut weight as *mut f32,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_morph_binding_weight(
+                entity,
+                signature,
+                name.as_ptr(),
+                name.len() as i32,
+                0.75,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_get_morph_binding_weight(
+                entity,
+                signature,
+                name.as_ptr(),
+                name.len() as i32,
+                &mut weight as *mut f32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!((weight - 0.75).abs() < 1e-5);
+
+        let unknown = b"Grin";
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_morph_binding_weight(
+                entity,
+                signature,
+                unknown.as_ptr(),
+                unknown.len() as i32,
+                0.5,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }

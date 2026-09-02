@@ -3,7 +3,7 @@ use super::*;
 #[cfg(test)]
 mod cases {
     #[cfg(feature = "acacia-animation3d")]
-    use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights};
+    use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights, ScriptedMorphWeights};
     #[cfg(feature = "acacia-animation3d")]
     use acacia_core::AssetId;
     use acacia_ecs::world::World;
@@ -29,6 +29,8 @@ mod cases {
         world.register_component::<MorphTargetRef>("MorphTargetRef");
         #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphWeights>("MorphWeights");
+        #[cfg(feature = "acacia-animation3d")]
+        world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
         world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
         world
     }
