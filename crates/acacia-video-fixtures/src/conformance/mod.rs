@@ -136,6 +136,21 @@ impl ConformanceFixture {
     }
 
     /// Whether a conforming backend must report an error for this media.
+    /// The media itself, for a caller judging something other than conformance.
+    ///
+    /// The suite decodes fixtures through a forced registry, which answers what
+    /// a backend produces. A caller asking a different question -- which
+    /// backend the shipping registry picks, say -- needs the same media
+    /// without that forcing.
+    pub fn source(&self) -> Arc<dyn VideoSource> {
+        Arc::clone(&self.source)
+    }
+
+    /// What this fixture asks a registry to decode.
+    pub fn request(&self) -> &DecodeRequest {
+        &self.request
+    }
+
     pub fn expects_refusal(&self) -> bool {
         matches!(self.expectation, Expectation::Refusal)
     }
