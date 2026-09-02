@@ -48,7 +48,7 @@ pub(crate) const CONTAINER: &str = "webm";
 /// changed: a new encoder in the candidate list, a different pixel format, a
 /// changed sample rate. An importer that did not would leave a project holding
 /// artifacts from a profile the engine no longer describes.
-pub const PROFILE_VERSION: u32 = 1;
+pub const PROFILE_VERSION: u32 = acacia_video::CANONICAL_VIDEO_ARTIFACT_V1;
 
 /// What an import may ask of the transcoder.
 ///

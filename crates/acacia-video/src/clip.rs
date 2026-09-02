@@ -132,6 +132,11 @@ impl VideoClip {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
 
+        let bytes = match crate::artifact::parse_canonical_video_artifact(bytes) {
+            Some(result) => result?,
+            None => bytes,
+        };
+
         let source: Arc<dyn VideoSource> = MemorySource::new(bytes);
         let decoder = open_canonical(Arc::clone(&source)).map_err(asset_error)?;
         let metadata = VideoMetadata::from_decoder(decoder.as_ref());

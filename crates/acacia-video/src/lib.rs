@@ -23,6 +23,7 @@
 
 // Audio routing serves the playback session rather than any one presenter,
 // so it follows the `audio` feature alone.
+pub mod artifact;
 #[cfg(feature = "audio")]
 pub(crate) mod audio_route;
 #[cfg(feature = "authoring")]
@@ -56,6 +57,10 @@ pub use authoring::{
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;
 
+pub use artifact::{
+    canonical_video_artifact_header_v1, encode_canonical_video_artifact_v1,
+    parse_canonical_video_artifact, CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1,
+};
 pub use audio_settings::VideoAudioSettings;
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,

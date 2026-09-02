@@ -44,6 +44,10 @@ fn unauthored() -> acacia_asset::ImporterSettings {
 fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
     acacia_asset::ImporterSettings::new([
         (
+            "settings_version",
+            acacia_asset::ImporterSettingValue::Integer(settings.settings_version),
+        ),
+        (
             "mode",
             acacia_asset::ImporterSettingValue::String(
                 match settings.mode {
@@ -115,13 +119,20 @@ fn artifact_paths(
 }
 
 fn inspect_output(result: &ImportResult) -> SourceInspection {
-    acacia_video_ffmpeg::inspect_path(Path::new(&result.outputs[0].output_path))
-        .expect("published video reads")
+    let artifact = fs::read(&result.outputs[0].output_path).expect("read published video");
+    let media = match acacia_video::parse_canonical_video_artifact(&artifact) {
+        Some(result) => result.expect("canonical artifact v1 parses"),
+        None => &artifact,
+    };
+    acacia_video_ffmpeg::inspect(media).expect("published video reads")
 }
 
 #[test]
 fn metadata_claims_compressed_video_containers() {
-    assert_eq!(VideoImporter.metadata().algorithm_version, "v5-profile-1");
+    assert_eq!(
+        VideoImporter.metadata().algorithm_version,
+        "v6-profile-1-settings-1-artifact-1"
+    );
     assert_eq!(
         VideoImporter.metadata().extensions,
         acacia_video::IMPORTABLE_VIDEO_EXTENSIONS
@@ -218,6 +229,20 @@ fn a_zero_import_budget_allows_a_forced_transcode() {
         .expect("forced transcode succeeds");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_ne!(cached, WEBM, "forced transcode did not copy source bytes");
+    assert_eq!(&cached[..4], acacia_video::CANONICAL_VIDEO_ARTIFACT_MAGIC);
+    assert_eq!(
+        u32::from_le_bytes(cached[4..8].try_into().unwrap()),
+        acacia_video_ffmpeg::PROFILE_VERSION
+    );
+    assert!(
+        acacia_video::parse_canonical_video_artifact(&cached)
+            .expect("a forced transcode carries the canonical artifact marker")
+            .expect("the importer writes canonical artifact v1")
+            .starts_with(&[0x1a, 0x45, 0xdf, 0xa3]),
+        "the versioned envelope contains WebM media"
+    );
+    let clip = acacia_video::VideoClip::from_bytes(&cached).expect("versioned artifact loads");
+    assert_eq!(clip.codec, VideoCodec::Av1);
 
     let inspection = inspect_output(&result);
     assert_eq!(inspection.codec, VideoCodec::Av1);
