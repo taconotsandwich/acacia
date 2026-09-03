@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::systems::coordinates::NodeCoordinates;
+
 /// What the node at `idx` presents as its own content.
 ///
 /// A package's attached surface outranks an authored `src`: the element was
@@ -219,6 +221,13 @@ pub(super) fn paint_node_cached(
     let painted = if hidden { None } else { cache.get(idx) };
     let opacity = promoted.unwrap_or(1.0);
 
+    // A promoted node is a node that wants a layer. What the compositor is
+    // carrying belongs to the subtree as a whole rather than to each box in
+    // it, so isolating it records where the subtree drew and what composites
+    // it -- which is what something applying the value once, instead of once
+    // per instance as the replay below still does, has to be handed.
+    let layer = promoted.map(|_| builder.push_layer(0.0));
+
     // Everything this node draws -- its outline, its own geometry and both
     // derived boxes -- is emitted in the space the node was laid out in, so
     // what maps that space into the canvas travels with the batch. Children
@@ -234,6 +243,11 @@ pub(super) fn paint_node_cached(
         absolute_layout.width,
         absolute_layout.height,
     ];
+    // What this box covers in canvas space, which is the space a layer's
+    // surface is sized in. Every open layer grows to hold it, so an isolated
+    // subtree comes to the union of the boxes it drew.
+    builder.grow_layers(coordinates.canvas_border_box());
+
     let shape = clip_path_shape(style, border_box);
     let shape_pushed = shape.is_some();
     if let Some(shape) = shape {
@@ -274,7 +288,7 @@ pub(super) fn paint_node_cached(
         layout_tree,
         idx,
         PseudoElement::Before,
-        coordinates.child_origin,
+        coordinates,
         builder,
     );
 
@@ -304,7 +318,7 @@ pub(super) fn paint_node_cached(
         layout_tree,
         idx,
         PseudoElement::After,
-        coordinates.child_origin,
+        coordinates,
         builder,
     );
 
@@ -313,6 +327,9 @@ pub(super) fn paint_node_cached(
     }
     if shape_pushed {
         builder.pop_clip();
+    }
+    if layer.is_some() {
+        builder.pop_layer();
     }
 }
 
@@ -326,7 +343,7 @@ fn paint_generated_box(
     layout_tree: &LayoutTree,
     owner: u32,
     slot: PseudoElement,
-    child_origin: [f32; 2],
+    coordinates: NodeCoordinates,
     builder: &mut DrawListBuilder,
 ) {
     let Some(generated_box) = generated.get(owner, slot) else {
@@ -337,12 +354,22 @@ fn paint_generated_box(
         return;
     }
     let layout = layout_tree.layout(generated_box.taffy_node);
+    let [origin_x, origin_y] = coordinates.child_origin;
     let absolute = acacia_ui_layout::LayoutResult {
-        x: child_origin[0] + layout.x,
-        y: child_origin[1] + layout.y,
+        x: origin_x + layout.x,
+        y: origin_y + layout.y,
         width: layout.width,
         height: layout.height,
     };
+    // A derived box is drawn in its owner's space, so it reaches the canvas
+    // through its owner's transform, and a layer above it grows to hold it
+    // exactly as it does for an authored box.
+    builder.grow_layers(coordinates.transform.map_rect([
+        absolute.x,
+        absolute.y,
+        absolute.width,
+        absolute.height,
+    ]));
     let geometry = emit_node_geometry_with_opacity(
         style,
         &absolute,

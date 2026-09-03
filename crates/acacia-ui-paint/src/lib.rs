@@ -7,6 +7,7 @@ pub mod feature;
 pub mod gpu_buffers;
 pub mod gradient;
 pub mod instance;
+pub mod layer;
 pub mod paint_list;
 pub mod painter;
 pub mod pipeline;
@@ -40,6 +41,9 @@ pub use instance::{
     UiBackgroundSizeValue, UiGradientDrawInstance, UiImageDrawInstance, UiImageGpuInstance,
     UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit,
     UiObjectImageLayout, UiRectInstance, UiShadowInstance, UiTextInstance,
+};
+pub use layer::{
+    padded_surface_size, UiLayerId, UiLayerStep, UiLayerSurfaceId, UiLayerSurfaces, UiLayerTree,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

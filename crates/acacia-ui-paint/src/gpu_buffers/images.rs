@@ -145,7 +145,7 @@ impl UiGpuBuffers {
 /// over a texture that already exists, so the second one costs nothing worth
 /// deferring, and building it here keeps every read of a source's bind group an
 /// immutable lookup.
-pub(super) fn image_source_bind_groups(
+pub(crate) fn image_source_bind_groups(
     gpu: &acacia_gpu::GpuDevice,
     pipeline_res: &UiPipelineRes,
     view: &acacia_gpu::api::TextureView,

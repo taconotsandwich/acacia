@@ -7,6 +7,7 @@ use crate::instance::{
     UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance,
     UiShadowInstance, UiTextInstance,
 };
+use crate::layer::UiLayerTree;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
@@ -71,6 +72,11 @@ pub struct UiDrawList {
     /// Every clip the frame's batches are drawn under, nested once here rather
     /// than intersected again per batch.
     pub clips: ClipTree,
+    /// Every subtree the frame isolated into a surface of its own, nested once
+    /// here. A layer names the range of `batches` it holds rather than marking
+    /// each one, because a subtree is painted in one run: the range says both
+    /// what the layer draws and where its surface goes back.
+    pub layers: UiLayerTree,
     pub rect_instances: Vec<UiRectInstance>,
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
@@ -180,6 +186,7 @@ impl UiDrawList {
         Self {
             batches: Vec::new(),
             clips: ClipTree::new(),
+            layers: UiLayerTree::new(),
             rect_instances: Vec::new(),
             text_instances: Vec::new(),
             shadow_instances: Vec::new(),
@@ -192,6 +199,7 @@ impl UiDrawList {
     pub fn clear(&mut self) {
         self.batches.clear();
         self.clips.clear();
+        self.layers.clear();
         self.rect_instances.clear();
         self.text_instances.clear();
         self.shadow_instances.clear();

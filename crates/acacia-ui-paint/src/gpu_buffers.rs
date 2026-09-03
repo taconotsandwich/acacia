@@ -14,7 +14,7 @@ use crate::pipeline::UiPipelineRes;
 mod allocation;
 mod dynamic;
 mod gradients;
-mod images;
+pub(crate) mod images;
 mod uploads;
 
 const INSTANCE_SIZE: usize = 48;

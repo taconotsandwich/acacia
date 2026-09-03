@@ -7,7 +7,7 @@ use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
     UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
     UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength,
-    UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
+    UiImagePlacement, UiImageSampler, UiImageSource, UiLayerId, UiObjectFit, UiObjectImageLayout,
     UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
     UiWorldSpaceDrawList,
 };
