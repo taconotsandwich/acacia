@@ -116,9 +116,10 @@ fn editor_pair_with_manifest(
 pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
     let (host, mut session) = editor_pair_with_manifest(project)?;
     // Drive real headless play mode: load the current world document, step
-    // frames, and read state back.
+    // frames, and read state back. The engine runs in the play child, exactly as
+    // it does for the windowed editor, so the CLI links no engine of its own.
     session
-        .install_play_backend(acacia_editor_runtime::RuntimePlayBackend::new())
+        .install_play_backend(acacia_editor_play::PlayChild::spawn())
         .map_err(CliError::Other)?;
     if let Some(project) = project {
         let response = host.dispatch(

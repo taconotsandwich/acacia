@@ -92,6 +92,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-runtime",
     "acacia-runtime-cdylib",
     "acacia-script-cs",
+    "acacia-script-manifest",
     "acacia-script-rs",
     "acacia-script-rs-derive",
     "acacia-scripting-build",

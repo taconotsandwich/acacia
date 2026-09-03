@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
+use acacia_editor::play::PlayChild;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::project_window::ProjectWindowCoordinator;
@@ -33,7 +34,6 @@ use super::managed_declarations::{
     node_create_menu_entries,
 };
 use super::play_actions::presentation::PlayPresentation;
-use super::play_child::PlayChild;
 use super::play_session::sync_play_session_state;
 use super::project_capabilities::{
     panel_availability_for_project, sync_package_capabilities_for_project,

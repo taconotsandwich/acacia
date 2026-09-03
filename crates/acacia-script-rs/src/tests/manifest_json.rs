@@ -1,17 +1,18 @@
-//! The canonical JSON manifest's document contract: whatever order the registry
-//! hands its entries back in, the document lists them sorted and spells its
-//! object keys in sorted order, so two renderings compare as bytes.
+//! The renderers' contract: whatever order the registry hands its entries back
+//! in, the rendered document lists them sorted and spells its object keys in
+//! sorted order, so two renderings compare as bytes.
 
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use acacia_scripting_core::ScriptReferenceField;
-
-use super::{
-    field_kind_from_name, field_kind_name, FieldJson, ScriptJson, ScriptManifestJson,
+use acacia_script_manifest::{
+    FieldJson, FieldKind as DocumentFieldKind, ScriptJson, ScriptManifestJson,
     SCRIPT_MANIFEST_JSON_SCHEMA,
 };
+use acacia_scripting_core::ScriptReferenceField;
+
+use super::{document_script_reference_fields, field_kind_json, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::abi::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::callbacks::Update;
@@ -60,7 +61,7 @@ fn canonical_document_sorts_scripts_and_object_keys() {
     let scripts = registry_of(&records);
     let data = NativeDataRegistry::new();
 
-    let document = ScriptManifestJson::from_registries(&scripts, &data);
+    let document = render_manifest_from_registries(&scripts, &data);
 
     assert_eq!(document.schema, SCRIPT_MANIFEST_JSON_SCHEMA);
     assert_eq!(document.abi_revision, SCRIPT_ABI_REVISION);
@@ -94,7 +95,7 @@ fn canonical_document_sorts_scripts_and_object_keys() {
     // the same document is byte-identical.
     assert_eq!(
         text,
-        ScriptManifestJson::from_registries(&scripts, &data)
+        render_manifest_from_registries(&scripts, &data)
             .to_canonical_json()
             .expect("canonical text renders")
     );
@@ -130,8 +131,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
         serde_json::from_str(&text).expect("the canonical text parses back");
     assert_eq!(parsed, document);
 
-    let references = parsed
-        .script_reference_fields()
+    let references = document_script_reference_fields(&parsed)
         .expect("distinct script names project without a conflict");
     assert_eq!(
         references.fields("fixture::Alpha"),
@@ -148,12 +148,11 @@ fn a_parsed_document_projects_the_node_reference_fields() {
     assert_eq!(references.fields("fixture::Zulu"), Some(&[][..]));
 }
 
-/// The document's field kind names are a two-way vocabulary: the renderer writes
-/// them and a consumer that reads the JSON instead of the records has to map
-/// them back. Every kind must survive that round trip, or a field of the missing
-/// kind is unreadable to every JSON consumer.
+/// The renderer's own vocabulary and the document's are separate enums, so every
+/// ABI kind must render as the document kind of the same name. A missing or
+/// crossed arm here would publish a field under a kind it is not.
 #[test]
-fn every_field_kind_name_maps_back_to_its_kind() {
+fn every_abi_field_kind_renders_as_its_document_kind() {
     const KINDS: [FieldKind; 19] = [
         FieldKind::Bool,
         FieldKind::I8,
@@ -176,14 +175,19 @@ fn every_field_kind_name_maps_back_to_its_kind() {
         FieldKind::AssetRef,
     ];
     for kind in KINDS {
+        let rendered = field_kind_json(kind);
         assert_eq!(
-            field_kind_from_name(field_kind_name(kind)),
-            Some(kind),
+            DocumentFieldKind::from_name(rendered.as_str()),
+            Some(rendered),
             "{} must map back to its kind",
-            field_kind_name(kind)
+            rendered.as_str()
         );
     }
-    assert_eq!(field_kind_from_name("entity_ref"), None);
+    assert_eq!(
+        KINDS.map(|kind| field_kind_json(kind).as_str()).len(),
+        DocumentFieldKind::ALL.len(),
+        "the two vocabularies must name the same number of kinds"
+    );
 }
 
 /// A minimal script entry carrying `fields`, given as `(name, kind)` pairs.

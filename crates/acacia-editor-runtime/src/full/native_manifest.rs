@@ -5,16 +5,22 @@
 //! manifest each plugin's own image published and hands over that document
 //! instead. The entry shapes below are the only rendering, so the two paths
 //! cannot write different files for the same plugin.
+//!
+//! Only the registry half needs the script ABI, so it is the half that carries
+//! the `native-play` gate. The document half is what an ordinary editor build
+//! has.
 
 use std::path::Path;
 
 use acacia_api_desc::{
     DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType, FieldVisibility,
 };
+use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
+#[cfg(feature = "native-play")]
 use acacia_script_rs::{
-    DataJson, DataTypeEntry, FieldJson, FieldKind, NativeDataRegistry, NativeScriptRegistry,
-    ScriptFieldInfo, ScriptJson, ScriptManifestJson, ScriptTypeEntry,
+    DataTypeEntry, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo, ScriptTypeEntry,
 };
+#[cfg(feature = "native-play")]
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use serde::Serialize;
 
@@ -68,6 +74,7 @@ struct NativeDataEntry {
     fields: Vec<FieldDescriptor>,
 }
 
+#[cfg(feature = "native-play")]
 pub(super) fn write_behavior(
     registry: &NativeScriptRegistry,
     scripts_dir: &Path,
@@ -78,6 +85,7 @@ pub(super) fn write_behavior(
     )
 }
 
+#[cfg(feature = "native-play")]
 pub(super) fn write_data(registry: &NativeDataRegistry, scripts_dir: &Path) -> Result<(), String> {
     write_data_manifest(registry.iter().map(registry_data).collect(), scripts_dir)
 }
@@ -155,6 +163,7 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
         .map_err(|error| format!("write native data manifest {}: {error}", path.display()))
 }
 
+#[cfg(feature = "native-play")]
 fn registry_behavior(entry: &ScriptTypeEntry) -> NativeBehaviorEntry {
     let full_name = entry.name().as_str().to_owned();
     NativeBehaviorEntry {
@@ -167,6 +176,7 @@ fn registry_behavior(entry: &ScriptTypeEntry) -> NativeBehaviorEntry {
     }
 }
 
+#[cfg(feature = "native-play")]
 fn registry_data(entry: &DataTypeEntry) -> NativeDataEntry {
     let full_name = entry.name().as_str().to_owned();
     NativeDataEntry {
@@ -211,6 +221,7 @@ fn short_name(full_name: &str) -> String {
         .to_owned()
 }
 
+#[cfg(feature = "native-play")]
 fn descriptor_fields(fields: &[ScriptFieldInfo]) -> Vec<FieldDescriptor> {
     fields
         .iter()
@@ -219,8 +230,12 @@ fn descriptor_fields(fields: &[ScriptFieldInfo]) -> Vec<FieldDescriptor> {
             display_name: field.name.clone(),
             // Registration already validated the asset type of every reference
             // field, so this side has nothing left to report.
-            ty: field_type_for(field.kind, field.list, field.asset_type.as_deref())
-                .expect("a registered field carries a valid asset type"),
+            ty: field_type_for(
+                acacia_script_rs::field_kind_json(field.kind),
+                field.list,
+                field.asset_type.as_deref(),
+            )
+            .expect("a registered field carries a valid asset type"),
             default_value: field.default.as_ref().map(descriptor_value_for),
             attributes: Vec::new(),
             visibility: FieldVisibility::default(),
@@ -235,7 +250,7 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
     fields
         .iter()
         .map(|field| {
-            let kind = acacia_script_rs::field_kind_from_name(&field.kind).ok_or_else(|| {
+            let kind = FieldKind::from_name(&field.kind).ok_or_else(|| {
                 format!(
                     "{owner}.{}: unknown field kind '{}'",
                     field.name, field.kind
@@ -264,10 +279,12 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
 /// field's kind, so this is a pure shape translation: the editor shows a
 /// freshly-added script's real defaults instead of zeroes, without the editor
 /// ever calling a serializer inside the game plugin.
+#[cfg(feature = "native-play")]
 fn descriptor_value_for(value: &AuthoredValue) -> DescriptorValue {
     DescriptorValue(json_value_for(value))
 }
 
+#[cfg(feature = "native-play")]
 fn json_value_for(value: &AuthoredValue) -> serde_json::Value {
     match value {
         AuthoredValue::Bool(value) => serde_json::Value::Bool(*value),

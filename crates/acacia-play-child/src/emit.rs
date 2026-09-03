@@ -6,8 +6,8 @@
 //! project declares. Rendering that registry is the whole of the emission: no
 //! plugin is loaded, nothing is executed beyond the record builders the derive
 //! emitted, and the text written is the canonical document
-//! `acacia_script_rs::ScriptManifestJson` defines, so it is byte-identical to
-//! the same manifest rendered anywhere else.
+//! `acacia_script_manifest::ScriptManifestJson` defines, so it is byte-identical
+//! to the same manifest rendered anywhere else.
 
 use std::fmt;
 use std::fs;
@@ -15,7 +15,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use acacia_script_rs::registry::RegistryError;
-use acacia_script_rs::ScriptManifestJson;
+use acacia_script_rs::render_manifest_from_registry;
 
 /// Why an emission produced no document.
 #[derive(Debug)]
@@ -44,7 +44,7 @@ pub enum EmitError {
 /// them to `path` as the canonical manifest document.
 ///
 /// The text is exactly
-/// [`ScriptManifestJson::to_canonical_json`](acacia_script_rs::ScriptManifestJson::to_canonical_json),
+/// [`ScriptManifestJson::to_canonical_json`](acacia_script_manifest::ScriptManifestJson::to_canonical_json),
 /// with no trailing newline, so a consumer can compare the file to any other
 /// rendering of the same manifest byte for byte.
 ///
@@ -53,7 +53,7 @@ pub enum EmitError {
 /// reader sees either the previous document or the whole new one, and a failure
 /// leaves no half-written manifest anywhere.
 pub fn emit_script_manifests(path: &Path) -> Result<(), EmitError> {
-    let document = ScriptManifestJson::from_registry().map_err(EmitError::Registry)?;
+    let document = render_manifest_from_registry().map_err(EmitError::Registry)?;
     let text = document.to_canonical_json().map_err(EmitError::Render)?;
     write_document(path, &text)
 }

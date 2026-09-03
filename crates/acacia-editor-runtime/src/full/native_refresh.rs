@@ -8,12 +8,13 @@
 //! the project was built, never from the plugin artifact: no cargo, no world, no
 //! play session, and - unlike play mode, which does load the dylibs - no project
 //! code running inside the editor process at all. Reading a document is what
-//! makes a refresh cheap enough to be an ordinary editor operation.
+//! makes a refresh cheap enough to be an ordinary editor operation, and it is
+//! why this path needs neither the script ABI nor any feature to be on.
 
 use std::path::{Path, PathBuf};
 
 use acacia_project::native_plugins::ResolvedNativePlugin;
-use acacia_script_rs::{ScriptManifestJson, SCRIPT_ABI_REVISION, SCRIPT_MANIFEST_JSON_SCHEMA};
+use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
 
 use super::{native_manifest, project_config, SCRIPTS_DIR};
 
@@ -100,6 +101,10 @@ pub(super) fn host_target_triple() -> Result<&'static str, String> {
 
 /// Read and validate one plugin's document.
 ///
+/// The schema is the whole of the validation: the editor loads no plugin, so the
+/// script ABI revision the document also records is nothing this side can act on
+/// - the child that does load the plugin checks the revision at registration.
+///
 /// Every failure names the package the user declared, because the path it points
 /// at is inside a target directory the user never typed.
 fn read_document(
@@ -127,14 +132,6 @@ fn read_document(
              schema {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild the project",
             path.display(),
             document.schema
-        ));
-    }
-    if document.abi_revision != SCRIPT_ABI_REVISION {
-        return Err(format!(
-            "native plugin '{name}': its script manifest {} was published against script ABI \
-             revision {}, but this editor speaks {SCRIPT_ABI_REVISION}; rebuild the project",
-            path.display(),
-            document.abi_revision
         ));
     }
     Ok(document)

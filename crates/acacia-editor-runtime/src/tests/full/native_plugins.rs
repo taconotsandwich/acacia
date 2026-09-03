@@ -118,7 +118,7 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
     assert_eq!(data_type["catalogId"], "script_plugin.weaponstatsv2");
     assert_eq!(
         data_type["typeId"],
-        acacia_script_rs::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
+        acacia_scripting_core::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
     );
 
     let fields = data_type["fields"].as_array().unwrap();
@@ -183,6 +183,7 @@ fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
 /// must fail to enter play with a fatal, actionable error - and leave the editor
 /// with no active session (never crash it). This proves the manifest resolution
 /// and the editor-side surfacing of the native-play loader's hard error.
+#[cfg(feature = "native-play")]
 #[test]
 fn enter_with_unbuilt_native_plugin_fails_actionably() {
     let project = tempfile::tempdir().unwrap();
@@ -216,10 +217,47 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
     );
 }
 
+/// A build without `native-play` carries no plugin loader, so a project that
+/// declares native plugins is refused by name instead of played without them: a
+/// session that silently dropped the project's scripts looks exactly like a
+/// project whose scripts do nothing.
+#[cfg(not(feature = "native-play"))]
+#[test]
+fn enter_without_native_play_refuses_a_project_that_declares_plugins() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = project.path().join("plugins/ghost");
+    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::write(
+        plugin_dir.join("Cargo.toml"),
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+    );
+
+    let mut backend = RuntimePlayBackend::new();
+    let err = backend
+        .enter(&falling_body_world(10.0), project.path())
+        .expect_err("a build without native-play must refuse a project with native plugins");
+    let message = err.to_string();
+    assert!(
+        message.contains("built without native-play") && message.contains("ghost"),
+        "the refusal must say why it refused and name the plugin: {message}"
+    );
+    assert!(
+        !backend.is_active(),
+        "a refused native-plugin load must not leave play active"
+    );
+}
+
 /// A plugin crate may rename its library with `[lib].name`, and cargo then emits
 /// `lib<library name>` rather than `lib<package name>`. Play mode must look for
 /// that artifact, or such a plugin can never enter play at all. The user-facing
 /// half of the message still names the package.
+#[cfg(feature = "native-play")]
 #[test]
 fn native_plugin_dylib_path_uses_library_name() {
     let project = tempfile::tempdir().unwrap();
@@ -258,6 +296,7 @@ fn native_plugin_dylib_path_uses_library_name() {
 /// A project that declares a built native plugin loads it into the live play
 /// session (the plain fixture is script-less, so it stays in the registry), logs
 /// the load, and - after Stop - loads it again on replay into the fresh session.
+#[cfg(feature = "native-play")]
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
     let fixture_dir = build_dylib_fixture("test-plugin");
@@ -425,11 +464,11 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
     assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
 }
 
-/// A document left behind by an older engine, and a document that is not one at
-/// all, are both hard failures that name the plugin - and neither may disturb
-/// the manifest the editor already had. Silently keeping a stale reading, or
-/// wiping the attach list because one file went bad, are the two ways this could
-/// mislead someone.
+/// A document written to a schema this editor does not read, and a document that
+/// is not one at all, are both hard failures that name the plugin - and neither
+/// may disturb the manifest the editor already had. Silently keeping a stale
+/// reading, or wiping the attach list because one file went bad, are the two
+/// ways this could mislead someone.
 #[test]
 fn refreshing_reports_an_unreadable_script_manifest() {
     let project = tempfile::tempdir().unwrap();
@@ -453,7 +492,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     for (case, contents) in [
         (
             "stale",
-            r#"{"schema":1,"abi_revision":1,"scripts":[],"data":[]}"#,
+            r#"{"schema":2,"abi_revision":1,"scripts":[],"data":[]}"#,
         ),
         ("malformed", "{ not a manifest"),
     ] {
@@ -470,6 +509,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     }
 }
 
+#[cfg(feature = "native-play")]
 #[test]
 fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     const DATA_NAME: &str = "data_only::WeaponStatsV2";

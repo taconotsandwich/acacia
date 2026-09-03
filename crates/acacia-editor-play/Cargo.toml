@@ -15,4 +15,7 @@ acacia-node = { path = "../acacia-node", features = ["authoring"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+# The play child's absence is logged where it is discovered, so an editor whose
+# user never presses Play still says in the console that play would refuse.
+tracing.workspace = true
 uuid.workspace = true

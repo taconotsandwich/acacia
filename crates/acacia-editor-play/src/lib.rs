@@ -27,6 +27,13 @@ pub mod ipc;
 // one.
 pub mod ipc_backend;
 
+// Which child a host spawns, and what play is when there is none. Every editor
+// host resolves the child the same way, so they share one resolution rather than
+// each carrying a copy of it.
+mod play_child;
+
+pub use play_child::PlayChild;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;

@@ -98,11 +98,12 @@ pub mod teardown;
 // lane fills. Empty until then.
 pub mod record;
 
-// The canonical JSON manifest an image publishes about its own scripts, and the
-// two constructors that render it - from this image's linked-in records, or from
-// the host tables a loaded plugin's manifest was registered into. `serde_json`
-// is std-only, so the whole model is, which is also where every consumer of it
-// lives.
+// The two renderers of the canonical JSON manifest an image publishes about its
+// own scripts - from this image's linked-in records, or from the host tables a
+// loaded plugin's manifest was registered into. The document itself is
+// `acacia-script-manifest`, which carries no engine dependency, so a consumer
+// that only reads a manifest links none of this crate. `serde_json` is std-only,
+// so the renderers are.
 #[cfg(feature = "std")]
 pub mod manifest_json;
 
@@ -193,10 +194,12 @@ pub use ctx::{
 };
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
+#[cfg(all(feature = "std", feature = "plugin"))]
+pub use manifest_json::render_manifest_from_registry;
 #[cfg(feature = "std")]
 pub use manifest_json::{
-    access_axis_name, field_kind_from_name, field_kind_name, DataJson, FieldJson, LayoutClaimJson,
-    ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+    access_axis_name, document_script_reference_fields, field_kind_json, field_kind_name,
+    render_manifest_from_registries,
 };
 pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};

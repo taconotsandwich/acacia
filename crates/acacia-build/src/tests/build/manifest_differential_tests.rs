@@ -210,7 +210,7 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
         dylib_filename_for_target("manifest-fixture", host).expect("a host plugin dylib name"),
     );
     let from_dylib = with_dylib_script_registries("manifest-fixture", &dylib, |scripts, data| {
-        Ok(acacia_script_rs::ScriptManifestJson::from_registries(
+        Ok(acacia_script_rs::render_manifest_from_registries(
             scripts, data,
         ))
     })

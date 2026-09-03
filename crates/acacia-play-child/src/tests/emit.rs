@@ -2,7 +2,8 @@
 
 use std::path::Path;
 
-use acacia_script_rs::{ScriptManifestJson, SCRIPT_ABI_REVISION, SCRIPT_MANIFEST_JSON_SCHEMA};
+use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
+use acacia_script_rs::{render_manifest_from_registry, SCRIPT_ABI_REVISION};
 
 use crate::emit::emit_script_manifests;
 
@@ -27,7 +28,7 @@ fn emit_writes_the_canonical_document_of_this_image() {
         "the workspace child links no project scripts: {text}"
     );
 
-    let rendered = ScriptManifestJson::from_registry()
+    let rendered = render_manifest_from_registry()
         .expect("the registry must render again")
         .to_canonical_json()
         .expect("the canonical document must render");

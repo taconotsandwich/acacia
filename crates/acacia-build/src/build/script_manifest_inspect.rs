@@ -1,7 +1,7 @@
 //! Learning what a native plugin's scripts declare, without loading the plugin.
 //!
 //! A script-bearing plugin publishes its `#[script]` and `#[data]` types as the
-//! canonical document [`acacia_script_rs::ScriptManifestJson`] defines. The
+//! canonical document [`acacia_script_manifest::ScriptManifestJson`] defines. The
 //! build needs that document at two points - the embedded host graph and the
 //! dev/editor snapshot - and it used to get it by dlopening the compiled
 //! artifact and registering the manifest the plugin exports across the plugin
@@ -28,7 +28,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_project::native_plugins::ResolvedNativePlugin;
-use acacia_script_rs::ScriptManifestJson;
+use acacia_script_manifest::ScriptManifestJson;
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use crate::platform::TargetPlatform;
@@ -368,7 +368,7 @@ fn read_reference_fields(
             document.display()
         ))
     })?;
-    manifest.script_reference_fields().map_err(|error| {
+    acacia_script_rs::document_script_reference_fields(&manifest).map_err(|error| {
         CliError::Other(format!(
             "native plugin '{key}' has invalid reference metadata: {error}"
         ))

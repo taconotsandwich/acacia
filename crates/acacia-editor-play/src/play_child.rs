@@ -1,4 +1,4 @@
-//! Which play child this editor drives, and what play mode is without one.
+//! Which play child an editor drives, and what play mode is without one.
 //!
 //! Play mode runs in a separate process, and a separate process can be missing:
 //! an editor built without its child, or one pointed at a path where no child
@@ -7,22 +7,27 @@
 //! installed as the play backend itself and reported by the first call that
 //! wanted the child, which puts it on the path every other play failure already
 //! travels: the message the Play button shows.
+//!
+//! It lives beside the trait because every host that drives play drives it this
+//! way: the windowed shell and the headless CLI install the same backend, and
+//! neither of them links an engine to do it.
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor::play::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
-use acacia_editor::play::{
+use acacia_node::{NodeData, NodeFile};
+
+use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
+use crate::{
     NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
     PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
-use acacia_node::{NodeData, NodeFile};
 
 /// The play child's file name, without the platform's executable suffix.
 const CHILD_FILE_NAME: &str = "acacia-play-child";
 
-/// The editor's play backend: the child it spawned, or why it has none.
+/// An editor's play backend: the child it spawned, or why it has none.
 #[derive(Debug)]
-pub(super) enum PlayChild {
+pub enum PlayChild {
     /// The proxy for a running play child, which answers every call.
     Spawned(IpcPlayBackend),
     /// No child was spawned, and this is why. Every call reports it instead.
@@ -35,7 +40,7 @@ impl PlayChild {
     /// The reason is logged as well as kept, so a user who never presses Play can
     /// still find out from the console that play mode would refuse, and one who
     /// does press it does not have to go looking.
-    pub(super) fn spawn() -> Self {
+    pub fn spawn() -> Self {
         match spawn_child() {
             Ok(child) => Self::Spawned(child),
             Err(error) => {
@@ -202,7 +207,3 @@ fn child_beside_editor() -> Result<PathBuf, PlayError> {
     }
     Ok(child)
 }
-
-#[cfg(test)]
-#[path = "../tests/app/play_child/mod.rs"]
-mod tests;

@@ -24,8 +24,9 @@ std = [
     "acacia-ecs/std",
     "acacia-scripting-core/std",
     "acacia-loader?/std",
-    # The JSON manifest model. `serde_json` has no bare-target build, so the
-    # model and its two constructors live behind this gate.
+    # The JSON manifest renderers. `serde_json` has no bare-target build, so the
+    # document crate and the two constructors over it live behind this gate.
+    "dep:acacia-script-manifest",
     "dep:serde",
     "dep:serde_json",
     "uuid/std",
@@ -62,6 +63,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

@@ -4,6 +4,7 @@ mod backend_contract_suite;
 mod backend_equivalence;
 mod ipc;
 mod ipc_backend;
+mod play_child;
 
 #[derive(Clone, Copy)]
 struct StateExpectation {

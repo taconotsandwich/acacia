@@ -163,7 +163,7 @@ acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], option
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
-acacia-runtime = { path = "../acacia-runtime", features = ["scripting-rs"] }
+acacia-runtime = { path = "../acacia-runtime" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }

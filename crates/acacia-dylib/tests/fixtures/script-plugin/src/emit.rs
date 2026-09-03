@@ -2,9 +2,10 @@
 //!
 //! A plugin's scripts are published by an image they are *linked into*, exactly
 //! as the build's generated inspection image publishes them: `extern crate`
-//! makes the library a linker input, `from_registry` renders the records the
-//! `#[script]` and `#[data]` derives registered into this image's slices, and
-//! the canonical text is what a consumer reads instead of loading the plugin.
+//! makes the library a linker input, the renderer builds the document from the
+//! records the `#[script]` and `#[data]` derives registered into this image's
+//! slices, and the canonical text is what a consumer reads instead of loading
+//! the plugin.
 //!
 //! Carrying it here keeps a test that needs the document off generating and
 //! compiling a crate of its own, and it takes no dependency the library does not
@@ -12,13 +13,13 @@
 
 extern crate script_plugin;
 
-use acacia_script_rs::ScriptManifestJson;
+use acacia_script_rs::render_manifest_from_registry;
 
 fn main() -> std::process::ExitCode {
     let Some(path) = std::env::args_os().nth(1).map(std::path::PathBuf::from) else {
         return fail("usage: script-plugin-emit <document path>".to_owned());
     };
-    let document = match ScriptManifestJson::from_registry() {
+    let document = match render_manifest_from_registry() {
         Ok(document) => document,
         Err(error) => return fail(error.to_string()),
     };

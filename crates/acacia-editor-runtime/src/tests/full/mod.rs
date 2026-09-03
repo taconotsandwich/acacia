@@ -277,6 +277,9 @@ fn build_fixture_binary(name: &str, bin: &str) -> std::path::PathBuf {
 
 /// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
 /// crate-shaped directory a project manifest can point `[native_plugins]` at.
+///
+/// Only a build that can load a plugin has any use for one.
+#[cfg(feature = "native-play")]
 fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
     let fixture_dir = fixture_source_dir(name);
     let shared_target = build_fixture(name);

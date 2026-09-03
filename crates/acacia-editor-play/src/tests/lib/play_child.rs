@@ -1,15 +1,13 @@
 //! What an editor with no play child does when play is asked of it.
 //!
-//! The shell installs a backend at startup whether or not a child was found, so
-//! the interesting case is the one with nothing behind it: it must be installable
+//! A host installs a backend at startup whether or not a child was found, so the
+//! interesting case is the one with nothing behind it: it must be installable
 //! (the session asks a backend whether it is active before accepting it), it must
 //! refuse every call that needed the child with the reason there is none rather
 //! than with a generic "no backend", and it must still let a stop go through --
 //! the shell runs one after a failed enter.
 
-use acacia_editor::play::PlayModeBackend;
-
-use super::PlayChild;
+use crate::{PlayChild, PlayModeBackend};
 
 /// The reason for a missing child, as the person who pressed Play would read it.
 const REASON: &str =

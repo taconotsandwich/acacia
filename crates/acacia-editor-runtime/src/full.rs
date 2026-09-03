@@ -43,6 +43,8 @@ mod imported_assets;
 mod input;
 mod logs;
 mod native_manifest;
+// In-process plugin loading: the only path that needs the script ABI.
+#[cfg(feature = "native-play")]
 mod native_play;
 mod native_refresh;
 mod navmesh;
@@ -257,6 +259,11 @@ impl RuntimePlayBackend {
     /// log. Prebuilt dev dylibs only (no build-on-play); a missing artifact is a
     /// fatal, actionable [`PlayError`] surfaced through the normal enter-failure
     /// path. See `project_config::resolve_native_plugins`.
+    ///
+    /// Without the `native-play` feature this build carries no plugin loader at
+    /// all, and a project that declares native plugins is refused rather than
+    /// played without them: a silently script-less session looks like a project
+    /// whose scripts do nothing.
     fn load_native_play_plugins(
         app: &mut App,
         project_root: &Path,
@@ -265,15 +272,31 @@ impl RuntimePlayBackend {
         if plugins.is_empty() {
             return Ok(Vec::new());
         }
-        // Emit the native behaviour manifest beside the C# manifests (the editor
-        // script-output dir), so a later project load lists these Rust scripts in
-        // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
-        let scripts_dir = project_root.join(SCRIPTS_DIR);
-        native_play::setup(app, &plugins, &scripts_dir)?;
-        Ok(plugins
-            .into_iter()
-            .map(|plugin| plugin.package_name)
-            .collect())
+        #[cfg(not(feature = "native-play"))]
+        let _ = app;
+        #[cfg(not(feature = "native-play"))]
+        return Err(PlayError::backend(format!(
+            "this editor was built without native-play, so it cannot load the project's native \
+             plugins ({}) into its own process; play the project through the play child, which \
+             links them itself",
+            plugins
+                .iter()
+                .map(|plugin| plugin.package_name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )));
+        #[cfg(feature = "native-play")]
+        {
+            // Emit the native behaviour manifest beside the C# manifests (the editor
+            // script-output dir), so a later project load lists these Rust scripts in
+            // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
+            let scripts_dir = project_root.join(SCRIPTS_DIR);
+            native_play::setup(app, &plugins, &scripts_dir)?;
+            Ok(plugins
+                .into_iter()
+                .map(|plugin| plugin.package_name)
+                .collect())
+        }
     }
 
     /// Whether the source project declares any native C-ABI plugins (`acacia.toml`

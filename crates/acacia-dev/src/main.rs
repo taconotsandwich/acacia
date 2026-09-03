@@ -16,6 +16,9 @@ mod bench;
 mod complexity;
 mod coverage;
 mod deny;
+#[cfg(test)]
+#[path = "tests/dependency_contract/mod.rs"]
+mod dependency_contract;
 mod engine_packages;
 mod formal;
 mod git_source_files;

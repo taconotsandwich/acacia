@@ -14,7 +14,7 @@ use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use acacia_ecs::{Entity, World};
+use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_rs::{
     combine, export_scripts, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate,
     NativeScriptRegistry, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost,
@@ -254,10 +254,19 @@ fn load() -> NativeScriptRegistry {
 
 fn ctx() -> ScriptCtx {
     // These thunk-dispatch tests never touch the world; back the context with
-    // leaked storage so the raw pointers it holds stay valid for the test.
-    let world: &'static mut World = Box::leak(Box::new(World::new()));
+    // leaked storage so the raw pointers it holds stay valid for the test. The
+    // capability is minted from a shared reference, which is the provenance the
+    // context derives its instance pointer from.
+    let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    ScriptCtx::new(Entity::new(7, 1), 0.016, 0.02, 1.0, world, seams)
+    ScriptCtx::new(
+        Entity::new(7, 1),
+        0.016,
+        0.02,
+        1.0,
+        WorldAccess::from_shared(world),
+        seams,
+    )
 }
 
 // --- Tests -----------------------------------------------------------------
