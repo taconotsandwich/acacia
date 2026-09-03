@@ -127,6 +127,14 @@ mod equivalence;
 #[path = "tests/soundness/mod.rs"]
 mod soundness;
 
+// The bare-target std-surface guard: every `thread_local!`, `std::sync` and
+// `catch_unwind` in this crate's own source must be prose, test-only, or
+// carried by a `#[cfg(feature = "std")]` gate, so the aarch64-unknown-none
+// no_std check keeps linking the record slices.
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/nostd_surface.rs"]
+mod nostd_surface;
+
 // The producer machinery, gated behind the default-on `plugin` feature.
 // This module carries the `#[used]` linkme distributed slice every `#[script]`
 // registers into, so exactly one side of the plugin/host boundary may compile
