@@ -14,7 +14,9 @@ use acacia_gpu::test_helpers::{
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice};
 use acacia_shader::ShaderLibrary;
-use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfacePlanarUpload, UiTextInstance};
+use acacia_ui_paint::{
+    UiGpuBuffers, UiImageGpuInstance, UiPipelineRes, UiSurfacePlanarUpload, UiTextInstance,
+};
 use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 
 /// One ordinary 64x64 canonical-profile clip, decoded through the same registry
@@ -145,13 +147,13 @@ impl Presenter {
         self.buffers
             .upload_image_instances(
                 gpu,
-                &[UiTextInstance {
+                &[UiImageGpuInstance::direct(UiTextInstance {
                     position: [0.0, 0.0],
                     size: [width as f32, height as f32],
                     uv_min: [0.0, 0.0],
                     uv_max: [1.0, 1.0],
                     color: [1.0, 1.0, 1.0, 1.0],
-                }],
+                })],
             )
             .expect("upload the surface quad");
 
