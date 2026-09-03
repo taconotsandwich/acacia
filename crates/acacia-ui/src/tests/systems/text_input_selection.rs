@@ -69,7 +69,7 @@ fn caret_x_at(world: &mut World, entity: acacia_core::Entity, input: u32, offset
         tap_keys(world, &[], &["ArrowRight"]);
     }
     assert_eq!(
-        canvas(world, entity).selection.caret(),
+        canvas(world, entity).selection().caret(),
         offset,
         "the caret should have walked to the offset the test asked for"
     );
@@ -85,10 +85,10 @@ fn a_press_seats_the_caret_where_the_field_painted_it() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     let x = caret_x_at(&mut world, entity, input, 3);
     tap_keys(&mut world, &[], &["End"]);
-    assert_eq!(canvas(&world, entity).selection.caret(), 6);
+    assert_eq!(canvas(&world, entity).selection().caret(), 6);
 
     pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert_eq!(
         selection.caret(),
         3,
@@ -107,14 +107,14 @@ fn a_press_outside_the_text_seats_the_caret_at_the_nearer_end() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     pointer_frame(&mut world, [235.0, 14.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).selection.caret(),
+        canvas(&world, entity).selection().caret(),
         6,
         "a press past the end of the text belongs to the end of the text"
     );
 
     pointer_frame(&mut world, IN_FIELD, &[]);
     pointer_frame(&mut world, [0.0, 14.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).selection.caret(), 0);
+    assert_eq!(canvas(&world, entity).selection().caret(), 0);
     assert_eq!(
         canvas(&world, entity).direct_text_content(input).as_deref(),
         Some("abcdef")
@@ -128,9 +128,9 @@ fn holding_the_button_drags_a_selection_out_of_the_press() {
     let end = caret_x_at(&mut world, entity, input, 5);
 
     pointer_frame(&mut world, [start, 14.0], &["LeftButton"]);
-    assert!(canvas(&world, entity).selection.is_empty());
+    assert!(canvas(&world, entity).selection().is_empty());
     pointer_frame(&mut world, [end, 14.0], &["LeftButton"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert_eq!(selection.anchor(), 1, "the press end stays where it landed");
     assert_eq!(selection.caret(), 5);
     assert_eq!(selection.range(), 1..5);
@@ -140,11 +140,11 @@ fn holding_the_button_drags_a_selection_out_of_the_press() {
     let back = caret_x_at(&mut world, entity, input, 0);
     pointer_frame(&mut world, [start, 14.0], &["LeftButton"]);
     pointer_frame(&mut world, [back, 14.0], &["LeftButton"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert_eq!(selection.anchor(), 1);
     assert_eq!(selection.range(), 0..1);
     pointer_frame(&mut world, [back, 14.0], &[]);
-    assert_eq!(canvas(&world, entity).selection.range(), 0..1);
+    assert_eq!(canvas(&world, entity).selection().range(), 0..1);
     assert_eq!(
         canvas(&world, entity).direct_text_content(input).as_deref(),
         Some("abcdef"),
@@ -155,11 +155,11 @@ fn holding_the_button_drags_a_selection_out_of_the_press() {
 #[test]
 fn shifted_navigation_extends_the_selection_and_typing_replaces_it() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
-    assert_eq!(canvas(&world, entity).selection.caret(), 6);
+    assert_eq!(canvas(&world, entity).selection().caret(), 6);
 
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert_eq!(
         selection.anchor(),
         6,
@@ -179,8 +179,8 @@ fn shifted_navigation_extends_the_selection_and_typing_replaces_it() {
         Some("abcdZ"),
         "typing replaces the selected range rather than inserting beside it"
     );
-    assert_eq!(state.selection.caret(), 5);
-    assert!(state.selection.is_empty());
+    assert_eq!(state.selection().caret(), 5);
+    assert!(state.selection().is_empty());
 }
 
 #[test]
@@ -188,10 +188,10 @@ fn an_unshifted_arrow_collapses_a_selection_to_the_edge_it_points_at() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    assert_eq!(canvas(&world, entity).selection.range(), 4..6);
+    assert_eq!(canvas(&world, entity).selection().range(), 4..6);
 
     tap_keys(&mut world, &[], &["ArrowLeft"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert!(selection.is_empty());
     assert_eq!(
         selection.caret(),
@@ -213,7 +213,7 @@ fn a_shifted_press_extends_from_the_caret_the_field_already_had() {
     // Shift held across the press, the same modifier shifted navigation reads.
     key_frame(&mut world, IN_FIELD, &["LeftShift"]);
     pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert_eq!(selection.anchor(), 6, "a shifted press keeps the anchor");
     assert_eq!(selection.range(), 2..6);
     assert_eq!(
@@ -274,7 +274,7 @@ fn a_press_on_a_field_showing_its_hint_seats_the_caret_at_the_start() {
     );
 
     pointer_frame(&mut world, [120.0, 14.0], &["LeftButton"]);
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert_eq!(
         selection.caret(),
         0,

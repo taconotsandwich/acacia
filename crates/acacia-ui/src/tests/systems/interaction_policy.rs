@@ -120,7 +120,7 @@ fn drag_between(
     let end = caret_x_at(world, entity, input, to);
     pointer_frame(world, [start, 14.0], &["LeftButton"]);
     pointer_frame(world, [end, 14.0], &["LeftButton"]);
-    canvas(world, entity).selection
+    canvas(world, entity).selection()
 }
 
 #[test]
@@ -160,7 +160,7 @@ fn one_press_takes_the_whole_value_where_selection_is_all() {
     let start = caret_x_at(&mut world, entity, input, 1);
     pointer_frame(&mut world, [start, 14.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).selection.range(),
+        canvas(&world, entity).selection().range(),
         0..6,
         "one press takes everything the field holds"
     );
@@ -168,7 +168,7 @@ fn one_press_takes_the_whole_value_where_selection_is_all() {
     let end = caret_x_at(&mut world, entity, input, 5);
     pointer_frame(&mut world, [end, 14.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).selection.range(),
+        canvas(&world, entity).selection().range(),
         0..6,
         "holding the button does not whittle it back down"
     );

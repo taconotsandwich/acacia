@@ -82,7 +82,7 @@ pub(super) struct KeyboardFrame {
     /// Clipboard exchange asked for this frame.
     pub(super) clipboard: Option<ClipboardIntent>,
     /// Step through the edit history asked for this frame.
-    pub(super) history: Option<HistoryIntent>,
+    pub(super) history: Option<HistoryStep>,
     /// Slider step requested this frame.
     pub(super) slider_step: Option<StepOp>,
     /// Where the keys asked focus to move this frame.
@@ -367,12 +367,12 @@ pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardF
         // learned this on different platforms reach for.
         history: match () {
             _ if !accelerator => None,
-            _ if key_down("Keyboard/Y") => Some(HistoryIntent::Forward),
+            _ if key_down("Keyboard/Y") => Some(HistoryStep::Forward),
             _ if !key_down("Keyboard/Z") => None,
             _ if key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift") => {
-                Some(HistoryIntent::Forward)
+                Some(HistoryStep::Forward)
             }
-            _ => Some(HistoryIntent::Back),
+            _ => Some(HistoryStep::Back),
         },
         // Slider stepping shares the arrow/home/end keys with text editing;
         // they route by focused control kind, so at most one consumer acts per

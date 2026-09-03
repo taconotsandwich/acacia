@@ -6,7 +6,7 @@
 //! its answer arrives, while a copy or a cut is handed to the window in the
 //! frame the keys fired.
 
-use acacia_ui_controls::{apply_clipboard_action, ClipboardAction, TextFieldPolicy};
+use acacia_ui_controls::ClipboardAction;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
 use crate::canvas_state::UiPendingPaste;
@@ -43,21 +43,22 @@ pub(super) fn apply_clipboard_frame(
     };
     // An open composition owns the field's display and its caret, so there is
     // no committed range for the clipboard to name yet.
-    if state.text_composition.is_some() {
+    if state
+        .text_field(control)
+        .is_some_and(TextFieldState::is_composing)
+    {
         state.pending_paste = None;
         return None;
     }
 
-    let policy = controls::text_field_policy(state.view(), control);
     let mut changed = answered_paste(state, control, window, frames)
-        .and_then(|pasted| edit(state, control, policy, ClipboardAction::Paste(&pasted)));
+        .and_then(|pasted| exchange(state, control, ClipboardAction::Paste(&pasted)).1);
 
     match intent {
         Some(ClipboardIntent::Copy) => {
             hand_over(
                 state,
                 control,
-                policy,
                 ClipboardAction::Copy,
                 window,
                 frames,
@@ -68,7 +69,6 @@ pub(super) fn apply_clipboard_frame(
             if let Some(text) = hand_over(
                 state,
                 control,
-                policy,
                 ClipboardAction::Cut,
                 window,
                 frames,
@@ -80,7 +80,7 @@ pub(super) fn apply_clipboard_frame(
         Some(ClipboardIntent::Paste) => {
             // A field that cannot be changed has nothing to ask the platform
             // for, so it never opens a request it would have to throw away.
-            if !policy.read_only {
+            if !controls::text_field_policy(state, control).read_only {
                 let request = frames.read_clipboard_text(window, commands);
                 state.pending_paste = Some(UiPendingPaste { control, request });
             }
@@ -113,36 +113,30 @@ fn answered_paste(
 
 /// Run a copy or a cut: give the platform whatever the field lets go of, and
 /// apply the removal only when it did.
+///
+/// The field decides both halves at once, so a cut it refused to let go of has
+/// removed nothing either and the clipboard and the field never disagree about
+/// what happened.
 fn hand_over(
     state: &mut MountedUiInstance,
     control: u32,
-    policy: TextFieldPolicy,
     action: ClipboardAction<'_>,
     window: WindowId,
     frames: &mut WindowInputFrames,
     commands: &mut WindowCommands,
 ) -> Option<String> {
-    let value = state.direct_text_content(control).unwrap_or_default();
-    let outcome = apply_clipboard_action(&value, state.selection, policy, action);
-    let copied = outcome.copied?;
-    frames.write_clipboard_text(window, commands, copied);
-    let (text, selection) = outcome.edited?;
-    // A cut removes a whole range at once, so it steps back at once too.
-    text_edit::commit_text_edit(state, control, text, selection, TextEditKind::Atomic)
-        .then(|| state.direct_text_content(control).unwrap_or_default())
+    let (copied, changed) = exchange(state, control, action);
+    frames.write_clipboard_text(window, commands, copied?);
+    changed
 }
 
-/// Apply one clipboard action that only edits, reporting the field's new text.
-fn edit(
+/// Ask the field for one clipboard exchange: what it hands over, and the text
+/// it is left holding when the exchange changed it.
+fn exchange(
     state: &mut MountedUiInstance,
     control: u32,
-    policy: TextFieldPolicy,
     action: ClipboardAction<'_>,
-) -> Option<String> {
-    let value = state.direct_text_content(control).unwrap_or_default();
-    let (text, selection) =
-        apply_clipboard_action(&value, state.selection, policy, action).edited?;
-    // What arrives from the clipboard arrives whole and steps back whole.
-    text_edit::commit_text_edit(state, control, text, selection, TextEditKind::Atomic)
-        .then(|| state.direct_text_content(control).unwrap_or_default())
+) -> (Option<String>, Option<String>) {
+    let change = text_edit::apply_op(state, control, TextFieldOp::Clipboard(action));
+    (change.copied, change.value)
 }

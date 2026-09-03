@@ -28,12 +28,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .direct_text_content(input)
         .expect("committed input text");
 
-    assert_eq!(canvas(&world, entity).selection.caret(), initial.len());
+    assert_eq!(canvas(&world, entity).selection().caret(), initial.len());
 
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     let state = canvas(&world, entity);
     assert_eq!(state.direct_text_content(input).as_deref(), Some("é"));
-    assert_eq!(state.selection.caret(), "é".len());
+    assert_eq!(state.selection().caret(), "é".len());
 }
 
 #[test]
@@ -64,11 +64,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         let state = canvas(&world, entity);
         assert_eq!(state.direct_text_content(input), None);
         let composition = state
-            .text_composition
-            .as_ref()
+            .composition()
             .expect("preedit should be retained outside the DOM");
-        assert_eq!(composition.display_caret(state.selection.range().start), 2);
-        assert_eq!(state.selection.caret(), 0);
+        assert_eq!(
+            composition.display_caret(state.selection().range().start),
+            2
+        );
+        assert_eq!(state.selection().caret(), 0);
     }
 
     ui_layout_system(&mut world);
@@ -91,7 +93,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     text_event_frame(&mut world, [20.0, 14.0], []);
     assert_eq!(canvas(&world, entity).direct_text_content(input), None);
-    assert!(canvas(&world, entity).text_composition.is_some());
+    assert!(canvas(&world, entity).composition().is_some());
 
     text_event_frame(
         &mut world,
@@ -101,8 +103,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     {
         let state = canvas(&world, entity);
         assert_eq!(state.direct_text_content(input).as_deref(), Some("你"));
-        assert_eq!(state.selection.caret(), "你".len());
-        assert!(state.text_composition.is_none());
+        assert_eq!(state.selection().caret(), "你".len());
+        assert!(state.composition().is_none());
     }
 
     text_event_frame(&mut world, [20.0, 14.0], []);
@@ -133,7 +135,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             selection: None,
         }],
     );
-    assert!(canvas(&world, entity).text_composition.is_some());
+    assert!(canvas(&world, entity).composition().is_some());
 
     text_event_frame(
         &mut world,
@@ -142,6 +144,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     let state = canvas(&world, entity);
     assert_eq!(state.direct_text_content(input).as_deref(), Some("seed"));
-    assert!(state.text_composition.is_none());
+    assert!(state.composition().is_none());
     assert!(!state.shaped_text.contains_key(&input));
 }

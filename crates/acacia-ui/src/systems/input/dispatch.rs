@@ -407,14 +407,12 @@ pub(super) fn route_window(
                     == Some(ControlKind::TextInput)
                     && !state.is_disabled(focused);
                 if is_editable {
-                    let policy = controls::text_field_policy(state.view(), focused);
                     let changed = text_edit::apply_text_input_frame(
                         state,
                         focused,
                         &keyboard.text_events,
                         &keyboard.composition,
                         keyboard.edit_keys,
-                        policy,
                     );
                     let source = UiActionSource::new(state, focused);
                     if let (Some(text), Some(stream)) = (changed, stream.as_deref_mut()) {
@@ -437,7 +435,9 @@ pub(super) fn route_window(
                     }
                     // Undo and redo: one transaction per press, taken from the
                     // control's own bounded history.
-                    let stepped = apply_history_frame(state, focused, keyboard.history);
+                    let stepped = keyboard.history.and_then(|step| {
+                        text_edit::edit(state, focused, TextFieldOp::History(step))
+                    });
                     let source = UiActionSource::new(state, focused);
                     if let (Some(text), Some(stream)) = (stepped, stream.as_deref_mut()) {
                         push_text_changed(stream, entity, source, window, modifiers, &text);

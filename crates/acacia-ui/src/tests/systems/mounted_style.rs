@@ -323,7 +323,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "and typing adds no node to it"
     );
     assert_eq!(
-        state.selection.caret(),
+        state.selection().caret(),
         "typed".len(),
         "the caret is the mount's own"
     );

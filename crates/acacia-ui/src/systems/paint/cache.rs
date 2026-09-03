@@ -138,16 +138,20 @@ pub(super) fn paint_node_cached(
     shaped_text_keys: &HashMap<u32, TextMeasureKey>,
     cache: &mut GeometryCache,
     compositor_opacity: &HashMap<u32, f32>,
-    composition: Option<&UiTextComposition>,
     focused_node: Option<u32>,
-    selection: TextSelection,
+    focused_field: Option<&TextFieldState>,
     generated: &GeneratedBoxes,
     idx: u32,
     space: ChildSpace,
     builder: &mut DrawListBuilder,
 ) {
     let node = view.node(idx);
-    if composition.is_some_and(|active| node.is_text() && node.parent == Some(active.control)) {
+    // The text a preedit stands over is not on screen at all: the field paints
+    // the composed display in its place, so its own text child paints nothing.
+    if focused_field.is_some_and(TextFieldState::is_composing)
+        && node.is_text()
+        && node.parent == focused_node
+    {
         return;
     }
     let style = view.style(idx);
@@ -156,7 +160,9 @@ pub(super) fn paint_node_cached(
     // index, so the node's shape paints muted while the hint is showing.
     let placeholder = crate::systems::controls::placeholder_display_text(view, idx);
     let placeholder_color = placeholder.map(|_| crate::systems::controls::placeholder_color(style));
-    let active_composition = composition.filter(|active| active.control == idx);
+    let field = focused_field.filter(|_| focused_node == Some(idx));
+    let selection = field.map_or_else(TextSelection::default, |field| field.selection());
+    let active_composition = field.and_then(TextFieldState::composition);
     // A text input's display text is derived rather than authored, so the shape
     // under its own index is the one it paints: the preedit, the value, or the
     // hint. A hint is displayed rather than held, so a field showing one
@@ -376,9 +382,8 @@ pub(super) fn paint_node_cached(
             shaped_text_keys,
             cache,
             compositor_opacity,
-            composition,
             focused_node,
-            selection,
+            focused_field,
             generated,
             child_idx,
             ChildSpace::from(coordinates),

@@ -2,6 +2,7 @@ use acacia_ui_text::TextAffinity;
 use unicode_segmentation::UnicodeSegmentation;
 
 mod clipboard;
+mod field;
 mod history;
 mod selection;
 mod words;
@@ -9,6 +10,7 @@ mod words;
 pub use clipboard::{
     accepted_paste, apply_clipboard_action, ClipboardAction, ClipboardEdit, TextFieldPolicy,
 };
+pub use field::{HistoryStep, TextComposition, TextFieldChange, TextFieldOp, TextFieldState};
 pub use history::{TextEditHistory, TextEditKind, TextEditSnapshot, TEXT_UNDO_DEPTH};
 pub use selection::TextSelection;
 
@@ -16,7 +18,7 @@ use words::{next_word_end, previous_word_start};
 
 /// Which editing keys fired this frame. Printable characters arrive separately
 /// as committed text, never through these flags.
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextEditKeys {
     pub backspace: bool,
     pub delete: bool,

@@ -13,10 +13,9 @@ use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::action_stream::UiActionStream;
-use crate::canvas_state::UiTextComposition;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
-use acacia_ui_controls::{StepOp, TextEditKeys, TextEditKind, TextFieldPolicy, TextSelection};
+use acacia_ui_controls::{HistoryStep, StepOp, TextEditKeys, TextFieldOp, TextFieldState};
 
 use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,
@@ -34,7 +33,6 @@ mod drag;
 mod focus;
 mod frame;
 mod gesture;
-mod history;
 mod hit_test;
 mod navigate;
 mod platform;
@@ -52,7 +50,6 @@ use clipboard::{apply_clipboard_frame, ClipboardIntent};
 pub(crate) use drag::DragState;
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
 pub(crate) use gesture::GestureState;
-use history::{apply_history_frame, seal_history, HistoryIntent};
 pub(super) use hit_test::canvas_pointer_position;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 use hit_test::{node_accepts_input, window_position_from_canvas, world_space_pointer_positions};

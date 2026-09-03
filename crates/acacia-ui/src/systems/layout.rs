@@ -143,17 +143,17 @@ fn compute_canvas_layout(
         layout_tree,
         measure_cache,
         visual_order,
-        text_composition,
         generated,
         popups,
+        text_fields,
         ..
     } = state;
     let view = MountedDom {
         dom: &document.dom,
         nodes: &nodes[..],
         visual_order,
-        composition: text_composition.as_ref(),
         popups,
+        text_fields,
     };
     layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
         measure_text_node(

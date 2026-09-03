@@ -51,14 +51,17 @@ pub fn ui_paint_system(world: &mut World) {
 
         let root = state.root();
         let focused_node = state.focused_node;
-        let selection = state.selection;
+        // What the focused field is doing is what a caret, a highlight and a
+        // preedit are drawn from; no other field has any of the three on
+        // screen.
+        let focused_field = focused_node.and_then(|node| state.text_fields.get(&node));
         paint_node_cached(
             MountedDom {
                 dom: &state.document.dom,
                 nodes: &state.nodes,
                 visual_order: &state.visual_order,
-                composition: state.text_composition.as_ref(),
                 popups: &state.popups,
+                text_fields: &state.text_fields,
             },
             &state.layout_tree,
             &state.inline_layout,
@@ -66,9 +69,8 @@ pub fn ui_paint_system(world: &mut World) {
             &state.shaped_text_keys,
             &mut state.geometry_cache,
             &state.compositor_opacity,
-            state.text_composition.as_ref(),
             focused_node,
-            selection,
+            focused_field,
             &state.generated,
             root,
             ChildSpace::root(),
@@ -83,7 +85,7 @@ pub fn ui_paint_system(world: &mut World) {
                 dom: &state.document.dom,
                 nodes: &state.nodes,
                 visual_order: &state.visual_order,
-                composition: state.text_composition.as_ref(),
+                text_fields: &state.text_fields,
                 popups: &state.popups,
             };
             if !view.is_displayed(popup.node) {
@@ -98,9 +100,8 @@ pub fn ui_paint_system(world: &mut World) {
                 &state.shaped_text_keys,
                 &mut state.geometry_cache,
                 &state.compositor_opacity,
-                state.text_composition.as_ref(),
                 focused_node,
-                selection,
+                focused_field,
                 &state.generated,
                 popup.node,
                 ChildSpace::root(),

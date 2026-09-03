@@ -186,7 +186,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         canvas(&world, entity).direct_text_content(f).as_deref(),
         Some("hi")
     );
-    assert_eq!(canvas(&world, entity).selection.caret(), 2);
+    assert_eq!(canvas(&world, entity).selection().caret(), 2);
 
     // Backspace deletes before the caret.
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
@@ -194,11 +194,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         canvas(&world, entity).direct_text_content(f).as_deref(),
         Some("h")
     );
-    assert_eq!(canvas(&world, entity).selection.caret(), 1);
+    assert_eq!(canvas(&world, entity).selection().caret(), 1);
 
     // Home moves the caret to the start without changing text.
     key_frame(&mut world, [20.0, 14.0], &["Home"]);
-    assert_eq!(canvas(&world, entity).selection.caret(), 0);
+    assert_eq!(canvas(&world, entity).selection().caret(), 0);
     assert_eq!(
         canvas(&world, entity).direct_text_content(f).as_deref(),
         Some("h")
@@ -234,7 +234,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     let state = canvas(&world, entity);
     assert_eq!(state.focused_node, None);
-    assert_eq!(state.selection.caret(), 0);
+    assert_eq!(state.selection().caret(), 0);
     assert_eq!(state.direct_text_content(input), initial_text);
 }
 
@@ -364,7 +364,11 @@ fn native_control_state_resets_on_document_reload() {
     let t = state.dom().query_selector("#t").unwrap();
     state.set_value_at(t, "checked", "true");
     state.focused_node = Some(t);
-    state.selection = acacia_ui_controls::TextSelection::collapsed(3);
+    state.text_field_mut(t).apply(
+        "abc",
+        acacia_ui_controls::TextFieldPolicy::default(),
+        acacia_ui_controls::TextFieldOp::SelectAll,
+    );
 
     // Reloading from a document whose content differs remounts the canvas, and
     // the new mount starts from what the author wrote.
@@ -377,7 +381,11 @@ fn native_control_state_resets_on_document_reload() {
         "reload should reset runtime checked state to authored"
     );
     assert_eq!(state.focused_node, None, "reload should clear focus");
-    assert_eq!(state.selection.caret(), 0, "reload should reset the caret");
+    assert_eq!(
+        state.selection().caret(),
+        0,
+        "reload should reset the caret"
+    );
 }
 
 // -----------------------------------------------------------------------

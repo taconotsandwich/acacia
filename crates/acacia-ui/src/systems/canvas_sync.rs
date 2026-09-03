@@ -418,8 +418,8 @@ pub fn build_canvas_state_from_shared(
             dom: &state.document.dom,
             nodes: &state.nodes,
             visual_order: &state.visual_order,
-            composition: state.text_composition.as_ref(),
             popups: &state.popups,
+            text_fields: &state.text_fields,
         },
         &mut state.layout_tree,
     );

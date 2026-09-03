@@ -123,7 +123,7 @@ fn copying_hands_the_selection_to_the_window_and_leaves_the_field_alone() {
     assert_eq!(clipboard_writes(&world), vec!["ef".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "abcdef");
     assert_eq!(
-        canvas(&world, entity).selection.range(),
+        canvas(&world, entity).selection().range(),
         4..6,
         "a copy leaves the selection where it found it"
     );
@@ -138,7 +138,7 @@ fn cutting_hands_the_selection_over_and_takes_it_out_of_the_field() {
 
     assert_eq!(clipboard_writes(&world), vec!["abcdef".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "");
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert!(
         selection.is_empty() && selection.caret() == 0,
         "the caret is left where the text was taken from"
@@ -168,7 +168,7 @@ fn pasting_asks_the_window_and_applies_the_answer_when_it_arrives() {
         acacia_window::WindowClipboardOutcome::Text("XY".to_owned()),
     );
     assert_eq!(field_text(&world, entity, input), "abXY");
-    let selection = canvas(&world, entity).selection;
+    let selection = canvas(&world, entity).selection();
     assert!(
         selection.is_empty() && selection.caret() == 4,
         "the caret follows what was pasted"
@@ -257,7 +257,7 @@ fn an_empty_clipboard_leaves_the_selection_alone() {
         "abcdef",
         "a paste of nothing must not delete what was selected"
     );
-    assert_eq!(canvas(&world, entity).selection.range(), 0..6);
+    assert_eq!(canvas(&world, entity).selection().range(), 0..6);
 }
 
 #[test]
@@ -265,7 +265,7 @@ fn a_read_only_field_copies_but_neither_cuts_nor_takes_typing() {
     let (mut world, entity, input) = seeded_field(READONLY_DOC, "abcdef");
     select_all(&mut world);
     assert_eq!(
-        canvas(&world, entity).selection.range(),
+        canvas(&world, entity).selection().range(),
         0..6,
         "read-only still navigates and selects"
     );
@@ -344,17 +344,17 @@ fn control_turns_the_arrows_and_backspace_into_word_steps() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "one two three");
     tap_keys(&mut world, &["LeftCtrl"], &["ArrowLeft"]);
     assert_eq!(
-        canvas(&world, entity).selection.caret(),
+        canvas(&world, entity).selection().caret(),
         8,
         "control walks the caret to the start of the last word"
     );
 
     tap_keys(&mut world, &["LeftCtrl", "LeftShift"], &["ArrowLeft"]);
-    assert_eq!(canvas(&world, entity).selection.range(), 4..8);
+    assert_eq!(canvas(&world, entity).selection().range(), 4..8);
 
     tap_keys(&mut world, &["LeftCtrl"], &["ArrowRight"]);
     assert_eq!(
-        canvas(&world, entity).selection.caret(),
+        canvas(&world, entity).selection().caret(),
         7,
         "a word key steps from the caret the selection left, not from its far edge"
     );

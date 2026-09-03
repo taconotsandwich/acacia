@@ -1,21 +1,81 @@
-use acacia_input::raw::{TextComposition, TextInputEvent};
+use acacia_input::raw::{TextComposition as PlatformComposition, TextInputEvent};
+use acacia_ui_controls::{TextComposition, TextFieldChange};
 
 use super::*;
 
-pub(super) fn clear_text_composition(state: &mut MountedUiInstance) {
-    let Some(composition) = state.text_composition.take() else {
+/// Ask `control` for one thing and carry out what it answers.
+///
+/// Every native edit runs through here: the field states what the operation did
+/// to it, and this spends what that costs -- the value written where it lives,
+/// the derived shape dropped when the display changed, and the dirty flags the
+/// change earned. What it reports is what the field reported, so a caller reads
+/// the new committed text off `value` and what was handed over off `copied`.
+pub(super) fn apply_op(
+    state: &mut MountedUiInstance,
+    control: u32,
+    op: TextFieldOp<'_>,
+) -> TextFieldChange {
+    let policy = controls::text_field_policy(state, control);
+    let value = state.direct_text_content(control).unwrap_or_default();
+    let change = state.text_field_mut(control).apply(&value, policy, op);
+    settle(state, control, change)
+}
+
+/// Spend what one change costs the frame, and hand it back for the caller to
+/// read.
+pub(super) fn settle(
+    state: &mut MountedUiInstance,
+    control: u32,
+    change: TextFieldChange,
+) -> TextFieldChange {
+    if change.composition_moved {
+        controls::remove_control_display_shape(state, control);
+        // LAYOUT_DIRTY, not just PAINT_DIRTY: a preedit that arrived or went
+        // hands the field's display to something else, and that has to be
+        // re-shaped by the layout pass before it can be painted. STYLE_DIRTY
+        // with it, because a preedit is what stops an empty field showing its
+        // placeholder, which is something rules select on.
+        state.mark_dirty(
+            control,
+            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
+        );
+    }
+    match &change.value {
+        // The field refuses an edit it cannot store before making it, so the
+        // slot this writes to is one the document has.
+        Some(value) => {
+            let _ = state.write_text_at(control, value);
+        }
+        None if change.selection_moved => state.mark_dirty(control, DirtyFlags::PAINT_DIRTY),
+        None => {}
+    }
+    change
+}
+
+/// Abandon whatever `control` was composing.
+pub(super) fn clear_text_composition(state: &mut MountedUiInstance, control: u32) {
+    apply_op(state, control, TextFieldOp::Compose(None));
+}
+
+/// Ask `control` for one thing, reporting only its new committed text.
+pub(super) fn edit(
+    state: &mut MountedUiInstance,
+    control: u32,
+    op: TextFieldOp<'_>,
+) -> Option<String> {
+    apply_op(state, control, op).value
+}
+
+/// Take focus away from `control`: the run of typing it had open ends, nothing
+/// stays selected, and whatever it was composing is abandoned. What it can be
+/// stepped back through survives, because a field focused again is the same
+/// field.
+pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
+    let Some(field) = state.text_fields.get_mut(&control) else {
         return;
     };
-    controls::remove_control_display_shape(state, composition.control);
-    // LAYOUT_DIRTY, not just PAINT_DIRTY: dropping the preedit hands the field's
-    // display back to its derived state, and that has to be re-shaped by the
-    // layout pass before it can be painted. STYLE_DIRTY with it, because an
-    // empty field with the preedit gone is showing its placeholder again, which
-    // is something rules select on.
-    state.mark_dirty(
-        composition.control,
-        DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
-    );
+    let change = field.blur();
+    settle(state, control, change);
 }
 
 /// Tell `window` what its text input is doing: whether an input method should
@@ -113,48 +173,26 @@ pub(super) fn place_caret(
     extend: bool,
     select: UserSelect,
 ) {
-    // While an IME composition is open the field displays preedit that is not
-    // in its committed text, so a position in what is displayed names nothing
-    // the selection can hold. The composition owns the caret until it ends.
-    if state.text_composition.is_some() {
-        return;
-    }
-    match select {
+    let op = match select {
         // Refusing selection is not refusing editing: the press still seats a
         // caret, and nothing after it grows a range.
         UserSelect::None if extend => return,
         // The whole value at once, and holding the button does not whittle it
         // back down.
-        UserSelect::All => {
-            if !extend {
-                select_whole_value(state, control);
+        UserSelect::All if extend => return,
+        UserSelect::All => TextFieldOp::SelectAll,
+        _ => {
+            let Some(hit) = controls::text_input_hit(state, control, position) else {
+                return;
+            };
+            TextFieldOp::Place {
+                offset: hit.offset,
+                affinity: hit.affinity,
+                extend,
             }
-            return;
         }
-        _ => {}
-    }
-    let Some(hit) = controls::text_input_hit(state, control, position) else {
-        return;
     };
-    let mut selection = state.selection;
-    selection.place(hit.offset, hit.affinity, extend);
-    if selection == state.selection {
-        return;
-    }
-    state.selection = selection;
-    state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
-}
-
-/// Select everything `control` holds, which is what one press means where the
-/// author asked for `user-select: all`.
-fn select_whole_value(state: &mut MountedUiInstance, control: u32) {
-    let end = state.direct_text_content(control).unwrap_or_default().len();
-    let selection = TextSelection::new(0, end, acacia_ui_text::TextAffinity::Downstream);
-    if selection == state.selection {
-        return;
-    }
-    state.selection = selection;
-    state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+    apply_op(state, control, op);
 }
 
 /// Reports the control's new committed text when this frame changed it. An
@@ -164,33 +202,27 @@ pub(super) fn apply_text_input_frame(
     state: &mut MountedUiInstance,
     focused: u32,
     events: &[TextInputEvent],
-    composition: &TextComposition,
+    composition: &PlatformComposition,
     keys: TextEditKeys,
-    policy: TextFieldPolicy,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
-    let composing = state.text_composition.is_some() || !composition.preedit.is_empty();
-    if keys.any() && !composing {
-        // Removing a range is one edit however it was selected; removing what
-        // nothing selected is a keystroke, and joins the keystrokes around it.
-        let kind = atomic_unless_collapsed(state, TextEditKind::Deleting);
-        apply_edit(state, focused, "", keys, policy, kind);
+    // A frame that opens a composition is not also a frame of editing keys: the
+    // preedit about to arrive owns the field, and the field cannot know that
+    // until it is told.
+    let composing = state
+        .text_field(focused)
+        .is_some_and(TextFieldState::is_composing)
+        || !composition.preedit.is_empty();
+    if !composing {
+        apply_op(state, focused, TextFieldOp::Keys(keys));
     }
 
     for event in events {
         match event {
             TextInputEvent::Commit(text) => {
-                // Text that ends a composition is the IME's word rather than a
-                // keystroke: one edit, however many characters it carries.
-                let kind = if state.text_composition.is_some() {
-                    TextEditKind::Atomic
-                } else {
-                    atomic_unless_collapsed(state, TextEditKind::Typing)
-                };
-                clear_text_composition(state);
-                apply_edit(state, focused, text, TextEditKeys::default(), policy, kind);
+                apply_op(state, focused, TextFieldOp::Commit(text));
             }
-            TextInputEvent::CompositionDisabled => clear_text_composition(state),
+            TextInputEvent::CompositionDisabled => clear_text_composition(state, focused),
             TextInputEvent::CompositionEnabled | TextInputEvent::Preedit { .. } => {}
         }
     }
@@ -198,106 +230,20 @@ pub(super) fn apply_text_input_frame(
     sync_text_composition(state, focused, composition);
 
     let after = state.direct_text_content(focused);
-    if after == before {
-        return None;
-    }
-    Some(after.unwrap_or_default())
+    (after != before).then(|| after.unwrap_or_default())
 }
 
-/// `kind` when the field has nothing selected, and one atomic edit when it has:
-/// replacing a range is a single act whatever key asked for it.
-fn atomic_unless_collapsed(state: &MountedUiInstance, kind: TextEditKind) -> TextEditKind {
-    if state.selection.is_empty() {
-        kind
-    } else {
-        TextEditKind::Atomic
-    }
-}
-
-fn apply_edit(
-    state: &mut MountedUiInstance,
-    focused: u32,
-    committed: &str,
-    keys: TextEditKeys,
-    policy: TextFieldPolicy,
-    kind: TextEditKind,
-) {
-    let text = state.direct_text_content(focused).unwrap_or_default();
-    let (new_text, new_selection) =
-        acacia_ui_controls::apply_text_edit(&text, state.selection, committed, keys, policy);
-    commit_text_edit(state, focused, new_text, new_selection, kind);
-}
-
-/// Store an edit's result on the control, reporting whether its committed text
-/// changed. A change is recorded in the control's history first, so the state
-/// it replaced is one a step back can return to.
-pub(super) fn commit_text_edit(
-    state: &mut MountedUiInstance,
-    focused: u32,
-    new_text: String,
-    new_selection: TextSelection,
-    kind: TextEditKind,
-) -> bool {
-    let text = state.direct_text_content(focused).unwrap_or_default();
-    if new_text != text {
-        // The write goes to the control's own text slot and marks what it
-        // costs; a control with mixed content has no slot and keeps what was
-        // authored, so the caret does not move either.
-        if state.write_text_at(focused, &new_text).is_err() {
-            return false;
-        }
-        let before = acacia_ui_controls::TextEditSnapshot::new(text, state.selection);
-        state
-            .text_history
-            .entry(focused)
-            .or_default()
-            .record(&before, new_selection.caret(), kind);
-        state.selection = new_selection;
-        return true;
-    }
-    if new_selection != state.selection {
-        // Moving the caret or growing the selection repaints the control's own
-        // chrome; the text it stands in is untouched.
-        state.selection = new_selection;
-        state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
-    }
-    false
-}
-
+/// Hand the platform's composition state to the field, which is the only place
+/// a preedit is kept.
 fn sync_text_composition(
     state: &mut MountedUiInstance,
     focused: u32,
-    composition: &TextComposition,
+    composition: &PlatformComposition,
 ) {
     if !composition.enabled || composition.preedit.is_empty() {
-        clear_text_composition(state);
+        clear_text_composition(state, focused);
         return;
     }
-
-    let selection = composition.selection.map(|(start, end)| {
-        (
-            acacia_ui_controls::clamp_grapheme_boundary(&composition.preedit, start),
-            acacia_ui_controls::clamp_grapheme_boundary(&composition.preedit, end),
-        )
-    });
-    let next = UiTextComposition {
-        control: focused,
-        preedit: composition.preedit.clone(),
-        selection,
-    };
-    if state.text_composition.as_ref() == Some(&next) {
-        return;
-    }
-
-    if let Some(previous) = state.text_composition.replace(next) {
-        controls::remove_control_display_shape(state, previous.control);
-        state.mark_dirty(previous.control, DirtyFlags::PAINT_DIRTY);
-    }
-    controls::remove_control_display_shape(state, focused);
-    // A field with a preedit displays the preedit, so an empty one has stopped
-    // showing its placeholder.
-    state.mark_dirty(
-        focused,
-        DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
-    );
+    let next = TextComposition::new(composition.preedit.clone(), composition.selection);
+    apply_op(state, focused, TextFieldOp::Compose(Some(&next)));
 }

@@ -33,11 +33,11 @@ fn a_run_of_typing_steps_back_in_one_press_and_forward_again() {
         "",
         "three keystrokes in a row are one thing to take back"
     );
-    assert_eq!(canvas(&world, entity).selection.caret(), 0);
+    assert_eq!(canvas(&world, entity).selection().caret(), 0);
 
     redo(&mut world);
     assert_eq!(field_text(&world, entity, input), "abc");
-    assert_eq!(canvas(&world, entity).selection.caret(), 3);
+    assert_eq!(canvas(&world, entity).selection().caret(), 3);
     assert_eq!(
         text_changes(&world, cursor),
         5,
@@ -64,7 +64,7 @@ fn a_click_between_keystrokes_makes_two_transactions() {
 
     pointer_frame(&mut world, [0.0, 14.0], &["LeftButton"]);
     pointer_frame(&mut world, [0.0, 14.0], &[]);
-    assert_eq!(canvas(&world, entity).selection.caret(), 0);
+    assert_eq!(canvas(&world, entity).selection().caret(), 0);
     type_key(&mut world, "z");
     assert_eq!(field_text(&world, entity, input), "zab");
 
@@ -108,7 +108,7 @@ fn a_replaced_selection_steps_back_with_what_it_replaced() {
     undo(&mut world);
     assert_eq!(field_text(&world, entity, input), "abcdef");
     assert_eq!(
-        canvas(&world, entity).selection.range(),
+        canvas(&world, entity).selection().range(),
         4..6,
         "and with it selected again, as it was when it was replaced"
     );
@@ -162,7 +162,7 @@ fn a_cut_steps_back_in_one_press() {
 
     undo(&mut world);
     assert_eq!(field_text(&world, entity, input), "abcdef");
-    assert_eq!(canvas(&world, entity).selection.range(), 0..6);
+    assert_eq!(canvas(&world, entity).selection().range(), 0..6);
 }
 
 #[test]

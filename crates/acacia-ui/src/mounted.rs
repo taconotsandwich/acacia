@@ -22,13 +22,13 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_ui_api::UiStateId;
-use acacia_ui_controls::TextSelection;
+use acacia_ui_controls::{TextComposition, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::{PaintList, UiDynamicSourceId};
 use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState, Stylesheet};
 use acacia_ui_text::ShapedText;
 
-use crate::canvas_state::{InlineLayoutState, TextMeasureKey, UiTextComposition};
+use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
 use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
@@ -158,14 +158,14 @@ pub struct MountedDom<'a> {
     pub nodes: &'a [MountedNode],
     /// The order each box's children are laid out, painted and hit-tested in.
     pub visual_order: &'a VisualOrder,
-    /// What an input method is composing right now, when it is. A preedit is
-    /// text a field displays without holding, so a reader that asks what a
-    /// field is showing -- the cascade included, for `:placeholder-shown` --
-    /// cannot answer from the document alone.
-    pub(crate) composition: Option<&'a UiTextComposition>,
     /// The popups this instance is projecting. A walk that draws or points at
     /// the document reads it to know which of its boxes are somewhere else.
     pub(crate) popups: &'a UiPopupLayer,
+    /// What each editable control holds beside its value. A preedit is text a
+    /// field displays without holding, so a reader that asks what a field is
+    /// showing -- the cascade included, for `:placeholder-shown` -- cannot
+    /// answer from the document alone.
+    pub(crate) text_fields: &'a HashMap<u32, TextFieldState>,
 }
 
 impl<'a> MountedDom<'a> {
@@ -175,8 +175,8 @@ impl<'a> MountedDom<'a> {
             dom: &instance.document.dom,
             nodes: &instance.nodes,
             visual_order: &instance.visual_order,
-            composition: instance.text_composition.as_ref(),
             popups: &instance.popups,
+            text_fields: &instance.text_fields,
         }
     }
 
@@ -198,6 +198,16 @@ impl<'a> MountedDom<'a> {
 
     pub fn style(self, idx: u32) -> &'a ComputedStyle {
         &self.nodes[idx as usize].computed_style
+    }
+
+    /// What `idx` holds beside its value, when anything has edited it.
+    pub(crate) fn field(self, idx: u32) -> Option<&'a TextFieldState> {
+        self.text_fields.get(&idx)
+    }
+
+    /// What an input method is composing into `idx`, or `""` when none is.
+    pub(crate) fn preedit(self, idx: u32) -> &'a str {
+        self.field(idx).map_or("", TextFieldState::preedit)
     }
 
     pub fn parent(self, idx: u32) -> Option<u32> {
@@ -328,18 +338,13 @@ pub struct MountedUiInstance {
     /// The modal scopes focus has been moved into, innermost last, each
     /// remembering where to give focus back when it goes away.
     pub focus_scopes: Vec<UiFocusScopeFrame>,
-    /// What the focused input has selected, and where its caret is, as UTF-8
-    /// byte positions in that control's committed text. A collapsed selection
-    /// is a plain caret.
-    pub selection: TextSelection,
-    /// Uncommitted IME display state for the focused text input. Kept out of the
-    /// document so preedit text never becomes the input's value.
-    pub(crate) text_composition: Option<UiTextComposition>,
+    /// What each editable control holds beside its value -- its selection, the
+    /// composition open on it, and what it can be stepped back through --
+    /// keyed by node index. A control nothing has edited yet holds no entry,
+    /// and answers as an untouched field would.
+    pub(crate) text_fields: HashMap<u32, TextFieldState>,
     /// The clipboard read the focused text input is waiting for, if any.
     pub(crate) pending_paste: Option<crate::canvas_state::UiPendingPaste>,
-    /// What each text input can be stepped back through, keyed by node index.
-    /// Bounded per control, so a long session cannot grow it without end.
-    pub(crate) text_history: HashMap<u32, acacia_ui_controls::TextEditHistory>,
     /// Direct pointers being followed, and the pan or pinch they are driving.
     pub(crate) gestures: GestureState,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -413,10 +418,8 @@ impl MountedUiInstance {
             focus_visible: false,
             focus_modality: UiFocusModality::default(),
             focus_scopes: Vec::new(),
-            selection: TextSelection::default(),
-            text_composition: None,
+            text_fields: HashMap::new(),
             pending_paste: None,
-            text_history: HashMap::new(),
             gestures: GestureState::default(),
             drag: DragState::default(),
             scrollbar_grab: None,
@@ -434,6 +437,37 @@ impl MountedUiInstance {
     /// the author wrote.
     pub fn dom(&self) -> &DomTree {
         &self.document.dom
+    }
+
+    /// What `control` holds beside its value, when anything has edited it.
+    pub fn text_field(&self, control: u32) -> Option<&TextFieldState> {
+        self.text_fields.get(&control)
+    }
+
+    /// What `control` holds beside its value, opening a fresh field for one
+    /// nothing has edited yet. Every write goes through here, so a field is
+    /// stored exactly when there is something to remember about it.
+    pub(crate) fn text_field_mut(&mut self, control: u32) -> &mut TextFieldState {
+        self.text_fields.entry(control).or_default()
+    }
+
+    /// What the focused control has selected, and where its caret is, as UTF-8
+    /// byte positions in that control's committed text. A collapsed selection
+    /// is a plain caret, and a canvas with nothing focused reports one at the
+    /// start.
+    pub fn selection(&self) -> TextSelection {
+        self.focused_node
+            .and_then(|node| self.text_field(node))
+            .map_or_else(TextSelection::default, TextFieldState::selection)
+    }
+
+    /// What the focused control is composing, when an input method has an
+    /// unfinished word open on it. Composition is a property of the field being
+    /// typed into, so a canvas with nothing focused is composing nothing.
+    pub fn composition(&self) -> Option<&TextComposition> {
+        self.focused_node
+            .and_then(|node| self.text_field(node))
+            .and_then(TextFieldState::composition)
     }
 
     /// The read view of this instance.

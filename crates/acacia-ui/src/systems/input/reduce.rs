@@ -43,19 +43,19 @@ pub(crate) fn seat_focus(
         return None;
     }
     state.focus_modality = modality;
-    text_edit::clear_text_composition(state);
     if let Some(previous) = state.focused_node {
-        // Whatever was being typed there is finished; coming back to it later
+        // Whatever was being typed there is finished, and nothing stays
+        // selected in a field that is not focused; coming back to it later
         // starts a transaction of its own.
-        seal_history(state, previous);
+        text_edit::blur_field(state, previous);
         state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
     }
     // A control that gains focus starts with nothing selected and waiting for
     // nothing; whatever seats the caret afterwards -- the press that focused
     // it, or a caret write -- places it.
-    state.selection = TextSelection::default();
     state.pending_paste = None;
     if let Some(next) = target {
+        text_edit::blur_field(state, next);
         state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
     }
     let previous = state.focused_node;
@@ -139,10 +139,10 @@ pub(crate) fn replace_text(
     if state.direct_text_content(control).as_deref() == Some(text) {
         return None;
     }
-    text_edit::clear_text_composition(state);
+    text_edit::clear_text_composition(state, control);
     if state.write_text_at(control, text).is_err() {
         return None;
     }
-    state.selection = TextSelection::collapsed(text.len());
+    state.text_field_mut(control).seat_after(text);
     Some(text.to_owned())
 }

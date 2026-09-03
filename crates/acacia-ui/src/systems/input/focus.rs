@@ -241,10 +241,8 @@ pub(super) fn drop_disabled(
         return;
     };
     let source = UiActionSource::new(state, focused);
-    text_edit::clear_text_composition(state);
-    seal_history(state, focused);
+    text_edit::blur_field(state, focused);
     state.focused_node = None;
-    state.selection = TextSelection::default();
     state.pending_paste = None;
     state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
     push_ui_action(

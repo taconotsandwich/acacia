@@ -16,7 +16,7 @@
 //! authored control templates, while pseudo-class rules can customize those
 //! states.
 
-use acacia_ui_controls::TextFieldPolicy;
+use acacia_ui_controls::{TextFieldPolicy, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Color, ComputedStyle, TextAlign};
@@ -79,9 +79,15 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
 /// an explicit `"false"` turns it on, so bare `readonly` and `readonly="true"`
 /// both hold. A `type="password"` field is a secret, and a secret is never
 /// handed to the clipboard.
-pub(super) fn text_field_policy(view: MountedDom<'_>, idx: u32) -> TextFieldPolicy {
+///
+/// A control the document gives no text slot is read-only for the same reason:
+/// there is nowhere to put a new value. Saying so here is what keeps a cut from
+/// handing text over that the field then fails to remove.
+pub(super) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
+    let view = state.view();
     TextFieldPolicy {
-        read_only: matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
+        read_only: state.document().text_slot(idx).is_none()
+            || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
         secret: view.value(idx, "type") == Some("password"),
     }
 }
@@ -363,14 +369,12 @@ pub(super) fn text_input_caret_rect(
         None => (None, ""),
     };
     let line = text_input_line(&layout, style.text_align, style.font_size, shaped);
-    let caret = state
-        .text_composition
-        .as_ref()
-        .filter(|active| active.control == control)
-        .map_or_else(
-            || state.selection.caret(),
-            |active| active.display_caret(state.selection.range().start),
-        );
+    let field = state.text_field(control);
+    let selection = field.map_or_else(TextSelection::default, TextFieldState::selection);
+    let caret = field.and_then(TextFieldState::composition).map_or_else(
+        || selection.caret(),
+        |active| active.display_caret(selection.range().start),
+    );
     Some(text_input_caret(&line, shaped, text, caret))
 }
 
@@ -395,15 +399,11 @@ pub(crate) fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Op
     if !is_text_input(view, idx) {
         return None;
     }
-    let preedit = view
-        .composition
-        .filter(|active| active.control == idx)
-        .map_or("", |active| active.preedit.as_str());
     let value = view.direct_text_content(idx).unwrap_or_default();
     acacia_ui_controls::placeholder_display(
         view.value(idx, "placeholder").unwrap_or_default(),
         &value,
-        preedit,
+        view.preedit(idx),
     )
 }
 
@@ -421,14 +421,12 @@ pub(super) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
         return None;
     }
     let committed = view.direct_text_content(idx).unwrap_or_default();
-    if let Some(composition) = state
-        .text_composition
-        .as_ref()
-        .filter(|active| active.control == idx)
-    {
-        // The preedit displays over what the field has selected, which is the
-        // text the composition replaces when it commits.
-        return Some(composition.display_text(&committed, state.selection.range()));
+    if let Some(field) = state.text_field(idx) {
+        if let Some(composition) = field.composition() {
+            // The preedit displays over what the field has selected, which is
+            // the text the composition replaces when it commits.
+            return Some(composition.display_text(&committed, field.selection().range()));
+        }
     }
     if !committed.is_empty() {
         return Some(committed);

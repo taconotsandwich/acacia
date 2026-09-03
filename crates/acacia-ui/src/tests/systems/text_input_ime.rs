@@ -91,7 +91,7 @@ fn a_preedit_is_outside_the_value_and_outside_the_history() {
         "a step back cannot reach into a composition that has committed nothing"
     );
     assert!(
-        canvas(&world, entity).text_composition.is_some(),
+        canvas(&world, entity).composition().is_some(),
         "and it does not end the composition either"
     );
 
@@ -105,7 +105,7 @@ fn a_committed_composition_is_one_edit_to_take_back() {
     preedit(&mut world, "にほん", None);
     commit_composition(&mut world, "日本");
     assert_eq!(field_text(&world, entity, input), "ab日本");
-    assert!(canvas(&world, entity).text_composition.is_none());
+    assert!(canvas(&world, entity).composition().is_none());
 
     undo(&mut world);
     assert_eq!(
@@ -141,7 +141,7 @@ fn a_composition_displays_in_place_of_the_text_it_replaces() {
     undo(&mut world);
     assert_eq!(field_text(&world, entity, input), "abcd");
     assert_eq!(
-        canvas(&world, entity).selection.range(),
+        canvas(&world, entity).selection().range(),
         0.."abcd".len(),
         "what a composition replaced is selected again when it is put back"
     );
@@ -157,7 +157,7 @@ fn focus_leaving_a_field_drops_the_preedit_it_never_committed() {
         let state = canvas(&world, entity);
         assert!(state.focused_node.is_none());
         assert!(
-            state.text_composition.is_none(),
+            state.composition().is_none(),
             "a field that is no longer being typed into holds no preedit"
         );
     }
@@ -175,7 +175,7 @@ fn a_cancelled_composition_puts_the_display_back() {
 
     text_event_frame(&mut world, IN_FIELD, [TextInputEvent::CompositionDisabled]);
     placeholder_frame(&mut world);
-    assert!(canvas(&world, entity).text_composition.is_none());
+    assert!(canvas(&world, entity).composition().is_none());
     assert_eq!(
         displayed_text(&world, entity, input),
         "ab",
