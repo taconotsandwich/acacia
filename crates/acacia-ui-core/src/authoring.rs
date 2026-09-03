@@ -67,6 +67,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "value",
     "checked",
     "disabled",
+    "readonly",
     "placeholder",
     "min",
     "max",

@@ -37,6 +37,7 @@ entry 2222cfbc-dd65-5a87-8b10-8e0b3c6c4116 pseudo-class disabled acacia-ui-style
 entry 22d61ca9-2c04-5165-a54c-caa25189bd7e property box-shadow acacia-ui-style.property.box-shadow coverage=ui_style_cascade
 entry 251422dc-cba2-51dc-9f10-1ef660d9dd64 shorthand border-width acacia-ui-style.shorthand.border-width coverage=ui_style_cascade
 entry 257ee878-f8f0-5f3e-9988-f11ceaa85be8 property width acacia-ui-style.property.width coverage=ui_style_cascade
+entry 25c3b9d8-d6d0-5694-a3f1-3c941f6e104f attribute readonly acacia-ui-core.attribute.readonly coverage=ui_controls
 entry 28e8ffef-db6a-516c-aedf-2407e9c88758 property text-transform acacia-ui-style.property.text-transform coverage=ui_style_cascade
 entry 2a59a451-7c3a-5009-a4f0-6d482de331e3 attribute class acacia-ui-core.attribute.class coverage=ui_document_structure
 entry 2b6087a3-5784-5170-a9c1-53585ae8f40e property margin-left acacia-ui-style.property.margin-left coverage=ui_style_cascade

@@ -1,5 +1,8 @@
 use super::*;
 
+mod clipboard;
+mod words;
+
 /// A caret at `offset` with nothing selected.
 fn caret(offset: usize) -> TextSelection {
     TextSelection::collapsed(offset)
@@ -17,6 +20,7 @@ fn keys(pressed: &[&str]) -> TextEditKeys {
             "home" => keys.home = true,
             "end" => keys.end = true,
             "shift" => keys.extend = true,
+            "word" => keys.word = true,
             other => panic!("unknown edit key {other}"),
         }
     }
@@ -25,28 +29,52 @@ fn keys(pressed: &[&str]) -> TextEditKeys {
 
 #[test]
 fn text_edit_inserts_typed_characters_at_caret() {
-    let (text, selection) = apply_text_edit("ac", caret(1), "b", TextEditKeys::default());
+    let (text, selection) = apply_text_edit(
+        "ac",
+        caret(1),
+        "b",
+        TextEditKeys::default(),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "abc");
     assert_eq!(selection, caret(2));
 }
 
 #[test]
 fn text_edit_ignores_control_characters() {
-    let (text, selection) = apply_text_edit("", caret(0), "\u{8}\t\r\n", TextEditKeys::default());
+    let (text, selection) = apply_text_edit(
+        "",
+        caret(0),
+        "\u{8}\t\r\n",
+        TextEditKeys::default(),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "");
     assert_eq!(selection, caret(0));
 }
 
 #[test]
 fn text_edit_backspace_removes_before_caret() {
-    let (text, selection) = apply_text_edit("abc", caret(2), "", keys(&["backspace"]));
+    let (text, selection) = apply_text_edit(
+        "abc",
+        caret(2),
+        "",
+        keys(&["backspace"]),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "ac");
     assert_eq!(selection, caret(1));
 }
 
 #[test]
 fn text_edit_delete_removes_at_caret() {
-    let (text, selection) = apply_text_edit("abc", caret(1), "", keys(&["delete"]));
+    let (text, selection) = apply_text_edit(
+        "abc",
+        caret(1),
+        "",
+        keys(&["delete"]),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "ac");
     assert_eq!(selection, caret(1));
 }
@@ -54,19 +82,43 @@ fn text_edit_delete_removes_at_caret() {
 #[test]
 fn text_edit_navigation_moves_caret_only() {
     assert_eq!(
-        apply_text_edit("abc", caret(2), "", keys(&["left"])),
+        apply_text_edit(
+            "abc",
+            caret(2),
+            "",
+            keys(&["left"]),
+            TextFieldPolicy::default()
+        ),
         ("abc".to_owned(), caret(1))
     );
     assert_eq!(
-        apply_text_edit("abc", caret(1), "", keys(&["right"])),
+        apply_text_edit(
+            "abc",
+            caret(1),
+            "",
+            keys(&["right"]),
+            TextFieldPolicy::default()
+        ),
         ("abc".to_owned(), caret(2))
     );
     assert_eq!(
-        apply_text_edit("abc", caret(3), "", keys(&["home"])),
+        apply_text_edit(
+            "abc",
+            caret(3),
+            "",
+            keys(&["home"]),
+            TextFieldPolicy::default()
+        ),
         ("abc".to_owned(), caret(0))
     );
     assert_eq!(
-        apply_text_edit("abc", caret(0), "", keys(&["end"])),
+        apply_text_edit(
+            "abc",
+            caret(0),
+            "",
+            keys(&["end"]),
+            TextFieldPolicy::default()
+        ),
         ("abc".to_owned(), caret(3))
     );
 }
@@ -74,15 +126,27 @@ fn text_edit_navigation_moves_caret_only() {
 #[test]
 fn text_edit_navigation_clamps_at_bounds() {
     assert_eq!(
-        apply_text_edit("abc", caret(0), "", keys(&["left"]))
-            .1
-            .caret(),
+        apply_text_edit(
+            "abc",
+            caret(0),
+            "",
+            keys(&["left"]),
+            TextFieldPolicy::default()
+        )
+        .1
+        .caret(),
         0
     );
     assert_eq!(
-        apply_text_edit("abc", caret(3), "", keys(&["right"]))
-            .1
-            .caret(),
+        apply_text_edit(
+            "abc",
+            caret(3),
+            "",
+            keys(&["right"]),
+            TextFieldPolicy::default()
+        )
+        .1
+        .caret(),
         3
     );
 }
@@ -91,13 +155,25 @@ fn text_edit_navigation_clamps_at_bounds() {
 fn text_edit_treats_combining_sequence_as_one_grapheme() {
     let combined = "e\u{301}x";
     assert_eq!(
-        apply_text_edit(combined, caret(combined.len()), "", keys(&["left"]))
-            .1
-            .caret(),
+        apply_text_edit(
+            combined,
+            caret(combined.len()),
+            "",
+            keys(&["left"]),
+            TextFieldPolicy::default()
+        )
+        .1
+        .caret(),
         3
     );
     assert_eq!(
-        apply_text_edit(combined, caret(3), "", keys(&["backspace"])),
+        apply_text_edit(
+            combined,
+            caret(3),
+            "",
+            keys(&["backspace"]),
+            TextFieldPolicy::default()
+        ),
         ("x".to_owned(), caret(0))
     );
 }
@@ -107,20 +183,38 @@ fn text_edit_treats_emoji_zwj_sequence_as_one_grapheme() {
     let family = "👨‍👩‍👧‍👦";
     let text = format!("{family}!");
     assert_eq!(
-        apply_text_edit(&text, caret(0), "", keys(&["delete"])),
+        apply_text_edit(
+            &text,
+            caret(0),
+            "",
+            keys(&["delete"]),
+            TextFieldPolicy::default()
+        ),
         ("!".to_owned(), caret(0))
     );
     assert_eq!(
-        apply_text_edit(&text, caret(0), "", keys(&["right"]))
-            .1
-            .caret(),
+        apply_text_edit(
+            &text,
+            caret(0),
+            "",
+            keys(&["right"]),
+            TextFieldPolicy::default()
+        )
+        .1
+        .caret(),
         family.len()
     );
 }
 
 #[test]
 fn text_edit_uses_utf8_byte_caret_positions() {
-    let (text, selection) = apply_text_edit("é", caret("é".len()), "你", TextEditKeys::default());
+    let (text, selection) = apply_text_edit(
+        "é",
+        caret("é".len()),
+        "你",
+        TextEditKeys::default(),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "é你");
     assert_eq!(selection.caret(), "é你".len());
 }
@@ -130,7 +224,13 @@ fn text_edit_clamps_invalid_caret_to_a_grapheme_boundary() {
     let text = "e\u{301}x";
     assert_eq!(clamp_grapheme_boundary(text, 2), 0);
     assert_eq!(
-        apply_text_edit(text, caret(2), "z", TextEditKeys::default()),
+        apply_text_edit(
+            text,
+            caret(2),
+            "z",
+            TextEditKeys::default(),
+            TextFieldPolicy::default()
+        ),
         ("ze\u{301}x".to_owned(), caret(1))
     );
 }
@@ -185,14 +285,32 @@ fn extending_keeps_the_anchor_and_collapsing_drops_it() {
 
 #[test]
 fn shifted_navigation_selects_instead_of_moving() {
-    let (text, selection) = apply_text_edit("abcd", caret(1), "", keys(&["right", "shift"]));
+    let (text, selection) = apply_text_edit(
+        "abcd",
+        caret(1),
+        "",
+        keys(&["right", "shift"]),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "abcd");
     assert_eq!(selection.range(), 1..2);
 
-    let (_, selection) = apply_text_edit("abcd", selection, "", keys(&["end", "shift"]));
+    let (_, selection) = apply_text_edit(
+        "abcd",
+        selection,
+        "",
+        keys(&["end", "shift"]),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(selection.range(), 1..4);
 
-    let (_, selection) = apply_text_edit("abcd", selection, "", keys(&["home", "shift"]));
+    let (_, selection) = apply_text_edit(
+        "abcd",
+        selection,
+        "",
+        keys(&["home", "shift"]),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(selection.range(), 0..1, "the anchor survives a reversal");
 }
 
@@ -201,7 +319,7 @@ fn holding_shift_alone_edits_nothing() {
     let keys = keys(&["shift"]);
     assert!(!keys.any());
     assert_eq!(
-        apply_text_edit("abc", caret(1), "", keys),
+        apply_text_edit("abc", caret(1), "", keys, TextFieldPolicy::default()),
         ("abc".to_owned(), caret(1))
     );
 }
@@ -210,12 +328,26 @@ fn holding_shift_alone_edits_nothing() {
 fn an_unshifted_arrow_collapses_a_selection_to_the_edge_it_points_at() {
     let selection = TextSelection::new(1, 3, TextAffinity::Downstream);
     assert_eq!(
-        apply_text_edit("abcd", selection, "", keys(&["left"])).1,
+        apply_text_edit(
+            "abcd",
+            selection,
+            "",
+            keys(&["left"]),
+            TextFieldPolicy::default()
+        )
+        .1,
         caret(1),
         "left collapses to the start rather than moving past it"
     );
     assert_eq!(
-        apply_text_edit("abcd", selection, "", keys(&["right"])).1,
+        apply_text_edit(
+            "abcd",
+            selection,
+            "",
+            keys(&["right"]),
+            TextFieldPolicy::default()
+        )
+        .1,
         caret(3)
     );
 }
@@ -223,7 +355,13 @@ fn an_unshifted_arrow_collapses_a_selection_to_the_edge_it_points_at() {
 #[test]
 fn typing_replaces_the_selected_range() {
     let selection = TextSelection::new(1, 3, TextAffinity::Downstream);
-    let (text, selection) = apply_text_edit("abcd", selection, "X", TextEditKeys::default());
+    let (text, selection) = apply_text_edit(
+        "abcd",
+        selection,
+        "X",
+        TextEditKeys::default(),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(text, "aXd");
     assert_eq!(selection, caret(2));
 }
@@ -232,12 +370,24 @@ fn typing_replaces_the_selected_range() {
 fn deleting_a_selection_removes_the_whole_range_once() {
     let selection = TextSelection::new(3, 1, TextAffinity::Downstream);
     assert_eq!(
-        apply_text_edit("abcd", selection, "", keys(&["backspace"])),
+        apply_text_edit(
+            "abcd",
+            selection,
+            "",
+            keys(&["backspace"]),
+            TextFieldPolicy::default()
+        ),
         ("ad".to_owned(), caret(1)),
         "backspace deletes the range, not the cluster before the caret"
     );
     assert_eq!(
-        apply_text_edit("abcd", selection, "", keys(&["delete"])),
+        apply_text_edit(
+            "abcd",
+            selection,
+            "",
+            keys(&["delete"]),
+            TextFieldPolicy::default()
+        ),
         ("ad".to_owned(), caret(1))
     );
 }
@@ -245,7 +395,13 @@ fn deleting_a_selection_removes_the_whole_range_once() {
 #[test]
 fn a_selection_survives_text_that_changed_under_it() {
     let selection = TextSelection::new(9, 12, TextAffinity::Downstream);
-    let (text, selection) = apply_text_edit("abc", selection, "", keys(&["backspace"]));
+    let (text, selection) = apply_text_edit(
+        "abc",
+        selection,
+        "",
+        keys(&["backspace"]),
+        TextFieldPolicy::default(),
+    );
     assert_eq!(
         text, "ab",
         "both ends clamp into the text that is there now"

@@ -18,5 +18,7 @@ pub use slider::{
     StepOp,
 };
 pub use text::{
-    apply_text_edit, clamp_grapheme_boundary, placeholder_display, TextEditKeys, TextSelection,
+    accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary,
+    placeholder_display, ClipboardAction, ClipboardEdit, TextEditKeys, TextFieldPolicy,
+    TextSelection,
 };

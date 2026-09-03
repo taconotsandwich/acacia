@@ -38,6 +38,8 @@ pub(super) struct KeyboardFrame {
     pub(super) composition: TextComposition,
     /// Editing keys held this frame.
     pub(super) edit_keys: TextEditKeys,
+    /// Clipboard exchange asked for this frame.
+    pub(super) clipboard: Option<ClipboardIntent>,
     /// Slider step requested this frame.
     pub(super) slider_step: Option<StepOp>,
 }
@@ -99,6 +101,9 @@ pub(super) fn read_input_frame(
             .unwrap_or(false)
     };
     let either = |left: &str, right: &str| key_down(left) || key_down(right);
+    // Control is the one accelerator this build has: it carries copy, cut and
+    // paste, and it is also what turns navigation into word navigation.
+    let accelerator = key_held("Keyboard/LeftCtrl") || key_held("Keyboard/RightCtrl");
     let mut modifiers = UiActionModifiers::EMPTY;
     if either("Keyboard/LeftShift", "Keyboard/RightShift") {
         modifiers = modifiers.with(UiActionModifiers::SHIFT);
@@ -126,6 +131,14 @@ pub(super) fn read_input_frame(
             // Held shift turns navigation into selection rather than firing an
             // edit of its own.
             extend: key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift"),
+            word: accelerator,
+        },
+        clipboard: match () {
+            _ if !accelerator => None,
+            _ if key_down("Keyboard/C") => Some(ClipboardIntent::Copy),
+            _ if key_down("Keyboard/X") => Some(ClipboardIntent::Cut),
+            _ if key_down("Keyboard/V") => Some(ClipboardIntent::Paste),
+            _ => None,
         },
         // Slider stepping shares the arrow/home/end keys with text editing;
         // they route by focused control kind, so at most one consumer acts per

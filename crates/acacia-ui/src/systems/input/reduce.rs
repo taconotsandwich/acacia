@@ -37,10 +37,11 @@ pub(crate) fn seat_focus(
     if let Some(previous) = state.focused_node {
         state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
     }
-    // A control that gains focus starts with nothing selected; whatever seats
-    // the caret afterwards -- the press that focused it, or a caret write --
-    // places it.
+    // A control that gains focus starts with nothing selected and waiting for
+    // nothing; whatever seats the caret afterwards -- the press that focused
+    // it, or a caret write -- places it.
     state.selection = TextSelection::default();
+    state.pending_paste = None;
     if let Some(next) = target {
         state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
     }

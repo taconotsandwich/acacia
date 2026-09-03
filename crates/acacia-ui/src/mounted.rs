@@ -252,6 +252,8 @@ pub struct MountedUiInstance {
     /// Uncommitted IME display state for the focused text input. Kept out of the
     /// document so preedit text never becomes the input's value.
     pub(crate) text_composition: Option<UiTextComposition>,
+    /// The clipboard read the focused text input is waiting for, if any.
+    pub(crate) pending_paste: Option<crate::canvas_state::UiPendingPaste>,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What this mount currently means, derived from the nodes above. Refreshed
@@ -309,6 +311,7 @@ impl MountedUiInstance {
             focused_node: None,
             selection: TextSelection::default(),
             text_composition: None,
+            pending_paste: None,
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         }

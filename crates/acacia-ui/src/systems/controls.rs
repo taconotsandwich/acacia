@@ -16,6 +16,7 @@
 //! authored control templates, while pseudo-class rules can customize those
 //! states.
 
+use acacia_ui_controls::TextFieldPolicy;
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Color, ComputedStyle, TextAlign};
@@ -70,6 +71,19 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
         "slider" => Some(ControlKind::Slider),
         "input" => Some(ControlKind::TextInput),
         _ => None,
+    }
+}
+
+/// What a text input's authored attributes let an edit do to it.
+///
+/// `readonly` follows the same rule as `disabled` and `checked`: any value but
+/// an explicit `"false"` turns it on, so bare `readonly` and `readonly="true"`
+/// both hold. A `type="password"` field is a secret, and a secret is never
+/// handed to the clipboard.
+pub(super) fn text_field_policy(view: MountedDom<'_>, idx: u32) -> TextFieldPolicy {
+    TextFieldPolicy {
+        read_only: matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
+        secret: view.value(idx, "type") == Some("password"),
     }
 }
 

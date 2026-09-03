@@ -52,18 +52,19 @@ pub(super) fn apply_text_input_frame(
     events: &[TextInputEvent],
     composition: &TextComposition,
     keys: TextEditKeys,
+    policy: TextFieldPolicy,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
     let composing = state.text_composition.is_some() || !composition.preedit.is_empty();
     if keys.any() && !composing {
-        apply_edit(state, focused, "", keys);
+        apply_edit(state, focused, "", keys, policy);
     }
 
     for event in events {
         match event {
             TextInputEvent::Commit(text) => {
                 clear_text_composition(state);
-                apply_edit(state, focused, text, TextEditKeys::default());
+                apply_edit(state, focused, text, TextEditKeys::default(), policy);
             }
             TextInputEvent::CompositionDisabled => clear_text_composition(state),
             TextInputEvent::CompositionEnabled | TextInputEvent::Preedit { .. } => {}
@@ -79,23 +80,45 @@ pub(super) fn apply_text_input_frame(
     Some(after.unwrap_or_default())
 }
 
-fn apply_edit(state: &mut MountedUiInstance, focused: u32, committed: &str, keys: TextEditKeys) {
+fn apply_edit(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    committed: &str,
+    keys: TextEditKeys,
+    policy: TextFieldPolicy,
+) {
     let text = state.direct_text_content(focused).unwrap_or_default();
     let (new_text, new_selection) =
-        acacia_ui_controls::apply_text_edit(&text, state.selection, committed, keys);
+        acacia_ui_controls::apply_text_edit(&text, state.selection, committed, keys, policy);
+    commit_text_edit(state, focused, new_text, new_selection);
+}
+
+/// Store an edit's result on the control, reporting whether its committed text
+/// changed.
+pub(super) fn commit_text_edit(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    new_text: String,
+    new_selection: TextSelection,
+) -> bool {
+    let text = state.direct_text_content(focused).unwrap_or_default();
     if new_text != text {
         // The write goes to the control's own text slot and marks what it
         // costs; a control with mixed content has no slot and keeps what was
         // authored, so the caret does not move either.
-        if state.write_text_at(focused, &new_text).is_ok() {
-            state.selection = new_selection;
+        if state.write_text_at(focused, &new_text).is_err() {
+            return false;
         }
-    } else if new_selection != state.selection {
+        state.selection = new_selection;
+        return true;
+    }
+    if new_selection != state.selection {
         // Moving the caret or growing the selection repaints the control's own
         // chrome; the text it stands in is untouched.
         state.selection = new_selection;
         state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
     }
+    false
 }
 
 fn sync_text_composition(

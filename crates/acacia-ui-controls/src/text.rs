@@ -1,9 +1,16 @@
 use acacia_ui_text::TextAffinity;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod clipboard;
 mod selection;
+mod words;
 
+pub use clipboard::{
+    accepted_paste, apply_clipboard_action, ClipboardAction, ClipboardEdit, TextFieldPolicy,
+};
 pub use selection::TextSelection;
+
+use words::{next_word_end, previous_word_start};
 
 /// Which editing keys fired this frame. Printable characters arrive separately
 /// as committed text, never through these flags.
@@ -18,11 +25,14 @@ pub struct TextEditKeys {
     /// Whether the navigation keys extend the selection instead of collapsing
     /// it. Held shift, and never an edit of its own.
     pub extend: bool,
+    /// Whether the navigation and deletion keys work in whole words instead of
+    /// clusters. Held control, and never an edit of its own.
+    pub word: bool,
 }
 
 impl TextEditKeys {
-    /// Whether any edit key fired this frame. `extend` is a modifier on the
-    /// others, so holding shift alone edits nothing.
+    /// Whether any edit key fired this frame. `extend` and `word` are modifiers
+    /// on the others, so holding shift or control alone edits nothing.
     pub fn any(&self) -> bool {
         self.backspace || self.delete || self.left || self.right || self.home || self.end
     }
@@ -35,12 +45,18 @@ impl TextEditKeys {
 ///
 /// Offsets are UTF-8 byte positions. Navigation and deletion stop at extended
 /// grapheme-cluster boundaries, so combining marks and emoji sequences remain
-/// intact. Control characters in `typed` are ignored.
+/// intact, or at Unicode word boundaries while `keys.word` is held. Control
+/// characters in `typed` are ignored.
+///
+/// A read-only field still navigates and selects; what `policy` refuses is
+/// every change to the value, so deletions and typed characters fall away and
+/// the caret stays where the navigation left it.
 pub fn apply_text_edit(
     text: &str,
     selection: TextSelection,
     typed: &str,
     keys: TextEditKeys,
+    policy: TextFieldPolicy,
 ) -> (String, TextSelection) {
     let mut text = text.to_owned();
     let mut selection = selection.clamped(&text);
@@ -52,9 +68,12 @@ pub fn apply_text_edit(
         selection.place(text.len(), TextAffinity::Downstream, keys.extend);
     }
     if keys.left {
-        // A range collapses to the edge the key points at rather than moving a
-        // cluster past it; extending keeps growing from the focus.
-        let offset = if selection.is_empty() || keys.extend {
+        // A plain arrow collapses a range to the edge it points at rather than
+        // moving past it, because there the collapse *is* the movement. A word
+        // key was asked for a word, so it always steps one from the caret.
+        let offset = if keys.word {
+            previous_word_start(&text, selection.caret())
+        } else if selection.is_empty() || keys.extend {
             previous_grapheme_boundary(&text, selection.caret())
         } else {
             selection.range().start
@@ -62,32 +81,40 @@ pub fn apply_text_edit(
         selection.place(offset, TextAffinity::Downstream, keys.extend);
     }
     if keys.right {
-        let offset = if selection.is_empty() || keys.extend {
+        let offset = if keys.word {
+            next_word_end(&text, selection.caret())
+        } else if selection.is_empty() || keys.extend {
             next_grapheme_boundary(&text, selection.caret())
         } else {
             selection.range().end
         };
         selection.place(offset, TextAffinity::Downstream, keys.extend);
     }
-    if keys.backspace {
-        let range = if selection.is_empty() {
-            previous_grapheme_boundary(&text, selection.caret())..selection.caret()
-        } else {
+    if keys.backspace && !policy.read_only {
+        // A selected range is what the key deletes, word modifier or not: the
+        // user already said how much.
+        let range = if !selection.is_empty() {
             selection.range()
+        } else if keys.word {
+            previous_word_start(&text, selection.caret())..selection.caret()
+        } else {
+            previous_grapheme_boundary(&text, selection.caret())..selection.caret()
         };
         selection = delete_range(&mut text, range);
     }
-    if keys.delete {
-        let range = if selection.is_empty() {
-            selection.caret()..next_grapheme_boundary(&text, selection.caret())
-        } else {
+    if keys.delete && !policy.read_only {
+        let range = if !selection.is_empty() {
             selection.range()
+        } else if keys.word {
+            selection.caret()..next_word_end(&text, selection.caret())
+        } else {
+            selection.caret()..next_grapheme_boundary(&text, selection.caret())
         };
         selection = delete_range(&mut text, range);
     }
 
     let committed: String = typed.chars().filter(|ch| !ch.is_control()).collect();
-    if !committed.is_empty() {
+    if !committed.is_empty() && !policy.read_only {
         let range = selection.range();
         text.replace_range(range.clone(), &committed);
         selection = TextSelection::collapsed(range.start + committed.len());

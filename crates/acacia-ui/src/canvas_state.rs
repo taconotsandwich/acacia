@@ -117,6 +117,17 @@ impl Default for UiFontAssets {
     }
 }
 
+/// A clipboard read one field is waiting for.
+///
+/// The request is remembered with the control that asked, so an answer that
+/// arrives after focus moved on lands nowhere rather than in whatever field is
+/// focused when it does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct UiPendingPaste {
+    pub(crate) control: u32,
+    pub(crate) request: acacia_window::WindowClipboardRequestId,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct UiTextComposition {
     pub(crate) control: u32,

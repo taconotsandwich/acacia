@@ -50,6 +50,10 @@ pub fn ui_input_system(world: &mut World) {
     {
         let resources = world.resources();
         let mut stream = resources.borrow_mut::<UiActionStream>();
+        // Both halves of the clipboard exchange, or neither: a field must never
+        // let go of text it could not hand over.
+        let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
+        let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
             return;
         };
@@ -66,6 +70,7 @@ pub fn ui_input_system(world: &mut World) {
                     text_edit::clear_text_composition(state);
                     state.focused_node = None;
                     state.selection = TextSelection::default();
+                    state.pending_paste = None;
                     state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
                     push_ui_action(
                         stream.as_deref_mut(),
@@ -293,15 +298,32 @@ pub fn ui_input_system(world: &mut World) {
                     == Some(ControlKind::TextInput)
                     && !state.is_disabled(focused);
                 if is_editable {
+                    let policy = controls::text_field_policy(state.view(), focused);
                     let changed = text_edit::apply_text_input_frame(
                         state,
                         focused,
                         &keyboard.text_events,
                         &keyboard.composition,
                         keyboard.edit_keys,
+                        policy,
                     );
                     let source = UiActionSource::new(state, focused);
                     if let (Some(text), Some(stream)) = (changed, stream.as_deref_mut()) {
+                        push_text_changed(stream, entity, source, window, modifiers, &text);
+                    }
+                    // Copy, cut and paste. The answer to a paste arrives on some
+                    // later frame, so this also delivers the one this field has
+                    // been waiting for.
+                    let pasted = apply_clipboard_frame(
+                        state,
+                        focused,
+                        window,
+                        keyboard.clipboard,
+                        input_frames.as_deref_mut(),
+                        window_commands.as_deref_mut(),
+                    );
+                    let source = UiActionSource::new(state, focused);
+                    if let (Some(text), Some(stream)) = (pasted, stream.as_deref_mut()) {
                         push_text_changed(stream, entity, source, window, modifiers, &text);
                     }
                 }

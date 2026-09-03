@@ -404,6 +404,7 @@ pub(super) fn input_canvas_scaled(
         ..WindowState::default()
     });
     world.insert_resource(acacia_window::WindowCommands::default());
+    world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(UiActionStream::new());
