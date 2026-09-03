@@ -230,7 +230,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
             })
             .expect("every instance is drawn by some batch")
     };
-    let ring_clip = batch_of(0).scissor;
+    let ring_clip = draw_list.scissor(batch_of(0));
     let uncut = match ring_clip {
         None => true,
         Some([x, y, w, h]) => x <= 8 && y <= 8 && x + w >= 52 && y + h >= 32,
@@ -240,7 +240,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         "the box's own clip must not cut the ring outside it: {ring_clip:?}"
     );
     assert_eq!(
-        batch_of(1).scissor,
+        draw_list.scissor(batch_of(1)),
         Some([10, 10, 40, 20]),
         "while that same clip still cuts what the box holds"
     );

@@ -1,6 +1,7 @@
 pub mod authored_features;
 pub mod batch;
 pub mod batcher;
+pub mod clip;
 pub mod dynamic_source;
 pub mod feature;
 pub mod gpu_buffers;
@@ -20,6 +21,7 @@ pub use batch::{
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
+pub use clip::{ClipId, ClipShape, ClipTree};
 pub use dynamic_source::{
     UiDynamicFrame, UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink,
     UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId, UiDynamicSourceRefusal,

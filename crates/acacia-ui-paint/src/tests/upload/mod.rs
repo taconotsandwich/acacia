@@ -1,6 +1,7 @@
 use super::*;
 
 use crate::batch::UiBatch;
+use crate::clip::ClipId;
 use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiImageSampler, UiTextInstance};
 
 mod background;
@@ -12,7 +13,7 @@ fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatc
         kind: BatchKind::Image,
         instance_start,
         instance_count,
-        scissor: None,
+        clip: ClipId::ROOT,
         image_source: Some(UiImageSource::Asset(source.to_string())),
         image_sampler: UiImageSampler::default(),
         transform: None,
@@ -67,7 +68,7 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
         kind: BatchKind::Image,
         instance_start: 0,
         instance_count: 1,
-        scissor: None,
+        clip: ClipId::ROOT,
         image_source: Some(UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
             acacia_window::WindowId(1),
             acacia_ui_api::UiElementId::new(4, 1),
@@ -94,7 +95,7 @@ fn ui_image_sources_reuses_seen_scratch() {
             kind: BatchKind::Rect,
             instance_start: 0,
             instance_count: 1,
-            scissor: None,
+            clip: ClipId::ROOT,
             image_source: Some(UiImageSource::Asset("not-image".to_string())),
             image_sampler: UiImageSampler::default(),
             transform: None,
@@ -134,7 +135,7 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
         kind: BatchKind::Image,
         instance_start: 0,
         instance_count: 1,
-        scissor: None,
+        clip: ClipId::ROOT,
         image_source: Some(UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
             acacia_window::WindowId(1),
             acacia_ui_api::UiElementId::new(4, 1),

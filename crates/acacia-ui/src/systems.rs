@@ -70,7 +70,7 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 #[cfg(test)]
 use acacia_ui_paint::{
-    BatchKind, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
+    BatchKind, ClipId, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
     UiWorldSpaceDrawList,
 };
 #[cfg(test)]

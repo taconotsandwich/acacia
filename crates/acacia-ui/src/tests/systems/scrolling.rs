@@ -59,7 +59,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         draw_list
             .batches
             .iter()
-            .any(|batch| batch.scissor == Some([10, 10, 100, 50])),
+            .any(|batch| draw_list.scissor(batch) == Some([10, 10, 100, 50])),
         "overflow: scroll must paint through the viewport's stationary clip"
     );
 }

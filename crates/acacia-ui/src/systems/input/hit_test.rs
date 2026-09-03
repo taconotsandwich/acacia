@@ -25,15 +25,6 @@ impl HitTestRect {
             && point[1] >= self.top
             && point[1] <= self.bottom
     }
-
-    fn intersect(self, other: Self) -> Self {
-        Self {
-            left: self.left.max(other.left),
-            top: self.top.max(other.top),
-            right: self.right.min(other.right),
-            bottom: self.bottom.min(other.bottom),
-        }
-    }
 }
 
 struct HitTestContext<'a> {
@@ -48,10 +39,12 @@ struct HitTestWalkState {
     /// The space this node's box is measured in, and how that space reaches
     /// the canvas the pointer was reported in.
     space: crate::systems::coordinates::ChildSpace,
-    /// What ancestors confine this node to, in canvas space. Clips of
-    /// differently transformed ancestors have no common space other than that
-    /// one, which is why they are intersected there.
-    ancestor_clip: Option<HitTestRect>,
+    /// The clip this node is under, in the walk's own [`ClipTree`]. Paint
+    /// batches name a clip the same way, so a pointer is stopped by exactly
+    /// what the screen cut away. Clips of differently transformed ancestors
+    /// have no common space other than the canvas, which is why the tree is
+    /// built there.
+    clip: ClipId,
     /// Whether anything at this depth may be hit at all, which is what every
     /// box above decided about what it contains. `pointer-events` does not
     /// inherit, so this is how a box's answer reaches its descendants.
@@ -62,6 +55,7 @@ fn hit_test_node(
     context: &HitTestContext<'_>,
     idx: u32,
     walk_state: HitTestWalkState,
+    clips: &mut ClipTree,
     hovered_node: &mut Option<u32>,
 ) {
     let node = context.tree.node(idx);
@@ -112,9 +106,7 @@ fn hit_test_node(
             && style.pointer_events.hits_box()
             && style.visibility != Visibility::Hidden
             && contains_point
-            && walk_state
-                .ancestor_clip
-                .is_none_or(|clip| clip.contains(context.point))
+            && clips.contains(walk_state.clip, context.point)
         {
             *hovered_node = Some(idx);
         }
@@ -139,15 +131,8 @@ fn hit_test_node(
         Some(coordinates.transform.map_rect(local))
     });
     let descendant_clip = match clip_box {
-        Some(canvas_clip) => {
-            let rect = HitTestRect::of(canvas_clip);
-            Some(
-                walk_state
-                    .ancestor_clip
-                    .map_or(rect, |clip| clip.intersect(rect)),
-            )
-        }
-        None => walk_state.ancestor_clip,
+        Some(rect) => clips.push_rect(walk_state.clip, rect),
+        None => walk_state.clip,
     };
 
     // What this box says about what it contains, narrowed by what the boxes
@@ -160,9 +145,10 @@ fn hit_test_node(
             child_idx,
             HitTestWalkState {
                 space: child_space,
-                ancestor_clip: descendant_clip,
+                clip: descendant_clip,
                 reachable,
             },
+            clips,
             hovered_node,
         );
     });
@@ -176,14 +162,16 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
         inline_layout: &state.inline_layout,
         point: canvas_position,
     };
+    let mut clips = ClipTree::new();
     hit_test_node(
         &context,
         state.root(),
         HitTestWalkState {
             space: crate::systems::coordinates::ChildSpace::root(),
-            ancestor_clip: None,
+            clip: ClipId::ROOT,
             reachable: true,
         },
+        &mut clips,
         &mut hovered_node,
     );
     hovered_node

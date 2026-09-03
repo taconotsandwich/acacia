@@ -1,6 +1,9 @@
 use super::*;
 
 pub(super) struct UiBatchRenderInput<'a> {
+    /// The clips the batches name. A batch says which clip it was painted
+    /// under; the rectangle it scissors to is read from here.
+    pub(super) clips: &'a crate::clip::ClipTree,
     pub(super) pipeline_res: &'a UiPipelineRes,
     pub(super) gpu_buffers: &'a UiGpuBuffers,
     /// The first view matrix of the canvas these batches belong to. A batch
@@ -28,6 +31,7 @@ pub(super) fn render_ui_batches(
     input: UiBatchRenderInput<'_>,
 ) {
     let UiBatchRenderInput {
+        clips,
         pipeline_res,
         gpu_buffers,
         view_base,
@@ -41,8 +45,9 @@ pub(super) fn render_ui_batches(
         if batch.instance_count == 0 {
             continue;
         }
+        let scissor = clips.scissor(batch.clip);
         if let Some(target_rect) = target_rect {
-            match batch.scissor {
+            match scissor {
                 Some(scissor) => {
                     let Some([x, y, w, h]) = scale_scissor_to_target_rect(
                         scissor,
@@ -64,7 +69,7 @@ pub(super) fn render_ui_batches(
                 }
             }
         } else {
-            match batch.scissor {
+            match scissor {
                 Some(scissor) => {
                     let Some([x, y, w, h]) = clamp_scissor_to_render_target(scissor, render_target)
                     else {
@@ -300,6 +305,7 @@ pub(super) fn render_ui_entries(
             pass,
             &draw_list.batches[start..end],
             UiBatchRenderInput {
+                clips: &draw_list.clips,
                 pipeline_res,
                 gpu_buffers,
                 view_base: view_index,

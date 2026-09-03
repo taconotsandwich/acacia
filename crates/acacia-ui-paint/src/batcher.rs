@@ -3,13 +3,15 @@ use crate::instance::{UiImageSampler, UiImageSource};
 use crate::paint_list::PaintList;
 use crate::painter::UiPainter;
 
-/// Build a `UiDrawList` from a `PaintList` and the painter's current scissor state.
+/// Build a `UiDrawList` from a `PaintList` and the clip the painter is under.
 ///
-/// Sequential batching: all rect instances first, then all text instances.
-/// Batches break on scissor changes.
+/// Sequential batching: all rect instances first, then all text instances. The
+/// list carries the painter's clips so its batches can name the one they were
+/// emitted under.
 pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawList {
     let mut draw_list = UiDrawList::new();
-    let scissor = painter.current_scissor();
+    draw_list.clips = painter.clips().clone();
+    let clip = painter.current_clip();
 
     // Shadows rendered before rects so outset shadows appear behind elements
     if !paint_list.shadows.is_empty() {
@@ -17,7 +19,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Shadow,
             instance_start: 0,
             instance_count: paint_list.shadows.len() as u32,
-            scissor,
+            clip,
             image_source: None,
             image_sampler: UiImageSampler::default(),
             transform: None,
@@ -33,7 +35,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Rect,
             instance_start: 0,
             instance_count: paint_list.rects.len() as u32,
-            scissor,
+            clip,
             image_source: None,
             image_sampler: UiImageSampler::default(),
             transform: None,
@@ -49,7 +51,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Text,
             instance_start: 0,
             instance_count: paint_list.text.len() as u32,
-            scissor,
+            clip,
             image_source: None,
             image_sampler: UiImageSampler::default(),
             transform: None,
@@ -73,7 +75,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
                     kind: BatchKind::Image,
                     instance_start: image_start,
                     instance_count: image_end - image_start,
-                    scissor,
+                    clip,
                     image_source: Some(source.clone()),
                     image_sampler: sampler,
                     transform: None,
@@ -95,7 +97,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Image,
             instance_start: image_start,
             instance_count: image_end - image_start,
-            scissor,
+            clip,
             image_source: Some(source.clone()),
             image_sampler: sampler,
             transform: None,

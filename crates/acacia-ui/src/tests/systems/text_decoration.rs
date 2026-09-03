@@ -348,14 +348,16 @@ fn a_wavy_rule_swings_below_the_placement_a_solid_rule_uses() {
 }
 
 /// A rule is emitted into the geometry of the node whose glyphs it marks, so
-/// whatever clips those glyphs clips it too, in the same batch scissor.
+/// whatever clips those glyphs clips it too: both batches name the one clip the
+/// node stated, rather than each carrying a rectangle of its own.
 #[test]
 fn a_rule_is_clipped_with_the_glyphs_it_marks() {
     let (world, _) = painted_decoration(
         "text-decoration: underline; overflow: hidden; width: 40px;",
         "Handgloves and gloves again",
     );
-    let batches = &world.resource::<UiDrawList>().batches;
+    let draw_list = world.resource::<UiDrawList>();
+    let batches = &draw_list.batches;
 
     let text = batches
         .iter()
@@ -366,11 +368,11 @@ fn a_rule_is_clipped_with_the_glyphs_it_marks() {
         .find(|batch| batch.kind == BatchKind::Rect)
         .expect("the underline should be batched");
     assert!(
-        text.scissor.is_some(),
+        draw_list.scissor(text).is_some(),
         "the clip should reach the glyphs: {batches:?}"
     );
     assert_eq!(
-        rule.scissor, text.scissor,
+        rule.clip, text.clip,
         "a rule is clipped exactly like the run it marks: {batches:?}"
     );
 }

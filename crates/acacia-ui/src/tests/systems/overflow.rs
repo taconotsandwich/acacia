@@ -35,7 +35,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let scissor = draw_list
         .batches
         .iter()
-        .filter_map(|batch| batch.scissor)
+        .filter_map(|batch| draw_list.scissor(batch))
         .find(|scissor| scissor[2] == 50)
         .expect("the clipped axis scissors what the child paints");
     assert_eq!(scissor[0], 0, "the clipped axis keeps the box's edges");

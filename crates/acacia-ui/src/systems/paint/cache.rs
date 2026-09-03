@@ -94,7 +94,6 @@ pub(super) fn paint_node_cached(
     generated: &GeneratedBoxes,
     idx: u32,
     space: ChildSpace,
-    painter: &mut UiPainter,
     builder: &mut DrawListBuilder,
 ) {
     let node = view.node(idx);
@@ -234,12 +233,12 @@ pub(super) fn paint_node_cached(
         replay_outline_with_opacity(geometry, builder, opacity);
     }
 
-    // Clip management always runs regardless of dirty state so that the
-    // scissor stack remains correct for child nodes. The rectangle comes from
-    // the used overflow of both axes, so a box that clips one axis alone
-    // leaves the other unbounded. It is stated in the box's own space and
-    // then mapped into the canvas, because a scissor is a rectangle of the
-    // render target however the box that asked for it is transformed.
+    // Clip management always runs regardless of dirty state so that the clip
+    // the children paint under stays correct. The rectangle comes from the used
+    // overflow of both axes, so a box that clips one axis alone leaves the
+    // other unbounded. It is stated in the box's own space and then mapped into
+    // the canvas, because the clip tree nests rectangles of the render target
+    // however the boxes that asked for them are transformed.
     let clip = style
         .overflow()
         .clip_box([
@@ -250,9 +249,8 @@ pub(super) fn paint_node_cached(
         ])
         .map(|local| coordinates.transform.map_rect(local));
     let clip_pushed = clip.is_some();
-    if let Some([x, y, width, height]) = clip {
-        painter.push_clip(x, y, width, height);
-        builder.set_scissor(painter.current_scissor());
+    if let Some(rect) = clip {
+        builder.push_clip(rect);
     }
 
     if let Some(geometry) = painted {
@@ -287,7 +285,6 @@ pub(super) fn paint_node_cached(
             generated,
             child_idx,
             ChildSpace::from(coordinates),
-            painter,
             builder,
         );
     });
@@ -303,8 +300,7 @@ pub(super) fn paint_node_cached(
     );
 
     if clip_pushed {
-        painter.pop_clip();
-        builder.set_scissor(painter.current_scissor());
+        builder.pop_clip();
     }
 }
 

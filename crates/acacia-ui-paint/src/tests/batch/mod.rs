@@ -18,7 +18,7 @@ fn clear_resets_draw_list() {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
-        scissor: None,
+        clip: ClipId::ROOT,
         image_source: None,
         image_sampler: UiImageSampler::default(),
         transform: None,

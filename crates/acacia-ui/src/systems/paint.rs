@@ -4,10 +4,10 @@ use acacia_ecs::World;
 use acacia_ui_controls::TextSelection;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
-    BatchKind, NineSliceSource, UiBackgroundImageLayout, UiBackgroundPositionAxis,
+    BatchKind, ClipId, NineSliceSource, UiBackgroundImageLayout, UiBackgroundPositionAxis,
     UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBatch, UiCanvasDrawEntry,
     UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength, UiImagePlacement,
-    UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiOverlayDrawList, UiPainter,
+    UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiOverlayDrawList,
     UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{

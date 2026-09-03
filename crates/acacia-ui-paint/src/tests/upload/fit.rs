@@ -188,7 +188,7 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
         kind: BatchKind::Image,
         instance_start: 0,
         instance_count: 1,
-        scissor: None,
+        clip: ClipId::ROOT,
         image_source: Some(source.clone()),
         image_sampler: UiImageSampler::default(),
         transform: None,

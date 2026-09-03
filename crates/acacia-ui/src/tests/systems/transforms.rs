@@ -192,7 +192,7 @@ fn a_transformed_clipping_box_confines_its_descendants_where_it_is_drawn() {
     let scissor = draw_list
         .batches
         .iter()
-        .filter_map(|batch| batch.scissor)
+        .filter_map(|batch| draw_list.scissor(batch))
         .find(|scissor| scissor[2] == 50)
         .expect("the clipping box scissors what the child paints");
     assert_eq!(

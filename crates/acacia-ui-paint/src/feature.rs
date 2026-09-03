@@ -410,6 +410,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                         pass,
                         &draw_list.batches[start..end],
                         UiBatchRenderInput {
+                            clips: &draw_list.clips,
                             pipeline_res: &pipeline_res,
                             gpu_buffers: &gpu_buffers,
                             view_base: view_index,

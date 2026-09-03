@@ -6,7 +6,10 @@ use super::*;
 
 pub(super) struct DrawListBuilder {
     draw_list: UiDrawList,
-    current_scissor: Option<[u32; 4]>,
+    /// The clips the walk has open, innermost last. The nesting behind them
+    /// lives in the draw list's own tree; this is only the path down it.
+    open_clips: Vec<ClipId>,
+    current_clip: ClipId,
     current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
@@ -27,7 +30,8 @@ impl DrawListBuilder {
     pub(super) fn new() -> Self {
         Self {
             draw_list: UiDrawList::new(),
-            current_scissor: None,
+            open_clips: Vec::new(),
+            current_clip: ClipId::ROOT,
             current_batch_kind: None,
             shadow_batch_start: 0,
             rect_batch_start: 0,
@@ -91,10 +95,32 @@ impl DrawListBuilder {
         };
     }
 
-    pub(super) fn set_scissor(&mut self, scissor: Option<[u32; 4]>) {
-        if scissor != self.current_scissor {
+    /// Clip everything pushed from here until the matching [`Self::pop_clip`]
+    /// to `rect`, inside whatever already clipped it.
+    pub(super) fn push_clip(&mut self, rect: [f32; 4]) {
+        let clip = self.draw_list.clips.push_rect(self.current_clip, rect);
+        self.open_clips.push(clip);
+        self.enter_clip(clip);
+    }
+
+    pub(super) fn pop_clip(&mut self) {
+        self.open_clips.pop();
+        let clip = self.open_clips.last().copied().unwrap_or(ClipId::ROOT);
+        self.enter_clip(clip);
+    }
+
+    /// Drop every open clip, so what is pushed next is cut by nothing.
+    pub(super) fn clip_to_root(&mut self) {
+        self.open_clips.clear();
+        self.enter_clip(ClipId::ROOT);
+    }
+
+    /// A batch is drawn under exactly one clip, so changing clip ends the one
+    /// being built.
+    fn enter_clip(&mut self, clip: ClipId) {
+        if clip != self.current_clip {
             self.flush_active();
-            self.current_scissor = scissor;
+            self.current_clip = clip;
         }
     }
 
@@ -239,7 +265,7 @@ impl DrawListBuilder {
                 kind,
                 instance_start,
                 instance_count,
-                scissor: self.current_scissor,
+                clip: self.current_clip,
                 image_source,
                 image_sampler,
                 transform: self.current_transform,

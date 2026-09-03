@@ -42,7 +42,6 @@ pub fn ui_paint_system(world: &mut World) {
         overlay_builder.begin_canvas();
         let batch_start = overlay_builder.batch_len();
 
-        let mut painter = UiPainter::new();
         let root = state.root();
         let focused_node = state.focused_node;
         let selection = state.selection;
@@ -65,7 +64,6 @@ pub fn ui_paint_system(world: &mut World) {
             &state.generated,
             root,
             ChildSpace::root(),
-            &mut painter,
             &mut overlay_builder,
         );
         overlay_builder.flush();
@@ -74,7 +72,7 @@ pub fn ui_paint_system(world: &mut World) {
         // as the canvas content. A preview world mounts exactly one canvas, and
         // shipped games never carry the resource, so this stays a no-op for them.
         if let Some((rect, color, thickness)) = selection_highlight {
-            overlay_builder.set_scissor(None);
+            overlay_builder.clip_to_root();
             overlay_builder.set_transform(None);
             push_selection_highlight(&mut overlay_builder, rect, color, thickness);
             overlay_builder.flush();

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::Resource;
 
+use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
     UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance,
     UiShadowInstance, UiTextInstance,
@@ -38,7 +39,10 @@ pub struct UiBatch {
     pub kind: BatchKind,
     pub instance_start: u32,
     pub instance_count: u32,
-    pub scissor: Option<[u32; 4]>,
+    /// The clip this batch is drawn under, naming a node of the owning draw
+    /// list's [`ClipTree`]. The rectangle it comes to is read from there rather
+    /// than carried here, so nested clipping is stated once for the frame.
+    pub clip: ClipId,
     /// Where an `Image` batch's pixels come from: a catalog key, or the
     /// dynamic source one mounted element owns. `None` for non-image batches.
     pub image_source: Option<UiImageSource>,
@@ -64,6 +68,9 @@ pub struct UiBatch {
 #[derive(Clone)]
 pub struct UiDrawList {
     pub batches: Vec<UiBatch>,
+    /// Every clip the frame's batches are drawn under, nested once here rather
+    /// than intersected again per batch.
+    pub clips: ClipTree,
     pub rect_instances: Vec<UiRectInstance>,
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
@@ -172,6 +179,7 @@ impl UiDrawList {
     pub fn new() -> Self {
         Self {
             batches: Vec::new(),
+            clips: ClipTree::new(),
             rect_instances: Vec::new(),
             text_instances: Vec::new(),
             shadow_instances: Vec::new(),
@@ -183,12 +191,19 @@ impl UiDrawList {
 
     pub fn clear(&mut self) {
         self.batches.clear();
+        self.clips.clear();
         self.rect_instances.clear();
         self.text_instances.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();
         self.gradient_instances.clear();
         self.nine_slice.clear();
+    }
+
+    /// The scissor rectangle `batch` is drawn with, or `None` when its clip
+    /// leaves the whole target free.
+    pub fn scissor(&self, batch: &UiBatch) -> Option<[u32; 4]> {
+        self.clips.scissor(batch.clip)
     }
 }
 

@@ -201,5 +201,8 @@ fn scissor_propagated_to_batches() {
 
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 1);
-    assert_eq!(draw_list.batches[0].scissor, Some([10, 20, 100, 80]));
+    assert_eq!(
+        draw_list.scissor(&draw_list.batches[0]),
+        Some([10, 20, 100, 80])
+    );
 }

@@ -26,6 +26,7 @@ include!("text_input_undo.rs");
 include!("text_input_ime.rs");
 include!("scrolling.rs");
 include!("overflow.rs");
+include!("clip_tree.rs");
 include!("visual_order.rs");
 include!("inline_layout.rs");
 include!("text_scale.rs");
