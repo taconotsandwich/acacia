@@ -30,6 +30,7 @@ use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
+use crate::semantics::UiSemanticTree;
 
 pub use identity::UiHandleRefusal;
 
@@ -68,6 +69,20 @@ pub struct MountedNode {
 }
 
 impl MountedNode {
+    /// Record this node's damage.
+    ///
+    /// Anything that changes how a node resolves, lays out or draws can change
+    /// what it means to a reader, so every damage recorded here stales the
+    /// semantic derivation with it. The semantics pass is the only one that
+    /// clears that flag, which is why it survives the style, layout and paint
+    /// passes clearing their own.
+    pub fn mark(&mut self, flags: DirtyFlags) {
+        if flags.is_empty() {
+            return;
+        }
+        self.dirty |= flags | DirtyFlags::SEMANTICS_DIRTY;
+    }
+
     /// A node that has been mounted but not yet resolved, laid out or painted.
     fn new() -> Self {
         Self {
@@ -225,6 +240,9 @@ pub struct MountedUiInstance {
     pub(crate) text_composition: Option<UiTextComposition>,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
+    /// What this mount currently means, derived from the nodes above. Refreshed
+    /// by the semantics pass while any node carries `SEMANTICS_DIRTY`.
+    semantics: UiSemanticTree,
 }
 
 impl MountedUiInstance {
@@ -278,6 +296,7 @@ impl MountedUiInstance {
             caret: 0,
             text_composition: None,
             compositor_opacity: HashMap::new(),
+            semantics: UiSemanticTree::default(),
         }
     }
 
@@ -333,7 +352,7 @@ impl MountedUiInstance {
     /// this instance's.
     pub fn mark_dirty(&mut self, index: u32, flags: DirtyFlags) {
         let (dom, nodes) = self.split_mut();
-        nodes[index as usize].dirty |= flags;
+        nodes[index as usize].mark(flags);
         if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
             let mut current = dom.nodes[index as usize].parent;
             while let Some(parent_idx) = current {
@@ -343,7 +362,7 @@ impl MountedUiInstance {
                 {
                     break;
                 }
-                nodes[parent_idx as usize].dirty |= DirtyFlags::LAYOUT_DIRTY;
+                nodes[parent_idx as usize].mark(DirtyFlags::LAYOUT_DIRTY);
                 current = dom.nodes[parent_idx as usize].parent;
             }
         }
@@ -351,7 +370,7 @@ impl MountedUiInstance {
             let mut stack = dom.nodes[index as usize].children.clone();
             while let Some(child_idx) = stack.pop() {
                 stack.extend_from_slice(&dom.nodes[child_idx as usize].children);
-                nodes[child_idx as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+                nodes[child_idx as usize].mark(DirtyFlags::STYLE_DIRTY);
             }
         }
     }
@@ -360,13 +379,35 @@ impl MountedUiInstance {
     /// a stylesheet arriving, a font database that gained faces.
     pub fn mark_all_dirty(&mut self, flags: DirtyFlags) {
         for node in &mut self.nodes {
-            node.dirty |= flags;
+            node.mark(flags);
         }
     }
 
     /// Whether any node is waiting for `flags`.
     pub fn any_dirty(&self, flags: DirtyFlags) -> bool {
         self.nodes.iter().any(|node| node.dirty.intersects(flags))
+    }
+
+    /// What this mount means, as of the last refresh.
+    pub fn semantics(&self) -> &UiSemanticTree {
+        &self.semantics
+    }
+
+    /// Derive the semantic tree again when a node says it is stale, and report
+    /// whether it was derived.
+    ///
+    /// Clearing the flag is this pass's alone: the style, layout and paint
+    /// passes clear only their own, so a change any of them recorded is still
+    /// waiting here however late in the frame semantics runs.
+    pub fn refresh_semantics(&mut self) -> bool {
+        if !self.any_dirty(DirtyFlags::SEMANTICS_DIRTY) {
+            return false;
+        }
+        self.semantics = self.derive_semantics();
+        for node in &mut self.nodes {
+            node.dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
+        }
+        true
     }
 }
 

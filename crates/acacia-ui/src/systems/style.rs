@@ -265,7 +265,7 @@ pub(super) fn resolve_styles_for_canvas(
         let damage = damage_between(&old_style, &computed);
         state.nodes[i].computed_style = computed;
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
-        state.nodes[i].dirty.insert(DirtyFlags::from(damage));
+        state.nodes[i].mark(DirtyFlags::from(damage));
 
         let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
         if let Some(taffy_id) = state.nodes[i].taffy_node {
@@ -309,7 +309,7 @@ fn restyle_custom_property_readers(
             continue;
         }
         if inherited.iter().any(|name| dependencies.reads(name)) {
-            nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+            nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
         }
         restyle_custom_property_readers(dom, nodes, child, &inherited);
     }
@@ -324,7 +324,7 @@ fn restyle_custom_property_readers(
 /// walk further down: a child that pins its font size stops it.
 fn restyle_inherited_font_size(dom: &DomTree, nodes: &mut [MountedNode], node: u32) {
     for &child in &dom.nodes[node as usize].children {
-        nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+        nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
     }
 }
 
@@ -355,7 +355,7 @@ fn restyle_viewport_readers(
         if (width_changed && dependencies.viewport_width())
             || (height_changed && dependencies.viewport_height())
         {
-            node.dirty |= DirtyFlags::STYLE_DIRTY;
+            node.mark(DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -382,7 +382,7 @@ fn restyle_root_font_size_readers(
             style.unit_dependencies.root_font()
         };
         if reads_root {
-            nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+            nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
         }
         restyle_root_font_size_readers(dom, nodes, child, root_font_size);
     }
@@ -487,10 +487,10 @@ pub(super) fn tick_transitions_for_canvas(
         }
 
         if any_paint {
-            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+            node.mark(DirtyFlags::PAINT_DIRTY);
         }
         if any_layout {
-            node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+            node.mark(DirtyFlags::LAYOUT_DIRTY);
             // Also update the taffy style so layout reflects the
             // interpolated value.
             let taffy_style = computed_to_taffy(&node.computed_style);

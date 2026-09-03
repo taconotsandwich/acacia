@@ -202,6 +202,25 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
     );
 }
 
+/// The schedule derives semantics with everything else a frame settles, so a
+/// platform client reading between frames never sees a stale tree.
+#[test]
+fn a_frame_leaves_every_canvas_semantics_current() {
+    let (mut app, canvas) = action_probe_app();
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let store = app.world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).expect("the canvas mounted");
+    assert!(
+        !state.semantics().is_empty(),
+        "the frame derived what the document means"
+    );
+    assert!(
+        !state.any_dirty(acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY),
+        "the pass consumed the damage it derived from"
+    );
+}
+
 /// A mount published in one frame's `LateUpdate` is still readable from the
 /// next frame's `Update` through a cursor. The stream never drains, so
 /// opening a new frame does not hide what a consumer has not read yet.

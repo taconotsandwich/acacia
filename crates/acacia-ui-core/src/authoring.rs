@@ -34,6 +34,9 @@ const ACTION_SCENARIO: &str = "ui_actions";
 /// Coverage owner of the binding surface.
 const BINDING_SCENARIO: &str = "ui_bindings";
 
+/// Coverage owner of the accessibility surface.
+const ACCESSIBILITY_SCENARIO: &str = "ui_accessibility";
+
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 
@@ -70,6 +73,17 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "step",
 ];
 
+/// Attributes the semantic tree reads: what an element is called, what it is,
+/// what more there is to say about it, and what it holds. Each one names the
+/// derived fact it replaces, so an author states a meaning the engine cannot
+/// derive rather than repeating one it can.
+const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
+    "accessibility-role",
+    "accessibility-label",
+    "accessibility-description",
+    "accessibility-value",
+];
+
 /// Every element and attribute the engine itself implements.
 ///
 /// # Panics
@@ -95,6 +109,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (&["data-action"][..], ACTION_SCENARIO),
+        (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
     ];
     for (names, scenario) in attributes {
         fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);

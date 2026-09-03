@@ -10,12 +10,13 @@ use crate::action_stream::UiActionStream;
 use crate::mounted::MountedDom;
 
 mod canvas_sync;
-mod controls;
+pub(crate) mod controls;
 pub(crate) mod coordinates;
 mod inline_layout;
 mod input;
 mod layout;
 mod paint;
+mod semantics;
 mod style;
 mod text;
 
@@ -95,6 +96,7 @@ use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucke
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};
+pub use semantics::ui_semantics_system;
 pub(crate) use style::UiTransitionScratch;
 #[cfg(test)]
 use style::{resolve_styles_for_canvas, tick_transitions_for_canvas};

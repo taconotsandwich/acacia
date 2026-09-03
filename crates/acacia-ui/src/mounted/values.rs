@@ -166,8 +166,10 @@ impl MountedUiInstance {
 
     /// Write one value onto a mounted element, reporting whether it changed.
     ///
-    /// Nothing about damage is decided here: a caller that knows what the value
-    /// costs marks it.
+    /// What the write costs to lay out or paint is not decided here: a caller
+    /// that knows marks it. What it costs a reader is not the caller's to know
+    /// -- a mounted value is control state, and a control that changed says
+    /// something else -- so the semantic derivation is staled here.
     pub fn set_value_at(&mut self, idx: u32, name: &str, value: &str) -> bool {
         if self.view().value(idx, name) == Some(value) {
             return false;
@@ -177,6 +179,9 @@ impl MountedUiInstance {
             Some(slot) => slot.1 = value.to_owned(),
             None => values.push((name.to_owned(), value.to_owned())),
         }
+        self.nodes[idx as usize]
+            .dirty
+            .insert(DirtyFlags::SEMANTICS_DIRTY);
         true
     }
 
@@ -198,9 +203,7 @@ impl MountedUiInstance {
         let target = slot.text.unwrap_or(element);
         self.nodes[target as usize].text = Some(value.to_owned());
         self.mark_dirty(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        self.nodes[element as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
+        self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
         Ok(true)
     }
 

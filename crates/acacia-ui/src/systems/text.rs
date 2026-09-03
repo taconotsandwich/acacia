@@ -118,7 +118,7 @@ fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
         let derives_text =
             !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
         if is_text || derives_text {
-            state.nodes[i].dirty.insert(flags);
+            state.nodes[i].mark(flags);
         }
     }
 }

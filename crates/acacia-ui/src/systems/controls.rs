@@ -49,7 +49,7 @@ pub(super) struct TextInputPaintState<'a> {
 /// vocabulary matches the authoring templates (`toggle`/`slider`/`input`) and
 /// the runtime `<button>` element.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum ControlKind {
+pub(crate) enum ControlKind {
     Button,
     Toggle,
     Slider,
@@ -58,7 +58,7 @@ pub(super) enum ControlKind {
 
 /// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
-pub(super) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
+pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
         "button" => Some(ControlKind::Button),
         "toggle" => Some(ControlKind::Toggle),
@@ -86,7 +86,7 @@ pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> O
 /// Events targeted at descendants of disabled controls are suppressed as a
 /// unit; otherwise a nested decorative element could still activate the
 /// disabled control's enabled ancestor or leak pointer events to consumers.
-pub(super) fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
+pub(crate) fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
         if control_kind(view, idx).is_some() && view.is_disabled(idx) {
@@ -115,7 +115,7 @@ fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> 
 
 /// The slider's `(min, max)` range, defaulting to `0.0..=1.0` to match the C#
 /// `Slider` control. A `max` below `min` collapses to a zero-width range.
-pub(super) fn slider_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
+pub(crate) fn slider_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
     let min = parse_value_f32(view, idx, "min", 0.0);
     let max = parse_value_f32(view, idx, "max", 1.0);
     acacia_ui_controls::normalize(min, max)
@@ -123,7 +123,7 @@ pub(super) fn slider_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
 
 /// The slider's current value, clamped into its range. Absent `value` reads as
 /// `min`.
-pub(super) fn slider_value(view: MountedDom<'_>, idx: u32) -> f32 {
+pub(crate) fn slider_value(view: MountedDom<'_>, idx: u32) -> f32 {
     let (min, max) = slider_range(view, idx);
     parse_value_f32(view, idx, "value", min).clamp(min, max)
 }

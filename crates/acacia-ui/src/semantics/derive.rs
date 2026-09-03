@@ -1,0 +1,222 @@
+//! Deriving the semantic tree from one mounted document.
+//!
+//! Every fact is read from the mounted instance: the role from what the element
+//! is, the name and description from what the author wrote and what the element
+//! says, the value and state from the mounted control state the input path
+//! already drives, and the bounds from the layout the player sees. Nothing is
+//! stored twice, and nothing here writes.
+
+use acacia_ui_api::UiElementId;
+use acacia_ui_style::{Display, Visibility};
+
+use super::{
+    UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,
+    UiSemanticValue, DESCRIPTION_ATTRIBUTE, LABEL_ATTRIBUTE, ROLE_ATTRIBUTE, VALUE_ATTRIBUTE,
+};
+use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::systems::controls::{
+    control_kind, is_within_disabled_control, slider_range, slider_value, ControlKind,
+};
+
+impl MountedUiInstance {
+    /// What this mount means, derived from its nodes and the state on them.
+    pub fn derive_semantics(&self) -> UiSemanticTree {
+        let mut nodes = Vec::new();
+        visit(self, self.root(), None, &mut nodes);
+        let root = nodes.first().map(|node| node.id);
+        let focus = self
+            .focused_node
+            .map(|node| self.identify(node))
+            .filter(|id| nodes.iter().any(|node| node.id == *id));
+        UiSemanticTree { root, focus, nodes }
+    }
+}
+
+/// Walk one node and everything under it, appending what is perceivable.
+///
+/// `parent` is the position in `out` of the nearest included ancestor. An
+/// element hidden by `visibility` contributes nothing itself but keeps that
+/// ancestor for its children, so a descendant that resolves back to visible
+/// reappears in the tree exactly where a reader would expect it.
+fn visit(
+    instance: &MountedUiInstance,
+    index: u32,
+    parent: Option<usize>,
+    out: &mut Vec<UiSemanticNode>,
+) {
+    let view = instance.view();
+    if !view.node(index).is_element() {
+        return;
+    }
+    let style = view.style(index);
+    if style.display == Display::None {
+        // Out of layout, paint and hit testing, and out of semantics with them.
+        return;
+    }
+    let included = if style.visibility == Visibility::Hidden {
+        parent
+    } else {
+        let position = out.len();
+        let parent_id = parent.map(|slot| out[slot].id);
+        out.push(node_for(instance, index, parent_id));
+        if let Some(slot) = parent {
+            let id = out[position].id;
+            out[slot].children.push(id);
+        }
+        Some(position)
+    };
+    for &child in view.children(index) {
+        visit(instance, child, included, out);
+    }
+}
+
+/// One included element.
+fn node_for(
+    instance: &MountedUiInstance,
+    index: u32,
+    parent: Option<UiElementId>,
+) -> UiSemanticNode {
+    let view = instance.view();
+    let role = role_of(instance, index);
+    let state = state_of(instance, index, role);
+    UiSemanticNode {
+        id: instance.identify(index),
+        node: index,
+        role,
+        name: name_of(view, index, role),
+        description: authored(view, index, DESCRIPTION_ATTRIBUTE),
+        value: value_of(view, index, role),
+        state,
+        bounds: instance
+            .layout_rect(index)
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height])
+            .unwrap_or_default(),
+        parent,
+        children: Vec::new(),
+        actions: actions_of(role, state),
+    }
+}
+
+/// One authored or written attribute, when it says something.
+fn authored(view: MountedDom<'_>, index: u32, name: &str) -> Option<String> {
+    view.value(index, name)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+}
+
+/// The role an author named, or the one the element derives from what it is.
+fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
+    let view = instance.view();
+    if let Some(named) = view
+        .value(index, ROLE_ATTRIBUTE)
+        .and_then(UiSemanticRole::from_authored)
+    {
+        return named;
+    }
+    if index == instance.root() {
+        return UiSemanticRole::Document;
+    }
+    match control_kind(view, index) {
+        Some(ControlKind::Button) => return UiSemanticRole::Button,
+        Some(ControlKind::Toggle) => return UiSemanticRole::CheckBox,
+        Some(ControlKind::Slider) => return UiSemanticRole::Slider,
+        Some(ControlKind::TextInput) => return UiSemanticRole::TextInput,
+        None => {}
+    }
+    if view.node(index).tag == "img" {
+        return UiSemanticRole::Image;
+    }
+    // Text an element carries itself is what a reader announces; a box that
+    // only arranges other elements is announced as the group it is.
+    let carries_text = view
+        .children(index)
+        .iter()
+        .all(|child| !view.node(*child).is_element())
+        && view
+            .direct_text_content(index)
+            .is_some_and(|text| !text.trim().is_empty());
+    if carries_text {
+        UiSemanticRole::Label
+    } else {
+        UiSemanticRole::Group
+    }
+}
+
+/// What the element is called.
+///
+/// An authored `accessibility-label` always wins. An image falls back to its
+/// `alt` text, and everything but a text input -- whose text is its value, not
+/// its name -- falls back to the text it carries.
+fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<String> {
+    if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
+        return Some(label);
+    }
+    if role == UiSemanticRole::Image {
+        return authored(view, index, "alt");
+    }
+    if role == UiSemanticRole::TextInput {
+        return None;
+    }
+    view.direct_text_content(index)
+        .filter(|text| !text.trim().is_empty())
+}
+
+/// The value the element holds.
+fn value_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> UiSemanticValue {
+    if let Some(authored) = authored(view, index, VALUE_ATTRIBUTE) {
+        return UiSemanticValue::Text(authored);
+    }
+    match role {
+        UiSemanticRole::CheckBox => UiSemanticValue::Toggle(view.is_checked(index)),
+        UiSemanticRole::Slider => {
+            let (min, max) = slider_range(view, index);
+            UiSemanticValue::Number {
+                value: slider_value(view, index),
+                min,
+                max,
+            }
+        }
+        UiSemanticRole::TextInput => {
+            UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default())
+        }
+        _ => UiSemanticValue::None,
+    }
+}
+
+/// What is true of the element right now.
+fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> UiSemanticState {
+    let view = instance.view();
+    UiSemanticState {
+        disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
+        focused: instance.focused_node == Some(index),
+        checked: role == UiSemanticRole::CheckBox && view.is_checked(index),
+    }
+}
+
+/// What the runtime can actually carry out for this element.
+///
+/// A disabled control offers nothing, and focus is offered only where the
+/// ordinary focus path already seats it, so no action here is a promise the
+/// pointer and keyboard paths cannot keep.
+fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions {
+    if state.disabled {
+        return UiSemanticActions::default();
+    }
+    match role {
+        UiSemanticRole::Button | UiSemanticRole::CheckBox => UiSemanticActions {
+            invoke: true,
+            ..UiSemanticActions::default()
+        },
+        UiSemanticRole::Slider => UiSemanticActions {
+            focus: true,
+            set_value: true,
+            ..UiSemanticActions::default()
+        },
+        UiSemanticRole::TextInput => UiSemanticActions {
+            focus: true,
+            set_text: true,
+            ..UiSemanticActions::default()
+        },
+        _ => UiSemanticActions::default(),
+    }
+}

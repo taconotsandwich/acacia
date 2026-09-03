@@ -89,7 +89,7 @@ pub fn ui_layout_system(world: &mut World) {
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
-            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+            node.mark(DirtyFlags::PAINT_DIRTY);
         }
     }
 }

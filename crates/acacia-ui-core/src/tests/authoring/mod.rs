@@ -47,6 +47,20 @@ fn every_binding_attribute_the_compiler_understands_is_authorable() {
 }
 
 #[test]
+fn every_accessibility_attribute_the_semantic_tree_reads_is_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+
+    for stated in [
+        "accessibility-role",
+        "accessibility-label",
+        "accessibility-description",
+        "accessibility-value",
+    ] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    }
+}
+
+#[test]
 fn no_element_or_attribute_is_declared_twice() {
     let mut elements = names(UiAuthoringEntryKind::Element);
     let count = elements.len();

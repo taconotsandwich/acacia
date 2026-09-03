@@ -6,6 +6,9 @@ bitflags::bitflags! {
         const STYLE_DIRTY = 0x01;
         const LAYOUT_DIRTY = 0x02;
         const PAINT_DIRTY = 0x04;
+        /// The semantic tree must be derived again: what this node means to a
+        /// platform accessibility client may have changed.
+        const SEMANTICS_DIRTY = 0x08;
     }
 }
 
