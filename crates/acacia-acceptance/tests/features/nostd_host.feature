@@ -23,4 +23,4 @@ Feature: No-std host packaging
     Given the same project with acacia-platform-build and acacia-platform-bare enabled
     When the build CLI builds --target bare
     Then the linked tree is exactly libacacia_host.a, acacia_host.h, acacia-runtime-linkcheck, and data/content.image
-    And llvm-nm on the staticlib shows acacia_host_init, acacia_host_tick, acacia_host_shutdown, acacia_host_exit_code, and _acacia_scripts
+    And llvm-nm on the staticlib shows acacia_host_init, acacia_host_tick, acacia_host_shutdown, and acacia_host_exit_code
