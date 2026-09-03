@@ -20,6 +20,25 @@ pub(super) struct SelectedRun {
     pub(super) color: Color,
 }
 
+/// The pixels an element presents as its own content, rather than as a
+/// backdrop behind its children.
+///
+/// Two things reach paint this way and are the same thing to it: the surface a
+/// package attached to the element, and the catalog image an `<img>` names in
+/// `src`. Both are replaced content, so both are fitted by `object-fit` and
+/// `object-position` and both paint over whatever the element's background
+/// longhands drew.
+#[derive(Clone, Copy, Default)]
+pub(super) enum ReplacedImage<'a> {
+    /// The surface a package attached to this element.
+    Dynamic(UiDynamicSourceId),
+    /// The catalog image key an `<img>` element names.
+    Asset(&'a str),
+    /// The element presents no pixels of its own.
+    #[default]
+    None,
+}
+
 /// Emit geometry for a single DOM node with an explicit opacity override.
 ///
 /// Used by compositor layer promotion to emit geometry at opacity=1.0 so the
@@ -29,8 +48,7 @@ pub(super) struct SelectedRun {
 /// `text_color` overrides the computed `color` for this node's glyphs only. It
 /// carries the muted colour of a control's derived placeholder, which paints
 /// through this one text path rather than a parallel one.
-/// `dynamic_image` is the source a package attached to this element, which
-/// stands in for the catalog `background-image` a style would otherwise name.
+/// `replaced` is the element's own content, painted over its background.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_node_geometry_with_opacity(
     style: &ComputedStyle,
@@ -39,7 +57,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     opacity: f32,
     text_positioning: TextPositioning,
     text_color: Option<Color>,
-    dynamic_image: Option<UiDynamicSourceId>,
+    replaced: ReplacedImage<'_>,
     selected: Option<&SelectedRun>,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
@@ -84,31 +102,32 @@ pub(super) fn emit_node_geometry_with_opacity(
         ));
     }
 
-    // Background image, or the dynamic source a package attached in its place.
-    // An attached source outranks the style: the element exists to present what
-    // its package produces, and the box, the layout rules and the UVs are the
-    // same either way.
-    let image_source = match dynamic_image {
-        Some(id) => Some(UiImageSource::Dynamic(id)),
-        None if !style.background_image.is_empty() => {
-            Some(UiImageSource::Asset(style.background_image.clone()))
-        }
-        None => None,
+    // Background image: a backdrop behind the element's own content, sized and
+    // tiled by the background longhands.
+    let paints = layout.width > 0.0 && layout.height > 0.0;
+    if paints && !style.background_image.is_empty() {
+        geo.images.push(UiImageInstance {
+            source: UiImageSource::Asset(style.background_image.clone()),
+            instance: image_quad(layout, opacity),
+            placement: UiImagePlacement::Background(ui_background_image_layout(style)),
+        });
+    }
+
+    // The element's own pixels, over that backdrop. A package's attached
+    // surface and an `<img>`'s catalog image are the same kind of content and
+    // are fitted the same way, so a video and a photograph letterbox alike
+    // rather than one stretching because it arrived down a different path.
+    let replaced_source = match replaced {
+        ReplacedImage::Dynamic(id) => Some(UiImageSource::Dynamic(id)),
+        ReplacedImage::Asset(key) if !key.is_empty() => Some(UiImageSource::Asset(key.to_owned())),
+        ReplacedImage::Asset(_) | ReplacedImage::None => None,
     };
-    if let Some(source) = image_source {
-        if layout.width > 0.0 && layout.height > 0.0 {
-            geo.images.push(UiImageInstance {
-                source,
-                instance: UiTextInstance {
-                    position: [layout.x, layout.y],
-                    size: [layout.width, layout.height],
-                    uv_min: [0.0, 0.0],
-                    uv_max: [1.0, 1.0],
-                    color: [1.0, 1.0, 1.0, opacity],
-                },
-                background: Some(ui_background_image_layout(style)),
-            });
-        }
+    if let (true, Some(source)) = (paints, replaced_source) {
+        geo.images.push(UiImageInstance {
+            source,
+            instance: image_quad(layout, opacity),
+            placement: UiImagePlacement::Object(ui_object_image_layout(style)),
+        });
     }
 
     // Borders
@@ -330,6 +349,38 @@ fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout 
             ui_background_repeat_style(style.background_repeat.x),
             ui_background_repeat_style(style.background_repeat.y),
         ],
+    }
+}
+
+fn ui_object_fit(value: ObjectFit) -> UiObjectFit {
+    match value {
+        ObjectFit::Fill => UiObjectFit::Fill,
+        ObjectFit::Contain => UiObjectFit::Contain,
+        ObjectFit::Cover => UiObjectFit::Cover,
+        ObjectFit::None => UiObjectFit::None,
+        ObjectFit::ScaleDown => UiObjectFit::ScaleDown,
+    }
+}
+
+fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
+    UiObjectImageLayout {
+        fit: ui_object_fit(style.object_fit),
+        position: [
+            ui_background_position_axis(style.object_position.x),
+            ui_background_position_axis(style.object_position.y),
+        ],
+    }
+}
+
+/// The quad an image fills: the element's box, whole and unflipped. What the
+/// image does inside it is the placement's business, not the quad's.
+fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) -> UiTextInstance {
+    UiTextInstance {
+        position: [layout.x, layout.y],
+        size: [layout.width, layout.height],
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        color: [1.0, 1.0, 1.0, opacity],
     }
 }
 

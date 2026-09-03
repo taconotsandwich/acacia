@@ -1,5 +1,23 @@
 use super::*;
 
+/// What the node at `idx` presents as its own content.
+///
+/// A package's attached surface outranks an authored `src`: the element was
+/// given that surface at runtime precisely to stand in for whatever it was
+/// authored with.
+fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
+    if let Some(id) = view.dynamic_image(idx) {
+        return ReplacedImage::Dynamic(id);
+    }
+    if view.node(idx).tag != "img" {
+        return ReplacedImage::None;
+    }
+    match view.value(idx, "src") {
+        Some(src) => ReplacedImage::Asset(src),
+        None => ReplacedImage::None,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
@@ -12,6 +30,7 @@ fn emit_cached_node_geometry(
     selected: Option<&SelectedRun>,
 ) -> NodeGeometry {
     let node = view.node(idx);
+    let replaced = replaced_image(view, idx);
     let positioned = if inline_layout.manages(idx) && node.is_text() {
         TextPositioning::Positioned
     } else {
@@ -34,7 +53,7 @@ fn emit_cached_node_geometry(
                 opacity,
                 TextPositioning::Flow,
                 None,
-                view.dynamic_image(idx),
+                replaced,
                 None,
             ));
         }
@@ -47,7 +66,7 @@ fn emit_cached_node_geometry(
             opacity,
             positioned,
             text_color,
-            view.dynamic_image(idx),
+            replaced,
             selected,
         )
     }
@@ -337,7 +356,7 @@ fn paint_generated_box(
         style.opacity,
         TextPositioning::Flow,
         None,
-        None,
+        ReplacedImage::None,
         None,
     );
     replay_geometry(&geometry, builder);

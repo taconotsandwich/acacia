@@ -6,14 +6,15 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, NineSliceSource, UiBackgroundImageLayout, UiBackgroundPositionAxis,
     UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBatch, UiCanvasDrawEntry,
-    UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength, UiImageSource,
-    UiOverlayDrawList, UiPainter, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
-    UiTextInstance, UiWorldSpaceDrawList, DEFAULT_PRIMARY_WINDOW_SIZE,
+    UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength, UiImagePlacement, UiImageSource,
+    UiObjectFit, UiObjectImageLayout, UiOverlayDrawList, UiPainter, UiRectInstance,
+    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    DEFAULT_PRIMARY_WINDOW_SIZE,
 };
 use acacia_ui_style::{
     BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue,
     BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color, ComputedStyle, Display,
-    LengthPercentage, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
+    LengthPercentage, ObjectFit, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -44,8 +45,8 @@ pub(super) use geometry::line_text_offset_x;
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};
 use geometry::{
-    emit_node_geometry_with_opacity, replay_geometry, replay_geometry_with_opacity, SelectedRun,
-    TextPositioning,
+    emit_node_geometry_with_opacity, replay_geometry, replay_geometry_with_opacity, ReplacedImage,
+    SelectedRun, TextPositioning,
 };
 pub(super) use nine_slice::build_nine_slice;
 use nine_slice::resolve_lp;

@@ -6,9 +6,11 @@ pub mod registry;
 pub use declaration::CssProperty;
 
 mod animation;
+mod image;
 mod text;
 mod touch;
 pub use animation::*;
+pub use image::*;
 pub use text::*;
 pub use touch::*;
 
@@ -67,6 +69,15 @@ pub enum BackgroundPositionAxis {
 pub struct BackgroundPosition {
     pub x: BackgroundPositionAxis,
     pub y: BackgroundPositionAxis,
+}
+
+impl BackgroundPosition {
+    /// `50% 50%`: the initial value of `object-position`, which centres a
+    /// replaced image in whatever space its fit leaves over.
+    pub const CENTER: Self = Self {
+        x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+        y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+    };
 }
 
 impl Default for BackgroundPosition {

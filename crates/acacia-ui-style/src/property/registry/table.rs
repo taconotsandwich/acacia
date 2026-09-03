@@ -47,6 +47,8 @@ mod background;
 mod text_and_font;
 #[macro_use]
 mod effects_and_animation;
+#[macro_use]
+mod image;
 
 properties! {
     [
@@ -64,5 +66,6 @@ properties! {
         rows_background,
         rows_text_and_font,
         rows_effects_and_animation,
+        rows_image,
     ]
 }

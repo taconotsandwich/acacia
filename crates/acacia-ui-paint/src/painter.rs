@@ -1,5 +1,6 @@
 use crate::instance::{
-    UiImageInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 use crate::paint_list::PaintList;
 
@@ -157,7 +158,7 @@ impl UiPainter {
                 uv_max,
                 color,
             },
-            background: None,
+            placement: UiImagePlacement::Authored,
         });
     }
 

@@ -1,6 +1,7 @@
+use super::fit::{fit_size, has_proportions, place_axis, resolve_image_length};
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageGpuInstance, UiImageLength,
+    UiBackgroundImageLayout, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
+    UiImageGpuInstance, UiObjectFit,
 };
 
 pub(super) fn resolve_background_image_layout(
@@ -41,8 +42,8 @@ pub(super) fn resolve_background_image_layout(
     }
 
     let positions = [
-        resolve_background_position(layout.position[0], area[0], tile_size[0]),
-        resolve_background_position(layout.position[1], area[1], tile_size[1]),
+        place_axis(layout.position[0], area[0], tile_size[0]),
+        place_axis(layout.position[1], area[1], tile_size[1]),
     ];
     for axis in 0..2 {
         let (origin, spacing, repeating) = resolve_background_repeat_axis(
@@ -64,18 +65,20 @@ fn resolve_background_size(
     natural: [f32; 2],
 ) -> ([f32; 2], [bool; 2]) {
     match size {
+        // `background-size: cover` and `contain` are the same two words as
+        // `object-fit: cover` and `contain`, so they are the same code: the fit
+        // resolver decides, and this arm only reports that neither axis was
+        // left automatic.
         UiBackgroundSize::Cover | UiBackgroundSize::Contain => {
-            if natural[0] <= 0.0 || natural[1] <= 0.0 {
+            if !has_proportions(natural) {
                 return (area, [true, true]);
             }
-            let scale_x = area[0] / natural[0];
-            let scale_y = area[1] / natural[1];
-            let scale = if size == UiBackgroundSize::Cover {
-                scale_x.max(scale_y)
+            let fit = if size == UiBackgroundSize::Cover {
+                UiObjectFit::Cover
             } else {
-                scale_x.min(scale_y)
+                UiObjectFit::Contain
             };
-            ([natural[0] * scale, natural[1] * scale], [false, false])
+            (fit_size(fit, area, natural), [false, false])
         }
         UiBackgroundSize::Explicit { width, height } => {
             let width = resolve_background_size_value(width, area[0]);
@@ -100,24 +103,6 @@ fn resolve_background_size_value(value: UiBackgroundSizeValue, basis: f32) -> Op
     match value {
         UiBackgroundSizeValue::Auto => None,
         UiBackgroundSizeValue::Length(value) => Some(resolve_image_length(value, basis)),
-    }
-}
-
-fn resolve_image_length(value: UiImageLength, basis: f32) -> f32 {
-    match value {
-        UiImageLength::Px(value) => value,
-        UiImageLength::Percent(value) => basis * value / 100.0,
-    }
-}
-
-fn resolve_background_position(position: UiBackgroundPositionAxis, area: f32, tile: f32) -> f32 {
-    match position {
-        UiBackgroundPositionAxis::Offset(UiImageLength::Px(value)) => value,
-        UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value)) => {
-            (area - tile) * value / 100.0
-        }
-        UiBackgroundPositionAxis::Start(value) => resolve_image_length(value, area),
-        UiBackgroundPositionAxis::End(value) => area - tile - resolve_image_length(value, area),
     }
 }
 

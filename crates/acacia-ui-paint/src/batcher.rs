@@ -68,7 +68,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
         }
         draw_list.image_instances.push(crate::UiImageDrawInstance {
             instance: image.instance,
-            background: image.background,
+            placement: image.placement,
         });
     }
 

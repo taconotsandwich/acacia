@@ -22,10 +22,11 @@ use crate::pipeline::UiPipelineRes;
 
 mod assets;
 mod background;
+mod fit;
 mod instances;
 pub mod resolvers;
 
-use assets::resolve_referenced_ui_images_into;
+use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
 use instances::resolved_ui_image_instances_into;
 use resolvers::{ResolvedUiImage, UiImageResolvers};
 
@@ -213,6 +214,13 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             },
             &mut upload_scratch.resolved_images,
         );
+        // After the pumps, so a source that produced a frame this frame is
+        // measured at the size it just produced rather than the previous one.
+        resolve_dynamic_ui_images_into(
+            gpu_buffers,
+            &upload_scratch.image_sources,
+            &mut upload_scratch.resolved_images,
+        );
         resolved_ui_image_instances_into(
             draw_list,
             &upload_scratch.resolved_images,
@@ -239,11 +247,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     }
 }
 
-/// Every catalog image the draw list references, once each.
+/// Every image source the draw list references, once each.
 ///
-/// Only catalog sources are collected. A dynamic source's pixels come from its
-/// owner, so asking the catalog for one would be asking for a key that does
-/// not exist.
+/// Both kinds are collected, because both have to be resolved before the
+/// instances are built: a catalog key is asked of the asset server, while a
+/// dynamic source is measured from the texture its owner's frames land in. The
+/// two are told apart by the resolvers that read this list, not here.
 fn ui_image_sources_into(
     draw_list: &UiDrawList,
     sources: &mut Vec<UiImageSource>,
@@ -255,11 +264,7 @@ fn ui_image_sources_into(
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
         }
-        let Some(source) = batch
-            .image_source
-            .as_ref()
-            .filter(|source| source.asset_key().is_some())
-        else {
+        let Some(source) = batch.image_source.as_ref() else {
             continue;
         };
         if seen.insert(source.clone()) {

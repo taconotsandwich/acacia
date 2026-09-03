@@ -5,11 +5,11 @@ use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display, FillMode,
     FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes,
-    OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides, TextAlign,
-    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackSize, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ObjectFit, Overflow,
+    OverflowAxes, OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides,
+    TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
@@ -163,6 +163,11 @@ pub struct ComputedStyle {
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
     pub background_repeat: BackgroundRepeat,
+    /// How a replaced element's own image is sized inside its box, and where
+    /// the sized image sits. Meaningless on an element that presents no image
+    /// of its own, exactly as in CSS.
+    pub object_fit: ObjectFit,
+    pub object_position: BackgroundPosition,
     pub box_shadow: Vec<BoxShadow>,
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
@@ -291,6 +296,8 @@ impl Default for ComputedStyle {
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),
             background_repeat: BackgroundRepeat::default(),
+            object_fit: ObjectFit::default(),
+            object_position: BackgroundPosition::CENTER,
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 

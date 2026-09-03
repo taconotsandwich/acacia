@@ -1,5 +1,7 @@
 use super::*;
-use crate::instance::{UiImageInstance, UiImageSource, UiRectInstance, UiTextInstance};
+use crate::instance::{
+    UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiTextInstance,
+};
 
 #[test]
 fn empty_paint_list_produces_no_batches() {
@@ -63,7 +65,7 @@ fn images_split_batches_by_key() {
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
-        background: None,
+        placement: UiImagePlacement::Authored,
     });
     list.images.push(UiImageInstance {
         source: UiImageSource::Asset("ui/b.png".to_string()),
@@ -74,7 +76,7 @@ fn images_split_batches_by_key() {
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
-        background: None,
+        placement: UiImagePlacement::Authored,
     });
 
     let painter = UiPainter::new();

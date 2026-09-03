@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
 use super::background::resolve_background_image_layout;
+use super::fit::resolve_object_image_layout;
 use super::resolvers::ResolvedUiImage;
 use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
-use crate::instance::{UiImageGpuInstance, UiImageSource};
+use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
 
 /// Turn the frame's painted image instances into the GPU instances the shader
 /// reads, with every source's UV rect and natural size folded in.
@@ -34,9 +35,11 @@ fn resolve_ui_image_instances_in_place(
         let Some(source) = batch.image_source.as_ref() else {
             continue;
         };
-        // A dynamic source resolves to nothing in the catalog, which leaves its
-        // UVs at 0..1 and its natural size at the quad -- the same geometry a
-        // catalog image whose texture has not arrived yet is drawn with.
+        // Both source kinds answer here: a catalog key through the asset
+        // resolvers, a dynamic source through the extent of the texture its
+        // owner's last frame landed in. A source that has answered with
+        // neither is absent, which leaves its UVs at 0..1 and its natural size
+        // unknown, and an unknown natural size fits to the quad.
         let resolved = resolved_images.get(source).copied();
         let start = batch.instance_start as usize;
         let end = start
@@ -66,11 +69,16 @@ fn resolve_ui_image_instances_in_place(
                 instance.uv_min = resolved.uv_min;
                 instance.uv_max = resolved.uv_max;
             }
-            if let Some(layout) = draw_instance.background {
-                let natural_size = resolved
-                    .map(|image| image.size_px)
-                    .unwrap_or(draw_instance.instance.size);
-                resolve_background_image_layout(instance, layout, natural_size);
+            let natural_size = resolved.map(|image| image.size_px).unwrap_or([0.0, 0.0]);
+            match draw_instance.placement {
+                UiImagePlacement::Background(layout) => {
+                    resolve_background_image_layout(instance, layout, natural_size);
+                }
+                UiImagePlacement::Object(layout) => {
+                    resolve_object_image_layout(instance, layout, natural_size);
+                }
+                // The quad and the UVs are the ones the caller built.
+                UiImagePlacement::Authored => {}
             }
         }
     }

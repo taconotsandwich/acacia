@@ -115,6 +115,15 @@ impl UiGpuBuffers {
         self.sources.get(source).map(|entry| &entry.bind_group)
     }
 
+    /// The pixel size of the texture `source`'s pixels live in, when they are
+    /// resident. For a dynamic source this is the size of the last frame its
+    /// owner had admitted, which is the only place that size survives.
+    pub fn image_source_size(&self, source: &UiImageSource) -> Option<[u32; 2]> {
+        self.sources
+            .get(source)
+            .map(|entry| [entry.texture.width(), entry.texture.height()])
+    }
+
     /// Whether `source`'s pixels are resident on the device.
     pub fn has_image_source(&self, source: &UiImageSource) -> bool {
         self.sources.contains_key(source)

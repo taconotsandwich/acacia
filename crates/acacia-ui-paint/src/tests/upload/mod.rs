@@ -1,9 +1,10 @@
 use super::*;
 
 use crate::batch::UiBatch;
-use crate::instance::{UiImageDrawInstance, UiTextInstance};
+use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiTextInstance};
 
 mod background;
+mod fit;
 mod nine_slice;
 
 fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {
@@ -25,7 +26,7 @@ fn quad(x: f32) -> UiImageDrawInstance {
             uv_max: [1.0, 1.0],
             color: [1.0, 1.0, 1.0, 1.0],
         },
-        background: None,
+        placement: UiImagePlacement::Authored,
     }
 }
 
@@ -112,8 +113,13 @@ fn ui_image_sources_reuses_seen_scratch() {
     assert!(seen.is_empty());
 }
 
+/// A dynamic source is collected like any other, because it too has to be
+/// resolved before the instances are built -- not from the catalog, which has
+/// no key to answer with, but from the extent of the texture its owner's
+/// frames land in. Without it in this list an attached surface has no natural
+/// size and every fit falls back to stretching.
 #[test]
-fn a_dynamic_source_is_never_asked_of_the_catalog() {
+fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
     let mut draw_list = UiDrawList::new();
     draw_list.batches = vec![UiBatch {
         kind: BatchKind::Image,
@@ -128,7 +134,10 @@ fn a_dynamic_source_is_never_asked_of_the_catalog() {
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     ui_image_sources_into(&draw_list, &mut sources, &mut seen);
-    assert!(sources.is_empty());
+    assert_eq!(sources.len(), 1);
+    // The catalog is asked only for sources that carry a key, so collecting it
+    // never turns into a lookup that cannot succeed.
+    assert_eq!(sources[0].asset_key(), None);
 }
 
 #[test]

@@ -61,7 +61,7 @@ impl DrawListBuilder {
             .image_instances
             .push(acacia_ui_paint::UiImageDrawInstance {
                 instance: image.instance,
-                background: image.background,
+                placement: image.placement,
             });
     }
 
@@ -86,7 +86,7 @@ impl DrawListBuilder {
                 .image_instances
                 .push(acacia_ui_paint::UiImageDrawInstance {
                     instance: *q,
-                    background: None,
+                    placement: UiImagePlacement::Authored,
                 });
         }
         let batch_index = self.draw_list.batches.len();

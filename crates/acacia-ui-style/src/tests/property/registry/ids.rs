@@ -115,6 +115,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (202, "animation-fill-mode", "both"),
     (203, "animation-play-state", "paused"),
     (204, "animation-timing-function", "steps(4, jump-none)"),
+    (210, "object-fit", "contain"),
+    (211, "object-position", "left 25%"),
 ];
 
 #[test]

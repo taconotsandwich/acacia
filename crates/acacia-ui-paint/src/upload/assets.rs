@@ -74,6 +74,41 @@ pub(super) fn resolve_referenced_ui_images_into(
     }
 }
 
+/// Record the natural size of every dynamic source the frame draws.
+///
+/// A dynamic source has no catalog key to resolve and never will: its pixels
+/// come from its owner. It does have a natural size, and paint already knows
+/// it -- the texture the owner's last admitted frame landed in was created at
+/// that frame's dimensions and is recreated whenever they change, so the
+/// texture's extent *is* the frame's size. Reporting it through the same
+/// resolution map the catalog answers into is what lets one fit resolver
+/// letterbox an attached video instead of stretching it, without paint reading
+/// anything about clips, clocks or codecs.
+///
+/// A source with no frame yet is simply absent, which fits to the quad.
+pub(super) fn resolve_dynamic_ui_images_into(
+    gpu_buffers: &UiGpuBuffers,
+    image_sources: &[UiImageSource],
+    resolved_images: &mut HashMap<UiImageSource, ResolvedUiImage>,
+) {
+    for source in image_sources {
+        if source.asset_key().is_some() {
+            continue;
+        }
+        let Some([width, height]) = gpu_buffers.image_source_size(source) else {
+            continue;
+        };
+        resolved_images.insert(
+            source.clone(),
+            ResolvedUiImage {
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                size_px: [width as f32, height as f32],
+            },
+        );
+    }
+}
+
 /// A whole texture: the unit UV square, at the image's own pixel size.
 pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUiImage {
     ResolvedUiImage {

@@ -160,6 +160,12 @@ pub enum CssProperty {
     BackgroundSize(BackgroundSize),
     BackgroundPosition(BackgroundPosition),
     BackgroundRepeat(BackgroundRepeat),
+    /// `object-fit`: how a replaced element's image is sized inside the box
+    /// layout gave it.
+    ObjectFit(ObjectFit),
+    /// `object-position`: where that sized image sits in the box, in the same
+    /// two-axis syntax `background-position` uses.
+    ObjectPosition(BackgroundPosition),
     BoxShadow(Vec<BoxShadow>),
 
     BorderImageSource(String),

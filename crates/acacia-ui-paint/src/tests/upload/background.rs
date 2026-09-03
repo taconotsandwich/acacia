@@ -2,7 +2,7 @@ use super::*;
 
 use crate::instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageGpuInstance, UiImageLength,
+    UiBackgroundSizeValue, UiImageGpuInstance, UiImageLength, UiImagePlacement,
 };
 
 fn resolve_background_for_test(
@@ -19,7 +19,7 @@ fn resolve_background_for_test(
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
-        background: Some(layout),
+        placement: UiImagePlacement::Background(layout),
     }];
     draw_list.batches = vec![image_batch("image", 0, 1)];
     let mut resolved = HashMap::new();

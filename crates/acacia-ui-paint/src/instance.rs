@@ -125,6 +125,42 @@ pub struct UiBackgroundImageLayout {
     pub repeat: [UiBackgroundRepeatStyle; 2],
 }
 
+/// How a replaced element's own image is sized inside its box.
+///
+/// `Fill` is what every image in this engine drew before fitting existed, so a
+/// document that says nothing about fitting keeps the geometry it had.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UiObjectFit {
+    #[default]
+    Fill,
+    Contain,
+    Cover,
+    None,
+    ScaleDown,
+}
+
+/// The layout of a replaced element's image: how it is sized, and where the
+/// sized image sits in whatever space is left over.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UiObjectImageLayout {
+    pub fit: UiObjectFit,
+    pub position: [UiBackgroundPositionAxis; 2],
+}
+
+/// Which vocabulary decides an image instance's geometry.
+///
+/// The three are exhaustive and none of them is a default: replaced content
+/// (an `<img>`, or the surface a package attached to an element) is fitted by
+/// `object-fit`; a CSS background image is fitted by `background-size` and may
+/// repeat; a nine-slice instance was given its quad and its UVs by the code
+/// that built it and is fitted by nothing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum UiImagePlacement {
+    Object(UiObjectImageLayout),
+    Background(UiBackgroundImageLayout),
+    Authored,
+}
+
 /// Where an image batch's pixels come from.
 ///
 /// A catalog key names an image the asset server loads once and paint keeps.
@@ -153,16 +189,15 @@ impl UiImageSource {
 pub struct UiImageInstance {
     pub source: UiImageSource,
     pub instance: UiTextInstance,
-    /// Present for CSS background images whose geometry depends on the
-    /// source's natural size. `None` keeps the supplied quad and UVs exactly as
-    /// authored (used by direct images and nine-slice rendering).
-    pub background: Option<UiBackgroundImageLayout>,
+    /// Which vocabulary sizes and places these pixels inside the quad, once the
+    /// source's natural size is known.
+    pub placement: UiImagePlacement,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct UiImageDrawInstance {
     pub instance: UiTextInstance,
-    pub background: Option<UiBackgroundImageLayout>,
+    pub placement: UiImagePlacement,
 }
 
 /// GPU-ready image instance. Background fitting is resolved on the CPU once

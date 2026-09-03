@@ -130,4 +130,7 @@ public enum UiPropertyId : uint
     AnimationFillMode = 202,
     AnimationPlayState = 203,
     AnimationTimingFunction = 204,
+
+    ObjectFit = 210,
+    ObjectPosition = 211,
 }
