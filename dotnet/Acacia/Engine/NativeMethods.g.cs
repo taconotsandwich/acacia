@@ -19978,6 +19978,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Scroll every box above a stable authored UI element id until the element is shown, reporting whether any of them moved. The two UiScrollAlignment values say where it comes to rest: block down the page and inline across it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_scroll_into_view")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_scroll_into_view_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint block, uint inline, IntPtr out_moved);
+
+    internal static StatusCode acacia_ui_presentation_scroll_into_view(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint block, uint inline, IntPtr out_moved)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_scroll_into_view_native(canvas_entity, element_id_ptr, element_id_len, block, inline, out_moved);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_scroll_into_view_native(canvas_entity, element_id_ptr, element_id_len, block, inline, out_moved);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_scroll_into_view", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Read the box a stable authored UI element id occupies on its window, in logical window coordinates. An element no pass has placed is refused.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_get_element_rect")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

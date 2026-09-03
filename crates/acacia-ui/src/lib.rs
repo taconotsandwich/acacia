@@ -21,8 +21,8 @@ pub use acacia_ui_api::{
     UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiActionScroll, UiBindingId,
     UiCommandError, UiElementId, UiElementRect, UiFocusDirection, UiHitTestResult, UiKeywordId,
     UiMessage, UiOptionElementId, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiPropertyId, UiSelectionMode, UiStateId, UiStyleValue,
-    UiStyleValueData, UiStyleValueKind, UiUnitScalar, UiValue, UiValueData,
+    UiPointerId, UiPointerType, UiPropertyId, UiScrollAlignment, UiSelectionMode, UiStateId,
+    UiStyleValue, UiStyleValueData, UiStyleValueKind, UiUnitScalar, UiValue, UiValueData,
 };
 pub use acacia_ui_core::{animation, css_loader, document, dom, transition};
 pub use acacia_ui_core::{
@@ -59,8 +59,8 @@ pub use presentation::{
     set_presentation_checked, set_presentation_class, set_presentation_enabled,
     set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
     set_presentation_selected_keys, set_presentation_state, set_presentation_style,
-    set_presentation_text, set_presentation_visible, try_presentation_focus, UiBindingValue,
-    UiBindingWrite,
+    set_presentation_text, set_presentation_visible, try_presentation_focus,
+    try_presentation_scroll_into_view, UiBindingValue, UiBindingWrite,
 };
 pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,

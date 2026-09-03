@@ -1,0 +1,88 @@
+//! Bringing one element into the view of every box that shows it.
+//!
+//! An element is out of sight because of the boxes above it, so it is brought
+//! back by those boxes and not by itself: the nearest one that scrolls puts the
+//! element where it was asked to, and each box further out does the same for
+//! the box that just moved. A page holding a list holding a row therefore
+//! scrolls the list to the row and then the page to the list, which is what
+//! makes a row deep inside two scrollers actually visible.
+//!
+//! Where the element comes to rest is asked for per axis, in the terms CSS uses
+//! for it: the block axis is down the page and the inline axis across it.
+//! `Nearest` is the one that reads the offset it starts from -- it moves as
+//! little as it can, and moves nothing at all when the element is already
+//! shown, which is what makes keeping a focused element visible cheap enough to
+//! ask for on every move.
+//!
+//! Nothing here writes an offset itself. Every alignment is turned into the
+//! offset a box would have to hold and handed to the same `scroll_to` a wheel
+//! goes through, so a box refuses, clamps and reports a movement here exactly
+//! as it does there.
+
+use acacia_ui_api::UiScrollAlignment;
+
+use crate::mounted::MountedUiInstance;
+
+use super::{area, rect_within, scroll_to, ScrollArea, AXES};
+
+/// Scroll every box between `node` and the root until `node` is shown, and
+/// report the pixels each one took.
+pub(crate) fn into_view(
+    state: &mut MountedUiInstance,
+    node: u32,
+    block: UiScrollAlignment,
+    inline: UiScrollAlignment,
+) -> Vec<(u32, [f32; 2])> {
+    // The inline axis runs across the page and the block axis down it, which is
+    // the order every pair here is written in.
+    let alignment = [inline, block];
+    let mut moved = Vec::new();
+    let mut target = node;
+    let mut current = state.view().parent(node);
+    while let Some(container) = current {
+        current = state.view().parent(container);
+        let wanted = {
+            let view = state.scroll_view();
+            let overflow = view.dom.style(container).overflow();
+            if !overflow.x.scrolls() && !overflow.y.scrolls() {
+                continue;
+            }
+            let (Some(area), Some(rect)) =
+                (area(view, container), rect_within(view, container, target))
+            else {
+                continue;
+            };
+            AXES.map(|axis| align(&area, axis, [rect[axis], rect[2 + axis]], alignment[axis]))
+        };
+        moved.extend(scroll_to(state, container, wanted).map(|took| (container, took)));
+        // Whatever the box did, it is the thing the box above it has to show.
+        target = container;
+    }
+    moved
+}
+
+/// The offset `area` must hold along `axis` for the run `[start, length]` of
+/// its content to sit where `alignment` asks.
+fn align(area: &ScrollArea, axis: usize, run: [f32; 2], alignment: UiScrollAlignment) -> f32 {
+    let [start, length] = run;
+    let viewport = area.viewport[axis];
+    let offset = area.offset[axis];
+    match alignment {
+        UiScrollAlignment::Start => start,
+        UiScrollAlignment::Center => start + (length - viewport) / 2.0,
+        UiScrollAlignment::End => start + length - viewport,
+        // As little as it takes: to the near edge when the run is before what
+        // is shown, to the far edge when it is after it, and nowhere when it is
+        // already between the two. A run longer than the viewport is before it
+        // whichever way it overruns, so it comes to rest against the start.
+        UiScrollAlignment::Nearest => {
+            if start < offset {
+                start
+            } else if start + length > offset + viewport {
+                start + length - viewport
+            } else {
+                offset
+            }
+        }
+    }
+}

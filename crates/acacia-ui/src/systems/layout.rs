@@ -67,6 +67,11 @@ pub fn ui_layout_system(world: &mut World) {
             continue;
         }
 
+        // What each box that has scrolled is showing, measured against the
+        // layout about to be replaced. Taken before the passes below move
+        // anything, put back once they have stopped moving it.
+        let anchors = super::scroll::anchor::capture(state);
+
         // A `@container` rule reads a box this layout produces, so the two
         // settle against each other: lay the document out, let the boxes that
         // came out say which rules flipped, restyle what they reach, and lay
@@ -101,6 +106,11 @@ pub fn ui_layout_system(world: &mut World) {
             reshape_control_display_text(state, font_system);
             reshape_generated_content(state, font_system);
         }
+
+        // Every box that had scrolled now holds the offset that keeps what it
+        // was showing where it was, which is a different number whenever the
+        // content above it changed size.
+        super::scroll::anchor::restore(state, &anchors);
 
         state.geometry_cache.clear();
         // When the font system was unavailable, text leaves only got a

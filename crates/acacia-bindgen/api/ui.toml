@@ -413,6 +413,21 @@ doc = """Move keyboard focus one step in a UiFocusDirection, reporting whether f
 Sequential directions walk the authored order and wrap; spatial ones do not move focus yet."""
 
 [[functions]]
+name = "acacia_ui_presentation_scroll_into_view"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "block", type = "u32" },
+    { name = "inline", type = "u32" },
+    { name = "out_moved", type = "*mut u8", web_single_value = true },
+]
+doc = """Scroll every box above a stable authored UI element id until the element is shown, \
+reporting whether any of them moved. The two UiScrollAlignment values say where it comes to \
+rest: block down the page and inline across it."""
+
+[[functions]]
 name = "acacia_ui_presentation_get_element_rect"
 returns = "StatusCode"
 params = [

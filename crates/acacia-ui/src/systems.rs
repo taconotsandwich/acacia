@@ -100,7 +100,9 @@ pub use input::{
     ui_accessibility_action_system, ui_input_system, UiFocusModality, UiFocusScopeFrame,
     UiFocusScopeKind, UiPointerCapture,
 };
-pub(crate) use input::{focus_target, push_focus_change, seat_focus, DragState, GestureState};
+pub(crate) use input::{
+    focus_target, push_focus_change, push_scroll, seat_focus, DragState, GestureState,
+};
 pub use layout::ui_layout_system;
 use layout::{
     authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,

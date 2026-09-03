@@ -56,5 +56,5 @@ pub(super) use hit_test::canvas_pointer_position;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 use hit_test::{node_accepts_input, window_position_from_canvas, world_space_pointer_positions};
 pub use platform::ui_accessibility_action_system;
-pub(crate) use publish::push_focus_change;
+pub(crate) use publish::{push_focus_change, push_scroll};
 pub(crate) use reduce::{focus_target, seat_focus};

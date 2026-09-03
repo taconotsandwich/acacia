@@ -1784,6 +1784,7 @@ acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_e
 acacia_status_code acacia_ui_presentation_try_focus(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t* out_moved);
 acacia_status_code acacia_ui_presentation_clear_focus(acacia_entity canvas_entity, uint8_t* out_moved);
 acacia_status_code acacia_ui_presentation_move_focus(acacia_entity canvas_entity, uint32_t direction, uint8_t* out_moved);
+acacia_status_code acacia_ui_presentation_scroll_into_view(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint32_t block, uint32_t inline, uint8_t* out_moved);
 acacia_status_code acacia_ui_presentation_get_element_rect(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint64_t* out_window, float* out_x, float* out_y, float* out_width, float* out_height);
 acacia_status_code acacia_ui_bindings_apply(acacia_entity canvas_entity, const acacia_ui_binding_write* updates, int32_t count);
 acacia_status_code acacia_ui_bindings_read(acacia_entity canvas_entity, const uint8_t* name_ptr, int32_t name_len, acacia_ui_binding_value* out_value, uint8_t* out_text, int32_t out_text_capacity);

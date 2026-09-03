@@ -1,0 +1,48 @@
+//! Bringing an element into view from outside the frame.
+//!
+//! The move is the move a wheel makes: the same offsets, clamped by the same
+//! room, and the same scroll actions published to the same stream, so a
+//! consumer reading actions cannot tell a scroll asked for here from one a
+//! person turned a wheel for.
+//!
+//! What is asked for is where the element should come to rest, not how far
+//! anything should move. An element that is already shown under the alignment
+//! it was asked for reports that nothing moved, which is an answer rather than
+//! a refusal -- and so is an element inside nothing that scrolls, or one no
+//! layout has placed. Only a handle that names no element here is refused.
+
+use acacia_core::Entity;
+use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiScrollAlignment};
+
+use super::element_of;
+use crate::action_stream::UiActionStream;
+use crate::systems::{push_scroll, UiActionSource};
+use crate::MountedUiInstance;
+
+/// Scroll every box between `element` and the root until it is shown, with
+/// `block` deciding where it rests down the page and `inline` across it.
+///
+/// Returns whether anything moved.
+pub fn try_presentation_scroll_into_view(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    canvas: Entity,
+    element: UiElementId,
+    block: UiScrollAlignment,
+    inline: UiScrollAlignment,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    let window = state.target_window;
+    let moved = crate::systems::scroll::into_view(state, node, block, inline);
+    for &(node, delta) in &moved {
+        push_scroll(
+            stream.as_deref_mut(),
+            canvas,
+            UiActionSource::new(state, node),
+            window,
+            UiActionModifiers::EMPTY,
+            delta,
+        );
+    }
+    Ok(!moved.is_empty())
+}

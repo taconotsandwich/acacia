@@ -27,9 +27,12 @@ use acacia_ui_style::{OverflowAxes, Overscroll};
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::{MountedDom, MountedUiInstance};
 
+pub(crate) mod anchor;
 pub(crate) mod bar;
+pub(crate) mod into_view;
 
 pub(crate) use bar::ScrollbarGrab;
+pub(crate) use into_view::into_view;
 
 /// How far one wheel line carries.
 ///
@@ -286,6 +289,29 @@ fn box_of(view: ScrollView<'_>, node: u32) -> Option<[f32; 4]> {
             .map(|taffy| view.layout_tree.layout(taffy))
     })?;
     Some([layout.x, layout.y, layout.width, layout.height])
+}
+
+/// Where `node` sits inside the content of `container`, as
+/// `[x, y, width, height]`, or `None` where `node` is not inside it or one of
+/// the two has no layout yet.
+///
+/// The walk sums the boxes layout gave each step, and a layout box carries no
+/// scroll offset, so the answer is where the content is rather than where it
+/// is being shown from. That is what makes two of these comparable across a
+/// relayout, and what lets one be turned into an offset.
+pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Option<[f32; 4]> {
+    let mut rect = box_of(view, node)?;
+    let mut current = node;
+    while let Some(parent) = view.dom.parent(current) {
+        if parent == container {
+            return Some(rect);
+        }
+        let parent_box = box_of(view, parent)?;
+        rect[0] += parent_box[0];
+        rect[1] += parent_box[1];
+        current = parent;
+    }
+    None
 }
 
 /// How far `node`'s content reaches from its own origin.

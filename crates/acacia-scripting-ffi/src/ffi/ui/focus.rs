@@ -1,4 +1,5 @@
-//! Keyboard focus and element geometry, addressed by authored id.
+//! Keyboard focus, element geometry, and showing an element, addressed by
+//! authored id.
 //!
 //! Focus here is the focus a click makes: the same seat, and the same blur and
 //! focus actions published to the same stream, so a consumer reading actions
@@ -8,18 +9,22 @@
 //!
 //! Geometry is answered in logical window coordinates: the units a window
 //! reports a click in, before the display scale turns them into pixels.
+//!
+//! Showing an element scrolls the boxes above it, so it publishes the same
+//! scroll actions a wheel does and reports whether any box had to move.
 
 use super::presentation::{
     element_of, mounted_state, read_element_id, refused, unmounted, validate_canvas,
 };
 use super::*;
 
-/// Run one focus command with the document and the action stream in hand.
+/// Run one command with the document and the action stream in hand.
 ///
-/// A focus change publishes, so the document being changed and the stream it is
+/// These changes publish, so the document being changed and the stream it is
 /// published to are needed at the same time. A world holding no stream still
-/// moves focus: publishing is what a consumer reads, not what makes the change.
-fn with_focus(
+/// carries the change out: publishing is what a consumer reads, not what makes
+/// the change.
+fn with_stream(
     world: &mut acacia_ecs::World,
     canvas: acacia_core::Entity,
     act: impl FnOnce(
@@ -39,10 +44,10 @@ fn with_focus(
     act(state, stream.as_deref_mut())
 }
 
-/// Check the one output pointer a focus command writes.
-fn validate_moved_out(out_moved: *mut u8) -> Result<(), StatusCode> {
-    if out_moved.is_null() {
-        set_last_error("invalid UI focus output pointer");
+/// Check the one output pointer these commands write their answer to.
+fn validate_flag_out(out_flag: *mut u8) -> Result<(), StatusCode> {
+    if out_flag.is_null() {
+        set_last_error("invalid UI presentation output pointer");
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())
@@ -74,7 +79,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_try_focus(
     element_id_len: i32,
     out_moved: *mut u8,
 ) -> StatusCode {
-    if let Err(status) = validate_moved_out(out_moved) {
+    if let Err(status) = validate_flag_out(out_moved) {
         return status;
     }
     let element_id = match read_element_id(element_id_ptr, element_id_len) {
@@ -83,7 +88,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_try_focus(
     };
     with_world_mut(|world| {
         let canvas = acacia_core::Entity::from(canvas_entity);
-        with_focus(world, canvas, |state, stream| {
+        with_stream(world, canvas, |state, stream| {
             let element = match element_of(state, &element_id) {
                 Ok(element) => element,
                 Err(status) => return status,
@@ -112,12 +117,12 @@ pub unsafe extern "C" fn acacia_ui_presentation_clear_focus(
     canvas_entity: FfiEntity,
     out_moved: *mut u8,
 ) -> StatusCode {
-    if let Err(status) = validate_moved_out(out_moved) {
+    if let Err(status) = validate_flag_out(out_moved) {
         return status;
     }
     with_world_mut(|world| {
         let canvas = acacia_core::Entity::from(canvas_entity);
-        with_focus(world, canvas, |state, stream| {
+        with_stream(world, canvas, |state, stream| {
             let moved = acacia_ui::clear_presentation_focus(state, stream, canvas);
             unsafe {
                 *out_moved = u8::from(moved);
@@ -143,7 +148,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_move_focus(
     direction: u32,
     out_moved: *mut u8,
 ) -> StatusCode {
-    if let Err(status) = validate_moved_out(out_moved) {
+    if let Err(status) = validate_flag_out(out_moved) {
         return status;
     }
     let Some(direction) = acacia_ui::UiFocusDirection::from_u32(direction) else {
@@ -152,12 +157,79 @@ pub unsafe extern "C" fn acacia_ui_presentation_move_focus(
     };
     with_world_mut(|world| {
         let canvas = acacia_core::Entity::from(canvas_entity);
-        with_focus(world, canvas, |state, stream| {
+        with_stream(world, canvas, |state, stream| {
             let moved = acacia_ui::move_presentation_focus(state, stream, canvas, direction);
             unsafe {
                 *out_moved = u8::from(moved.is_some());
             }
             StatusCode::Ok
+        })
+    })
+    .unwrap_or_else(no_world)
+}
+
+/// Read one scroll alignment discriminant, naming the axis it was given for.
+fn read_alignment(value: u32, axis: &str) -> Result<acacia_ui::UiScrollAlignment, StatusCode> {
+    acacia_ui::UiScrollAlignment::from_u32(value).ok_or_else(|| {
+        set_last_error(&format!("unknown UI {axis} scroll alignment `{value}`"));
+        StatusCode::InvalidArgument
+    })
+}
+
+/// Scroll every box between the element an authored id names and the root
+/// until the element is shown, reporting whether any of them moved.
+///
+/// The alignments say where the element comes to rest: `block` down the page
+/// and `inline` across it. `Nearest` moves as little as it can and moves
+/// nothing at all when the element is already shown, which is what makes this
+/// cheap enough to ask for every time the focus moves.
+///
+/// # Safety
+///
+/// String pointers must be valid for their declared lengths, and `out_moved`
+/// must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_presentation_scroll_into_view(
+    canvas_entity: FfiEntity,
+    element_id_ptr: *const u8,
+    element_id_len: i32,
+    block: u32,
+    inline: u32,
+    out_moved: *mut u8,
+) -> StatusCode {
+    if let Err(status) = validate_flag_out(out_moved) {
+        return status;
+    }
+    let element_id = match read_element_id(element_id_ptr, element_id_len) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let block = match read_alignment(block, "block") {
+        Ok(alignment) => alignment,
+        Err(status) => return status,
+    };
+    let inline = match read_alignment(inline, "inline") {
+        Ok(alignment) => alignment,
+        Err(status) => return status,
+    };
+    with_world_mut(|world| {
+        let canvas = acacia_core::Entity::from(canvas_entity);
+        with_stream(world, canvas, |state, stream| {
+            let element = match element_of(state, &element_id) {
+                Ok(element) => element,
+                Err(status) => return status,
+            };
+            match acacia_ui::try_presentation_scroll_into_view(
+                state, stream, canvas, element, block, inline,
+            ) {
+                Ok(moved) => {
+                    unsafe {
+                        *out_moved = u8::from(moved);
+                    }
+                    StatusCode::Ok
+                }
+                Err(error) => refused(&element_id, "scroll into view", error),
+            }
         })
     })
     .unwrap_or_else(no_world)
