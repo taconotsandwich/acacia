@@ -117,6 +117,11 @@ mod fields;
 // stage runners, and teardown. Crate-internal plumbing, no stability guarantee.
 mod invoke;
 
+// The two lifetime-free handles the `ScriptCtx` is built out of: a stored
+// borrow, and a parked component write guard. Crate-internal plumbing, no
+// stability guarantee.
+mod live;
+
 // Shared test harness (record builder + world/registry setup) used by the
 // runner and teardown integration tests.
 #[cfg(test)]
@@ -170,9 +175,9 @@ pub use abi::{
     SCRIPT_ABI_REVISION,
 };
 pub use access::{
-    event_name, read_event_stream, read_resource, resolve_script_access, resource_name,
-    write_resource, AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor,
-    ResourceAccessRegistry, ResourceAccessor,
+    event_name, read_component, read_event_stream, read_resource, resolve_script_access,
+    resource_name, write_resource, AccessAxis, AccessResolveError, EventAccessRegistry,
+    EventAccessor, ResourceAccessRegistry, ResourceAccessor,
 };
 pub use application::run_native_application_signal;
 pub use attach::{

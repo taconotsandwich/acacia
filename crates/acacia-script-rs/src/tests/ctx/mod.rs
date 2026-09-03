@@ -10,6 +10,10 @@
 //! Note the surface has no `insert`/`remove`: runtime component-attach is
 //! forbidden, so there is deliberately nothing to call - the absence is the
 //! enforcement.
+//!
+//! [`scoped_borrows`] pins what the component surface hands back: a live column
+//! guard, so an overlapping borrow is refused by the ECS's borrow cell rather
+//! than aliasing the row.
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
@@ -39,6 +43,7 @@ mod hierarchy;
 mod instantiate;
 mod lifecycle;
 mod resources;
+mod scoped_borrows;
 mod violation_diagnostics;
 
 // ---- Fixtures --------------------------------------------------------------

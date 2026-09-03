@@ -157,21 +157,19 @@ pub(crate) unsafe fn invoke_callback_declared(
     let Some(instance) = cell.component_ptr_mut_by_id(entity, cid) else {
         return false;
     };
-    // SAFETY: the caller's contract makes `cell`/`access`/`seams` live and
+    // The caller's contract makes `cell`/`access`/`seams` live and
     // correctly-scoped for the context's whole life.
-    let mut ctx = unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            timing.delta_time,
-            timing.fixed_delta_time,
-            timing.elapsed,
-            cell,
-            access,
-            seams,
-            script_name,
-            callback,
-        )
-    }
+    let mut ctx = ScriptCtx::new_declared(
+        entity,
+        timing.delta_time,
+        timing.fixed_delta_time,
+        timing.elapsed,
+        cell,
+        access,
+        seams,
+        script_name,
+        callback,
+    )
     .for_instance(cid);
 
     // SAFETY: `instance` is a live instance of the script type; `ctx` is a live

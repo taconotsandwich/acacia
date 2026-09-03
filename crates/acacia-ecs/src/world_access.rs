@@ -285,6 +285,19 @@ impl<'w> WorldAccess<'w> {
         self.world.next_change_cursor()
     }
 
+    /// The shared `World` this capability wraps, at the capability's own
+    /// lifetime.
+    ///
+    /// The reference the capability was minted from, handed back unchanged, so
+    /// a boundary that has to call a `&World` entry point - an asset seam, a
+    /// clone preflight - can do so without re-forming one from an address.
+    /// Every projection reachable through it is reachable through
+    /// [`archetypes`](Self::archetypes), [`resources`](Self::resources) and
+    /// [`events`](Self::events) already, so this widens nothing.
+    pub fn world(&self) -> &'w World {
+        self.world
+    }
+
     /// The shared `World` pointer this capability wraps.
     ///
     /// Safe to obtain because it dereferences nothing. A caller that forms a
@@ -485,7 +498,10 @@ const _: fn() = || {
     assert_send_sync::<WorldAccess<'static>>();
 };
 
+mod row;
 mod split;
+
+pub use row::{ComponentRow, ComponentRowMut};
 
 #[cfg(test)]
 #[path = "tests/world_access/mod.rs"]

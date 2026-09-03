@@ -210,6 +210,18 @@ impl ArchetypeTable {
         self.columns.get(&type_id).map(ColumnCell::borrow)
     }
 
+    /// The exclusive twin of [`get_owned_column`](Self::get_owned_column): the
+    /// column's write guard, taken through the cell so an overlapping borrow
+    /// raises the cell's designed panic. `None` when the table lacks the
+    /// column, decided before any guard is taken.
+    #[inline]
+    pub(crate) fn get_owned_column_mut(
+        &self,
+        type_id: ComponentTypeId,
+    ) -> Option<BorrowMut<'_, OwnedColumn>> {
+        self.columns.get(&type_id).map(ColumnCell::borrow_mut)
+    }
+
     #[inline]
     pub(crate) fn column_and_changes_mut(
         &mut self,

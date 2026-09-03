@@ -85,9 +85,11 @@ use acacia_ecs::{Access, ComponentTypeId, World};
 
 use crate::registry::NativeScriptRegistry;
 
+mod components;
 mod events;
 mod resources;
 
+pub use components::read_component;
 pub use events::{event_name, read_event_stream, EventAccessRegistry, EventAccessor};
 pub use resources::{
     read_resource, resource_name, write_resource, ResourceAccessRegistry, ResourceAccessor,

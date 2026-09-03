@@ -91,4 +91,4 @@ pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;
-pub use world_access::WorldAccess;
+pub use world_access::{ComponentRow, ComponentRowMut, WorldAccess};

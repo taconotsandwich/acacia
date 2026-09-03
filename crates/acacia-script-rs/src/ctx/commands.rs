@@ -33,7 +33,7 @@
 
 use alloc::vec;
 
-use acacia_ecs::{Entity, World, WorldAccess};
+use acacia_ecs::{Entity, World};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
 
@@ -151,23 +151,18 @@ impl ScriptCtx {
         if let Some(view) = self.declared_view() {
             view.structural_violation("instantiate", INSTANTIATE_GUIDANCE);
         }
-        let world = self.world_ptr();
-        // SAFETY: exclusive callback dispatch keeps the world structurally
-        // stable until deferred commands flush after the callback.
-        let status = unsafe {
-            let world = &*world;
-            self.seams()
-                .commands()
-                .preflight_recursive_clone(world, prototype)
-        };
+        // Exclusive callback dispatch keeps the world structurally stable until
+        // deferred commands flush after the callback, so the preflight sees the
+        // prototype it will clone.
+        let status = self
+            .seams()
+            .commands()
+            .preflight_recursive_clone(self.world_ref(), prototype);
         if status != StatusCode::Ok {
             return Err(status);
         }
-        // SAFETY: the exclusive context owns entity-allocator access.
-        let root = unsafe {
-            let world = &*world;
-            WorldAccess::from_shared(world).reserve_entity()
-        };
+        // The exclusive context owns entity-allocator access.
+        let root = self.world_access().reserve_entity();
         self.enqueue(|seam| (seam.clone_recursive_into)(prototype, root));
         Ok(root)
     }

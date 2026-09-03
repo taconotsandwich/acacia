@@ -52,20 +52,18 @@ fn declared_callback_context_rejects_its_own_script_row() {
     access.add_component_write(health_id);
     let seams = ScriptSeams::default();
     let cell = WorldAccess::from_world(&mut world);
-    // SAFETY: the world, access, seams, and cell remain live for the context.
-    let mut ctx = unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            cell,
-            &access,
-            &seams,
-            "test_game::Health",
-            crate::mask::Callback::Update,
-        )
-    }
+    // The world, access, seams, and cell remain live for the context.
+    let mut ctx = ScriptCtx::new_declared(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        cell,
+        &access,
+        &seams,
+        "test_game::Health",
+        crate::mask::Callback::Update,
+    )
     .for_instance(health_id);
 
     let payload = catch_unwind(AssertUnwindSafe(|| {
