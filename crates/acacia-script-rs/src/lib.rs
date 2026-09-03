@@ -195,8 +195,8 @@ pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEP
 pub use lifecycle::NativeScriptStates;
 #[cfg(feature = "std")]
 pub use manifest_json::{
-    access_axis_name, field_kind_name, DataJson, FieldJson, LayoutClaimJson, ScriptJson,
-    ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+    access_axis_name, field_kind_from_name, field_kind_name, DataJson, FieldJson, LayoutClaimJson,
+    ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
 };
 pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};

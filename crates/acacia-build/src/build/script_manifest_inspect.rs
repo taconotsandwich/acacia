@@ -17,10 +17,13 @@
 //! to the ABI rendering of the same manifest - which is what
 //! `manifest_differential_tests` proves.
 //!
-//! The generated crate lives under the plugin's own target directory, one
-//! directory per target triple and profile, and builds into that same target
+//! The generated crate lives where `acacia_dylib::script_manifest_output_path`
+//! puts the document it publishes - under the plugin's own target directory, one
+//! directory per target triple and profile - and builds into that same target
 //! directory, so the engine closure the plugin build already compiled is reused
-//! rather than compiled a second time.
+//! rather than compiled a second time. The editor derives the document's
+//! location from that same helper, which is how it reads a plugin's scripts
+//! without loading the plugin.
 
 use std::path::{Path, PathBuf};
 
@@ -40,13 +43,6 @@ use super::{
 
 /// The generated crate's package and bin name.
 const INSPECT_CRATE: &str = "acacia-script-manifest-inspect";
-
-/// The directory under the plugin's target directory that holds the generated
-/// crates, one subdirectory per target triple and profile.
-const INSPECT_DIR: &str = "acacia-script-inspect";
-
-/// The document the generated image writes, inside its own crate directory.
-const DOCUMENT_NAME: &str = "scripts.json";
 
 /// The child's emission flag. Spelled here rather than depended on, because the
 /// build generates the image that reads it instead of linking the child itself;
@@ -89,6 +85,8 @@ pub(super) fn inspect_plugin_script_manifest(
         )));
     }
 
+    let document =
+        acacia_dylib::script_manifest_output_path(&plugin.crate_dir, target_triple, profile);
     let crate_dir = inspection_crate_dir(&plugin.crate_dir, target_triple, profile);
     generate_inspection_crate(plugin, &crate_dir, server)?;
 
@@ -102,7 +100,6 @@ pub(super) fn inspect_plugin_script_manifest(
         release,
         server,
     )?;
-    let document = crate_dir.join(DOCUMENT_NAME);
     let binary = target_dir
         .join(target_triple)
         .join(profile)
@@ -116,17 +113,19 @@ pub(super) fn inspect_plugin_script_manifest(
     })
 }
 
-/// Where the generated crate for one plugin, triple and profile lives.
+/// Where the generated crate for one plugin, triple and profile lives: the
+/// directory `acacia_dylib::script_manifest_output_path` puts that plugin's
+/// document in, so the crate sits beside the file it publishes and the build and
+/// the editor share one path rule rather than agreeing by hand.
 pub(super) fn inspection_crate_dir(
     plugin_crate_dir: &Path,
     target_triple: &str,
     profile: &str,
 ) -> PathBuf {
-    plugin_crate_dir
-        .join("target")
-        .join(INSPECT_DIR)
-        .join(target_triple)
-        .join(profile)
+    let mut crate_dir =
+        acacia_dylib::script_manifest_output_path(plugin_crate_dir, target_triple, profile);
+    crate_dir.pop();
+    crate_dir
 }
 
 /// The generated image's filename on `target`.

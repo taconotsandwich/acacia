@@ -361,6 +361,7 @@ dependencies = [
  "acacia-bindgen",
  "acacia-cloth",
  "acacia-core",
+ "acacia-dylib",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-graph-view-ui",

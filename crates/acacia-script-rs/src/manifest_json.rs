@@ -235,6 +235,35 @@ pub fn field_kind_name(kind: FieldKind) -> &'static str {
     }
 }
 
+/// The [`FieldKind`] a document's field kind name denotes: the inverse of
+/// [`field_kind_name`], for a consumer that reads the document instead of the
+/// records it was rendered from. An unknown name is `None` - a document from a
+/// newer engine, which the reader reports rather than guesses at.
+pub fn field_kind_from_name(name: &str) -> Option<FieldKind> {
+    Some(match name {
+        "bool" => FieldKind::Bool,
+        "i8" => FieldKind::I8,
+        "i16" => FieldKind::I16,
+        "i32" => FieldKind::I32,
+        "i64" => FieldKind::I64,
+        "u8" => FieldKind::U8,
+        "u16" => FieldKind::U16,
+        "u32" => FieldKind::U32,
+        "u64" => FieldKind::U64,
+        "f32" => FieldKind::F32,
+        "f64" => FieldKind::F64,
+        "char" => FieldKind::Char,
+        "string" => FieldKind::String,
+        "vec2" => FieldKind::Vec2,
+        "vec3" => FieldKind::Vec3,
+        "vec4" => FieldKind::Vec4,
+        "quat" => FieldKind::Quat,
+        "node_ref" => FieldKind::NodeRef,
+        "asset_ref" => FieldKind::AssetRef,
+        _ => return None,
+    })
+}
+
 /// The stable document name of an [`AccessAxis`]. Spelled in full rather than
 /// with the authored `read` / `write` keywords, which only disambiguate inside
 /// an `access(..)` list.

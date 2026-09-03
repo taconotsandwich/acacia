@@ -8,9 +8,12 @@ use alloc::vec::Vec;
 
 use acacia_scripting_core::ScriptReferenceField;
 
-use super::{FieldJson, ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
+use super::{
+    field_kind_from_name, field_kind_name, FieldJson, ScriptJson, ScriptManifestJson,
+    SCRIPT_MANIFEST_JSON_SCHEMA,
+};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
-use crate::abi::SCRIPT_ABI_REVISION;
+use crate::abi::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
 use crate::registry::NativeDataRegistry;
@@ -143,6 +146,44 @@ fn a_parsed_document_projects_the_node_reference_fields() {
     // A script without references still owns its (empty) entry, so a node that
     // names it is not mistaken for one no script host owns.
     assert_eq!(references.fields("fixture::Zulu"), Some(&[][..]));
+}
+
+/// The document's field kind names are a two-way vocabulary: the renderer writes
+/// them and a consumer that reads the JSON instead of the records has to map
+/// them back. Every kind must survive that round trip, or a field of the missing
+/// kind is unreadable to every JSON consumer.
+#[test]
+fn every_field_kind_name_maps_back_to_its_kind() {
+    const KINDS: [FieldKind; 19] = [
+        FieldKind::Bool,
+        FieldKind::I8,
+        FieldKind::I16,
+        FieldKind::I32,
+        FieldKind::I64,
+        FieldKind::U8,
+        FieldKind::U16,
+        FieldKind::U32,
+        FieldKind::U64,
+        FieldKind::F32,
+        FieldKind::F64,
+        FieldKind::Char,
+        FieldKind::String,
+        FieldKind::Vec2,
+        FieldKind::Vec3,
+        FieldKind::Vec4,
+        FieldKind::Quat,
+        FieldKind::NodeRef,
+        FieldKind::AssetRef,
+    ];
+    for kind in KINDS {
+        assert_eq!(
+            field_kind_from_name(field_kind_name(kind)),
+            Some(kind),
+            "{} must map back to its kind",
+            field_kind_name(kind)
+        );
+    }
+    assert_eq!(field_kind_from_name("entity_ref"), None);
 }
 
 /// A minimal script entry carrying `fields`, given as `(name, kind)` pairs.

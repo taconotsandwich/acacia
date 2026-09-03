@@ -42,12 +42,11 @@ fn build_editor(
     project_root: &Path,
 ) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
     // A project's Rust scripts reach the inspector through the native behaviour
-    // manifest, so rewrite it from the plugin dylibs on disk before the open reads
-    // it. This loads project code into the editor process - the same trust level as
-    // entering play - which is why it is a host decision and never part of opening
-    // a project (a recent-projects scan opens projects too, and must not run their
-    // code). Nothing is compiled here: an unbuilt plugin simply keeps the manifest
-    // it already had.
+    // manifest, so rewrite it before the open reads it - from the script
+    // manifests the project's plugins published when the project was last built.
+    // Nothing of the project is compiled or loaded here; the documents are read,
+    // the plugins are not. A plugin that has published none yet simply keeps the
+    // manifest it already had.
     let refresh = acacia_editor_runtime::refresh_native_script_manifest(project_root);
     let (session, _info) = EditorSession::open_project(project_root).map_err(|err| {
         std::io::Error::other(format!(
@@ -75,8 +74,8 @@ fn report_native_script_refresh(
         Ok(NativeScriptManifestRefresh::NotBuilt { plugin }) => {
             session.push_console_entry(ConsoleEntry::info(
                 format!(
-                    "Rust plugin '{plugin}' is not built; its scripts stay out of the attach \
-                     list until it is built."
+                    "Rust plugin '{plugin}' has published no script manifest; its scripts \
+                     stay out of the attach list until the project is built."
                 ),
                 "scripting",
             ));

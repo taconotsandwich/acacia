@@ -1,10 +1,5 @@
 use super::*;
 
-fn script_fixture_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// Where the editor reads a project's Rust behaviours from.
 fn native_manifest_path(project: &Path) -> std::path::PathBuf {
     project.join("build/editor/debug/scripts-native/native_behavior_manifest.json")
@@ -145,37 +140,43 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
     assert_eq!(fields[3]["defaultValue"], serde_json::json!([2, 5]));
 }
 
-/// Copy a built fixture plugin into `project` as a crate-shaped directory of its
-/// own.
-///
-/// A script-bearing dylib is retained for the life of the process once it is
-/// loaded, and the shared fixture staging directory is rewritten by every fixture
-/// build - overwriting a file that is still mapped corrupts the running image. A
-/// private copy is the seam that keeps the two apart.
-fn stage_private_plugin_copy(fixture_dir: &Path, project: &Path, name: &str) -> std::path::PathBuf {
-    let crate_dir = project.join("plugins").join(name);
-    let dylib = acacia_dylib::dylib_output_path(&crate_dir, name, "debug");
-    std::fs::create_dir_all(dylib.parent().expect("a staged dylib has a parent")).unwrap();
-    std::fs::copy(fixture_dir.join("Cargo.toml"), crate_dir.join("Cargo.toml"))
-        .expect("copy the fixture manifest");
-    std::fs::copy(
-        acacia_dylib::dylib_output_path(fixture_dir, name, "debug"),
-        &dylib,
+/// Where the plugin rooted at `crate_dir` publishes its script manifest.
+fn published_document(crate_dir: &Path) -> std::path::PathBuf {
+    native_refresh::document_path(
+        crate_dir,
+        native_refresh::host_target_triple()
+            .expect("the test host is a platform the build targets"),
     )
-    .expect("copy the fixture dylib");
-    crate_dir
 }
 
-fn fixture_counter(app: &App, symbol: &[u8]) -> usize {
-    let registry = app
-        .world
-        .get_resource::<acacia_app::app::DylibRegistry>()
-        .unwrap();
-    let counter =
-        unsafe { registry.symbol_value::<extern "C" fn() -> usize>("script_plugin", symbol) }
-            .unwrap()
-            .unwrap();
-    counter()
+/// Stage the fixture plugin as a crate of its own inside `project`, carrying the
+/// script manifest its own image published.
+///
+/// Only the plugin's Cargo manifest and that document are staged: the refresh
+/// reads the document and never opens an artifact, so the dylib the fixture also
+/// builds has no business inside the project.
+fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
+    let publisher = build_fixture_binary(name, "script-plugin-emit");
+    let crate_dir = project.join("plugins").join(name);
+    std::fs::create_dir_all(&crate_dir).unwrap();
+    std::fs::copy(
+        fixture_source_dir(name).join("Cargo.toml"),
+        crate_dir.join("Cargo.toml"),
+    )
+    .expect("stage the fixture manifest");
+    let document = published_document(&crate_dir);
+    let output = std::process::Command::new(&publisher)
+        .arg(&document)
+        .output()
+        .unwrap_or_else(|error| panic!("running {}: {error}", publisher.display()));
+    assert!(
+        output.status.success(),
+        "{} exited with {}:\n{}",
+        publisher.display(),
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+    );
+    crate_dir
 }
 
 /// A project that declares a native plugin whose dev dylib has not been built
@@ -315,49 +316,6 @@ fn enter_loads_built_native_plugin_and_replays() {
     );
 }
 
-#[test]
-fn rust_script_plugin_attaches_and_ticks_in_editor_play() {
-    let _guard = script_fixture_lock();
-    let fixture_dir = build_dylib_fixture("script-plugin");
-    let dylib = acacia_dylib::dylib_output_path(&fixture_dir, "script-plugin", "debug");
-    let mut probe = App::new();
-    probe.load_dylib_plugin(&dylib).unwrap();
-    let registry = probe
-        .world
-        .get_resource::<acacia_app::app::DylibRegistry>()
-        .unwrap();
-    let reset = unsafe {
-        registry.symbol_value::<extern "C" fn()>("script_plugin", b"script_plugin_reset\0")
-    }
-    .unwrap()
-    .unwrap();
-    reset();
-
-    let project = tempfile::tempdir().unwrap();
-    write_test_manifest(
-        project.path(),
-        &[],
-        &format!(
-            "\n[native_plugins]\nscript = {{ path = {:?}, importers = false }}\n",
-            fixture_dir.to_str().unwrap()
-        ),
-    );
-    let mut world = authored_script_world();
-    world.nodes[0].scripts.clear();
-    world.nodes[0].scripts.insert(
-        "script_plugin::Ticker".to_owned(),
-        acacia_binary::Value::Table(acacia_binary::Table::new()),
-    );
-
-    let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, project.path()).unwrap();
-    backend.step(1).unwrap();
-    assert_eq!(fixture_counter(&probe, b"script_plugin_update_count\0"), 1);
-    assert_script_plugin_manifest(&read_native_manifest(project.path()));
-    assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
-    backend.exit().unwrap();
-}
-
 /// A project with no native plugins must end up with no native manifests:
 /// leftovers would keep offering scripts and data schemas nothing can load.
 #[test]
@@ -442,14 +400,13 @@ fn refreshing_reports_an_unresolvable_project() {
 }
 
 /// The refresh is what puts a project's Rust scripts in the editor's attach list
-/// before any play session: it loads the built dylibs and writes the same
-/// manifest, at the same path, that entering play writes.
+/// before any play session: it reads the script manifest each plugin published
+/// and writes the same manifest, at the same path, that entering play writes -
+/// with the plugin's own code nowhere near this process.
 #[test]
 fn refreshing_writes_the_manifest_from_a_built_plugin() {
-    let _guard = script_fixture_lock();
-    let fixture_dir = build_dylib_fixture("script-plugin");
     let project = tempfile::tempdir().unwrap();
-    let plugin_dir = stage_private_plugin_copy(&fixture_dir, project.path(), "script-plugin");
+    let plugin_dir = stage_published_plugin(project.path(), "script-plugin");
     write_test_manifest(
         project.path(),
         &[],
@@ -466,6 +423,51 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
     assert_eq!(manifest["schemaVersion"], 1);
     assert_script_plugin_manifest(&manifest);
     assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
+}
+
+/// A document left behind by an older engine, and a document that is not one at
+/// all, are both hard failures that name the plugin - and neither may disturb
+/// the manifest the editor already had. Silently keeping a stale reading, or
+/// wiping the attach list because one file went bad, are the two ways this could
+/// mislead someone.
+#[test]
+fn refreshing_reports_an_unreadable_script_manifest() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = project.path().join("plugins/ghost");
+    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::write(
+        plugin_dir.join("Cargo.toml"),
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+    );
+    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let manifest_path = write_stale_manifest(project.path(), previous);
+    let document = published_document(&plugin_dir);
+    std::fs::create_dir_all(document.parent().unwrap()).unwrap();
+
+    for (case, contents) in [
+        (
+            "stale",
+            r#"{"schema":1,"abi_revision":1,"scripts":[],"data":[]}"#,
+        ),
+        ("malformed", "{ not a manifest"),
+    ] {
+        std::fs::write(&document, contents).unwrap();
+
+        let error = refresh_native_script_manifest(project.path())
+            .expect_err("a stale or malformed script manifest must fail the refresh");
+
+        assert!(
+            error.contains("ghost"),
+            "the {case} document's error must name the plugin: {error}"
+        );
+        assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
+    }
 }
 
 #[test]

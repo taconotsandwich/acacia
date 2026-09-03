@@ -5,8 +5,17 @@ edition = "2021"
 
 [workspace]
 
+# `rlib` alongside the plugin artifact: the image that publishes this crate's
+# script manifest links the library rather than loading it, which is how a real
+# script-bearing plugin is inspected by the build.
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
+
+# The publishing image itself; it adds no dependency the library does not
+# already have.
+[[bin]]
+name = "script-plugin-emit"
+path = "src/emit.rs"
 
 [dependencies]
 acacia-core = { path = "../../../../acacia-core" }
