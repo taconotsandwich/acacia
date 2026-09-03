@@ -509,9 +509,9 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
 }
 
 fn drive_pointer(app: &mut acacia_app::App, position: [f32; 2], buttons: &[&str]) {
-    app.world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer(position, buttons);
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, buttons);
 }
 
 /// The managed runtime dispatches `Start`/`Update` from an exclusive `Update`

@@ -292,6 +292,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         kind: WindowPointerKind::Mouse,
                         x: position.x as f32,
                         y: position.y as f32,
+                        pressure: None,
                     },
                 );
                 #[cfg(target_arch = "wasm32")]
@@ -337,6 +338,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
                     self.push_input(control_path.to_string(), value);
                 });
+                // The same contact is a pointer on this window: UI routing
+                // reads the window's own pointer set, where a finger keeps its
+                // identity instead of arriving as the mouse.
+                for event in touch_window_events(slot, kind, position, pressure) {
+                    self.push_window_event(id, event);
+                }
                 if kind.is_terminal() {
                     self.touch_slots[slot] = None;
                 }

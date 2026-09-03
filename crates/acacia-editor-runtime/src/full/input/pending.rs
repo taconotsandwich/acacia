@@ -13,7 +13,12 @@ pub(crate) struct PendingPlayInput {
     mouse_down: BTreeSet<String>,
     mouse_up: BTreeSet<String>,
     mouse_deferred_up: BTreeSet<String>,
+    /// A move queued this frame, if the agent moved the pointer.
     mouse_position: Option<[f32; 2]>,
+    /// Where the pointer is, which outlives the frame that moved it: a button
+    /// released a frame after it was pressed still happens under the cursor.
+    /// `None` until an agent has pointed at all.
+    pointer_position: Option<[f32; 2]>,
 }
 
 impl PendingPlayInput {
@@ -43,6 +48,7 @@ impl PendingPlayInput {
     pub(super) fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {
         let desired = buttons.iter().cloned().collect::<BTreeSet<_>>();
         self.mouse_position = Some(position);
+        self.pointer_position = Some(position);
         let newly_pressed: Vec<String> = desired.difference(&self.mouse_held).cloned().collect();
         for button in newly_pressed {
             self.mouse_deferred_up.remove(button.as_str());
@@ -69,6 +75,17 @@ impl PendingPlayInput {
             + self.mouse_deferred_up.len()
             + usize::from(!self.keyboard_text.is_empty())
             + usize::from(self.mouse_position.is_some())
+    }
+
+    /// The report a window backend would have produced for this frame: where
+    /// the pointer is and which buttons it holds. `None` until an agent has
+    /// pointed at all, so a session that never points reports no pointer.
+    pub(super) fn pointer_report(&self) -> Option<([f32; 2], Vec<&str>)> {
+        let position = self.pointer_position?;
+        Some((
+            position,
+            self.mouse_held.iter().map(String::as_str).collect(),
+        ))
     }
 
     pub(super) fn apply_to(&mut self, input: &mut InputResource) {

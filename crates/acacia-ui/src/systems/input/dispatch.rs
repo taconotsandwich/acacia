@@ -1,16 +1,11 @@
 use acacia_ui_api::{
     UiActionCommand, UiActionModifiers, UiActionPayloadData, UiActionScroll, UiOptionElementId,
-    UiOptionValue, UiPointerButton, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
-    UiValue, UiValueData,
+    UiOptionValue, UiPointerButton, UiPointerFacts, UiValue, UiValueData,
 };
 
-use super::frame::{read_input_frame, PointerFrame};
+use super::frame::{read_keyboard_frame, read_pointer_frame, PointerFrame};
 use super::reduce;
 use super::*;
-
-/// The one logical pointer a mouse drives. Multi-pointer input names its own
-/// pointers; this build routes exactly one.
-const MOUSE_POINTER: UiPointerId = UiPointerId::new(1);
 
 pub fn ui_input_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
@@ -19,7 +14,9 @@ pub fn ui_input_system(world: &mut World) {
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or(1.0);
-    let Some((pointer, keyboard)) = read_input_frame(world, scale) else {
+    let pointer = read_pointer_frame(world, PRIMARY_WINDOW_ID, scale);
+    let keyboard = read_keyboard_frame(world);
+    let (Some(pointer), Some(keyboard)) = (pointer, keyboard) else {
         return;
     };
 
@@ -434,27 +431,23 @@ pub fn ui_input_system(world: &mut World) {
     text_edit::sync_window_text_input(world, any_focused_input, candidate_area);
 }
 
-/// The pointer facts one action reports. Coordinates are logical window units;
-/// a mouse reports full pressure while a button is held and none otherwise.
+/// The pointer facts one action reports: the identity, kind and pressure the
+/// window reported for this pointer, in logical window units.
 fn pointer_facts(
     pointer: &PointerFrame,
     button: UiPointerButton,
     delta: [f32; 2],
 ) -> UiPointerFacts {
     UiPointerFacts {
-        pointer: MOUSE_POINTER,
-        pointer_type: UiPointerType::Mouse,
+        pointer: pointer.pointer,
+        pointer_type: pointer.pointer_type,
         button,
         buttons: pointer.buttons,
         window_x: pointer.position[0],
         window_y: pointer.position[1],
         delta_x: delta[0],
         delta_y: delta[1],
-        pressure: if pointer.any_held {
-            UiUnitScalar::ONE
-        } else {
-            UiUnitScalar::ZERO
-        },
+        pressure: pointer.pressure,
     }
 }
 

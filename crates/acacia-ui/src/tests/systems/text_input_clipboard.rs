@@ -77,6 +77,10 @@ fn answer_clipboard(
     request: acacia_window::WindowClipboardRequestId,
     outcome: acacia_window::WindowClipboardOutcome,
 ) {
+    // A backend reports an answer into the frame that will read it, and a frame
+    // begins when the window reports its pointer, so the order is the loop's:
+    // begin the frame, deliver the answer, then run the systems over it.
+    drive_window_pointer(world, IN_FIELD, &[]);
     world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .ingest(&acacia_window::WindowEvent {
@@ -86,7 +90,10 @@ fn answer_clipboard(
                 outcome,
             }),
         });
-    key_frame(world, IN_FIELD, &[]);
+    world
+        .resource_mut::<acacia_input::InputResource>()
+        .drive_keyboard_held(&[] as &[&str]);
+    interaction_frame(world);
 }
 
 /// How many text changes were published since `cursor`.

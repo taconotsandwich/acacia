@@ -9,7 +9,7 @@ use acacia_ui::{
     UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{WindowInputFrames, WindowState, PRIMARY_WINDOW_ID};
 
 /// Compile a scenario's authored markup the way an import does, then project
 /// it into the document a canvas mounts.
@@ -63,6 +63,7 @@ impl HeadlessCanvas {
         world.insert_resource(UiDocumentStore::new());
         world.insert_resource(UiActionStream::new());
         world.insert_resource(InputResource::new());
+        world.insert_resource(WindowInputFrames::default());
         let entity = world.spawn();
         world
             .get_resource_mut::<UiDocumentStore>()
@@ -95,12 +96,12 @@ impl HeadlessCanvas {
     }
 
     pub fn type_text(&mut self, pointer_position: [f32; 2], text: &str) -> Result<(), String> {
+        self.drive_pointer(pointer_position, &[])?;
         {
             let input = self
                 .world
                 .get_resource_mut::<InputResource>()
                 .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
-            input.drive_pointer(pointer_position, &[] as &[&str]);
             input.raw_state.keyboard.begin_frame();
             input.raw_state.keyboard.push_text(text);
         }
@@ -138,13 +139,25 @@ impl HeadlessCanvas {
     }
 
     fn pointer_frame(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
+        self.drive_pointer(position, buttons)?;
         let input = self
             .world
             .get_resource_mut::<InputResource>()
             .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
-        input.drive_pointer(position, buttons);
         input.raw_state.keyboard.begin_frame();
         ui_input_system(&mut self.world);
+        Ok(())
+    }
+
+    /// Report a pointer the way a window backend does, so a reviewed scenario
+    /// exercises the same routing path a running host takes.
+    fn drive_pointer(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
+        let frames = self
+            .world
+            .get_resource_mut::<WindowInputFrames>()
+            .ok_or_else(|| "headless UI window frames are absent".to_owned())?;
+        frames.begin_frame();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
         Ok(())
     }
 

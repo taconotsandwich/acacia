@@ -17,6 +17,38 @@ fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
             kind: WindowPointerKind::Mouse,
             x,
             y,
+            pressure: None,
+        },
+    }
+}
+
+fn touch_moved(
+    id: WindowId,
+    pointer: WindowPointerId,
+    x: f32,
+    y: f32,
+    pressure: f32,
+) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::PointerMoved {
+            pointer,
+            kind: WindowPointerKind::Touch,
+            x,
+            y,
+            pressure: Some(pressure),
+        },
+    }
+}
+
+fn touch_button(id: WindowId, pointer: WindowPointerId, pressed: bool) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::PointerButton {
+            pointer,
+            kind: WindowPointerKind::Touch,
+            button: WindowMouseButton::Left,
+            pressed,
         },
     }
 }
@@ -253,24 +285,8 @@ fn wheel_accumulates_over_the_frame_and_resets_on_the_next() {
 #[test]
 fn pointer_identities_stay_separate_within_one_window() {
     let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 10.0, 10.0)]);
-    frames.ingest(&WindowEvent {
-        id: PRIMARY_WINDOW_ID,
-        kind: WindowEventKind::PointerMoved {
-            pointer: TOUCH,
-            kind: WindowPointerKind::Touch,
-            x: 300.0,
-            y: 400.0,
-        },
-    });
-    frames.ingest(&WindowEvent {
-        id: PRIMARY_WINDOW_ID,
-        kind: WindowEventKind::PointerButton {
-            pointer: TOUCH,
-            kind: WindowPointerKind::Touch,
-            button: WindowMouseButton::Left,
-            pressed: true,
-        },
-    });
+    frames.ingest(&touch_moved(PRIMARY_WINDOW_ID, TOUCH, 300.0, 400.0, 0.5));
+    frames.ingest(&touch_button(PRIMARY_WINDOW_ID, TOUCH, true));
 
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
     let mouse = frame.pointer(WindowPointerId::MOUSE).expect("mouse");
@@ -297,15 +313,7 @@ fn focus_loss_releases_every_pressed_key_and_pointer_button() {
         key(PRIMARY_WINDOW_ID, "Keyboard/ShiftLeft", true),
         button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
     ]);
-    frames.ingest(&WindowEvent {
-        id: PRIMARY_WINDOW_ID,
-        kind: WindowEventKind::PointerButton {
-            pointer: TOUCH,
-            kind: WindowPointerKind::Touch,
-            button: WindowMouseButton::Left,
-            pressed: true,
-        },
-    });
+    frames.ingest(&touch_button(PRIMARY_WINDOW_ID, TOUCH, true));
 
     frames.begin_frame();
     frames.ingest(&focus(PRIMARY_WINDOW_ID, false));
@@ -430,4 +438,103 @@ fn button_mask_iterates_every_held_button() {
         vec![WindowMouseButton::Middle]
     );
     assert!(!buttons.is_empty());
+}
+
+#[test]
+fn a_touch_contact_keeps_the_pressure_it_reported() {
+    let mut frames = frames_with(&[
+        touch_moved(PRIMARY_WINDOW_ID, TOUCH, 20.0, 30.0, 0.25),
+        touch_button(PRIMARY_WINDOW_ID, TOUCH, true),
+    ]);
+
+    let touch = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(TOUCH)
+        .expect("touch contact");
+    assert_eq!(touch.pressure(), 0.25);
+
+    // The contact lifts: the force it reported belonged to that contact.
+    frames.begin_frame();
+    frames.ingest(&touch_button(PRIMARY_WINDOW_ID, TOUCH, false));
+    let touch = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(TOUCH)
+        .expect("touch contact");
+    assert_eq!(touch.pressure(), 0.0);
+}
+
+#[test]
+fn a_pressure_report_outside_the_unit_interval_is_clamped() {
+    let frames = frames_with(&[touch_moved(PRIMARY_WINDOW_ID, TOUCH, 1.0, 1.0, 4.0)]);
+    assert_eq!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .pointer(TOUCH)
+            .expect("touch contact")
+            .pressure(),
+        1.0
+    );
+}
+
+#[test]
+fn a_mouse_without_a_force_sensor_derives_pressure_from_its_buttons() {
+    let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 5.0, 5.0)]);
+    let pressure = |frames: &WindowInputFrames| {
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .pointer(WindowPointerId::MOUSE)
+            .expect("mouse")
+            .pressure()
+    };
+    assert_eq!(pressure(&frames), 0.0);
+
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true));
+    assert_eq!(pressure(&frames), 1.0);
+
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    assert_eq!(pressure(&frames), 0.0);
+}
+
+#[test]
+fn a_pointer_reports_the_movement_inside_this_frame_only() {
+    let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 10.0, 10.0)]);
+    let delta = |frames: &WindowInputFrames| {
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .pointer(WindowPointerId::MOUSE)
+            .expect("mouse")
+            .delta()
+    };
+    // The first report is movement from the origin the pointer was created at.
+    assert_eq!(delta(&frames), [10.0, 10.0]);
+
+    frames.begin_frame();
+    assert_eq!(delta(&frames), [0.0, 0.0]);
+
+    frames.ingest(&moved(PRIMARY_WINDOW_ID, 14.0, 7.0));
+    assert_eq!(delta(&frames), [4.0, -3.0]);
+}
+
+#[test]
+fn losing_focus_drops_the_pressure_a_contact_was_holding() {
+    let mut frames = frames_with(&[
+        touch_moved(PRIMARY_WINDOW_ID, TOUCH, 20.0, 30.0, 0.75),
+        touch_button(PRIMARY_WINDOW_ID, TOUCH, true),
+    ]);
+
+    frames.begin_frame();
+    frames.ingest(&focus(PRIMARY_WINDOW_ID, false));
+
+    let touch = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(TOUCH)
+        .expect("touch contact");
+    assert_eq!(touch.pressure(), 0.0);
+    assert!(touch.buttons().is_empty());
 }

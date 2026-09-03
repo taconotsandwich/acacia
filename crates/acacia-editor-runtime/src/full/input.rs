@@ -18,8 +18,34 @@ pub(super) fn install_input_resource(app: &mut acacia_app::App) {
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn apply_pending_input(session: &mut PlaySession) {
+    #[cfg(feature = "editor-package-acacia-window")]
+    report_pointer_to_window(session);
     if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
         session.pending_input.apply_to(input);
+    }
+}
+
+/// Report the agent's pointer the way a window backend reports a real one.
+/// UI routing reads the window's pointer facts, so a play session that only
+/// wrote the gameplay input state would point at nothing.
+#[cfg(all(
+    feature = "editor-package-acacia-input",
+    feature = "editor-package-acacia-window"
+))]
+fn report_pointer_to_window(session: &mut PlaySession) {
+    let report = session.pending_input.pointer_report();
+    let Some(frames) = session
+        .app
+        .world
+        .get_resource_mut::<acacia_window::WindowInputFrames>()
+    else {
+        return;
+    };
+    // A play frame starts here, so this frame's presses and releases are the
+    // ones the pointer reports, never the previous frame's.
+    frames.begin_frame();
+    if let Some((position, buttons)) = report {
+        frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, &buttons);
     }
 }
 

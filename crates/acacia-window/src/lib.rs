@@ -101,6 +101,10 @@ pub enum WindowEventKind {
         kind: WindowPointerKind,
         x: f32,
         y: f32,
+        /// Contact pressure in `[0, 1]` when the device reports one. A device
+        /// without a force sensor reports `None`; the pointer then derives its
+        /// pressure from its held buttons.
+        pressure: Option<f32>,
     },
     PointerWheel {
         pointer: WindowPointerId,

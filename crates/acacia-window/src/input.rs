@@ -22,95 +22,11 @@ use crate::{
     WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowMouseButton,
 };
 
-/// Identity of one pointer on a window.
-///
-/// A platform reports at most one mouse cursor per window; touch contacts and
-/// pens carry their own identities and never collapse onto the mouse.
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct WindowPointerId(pub u64);
+mod pointer;
 
-impl WindowPointerId {
-    /// The system mouse cursor.
-    pub const MOUSE: Self = Self(0);
-
-    pub fn is_mouse(self) -> bool {
-        self == Self::MOUSE
-    }
-}
-
-/// Device kind behind a pointer.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum WindowPointerKind {
-    /// An indirect device such as a mouse or trackpad.
-    #[default]
-    Mouse,
-    /// A direct touch contact.
-    Touch,
-    /// A stylus or pen.
-    Pen,
-}
-
-/// Which pointer buttons are held, as a mask over [`WindowMouseButton`].
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct WindowMouseButtons(u8);
-
-impl WindowMouseButtons {
-    pub const EMPTY: Self = Self(0);
-
-    pub fn bits(self) -> u8 {
-        self.0
-    }
-
-    pub fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-
-    pub fn contains(self, button: WindowMouseButton) -> bool {
-        self.0 & button.bit() != 0
-    }
-
-    pub fn insert(&mut self, button: WindowMouseButton) {
-        self.0 |= button.bit();
-    }
-
-    pub fn remove(&mut self, button: WindowMouseButton) {
-        self.0 &= !button.bit();
-    }
-
-    pub fn clear(&mut self) {
-        self.0 = 0;
-    }
-
-    /// Held buttons in declaration order.
-    pub fn iter(self) -> impl Iterator<Item = WindowMouseButton> {
-        const ALL: [WindowMouseButton; 4] = [
-            WindowMouseButton::Left,
-            WindowMouseButton::Right,
-            WindowMouseButton::Middle,
-            WindowMouseButton::Other,
-        ];
-        ALL.into_iter().filter(move |button| self.contains(*button))
-    }
-}
-
-impl WindowMouseButton {
-    fn bit(self) -> u8 {
-        match self {
-            Self::Left => 0b0001,
-            Self::Right => 0b0010,
-            Self::Middle => 0b0100,
-            Self::Other => 0b1000,
-        }
-    }
-}
-
-/// One pointer-button edge reported inside the frame, in arrival order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WindowButtonTransition {
-    pub button: WindowMouseButton,
-    pub pressed: bool,
-}
+pub use pointer::{
+    WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+};
 
 /// One key edge reported inside the frame, in arrival order.
 ///
@@ -120,115 +36,6 @@ pub struct WindowButtonTransition {
 pub struct WindowKeyTransition {
     pub control_path: String,
     pub pressed: bool,
-}
-
-/// Retained facts for one pointer on one window.
-///
-/// `position` and `buttons` survive across frames; `transitions`, `wheel`, and
-/// `moved` describe only the current frame and are reset by
-/// [`WindowInputFrame::begin_frame`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct WindowPointer {
-    id: WindowPointerId,
-    kind: WindowPointerKind,
-    position: [f32; 2],
-    buttons: WindowMouseButtons,
-    transitions: Vec<WindowButtonTransition>,
-    wheel: [f32; 2],
-    moved: bool,
-}
-
-impl WindowPointer {
-    fn new(id: WindowPointerId, kind: WindowPointerKind) -> Self {
-        Self {
-            id,
-            kind,
-            position: [0.0, 0.0],
-            buttons: WindowMouseButtons::EMPTY,
-            transitions: Vec::new(),
-            wheel: [0.0, 0.0],
-            moved: false,
-        }
-    }
-
-    pub fn id(&self) -> WindowPointerId {
-        self.id
-    }
-
-    pub fn kind(&self) -> WindowPointerKind {
-        self.kind
-    }
-
-    /// Latest reported position in physical window pixels.
-    pub fn position(&self) -> [f32; 2] {
-        self.position
-    }
-
-    /// Whether the pointer reported a position inside this frame.
-    pub fn moved(&self) -> bool {
-        self.moved
-    }
-
-    pub fn buttons(&self) -> WindowMouseButtons {
-        self.buttons
-    }
-
-    pub fn is_held(&self, button: WindowMouseButton) -> bool {
-        self.buttons.contains(button)
-    }
-
-    /// Button edges reported inside this frame, in arrival order.
-    pub fn transitions(&self) -> &[WindowButtonTransition] {
-        &self.transitions
-    }
-
-    pub fn pressed_this_frame(&self, button: WindowMouseButton) -> bool {
-        self.transitions
-            .iter()
-            .any(|edge| edge.button == button && edge.pressed)
-    }
-
-    pub fn released_this_frame(&self, button: WindowMouseButton) -> bool {
-        self.transitions
-            .iter()
-            .any(|edge| edge.button == button && !edge.pressed)
-    }
-
-    /// Wheel movement accumulated over this frame.
-    pub fn wheel(&self) -> [f32; 2] {
-        self.wheel
-    }
-
-    fn begin_frame(&mut self) {
-        self.transitions.clear();
-        self.wheel = [0.0, 0.0];
-        self.moved = false;
-    }
-
-    fn set_button(&mut self, button: WindowMouseButton, pressed: bool) {
-        // A platform may repeat a press it already reported; only a real state
-        // change is an edge.
-        if self.buttons.contains(button) == pressed {
-            return;
-        }
-        if pressed {
-            self.buttons.insert(button);
-        } else {
-            self.buttons.remove(button);
-        }
-        self.transitions
-            .push(WindowButtonTransition { button, pressed });
-    }
-
-    fn release_all(&mut self) {
-        for button in self.buttons.iter() {
-            self.transitions.push(WindowButtonTransition {
-                button,
-                pressed: false,
-            });
-        }
-        self.buttons.clear();
-    }
 }
 
 /// One window's retained input facts for the current frame.
@@ -365,11 +172,10 @@ impl WindowInputFrame {
                 kind,
                 x,
                 y,
-            } => {
-                let pointer = self.pointer_mut(*pointer, *kind);
-                pointer.position = [*x, *y];
-                pointer.moved = true;
-            }
+                pressure,
+            } => self
+                .pointer_mut(*pointer, *kind)
+                .report_position([*x, *y], *pressure),
             WindowEventKind::PointerButton {
                 pointer,
                 kind,
@@ -384,9 +190,8 @@ impl WindowInputFrame {
                 delta_x,
                 delta_y,
             } => {
-                let pointer = self.pointer_mut(*pointer, *kind);
-                pointer.wheel[0] += *delta_x;
-                pointer.wheel[1] += *delta_y;
+                self.pointer_mut(*pointer, *kind)
+                    .accumulate_wheel([*delta_x, *delta_y]);
             }
             WindowEventKind::Text(event) => self.text.ingest(event),
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
@@ -544,6 +349,67 @@ impl WindowInputFrames {
             .or_insert_with(|| WindowInputFrame::new(window))
             .expect_clipboard(request);
         request
+    }
+
+    /// Drive `window`'s mouse cursor so that, for this frame, it sits at
+    /// `position` (physical window pixels) and exactly `buttons` are held.
+    ///
+    /// This is the virtual-device seam: a host with no platform window -- the
+    /// editor's play viewport, an agent clicking in a running game, a headless
+    /// test -- reports pointer facts the same way a backend does, so everything
+    /// downstream reads one pointer model. Call it after
+    /// [`begin_frame`](Self::begin_frame): held buttons are diffed against the
+    /// retained state, so a button stays down until a later call omits it.
+    pub fn drive_pointer(&mut self, window: WindowId, position: [f32; 2], buttons: &[&str]) {
+        let event = |kind| WindowEvent { id: window, kind };
+        self.ingest(&event(WindowEventKind::PointerMoved {
+            pointer: WindowPointerId::MOUSE,
+            kind: WindowPointerKind::Mouse,
+            x: position[0],
+            y: position[1],
+            pressure: None,
+        }));
+        let desired: Vec<WindowMouseButton> = buttons
+            .iter()
+            .filter_map(|name| WindowMouseButton::from_control_name(name))
+            .collect();
+        let held = self
+            .frames
+            .get(&window)
+            .and_then(|frame| frame.pointer(WindowPointerId::MOUSE))
+            .map_or(WindowMouseButtons::EMPTY, WindowPointer::buttons);
+        for button in held.iter() {
+            if !desired.contains(&button) {
+                self.ingest(&event(WindowEventKind::PointerButton {
+                    pointer: WindowPointerId::MOUSE,
+                    kind: WindowPointerKind::Mouse,
+                    button,
+                    pressed: false,
+                }));
+            }
+        }
+        for button in desired {
+            self.ingest(&event(WindowEventKind::PointerButton {
+                pointer: WindowPointerId::MOUSE,
+                kind: WindowPointerKind::Mouse,
+                button,
+                pressed: true,
+            }));
+        }
+    }
+
+    /// Accumulate wheel movement on `window`'s mouse cursor for this frame,
+    /// the driving counterpart to [`drive_pointer`](Self::drive_pointer).
+    pub fn drive_wheel(&mut self, window: WindowId, delta: [f32; 2]) {
+        self.ingest(&WindowEvent {
+            id: window,
+            kind: WindowEventKind::PointerWheel {
+                pointer: WindowPointerId::MOUSE,
+                kind: WindowPointerKind::Mouse,
+                delta_x: delta[0],
+                delta_y: delta[1],
+            },
+        });
     }
 
     pub fn get(&self, window: WindowId) -> Option<&WindowInputFrame> {

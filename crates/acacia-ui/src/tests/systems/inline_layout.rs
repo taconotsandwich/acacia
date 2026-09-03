@@ -45,7 +45,10 @@ fn mixed_text_and_inline_element_share_source_order() {
         assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 
-        assert_eq!(state.nodes[middle_text as usize].computed_style.font_weight, 700);
+        assert_eq!(
+            state.nodes[middle_text as usize].computed_style.font_weight,
+            700
+        );
         let middle_shape = state.shaped_text.get(&middle_text).unwrap();
         assert_eq!(middle_shape.lines.len(), 1);
         assert_close(middle_shape.width, middle_rect.width, "middle shape width");
@@ -185,11 +188,7 @@ fn mixed_inline_content_contributes_to_scroll_bounds() {
     let (mut world, entity) = input_canvas(html, 240, 180);
     let viewport = node_index(&world, entity, "#viewport");
 
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer([20.0, 20.0], &[] as &[&str]);
-        input.raw_state.mouse.scroll_delta = [0.0, 1.0];
-    }
+    drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, 1.0]);
     ui_input_system(&mut world);
 
     let state = canvas(&world, entity);

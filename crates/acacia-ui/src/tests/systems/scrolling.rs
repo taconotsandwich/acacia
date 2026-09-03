@@ -27,18 +27,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     // Populate the absolute-coordinate geometry cache before scrolling.
     ui_paint_system(&mut world);
 
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer([20.0, 20.0], &[] as &[&str]);
-        input.raw_state.mouse.scroll_delta = [0.0, 1.0];
-    }
+    drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, 1.0]);
     ui_input_system(&mut world);
 
     {
         let state = canvas(&world, entity);
         assert_eq!(state.nodes[viewport as usize].scroll_offset, [0.0, 20.0]);
         assert!(
-            state.nodes[target as usize].dirty
+            state.nodes[target as usize]
+                .dirty
                 .contains(DirtyFlags::PAINT_DIRTY),
             "scrolling must invalidate cached descendant geometry"
         );

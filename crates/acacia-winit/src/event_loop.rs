@@ -99,7 +99,7 @@ use frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size};
 use frame_timing::{native_frame_due, native_frame_interval};
 pub use input::WinitInputProvider;
 #[cfg(any(not(target_arch = "wasm32"), test))]
-use input::{allocate_touch_slot, emit_touch_control_events, TouchKind};
+use input::{allocate_touch_slot, emit_touch_control_events, touch_window_events, TouchKind};
 use input::{is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue};
 #[cfg(target_arch = "wasm32")]
 use web::{set_web_runtime_error, sync_canvas_backing_metrics, WebFramePump, WebInputBridge};

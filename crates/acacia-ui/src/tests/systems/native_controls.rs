@@ -8,16 +8,14 @@ fn interaction_frame(world: &mut World) {
 }
 
 fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer(position, buttons);
+    drive_window_pointer(world, position, buttons);
     interaction_frame(world);
 }
 
 fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
+    drive_window_pointer(world, position, &[]);
     {
         let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer(position, &[] as &[&str]);
         input.raw_state.keyboard.begin_frame();
         input.raw_state.keyboard.push_text(typed);
     }
@@ -25,11 +23,10 @@ fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
 }
 
 fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer(position, &[] as &[&str]);
-        input.drive_keyboard_held(keys);
-    }
+    drive_window_pointer(world, position, &[]);
+    world
+        .resource_mut::<acacia_input::InputResource>()
+        .drive_keyboard_held(keys);
     interaction_frame(world);
 }
 
@@ -61,7 +58,8 @@ fn native_toggle_click_flips_checked_state() {
         "click should flip the toggle on"
     );
     assert!(
-        canvas(&world, entity).nodes[t as usize].dirty
+        canvas(&world, entity).nodes[t as usize]
+            .dirty
             .contains(DirtyFlags::PAINT_DIRTY),
         "flipping the toggle should repaint it"
     );
@@ -201,7 +199,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Unchecked: the `:checked` rule does not apply, so the toggle keeps its
     // default (transparent) background.
     assert!(
-        canvas(&world, entity).nodes[t as usize].computed_style
+        canvas(&world, entity).nodes[t as usize]
+            .computed_style
             .background_color
             .a
             < 0.01,
@@ -213,7 +212,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(canvas(&world, entity).is_checked(t));
-    let bg = canvas(&world, entity).nodes[t as usize].computed_style
+    let bg = canvas(&world, entity).nodes[t as usize]
+        .computed_style
         .background_color;
     assert!(
         (bg.r - 1.0).abs() < 0.01 && bg.a > 0.99,
@@ -225,7 +225,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(!canvas(&world, entity).is_checked(t));
     assert!(
-        canvas(&world, entity).nodes[t as usize].computed_style
+        canvas(&world, entity).nodes[t as usize]
+            .computed_style
             .background_color
             .a
             < 0.01,

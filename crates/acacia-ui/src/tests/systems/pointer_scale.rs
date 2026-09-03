@@ -27,13 +27,9 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
     let far = node_index(&world, entity, "#far");
 
     // Press and release a physical [20, 20] pointer.
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer([20.0, 20.0], &["LeftButton"]);
+    drive_window_pointer(&mut world, [20.0, 20.0], &["LeftButton"]);
     ui_input_system(&mut world);
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer([20.0, 20.0], &[] as &[&str]);
+    drive_window_pointer(&mut world, [20.0, 20.0], &[]);
     ui_input_system(&mut world);
 
     assert_eq!(
@@ -93,9 +89,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
     let (mut world, entity) = input_canvas_scaled(RETINA_POINTER_DOC, 200, 200, 1.0);
     let far = node_index(&world, entity, "#far");
 
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer([20.0, 20.0], &["LeftButton"]);
+    drive_window_pointer(&mut world, [20.0, 20.0], &["LeftButton"]);
     ui_input_system(&mut world);
 
     assert_eq!(

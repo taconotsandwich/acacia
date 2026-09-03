@@ -1,7 +1,8 @@
 use super::*;
 
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowPointerKind, PRIMARY_WINDOW_ID,
+    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton,
+    WindowPointerKind, PRIMARY_WINDOW_ID,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -14,6 +15,7 @@ fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
             kind: WindowPointerKind::Mouse,
             x,
             y,
+            pressure: None,
         },
     }
 }

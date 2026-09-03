@@ -15,21 +15,7 @@ use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::RawInputEvent;
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
-use acacia_window::{
-    WindowCandidateArea, WindowInputFrame, WindowMouseButton, WindowPointerId, WindowTextEvent,
-};
-
-/// Raw control name for a pointer button, matching the mouse device published
-/// by [`crate::event_loop::WinitInputProvider`]. Buttons outside that set have
-/// no gameplay control and are dropped.
-fn mouse_button_control(button: WindowMouseButton) -> Option<&'static str> {
-    match button {
-        WindowMouseButton::Left => Some("LeftButton"),
-        WindowMouseButton::Right => Some("RightButton"),
-        WindowMouseButton::Middle => Some("MiddleButton"),
-        WindowMouseButton::Other => None,
-    }
-}
+use acacia_window::{WindowCandidateArea, WindowInputFrame, WindowPointerId, WindowTextEvent};
 
 /// Replay one window frame as gameplay raw input.
 ///
@@ -54,7 +40,7 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
             );
         }
         for edge in pointer.transitions() {
-            if let Some(name) = mouse_button_control(edge.button) {
+            if let Some(name) = edge.button.control_name() {
                 raw(format!("Mouse/{name}"), ActionValue::Bool(edge.pressed));
             }
         }

@@ -73,6 +73,17 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiScreenCameraDrawList::new());
     app.add_resource(UiWorldSpaceDrawList::new());
     app.add_resource(UiFrameContext::default());
+    // Routing reads the pointers a window reports. A host assembled without a
+    // window backend still owns the frame, so an injected pointer -- the
+    // editor's play viewport, an agent, a test -- takes the same path a
+    // platform event does.
+    if app
+        .world
+        .get_resource::<acacia_window::WindowInputFrames>()
+        .is_none()
+    {
+        app.add_resource(acacia_window::WindowInputFrames::default());
+    }
     app.add_resource(UiTransitionScratch::default());
     // The window backend owns this exchange where there is one; a headless or
     // editor runtime still derives and publishes into it.

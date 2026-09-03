@@ -108,7 +108,8 @@ fn set_inline_style_property(
     property: &str,
     value: &str,
 ) {
-    let longhand = crate::longhand_id(property).expect("test property must be a canonical longhand");
+    let longhand =
+        crate::longhand_id(property).expect("test property must be a canonical longhand");
     state
         .write_style_at(node_index, longhand, value)
         .expect("test value must be one the runtime honors");
@@ -409,6 +410,7 @@ pub(super) fn input_canvas_scaled(
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(UiActionStream::new());
     world.insert_resource(acacia_input::InputResource::new());
+    world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiDrawList::new());
@@ -427,12 +429,40 @@ pub(super) fn input_canvas_scaled(
     (world, entity)
 }
 
+/// Report one pointer frame on the primary window the way a backend does: the
+/// cursor sits at `position` and exactly `buttons` are held. Routing reads the
+/// window's own pointer set, so this is what a test drives.
+pub(super) fn drive_window_pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
+    // A world with no window frames has no pointer to report: the clipboard
+    // tests take the resource away to prove a field keeps text it cannot hand
+    // over, and routing reads the frames the same way, through an option.
+    let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
+        return;
+    };
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
+}
+
+/// [`drive_window_pointer`] plus wheel movement inside the same frame.
+pub(super) fn drive_window_wheel(
+    world: &mut World,
+    position: [f32; 2],
+    buttons: &[&str],
+    wheel: [f32; 2],
+) {
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
+    frames.drive_wheel(PRIMARY_WINDOW_ID, wheel);
+}
+
 pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
     world
         .get_resource::<UiDocumentStore>()
         .unwrap()
         .get(entity)
-        .unwrap().dom()
+        .unwrap()
+        .dom()
         .query_selector(selector)
         .unwrap_or_else(|| panic!("selector {selector} should resolve"))
 }

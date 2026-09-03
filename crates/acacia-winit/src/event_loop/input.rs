@@ -4,6 +4,7 @@ use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
+use acacia_window::{WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind};
 use winit::keyboard::KeyCode;
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
@@ -300,6 +301,50 @@ pub(super) fn emit_touch_control_events(
         TOUCH_PHASE_PATHS[slot],
         ActionValue::Axis(kind.phase_code()),
     );
+}
+
+/// The window pointer identity of one finger slot. Slot 0 is not the mouse:
+/// [`WindowPointerId::MOUSE`] is reserved, so contacts number from one and a
+/// touch never collapses onto the cursor.
+pub(super) fn touch_pointer_id(slot: usize) -> WindowPointerId {
+    WindowPointerId(slot as u64 + 1)
+}
+
+/// Translate one platform touch contact into the per-window pointer events the
+/// window frame retains.
+///
+/// A contact is a pointer with its own identity: it reports where it is and
+/// what force it carries, and its life as a press begins and ends with the
+/// contact. A canceled contact is already gone, so it only releases -- its last
+/// location says nothing about where the finger went.
+pub(super) fn touch_window_events(
+    slot: usize,
+    kind: TouchKind,
+    position: [f32; 2],
+    pressure: Option<f32>,
+) -> Vec<WindowEventKind> {
+    let pointer = touch_pointer_id(slot);
+    let moved = WindowEventKind::PointerMoved {
+        pointer,
+        kind: WindowPointerKind::Touch,
+        x: position[0],
+        y: position[1],
+        // A touch that reports no force still holds the screen: the pointer
+        // derives full pressure from the contact it is holding.
+        pressure,
+    };
+    let contact = |pressed| WindowEventKind::PointerButton {
+        pointer,
+        kind: WindowPointerKind::Touch,
+        button: WindowMouseButton::Left,
+        pressed,
+    };
+    match kind {
+        TouchKind::Began => vec![moved, contact(true)],
+        TouchKind::Moved => vec![moved],
+        TouchKind::Ended => vec![moved, contact(false)],
+        TouchKind::Canceled => vec![contact(false)],
+    }
 }
 
 /// Resolve the finger slot for a platform contact `id`, keeping the assignment

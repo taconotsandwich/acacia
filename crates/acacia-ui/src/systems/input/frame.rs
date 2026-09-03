@@ -1,17 +1,31 @@
 //! This frame's raw input, read once and in the shape UI routing consumes.
 //!
-//! Pointer coordinates are logical window units: the raw device position
-//! divided by the target window's display scale. Buttons and modifiers are
-//! resolved through the control-path interner, so the semantic action a UI
-//! publishes never carries a device-specific control number.
+//! Pointer facts come from the window they happened on: `acacia-window` retains
+//! one snapshot per window, and routing reads the pointer identities, kinds,
+//! positions, buttons and pressures it holds. Coordinates are logical window
+//! units -- the physical position divided by that window's display scale.
+//! Keyboard facts come from the gameplay input state, whose modifiers and edit
+//! keys are resolved through the control-path interner, so the semantic action
+//! a UI publishes never carries a device-specific control number.
 
 use acacia_input::raw::{TextComposition, TextInputEvent};
-use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerButtons};
+use acacia_ui_api::{
+    UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerId, UiPointerType, UiUnitScalar,
+};
+use acacia_window::{
+    WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId, WindowPointerKind,
+};
 
 use super::*;
 
 /// Everything one frame's pointer contributes to routing.
 pub(super) struct PointerFrame {
+    /// Identity of the pointer this frame describes.
+    pub(super) pointer: UiPointerId,
+    /// Device kind behind it.
+    pub(super) pointer_type: UiPointerType,
+    /// Contact pressure, as the device reports it.
+    pub(super) pressure: UiUnitScalar,
     /// Position in logical window units.
     pub(super) position: [f32; 2],
     /// Movement since the previous frame, in logical window units.
@@ -26,6 +40,25 @@ pub(super) struct PointerFrame {
     pub(super) buttons: UiPointerButtons,
     /// Wheel or trackpad movement this frame.
     pub(super) scroll: [f32; 2],
+}
+
+impl PointerFrame {
+    /// The state of a window that has reported no pointer at all: a mouse that
+    /// has never moved, holding nothing.
+    fn none_reported() -> Self {
+        Self {
+            pointer: ui_pointer_id(WindowPointerId::MOUSE),
+            pointer_type: UiPointerType::Mouse,
+            pressure: UiUnitScalar::ZERO,
+            position: [0.0, 0.0],
+            delta: [0.0, 0.0],
+            any_held: false,
+            down: None,
+            up: None,
+            buttons: UiPointerButtons::EMPTY,
+            scroll: [0.0, 0.0],
+        }
+    }
 }
 
 /// Everything one frame's keyboard contributes to routing.
@@ -46,36 +79,107 @@ pub(super) struct KeyboardFrame {
     pub(super) slider_step: Option<StepOp>,
 }
 
-/// Read this frame's raw input, or `None` when the world routes no input.
-pub(super) fn read_input_frame(
+/// Read this frame's pointer facts for `window`, or `None` when no window
+/// input is retained at all.
+///
+/// The window may hold several pointers at once. Routing drives the primary
+/// one -- the cursor when the platform has a cursor, otherwise the
+/// lowest-numbered live contact -- and every action it publishes carries that
+/// pointer's own identity, kind and pressure. A contact is never reported as
+/// the mouse.
+pub(super) fn read_pointer_frame(
     world: &acacia_ecs::World,
+    window: acacia_window::WindowId,
     scale: f32,
-) -> Option<(PointerFrame, KeyboardFrame)> {
-    let input = world.get_resource::<acacia_input::InputResource>()?;
-    let mouse = &input.raw_state.mouse;
-    let button_of = |id: &acacia_input::ControlId| {
-        input
-            .interner
-            .resolve(id.0)
-            .and_then(pointer_button_of_path)
-            .unwrap_or(UiPointerButton::None)
+) -> Option<PointerFrame> {
+    let frames = world.get_resource::<WindowInputFrames>()?;
+    let Some(frame) = frames.get(window) else {
+        return Some(PointerFrame::none_reported());
     };
+    Some(match primary_pointer(frame.pointers()) {
+        Some(pointer) => pointer_frame(pointer, scale),
+        None => PointerFrame::none_reported(),
+    })
+}
+
+/// The pointer a single-pointer route follows: the mouse cursor when the window
+/// has one, otherwise the lowest-numbered contact that is touching or moved
+/// this frame. Multi-contact gestures read the whole set instead.
+fn primary_pointer<'a>(
+    pointers: impl Iterator<Item = &'a WindowPointer>,
+) -> Option<&'a WindowPointer> {
+    let mut live: Option<&WindowPointer> = None;
+    for pointer in pointers {
+        if pointer.id().is_mouse() {
+            return Some(pointer);
+        }
+        let active = !pointer.buttons().is_empty() || pointer.moved();
+        if active && live.is_none_or(|current| pointer.id() < current.id()) {
+            live = Some(pointer);
+        }
+    }
+    live
+}
+
+/// One window pointer in the shape routing consumes.
+fn pointer_frame(pointer: &WindowPointer, scale: f32) -> PointerFrame {
+    let position = pointer.position();
+    let delta = pointer.delta();
     let mut buttons = UiPointerButtons::EMPTY;
-    for held in mouse.held.iter() {
-        if let Some(bit) = pointer_button_bit(button_of(held)) {
+    for held in pointer.buttons().iter() {
+        if let Some(bit) = pointer_button_bit(semantic_button(held)) {
             buttons = buttons.with(bit);
         }
     }
-    let pointer = PointerFrame {
-        position: [mouse.position[0] / scale, mouse.position[1] / scale],
-        delta: [mouse.delta[0] / scale, mouse.delta[1] / scale],
-        any_held: !mouse.held.is_empty(),
-        down: mouse.down_this_frame.iter().next().map(&button_of),
-        up: mouse.up_this_frame.iter().next().map(&button_of),
-        buttons,
-        scroll: mouse.scroll_delta,
+    let edge = |pressed: bool| {
+        pointer
+            .transitions()
+            .iter()
+            .filter(|edge| edge.pressed == pressed)
+            .find_map(|edge| match semantic_button(edge.button) {
+                UiPointerButton::None => None,
+                button => Some(button),
+            })
     };
+    PointerFrame {
+        pointer: ui_pointer_id(pointer.id()),
+        pointer_type: match pointer.kind() {
+            WindowPointerKind::Mouse => UiPointerType::Mouse,
+            WindowPointerKind::Touch => UiPointerType::Touch,
+            WindowPointerKind::Pen => UiPointerType::Pen,
+        },
+        pressure: UiUnitScalar::new(pointer.pressure()).unwrap_or(UiUnitScalar::ZERO),
+        position: [position[0] / scale, position[1] / scale],
+        delta: [delta[0] / scale, delta[1] / scale],
+        any_held: !pointer.buttons().is_empty(),
+        down: edge(true),
+        up: edge(false),
+        buttons,
+        scroll: pointer.wheel(),
+    }
+}
 
+/// The public identity of one window pointer. Identity zero is the ABI's "no
+/// pointer", so window pointers number from one and the mouse is pointer one.
+fn ui_pointer_id(pointer: WindowPointerId) -> UiPointerId {
+    UiPointerId::new(pointer.0.saturating_add(1))
+}
+
+/// The semantic button one platform button names. A button the platform could
+/// not name has no semantic button.
+fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
+    match button {
+        WindowMouseButton::Left => UiPointerButton::Primary,
+        WindowMouseButton::Right => UiPointerButton::Secondary,
+        WindowMouseButton::Middle => UiPointerButton::Auxiliary,
+        WindowMouseButton::Other => UiPointerButton::None,
+    }
+}
+
+/// Read this frame's keyboard facts, or `None` when the world routes no
+/// gameplay input.
+pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardFrame> {
+    let input = world.get_resource::<acacia_input::InputResource>()?;
     let key_down = |path: &str| {
         input
             .interner
@@ -172,19 +276,7 @@ pub(super) fn read_input_frame(
             None
         },
     };
-    Some((pointer, keyboard))
-}
-
-/// The semantic button one mouse control path names.
-fn pointer_button_of_path(path: &str) -> Option<UiPointerButton> {
-    match path {
-        "Mouse/LeftButton" => Some(UiPointerButton::Primary),
-        "Mouse/RightButton" => Some(UiPointerButton::Secondary),
-        "Mouse/MiddleButton" => Some(UiPointerButton::Auxiliary),
-        "Mouse/Button4" => Some(UiPointerButton::Back),
-        "Mouse/Button5" => Some(UiPointerButton::Forward),
-        _ => None,
-    }
+    Some(keyboard)
 }
 
 /// The held-buttons bit one semantic button occupies. `None` has no bit.

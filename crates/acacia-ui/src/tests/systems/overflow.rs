@@ -103,10 +103,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 /// Point at `position` and turn the wheel by `delta`.
 fn scroll_at(world: &mut World, position: [f32; 2], delta: [f32; 2]) {
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer(position, &[] as &[&str]);
-        input.raw_state.mouse.scroll_delta = delta;
-    }
+    drive_window_wheel(world, position, &[], delta);
     ui_input_system(world);
 }

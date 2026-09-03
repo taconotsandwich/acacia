@@ -3,9 +3,9 @@ fn text_event_frame(
     position: [f32; 2],
     events: impl IntoIterator<Item = acacia_input::raw::TextInputEvent>,
 ) {
+    drive_window_pointer(world, position, &[]);
     {
         let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer(position, &[] as &[&str]);
         input.raw_state.keyboard.begin_frame();
         for event in events {
             input.raw_state.keyboard.push_text_event(event);
@@ -24,7 +24,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let input = node_index(&world, entity, "#f");
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "é👨‍👩‍👧‍👦");
-    let initial = canvas(&world, entity).direct_text_content(input)
+    let initial = canvas(&world, entity)
+        .direct_text_content(input)
         .expect("committed input text");
 
     assert_eq!(canvas(&world, entity).selection.caret(), initial.len());
@@ -106,8 +107,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     text_event_frame(&mut world, [20.0, 14.0], []);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input)
-            .as_deref(),
+        canvas(&world, entity).direct_text_content(input).as_deref(),
         Some("你"),
         "a committed IME event must be applied exactly once"
     );
@@ -141,10 +141,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         [TextInputEvent::CompositionDisabled],
     );
     let state = canvas(&world, entity);
-    assert_eq!(
-        state.direct_text_content(input).as_deref(),
-        Some("seed")
-    );
+    assert_eq!(state.direct_text_content(input).as_deref(), Some("seed"));
     assert!(state.text_composition.is_none());
     assert!(!state.shaped_text.contains_key(&input));
 }
