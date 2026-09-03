@@ -97,9 +97,13 @@ fn a_stored_rule_comes_back_asking_what_it_was_written_with() {
         crate::parser::parse_media_condition(&rule.condition.as_ref().unwrap().to_string())
             .expect("a condition writes itself back as text this parser reads");
 
-    let restored =
-        crate::parser::parse_style_rule(&selector.text, Some(condition), rule.declarations.clone())
-            .expect("a canonical selector round-trips");
+    let restored = crate::parser::parse_style_rule(
+        &selector.text,
+        Some(condition),
+        Vec::new(),
+        rule.declarations.clone(),
+    )
+    .expect("a canonical selector round-trips");
 
     assert_eq!(&restored, rule);
 }

@@ -22,10 +22,18 @@ impl DocumentBuilder<'_> {
             let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
             self.report_css(&diagnostics, line);
             for rule in &stylesheet.rules {
+                // A rule's conditions are the same however many selectors it
+                // carries, so each is written once and every selector of the
+                // rule names the same string.
                 let condition = rule
                     .condition
                     .as_ref()
                     .map(|condition| self.strings.intern(&condition.to_string()));
+                let containers: Vec<_> = rule
+                    .containers
+                    .iter()
+                    .map(|container| self.strings.intern(&container.to_string()))
+                    .collect();
                 for selector in rule.canonical_selectors() {
                     let order = self.rules.len() as u32;
                     let text = self.strings.intern(&selector.text);
@@ -34,6 +42,7 @@ impl DocumentBuilder<'_> {
                         specificity: selector.specificity,
                         order,
                         condition,
+                        containers: containers.clone(),
                         declarations: rule.declarations.clone(),
                     });
                 }

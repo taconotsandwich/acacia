@@ -185,6 +185,24 @@ impl LayoutTree {
         }
     }
 
+    /// The box a node lays its children out in: its border box less the
+    /// border and padding the last layout gave it.
+    ///
+    /// This is what a container query measures, because it is the space a
+    /// child is sized against — a padded box that fits a 400px child is not a
+    /// 400px container.
+    pub fn content_box(&self, node: taffy::NodeId) -> (f32, f32) {
+        let layout = self.inner.layout(node).expect("node should exist");
+        let horizontal =
+            layout.border.left + layout.border.right + layout.padding.left + layout.padding.right;
+        let vertical =
+            layout.border.top + layout.border.bottom + layout.padding.top + layout.padding.bottom;
+        (
+            (layout.size.width - horizontal).max(0.0),
+            (layout.size.height - vertical).max(0.0),
+        )
+    }
+
     pub fn root(&self) -> Option<taffy::NodeId> {
         self.root
     }

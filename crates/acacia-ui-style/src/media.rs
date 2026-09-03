@@ -10,11 +10,17 @@
 //! A compiled condition also states which of those facts it reads. An
 //! environment that changed one fact re-asks only the conditions that depend on
 //! it, so a window that grew wider never re-asks what the reader points with.
+//!
+//! A `@container` rule asks the size half of the same questions, of a box
+//! inside the document rather than of the surface it is shown on. [`container`]
+//! reads and answers those, so both kinds of condition share one grammar, one
+//! question tree and one evaluator.
 
 use std::fmt;
 
 use crate::units::Viewport;
 
+pub mod container;
 pub(crate) mod parse;
 
 /// What the reader points at the document with.

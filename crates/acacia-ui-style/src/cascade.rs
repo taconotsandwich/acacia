@@ -6,6 +6,7 @@ use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomDependencies, CustomProperties};
+use crate::media::container::QueryContainers;
 use crate::media::MediaEnvironment;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
@@ -41,6 +42,32 @@ static UA_STYLESHEET: LazyLock<Stylesheet> =
 
 pub struct StyleResolver;
 
+/// What a rule's conditions are answered against: the surface the document is
+/// shown on, and the boxes inside it that a `@container` rule may ask about.
+///
+/// The two travel together because the cascade asks both before it matches a
+/// selector, and neither is anything the cascade can know by itself. A caller
+/// with no query containers passes [`StyleContext::on`], which answers no
+/// container question and so drops every rule written under one.
+#[derive(Clone, Copy)]
+pub struct StyleContext<'a> {
+    /// The surface the document is shown on.
+    pub media: MediaEnvironment,
+    /// The boxes a `@container` rule reads, found from the element being
+    /// styled.
+    pub containers: &'a dyn QueryContainers,
+}
+
+impl StyleContext<'_> {
+    /// A surface with no query containers on it.
+    pub fn on(media: MediaEnvironment) -> Self {
+        StyleContext {
+            media,
+            containers: &(),
+        }
+    }
+}
+
 /// One declaration that reached the cascade, with everything the cascade
 /// orders it by. It borrows its specified value: the cascade decides which
 /// declaration wins before any value is read, so a value that loses is never
@@ -75,18 +102,18 @@ impl MatchedDeclaration<'_> {
 impl StyleResolver {
     /// The computed style of one element.
     ///
-    /// `media` is the surface the document is shown on, which the cascade
-    /// cannot know by itself: it decides which authored media conditions hold,
-    /// and carries the box the document is laid out in, which the viewport
-    /// units are hundredths of.
+    /// `scope` is what the cascade cannot know by itself: the surface the
+    /// document is shown on, which decides which authored media conditions
+    /// hold and carries the box the viewport units are hundredths of, and the
+    /// query containers, which decide the same for the container conditions.
     pub fn resolve(
         dom: &dyn DomAccess,
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
-        media: MediaEnvironment,
+        scope: StyleContext<'_>,
     ) -> ComputedStyle {
-        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets, media).0
+        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets, scope).0
     }
 
     /// Resolve, also returning a diagnostic for every longhand whose winning
@@ -101,7 +128,7 @@ impl StyleResolver {
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
-        media: MediaEnvironment,
+        scope: StyleContext<'_>,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
         let element = UiElement {
             dom,
@@ -116,7 +143,7 @@ impl StyleResolver {
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
             &element,
-            media,
+            scope,
             &mut caches,
             &mut matched,
             &mut order,
@@ -128,7 +155,7 @@ impl StyleResolver {
                 stylesheet,
                 CascadeOrigin::Author,
                 &element,
-                media,
+                scope,
                 &mut caches,
                 &mut matched,
                 &mut order,
@@ -182,7 +209,7 @@ impl StyleResolver {
                 Some(parent) => parent.root_font_size,
                 None => units::INITIAL_FONT_SIZE,
             },
-            viewport: media.viewport,
+            viewport: scope.media.viewport,
         };
         let mut dependencies = units::Dependencies::default();
         let font_size = winners
@@ -233,16 +260,16 @@ impl StyleResolver {
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
         element: &UiElement<'_>,
-        media: MediaEnvironment,
+        scope: StyleContext<'_>,
         caches: &mut SelectorCaches,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
         for rule in &stylesheet.rules {
-            // A rule written under a media condition reaches the cascade only
-            // while that condition holds, so a block that is not in force
-            // matches nothing rather than losing to something later.
-            if !rule.applies_in(media) {
+            // A rule written under a condition reaches the cascade only while
+            // that condition holds, so a block that is not in force matches
+            // nothing rather than losing to something later.
+            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, element.index) {
                 continue;
             }
             for selector in rule.selectors.slice() {
@@ -349,6 +376,48 @@ pub fn condition_flip_readers(
             })
         });
         if matched {
+            readers.push(index);
+        }
+    }
+    readers
+}
+
+/// Every element whose winning declarations can differ because the boxes the
+/// `@container` rules read moved from `previous` to `current`.
+///
+/// A container condition is asked of a box found from the element it is asked
+/// for, so unlike a media condition it can answer differently for two elements
+/// under the same rule: the flip is decided per element rather than once per
+/// stylesheet. A layout pass that moves no box a rule reads, or that leaves
+/// every answer where it was, matches nothing and settles there.
+pub fn container_flip_readers(
+    dom: &dyn DomAccess,
+    node_count: u32,
+    stylesheets: &[Stylesheet],
+    media: MediaEnvironment,
+    previous: &dyn QueryContainers,
+    current: &dyn QueryContainers,
+) -> Vec<u32> {
+    let conditional: Vec<&StyleRule> = stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .filter(|rule| !rule.containers.is_empty() && rule.applies_in(media))
+        .collect();
+    if conditional.is_empty() {
+        return Vec::new();
+    }
+
+    let mut caches = SelectorCaches::default();
+    let mut readers = Vec::new();
+    for index in 0..node_count {
+        let element = UiElement { dom, index };
+        let flipped = conditional.iter().any(|rule| {
+            rule.applies_to(previous, index) != rule.applies_to(current, index)
+                && rule.selectors.slice().iter().any(|selector| {
+                    selector_specificity_if_matches(selector, &element, &mut caches).is_some()
+                })
+        });
+        if flipped {
             readers.push(index);
         }
     }

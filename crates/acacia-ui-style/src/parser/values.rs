@@ -191,6 +191,24 @@ pub(crate) fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overf
     }
 }
 
+/// `container-name: none | <custom-ident>`.
+///
+/// The name is kept with the letters the author wrote, because a `@container`
+/// rule calls a box by the name it was given. The words a query is itself
+/// written with cannot be names, or a rule could not tell the two apart.
+pub(crate) fn parse_container_name<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<Option<String>, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    if ident.eq_ignore_ascii_case("none") {
+        return Ok(None);
+    }
+    if crate::media::container::is_reserved_container_name(ident) {
+        return Err(());
+    }
+    Ok(Some(ident.as_ref().to_owned()))
+}
+
 pub(crate) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ZIndex::Auto);

@@ -18,7 +18,7 @@ mod input;
 mod layout;
 mod paint;
 mod semantics;
-mod style;
+pub(crate) mod style;
 mod text;
 
 /// Visit `parent`'s children in the order they paint and are hit-tested in:

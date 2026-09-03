@@ -318,6 +318,35 @@ fn used_axis(axis: Overflow, other: Overflow) -> Overflow {
     }
 }
 
+/// What a `@container` rule may ask a box about.
+///
+/// A box that answers nothing is not a query container, and a query written
+/// under it reads the nearest box above it that is one. An `inline-size`
+/// container answers about the axis its children are laid out along and
+/// nothing else: its block size is decided by what it contains, so a question
+/// about that size would be a question about its own answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContainerType {
+    /// Not a query container.
+    Normal,
+    /// A query container for the inline axis alone.
+    InlineSize,
+    /// A query container for both axes.
+    Size,
+}
+
+impl ContainerType {
+    /// Whether a box of this type answers container queries at all.
+    pub fn is_container(self) -> bool {
+        !matches!(self, ContainerType::Normal)
+    }
+
+    /// Whether it answers questions about its block axis.
+    pub fn answers_block_axis(self) -> bool {
+        matches!(self, ContainerType::Size)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PointerEvents {
     Auto,

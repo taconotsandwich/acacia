@@ -6,7 +6,7 @@
 fn on_surface(css: &str, media: MediaEnvironment) -> ComputedStyle {
     let dom = TestDom::single("div").with_class("x");
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
-    StyleResolver::resolve(&dom, 0, None, &[sheet], media)
+    StyleResolver::resolve(&dom, 0, None, &[sheet], StyleContext::on(media))
 }
 
 /// A surface `width` layout pixels wide, 600 tall.
@@ -51,12 +51,19 @@ fn a_rule_that_does_not_apply_loses_to_nothing() {
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
 
     assert_eq!(
-        StyleResolver::resolve(&dom, 0, None, std::slice::from_ref(&sheet), wide(400.0)).width,
+        StyleResolver::resolve(
+            &dom,
+            0,
+            None,
+            std::slice::from_ref(&sheet),
+            StyleContext::on(wide(400.0)),
+        )
+        .width,
         LengthPercentageAuto::Px(10.0),
         "an id selector still outranks a class selector while it applies"
     );
     assert_eq!(
-        StyleResolver::resolve(&dom, 0, None, &[sheet], wide(800.0)).width,
+        StyleResolver::resolve(&dom, 0, None, &[sheet], StyleContext::on(wide(800.0))).width,
         LengthPercentageAuto::Px(30.0)
     );
 }

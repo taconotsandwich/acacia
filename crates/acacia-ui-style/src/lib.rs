@@ -18,15 +18,17 @@ pub use animation::{interpolate, AnimatableValue};
 pub use authoring::{
     style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
 };
-pub use cascade::{condition_flip_readers, StyleResolver};
+pub use cascade::{condition_flip_readers, container_flip_readers, StyleContext, StyleResolver};
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
 pub use dimension::{parse_angle, parse_time, Angle};
+pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{
-    parse_inline_style, parse_inline_style_with_diagnostics, parse_media_condition,
-    parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics, CanonicalSelector,
-    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
+    parse_container_condition, parse_inline_style, parse_inline_style_with_diagnostics,
+    parse_media_condition, parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics,
+    CanonicalSelector, CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule,
+    Stylesheet,
 };
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
@@ -36,13 +38,13 @@ pub use property::registry::{
 pub use property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, BoxShadow, BoxSizing, Color, Corners, CssProperty, Cursor, Direction,
-    Display, FlexDirection, FlexWrap, FontStyle, GridAutoFlow, GridLine, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap,
-    PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TrackSize, Transition, TransitionProperty, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    BorderImageWidthValue, BoxShadow, BoxSizing, Color, ContainerType, Corners, CssProperty,
+    Cursor, Direction, Display, FlexDirection, FlexWrap, FontStyle, GridAutoFlow, GridLine,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes,
+    OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
+    TextTransform, TimingFunction, TrackSize, Transition, TransitionProperty, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};

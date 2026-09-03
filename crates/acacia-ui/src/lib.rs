@@ -4,6 +4,7 @@ pub mod action_stream;
 pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;
+pub(crate) mod containers;
 pub mod extension;
 pub mod geometry_cache;
 pub mod mounted;

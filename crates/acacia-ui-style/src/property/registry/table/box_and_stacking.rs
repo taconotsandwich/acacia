@@ -87,6 +87,26 @@ macro_rules! rows_box_and_stacking {
             initial "visible",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+        // What a `@container` rule may ask this box about. The box a query
+        // reads is measured where every box is, so a box that becomes a query
+        // container is laid out again to be measured at all.
+        10, "container-type", ContainerType -> container_type,
+            grammar keywords!(CssProperty::ContainerType {
+                "normal" => ContainerType::Normal,
+                "inline-size" => ContainerType::InlineSize,
+                "size" => ContainerType::Size,
+            }),
+            initial "normal",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
+
+        // The name a `@container` rule may call this box by. Naming a box
+        // moves nothing on screen: it decides which boxes a query written
+        // under it reads, which the elements under it are restyled for.
+        11, "container-name", ContainerName -> container_name,
+            grammar grammar!(parse_container_name => CssProperty::ContainerName),
+            initial "none",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
         }
     };
 }

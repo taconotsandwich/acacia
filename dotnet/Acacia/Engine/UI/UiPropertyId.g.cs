@@ -18,6 +18,9 @@ public enum UiPropertyId : uint
     OverflowX = 8,
     OverflowY = 9,
 
+    ContainerType = 10,
+    ContainerName = 11,
+
     FlexDirection = 20,
     FlexWrap = 21,
     JustifyContent = 22,

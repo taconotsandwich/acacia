@@ -23,6 +23,9 @@ const RULE: &str = ".a { width: 8px; }";
 /// A media condition the fixture can put a rule under.
 const CONDITION: &str = "(min-width: 600px)";
 
+/// A container condition the fixture can put a rule under.
+const CONTAINER: &str = "card (min-width: 400px)";
+
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const PANEL: CompiledNodeId = CompiledNodeId::new(1);
 const TEXT: CompiledNodeId = CompiledNodeId::new(2);
@@ -55,6 +58,8 @@ struct Fixture {
     extension: CompiledStringId,
     /// A media condition, in the canonical form a compiler writes.
     condition: CompiledStringId,
+    /// A container condition, in that same form.
+    container: CompiledStringId,
 }
 
 fn fixture() -> Fixture {
@@ -73,6 +78,7 @@ fn fixture() -> Fixture {
     let owner = strings.intern("acacia-video");
     let extension = strings.intern("acacia-video.ui");
     let condition = strings.intern(CONDITION);
+    let container = strings.intern(CONTAINER);
 
     let parts = CompiledUiDocumentParts {
         nodes: vec![
@@ -118,6 +124,7 @@ fn fixture() -> Fixture {
             specificity: 1 << 10,
             order: 0,
             condition: None,
+            containers: Vec::new(),
             declarations: rule_declarations(RULE),
         }],
         stylesheet_links: vec![href],
@@ -138,6 +145,7 @@ fn fixture() -> Fixture {
         owner,
         extension,
         condition,
+        container,
     }
 }
 
@@ -222,6 +230,37 @@ fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
         !rule.applies_in(MediaEnvironment::default()),
         "the rule is written for one surface, not for every surface"
     );
+}
+
+#[test]
+fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.rules[0].containers = vec![fixture.container];
+    let projected = UIDocument::from_compiled(&document(parts));
+
+    let rule = &projected.stylesheets[0].rules[0];
+    assert_eq!(
+        rule.containers
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        [CONTAINER],
+        "a stored container condition comes back asking what it was written with"
+    );
+}
+
+#[test]
+fn a_compiled_rule_whose_container_cannot_be_read_is_dropped() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    // Any string in the table that is not a container query: a rule written
+    // inside a box is not one that applies outside every box, so a document
+    // whose bytes disagree with this grammar loses the rule.
+    parts.rules[0].containers = vec![parts.rules[0].selector];
+    let projected = UIDocument::from_compiled(&document(parts));
+
+    assert!(projected.stylesheets[0].rules.is_empty());
 }
 
 #[test]

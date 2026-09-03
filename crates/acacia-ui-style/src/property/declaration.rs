@@ -94,6 +94,12 @@ pub enum CssProperty {
     /// written `visible` beside a contained one scrolls instead of spilling.
     OverflowX(Overflow),
     OverflowY(Overflow),
+    /// `container-type`: what a `@container` rule may ask this box about.
+    ContainerType(ContainerType),
+    /// `container-name`: the name a `@container` rule may call this box by.
+    /// `None` is `none`, which leaves the box answering only to the queries
+    /// that name no container at all.
+    ContainerName(Option<String>),
     PointerEvents(PointerEvents),
     Visibility(Visibility),
     Cursor(Cursor),

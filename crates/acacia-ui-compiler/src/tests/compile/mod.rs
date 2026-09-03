@@ -300,6 +300,42 @@ fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
 }
 
 #[test]
+fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
+    let markup = concat!(
+        "<html><head><style>",
+        "@container card (min-inline-size: 40em) {",
+        "  @media (min-width: 600px) { .panel { width: 50%; } }",
+        "}",
+        "</style></head><body></body></html>"
+    );
+    let document = compile(markup).expect("the document compiles");
+
+    let rules: Vec<(&str, Option<&str>, Vec<&str>)> = document
+        .rules()
+        .iter()
+        .map(|rule| {
+            (
+                document.string(rule.selector),
+                rule.condition.map(|text| document.string(text)),
+                rule.containers
+                    .iter()
+                    .map(|&text| document.string(text))
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rules,
+        [(
+            ".panel",
+            Some("(min-width: 600px)"),
+            vec!["card (min-width: 640px)"],
+        )],
+        "a rule carries every block it stands inside, each written the way the runtime reads it back"
+    );
+}
+
+#[test]
 fn dropped_css_is_reported_on_the_authored_line() {
     let markup = "<html>\n<head>\n<style>\n.panel { width: 100px; wiggle: 3px; }\n</style>\n</head>\n<body></body>\n</html>\n";
     let errors = compile(markup).expect_err("an unknown property is not silently ignored");

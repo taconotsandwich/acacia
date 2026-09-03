@@ -118,11 +118,13 @@ entry 8f19844c-43ed-5269-a4f6-a697f8d39754 attribute accessibility-description a
 entry 8fb11223-15ac-5019-815d-4e23376ddc6a property border-image-width acacia-ui-style.property.border-image-width coverage=ui_style_cascade
 entry 91650b85-8bc4-5526-800c-08dccb51adef property padding-left acacia-ui-style.property.padding-left coverage=ui_style_cascade
 entry 93040973-5e51-51e9-9e13-97553ff17aff property top acacia-ui-style.property.top coverage=ui_style_cascade
+entry 960b7369-935f-50f8-961e-20e2f26a7362 property container-name acacia-ui-style.property.container-name coverage=ui_style_cascade
 entry 97b12892-c2d0-55fd-929d-388bd146ba36 property border-top-width acacia-ui-style.property.border-top-width coverage=ui_style_cascade
 entry 9803deea-6ee8-5487-98f9-cd451db0b648 property font-weight acacia-ui-style.property.font-weight coverage=ui_style_cascade
 entry 995ddb40-06ae-5659-b714-7442e7e2b437 element html acacia-ui-core.element.html coverage=ui_document_structure
 entry 9a43c317-6a62-5990-b94d-ebfcb0749baa element img acacia-ui-core.element.img coverage=ui_document_images
 entry 9a45ac62-8dc7-5b0d-b52c-efbb3940bd88 attribute data-bind-value acacia-ui-core.attribute.data-bind-value coverage=ui_bindings
+entry 9a49b1c1-d94e-546b-a0d3-ed46104edf37 property container-type acacia-ui-style.property.container-type coverage=ui_style_cascade
 entry 9ab0831e-bcd3-59be-8cb9-2bef3c3b952d attribute checked acacia-ui-core.attribute.checked coverage=ui_controls
 entry 9f9362a0-0a15-51d9-a950-54f274a05976 attribute name acacia-ui-core.attribute.name coverage=ui_controls
 entry a0766ca5-2692-5ed6-adf4-b180207e1136 property border-image-repeat acacia-ui-style.property.border-image-repeat coverage=ui_style_cascade

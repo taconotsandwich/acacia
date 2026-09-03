@@ -132,10 +132,14 @@ fn damage_classes_match_documented_css_behavior() {
         // what its descendants paint.
         ("overflow-x", UiDamage::LAYOUT | UiDamage::PAINT),
         ("overflow-y", UiDamage::LAYOUT | UiDamage::PAINT),
+        // A box has to be laid out to be measured, and it is measured to be
+        // asked; the name it is asked by moves nothing on screen.
+        ("container-type", UiDamage::LAYOUT),
         ("opacity", UiDamage::PAINT | UiDamage::COMPOSITE),
         // Hit testing and the pointer read these live.
         ("cursor", UiDamage::NONE),
         ("pointer-events", UiDamage::NONE),
+        ("container-name", UiDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
         ("transition", UiDamage::NONE),
     ];
@@ -151,7 +155,7 @@ fn damage_classes_match_documented_css_behavior() {
         .collect();
     assert_eq!(
         free,
-        ["pointer-events", "cursor", "transition"],
+        ["pointer-events", "cursor", "container-name", "transition"],
         "a property that rebuilds nothing must be deliberate"
     );
 

@@ -9,6 +9,7 @@
 
 use cssparser::{ParseError, Parser, Token};
 
+use super::container::{is_reserved_container_name, ContainerCondition};
 use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerKind};
 use crate::units::INITIAL_FONT_SIZE;
 
@@ -77,23 +78,63 @@ fn media_type_matches(name: &str) -> Option<bool> {
     }
 }
 
+/// Read a `@container` prelude: the container it names, and what it asks of
+/// that container's box.
+pub(crate) fn container_condition<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<ContainerCondition, ()> {
+    let name = input.try_parse(container_name).ok();
+    Ok(ContainerCondition::new(
+        name,
+        condition(input, Nesting::Container)?,
+    ))
+}
+
+/// The container name a prelude may open with.
+///
+/// A name is kept as the author wrote it, because a container is called by the
+/// name it was given rather than by a lowercased one, and none of the words a
+/// query itself is written with can be a name.
+fn container_name<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    if is_reserved_container_name(ident) {
+        return Err(());
+    }
+    Ok(ident.as_ref().to_owned())
+}
+
 /// Where a condition is being read, which decides whether `or` may appear in
-/// it without parentheses.
+/// it without parentheses and which facts it may ask about.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Nesting {
     /// A whole query, or a parenthesized condition inside one.
     TopLevel,
     /// The condition a media type carries, which CSS allows no bare `or` in.
     AfterMediaType,
+    /// A `@container` query, which asks about a box in the document and
+    /// therefore about sizes alone.
+    Container,
+}
+
+impl Nesting {
+    /// Where a condition written inside this one is read: what it may ask
+    /// about carries down, and what a media type forbids does not reach past
+    /// the parentheses it was written outside of.
+    fn nested(self) -> Self {
+        match self {
+            Nesting::Container => Nesting::Container,
+            Nesting::TopLevel | Nesting::AfterMediaType => Nesting::TopLevel,
+        }
+    }
 }
 
 /// Read a condition: `not (…)`, or parenthesized questions joined by `and` or
 /// by `or`.
 fn condition<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Node, ()> {
     if input.try_parse(|i| i.expect_ident_matching("not")).is_ok() {
-        return Ok(Node::not(in_parens(input)?));
+        return Ok(Node::not(in_parens(input, nesting)?));
     }
-    let mut nodes = vec![in_parens(input)?];
+    let mut nodes = vec![in_parens(input, nesting)?];
     let mut joined: Option<bool> = None;
     while let Ok(is_and) = input.try_parse(|i| {
         let ident = i.expect_ident().map_err(|_| ())?;
@@ -114,7 +155,7 @@ fn condition<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Nod
             return Err(());
         }
         joined = Some(is_and);
-        nodes.push(in_parens(input)?);
+        nodes.push(in_parens(input, nesting)?);
     }
     Ok(match joined {
         Some(false) => Node::any(nodes),
@@ -123,12 +164,12 @@ fn condition<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Nod
 }
 
 /// Read one parenthesized question: a feature, or a condition of its own.
-fn in_parens<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Node, ()> {
+fn in_parens<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Node, ()> {
     input.expect_parenthesis_block().map_err(|_| ())?;
     input
         .parse_nested_block(|input| -> Result<Node, ParseError<'i, ()>> {
             let location = input.current_source_location();
-            let node = enclosed(input).map_err(|()| location.new_custom_error(()))?;
+            let node = enclosed(input, nesting).map_err(|()| location.new_custom_error(()))?;
             // Everything inside the parentheses is part of the question: a
             // trailing token means the reader stopped short of what was
             // written.
@@ -142,11 +183,11 @@ fn in_parens<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Node, ()> {
 }
 
 /// What stands inside a pair of parentheses: a feature, or a nested condition.
-fn enclosed<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Node, ()> {
-    if let Ok(feature) = input.try_parse(feature) {
+fn enclosed<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Node, ()> {
+    if let Ok(feature) = input.try_parse(|input| feature(input, nesting)) {
         return Ok(Node::Feature(feature));
     }
-    condition(input, Nesting::TopLevel)
+    condition(input, nesting.nested())
 }
 
 /// How a feature written as `min-…`, `max-…` or plainly compares against the
@@ -180,14 +221,14 @@ fn comparison(name: &str) -> (Comparison, &str) {
     }
 }
 
-/// Read one media feature: a name, and what it asks of the fact it names.
-fn feature<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Feature, ()> {
+/// Read one feature: a name, and what it asks of the fact it names.
+fn feature<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Feature, ()> {
     let name = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
     if input.try_parse(|i| i.expect_colon()).is_err() {
-        return boolean_feature(&name);
+        return boolean_feature(&name, nesting);
     }
     let (compare, base) = comparison(&name);
-    match base {
+    match feature_name(base, nesting).ok_or(())? {
         "width" => Ok(Feature::Width(compare.of(length(input)?))),
         "height" => Ok(Feature::Height(compare.of(length(input)?))),
         "aspect-ratio" => Ok(Feature::AspectRatio(compare.of(ratio(input)?))),
@@ -205,10 +246,30 @@ fn feature<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Feature, ()> {
     }
 }
 
+/// The fact `base` names where it is written, or `None` when it names nothing
+/// that can be asked there.
+///
+/// A container is asked about its own axes, which CSS also names `inline-size`
+/// and `block-size`; every box here is laid out with its inline axis
+/// horizontal, so those name the same two facts `width` and `height` do. What
+/// a reader points with, and how dense the display is, are facts about the
+/// surface: a box inside the document answers for neither.
+fn feature_name(base: &str, nesting: Nesting) -> Option<&str> {
+    if nesting != Nesting::Container {
+        return (!matches!(base, "inline-size" | "block-size")).then_some(base);
+    }
+    match base {
+        "inline-size" => Some("width"),
+        "block-size" => Some("height"),
+        "width" | "height" | "aspect-ratio" | "orientation" => Some(base),
+        _ => None,
+    }
+}
+
 /// A feature written without a value, which asks whether the fact it names is
 /// worth anything at all.
-fn boolean_feature(name: &str) -> Result<Feature, ()> {
-    match name {
+fn boolean_feature(name: &str, nesting: Nesting) -> Result<Feature, ()> {
+    match feature_name(name, nesting).ok_or(())? {
         "width" => Ok(Feature::Width(Bound::Any)),
         "height" => Ok(Feature::Height(Bound::Any)),
         "aspect-ratio" => Ok(Feature::AspectRatio(Bound::Any)),

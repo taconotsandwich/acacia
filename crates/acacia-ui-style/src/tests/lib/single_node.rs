@@ -11,7 +11,13 @@ fn resolve_style(
     parent: Option<&ComputedStyle>,
     stylesheets: &[Stylesheet],
 ) -> ComputedStyle {
-    StyleResolver::resolve(dom, node, parent, stylesheets, MediaEnvironment::default())
+    StyleResolver::resolve(
+        dom,
+        node,
+        parent,
+        stylesheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
 }
 
 /// The same, with every value the cascade refused.
@@ -26,7 +32,7 @@ fn resolve_style_with_diagnostics(
         node,
         parent,
         stylesheets,
-        MediaEnvironment::default(),
+        StyleContext::on(MediaEnvironment::default()),
     )
 }
 

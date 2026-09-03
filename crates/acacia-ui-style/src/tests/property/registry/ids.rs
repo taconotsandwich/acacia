@@ -19,6 +19,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (7, "z-index", "3"),
     (8, "overflow-x", "hidden"),
     (9, "overflow-y", "scroll"),
+    (10, "container-type", "inline-size"),
+    (11, "container-name", "card"),
     (20, "flex-direction", "column"),
     (21, "flex-wrap", "wrap"),
     (22, "justify-content", "center"),

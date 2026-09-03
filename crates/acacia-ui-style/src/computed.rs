@@ -3,12 +3,12 @@ use std::sync::Arc;
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
-    BoxShadow, BoxSizing, Color, Corners, Cursor, Direction, Display, FlexDirection, FlexWrap,
-    FontStyle, GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, Overflow, OverflowAxes, OverflowWrap, PointerEvents, Position, Sides, TextAlign,
-    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TextTransform, TrackSize, Transition, Visibility, WhiteSpace,
-    WordBreak, ZIndex,
+    BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display, FlexDirection,
+    FlexWrap, FontStyle, GridAutoFlow, GridLine, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap, PointerEvents,
+    Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TrackSize, Transition,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -82,6 +82,14 @@ pub struct ComputedStyle {
     /// pairs the two axes.
     pub overflow_x: Overflow,
     pub overflow_y: Overflow,
+    /// CSS `container-type`: what a `@container` rule may ask this box about.
+    /// A box that answers nothing is not a query container, and the queries
+    /// written under it read the nearest box above it that is one.
+    pub container_type: ContainerType,
+    /// CSS `container-name`: the name a `@container` rule may call this box
+    /// by. `None` is `none`; a named box still answers the queries that name
+    /// no container.
+    pub container_name: Option<String>,
     pub pointer_events: PointerEvents,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
     /// but paints nothing and is not hit-testable, while a `Visible` descendant
@@ -196,6 +204,8 @@ impl Default for ComputedStyle {
             text_transform: TextTransform::None,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
+            container_type: ContainerType::Normal,
+            container_name: None,
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Default,

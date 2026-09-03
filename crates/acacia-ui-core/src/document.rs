@@ -9,7 +9,10 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_style::{parse_media_condition, parse_style_rule, StyleRule, Stylesheet};
+use acacia_ui_style::{
+    parse_container_condition, parse_media_condition, parse_style_rule, StyleParseError, StyleRule,
+    Stylesheet,
+};
 
 use crate::compiled::{writable_text_slot, CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
 use crate::dom::{DomNode, DomTree};
@@ -207,39 +210,47 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
         .into_iter()
         .filter_map(|rule| {
             let selector = compiled.string(rule.selector);
-            let declarations = rule.declarations.clone();
             let condition = match rule.condition {
-                Some(text) => match parse_media_condition(compiled.string(text)) {
-                    Ok(condition) => Some(condition),
-                    Err(error) => {
-                        // A rule whose condition cannot be read is dropped
-                        // rather than applied unconditionally: the author
-                        // asked for it on some surfaces, not on all of them.
-                        tracing::warn!(
-                            target: "acacia_ui::css",
-                            "dropped compiled rule `{selector}`: {error}"
-                        );
-                        return None;
-                    }
-                },
+                Some(text) => Some(kept(
+                    selector,
+                    parse_media_condition(compiled.string(text)),
+                )?),
                 None => None,
             };
-            match parse_style_rule(selector, condition, declarations) {
-                Ok(rule) => Some(rule),
-                Err(error) => {
-                    // The compiler wrote this selector in the form this parser
-                    // produces, so a rejection here means the bytes disagree
-                    // with the runtime's selector grammar.
-                    tracing::warn!(
-                        target: "acacia_ui::css",
-                        "dropped compiled rule `{selector}`: {error}"
-                    );
-                    None
-                }
-            }
+            let containers = rule
+                .containers
+                .iter()
+                .map(|&text| kept(selector, parse_container_condition(compiled.string(text))))
+                .collect::<Option<Vec<_>>>()?;
+            let declarations = rule.declarations.clone();
+            kept(
+                selector,
+                parse_style_rule(selector, condition, containers, declarations),
+            )
         })
         .collect();
     Stylesheet { rules }
+}
+
+/// What reading part of a compiled rule produced, or nothing and a line saying
+/// which rule was dropped.
+///
+/// A rule whose condition cannot be read is dropped rather than applied
+/// unconditionally: the author asked for it under that condition, not
+/// everywhere. The compiler wrote every one of these in the form this parser
+/// produces, so a rejection here means the bytes disagree with the runtime's
+/// grammar.
+fn kept<T>(selector: &str, read: Result<T, StyleParseError>) -> Option<T> {
+    match read {
+        Ok(value) => Some(value),
+        Err(error) => {
+            tracing::warn!(
+                target: "acacia_ui::css",
+                "dropped compiled rule `{selector}`: {error}"
+            );
+            None
+        }
+    }
 }
 
 /// Loads the compiled bytes an import wrote into the document a canvas mounts.

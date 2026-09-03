@@ -54,6 +54,9 @@ pub struct MountedNode {
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
+    /// The box a `@container` rule written under this node reads, as the last
+    /// layout measured it, or `None` while this node is not a query container.
+    pub container: Option<acacia_ui_style::ContainerBox>,
     /// Attribute values written at runtime, shadowing the authored ones.
     pub(crate) values: Vec<(String, String)>,
     /// Text written at runtime. On a text node it replaces that node's authored
@@ -101,6 +104,7 @@ impl MountedNode {
             computed_style: ComputedStyle::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+            container: None,
             values: Vec::new(),
             text: None,
             classes: None,

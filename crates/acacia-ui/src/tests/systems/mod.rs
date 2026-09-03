@@ -32,3 +32,4 @@ include!("font_relative_units.rs");
 include!("viewport_units.rs");
 include!("accessibility.rs");
 include!("media_queries.rs");
+include!("container_queries.rs");

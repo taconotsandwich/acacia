@@ -244,12 +244,32 @@ fn a_rule_condition_names_a_string_in_the_table() {
         specificity: 0,
         order: 0,
         condition: Some(super::CompiledStringId::new(condition)),
+        containers: Vec::new(),
         declarations: Vec::new(),
     });
 
     assert_eq!(
         error(parts),
         CompiledUiDocumentError::StringOutOfRange { id: condition }
+    );
+}
+
+#[test]
+fn a_rule_container_condition_names_a_string_in_the_table() {
+    let mut parts = parts();
+    let container = parts.strings.len() as u32;
+    parts.rules.push(super::CompiledStyleRule {
+        selector: super::CompiledStringId::new(0),
+        specificity: 0,
+        order: 0,
+        condition: None,
+        containers: vec![super::CompiledStringId::new(container)],
+        declarations: Vec::new(),
+    });
+
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::StringOutOfRange { id: container }
     );
 }
 

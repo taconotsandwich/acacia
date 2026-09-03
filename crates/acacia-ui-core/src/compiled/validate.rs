@@ -236,6 +236,9 @@ impl Checker<'_> {
             if let Some(condition) = rule.condition {
                 self.string(condition)?;
             }
+            for container in &rule.containers {
+                self.string(*container)?;
+            }
         }
         for link in &self.parts.stylesheet_links {
             self.string(*link)?;

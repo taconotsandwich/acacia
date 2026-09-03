@@ -1,5 +1,6 @@
 use std::collections::{hash_map::Entry, HashMap};
 
+use acacia_app::Time;
 use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
@@ -11,8 +12,10 @@ use acacia_ui_text::{
 };
 
 use crate::canvas_state::TextMeasureKey;
+use crate::containers;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
+use super::style::{media_for_canvas, UiMediaPreferences};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod viewport;
@@ -34,6 +37,13 @@ pub(super) use viewport::canvas_viewport_size;
 
 pub fn ui_layout_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
+    // A container query is answered between layout passes, which is a restyle,
+    // so this system needs what a restyle needs: the surface the conditions
+    // are asked on, and the clock a transition it starts is timed from.
+    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+    let preferences = world
+        .get_resource::<UiMediaPreferences>()
+        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
@@ -56,23 +66,36 @@ pub fn ui_layout_system(world: &mut World) {
             continue;
         }
 
-        super::inline_layout::prepare_inline_layout_styles(state);
-        visual_order::refresh_visual_order(state);
-        compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
-
-        // After layout settles, ensure every text node has a shaped result at
-        // its FINAL layout width (taffy may have probed a different candidate
-        // width than the width the node ended up with).
-        if let Some(font_system) = font_system.as_deref_mut() {
-            let max_passes = state.inline_layout.contexts.len() + 1;
-            for _ in 0..max_passes {
-                let changed =
-                    super::inline_layout::format_inline_layout(state, font_system, canvas_w);
-                if !changed {
-                    break;
+        // A `@container` rule reads a box this layout produces, so the two
+        // settle against each other: lay the document out, let the boxes that
+        // came out say which rules flipped, restyle what they reach, and lay
+        // it out again until a pass changes no answer.
+        let media = media_for_canvas(state, &frame_context, preferences);
+        let mut history = Vec::new();
+        loop {
+            super::inline_layout::prepare_inline_layout_styles(state);
+            visual_order::refresh_visual_order(state);
+            compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
+            if let Some(font_system) = font_system.as_deref_mut() {
+                let max_passes = state.inline_layout.contexts.len() + 1;
+                for _ in 0..max_passes {
+                    let changed =
+                        super::inline_layout::format_inline_layout(state, font_system, canvas_w);
+                    if !changed {
+                        break;
+                    }
+                    compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
                 }
-                compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
             }
+            if !containers::settle(state, media, time_secs, &mut history) {
+                break;
+            }
+        }
+
+        // Once the document has stopped moving, every text node gets a shaped
+        // result at its FINAL layout width (taffy may have probed a different
+        // candidate width than the width the node ended up with).
+        if let Some(font_system) = font_system.as_deref_mut() {
             reshape_text_at_final_widths(state, font_system);
             reshape_control_display_text(state, font_system);
         }

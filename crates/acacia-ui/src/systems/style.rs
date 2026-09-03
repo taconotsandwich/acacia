@@ -6,9 +6,10 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::{
     condition_flip_readers, damage_between, descriptor, Display, HoverKind, MediaEnvironment,
-    PointerKind, StyleResolver, UiDamage, Viewport,
+    PointerKind, StyleContext, StyleResolver, UiDamage, Viewport,
 };
 
+use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
 use crate::dom::DomTree;
 use crate::mounted::{MountedNode, MountedUiInstance, UiDocumentStore};
@@ -193,22 +194,34 @@ pub fn ui_style_resolution_system(world: &mut World) {
         // A canvas whose viewport is not known yet is laid out in nothing, and
         // hundredths of nothing are nothing. The size is recorded either way,
         // so the values that read it are resolved again once it is known.
-        let (width, height) =
-            super::layout::canvas_size(state, &frame_context).unwrap_or((0.0, 0.0));
-        let media = MediaEnvironment {
-            viewport: Viewport { width, height },
-            // A window's scale factor is how many physical pixels it draws per
-            // layout pixel, which is what `resolution` asks for.
-            resolution: frame_context.window_scale(state.target_window),
-            pointer: preferences.pointer,
-            hover: preferences.hover,
-            reduced_motion: preferences.reduced_motion,
-        };
+        let media = media_for_canvas(state, &frame_context, preferences);
         resolve_styles_for_canvas(state, media, time_secs);
     }
 }
 
-pub(super) fn resolve_styles_for_canvas(
+/// The surface a canvas's conditions and viewport units are answered against.
+///
+/// A canvas whose viewport is not known yet is laid out in nothing, and
+/// hundredths of nothing are nothing. The size is recorded either way, so the
+/// values that read it are resolved again once it is known.
+pub(crate) fn media_for_canvas(
+    state: &MountedUiInstance,
+    frame_context: &super::UiFrameContext,
+    preferences: UiMediaPreferences,
+) -> MediaEnvironment {
+    let (width, height) = super::layout::canvas_size(state, frame_context).unwrap_or((0.0, 0.0));
+    MediaEnvironment {
+        viewport: Viewport { width, height },
+        // A window's scale factor is how many physical pixels it draws per
+        // layout pixel, which is what `resolution` asks for.
+        resolution: frame_context.window_scale(state.target_window),
+        pointer: preferences.pointer,
+        hover: preferences.hover,
+        reduced_motion: preferences.reduced_motion,
+    }
+}
+
+pub(crate) fn resolve_styles_for_canvas(
     state: &mut MountedUiInstance,
     media: MediaEnvironment,
     time_secs: f64,
@@ -236,13 +249,19 @@ pub(super) fn resolve_styles_for_canvas(
                 .map(acacia_ui_style::ComputedStyle::inherited_from)
                 .unwrap_or_default()
         } else {
-            let (computed, refused) = StyleResolver::resolve_with_diagnostics(
-                &state.view(),
-                idx,
-                parent_style.as_ref(),
-                &state.stylesheets,
-                media,
-            );
+            let (computed, refused) = {
+                let containers = Containers::stored(state.dom(), &state.nodes);
+                StyleResolver::resolve_with_diagnostics(
+                    &state.view(),
+                    idx,
+                    parent_style.as_ref(),
+                    &state.stylesheets,
+                    StyleContext {
+                        media,
+                        containers: &containers,
+                    },
+                )
+            };
             // A winning declaration the cascade cannot read leaves its longhand
             // at the value it inherited. Say so: a runtime override that never
             // takes effect is otherwise indistinguishable from one that did.
@@ -282,6 +301,16 @@ pub(super) fn resolve_styles_for_canvas(
         if !changed.is_empty() {
             let (dom, nodes) = state.split_mut();
             restyle_custom_property_readers(dom, nodes, idx, &changed);
+        }
+
+        // A box that became a query container, stopped being one, or answers
+        // to a different name is a different answer to every query written
+        // under it, so the subtree is asked again. What it answers with is the
+        // box a layout measures, which the damage of these longhands asks for.
+        if old_style.container_type != computed.container_type
+            || old_style.container_name != computed.container_name
+        {
+            state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
 
         // A font size that changed is inherited by the elements under it, and

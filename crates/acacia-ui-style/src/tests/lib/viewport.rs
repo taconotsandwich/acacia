@@ -11,7 +11,7 @@ fn in_viewport(css: &str, width: f32, height: f32) -> ComputedStyle {
         viewport: Viewport { width, height },
         ..Default::default()
     };
-    StyleResolver::resolve(&dom, 0, None, &[sheet], media)
+    StyleResolver::resolve(&dom, 0, None, &[sheet], StyleContext::on(media))
 }
 
 #[test]
