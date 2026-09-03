@@ -2,6 +2,7 @@ mod audio;
 mod author;
 #[cfg(test)]
 mod author_inspect;
+mod author_media_spec;
 mod av1;
 mod capability;
 mod ebml;
