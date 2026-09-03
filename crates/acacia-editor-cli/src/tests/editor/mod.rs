@@ -1,6 +1,8 @@
 use super::*;
 use std::fs;
 
+mod route_threading_parity;
+
 fn copy_dir_all(src: &Path, dst: &Path) {
     fs::create_dir_all(dst).unwrap();
     for entry in fs::read_dir(src).unwrap() {

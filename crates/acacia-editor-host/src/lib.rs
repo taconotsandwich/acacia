@@ -9,6 +9,11 @@ pub mod graph_projection;
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    any(test, feature = "route-samples")
+))]
+pub mod route_samples;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod session_thread;
 #[cfg(feature = "editor-package-acacia-editor")]
