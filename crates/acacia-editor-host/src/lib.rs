@@ -10,6 +10,8 @@ pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod session_thread;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod snapshot_queries;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
