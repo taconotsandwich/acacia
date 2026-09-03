@@ -24,10 +24,13 @@ mod validate;
 
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
-use acacia_ui_api::UiAuthoringDigest;
+use acacia_ui_api::{UiAuthoringDigest, UiBindingId};
 use serde::{Deserialize, Serialize};
 
-pub use binding::{CompiledBinding, CompiledBindingTarget};
+pub use binding::{
+    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
+    CompiledBindingTarget,
+};
 pub use component::{CompiledComponentInstance, CompiledInstanceId};
 pub use error::CompiledUiDocumentError;
 pub use node::{
@@ -72,7 +75,9 @@ pub struct CompiledUiDocumentParts {
     pub local_ids: Vec<CompiledLocalId>,
     /// Every element whose text may be replaced.
     pub text_slots: Vec<CompiledTextSlot>,
-    /// Every compiled binding slot.
+    /// Every binding name the document declares, in the order first bound.
+    pub binding_slots: Vec<CompiledBindingSlot>,
+    /// Every compiled binding, in document order.
     pub bindings: Vec<CompiledBinding>,
     /// Every package this document needs.
     pub packages: Vec<CompiledPackageRequirement>,
@@ -275,9 +280,45 @@ impl CompiledUiDocument {
             .find(|slot| slot.element == element)
     }
 
-    /// Every compiled binding slot.
+    /// Every binding name the document declares.
+    pub fn binding_slots(&self) -> &[CompiledBindingSlot] {
+        &self.parts.binding_slots
+    }
+
+    /// The slot `id` names.
+    ///
+    /// This is how a consumer reaches a binding: it derives the identity from
+    /// the name it was written against and finds the slot, so applying a value
+    /// reads no authored attribute and parses no string.
+    pub fn binding_slot(&self, id: UiBindingId) -> Option<&CompiledBindingSlot> {
+        self.parts.binding_slots.iter().find(|slot| slot.id == id)
+    }
+
+    /// The slot `binding` draws its value from.
+    pub fn binding_slot_of(&self, binding: &CompiledBinding) -> Option<&CompiledBindingSlot> {
+        self.parts.binding_slots.get(binding.slot as usize)
+    }
+
+    /// Every compiled binding.
     pub fn bindings(&self) -> &[CompiledBinding] {
         &self.parts.bindings
+    }
+
+    /// Every binding one write to `id` drives, in document order.
+    ///
+    /// A name bound by several elements is one slot: the consumer writes it
+    /// once and every element that carries it is driven by that write.
+    pub fn bindings_of(&self, id: UiBindingId) -> impl Iterator<Item = &CompiledBinding> {
+        let slot = self
+            .parts
+            .binding_slots
+            .iter()
+            .position(|slot| slot.id == id)
+            .map(|index| index as u32);
+        self.parts
+            .bindings
+            .iter()
+            .filter(move |binding| Some(binding.slot) == slot)
     }
 
     /// Every package this document needs to mount.

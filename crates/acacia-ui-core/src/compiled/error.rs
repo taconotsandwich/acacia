@@ -34,6 +34,12 @@ pub enum CompiledUiDocumentError {
     DuplicateTextSlot { element: u32 },
     #[error("compiled ui document: text slot {text} is not a text child of element {element}")]
     TextSlotNotAChild { element: u32, text: u32 },
+    #[error("compiled ui document: binding slot '{name}' is not the identity its name derives")]
+    BindingSlotNotDerived { name: String },
+    #[error("compiled ui document: the binding slot '{name}' is declared twice")]
+    DuplicateBindingSlot { name: String },
+    #[error("compiled ui document: binding slot index {index} is out of range")]
+    BindingSlotOutOfRange { index: u32 },
     #[error("compiled ui document: package index {index} is out of range")]
     PackageOutOfRange { index: u32 },
     #[error("compiled ui document: component instance {id} is out of range")]

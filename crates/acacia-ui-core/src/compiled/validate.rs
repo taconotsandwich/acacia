@@ -1,5 +1,7 @@
 //! The check every compiled document passes before it exists.
 
+use acacia_ui_api::UiBindingId;
+
 use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
 use crate::compiled::node::{CompiledNodeId, CompiledNodeKind};
@@ -211,10 +213,36 @@ impl Checker<'_> {
         Ok(())
     }
 
+    /// One name is one slot, and every binding draws from a slot the document
+    /// declares.
+    ///
+    /// A slot's identity is derived from its name, so the check is that the
+    /// table says what its own names say: a consumer that derives an identity
+    /// from a name reaches the slot the compiler recorded, or nothing.
     fn bindings(&self) -> Checked {
+        let mut seen: Vec<UiBindingId> = Vec::with_capacity(self.parts.binding_slots.len());
+        for slot in &self.parts.binding_slots {
+            self.string(slot.name)?;
+            let name = self.strings().get(slot.name).unwrap_or_default();
+            if name.is_empty() || slot.id != UiBindingId::from_name(name) {
+                return Err(CompiledUiDocumentError::BindingSlotNotDerived {
+                    name: name.to_owned(),
+                });
+            }
+            if seen.contains(&slot.id) {
+                return Err(CompiledUiDocumentError::DuplicateBindingSlot {
+                    name: name.to_owned(),
+                });
+            }
+            seen.push(slot.id);
+        }
         for binding in &self.parts.bindings {
             self.element(binding.element)?;
-            self.string(binding.name)?;
+            if binding.slot as usize >= self.parts.binding_slots.len() {
+                return Err(CompiledUiDocumentError::BindingSlotOutOfRange {
+                    index: binding.slot,
+                });
+            }
         }
         Ok(())
     }

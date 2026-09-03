@@ -2,8 +2,8 @@
 
 use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
 use acacia_ui_core::compiled::{
-    writable_text_slot, CompiledAttribute, CompiledBinding, CompiledBindingTarget, CompiledElement,
-    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
+    writable_text_slot, CompiledAttribute, CompiledBindingTarget, CompiledElement, CompiledLocalId,
+    CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
     CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
 };
 
@@ -294,68 +294,6 @@ impl DocumentBuilder<'_> {
             self.compile_child(source, *child, Some(id), &children, &mut compiled);
         }
         compiled
-    }
-
-    /// Record every binding attribute the element declares.
-    fn record_bindings(
-        &mut self,
-        element: &UiSourceElement,
-        id: CompiledNodeId,
-        has_text_slot: bool,
-        line: u32,
-    ) {
-        let mut declared: Vec<CompiledBindingTarget> = Vec::new();
-        for (name, value) in &element.attributes {
-            let Some(target) = CompiledBindingTarget::from_attribute(name) else {
-                continue;
-            };
-            if declared.contains(&target) {
-                self.error(
-                    line,
-                    UiCompileErrorKind::DuplicateBinding {
-                        attribute: name.clone(),
-                    },
-                );
-                continue;
-            }
-            declared.push(target);
-            let value = &self.substitute(value, line);
-            if value.is_empty() {
-                self.error(
-                    line,
-                    UiCompileErrorKind::EmptyBindingName {
-                        attribute: name.clone(),
-                    },
-                );
-                continue;
-            }
-            if value.split_whitespace().count() != 1 || value.trim() != value {
-                self.error(
-                    line,
-                    UiCompileErrorKind::InvalidBindingName {
-                        attribute: name.clone(),
-                        value: value.clone(),
-                    },
-                );
-                continue;
-            }
-            if target == CompiledBindingTarget::Text && !has_text_slot {
-                self.error(
-                    line,
-                    UiCompileErrorKind::TextSlotRequired {
-                        attribute: name.clone(),
-                        tag: element.tag.clone(),
-                    },
-                );
-                continue;
-            }
-            let name = self.strings.intern(value);
-            self.bindings.push(CompiledBinding {
-                element: id,
-                target,
-                name,
-            });
-        }
     }
 }
 

@@ -1,5 +1,6 @@
-//! Compiled binding slots: which authored attribute binds what.
+//! Compiled binding slots: which authored attribute binds what, to which name.
 
+use acacia_ui_api::{UiBindingId, UiSelectionMode};
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::node::CompiledNodeId;
@@ -72,16 +73,120 @@ impl CompiledBindingTarget {
             .into_iter()
             .find(|target| target.attribute() == attribute)
     }
+
+    /// The selection an element must declare to carry this target, which is
+    /// `UiSelectionMode::None` for a target that is not a selection.
+    pub const fn selection_mode(self) -> UiSelectionMode {
+        match self {
+            Self::SelectedIndex | Self::SelectedKey => UiSelectionMode::Single,
+            Self::SelectedKeys => UiSelectionMode::Multiple,
+            _ => UiSelectionMode::None,
+        }
+    }
+
+    /// The kind of value this target carries on `element`, or `None` when the
+    /// element has no such slot to drive.
+    ///
+    /// This is the engine's own statement of what an element offers a binding,
+    /// so the compiler rejects a binding no runtime could apply rather than
+    /// mounting a document that silently drops it.
+    pub fn kind_on(self, element: &CompiledBindingSurface<'_>) -> Option<CompiledBindingKind> {
+        let selects = self.selection_mode();
+        if selects != UiSelectionMode::None && element.selection_mode != selects {
+            return None;
+        }
+        match self {
+            Self::Text | Self::Class => Some(CompiledBindingKind::Text),
+            Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
+            Self::Value => match element.tag {
+                "input" => Some(CompiledBindingKind::Text),
+                "slider" => Some(CompiledBindingKind::Number),
+                _ => None,
+            },
+            Self::Checked => (element.tag == "toggle").then_some(CompiledBindingKind::Boolean),
+            Self::Image => (element.tag == "img").then_some(CompiledBindingKind::Asset),
+            Self::SelectedIndex => Some(CompiledBindingKind::Integer),
+            Self::SelectedKey => Some(CompiledBindingKind::CollectionKey),
+            Self::SelectedKeys => Some(CompiledBindingKind::CollectionKeys),
+        }
+    }
 }
 
-/// One compiled binding: an element, the slot it binds, and the declared name
-/// the consumer supplies values under.
+/// What one element offers a binding.
+///
+/// An element's tag says whether it has a value, a checked state or an image
+/// source, and its authored `selection-mode` says whether it holds a selection
+/// and how many. Nothing here reads a mounted document: the compiler and the
+/// editor answer the question the same way, before anything mounts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompiledBindingSurface<'a> {
+    /// The element's authored tag.
+    pub tag: &'a str,
+    /// The selection the element's authored `selection-mode` declares.
+    pub selection_mode: UiSelectionMode,
+}
+
+/// The kind of value one binding slot carries.
+///
+/// A slot's kind is decided at compile time by the target and the element
+/// declaring it, so applying a value is a check against one number rather than
+/// a look at the authored markup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum CompiledBindingKind {
+    /// A true or false state.
+    Boolean,
+    /// A whole number, such as a selected index.
+    Integer,
+    /// A real number, such as a slider's value.
+    Number,
+    /// Text.
+    Text,
+    /// An asset, such as an image source.
+    Asset,
+    /// One key into a collection.
+    CollectionKey,
+    /// Several keys into a collection.
+    CollectionKeys,
+}
+
+impl CompiledBindingKind {
+    /// What this kind is called in a message to an author.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Boolean => "boolean",
+            Self::Integer => "integer",
+            Self::Number => "number",
+            Self::Text => "text",
+            Self::Asset => "asset",
+            Self::CollectionKey => "collection key",
+            Self::CollectionKeys => "collection keys",
+        }
+    }
+}
+
+/// One named slot a document declares, and what it carries.
+///
+/// The name is the slot: every element that binds it is driven by one write,
+/// and the identity is derived from the name, so a consumer reaches the slot
+/// without asking a running engine what number it was given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompiledBindingSlot {
+    /// The identity derived from the slot's name.
+    pub id: UiBindingId,
+    /// The authored binding name.
+    pub name: CompiledStringId,
+    /// The kind of value the slot carries.
+    pub kind: CompiledBindingKind,
+}
+
+/// One compiled binding: an element, the typed target it drives, and the slot
+/// that supplies the value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledBinding {
     /// The element that carries the binding attribute.
     pub element: CompiledNodeId,
     /// The typed slot the binding drives.
     pub target: CompiledBindingTarget,
-    /// The declared binding name.
-    pub name: CompiledStringId,
+    /// Which of the document's binding slots supplies the value.
+    pub slot: u32,
 }

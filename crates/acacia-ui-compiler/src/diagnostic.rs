@@ -53,6 +53,21 @@ pub enum UiCompileErrorKind {
     TextSlotRequired { attribute: String, tag: String },
     #[error("{attribute} is declared twice on one element")]
     DuplicateBinding { attribute: String },
+    #[error("<{tag}> has nothing for {attribute} to drive")]
+    UnbindableTarget { attribute: String, tag: String },
+    #[error("{attribute} needs an element with selection-mode=\"{mode}\"")]
+    SelectionModeRequired {
+        attribute: String,
+        mode: &'static str,
+    },
+    #[error("the binding '{name}' carries {carries}: it cannot also be bound to {bound}")]
+    ConflictingBindingKind {
+        name: String,
+        carries: &'static str,
+        bound: &'static str,
+    },
+    #[error("the binding names '{name}' and '{other}' cannot be told apart")]
+    BindingNameCollision { name: String, other: String },
     #[error("<{tag}> needs a {attribute}")]
     MissingComponentName { tag: String, attribute: String },
     #[error(

@@ -46,6 +46,36 @@ crate::abi_enum! {
     }
 }
 
+/// The authored attribute an element declares its selection mode with.
+pub const SELECTION_MODE_ATTRIBUTE: &str = "selection-mode";
+
+impl UiSelectionMode {
+    /// The word an author writes to declare this mode, or `None` for the mode
+    /// an element that declares nothing has.
+    pub const fn authored(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Single => Some("single"),
+            Self::Multiple => Some("multiple"),
+        }
+    }
+
+    /// The mode `value` declares.
+    ///
+    /// An element that declares nothing, or a word this engine does not know,
+    /// selects nothing: a mode is never guessed from what an element looks
+    /// like. Compiling a document and mounting one read the same words, so an
+    /// author who is told a selection binding needs a mode writes the word the
+    /// runtime then recognizes.
+    pub fn from_authored(value: Option<&str>) -> Self {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|mode| mode.authored() == value)
+            .unwrap_or(Self::None)
+    }
+}
+
 crate::abi_enum! {
     /// Which side of its anchor a popup opens on.
     pub enum UiPopupSide {
@@ -121,3 +151,7 @@ crate::abi_enum! {
         Replaced = 7,
     }
 }
+
+#[cfg(test)]
+#[path = "tests/navigation/mod.rs"]
+mod tests;

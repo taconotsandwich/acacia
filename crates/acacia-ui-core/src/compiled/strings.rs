@@ -78,6 +78,11 @@ impl CompiledStringsBuilder {
         id
     }
 
+    /// The string `id` names, or `None` when it is not from this table.
+    pub fn get(&self, id: CompiledStringId) -> Option<&str> {
+        self.entries.get(id.index() as usize).map(String::as_str)
+    }
+
     /// The finished table.
     pub fn finish(self) -> CompiledStrings {
         CompiledStrings {

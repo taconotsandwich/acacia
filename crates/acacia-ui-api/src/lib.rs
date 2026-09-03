@@ -86,7 +86,7 @@ pub use message::{
 };
 pub use navigation::{
     UiFocusDirection, UiPopupAlignment, UiPopupCloseReason, UiPopupOpenReason, UiPopupPlacement,
-    UiPopupSide, UiScrollAlignment, UiSelectionMode,
+    UiPopupSide, UiScrollAlignment, UiSelectionMode, SELECTION_MODE_ATTRIBUTE,
 };
 pub use option::{
     UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,

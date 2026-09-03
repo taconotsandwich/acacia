@@ -131,6 +131,7 @@ fn fixture() -> Fixture {
         stylesheet_links: vec![href],
         local_ids: Vec::new(),
         text_slots: Vec::new(),
+        binding_slots: Vec::new(),
         bindings: Vec::new(),
         packages: Vec::new(),
         package_elements: Vec::new(),

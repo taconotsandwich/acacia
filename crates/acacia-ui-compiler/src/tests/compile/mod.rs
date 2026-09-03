@@ -1,12 +1,11 @@
+mod binding;
 mod component;
 mod identity;
 mod slot;
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};
-use acacia_ui_core::compiled::{
-    CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUiDocument,
-};
+use acacia_ui_core::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
 use acacia_ui_style::{CssDropReason, CssProperty};
 
 use super::compile_ui_document;
@@ -205,68 +204,6 @@ fn text_slots_cover_replaceable_text_only() {
         document.text_slot(mixed).is_none(),
         "replacing text under element children would delete authored content"
     );
-}
-
-#[test]
-fn a_text_binding_needs_an_unambiguous_slot() {
-    let document = compile(r#"<html><body><label data-bind-text="score">0</label></body></html>"#)
-        .expect("a text slot binding compiles");
-    let binding = &document.bindings()[0];
-    assert_eq!(binding.target, CompiledBindingTarget::Text);
-    assert_eq!(document.string(binding.name), "score");
-
-    let errors =
-        compile(r#"<html><body><p data-bind-text="score">a<span>b</span></p></body></html>"#)
-            .expect_err("mixed content has no writable slot");
-    assert_eq!(
-        kinds(&errors),
-        [UiCompileErrorKind::TextSlotRequired {
-            attribute: "data-bind-text".to_owned(),
-            tag: "p".to_owned()
-        }]
-    );
-}
-
-#[test]
-fn binding_names_must_name_exactly_one_thing() {
-    let errors = compile(concat!(
-        "<html><body>",
-        "<input data-bind-value=\"\">",
-        "<input data-bind-value=\"two names\">",
-        "</body></html>"
-    ))
-    .expect_err("both bindings are unusable");
-
-    assert_eq!(
-        kinds(&errors),
-        [
-            UiCompileErrorKind::EmptyBindingName {
-                attribute: "data-bind-value".to_owned()
-            },
-            UiCompileErrorKind::InvalidBindingName {
-                attribute: "data-bind-value".to_owned(),
-                value: "two names".to_owned()
-            },
-        ]
-    );
-}
-
-#[test]
-fn binding_attributes_leave_the_attribute_table() {
-    let document =
-        compile(r#"<html><body><input name="hp" data-bind-value="health"></body></html>"#)
-            .expect("the input compiles");
-    let input = document.element(document.root()).unwrap().children[0];
-    let names: Vec<&str> = document
-        .element(input)
-        .unwrap()
-        .attributes
-        .iter()
-        .map(|attribute| document.string(attribute.name))
-        .collect();
-
-    assert_eq!(names, ["name"], "a binding is a slot, not an attribute");
-    assert_eq!(document.bindings().len(), 1);
 }
 
 #[test]

@@ -6,7 +6,7 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, SELECTION_MODE_ATTRIBUTE};
 
 use crate::compiled::CompiledBindingTarget;
 
@@ -94,7 +94,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "min",
     "max",
     "step",
-    "selection-mode",
+    SELECTION_MODE_ATTRIBUTE,
 ];
 
 /// Attributes the semantic tree reads: what an element is called, what it is,

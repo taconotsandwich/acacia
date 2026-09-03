@@ -1,5 +1,6 @@
 //! Compiling an authored document into the bytes a runtime mounts.
 
+mod binding;
 pub(crate) mod component;
 mod elements;
 mod expand;
@@ -10,8 +11,8 @@ pub use elements::is_authoring_identity;
 
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledComponentInstance, CompiledInstanceId, CompiledKeyframes,
-    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement,
+    CompiledBinding, CompiledBindingSlot, CompiledComponentInstance, CompiledInstanceId,
+    CompiledKeyframes, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement,
     CompiledPackageRequirement, CompiledSource, CompiledStringId, CompiledStringsBuilder,
     CompiledStyleRule, CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
 };
@@ -65,6 +66,8 @@ pub(crate) struct DocumentBuilder<'a> {
     /// tells the copies apart from a second element claiming the same name.
     pub(crate) declared_ids: Vec<(CompiledStringId, u32)>,
     pub(crate) text_slots: Vec<CompiledTextSlot>,
+    /// Every binding name the document declares, in the order first bound.
+    pub(crate) binding_slots: Vec<CompiledBindingSlot>,
     pub(crate) bindings: Vec<CompiledBinding>,
     pub(crate) packages: Vec<CompiledPackageRequirement>,
     pub(crate) package_elements: Vec<CompiledPackageElement>,
@@ -116,6 +119,7 @@ impl<'a> DocumentBuilder<'a> {
             local_ids: Vec::new(),
             declared_ids: Vec::new(),
             text_slots: Vec::new(),
+            binding_slots: Vec::new(),
             bindings: Vec::new(),
             packages: Vec::new(),
             package_elements: Vec::new(),
@@ -172,6 +176,7 @@ impl<'a> DocumentBuilder<'a> {
             stylesheet_links: self.links,
             local_ids: self.local_ids,
             text_slots: self.text_slots,
+            binding_slots: self.binding_slots,
             bindings: self.bindings,
             packages: self.packages,
             package_elements: self.package_elements,

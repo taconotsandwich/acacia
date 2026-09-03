@@ -62,28 +62,47 @@ crate::abi_id! {
 impl UiActionId {
     /// Derive the identifier of an authored action name.
     ///
-    /// This is the 32-bit FNV-1a hash of the name's UTF-8 bytes, with zero
-    /// reserved for "no action" so an empty name never collides with a real
-    /// one. Every language surface computes the same number from the same
-    /// name without consulting a running engine.
+    /// Zero is reserved for "no action", so an empty name never collides with
+    /// a real one.
     pub const fn from_name(name: &str) -> Self {
-        if name.is_empty() {
-            return Self::ZERO;
-        }
+        Self::new(derived_id(name))
+    }
+}
 
-        let bytes = name.as_bytes();
-        let mut hash = 0x811c9dc5_u32;
-        let mut index = 0;
-        while index < bytes.len() {
-            hash ^= bytes[index] as u32;
-            hash = hash.wrapping_mul(0x01000193);
-            index += 1;
-        }
-        if hash == 0 {
-            Self::new(1)
-        } else {
-            Self::new(hash)
-        }
+impl UiBindingId {
+    /// Derive the identifier of an authored binding name.
+    ///
+    /// The name is the slot. A consumer that knows the name a document was
+    /// authored with reaches the slot the compiler recorded, and zero is
+    /// reserved for "no binding".
+    pub const fn from_name(name: &str) -> Self {
+        Self::new(derived_id(name))
+    }
+}
+
+/// The identifier an authored name derives.
+///
+/// This is the 32-bit FNV-1a hash of the name's UTF-8 bytes, with zero
+/// reserved for the empty name. Every language surface computes the same
+/// number from the same name without consulting a running engine, so one
+/// statement of the hash stands for all of them.
+const fn derived_id(name: &str) -> u32 {
+    if name.is_empty() {
+        return 0;
+    }
+
+    let bytes = name.as_bytes();
+    let mut hash = 0x811c9dc5_u32;
+    let mut index = 0;
+    while index < bytes.len() {
+        hash ^= bytes[index] as u32;
+        hash = hash.wrapping_mul(0x01000193);
+        index += 1;
+    }
+    if hash == 0 {
+        1
+    } else {
+        hash
     }
 }
 
@@ -127,3 +146,7 @@ impl UiElementId {
         self.slot == 0 && self.generation == 0
     }
 }
+
+#[cfg(test)]
+#[path = "tests/ids/mod.rs"]
+mod tests;

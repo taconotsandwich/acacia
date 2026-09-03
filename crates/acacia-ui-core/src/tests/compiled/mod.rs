@@ -1,8 +1,9 @@
 use acacia_binary::typed_payload;
 use acacia_core::Asset;
-use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest};
+use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest, UiBindingId};
 
 use super::{
+    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingTarget,
     CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId, CompiledNode,
     CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement,
     CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument,
@@ -74,6 +75,7 @@ fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<Compiled
             element: LABEL,
             text: Some(TEXT),
         }],
+        binding_slots: Vec::new(),
         bindings: Vec::new(),
         packages: Vec::new(),
         package_elements: Vec::new(),
@@ -208,6 +210,81 @@ fn one_authoring_identity_names_one_element() {
         CompiledUiDocumentError::DuplicateLocalId {
             name: "score".to_owned()
         }
+    );
+}
+
+/// The same fixture, with the label's text bound to the name that identifies
+/// it.
+fn bound_parts() -> CompiledUiDocumentParts {
+    let mut parts = parts();
+    parts.binding_slots = vec![CompiledBindingSlot {
+        id: UiBindingId::from_name("score"),
+        name: parts.local_ids[0].name,
+        kind: CompiledBindingKind::Text,
+    }];
+    parts.bindings = vec![CompiledBinding {
+        element: LABEL,
+        target: CompiledBindingTarget::Text,
+        slot: 0,
+    }];
+    parts
+}
+
+#[test]
+fn a_binding_is_reached_by_the_identity_its_name_derives() {
+    let document = CompiledUiDocument::new(bound_parts()).expect("the parts describe a document");
+    let score = UiBindingId::from_name("score");
+
+    let slot = document.binding_slot(score).expect("the slot resolves");
+    assert_eq!(document.string(slot.name), "score");
+    assert_eq!(slot.kind, CompiledBindingKind::Text);
+    let bound: Vec<CompiledNodeId> = document
+        .bindings_of(score)
+        .map(|binding| binding.element)
+        .collect();
+    assert_eq!(
+        bound,
+        [LABEL],
+        "one write drives what the name was bound to"
+    );
+    assert!(
+        document
+            .binding_slot(UiBindingId::from_name("lives"))
+            .is_none(),
+        "a name the document never bound reaches nothing"
+    );
+
+    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    assert_eq!(decoded, document);
+}
+
+#[test]
+fn a_binding_slot_says_what_its_own_name_says() {
+    let mut parts = bound_parts();
+    parts.binding_slots[0].id = UiBindingId::from_name("lives");
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::BindingSlotNotDerived {
+            name: "score".to_owned()
+        },
+        "a consumer deriving the identity from the name would reach nothing"
+    );
+
+    let mut parts = bound_parts();
+    let slot = parts.binding_slots[0];
+    parts.binding_slots.push(slot);
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::DuplicateBindingSlot {
+            name: "score".to_owned()
+        }
+    );
+
+    let mut parts = bound_parts();
+    parts.bindings[0].slot = 1;
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::BindingSlotOutOfRange { index: 1 }
     );
 }
 

@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, SELECTION_MODE_ATTRIBUTE};
 
 use crate::authoring::{core_authoring_fragment, CORE_AUTHORING_OWNER};
 use crate::compiled::CompiledBindingTarget;
@@ -44,6 +44,12 @@ fn every_binding_attribute_the_compiler_understands_is_authorable() {
             target.attribute()
         );
     }
+    assert!(
+        attributes
+            .iter()
+            .any(|name| name == SELECTION_MODE_ATTRIBUTE),
+        "a selection binding is only writable where the selection is declared"
+    );
 }
 
 #[test]

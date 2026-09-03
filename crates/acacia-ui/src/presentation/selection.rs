@@ -12,7 +12,7 @@
 //! key and writing the key clears the index, because until an element is given
 //! records there is nothing to translate one into the other with.
 
-use acacia_ui_api::{UiCommandError, UiElementId, UiSelectionMode};
+use acacia_ui_api::{UiCommandError, UiElementId, UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
 
 use super::element_of;
 use crate::mounted::{MountedSelection, UiSelectionKey};
@@ -20,14 +20,7 @@ use crate::MountedUiInstance;
 
 /// How many records the element at `node` may have selected.
 fn selection_mode(state: &MountedUiInstance, node: u32) -> UiSelectionMode {
-    match state.value_at(node, "selection-mode") {
-        Some("single") => UiSelectionMode::Single,
-        Some("multiple") => UiSelectionMode::Multiple,
-        // An element that names no mode, or names one this runtime does not
-        // know, selects nothing: a mode is never guessed from what an element
-        // looks like.
-        _ => UiSelectionMode::None,
-    }
+    UiSelectionMode::from_authored(state.value_at(node, SELECTION_MODE_ATTRIBUTE))
 }
 
 /// The node `element` names, when it selects in `mode`.
