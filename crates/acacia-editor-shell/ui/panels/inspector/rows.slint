@@ -15,7 +15,7 @@ export component InspectorDataRow inherits Rectangle {
     in property <InspectorRow> item;
     in property <string> target-type;
 
-    property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section";
+    property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section" || root.item.editor-kind == "ui-authoring-section";
     property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
     property <bool> stacked-value: false;
 
@@ -48,6 +48,15 @@ export component InspectorDataRow inherits Rectangle {
     }
 
     if root.item.editor-kind == "ui-style-section": UiStyleSectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    // The authoring sections read the same way a style section does -- a name
+    // and what it holds -- so they share the header, under their own kind so
+    // "which style groups does the inspector offer" stays answerable.
+    if root.item.editor-kind == "ui-authoring-section": UiStyleSectionHeader {
         width: 100%;
         height: 100%;
         item: root.item;

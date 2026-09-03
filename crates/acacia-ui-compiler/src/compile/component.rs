@@ -5,6 +5,7 @@
 //! body with its parameters resolved, so a runtime mounts ordinary elements
 //! and has no idea a component was written.
 
+use crate::compile::elements::LOCAL_ID_ATTRIBUTE;
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 
@@ -499,6 +500,12 @@ pub(crate) fn used_component(
 
 /// Whether `name` is an attribute that configures the `<ui-use>` itself rather
 /// than passing a parameter.
+///
+/// A use site is addressed by the same authoring identity every other authored
+/// element carries -- the manifest declares `data-acacia-id` on all of them --
+/// so an editor can select the site and offer what its component takes. The
+/// identity configures nothing the expansion reads and is not copied onto what
+/// the site expands into, so it stays authoring's own name for the site.
 pub(crate) fn is_use_attribute(name: &str) -> bool {
-    name == COMPONENT_ATTRIBUTE
+    name == COMPONENT_ATTRIBUTE || name == LOCAL_ID_ATTRIBUTE
 }

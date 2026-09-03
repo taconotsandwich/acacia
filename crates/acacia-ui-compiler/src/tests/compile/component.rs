@@ -441,3 +441,38 @@ fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
         "the instance remembers the use site"
     );
 }
+
+#[test]
+fn a_use_site_carries_the_authoring_identity_every_element_carries() {
+    let document = compile(&document(
+        BADGE,
+        "<ui-use data-acacia-id=\"badge-use\" component=\"badge\" label=\"ready\"></ui-use>",
+    ))
+    .expect("a use site may name itself the way every other authored element does");
+
+    assert_eq!(tags(&document), ["body", "span"]);
+    let span = body_children(&document)[0];
+    let element = document.element(span).expect("the span is an element");
+    assert!(
+        element.local_id.is_none(),
+        "the site's own name is authoring's, and is not copied onto what it expands into"
+    );
+}
+
+#[test]
+fn a_use_site_still_rejects_an_argument_the_component_never_declared() {
+    let errors = compile(&document(
+        BADGE,
+        "<ui-use component=\"badge\" label=\"ready\" caption=\"no\"></ui-use>",
+    ))
+    .expect_err("an argument no parameter accepts is still rejected");
+
+    assert!(
+        kinds(&errors).iter().any(|kind| matches!(
+            kind,
+            UiCompileErrorKind::UnknownComponentArgument { name, .. } if name == "caption"
+        )),
+        "only the identity is exempt, not every unknown attribute: {:?}",
+        kinds(&errors)
+    );
+}

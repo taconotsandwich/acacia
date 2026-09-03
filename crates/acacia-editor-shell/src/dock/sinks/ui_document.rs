@@ -5,6 +5,8 @@ use crate::InspectorRow;
 #[path = "ui_document/style_specs.rs"]
 mod style_specs;
 
+#[path = "ui_document/authoring.rs"]
+mod authoring;
 #[path = "ui_document/linked_stylesheet.rs"]
 mod linked_stylesheet;
 #[path = "ui_document/outline.rs"]
@@ -19,6 +21,7 @@ pub(super) use outline::{
 #[allow(unused_imports)]
 pub(super) use style_rows::css_swatch_color;
 
+use authoring::ui_document_authoring_rows;
 use linked_stylesheet::ui_document_stylesheet_rows;
 use outline::ui_document_element_detail_rows;
 use outline::{
@@ -101,6 +104,7 @@ pub(super) fn ui_document_inspector_rows(
                         && !requested_element_id.trim().is_empty()
                         && selected.id == requested_element_id;
                     let detail_rows = ui_document_element_detail_rows(asset, selected);
+                    let authoring_rows = ui_document_authoring_rows(asset, selected, &markup);
                     let style_rows = ui_document_style_property_rows(
                         snapshot,
                         asset,
@@ -115,11 +119,13 @@ pub(super) fn ui_document_inspector_rows(
                         .collect::<Vec<_>>();
                     if focused_element {
                         rows.extend(detail_rows);
+                        rows.extend(authoring_rows);
                         rows.extend(style_rows);
                         rows.extend(outline_rows);
                     } else {
                         rows.extend(outline_rows);
                         rows.extend(detail_rows);
+                        rows.extend(authoring_rows);
                         rows.extend(style_rows);
                     }
                 } else if outline.is_empty() {
