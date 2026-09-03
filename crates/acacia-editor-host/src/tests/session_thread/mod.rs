@@ -225,6 +225,33 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
     );
 }
 
+/// A compound operation runs as one job on the session thread and brings its
+/// own value back, so a driver that needs the session across several steps
+/// never has to hold the session itself. Once the thread is gone there is no
+/// value to bring back, and the caller is told rather than left waiting.
+#[test]
+fn a_compound_operation_runs_on_the_session_thread_and_returns_its_value() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let thread = spawn_session(&temp);
+    let handle = thread.handle();
+
+    let ran_on = handle
+        .with_session(|_session| std::thread::current().id())
+        .expect("the operation ran");
+    assert_ne!(
+        ran_on,
+        std::thread::current().id(),
+        "the operation ran on the calling thread"
+    );
+
+    thread.stop().expect("the session thread stops cleanly");
+    assert_eq!(
+        handle.with_session(|_session| ()),
+        None,
+        "an operation after shutdown must report the closed thread"
+    );
+}
+
 /// A query is served from the snapshot on the calling thread, so it answers
 /// while the session thread is parked inside a command that has not replied yet.
 #[test]

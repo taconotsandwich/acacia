@@ -654,6 +654,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-editor",
+ "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",

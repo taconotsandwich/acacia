@@ -16,7 +16,10 @@
 //! channel, and the reply is a [`SessionReply`] carrying the response together
 //! with the typed refresh hints the host repaints from. One message type covers
 //! all 103 mutating routes, because the route table already knows how to
-//! dispatch itself once it has the session.
+//! dispatch itself once it has the session. A driver that needs the session for
+//! a whole compound operation rather than a single route -- replaying a session
+//! log is the one this crate has -- sends that operation as one such message
+//! through [`SessionHandle::with_session`].
 //!
 //! Ordering falls out of that shape: the session publishes its snapshot inside
 //! [`EditorHost::dispatch`], before the reply is sent, so a query issued after a
@@ -115,6 +118,29 @@ impl SessionHandle {
             Some(response) => SessionReply::new(response),
             None => self.run(move |session| EditorHost.dispatch(session, request)),
         }
+    }
+
+    /// Run `job` against the session on its thread and bring its value back.
+    ///
+    /// [`Self::dispatch`] answers one request; this answers one *operation*. A
+    /// driver that has to hold the session across several steps -- replaying a
+    /// session log, for one -- sends the whole operation as a single job, so
+    /// nothing interleaves with it and the session still never leaves its
+    /// thread. `None` means the session thread is no longer running, whether it
+    /// was stopped or `job` panicked and took it down.
+    pub fn with_session<T, F>(&self, job: F) -> Option<T>
+    where
+        F: FnOnce(&mut EditorSession) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        let (produced, values) = mpsc::channel();
+        self.run(move |session| {
+            let _ = produced.send(job(session));
+            EditorHostResponse::success(None)
+        });
+        // `run` returns only after the job has sent, so nothing waiting here
+        // means the job never ran at all.
+        values.try_recv().ok()
     }
 
     /// The handle queries are answered from, for a caller that hydrates a
