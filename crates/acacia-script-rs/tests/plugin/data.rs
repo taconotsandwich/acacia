@@ -1,15 +1,16 @@
-//! End-to-end contract for `#[data]`: manifest registration, field metadata and
+//! End-to-end contract for `#[data]`: record registration, field metadata and
 //! defaults, lifecycle thunks, and expansion hygiene.
 
 use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
+use std::sync::OnceLock;
 
 use acacia_core::{Asset, AssetRef};
-use acacia_script_rs::__private::{AuthoredScriptFields, DeserializeFields};
+use acacia_script_rs::__private::{AuthoredScriptFields, DeserializeFields, DATA_RECORD_BUILDERS};
 use acacia_script_rs::{data, DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId};
 use acacia_scripting_core::{decode_fields, encode_fields, AuthoredValue};
 
-use super::{_acacia_scripts, derived};
+use super::derived;
 
 #[data]
 #[derive(Debug, PartialEq)]
@@ -63,14 +64,14 @@ struct ShadowedData {
     count: u32,
 }
 
+/// The `#[data]` records this test binary linked in, built once and kept for
+/// the process so the borrowed slice matches what the registry sees.
 fn data_records() -> &'static [DataRecord] {
-    // SAFETY: `_acacia_scripts` returns a pointer to the macro's `'static`
-    // manifest. A positive data count carries a valid pointer to that many
-    // records.
-    let manifest = unsafe { &*_acacia_scripts() };
-    assert_eq!(manifest.data_record_count, 4);
-    assert!(!manifest.data_records.is_null());
-    unsafe { core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count) }
+    static RECORDS: OnceLock<Vec<DataRecord>> = OnceLock::new();
+    let records =
+        RECORDS.get_or_init(|| DATA_RECORD_BUILDERS.iter().map(|build| build()).collect());
+    assert_eq!(records.len(), 4);
+    records
 }
 
 fn data_record(ty: &str) -> &'static DataRecord {
@@ -82,17 +83,15 @@ fn data_record(ty: &str) -> &'static DataRecord {
 }
 
 fn native_data_registry() -> NativeDataRegistry {
-    // SAFETY: the exported getter returns the macro's process-lifetime manifest;
-    // every data record span and thunk remains valid for the registry's lifetime.
-    let manifest = unsafe { &*_acacia_scripts() };
     let mut registry = NativeDataRegistry::new();
-    // SAFETY: the macro-emitted data section satisfies the plugin ABI contract.
-    unsafe { registry.register_manifest(manifest) }.expect("data records must register");
+    registry
+        .register_records(data_records())
+        .expect("data records must register");
     registry
 }
 
 #[test]
-fn data_manifest_carries_derived_name_layout_and_fields() {
+fn a_data_record_carries_derived_name_layout_and_fields() {
     let record = data_record("WeaponStats");
     assert_eq!(record.name, derived("WeaponStats"));
     assert_eq!(record.size, size_of::<WeaponStats>());
@@ -115,7 +114,7 @@ fn data_manifest_carries_derived_name_layout_and_fields() {
 }
 
 #[test]
-fn data_macro_manifest_round_trips_through_the_native_registry() {
+fn the_data_macro_records_round_trip_through_the_native_registry() {
     let registry = native_data_registry();
     assert_eq!(registry.len(), 4);
     let id = ScriptTypeId::from_name(&derived("WeaponStats"));
@@ -203,7 +202,7 @@ fn every_registered_data_type_uses_its_catalog_id_as_asset_type_name() {
 }
 
 #[test]
-fn data_asset_ref_field_carries_target_type_through_manifest_and_registry() {
+fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
     const AUTHORED_UUID: &str = "2f3f590b-74c7-468a-8c65-e230bf4772a6";
 
     let record = data_record("WeaponLoadout");

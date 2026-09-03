@@ -202,7 +202,7 @@ fn world_with_script(text: &str) -> Result<String, String> {
 const PLUGIN_SOURCE: &str = "\
 use acacia_dylib::export_lib;\n\
 use acacia_render2d::Camera2D;\n\
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};\n\
+use acacia_script_rs::{script, ScriptCtx, Update};\n\
 \n\
 #[script(access(write(Camera2D)))]\n\
 #[derive(Clone, Default)]\n\
@@ -217,12 +217,10 @@ impl Update for BundleProbe {\n\
     }\n\
 }\n\
 \n\
-export_scripts!();\n\
-\n\
 export_lib! {\n\
     name: \"acacia_bundle_probe\",\n\
     version: \"0.1.0\",\n\
-    exports: [_acacia_scripts],\n\
+    exports: [],\n\
 }\n";
 
 #[cfg(test)]

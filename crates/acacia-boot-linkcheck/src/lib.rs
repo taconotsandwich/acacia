@@ -3,7 +3,7 @@
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_boot::AppExit;
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
+use acacia_script_rs::{script, ScriptCtx, Update};
 
 static UPDATE_COUNT: AtomicU32 = AtomicU32::new(0);
 
@@ -26,5 +26,3 @@ impl Update for Ticker {
         }
     }
 }
-
-export_scripts!();

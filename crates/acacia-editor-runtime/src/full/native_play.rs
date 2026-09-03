@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_app::{app::DylibRegistry, App};
+use acacia_app::App;
 use acacia_editor_play::PlayError;
 use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_runtime::NativeScriptHost;
@@ -23,15 +23,10 @@ pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
 
 /// Load every plugin's prebuilt dev dylib into `app` and wire the Rust scripts
 /// they register.
-///
-/// The script-bearing libraries are retained for the life of the process: the
-/// wired registry holds pointers into their code, so unloading one would leave
-/// those pointers dangling.
 pub(super) fn load_and_wire(
     app: &mut App,
     plugins: &[ResolvedNativePlugin],
 ) -> Result<(), PlayError> {
-    let mut loaded = Vec::with_capacity(plugins.len());
     for plugin in plugins {
         // The refusal names the package (what the user typed into Cargo.toml),
         // but the artifact on disk is named after the crate's `[lib].name` -
@@ -47,17 +42,15 @@ pub(super) fn load_and_wire(
                 crate_dir: plugin.crate_dir.clone(),
             });
         }
-        let loaded_name = app.load_dylib_plugin(&dylib).map_err(|error| {
+        app.load_dylib_plugin(&dylib).map_err(|error| {
             PlayError::backend(format!(
                 "load native plugin '{name}' from {}: {error}",
                 dylib.display()
             ))
         })?;
-        loaded.push(loaded_name);
     }
 
     NativeScriptHost::wire(app, &[]).map_err(PlayError::backend)?;
-    retain_script_libraries(app, &loaded);
     Ok(())
 }
 
@@ -82,19 +75,6 @@ pub(super) fn write_registries(
         super::native_manifest::write_data(registry, scripts_dir)?;
     }
     Ok(())
-}
-
-fn retain_script_libraries(app: &mut App, loaded: &[String]) {
-    let script_libraries = loaded
-        .iter()
-        .filter(|name| NativeScriptHost::plugin_bears_scripts(app, name))
-        .cloned()
-        .collect::<Vec<_>>();
-    if let Some(registry) = app.world.get_resource_mut::<DylibRegistry>() {
-        for name in script_libraries {
-            registry.leak_library(&name);
-        }
-    }
 }
 
 #[cfg(test)]

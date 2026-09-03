@@ -26,10 +26,6 @@ mod registry;
 
 #[cfg(feature = "acacia-rendering")]
 use std::any::TypeId;
-#[cfg(feature = "native-plugin-dylib")]
-use std::path::PathBuf;
-#[cfg(feature = "native-plugin-dylib")]
-use std::process::Command;
 use std::time::Duration;
 
 use acacia_app::{App, MinimalPlugins, Time};
@@ -38,8 +34,6 @@ use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::PendingScriptFields;
 
 use self::fixtures::{TICKER, TRAIL};
-#[cfg(feature = "native-plugin-dylib")]
-use super::plugin_bears_scripts;
 use super::{run_native_boot_attach, wire_native_rust_scripts};
 
 #[cfg(feature = "acacia-rendering")]
@@ -68,57 +62,6 @@ fn declared_scripts_can_read_the_screen_size_by_its_bare_type_name() {
             .map(|accessor| accessor.type_id()),
         Some(TypeId::of::<acacia_render::ScreenSize>())
     );
-}
-
-/// Build a cdylib fixture under `acacia-dylib/tests/fixtures/<name>` (a sibling
-/// crate) and return the path to the compiled library. Mirrors the acacia-dylib
-/// `build_fixture` helper: the fixtures are standalone workspaces built into one
-/// shared target dir under the workspace, so their artifacts are reused.
-///
-/// `CARGO_BUILD_TARGET` is cleared: the dylib path is read from the flat
-/// `<shared target>/debug` layout and the library is dlopen'd in this process,
-/// so the build must stay host-native.
-#[cfg(feature = "native-plugin-dylib")]
-fn build_fixture(name: &str) -> PathBuf {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let workspace = manifest_dir
-        .parent()
-        .and_then(std::path::Path::parent)
-        .expect("acacia-runtime must live under crates/");
-    let fixture_dir = manifest_dir
-        .join("..")
-        .join("acacia-dylib")
-        .join("tests")
-        .join("fixtures")
-        .join(name);
-    let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
-        Some(value) => {
-            let path = PathBuf::from(value);
-            if path.is_absolute() {
-                path
-            } else {
-                workspace.join(path)
-            }
-        }
-        None => workspace.join("target"),
-    };
-    let shared_target = workspace_target.join("fixture-plugins");
-    let output = Command::new(env!("CARGO"))
-        .args(["build", "--locked"])
-        .current_dir(&fixture_dir)
-        .env("CARGO_TARGET_DIR", &shared_target)
-        .env_remove("CARGO_BUILD_TARGET")
-        .output()
-        .unwrap_or_else(|err| panic!("failed to run cargo build for fixture `{name}`: {err}"));
-    assert!(
-        output.status.success(),
-        "cargo build failed for fixture `{name}`:\nstdout: {}\nstderr: {}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    );
-    shared_target
-        .join("debug")
-        .join(acacia_dylib::dylib_filename(name))
 }
 
 /// A fresh app whose world can already resolve every declared name the linked
@@ -328,27 +271,6 @@ fn authored_fields_reach_a_script() {
 
     // Despawn drops the instance through its own drop glue, freeing the lists.
     assert!(app.world.despawn(trail), "the entity should despawn");
-}
-
-/// A plain native plugin carries no script payload, so the loader keeps watching
-/// it for hot reload. Scripts no longer ride the plugin vehicle, but a plugin
-/// that still exports the payload symbol may hand the host thunks into itself,
-/// and this probe is what keeps such a library from being reloaded under them.
-#[cfg(feature = "native-plugin-dylib")]
-#[test]
-fn plain_plugin_is_not_script_bearing() {
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("test-plugin");
-    let mut app = App::new();
-    let name = app
-        .load_dylib_plugin(&dylib)
-        .expect("the plain plugin should load");
-    assert_eq!(name, "test_plugin");
-
-    assert!(
-        !plugin_bears_scripts(&app, &name),
-        "a plugin without `_acacia_scripts` must not be detected as script-bearing"
-    );
 }
 
 // The registry-facing assertions - the metadata the linked-in records carry, the

@@ -1,20 +1,16 @@
 //! Registration straight from this binary's record slices, and the staging core
-//! both registration paths share.
+//! every registration path shares.
 //!
-//! A host learns about a plugin's Rust scripts in one of two shapes. Across the
-//! plugin ABI it reads a [`ScriptManifest`](crate::abi::ScriptManifest): the
-//! plugin leaks its records into `'static` arrays, publishes a pointer pair per
-//! section, and the manifest path turns the pair back into a slice. When plugin
-//! and host are one compilation graph there is no boundary to cross - the
-//! `#[script]` and `#[data]` derives have already filled the
-//! `SCRIPT_RECORD_BUILDERS` and `DATA_RECORD_BUILDERS` slices, so the records
-//! can be built and staged where they are and the manifest is pure indirection.
+//! Plugin and host are one compilation graph: the `#[script]` and `#[data]`
+//! derives have already filled the `SCRIPT_RECORD_BUILDERS` and
+//! `DATA_RECORD_BUILDERS` slices, so the records are built and staged where
+//! they are.
 //!
-//! Both shapes end at the same place: a borrowed run of records, obtained
-//! either from a manifest section or from the builder slices. Every validation,
-//! duplicate check, foreign-claim check and all-or-nothing guarantee lives in
-//! the staging core below, so the two paths accept and reject exactly the same
-//! records.
+//! Every path ends at the same place: a borrowed run of records, obtained from
+//! the builder slices or handed in by a caller that built its own. Every
+//! validation, duplicate check, foreign-claim check and all-or-nothing
+//! guarantee lives in the staging core below, so the paths accept and reject
+//! exactly the same records.
 
 use alloc::borrow::ToOwned;
 
@@ -32,7 +28,7 @@ use super::{
 };
 
 // The linked-in record slices and the `Vec` the builders are walked into. Both
-// arrive with the producer machinery: a host that only consumes manifests links
+// arrive with the producer machinery: a host that only consumes records links
 // this crate without the `plugin` feature and carries no slices to register.
 #[cfg(feature = "plugin")]
 use alloc::vec::Vec;
@@ -126,15 +122,14 @@ impl NativeDataRegistry {
 impl NativeScriptRegistry {
     /// Register every `#[script]` type linked into this binary.
     ///
-    /// The in-graph twin of [`register_manifest`](Self::register_manifest), and
-    /// the whole of it: when plugin and host are one graph the manifest only
-    /// leaks the same records into `'static` arrays, publishes a pointer pair,
-    /// and reads it straight back. This path calls the derive-emitted builders
-    /// in [`SCRIPT_RECORD_BUILDERS`] and stages what they return through the
-    /// same core, so both paths accept and reject exactly the same records.
+    /// The self-serving twin of
+    /// [`register_records`](Self::register_records): it calls the
+    /// derive-emitted builders in [`SCRIPT_RECORD_BUILDERS`] and stages what
+    /// they return through the same core, so both accept and reject exactly the
+    /// same records.
     ///
     /// `foreign` is the cross-language collision seam and validation is
-    /// all-or-nothing, both exactly as in the manifest path.
+    /// all-or-nothing, both exactly as in the borrowed-records path.
     pub fn register_linked(
         &mut self,
         foreign: Option<&dyn ForeignClaims>,
@@ -185,8 +180,8 @@ impl NativeDataRegistry {
 
 /// Register both linked-in sections of this binary as one transaction.
 ///
-/// The in-graph twin of
-/// [`register_native_manifest`](super::register_native_manifest): it stages the
+/// The self-serving twin of
+/// [`register_native_records`](super::register_native_records): it stages the
 /// script and data slices through the same two staging paths, then commits both
 /// tables through the same cross-kind collision check, so a script and a data
 /// type that hash to one id are rejected before either table changes.

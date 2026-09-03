@@ -104,9 +104,8 @@ fn fixture_source_exports_a_script_and_native_plugin() {
     assert!(PLUGIN_SOURCE.contains("impl Update for BundleProbe"));
     assert!(PLUGIN_SOURCE.contains("get_mut::<Camera2D>()"));
     assert!(PLUGIN_SOURCE.contains("background_color = [0.82, 0.06, 0.18, 1.0]"));
-    assert!(PLUGIN_SOURCE.contains("export_scripts!();"));
     assert!(PLUGIN_SOURCE.contains("export_lib!"));
-    assert!(PLUGIN_SOURCE.contains("exports: [_acacia_scripts]"));
+    assert!(PLUGIN_SOURCE.contains("exports: []"));
     for forbidden in [
         "std::env",
         "std::fs",

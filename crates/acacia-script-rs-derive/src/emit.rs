@@ -1,4 +1,4 @@
-//! Code generation for `#[script]`, `#[data]`, and `export_scripts!()`.
+//! Code generation for `#[script]` and `#[data]`.
 //!
 //! All generated paths go through `::acacia_script_rs::__private::*`. The record
 //! is assembled by a runtime *builder* function (not a `const`) because the
@@ -172,23 +172,6 @@ pub fn data(input: &DataInput) -> TokenStream {
             static __ACACIA_REGISTER: fn() -> ::acacia_script_rs::__private::DataRecord =
                 __acacia_build;
         };
-    }
-}
-
-/// Expand `export_scripts!()`: the plugin's `_acacia_scripts` ABI symbol.
-pub fn export_scripts() -> TokenStream {
-    quote! {
-        /// Rust-script plugin manifest entry point. Walks the
-        /// registration slice and returns a pointer to a `'static` manifest.
-        #[no_mangle]
-        pub extern "C" fn _acacia_scripts(
-        ) -> *const ::acacia_script_rs::__private::ScriptManifest {
-            ::acacia_script_rs::__private::guard_entry_point(
-                "_acacia_scripts",
-                ::acacia_script_rs::__private::scripts_manifest,
-            )
-            .unwrap_or(::core::ptr::null())
-        }
     }
 }
 

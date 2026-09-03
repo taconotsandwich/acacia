@@ -306,7 +306,6 @@ include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
-include!("manifest_differential_tests.rs");
 include!("nativeaot_e2e_tests.rs");
 include!("no_std_e2e_tests.rs");
 include!("rust_embedded_e2e_tests.rs");

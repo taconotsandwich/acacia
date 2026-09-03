@@ -76,20 +76,6 @@ fn data_record(
     }
 }
 
-fn data_manifest(records: &[DataRecord]) -> ScriptManifest {
-    native_manifest(&[], records)
-}
-
-fn native_manifest(scripts: &[ScriptRecord], data: &[DataRecord]) -> ScriptManifest {
-    ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: scripts.len(),
-        records: scripts.as_ptr(),
-        data_record_count: data.len(),
-        data_records: data.as_ptr(),
-    }
-}
-
 static FIELD_METADATA: [FieldMeta; 2] = [
     FieldMeta {
         name: "damage",
@@ -115,18 +101,16 @@ fn default_payload() -> &'static [u8] {
 }
 
 #[test]
-fn data_manifest_round_trips_layout_thunks_fields_and_defaults() {
+fn data_records_round_trip_layout_thunks_fields_and_defaults() {
     let records = [data_record(
         "test_game::WeaponData",
         &FIELD_METADATA,
         default_payload(),
     )];
-    let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-
-    // SAFETY: the records outlive the call and the thunks describe WeaponData
-    // storage exactly.
-    unsafe { registry.register_manifest(&manifest) }.expect("data manifest should register");
+    registry
+        .register_records(&records)
+        .expect("data records should register");
 
     let id = ScriptTypeId::from_name("test_game::WeaponData");
     assert_eq!(registry.len(), 1);
@@ -171,11 +155,8 @@ fn data_catalog_id_preserves_crate_and_lowercases_type_ident() {
         data_record("mygame::settings", &[], &[]),
         data_record("mygame::WeaponStatsV2", &[], &[]),
     ];
-    let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-
-    // SAFETY: both records outlive the call.
-    unsafe { registry.register_manifest(&manifest) }.unwrap();
+    registry.register_records(&records).unwrap();
 
     let settings = registry
         .get(ScriptTypeId::from_name("mygame::settings"))
@@ -190,10 +171,8 @@ fn data_catalog_id_preserves_crate_and_lowercases_type_ident() {
 #[test]
 fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
     let records = [data_record("test_game::WeaponData", &[], &[])];
-    let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-    // SAFETY: the record outlives the call.
-    unsafe { registry.register_manifest(&manifest) }.unwrap();
+    registry.register_records(&records).unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::WeaponData"))
         .unwrap();
@@ -226,67 +205,13 @@ fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
 }
 
 #[test]
-fn data_abi_revision_mismatch_is_specific_and_preserves_registry() {
-    let records = [data_record("test_game::ExistingData", &[], &[])];
-    let valid = data_manifest(&records);
-    let mut registry = NativeDataRegistry::new();
-    // SAFETY: the valid record outlives the call.
-    unsafe { registry.register_manifest(&valid) }.unwrap();
-    let before = registry.len();
-    let invalid = ScriptManifest {
-        abi_revision: u32::MAX,
-        ..ScriptManifest::EMPTY
-    };
-
-    // SAFETY: no manifest section is dereferenced after the revision mismatch.
-    let error = unsafe { registry.register_manifest(&invalid) }.unwrap_err();
-    assert_eq!(
-        error,
-        RegistryError::AbiRevisionMismatch {
-            expected: SCRIPT_ABI_REVISION,
-            found: u32::MAX,
-        }
-    );
-    assert_eq!(registry.len(), before);
-}
-
-#[test]
-fn null_data_records_pointer_is_specific_and_preserves_registry() {
-    let records = [data_record("test_game::ExistingData", &[], &[])];
-    let valid = data_manifest(&records);
-    let mut registry = NativeDataRegistry::new();
-    // SAFETY: the valid record outlives the call.
-    unsafe { registry.register_manifest(&valid) }.unwrap();
-    let invalid = ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: 0,
-        records: core::ptr::null(),
-        data_record_count: 1,
-        data_records: core::ptr::null(),
-    };
-
-    // SAFETY: the null data pointer is rejected before dereference.
-    let error = unsafe { registry.register_manifest(&invalid) }.unwrap_err();
-    assert_eq!(
-        error,
-        RegistryError::MalformedManifest {
-            reason: "data_record_count > 0 but data_records pointer is null".to_owned(),
-        }
-    );
-    assert_eq!(registry.len(), 1);
-}
-
-#[test]
 fn duplicate_data_type_is_specific_and_stages_nothing() {
     let records = [
         data_record("test_game::WeaponData", &[], &[]),
         data_record("test_game::WeaponData", &[], &[]),
     ];
-    let manifest = data_manifest(&records);
     let mut registry = NativeDataRegistry::new();
-
-    // SAFETY: both records outlive the call.
-    let error = unsafe { registry.register_manifest(&manifest) }.unwrap_err();
+    let error = registry.register_records(&records).unwrap_err();
     let id = ScriptTypeId::from_name("test_game::WeaponData");
     assert_eq!(
         error,
@@ -304,18 +229,14 @@ fn duplicate_data_type_is_specific_and_stages_nothing() {
 
 #[test]
 fn cross_kind_collision_rejects_data_after_script_without_mutation() {
-    let scripts_records = [bare_record("test_game::Shared")];
-    let scripts_manifest = native_manifest(&scripts_records, &[]);
+    let script_records = [bare_record("test_game::Shared")];
     let mut scripts = NativeScriptRegistry::new();
     let mut data = NativeDataRegistry::new();
-    // SAFETY: the script record outlives the call and satisfies its contract.
-    unsafe { register_native_manifest(&mut scripts, &mut data, &scripts_manifest, None) }.unwrap();
+    register_native_records(&mut scripts, &mut data, &script_records, &[], None).unwrap();
 
     let data_records = [data_record("test_game::Shared", &[], &[])];
-    let data_manifest = native_manifest(&[], &data_records);
-    // SAFETY: the data record outlives the call and satisfies its contract.
-    let error = unsafe { register_native_manifest(&mut scripts, &mut data, &data_manifest, None) }
-        .unwrap_err();
+    let error =
+        register_native_records(&mut scripts, &mut data, &[], &data_records, None).unwrap_err();
     assert_cross_kind_error(&error);
     assert_eq!(scripts.len(), 1);
     assert!(data.is_empty());
@@ -324,18 +245,13 @@ fn cross_kind_collision_rejects_data_after_script_without_mutation() {
 #[test]
 fn cross_kind_collision_rejects_script_after_data_without_mutation() {
     let data_records = [data_record("test_game::Shared", &[], &[])];
-    let data_manifest = native_manifest(&[], &data_records);
     let mut scripts = NativeScriptRegistry::new();
     let mut data = NativeDataRegistry::new();
-    // SAFETY: the data record outlives the call and satisfies its contract.
-    unsafe { register_native_manifest(&mut scripts, &mut data, &data_manifest, None) }.unwrap();
+    register_native_records(&mut scripts, &mut data, &[], &data_records, None).unwrap();
 
     let script_records = [bare_record("test_game::Shared")];
-    let script_manifest = native_manifest(&script_records, &[]);
-    // SAFETY: the script record outlives the call and satisfies its contract.
     let error =
-        unsafe { register_native_manifest(&mut scripts, &mut data, &script_manifest, None) }
-            .unwrap_err();
+        register_native_records(&mut scripts, &mut data, &script_records, &[], None).unwrap_err();
     assert_cross_kind_error(&error);
     assert!(scripts.is_empty());
     assert_eq!(data.len(), 1);

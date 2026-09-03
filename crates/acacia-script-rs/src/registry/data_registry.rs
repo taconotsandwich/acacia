@@ -9,9 +9,7 @@ use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptTypeId;
 
-use crate::abi::{
-    ConstructThunk, DataRecord, DeserializeThunk, DropThunk, ScriptManifest, SCRIPT_ABI_REVISION,
-};
+use crate::abi::{ConstructThunk, DataRecord, DeserializeThunk, DropThunk, ScriptRecord};
 use crate::identity::{ScriptName, RUST_PATH_SEPARATOR};
 
 use super::manifest::decode_record_fields;
@@ -121,90 +119,35 @@ impl NativeDataRegistry {
         self.by_id.values()
     }
 
-    /// Register every data type declared in `manifest`.
+    /// Register every data type in `records`.
     ///
     /// Validation is all-or-nothing: on any error the registry is left exactly
-    /// as it was. Host boot should use [`register_native_manifest`] when script
+    /// as it was. Host boot should use [`register_native_records`] when script
     /// and data registries are populated together so cross-kind identity
     /// collisions are checked before either table changes.
-    ///
-    /// # Safety
-    ///
-    /// `manifest` must use the current ABI revision for the duration of the
-    /// call, and `data_records` must point to `data_record_count` initialized
-    /// [`DataRecord`]s that outlive it. Every represented data type must be
-    /// `Send + Sync + 'static`, and its recorded size, alignment, construct,
-    /// drop and deserialize thunks must describe that representation exactly.
-    /// This function retains the thunk pointers, so their code must remain
-    /// loaded and callable for the lifetime of the registry and every object
-    /// derived from it.
-    pub unsafe fn register_manifest(
-        &mut self,
-        manifest: &ScriptManifest,
-    ) -> Result<(), RegistryError> {
-        // SAFETY: the caller provides the complete data-section contract above.
-        let staged = unsafe { self.stage_manifest(manifest) }?;
+    pub fn register_records(&mut self, records: &[DataRecord]) -> Result<(), RegistryError> {
+        let staged = self.stage_records(records)?;
         self.by_id.extend(staged);
         Ok(())
     }
-
-    /// Validate and own a manifest's data section without mutating the registry.
-    ///
-    /// # Safety
-    ///
-    /// The caller must uphold [`Self::register_manifest`]'s safety contract.
-    pub(super) unsafe fn stage_manifest(
-        &self,
-        manifest: &ScriptManifest,
-    ) -> Result<HashMap<ScriptTypeId, DataTypeEntry>, RegistryError> {
-        if manifest.abi_revision != SCRIPT_ABI_REVISION {
-            return Err(RegistryError::AbiRevisionMismatch {
-                expected: SCRIPT_ABI_REVISION,
-                found: manifest.abi_revision,
-            });
-        }
-        if manifest.data_record_count == 0 {
-            return Ok(HashMap::new());
-        }
-        if manifest.data_records.is_null() {
-            return Err(RegistryError::MalformedManifest {
-                reason: "data_record_count > 0 but data_records pointer is null".to_owned(),
-            });
-        }
-
-        // SAFETY: the caller guarantees the pointer covers the stated count of
-        // initialized records that outlive the call.
-        let records = unsafe {
-            core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count)
-        };
-        self.stage_records(records)
-    }
 }
 
-/// Register both native sections of `manifest` as one transaction.
+/// Register both native record runs as one transaction.
 ///
 /// Script-specific and data-specific validation is delegated to the two
 /// registries' staging paths. Before committing either table, this checks the
 /// complete existing-plus-staged identity space for a script/data collision.
-/// That makes the result independent of which kind appeared in an earlier
-/// manifest and leaves both registries untouched on every failure.
-///
-/// # Safety
-///
-/// The caller must uphold both [`NativeScriptRegistry::register_manifest`]'s
-/// script-section contract and [`NativeDataRegistry::register_manifest`]'s
-/// data-section contract. Retained thunk code must remain loaded for every
-/// lifetime described by those contracts.
-pub unsafe fn register_native_manifest(
+/// That makes the result independent of which kind was registered earlier and
+/// leaves both registries untouched on every failure.
+pub fn register_native_records(
     scripts: &mut NativeScriptRegistry,
     data: &mut NativeDataRegistry,
-    manifest: &ScriptManifest,
+    script_records: &[ScriptRecord],
+    data_records: &[DataRecord],
     foreign: Option<&dyn ForeignClaims>,
 ) -> Result<(), RegistryError> {
-    // SAFETY: the caller provides the script-section contract documented above.
-    let staged_scripts = unsafe { scripts.stage_manifest(manifest, foreign) }?;
-    // SAFETY: the caller provides the data-section contract documented above.
-    let staged_data = unsafe { data.stage_manifest(manifest) }?;
+    let staged_scripts = scripts.stage_records(script_records, foreign)?;
+    let staged_data = data.stage_records(data_records)?;
     commit_native(scripts, data, staged_scripts, staged_data)
 }
 

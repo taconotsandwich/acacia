@@ -1,5 +1,5 @@
-//! Macro support runtime: the `__private` module the `#[script]` and
-//! `export_scripts!` macros emit paths into.
+//! Macro support runtime: the `__private` module the `#[script]` and `#[data]`
+//! macros emit paths into.
 //!
 //! Everything here is an implementation detail of the derive crate
 //! (`acacia-script-rs-derive`). It is `#[doc(hidden)]` and carries no
@@ -15,10 +15,8 @@
 //!   registers one builder into it; the builder is a plain (non-`const`)
 //!   function so it can use autoref-specialization probes (below) that `const`
 //!   evaluation cannot. [`DATA_RECORD_BUILDERS`] is its data-asset twin, one
-//!   builder per plugin-declared data type. [`scripts_manifest`] walks both
-//!   slices once, calls every builder, and hands back a `'static`
-//!   [`ScriptManifest`] pointer - exactly what the `_acacia_scripts` symbol
-//!   `export_scripts!` emits returns.
+//!   builder per plugin-declared data type. The host walks both slices once,
+//!   calls every builder, and registers the records they return.
 //! - **Callback probes.** For each of the eight lifecycle traits there is a
 //!   [`Probe`]-based autoref-specialization pair (`…Slot` / `…SlotFallback`)
 //!   that resolves, at the *concrete* script type, to `Some(thunk)` when the
@@ -61,8 +59,8 @@ use crate::mask::Callback;
 pub use crate::abi::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, CloneThunk, ConstructThunk, DataRecord,
     DeserializeStatus, DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim,
-    OptCallbackThunk, ScriptManifest, ScriptRecord, CLAIM_AXIS_EVENT_READ,
-    CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
+    OptCallbackThunk, ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -101,7 +99,7 @@ pub use acacia_ecs::Component;
 pub use acacia_core::{Asset, Resource};
 
 /// The distributed slice of per-script record builders. `#[script]` appends one
-/// builder; [`scripts_manifest`] walks the whole slice at manifest time.
+/// builder; the host walks the whole slice at registration time.
 ///
 /// The element is a builder *function pointer* rather than a `ScriptRecord`
 /// value because a record's callback slots are computed by autoref probes,
@@ -111,60 +109,12 @@ pub static SCRIPT_RECORD_BUILDERS: [fn() -> ScriptRecord] = [..];
 
 /// The distributed slice of per-data-type record builders, the data-asset twin
 /// of [`SCRIPT_RECORD_BUILDERS`]. The `#[data]` attribute appends one builder;
-/// [`scripts_manifest`] walks the whole slice at manifest time.
+/// the host walks the whole slice at registration time.
 ///
 /// The two slices are independent: a plugin may declare only scripts, only data
-/// types, or both, and the manifest carries whichever sections are non-empty.
+/// types, or both, and registration takes whichever slices are non-empty.
 #[distributed_slice]
 pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
-
-/// Build (once) and return a pointer to the process-wide `'static`
-/// [`ScriptManifest`] for this plugin, by walking [`SCRIPT_RECORD_BUILDERS`]
-/// and [`DATA_RECORD_BUILDERS`].
-///
-/// `export_scripts!` emits the `_acacia_scripts` symbol as a thin wrapper
-/// around this. The manifest and its record arrays are leaked deliberately:
-/// they must outlive every host read of the manifest, which lasts the whole
-/// process.
-pub fn scripts_manifest() -> *const ScriptManifest {
-    use acacia_core::__private::sync::Once;
-
-    static MANIFEST: Once<ScriptManifest> = Once::new();
-    MANIFEST.get_or_init(|| {
-        let records: Vec<ScriptRecord> =
-            SCRIPT_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        let data_records: Vec<DataRecord> =
-            DATA_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        if records.is_empty() && data_records.is_empty() {
-            return ScriptManifest::EMPTY;
-        }
-        let (record_count, records) = leak_section(records);
-        let (data_record_count, data_records) = leak_section(data_records);
-        ScriptManifest {
-            abi_revision: SCRIPT_ABI_REVISION,
-            record_count,
-            records,
-            data_record_count,
-            data_records,
-        }
-    }) as *const ScriptManifest
-}
-
-/// Leak one built record array into the `(count, pointer)` pair a
-/// [`ScriptManifest`] section is, keeping the ABI's "pointer is null when the
-/// count is zero" encoding that [`ScriptManifest::EMPTY`] establishes - a
-/// zero-length `Vec::leak` would hand back a dangling non-null pointer instead.
-///
-/// The sections are leaked independently so that neither empties the other: a
-/// plugin that declares data types but no scripts still publishes its data
-/// records.
-fn leak_section<T: 'static>(built: Vec<T>) -> (usize, *const T) {
-    if built.is_empty() {
-        return (0, core::ptr::null());
-    }
-    let leaked: &'static [T] = Vec::leak(built);
-    (leaked.len(), leaked.as_ptr())
-}
 
 /// Assemble one script's [`ScriptRecord`] from its name, resolved callback
 /// slots, and declared-access lists.
@@ -285,10 +235,8 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
 /// [`ScriptRecord`] points at. The derive builds `entries` from the script
 /// type's `Default` (one entry per `#[field]`, via
 /// [`FieldValue::to_authored`]), and the blob is leaked deliberately: it must
-/// outlive every host read of the manifest, which lasts the whole process -
-/// exactly like the manifest itself in [`scripts_manifest`]. Called at most
-/// once per script type (from its record builder, which the manifest walk runs
-/// once).
+/// outlive every host read of the record, which lasts the whole process.
+/// Called at most once per script type, from its record builder.
 pub fn leak_field_defaults(entries: Vec<(String, AuthoredValue)>) -> &'static [u8] {
     Vec::leak(encode_fields(&entries))
 }
@@ -378,7 +326,7 @@ pub unsafe extern "C" fn clone_thunk<T: Clone>(src: *const c_void, dst: *mut c_v
 ///
 /// Real `#[script]`-derived records carry [`field_deserialize_thunk`], which
 /// reads each `#[field]` from the authored payload. This no-op is for records
-/// that carry no field machinery - hand-built manifests in tests, and any
+/// that carry no field machinery - hand-built records in tests, and any
 /// callsite that has no `DeserializeFields` impl to name.
 pub unsafe extern "C" fn deserialize_thunk<T>(
     _inst: *mut c_void,
@@ -541,8 +489,8 @@ mod tests {
 
     /// A data type with no script beside it. This crate's own test binary
     /// declares no `#[script]`, so registering one data builder produces the
-    /// exact asymmetry the manifest walk has to survive: an empty script
-    /// section and a populated data section.
+    /// exact asymmetry the record walk has to survive: an empty script slice
+    /// and a populated data slice.
     #[derive(Default)]
     struct OnlyData;
 
@@ -558,24 +506,14 @@ mod tests {
     static ONLY_DATA_BUILDER: fn() -> DataRecord = build_only_data;
 
     #[test]
-    fn manifest_publishes_data_records_without_any_scripts() {
-        // SAFETY: `scripts_manifest` returns a pointer to a `'static` manifest.
-        let manifest = unsafe { &*scripts_manifest() };
+    fn the_builder_slices_publish_data_records_without_any_scripts() {
+        let records: Vec<ScriptRecord> =
+            SCRIPT_RECORD_BUILDERS.iter().map(|build| build()).collect();
+        let data_records: Vec<DataRecord> =
+            DATA_RECORD_BUILDERS.iter().map(|build| build()).collect();
 
-        assert_eq!(manifest.record_count, 0);
-        assert!(manifest.records.is_null());
-        assert_eq!(manifest.data_record_count, 1);
-        assert!(!manifest.data_records.is_null());
-
-        // SAFETY: the section holds exactly `data_record_count` records.
-        let record = unsafe { &*manifest.data_records };
-        assert_eq!(record.name, "acacia_script_rs::OnlyData");
-    }
-
-    #[test]
-    fn an_empty_section_is_a_null_pointer_not_a_dangling_one() {
-        let (count, ptr) = leak_section(Vec::<DataRecord>::new());
-        assert_eq!(count, 0);
-        assert!(ptr.is_null());
+        assert!(records.is_empty());
+        assert_eq!(data_records.len(), 1);
+        assert_eq!(data_records[0].name, "acacia_script_rs::OnlyData");
     }
 }

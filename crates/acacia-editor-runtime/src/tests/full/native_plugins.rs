@@ -568,17 +568,8 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         fields: &FIELDS,
         field_defaults: defaults,
     }];
-    let manifest = acacia_script_rs::ScriptManifest {
-        abi_revision: acacia_script_rs::SCRIPT_ABI_REVISION,
-        record_count: 0,
-        records: std::ptr::null(),
-        data_record_count: records.len(),
-        data_records: records.as_ptr(),
-    };
     let mut data = acacia_script_rs::NativeDataRegistry::new();
-    // SAFETY: the records outlive registration and the thunks describe u32
-    // storage exactly.
-    unsafe { data.register_manifest(&manifest) }.unwrap();
+    data.register_records(&records).unwrap();
 
     let project = tempfile::tempdir().unwrap();
     let scripts_dir = project.path().join("build/editor/debug/scripts-native");

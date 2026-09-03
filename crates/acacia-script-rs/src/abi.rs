@@ -1,25 +1,19 @@
 //! The Rust-script plugin ABI.
 //!
-//! A Rust-script plugin rides the existing `[native_plugins]` vehicle: in dev it
-//! is a `cdylib`; in release it is a dependency in the embedded host graph.
-//! A script plugin exports exactly one symbol,
-//! [`SCRIPTS_MANIFEST_SYMBOL`] (`_acacia_scripts`), whose signature is
-//! [`ScriptsManifestFn`]. It returns a pointer to a `'static` [`ScriptManifest`]
-//! that the plugin-side derive macro emits as a static.
+//! A Rust-script plugin is a dependency in the host graph: the `#[script]` and
+//! `#[data]` derives register one record builder per declared type, and the
+//! host reads the records those builders return.
 //!
 //! # Boundary rules
 //!
-//! - The *container* is what crosses the dylib boundary, and it alone is
-//!   `#[repr(C)]`: [`ScriptManifest`] is a layout revision plus one pointer
-//!   pair per record section. The records those pointers address are ordinary
-//!   Rust values with ordinary Rust layout, holding `&'static str` names and
-//!   `&'static` slices rather than pointer/length pairs. Both sides link the
-//!   same `acacia-script-rs`, so a record's layout is agreed exactly the way a
-//!   [`ScriptCtx`]'s is, and [`SCRIPT_ABI_REVISION`] is what pins the
-//!   agreement. No trait objects and no `dyn` ever cross - per-callback
-//!   dispatch goes through `extern "C"` function-pointer *thunks* the derive
-//!   macro generates. Each thunk catches user panics inside the plugin image;
-//!   see *Callback panics*.
+//! - A record is an ordinary Rust value with ordinary Rust layout, holding
+//!   `&'static str` names and `&'static` slices rather than pointer/length
+//!   pairs. Both sides link the same `acacia-script-rs`, so a record's layout
+//!   is agreed exactly the way a [`ScriptCtx`]'s is, and
+//!   [`SCRIPT_ABI_REVISION`] is what pins the agreement. No trait objects and
+//!   no `dyn` ever cross - per-callback dispatch goes through `extern "C"`
+//!   function-pointer *thunks* the derive macro generates. Each thunk catches
+//!   user panics inside the plugin image; see *Callback panics*.
 //! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
 //!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
 //!   calling the script's trait method. Both the plugin and the host link the
@@ -28,7 +22,7 @@
 //!   contract: changing either bumps [`SCRIPT_ABI_REVISION`].
 //! - A callback slot is `Some` exactly when the script implements that callback
 //!   trait. [`ScriptRecord::callback_mask`] must agree with every slot; the
-//!   host [`crate::registry`] rejects any manifest where they disagree.
+//!   host [`crate::registry`] rejects any record where they disagree.
 //! - Every represented script type is `Send + Sync + 'static`, and each record's
 //!   layout and lifecycle thunks exactly describe that type. The official derive
 //!   and record builder enforce these bounds at compile time.
@@ -67,9 +61,8 @@
 //! [`DataRecord`] is that same contract narrowed to a plugin's *data-asset*
 //! types: layout, lifecycle thunks and authored fields, with nothing for
 //! dispatch, because a data type is deserialized from a file rather than
-//! attached to a node. The host accepts only manifests whose
-//! [`ScriptManifest::abi_revision`] is [`SCRIPT_ABI_REVISION`]. A plugin built
-//! against any other layout is rejected.
+//! attached to a node. [`SCRIPT_ABI_REVISION`] is the fingerprint of that
+//! layout, and the rendered JSON manifest carries it.
 
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
@@ -83,18 +76,6 @@ pub use data_record::DataRecord;
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
 pub const SCRIPT_ABI_REVISION: u32 = 0x1B4F_2D63;
-
-/// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
-/// from acacia-dylib's `_acacia_manifest`.
-pub const SCRIPTS_MANIFEST_SYMBOL: &[u8] = b"_acacia_scripts\0";
-
-/// [`SCRIPTS_MANIFEST_SYMBOL`] without the trailing NUL, for diagnostics.
-pub const SCRIPTS_MANIFEST_SYMBOL_STR: &str = "_acacia_scripts";
-
-/// Signature of the exported [`SCRIPTS_MANIFEST_SYMBOL`] getter. Returns a
-/// pointer to a `'static` manifest baked into the plugin. The generated entry
-/// point catches inside the plugin and returns null after a fault.
-pub type ScriptsManifestFn = unsafe extern "C" fn() -> *const ScriptManifest;
 
 /// A per-callback dispatch thunk: `(instance, ctx)`.
 ///
@@ -191,7 +172,7 @@ impl DeserializeStatus {
 /// One declared-access name: the `'static` UTF-8 name of a component, resource
 /// or event stream a script declares access to. An ordinary `&str`, because the
 /// record it sits in is ordinary Rust - names are arbitrary UTF-8 and carry
-/// their own length, so nothing here is NUL-terminated or embedded-NUL-unsafe.
+/// their own length, so nothing here is NUL-terminated or NUL-sensitive.
 pub type AccessName = &'static str;
 
 /// A declared-access list: the [`AccessName`]s a script declares on one axis.
@@ -330,10 +311,10 @@ pub struct LayoutClaim {
     pub align: usize,
 }
 
-/// One script type's complete manifest record. The represented type must be
+/// One script type's complete record. The represented type must be
 /// `Send + Sync + 'static`, and its size, alignment, and lifecycle thunks must
-/// describe it exactly. The plugin emits these as a `'static` array; the host
-/// mirrors each into a [`crate::registry::ScriptTypeEntry`].
+/// describe it exactly. The plugin's derive builds one per declared type; the
+/// host mirrors each into a [`crate::registry::ScriptTypeEntry`].
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptRecord {
     /// The derived `<crate>::<TypeIdent>` name.
@@ -410,58 +391,18 @@ pub struct ScriptRecord {
     pub layout_claims: &'static [LayoutClaim],
 }
 
-/// The manifest container: a layout revision plus a pointer to each record
-/// array. The one `#[repr(C)]` type of this ABI, because it is the one value
-/// the plugin's [`SCRIPTS_MANIFEST_SYMBOL`] getter hands back through a C
-/// signature; the records it addresses are ordinary Rust values.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct ScriptManifest {
-    /// Must equal [`SCRIPT_ABI_REVISION`]; the host rejects mismatches.
-    pub abi_revision: u32,
-    /// Number of records in `records`.
-    pub record_count: usize,
-    /// Pointer to the first [`ScriptRecord`], or null when `record_count == 0`.
-    pub records: *const ScriptRecord,
-    /// Number of records in `data_records`.
-    pub data_record_count: usize,
-    /// Pointer to the first [`DataRecord`], or null when
-    /// `data_record_count == 0`.
-    pub data_records: *const DataRecord,
-}
-
-impl ScriptManifest {
-    /// An empty manifest (declares no scripts).
-    pub const EMPTY: Self = Self {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: 0,
-        records: core::ptr::null(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
-    };
-}
-
-// SAFETY: ScriptManifest holds one raw pointer into an immutable static record
-// array plus plain integers; never mutated across threads. Send/Sync let the
-// macro emit it as the `static` the getter returns.
-unsafe impl Send for ScriptManifest {}
-unsafe impl Sync for ScriptManifest {}
-
 /// Pointer width on the target. Every ABI struct size is pinned as a multiple
 /// of this so the assertions hold on 64- and 32-bit targets alike.
 const PTR: usize = size_of::<usize>();
 
-// Compile-time ABI drift guard for the one `#[repr(C)]` boundary value and the
-// function pointers reached through it. Any accidental field add/remove/reorder
-// that changes the manifest's size fails the build loudly, here, rather than
-// corrupting the boundary at runtime. Sizes are pinned relative to pointer width
-// so the guard is correct on every target (incl. 32-bit wasm). The record types
-// are ordinary Rust values whose layout the compiler owns, so they are pinned by
+// Compile-time ABI drift guard for the `#[repr(C)]` seams and the function
+// pointers reached through them. Any accidental field add/remove/reorder that
+// changes a seam's size fails the build loudly, here, rather than corrupting
+// the boundary at runtime. Sizes are pinned relative to pointer width so the
+// guard is correct on every target (incl. 32-bit wasm). The record types are
+// ordinary Rust values whose layout the compiler owns, so they are pinned by
 // [`SCRIPT_ABI_REVISION`] alone.
 const _: () = {
-    assert!(size_of::<ScriptManifest>() == 5 * PTR);
-    assert!(align_of::<ScriptManifest>() == PTR);
-
     // An unimplemented callback costs no more than an implemented one: the
     // fn-pointer null niche keeps `Option` the same size as the thunk itself.
     assert!(size_of::<OptCallbackThunk>() == PTR);

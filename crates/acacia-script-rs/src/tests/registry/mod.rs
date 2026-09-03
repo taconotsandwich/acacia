@@ -1,7 +1,7 @@
-//! Registry tests: a manifest is built in-test with hand-written thunks over a
+//! Registry tests: records are built in-test with hand-written thunks over a
 //! real test struct, then round-tripped through the registry. Validation
 //! failures (mask/thunk mismatch both directions, invalid name, duplicates,
-//! foreign collisions, ABI mismatch, malformed pointers) are all exercised.
+//! foreign collisions) are all exercised.
 
 use core::mem::{align_of, size_of, MaybeUninit};
 use core::sync::atomic::{AtomicUsize, Ordering};
@@ -17,7 +17,7 @@ use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTy
 use super::*;
 use crate::abi::{
     AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim,
-    ScriptManifest, ScriptRecord, CLAIM_AXIS_RESOURCE_READ, SCRIPT_ABI_REVISION,
+    ScriptRecord, CLAIM_AXIS_RESOURCE_READ,
 };
 use crate::access::AccessAxis;
 use crate::callbacks::Update;
@@ -103,16 +103,6 @@ fn mover_record(name: &'static str) -> ScriptRecord {
         callback_mask: CallbackMask::CB_UPDATE,
         update: Some(mover_update),
         ..bare_record(name)
-    }
-}
-
-fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
-    ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: records.len(),
-        records: records.as_ptr(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
     }
 }
 

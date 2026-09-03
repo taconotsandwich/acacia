@@ -35,11 +35,9 @@ fn drop_thunk_runs_destructor() {
         ..bare_record("test_game::DropSpy")
     };
     let records = [record];
-    let m = manifest(&records);
 
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    registry.register_records(&records, None).unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::DropSpy"))
         .unwrap();
@@ -97,11 +95,9 @@ fn clone_thunk_deep_copies_and_is_independent() {
         ..bare_record("test_game::Heapy")
     };
     let records = [record];
-    let m = manifest(&records);
 
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    registry.register_records(&records, None).unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Heapy"))
         .unwrap();

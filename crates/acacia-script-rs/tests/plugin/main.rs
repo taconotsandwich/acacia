@@ -1,14 +1,12 @@
-//! End-to-end integration test for the `#[script]`, `#[data]`, and
-//! `export_scripts!` macros.
+//! End-to-end integration test for the `#[script]` and `#[data]` macros.
 //!
-//! A realistic "plugin" of several scripts is declared with `#[script]`, the
-//! `_acacia_scripts` symbol is emitted with `export_scripts!()`, and the
-//! manifest that symbol returns is round-tripped through the real host-side
-//! [`NativeScriptRegistry`]. Everything the macros are responsible for is
-//! asserted against: derived names, callback masks matching
-//! the implemented traits, automatic (linkme) registration, the construct/drop
-//! thunks, per-callback dispatch, declared-access lists, and zero-callback
-//! scripts.
+//! A realistic "plugin" of several scripts is declared with `#[script]`, and
+//! the records the macros register into the linked-in slices are round-tripped
+//! through the real host-side [`NativeScriptRegistry`]. Everything the macros
+//! are responsible for is asserted against: derived names, callback masks
+//! matching the implemented traits, automatic (linkme) registration, the
+//! construct/drop thunks, per-callback dispatch, declared-access lists, and
+//! zero-callback scripts.
 
 use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
@@ -16,10 +14,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_rs::{
-    combine, export_scripts, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate,
-    NativeScriptRegistry, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost,
-    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start,
-    Update,
+    combine, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry,
+    NodeRef, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
+    OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update,
 };
 use acacia_scripting_core::glam::Vec3;
 
@@ -98,7 +95,7 @@ impl OnApplicationFocusLost for Full {
 }
 
 /// A partial script: only `Update` + `OnDestroy`, with an authored
-/// `execution_order` the manifest must carry.
+/// `execution_order` the record must carry.
 #[script(execution_order(-3))]
 #[derive(Default, Clone)]
 struct Mover {
@@ -119,7 +116,7 @@ impl OnDestroy for Mover {
 
 /// A zero-callback authored-data holder, with `#[field]` members that must be
 /// accepted and stripped - including a reference field, to prove the derive
-/// stamps reference kinds into the manifest.
+/// stamps reference kinds into the record.
 #[script]
 #[derive(Default, Clone)]
 struct Holder {
@@ -137,7 +134,7 @@ struct Holder {
 /// A zero-callback holder of `Vec<T>` `#[field]`s, one per element flavour the
 /// collection rule admits: a fixed-width scalar, a heap-owning `String`, an
 /// array-shaped glam vector, and a reference. Every one of these must be
-/// accepted by the derive and stamped into the manifest as its *element* kind
+/// accepted by the derive and stamped into the record as its *element* kind
 /// plus the list flag.
 #[script]
 #[derive(Default, Clone)]
@@ -150,7 +147,7 @@ struct Collector {
     waypoints: Vec<Vec3>,
     #[field]
     targets: Vec<NodeRef>,
-    // A scalar alongside the lists, so the manifest has to keep the two apart.
+    // A scalar alongside the lists, so the record has to keep the two apart.
     #[field]
     label: String,
 }
@@ -214,14 +211,11 @@ struct Spy {
     _spy: DropSpy,
 }
 
-// Emit the `_acacia_scripts` symbol once, in the crate root.
-export_scripts!();
-
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types in this test binary - the ones declared
 /// above plus the two name-shadowing scripts in [`shadowing`]. Registration is
-/// per-binary, so every module's scripts land in the one manifest.
+/// per-binary, so every module's scripts land in the one record slice.
 const SCRIPT_COUNT: usize = 9;
 
 fn crate_name() -> &'static str {
@@ -237,18 +231,12 @@ fn id_of(name: &str) -> acacia_script_rs::ScriptTypeId {
     ScriptName::parse(name).expect("valid name").type_id()
 }
 
-/// Build a registry from the manifest the emitted ABI symbol returns.
+/// Build a registry from the records the macros linked into this binary.
 fn load() -> NativeScriptRegistry {
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `_acacia_scripts` returns a pointer to a `'static` manifest
-    // manifest emitted by `export_scripts!`; the pointer is non-null and valid.
-    let manifest = unsafe { &*_acacia_scripts() };
-    // SAFETY: the manifest and every pointer it carries are valid `'static`
-    // plugin data produced by the macro machinery, which enforces
-    // Send + Sync + 'static and emits exact layout and lifecycle glue for each
-    // script type. The fixture remains loaded while the registry is used.
-    unsafe { registry.register_manifest(manifest, None) }
-        .expect("macro-produced manifest must register cleanly");
+    registry
+        .register_linked(None)
+        .expect("macro-produced records must register cleanly");
     registry
 }
 
@@ -272,7 +260,7 @@ fn ctx() -> ScriptCtx {
 // --- Tests -----------------------------------------------------------------
 
 #[test]
-fn manifest_registers_every_script() {
+fn the_linked_records_register_every_script() {
     let registry = load();
     assert_eq!(registry.len(), SCRIPT_COUNT);
     for ty in [
@@ -418,7 +406,7 @@ fn an_event_read_alone_makes_a_script_declared() {
 }
 
 #[test]
-fn execution_order_rides_the_manifest() {
+fn execution_order_rides_the_record() {
     let registry = load();
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
     assert_eq!(mover.execution_order(), -3);

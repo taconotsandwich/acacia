@@ -23,7 +23,7 @@ use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::abi::{AccessList, AccessName, ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
+use crate::abi::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 
@@ -126,16 +126,10 @@ fn record_ev<T: Default + Clone>(
 
 /// Register `records` into a fresh registry (no cross-language seam).
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
-    let manifest = ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: records.len(),
-        records: records.as_ptr(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
-    };
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `records` outlives the call and every thunk it holds is real.
-    unsafe { registry.register_manifest(&manifest, None) }.expect("manifest registers");
+    registry
+        .register_records(records, None)
+        .expect("records register");
     registry
 }
 

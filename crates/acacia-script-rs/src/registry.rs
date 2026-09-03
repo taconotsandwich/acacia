@@ -8,9 +8,9 @@
 //! [`crate::storage::register_script_components`] registers for each type; that
 //! function also fills in each entry's [`ScriptTypeEntry::component_type_id`].
 //!
-//! [`NativeScriptRegistry::register_manifest`] consumes a [`ScriptManifest`]
-//! read across the plugin ABI, validates every record, and either registers all
-//! of them or none (validation is all-or-nothing, so a bad manifest leaves the
+//! [`NativeScriptRegistry::register_records`] consumes a borrowed run of
+//! [`crate::abi::ScriptRecord`]s, validates every one, and either registers all
+//! of them or none (validation is all-or-nothing, so a bad record leaves the
 //! registry untouched). Validation failures are *hard* errors with full context:
 //!
 //! - The callback mask must agree with every thunk slot
@@ -25,13 +25,11 @@
 //!   collision names both claimants and both languages
 //!   ([`RegistryError::ForeignCollision`]).
 //!
-//! A binary that links its plugin in rather than loading one reaches the same
-//! table through `NativeScriptRegistry::register_linked`, which walks the
-//! `#[script]` derive's own record slice instead of a manifest built from it.
-//! Both paths stage through one core, so they validate identically; see
-//! `registry::linked`.
+//! A binary that links its plugin in reaches the same table through
+//! `NativeScriptRegistry::register_linked`, which walks the `#[script]`
+//! derive's own record slice and stages it through the same core, so both
+//! entry points validate identically; see `registry::linked`.
 
-use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -45,8 +43,7 @@ use acacia_scripting_core::{
 };
 
 use crate::abi::{
-    CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
-    ScriptManifest, SCRIPT_ABI_REVISION,
+    CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind, ScriptRecord,
 };
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
@@ -57,7 +54,7 @@ mod error;
 mod linked;
 mod manifest;
 
-pub use data_registry::{register_native_manifest, DataTypeEntry, NativeDataRegistry};
+pub use data_registry::{register_native_records, DataTypeEntry, NativeDataRegistry};
 pub use error::RegistryError;
 #[cfg(feature = "plugin")]
 pub use linked::register_linked_native;
@@ -437,68 +434,23 @@ impl NativeScriptRegistry {
         Ok(references)
     }
 
-    /// Register every script declared in `manifest`.
+    /// Register every script in `records`.
     ///
     /// `foreign` is the optional cross-language collision seam (boot wiring passes
     /// the managed store's claimed names). Validation is all-or-nothing: on any
     /// error the registry is left exactly as it was.
     ///
-    /// # Safety
-    ///
-    /// `manifest` must use the current ABI revision for the duration of the
-    /// call, and `records` must point to `record_count` initialized
-    /// [`crate::abi::ScriptRecord`]s that outlive it. Every record's concrete
-    /// script representation must be `Send + Sync + 'static`, and its recorded
-    /// size, alignment, drop thunk, and clone thunk must describe that
-    /// representation exactly. This function retains the thunk pointers: their
-    /// code must remain loaded and callable for the lifetime of this registry,
-    /// every ECS storage column registered from it, and every runner, schedule
-    /// node, or other object derived from those pointers.
-    pub unsafe fn register_manifest(
+    /// Validation and staging are the shared core's: every record is checked and
+    /// owned before anything is committed, so a failure anywhere leaves the
+    /// registry untouched.
+    pub fn register_records(
         &mut self,
-        manifest: &ScriptManifest,
+        records: &[ScriptRecord],
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<(), RegistryError> {
-        // SAFETY: the caller provides the complete script-section contract above.
-        let staged = unsafe { self.stage_manifest(manifest, foreign) }?;
+        let staged = self.stage_records(records, foreign)?;
         self.by_id.extend(staged);
         Ok(())
-    }
-
-    /// Validate and own a manifest's script section without mutating the registry.
-    ///
-    /// # Safety
-    ///
-    /// The caller must uphold [`Self::register_manifest`]'s safety contract.
-    pub(super) unsafe fn stage_manifest(
-        &self,
-        manifest: &ScriptManifest,
-        foreign: Option<&dyn ForeignClaims>,
-    ) -> Result<HashMap<ScriptTypeId, ScriptTypeEntry>, RegistryError> {
-        if manifest.abi_revision != SCRIPT_ABI_REVISION {
-            return Err(RegistryError::AbiRevisionMismatch {
-                expected: SCRIPT_ABI_REVISION,
-                found: manifest.abi_revision,
-            });
-        }
-        if manifest.record_count == 0 {
-            return Ok(HashMap::new());
-        }
-        if manifest.records.is_null() {
-            return Err(RegistryError::MalformedManifest {
-                reason: "record_count > 0 but records pointer is null".to_owned(),
-            });
-        }
-
-        // SAFETY: the caller guarantees `records` points to `record_count`
-        // initialized records living for the call.
-        let records =
-            unsafe { core::slice::from_raw_parts(manifest.records, manifest.record_count) };
-
-        // Validation and staging are the shared core's: every record is checked
-        // and owned before the caller commits anything, so a failure anywhere
-        // leaves the registry untouched (all-or-nothing).
-        self.stage_records(records, foreign)
     }
 
     /// Assign the host-issued [`ComponentTypeId`] for a registered script. Called

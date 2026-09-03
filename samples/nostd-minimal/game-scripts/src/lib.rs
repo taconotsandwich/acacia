@@ -2,7 +2,7 @@
 
 use acacia_boot::AppExit;
 use acacia_dylib::export_lib;
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
+use acacia_script_rs::{script, ScriptCtx, Update};
 
 #[script(access(resource_read(AppExit)))]
 #[derive(Clone, Default)]
@@ -22,8 +22,6 @@ impl Update for Ticker {
         }
     }
 }
-
-export_scripts!();
 
 #[no_mangle]
 pub extern "C" fn game_scripts_version() -> u32 {

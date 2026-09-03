@@ -28,7 +28,7 @@ use acacia_ecs::{
 use acacia_scripting_core::script_commands;
 
 use super::{ScriptCtx, ScriptSeams};
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
+use crate::abi::ScriptRecord;
 use crate::lifecycle::NativeScriptStates;
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
@@ -92,16 +92,10 @@ fn register_script<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
 ) -> ComponentTypeId {
     let records = [record::<T>(name)];
-    let manifest = ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: records.len(),
-        records: records.as_ptr(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
-    };
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `records` outlives the call; every thunk and name pointer is valid.
-    unsafe { registry.register_manifest(&manifest, None) }.expect("manifest registers");
+    registry
+        .register_records(&records, None)
+        .expect("records register");
     register_script_components(world, &mut registry).expect("columns register");
     registry
         .get(ScriptTypeId::from_name(name))

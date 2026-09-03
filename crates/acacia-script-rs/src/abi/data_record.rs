@@ -1,15 +1,14 @@
 //! The data-asset record: what one plugin-declared data type looks like where
-//! it crosses the plugin boundary, beside the
-//! [`ScriptRecord`](super::ScriptRecord)s of the same
-//! [`ScriptManifest`](super::ScriptManifest).
+//! the host reads it, beside the [`ScriptRecord`](super::ScriptRecord)s the
+//! same plugin declares.
 
 use super::{ConstructThunk, DeserializeThunk, DropThunk, FieldMeta};
 
 /// One data-asset type's complete manifest record: everything the host needs to
 /// materialize an instance of a plugin-declared data type from its authored
 /// payload. The represented type must be `Send + Sync + 'static`, and its size,
-/// alignment and thunks must describe it exactly; the plugin emits these as a
-/// `'static` array beside its [`ScriptRecord`](super::ScriptRecord)s.
+/// alignment and thunks must describe it exactly; the plugin's `#[data]`
+/// derive builds these beside its [`ScriptRecord`](super::ScriptRecord)s.
 ///
 /// This is the data-relevant *subset* of
 /// [`ScriptRecord`](super::ScriptRecord), and deliberately no more. A data type

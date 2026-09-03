@@ -16,26 +16,17 @@
 //! - [`route_pending_native_scripts`] is called first by the shared script
 //!   routing pass. It removes each native name from `PendingScriptFields` before
 //!   the managed router sees the remainder.
-//! - [`plugin_bears_scripts`] lets the plugin loader skip hot-reload watching for
-//!   a plugin dylib that still carries the script payload symbol (see the
-//!   hot-reload note below).
-//!
 //! # Hot reload safety
 //!
 //! A script registered from this binary's own graph is never dlclose'd, so its
-//! thunks cannot dangle. A plugin dylib that still exports the script payload
-//! symbol ([`acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL`]) is a different matter:
-//! the host may hold thunk pointers into it, and a reload would leave every one
-//! of them dangling. [`plugin_bears_scripts`] tells the loader **not to watch**
-//! such a plugin, so it is never reloaded and never dropped.
+//! thunks cannot dangle, which is the whole of the reload story now that no
+//! plugin dylib carries a script payload symbol.
 //!
 //! The module exists only when the `acacia-script-rs` engine package is selected.
 
 mod wiring {
     use std::sync::Arc;
 
-    #[cfg(feature = "native-plugin-dylib")]
-    use acacia_app::app::DylibRegistry;
     use acacia_app::{App, ApplicationSignal, ApplicationSignalCursor};
     use acacia_ecs::Resource;
     #[cfg(feature = "scripting")]
@@ -51,8 +42,6 @@ mod wiring {
         NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
         NATIVE_SCRIPT_UPDATE_PHASE,
     };
-    #[cfg(feature = "native-plugin-dylib")]
-    use acacia_script_rs::{ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL};
     use acacia_scripting_core::schedule_sets::{
         NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
         NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
@@ -78,27 +67,6 @@ mod wiring {
     /// schedule node is installed, preserving zero per-frame cost.
     struct NativeDataRegistryHandle(Arc<NativeDataRegistry>);
     impl Resource for NativeDataRegistryHandle {}
-
-    /// Whether the loaded native plugin `lib_name` carries a Rust manifest
-    /// payload (exports `_acacia_scripts`). Used by the plugin loader to skip
-    /// hot-reload watching for plugins whose script or data thunks the host may
-    /// retain (see the module docs on reload safety).
-    #[cfg(feature = "native-plugin-dylib")]
-    pub(crate) fn plugin_bears_scripts(app: &App, lib_name: &str) -> bool {
-        let Some(registry) = app.world.get_resource::<DylibRegistry>() else {
-            return false;
-        };
-        // SAFETY: when present, `_acacia_scripts` is exactly a `ScriptsManifestFn`
-        // by the script-plugin ABI. A plain plugin lacks the symbol, which
-        // `symbol_value` reports as `Ok(None)` rather than an error - so this is a
-        // pure presence probe, never a call.
-        matches!(
-            unsafe {
-                registry.symbol_value::<ScriptsManifestFn>(lib_name, SCRIPTS_MANIFEST_SYMBOL)
-            },
-            Ok(Some(_))
-        )
-    }
 
     /// Wire every native Rust script and data type linked into this binary into
     /// `app` (install-once).
@@ -471,7 +439,7 @@ mod wiring {
     /// registers) it is absent and this yields an empty table - native Rust scripts
     /// then boot with no foreign claims, exactly as a C#-less build needs. The ids
     /// are inserted directly (the map's keys are already the shared-space ids),
-    /// which is the exact space `register_manifest` checks a Rust id against.
+    /// which is the exact space `register_records` checks a Rust id against.
     ///
     /// This covers the managed-first boot order only - it is a snapshot taken
     /// here, so a C# script registering later is not in it. That direction is
@@ -502,8 +470,6 @@ mod wiring {
     }
 }
 
-#[cfg(feature = "native-plugin-dylib")]
-pub(crate) use wiring::plugin_bears_scripts;
 pub(crate) use wiring::{
     native_data_registry, native_script_registry, route_pending_native_scripts,
     run_native_boot_attach, wire_native_rust_scripts,
@@ -512,11 +478,6 @@ pub(crate) use wiring::{
 pub struct NativeScriptHost;
 
 impl NativeScriptHost {
-    #[cfg(feature = "native-plugin-dylib")]
-    pub fn plugin_bears_scripts(app: &acacia_app::App, library: &str) -> bool {
-        plugin_bears_scripts(app, library)
-    }
-
     /// Wire this binary's linked-in Rust scripts and data types into `app`.
     ///
     /// The embedded-plugin names are no longer read: scripts are registered from

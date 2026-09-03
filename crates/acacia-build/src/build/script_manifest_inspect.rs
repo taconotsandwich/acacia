@@ -13,9 +13,8 @@
 //! on the play child's manifest half, so the child's own
 //! `--emit-script-manifests` renders the registry those scripts registered
 //! into. Nothing is dlopened, nothing of the plugin runs beyond the record
-//! builders the derive emitted, and the text that comes back is byte-identical
-//! to the ABI rendering of the same manifest - which is what
-//! `manifest_differential_tests` proves.
+//! builders the derive emitted, and the text that comes back is the canonical
+//! rendering of the registry those records built.
 //!
 //! The generated crate lives where `acacia_dylib::script_manifest_output_path`
 //! puts the document it publishes - under the plugin's own target directory, one

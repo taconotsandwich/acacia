@@ -4,7 +4,7 @@
 //! rather than internal details: the generated code is entirely safe, so no one
 //! inherits unsafety from writing `#[script]`, and the field defaults are still
 //! captured by *running* the author's `Default` impl at record-build time -
-//! which is precisely why the manifest cannot be a static.
+//! which is precisely why a record cannot be a `const`.
 
 use super::*;
 
@@ -23,7 +23,6 @@ fn no_unsafe_emitted() {
             script(&bare_script()),
         ),
         ("#[data]", data(&data_record())),
-        ("export_scripts!()", export_scripts()),
     ];
 
     for (what, expansion) in &expansions {

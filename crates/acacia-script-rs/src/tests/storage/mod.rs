@@ -10,7 +10,7 @@ use alloc::alloc::alloc;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
+use crate::abi::ScriptRecord;
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
@@ -24,22 +24,12 @@ fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> Scr
     )
 }
 
-fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
-    ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: records.len(),
-        records: records.as_ptr(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
-    }
-}
-
 /// Register `records` through the host registry.
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
-    let m = manifest(records);
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `records` outlives the call; every thunk and name pointer is valid.
-    unsafe { registry.register_manifest(&m, None) }.expect("manifest must register");
+    registry
+        .register_records(records, None)
+        .expect("records must register");
     registry
 }
 
@@ -278,7 +268,7 @@ fn prototype_clone_deep_copies_heap_state() {
 
 #[test]
 fn invalid_layout_is_reported_and_registers_nothing() {
-    // align 3 is not a power of two, so `Layout` rejects it. `register_manifest`
+    // align 3 is not a power of two, so `Layout` rejects it. `register_records`
     // copies size/align verbatim without forming a layout, so a corrupt record
     // reaches `register_script_components` and fails there.
     let mut rec = record::<Alpha>("test_game::Corrupt");

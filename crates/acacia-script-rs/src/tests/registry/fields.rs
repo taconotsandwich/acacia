@@ -30,10 +30,8 @@ fn field_metadata_round_trips_through_the_registry() {
         fields: &FIELDS,
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call; the record outlives it.
-    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    registry.register_records(core::slice::from_ref(&record), None).unwrap();
 
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Mover"))
@@ -56,10 +54,8 @@ fn field_metadata_round_trips_through_the_registry() {
 #[test]
 fn field_metadata_is_absent_when_a_script_has_no_fields() {
     let records = [mover_record("test_game::Mover")];
-    let m = manifest(&records);
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    registry.register_records(&records, None).unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
@@ -78,10 +74,8 @@ fn empty_field_name_is_rejected() {
         fields: &FIELDS,
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    let err = registry.register_records(core::slice::from_ref(&record), None).unwrap_err();
     assert!(
         matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("empty authored field name")),
         "expected an empty-field-name error, got {err:?}"
@@ -100,10 +94,8 @@ fn reserved_metadata_field_name_is_rejected() {
         fields: &FIELDS,
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    let err = registry.register_records(core::slice::from_ref(&record), None).unwrap_err();
     assert!(
         matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("reserved script metadata name")),
         "expected a reserved-field-name error, got {err:?}"
@@ -130,10 +122,8 @@ fn duplicate_field_names_are_rejected() {
         fields: &FIELDS,
         ..bare_record("test_game::Mover")
     };
-    let m = manifest(core::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    let err = registry.register_records(core::slice::from_ref(&record), None).unwrap_err();
     assert!(
         matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("more than once")),
         "expected a duplicate-field-name error, got {err:?}"
@@ -145,10 +135,8 @@ fn duplicate_field_names_are_rejected() {
 #[test]
 fn assign_component_type_id_fills_the_slot() {
     let records = [mover_record("test_game::Mover")];
-    let m = manifest(&records);
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call.
-    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    registry.register_records(&records, None).unwrap();
 
     let id = ScriptTypeId::from_name("test_game::Mover");
     assert!(registry.get(id).unwrap().component_type_id().is_none());
@@ -171,10 +159,8 @@ fn assign_component_type_id_fills_the_slot() {
 // ---- execution_order, field defaults, layout claims ------------------------
 
 fn register_one(record: &ScriptRecord) -> Result<NativeScriptRegistry, RegistryError> {
-    let m = manifest(core::slice::from_ref(record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: the record outlives the call and carries the crate's own thunks.
-    unsafe { registry.register_manifest(&m, None) }?;
+    registry.register_records(core::slice::from_ref(record), None)?;
     Ok(registry)
 }
 

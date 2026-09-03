@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [features]
-# The plugin-side surface: the `#[script]` / `export_scripts!` macros and their
+# The plugin-side surface: the `#[script]` / `#[data]` macros and their
 # `__private` support module, including the linkme distributed slice every
 # `#[script]` type registers into. This is executable plugin registration and
 # authored-data deserialization, not editor authoring.
