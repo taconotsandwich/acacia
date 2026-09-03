@@ -1,3 +1,5 @@
+mod component;
+
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};
 use acacia_ui_core::compiled::{CompiledBindingTarget, CompiledNodeKind, CompiledUiDocument};
@@ -26,11 +28,11 @@ fn manifest_with_package() -> UiAuthoringManifest {
     assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
 }
 
-fn compile(markup: &str) -> Result<CompiledUiDocument, UiCompileErrors> {
+pub(super) fn compile(markup: &str) -> Result<CompiledUiDocument, UiCompileErrors> {
     compile_ui_document("ui/test.html", markup, &manifest())
 }
 
-fn kinds(errors: &UiCompileErrors) -> Vec<UiCompileErrorKind> {
+pub(super) fn kinds(errors: &UiCompileErrors) -> Vec<UiCompileErrorKind> {
     errors
         .errors()
         .iter()

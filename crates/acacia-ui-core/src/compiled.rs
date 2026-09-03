@@ -12,6 +12,7 @@
 //! document whose every index resolves.
 
 pub mod binding;
+pub mod component;
 pub mod error;
 pub mod node;
 pub mod package;
@@ -27,6 +28,7 @@ use acacia_ui_api::UiAuthoringDigest;
 use serde::{Deserialize, Serialize};
 
 pub use binding::{CompiledBinding, CompiledBindingTarget};
+pub use component::{CompiledComponentInstance, CompiledInstanceId};
 pub use error::CompiledUiDocumentError;
 pub use node::{
     CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId,
@@ -42,7 +44,7 @@ pub use text::{writable_text_slot, CompiledTextSlot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 2;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 3;
 
 /// The tables a compiled document is made of.
 ///
@@ -54,6 +56,8 @@ pub struct CompiledUiDocumentParts {
     pub strings: CompiledStrings,
     /// Every node, in document order.
     pub nodes: Vec<CompiledNode>,
+    /// Every component expansion, in expansion order.
+    pub instances: Vec<CompiledComponentInstance>,
     /// The document's root element.
     pub root: CompiledNodeId,
     /// Every rule from the document's inline `<style>` blocks, in authored
@@ -158,6 +162,32 @@ impl CompiledUiDocument {
     /// The document's root element.
     pub fn root(&self) -> CompiledNodeId {
         self.parts.root
+    }
+
+    /// Every component expansion, in expansion order.
+    pub fn instances(&self) -> &[CompiledComponentInstance] {
+        &self.parts.instances
+    }
+
+    /// The component instance `id` names.
+    pub fn instance(&self, id: CompiledInstanceId) -> Option<&CompiledComponentInstance> {
+        self.parts.instances.get(id.index() as usize)
+    }
+
+    /// The projection path of `node`, outermost instance first.
+    ///
+    /// This is the identity scope a consumer addresses the node's element in:
+    /// two copies of one authored element differ by the path, never by their
+    /// position in a child array.
+    pub fn instance_path(&self, node: CompiledNodeId) -> Vec<CompiledInstanceId> {
+        let mut path = Vec::new();
+        let mut next = self.node(node).and_then(|node| node.instance);
+        while let Some(id) = next {
+            path.push(id);
+            next = self.instance(id).and_then(|instance| instance.parent);
+        }
+        path.reverse();
+        path
     }
 
     /// The element `id` names, or `None` when it names a text node.

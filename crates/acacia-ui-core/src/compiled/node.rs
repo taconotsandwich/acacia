@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::strings::CompiledStringId;
 use crate::compiled::style::CompiledDeclaration;
 
@@ -27,6 +28,9 @@ impl CompiledNodeId {
 pub struct CompiledNode {
     /// The node's parent, or `None` for the document root.
     pub parent: Option<CompiledNodeId>,
+    /// The component expansion this node was copied into, or `None` when the
+    /// author wrote it where it stands.
+    pub instance: Option<CompiledInstanceId>,
     /// What this node is.
     pub kind: CompiledNodeKind,
 }

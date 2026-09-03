@@ -1,5 +1,6 @@
 //! The check every compiled document passes before it exists.
 
+use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
 use crate::compiled::node::{CompiledNodeId, CompiledNodeKind};
 use crate::compiled::strings::{CompiledStringId, CompiledStrings};
@@ -14,6 +15,7 @@ pub(crate) fn validate(parts: &CompiledUiDocumentParts) -> Checked {
         return Err(CompiledUiDocumentError::EmptyDocument);
     }
     let checker = Checker { parts };
+    checker.instances()?;
     checker.root()?;
     checker.nodes()?;
     checker.reachability()?;
@@ -58,6 +60,29 @@ impl Checker<'_> {
         }
     }
 
+    fn instance(&self, id: CompiledInstanceId) -> Checked {
+        if (id.index() as usize) < self.parts.instances.len() {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::InstanceOutOfRange { id: id.index() })
+    }
+
+    /// Every instance nests inside an earlier one, so a projection path is
+    /// finite without anyone walking it to find out.
+    fn instances(&self) -> Checked {
+        for (index, instance) in self.parts.instances.iter().enumerate() {
+            self.string(instance.component)?;
+            let Some(parent) = instance.parent else {
+                continue;
+            };
+            self.instance(parent)?;
+            if parent.index() as usize >= index {
+                return Err(CompiledUiDocumentError::InstanceNotNested { id: index as u32 });
+            }
+        }
+        Ok(())
+    }
+
     fn root(&self) -> Checked {
         let root = self.parts.root;
         self.node(root)?;
@@ -76,6 +101,9 @@ impl Checker<'_> {
             let id = CompiledNodeId::new(index as u32);
             if let Some(parent) = node.parent {
                 self.node(parent)?;
+            }
+            if let Some(instance) = node.instance {
+                self.instance(instance)?;
             }
             match &node.kind {
                 CompiledNodeKind::Text(text) => self.string(*text)?,

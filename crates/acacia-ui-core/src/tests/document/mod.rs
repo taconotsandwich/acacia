@@ -70,6 +70,7 @@ fn fixture() -> Fixture {
         nodes: vec![
             CompiledNode {
                 parent: None,
+                instance: None,
                 kind: CompiledNodeKind::Element(CompiledElement {
                     tag: body,
                     dom_id: None,
@@ -82,6 +83,7 @@ fn fixture() -> Fixture {
             },
             CompiledNode {
                 parent: Some(BODY),
+                instance: None,
                 kind: CompiledNodeKind::Element(CompiledElement {
                     tag: div,
                     dom_id: Some(panel),
@@ -97,9 +99,11 @@ fn fixture() -> Fixture {
             },
             CompiledNode {
                 parent: Some(PANEL),
+                instance: None,
                 kind: CompiledNodeKind::Text(text),
             },
         ],
+        instances: Vec::new(),
         root: BODY,
         rules: vec![CompiledStyleRule {
             selector,

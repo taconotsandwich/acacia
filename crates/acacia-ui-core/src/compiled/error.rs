@@ -36,6 +36,10 @@ pub enum CompiledUiDocumentError {
     TextSlotNotAChild { element: u32, text: u32 },
     #[error("compiled ui document: package index {index} is out of range")]
     PackageOutOfRange { index: u32 },
+    #[error("compiled ui document: component instance {id} is out of range")]
+    InstanceOutOfRange { id: u32 },
+    #[error("compiled ui document: component instance {id} does not nest inside an earlier one")]
+    InstanceNotNested { id: u32 },
     #[error("compiled ui document: {lines} source lines for {nodes} nodes")]
     SourceLineCountMismatch { nodes: usize, lines: usize },
 }

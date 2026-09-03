@@ -53,6 +53,50 @@ pub enum UiCompileErrorKind {
     TextSlotRequired { attribute: String, tag: String },
     #[error("{attribute} is declared twice on one element")]
     DuplicateBinding { attribute: String },
+    #[error("<{tag}> needs a {attribute}")]
+    MissingComponentName { tag: String, attribute: String },
+    #[error(
+        "{attribute} '{value}' is not an identity: \
+         start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidComponentName { attribute: String, value: String },
+    #[error("the component '{name}' is declared twice")]
+    DuplicateComponent { name: String },
+    #[error("no component named '{name}' is declared")]
+    UnknownComponent { name: String },
+    #[error("the component '{name}' uses itself")]
+    RecursiveComponent { name: String },
+    #[error("<ui-param> is only read inside a <ui-component>")]
+    ParamOutsideComponent,
+    #[error("<ui-param> holds content: close it with </ui-param>, it is not a void element")]
+    ParamHoldsContent,
+    #[error("the parameter '{name}' is declared twice")]
+    DuplicateComponentParam { name: String },
+    #[error(
+        "'{value}' is not a parameter name: start with a letter, then letters, \
+         digits or '_'; a parameter has no '-' because $name ends where its name does"
+    )]
+    InvalidComponentParamName { value: String },
+    #[error("'{name}' is not a parameter of this component")]
+    UnknownComponentParam { name: String },
+    #[error("the parameter '{name}' has no type '{value}'; write one of: {available}")]
+    UnknownComponentParamType {
+        name: String,
+        value: String,
+        available: &'static str,
+    },
+    #[error("'{name}' is not a parameter of the component '{component}'")]
+    UnknownComponentArgument { component: String, name: String },
+    #[error("the component '{component}' has no default for '{name}'")]
+    MissingComponentArgument { component: String, name: String },
+    #[error("'{name}' takes a {expected}, not '{value}'")]
+    InvalidComponentArgument {
+        name: String,
+        expected: &'static str,
+        value: String,
+    },
+    #[error("a component instance holds no content of its own")]
+    ComponentInstanceContent,
     #[error("dropped CSS: {diagnostic}")]
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]

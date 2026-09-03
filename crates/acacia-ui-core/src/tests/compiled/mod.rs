@@ -3,10 +3,11 @@ use acacia_core::Asset;
 use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest};
 
 use super::{
-    CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind,
-    CompiledPackageElement, CompiledPackageRequirement, CompiledSource, CompiledStringsBuilder,
-    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentParts,
-    PayloadRef, COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId, CompiledNode,
+    CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement,
+    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument,
+    CompiledUiDocumentError, CompiledUiDocumentParts, PayloadRef,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
 };
 use crate::authoring::core_authoring_fragment;
 
@@ -22,21 +23,33 @@ fn digest() -> UiAuthoringDigest {
 
 /// `<body><label data-acacia-id="score">0</label></body>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {
+    document_parts(&[]).0
+}
+
+/// The same fixture, with `components` interned so a test can name the
+/// component an instance expanded.
+fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<CompiledStringId>) {
     let mut strings = CompiledStringsBuilder::new();
     let document = strings.intern("ui/test.html");
     let body = strings.intern("body");
     let label = strings.intern("label");
     let name = strings.intern("score");
     let text = strings.intern("0");
+    let named: Vec<CompiledStringId> = components
+        .iter()
+        .map(|component| strings.intern(component))
+        .collect();
 
-    CompiledUiDocumentParts {
+    let parts = CompiledUiDocumentParts {
         nodes: vec![
             CompiledNode {
                 parent: None,
+                instance: None,
                 kind: CompiledNodeKind::Element(element(body, vec![LABEL])),
             },
             CompiledNode {
                 parent: Some(BODY),
+                instance: None,
                 kind: CompiledNodeKind::Element(CompiledElement {
                     local_id: Some(name),
                     ..element(label, vec![TEXT])
@@ -44,9 +57,11 @@ fn parts() -> CompiledUiDocumentParts {
             },
             CompiledNode {
                 parent: Some(LABEL),
+                instance: None,
                 kind: CompiledNodeKind::Text(text),
             },
         ],
+        instances: Vec::new(),
         root: BODY,
         rules: Vec::new(),
         stylesheet_links: Vec::new(),
@@ -67,10 +82,11 @@ fn parts() -> CompiledUiDocumentParts {
             lines: vec![1, 1, 1],
         },
         strings: strings.finish(),
-    }
+    };
+    (parts, named)
 }
 
-fn element(tag: super::CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElement {
+fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElement {
     CompiledElement {
         tag,
         dom_id: None,
@@ -159,7 +175,7 @@ fn a_node_the_root_cannot_reach_is_rejected() {
 #[test]
 fn an_index_that_does_not_resolve_is_rejected() {
     let mut parts = parts();
-    parts.nodes[2].kind = CompiledNodeKind::Text(super::CompiledStringId::new(99));
+    parts.nodes[2].kind = CompiledNodeKind::Text(CompiledStringId::new(99));
     assert_eq!(
         error(parts),
         CompiledUiDocumentError::StringOutOfRange { id: 99 }
@@ -224,7 +240,7 @@ fn a_package_requirement_names_strings_in_the_table() {
     let mut parts = parts();
     let owner = parts.strings.len() as u32;
     parts.packages.push(CompiledPackageRequirement {
-        owner: super::CompiledStringId::new(owner),
+        owner: CompiledStringId::new(owner),
         schema_version: 1,
         runtime_extension: None,
     });
@@ -267,4 +283,66 @@ fn strings_are_interned_once() {
     assert_ne!(first, other);
     assert_eq!(strings.len(), 2);
     assert_eq!(strings.get(first), Some("panel"));
+}
+
+/// The parts of the fixture, with `label` expanded inside one component
+/// instance nested inside another.
+fn nested_instances() -> CompiledUiDocumentParts {
+    let (mut parts, named) = document_parts(&["card", "badge"]);
+    let (outer, inner) = (named[0], named[1]);
+    parts.instances = vec![
+        CompiledComponentInstance {
+            component: outer,
+            parent: None,
+            line: 3,
+        },
+        CompiledComponentInstance {
+            component: inner,
+            parent: Some(CompiledInstanceId::new(0)),
+            line: 4,
+        },
+    ];
+    parts.nodes[1].instance = Some(CompiledInstanceId::new(1));
+    parts.nodes[2].instance = Some(CompiledInstanceId::new(1));
+    parts
+}
+
+#[test]
+fn a_node_is_addressed_by_the_instances_it_stands_inside() {
+    let document =
+        CompiledUiDocument::new(nested_instances()).expect("the parts describe a document");
+
+    assert_eq!(document.instance_path(BODY), []);
+    assert_eq!(
+        document.instance_path(LABEL),
+        [CompiledInstanceId::new(0), CompiledInstanceId::new(1)],
+        "the path is read outermost first"
+    );
+    let outer = document
+        .instance(CompiledInstanceId::new(0))
+        .expect("the instance resolves");
+    assert_eq!(document.string(outer.component), "card");
+}
+
+#[test]
+fn a_node_in_an_instance_no_one_expanded_is_rejected() {
+    let mut parts = parts();
+    parts.nodes[1].instance = Some(CompiledInstanceId::new(0));
+
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::InstanceOutOfRange { id: 0 }
+    );
+}
+
+#[test]
+fn an_instance_that_does_not_nest_inside_an_earlier_one_is_rejected() {
+    let mut parts = nested_instances();
+    parts.instances[0].parent = Some(CompiledInstanceId::new(1));
+
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::InstanceNotNested { id: 0 },
+        "a path that could loop is refused before anyone walks it"
+    );
 }

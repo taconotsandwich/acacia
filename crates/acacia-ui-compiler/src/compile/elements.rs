@@ -7,6 +7,7 @@ use acacia_ui_core::compiled::{
     CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
 };
 
+use crate::compile::component::{COMPONENT_TAG, USE_TAG};
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind};
@@ -38,16 +39,50 @@ impl DocumentBuilder<'_> {
         id
     }
 
+    /// Compile one child, which may be a definition that compiles to nothing
+    /// or an instance that compiles to a whole body.
+    pub(crate) fn compile_child(
+        &mut self,
+        source: &UiSourceDocument,
+        index: u32,
+        parent: Option<CompiledNodeId>,
+        siblings: &[u32],
+        out: &mut Vec<CompiledNodeId>,
+    ) {
+        let Some(node) = source.node(index) else {
+            return;
+        };
+        if let Some(element) = node.element() {
+            match element.tag.as_str() {
+                COMPONENT_TAG => return,
+                USE_TAG => {
+                    return self.expand_use(source, index, element, node.line, parent, out);
+                }
+                _ => {}
+            }
+        }
+        if node.text().is_some_and(|text| text.trim().is_empty())
+            && holds_elements(source, siblings)
+        {
+            return;
+        }
+        if let Some(child) = self.compile_node(source, index, parent) {
+            out.push(child);
+        }
+    }
+
     fn push_text(
         &mut self,
         text: &str,
         line: u32,
         parent: Option<CompiledNodeId>,
     ) -> CompiledNodeId {
-        let text = self.strings.intern(text);
+        let text = self.intern_substituted(text, line);
+        let instance = self.expansion.instance;
         self.push(
             CompiledNode {
                 parent,
+                instance,
                 kind: CompiledNodeKind::Text(text),
             },
             line,
@@ -64,9 +99,11 @@ impl DocumentBuilder<'_> {
     ) -> CompiledNodeId {
         let entry = self.declared_element(&element.tag, line);
         let tag = self.strings.intern(&element.tag);
+        let instance = self.expansion.instance;
         let id = self.push(
             CompiledNode {
                 parent,
+                instance,
                 kind: CompiledNodeKind::Element(CompiledElement {
                     tag,
                     dom_id: None,
@@ -160,6 +197,7 @@ impl DocumentBuilder<'_> {
     ) -> CompiledAttributes {
         let mut compiled = CompiledAttributes::default();
         for (name, value) in &element.attributes {
+            let value = &self.substitute(value, line);
             match name.as_str() {
                 "id" => compiled.dom_id = Some(self.strings.intern(value)),
                 "class" => {
@@ -227,24 +265,9 @@ impl DocumentBuilder<'_> {
             return Vec::new();
         };
         let children = node.children.clone();
-        let has_elements = children.iter().any(|child| {
-            source
-                .node(*child)
-                .is_some_and(|child| child.element().is_some())
-        });
         let mut compiled = Vec::with_capacity(children.len());
-        for child in children {
-            let is_layout_whitespace = has_elements
-                && source
-                    .node(child)
-                    .and_then(|node| node.text())
-                    .is_some_and(|text| text.trim().is_empty());
-            if is_layout_whitespace {
-                continue;
-            }
-            if let Some(child) = self.compile_node(source, child, Some(id)) {
-                compiled.push(child);
-            }
+        for child in &children {
+            self.compile_child(source, *child, Some(id), &children, &mut compiled);
         }
         compiled
     }
@@ -272,6 +295,7 @@ impl DocumentBuilder<'_> {
                 continue;
             }
             declared.push(target);
+            let value = &self.substitute(value, line);
             if value.is_empty() {
                 self.error(
                     line,
@@ -309,6 +333,16 @@ impl DocumentBuilder<'_> {
             });
         }
     }
+}
+
+/// Whether any of `children` is an element, which is what makes the text
+/// between them the author's indentation rather than content.
+fn holds_elements(source: &UiSourceDocument, children: &[u32]) -> bool {
+    children.iter().any(|child| {
+        source
+            .node(*child)
+            .is_some_and(|child| child.element().is_some())
+    })
 }
 
 /// The parts of an element that are normalized out of its attribute list.

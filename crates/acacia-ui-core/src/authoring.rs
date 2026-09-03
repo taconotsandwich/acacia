@@ -37,6 +37,9 @@ const BINDING_SCENARIO: &str = "ui_bindings";
 /// Coverage owner of the accessibility surface.
 const ACCESSIBILITY_SCENARIO: &str = "ui_accessibility";
 
+/// Coverage owner of the component surface.
+const COMPONENT_SCENARIO: &str = "ui_components";
+
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 
@@ -50,6 +53,12 @@ const TEXT_ELEMENTS: &[&str] = &["label", "p", "h1", "h2", "h3", "strong", "em"]
 
 /// Elements the native input path drives.
 const CONTROL_ELEMENTS: &[&str] = &["button", "input", "toggle", "slider"];
+
+/// Elements the compiler reads as component definitions and instances.
+///
+/// None of these mount. A definition is expanded away at compile time, so a
+/// runtime never learns that a component was written.
+const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
 
 /// Attributes every element accepts.
 const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "data-acacia-id"];
@@ -86,6 +95,9 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
     "accessibility-value",
 ];
 
+/// Attributes the component surface reads.
+const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
+
 /// Every element and attribute the engine itself implements.
 ///
 /// # Panics
@@ -101,6 +113,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
+        (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
     ];
     for (names, scenario) in elements {
         fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);
@@ -112,6 +125,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (&["data-action"][..], ACTION_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
+        (COMPONENT_ATTRIBUTES, COMPONENT_SCENARIO),
     ];
     for (names, scenario) in attributes {
         fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);
