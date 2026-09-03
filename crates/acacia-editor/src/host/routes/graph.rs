@@ -5,7 +5,7 @@ use crate::{
         GraphEditOutcome, GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption,
         GraphViewState,
     },
-    host::{command_response, f32_arg, object, optional_string_arg, string_arg, vec2_arg},
+    host::{command_response, f32_arg, object, optional_string_arg, queries, string_arg, vec2_arg},
     session::{EditorCommandResult, EditorCommandStatus, EditorSession},
 };
 use acacia_editor_protocol::{
@@ -28,7 +28,7 @@ pub(super) fn dispatch(
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::Reload => session.graph_reload_route(),
         GraphRoute::Close => command_response(session.close_graph_asset(), None),
-        GraphRoute::Snapshot => session.graph_snapshot_route(),
+        GraphRoute::Snapshot => queries::graph::graph_snapshot(&session.snapshot()),
         GraphRoute::Select => session.graph_select_route(request),
         GraphRoute::CreateNode => session.graph_create_node_route(request),
         GraphRoute::MoveNode => session.graph_move_node_route(request),
@@ -95,14 +95,6 @@ impl EditorSession {
     fn graph_reload_route(&mut self) -> EditorHostResponse {
         let result = self.reload_graph_asset();
         self.graph_snapshot_command_response(result)
-    }
-
-    fn graph_snapshot_route(&self) -> EditorHostResponse {
-        match self.current_graph_snapshot_value() {
-            Ok(Some(snapshot)) => EditorHostResponse::success(Some(snapshot)),
-            Ok(None) => EditorHostResponse::success(Some(EditorHostValue::Null)),
-            Err(response) => response,
-        }
     }
 
     fn graph_select_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -236,7 +228,7 @@ impl EditorSession {
     }
 }
 
-fn graph_snapshot_value(
+pub(in crate::host) fn graph_snapshot_value(
     snapshot: GraphEditorSnapshot,
     create_options: Vec<GraphNodeCreateOption>,
 ) -> Result<EditorHostValue, EditorHostResponse> {

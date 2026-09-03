@@ -1,12 +1,15 @@
 use std::collections::HashMap;
 
 use acacia_api_desc::ComponentDescriptor;
+use acacia_node::NodeFile;
 
 use super::tool::EditorTool;
 use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
 };
+#[cfg(feature = "editor-package-acacia-graph")]
+use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
 use crate::play::PlaySessionState;
 use crate::session::InspectorEditorDescriptor;
 
@@ -114,6 +117,16 @@ pub struct EditorPanelSnapshot {
     /// Why package refresh recovery is pending; empty when it is not.
     /// Session-owned.
     pub package_refresh_recovery_message: String,
+    /// The live play session's world, or the reason there is none. Session-owned.
+    pub play_state_snapshot: Result<NodeFile, String>,
+    /// The open Graph authoring session, or `None` when no Graph is open.
+    /// Session-owned.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub graph_editor: Option<GraphEditorSnapshot>,
+    /// The node palette for the open Graph; empty when none is open.
+    /// Session-owned.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub graph_node_create_options: Vec<GraphNodeCreateOption>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

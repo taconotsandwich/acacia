@@ -9,6 +9,8 @@
 
 #[path = "queries/assets.rs"]
 pub(in crate::host) mod assets;
+#[path = "queries/graph.rs"]
+pub(in crate::host) mod graph;
 #[path = "queries/session.rs"]
 pub(in crate::host) mod session;
 #[path = "queries/world.rs"]
@@ -48,14 +50,15 @@ impl EditorHost {
             HostRoute::Launcher(route) => session::answer_launcher(route),
             HostRoute::Undo(route) => session::answer_undo(snapshot, route),
             HostRoute::Assets(route) => assets::answer(snapshot, route, request),
+            HostRoute::Graph(route) => graph::answer(snapshot, route),
             HostRoute::Inspection(route) => {
                 super::routes::inspection::answer_queries(snapshot, route, request)
             }
             HostRoute::World(route) => world::answer(snapshot, route, request),
             HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
-            // Authoring bakes, package refresh and graph authoring read live
-            // services rather than authored state; they stay on the session path.
-            HostRoute::Authoring(_) | HostRoute::Packages(_) | HostRoute::Graph(_) => None,
+            // Authoring bakes and package refresh read live services rather than
+            // authored state; they stay on the session path.
+            HostRoute::Authoring(_) | HostRoute::Packages(_) => None,
         }
     }
 }

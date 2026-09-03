@@ -505,6 +505,7 @@ impl EditorSession {
         } else {
             String::new()
         };
+        self.fill_query_facts(&mut snapshot);
         // The Timeline and Animation panels bind against different selected
         // `.acaciadata` types. Parse them here (the session can reach project
         // source files) so the panel sinks read strict context data straight off

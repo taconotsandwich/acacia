@@ -42,6 +42,8 @@ mod nodes;
 mod play;
 #[path = "session/project_context.rs"]
 mod project_context;
+#[path = "session/query_facts.rs"]
+mod query_facts;
 #[path = "session/scripts.rs"]
 mod scripts;
 #[path = "session/selection.rs"]

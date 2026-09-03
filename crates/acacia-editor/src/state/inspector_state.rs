@@ -172,6 +172,13 @@ impl EditorState {
             inspector_editors: Vec::new(),
             package_refresh_recovery_pending: false,
             package_refresh_recovery_message: String::new(),
+            // The state owns no play session and no Graph authoring session
+            // either; the session overrides both in `EditorSession::snapshot`.
+            play_state_snapshot: Err(String::new()),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_editor: None,
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_node_create_options: Vec::new(),
         }
     }
 
