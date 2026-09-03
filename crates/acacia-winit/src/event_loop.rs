@@ -111,6 +111,22 @@ fn execution_for_work(work: FrameWork) -> Option<FrameExecution> {
     }
 }
 
+/// Return the physical extent owned by the native render surface.
+///
+/// Winit defines `inner_size()` as the safe-area extent on iOS even though its
+/// Metal-backed view covers the full window. Rendering into that smaller extent
+/// leaves the combined top and bottom safe-area height unpainted at the bottom
+/// of the view. Other native platforms use the content-area extent as before.
+#[cfg(target_os = "ios")]
+fn native_surface_size(window: &Window) -> PhysicalSize<u32> {
+    window.outer_size()
+}
+
+#[cfg(all(not(target_os = "ios"), not(target_arch = "wasm32")))]
+fn native_surface_size(window: &Window) -> PhysicalSize<u32> {
+    window.inner_size()
+}
+
 #[cfg(any(not(target_os = "ios"), test))]
 fn requested_exit_code(app: &App) -> Option<i32> {
     app.world

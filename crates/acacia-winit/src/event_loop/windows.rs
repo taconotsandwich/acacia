@@ -100,7 +100,7 @@ impl AcaciaApp {
 
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             #[cfg(not(target_arch = "wasm32"))]
-            let size = window.inner_size();
+            let size = native_surface_size(&window);
             #[cfg(target_arch = "wasm32")]
             let size = canvas_metrics
                 .map(|metrics| metrics.size)
@@ -140,7 +140,7 @@ impl AcaciaApp {
         }
 
         #[cfg(not(target_arch = "wasm32"))]
-        let size = window.inner_size();
+        let size = native_surface_size(&window);
         #[cfg(target_arch = "wasm32")]
         let size = canvas_metrics
             .map(|metrics| metrics.size)
@@ -222,7 +222,7 @@ impl AcaciaApp {
             return;
         };
         #[cfg(not(target_arch = "wasm32"))]
-        let size = window.inner_size();
+        let size = native_surface_size(&window);
         #[cfg(target_arch = "wasm32")]
         let size = {
             let config = self.player_config();
@@ -262,7 +262,7 @@ impl AcaciaApp {
     fn frame_target_size(&self) -> PhysicalSize<u32> {
         self.windows
             .get(&PRIMARY_WINDOW_ID)
-            .map(|window| window.inner_size())
+            .map(|window| native_surface_size(window))
             .unwrap_or_default()
     }
 

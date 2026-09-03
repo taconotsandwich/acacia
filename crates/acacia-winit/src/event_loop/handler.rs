@@ -151,7 +151,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 let size = self
                     .windows
                     .get(&id)
-                    .map(|window| window.inner_size())
+                    .map(|window| native_surface_size(window))
                     .unwrap_or_else(|| PhysicalSize::new(1, 1));
                 #[cfg(target_arch = "wasm32")]
                 let (size, scale_factor) = {
