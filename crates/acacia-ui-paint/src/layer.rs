@@ -73,6 +73,28 @@ pub enum UiMaskMode {
     Luminance,
 }
 
+/// One operation a filtered layer's pixels are put through.
+///
+/// The amounts are multipliers rather than the percentages an author may have
+/// written, and a blur carries the standard deviation itself rather than the
+/// distance it reaches: how far a layer's surface has to grow for one is the
+/// tree's own question, answered once when the layer is opened.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum UiFilterOp {
+    /// Gaussian blur of this standard deviation, in layer pixels.
+    Blur(f32),
+    /// Scale the colour by this multiplier.
+    Brightness(f32),
+    /// Push the colour away from mid grey by this multiplier.
+    Contrast(f32),
+    /// Drain this fraction of the colour.
+    Grayscale(f32),
+    /// Scale the alpha by this multiplier.
+    Opacity(f32),
+    /// Scale the distance from luminance by this multiplier.
+    Saturate(f32),
+}
+
 /// What composites a layer into the one above it.
 ///
 /// A layer exists because something wants to be applied to a subtree once
@@ -91,6 +113,9 @@ pub enum UiLayerEffect {
         source: crate::instance::UiImageSource,
         mode: UiMaskMode,
     },
+    /// Put what the layer drew through these operations, in order, each
+    /// reading what the one before it wrote.
+    Filter(Vec<UiFilterOp>),
 }
 
 impl UiLayerEffect {
@@ -102,8 +127,16 @@ impl UiLayerEffect {
     /// needs nothing of its own.
     pub fn image_source(&self) -> Option<&crate::instance::UiImageSource> {
         match self {
-            Self::None => None,
+            Self::None | Self::Filter(_) => None,
             Self::Mask { source, .. } => Some(source),
+        }
+    }
+
+    /// The operations a filter applies, or nothing when this is no filter.
+    pub fn filter_ops(&self) -> &[UiFilterOp] {
+        match self {
+            Self::None | Self::Mask { .. } => &[],
+            Self::Filter(ops) => ops,
         }
     }
 }
@@ -206,11 +239,21 @@ impl UiLayerTree {
 
     /// Close `layer` at `batch_end`: everything from where it opened up to
     /// here is what it draws, its own batches and its children's alike.
+    ///
+    /// What a closed layer hands its parent is its bounds rather than its
+    /// content, so the parent grows by what the effect spread and not only by
+    /// the boxes underneath it. A blurred subtree inside a masked one is the
+    /// case that needs it: the mask reads the blur's result, so a surface
+    /// sized to the boxes alone would cut the halo off.
     pub fn close(&mut self, layer: UiLayerId, batch_end: usize) {
         let Some(node) = self.nodes.get_mut(layer.index()) else {
             return;
         };
         node.batch_count = batch_end.saturating_sub(node.batch_start);
+        let parent = node.parent;
+        if let (Some(bounds), true) = (self.bounds(layer), layer != UiLayerId::ROOT) {
+            self.grow(parent, bounds);
+        }
     }
 
     /// Grow `layer` to hold `rect`, a box its subtree drew in canvas space.

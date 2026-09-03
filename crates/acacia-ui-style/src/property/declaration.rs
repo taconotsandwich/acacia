@@ -222,4 +222,8 @@ pub enum CssProperty {
     MaskImage(String),
     /// `mask-mode`: which channel of that image is read.
     MaskMode(MaskMode),
+
+    /// `filter`: what the box's drawn subtree is passed through, in the order
+    /// the operations were written.
+    Filter(FilterList),
 }

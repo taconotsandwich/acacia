@@ -41,6 +41,33 @@ fn mask_effect(style: &ComputedStyle) -> Option<UiLayerEffect> {
     })
 }
 
+/// What filters the subtree of a box carrying `style`, and how far outside its
+/// own boxes the result reaches, when one was authored.
+///
+/// The reach is asked of the style crate rather than worked out here, because
+/// how far a blur reads is a fact about the operation and not about the walk:
+/// paint is handed the distance already, and carries the radius only to blur
+/// by it.
+fn filter_effect(style: &ComputedStyle) -> Option<(f32, UiLayerEffect)> {
+    if style.filter.is_none() {
+        return None;
+    }
+    let ops = style.filter.ops().iter().copied().map(paint_filter_op);
+    Some((style.filter.reach(), UiLayerEffect::Filter(ops.collect())))
+}
+
+/// The same operation in paint's own vocabulary.
+fn paint_filter_op(op: FilterOp) -> UiFilterOp {
+    match op {
+        FilterOp::Blur(radius) => UiFilterOp::Blur(radius),
+        FilterOp::Brightness(amount) => UiFilterOp::Brightness(amount),
+        FilterOp::Contrast(amount) => UiFilterOp::Contrast(amount),
+        FilterOp::Grayscale(amount) => UiFilterOp::Grayscale(amount),
+        FilterOp::Opacity(amount) => UiFilterOp::Opacity(amount),
+        FilterOp::Saturate(amount) => UiFilterOp::Saturate(amount),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
@@ -243,14 +270,31 @@ pub(super) fn paint_node_cached(
     let opacity = promoted.unwrap_or(1.0);
 
     // A node wants a layer when something belongs to its subtree as a whole
-    // rather than to each box in it: a mask, or the value a promoted node's
-    // compositor is carrying. Isolating it records where the subtree drew and
-    // what composites it -- which is what something applying the value once,
-    // instead of once per instance as the replay below still does, has to be
-    // handed.
-    let mask = mask_effect(style);
-    let layer = (promoted.is_some() || mask.is_some())
-        .then(|| builder.push_layer(0.0, mask.unwrap_or_default()));
+    // rather than to each box in it: a mask, a filter, or the value a promoted
+    // node's compositor is carrying. Isolating it records where the subtree
+    // drew and what composites it -- which is what something applying the
+    // value once, instead of once per instance as the replay below still does,
+    // has to be handed.
+    //
+    // A box asking for both gets one layer each, nested. CSS filters what the
+    // box drew and masks the filtered result, so the filter is the inner layer
+    // and resolves first, and the mask reads what it produced. Promotion adds
+    // nothing beyond them: an effect layer is already the isolation a carried
+    // opacity needs.
+    let mut effects: Vec<(f32, UiLayerEffect)> = Vec::new();
+    if let Some(mask) = mask_effect(style) {
+        effects.push((0.0, mask));
+    }
+    if let Some(filter) = filter_effect(style) {
+        effects.push(filter);
+    }
+    if effects.is_empty() && promoted.is_some() {
+        effects.push((0.0, UiLayerEffect::None));
+    }
+    let opened = effects.len();
+    for (reach, effect) in effects {
+        builder.push_layer(reach, effect);
+    }
 
     // Everything this node draws -- its outline, its own geometry and both
     // derived boxes -- is emitted in the space the node was laid out in, so
@@ -352,7 +396,7 @@ pub(super) fn paint_node_cached(
     if shape_pushed {
         builder.pop_clip();
     }
-    if layer.is_some() {
+    for _ in 0..opened {
         builder.pop_layer();
     }
 }

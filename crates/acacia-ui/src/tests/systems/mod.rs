@@ -57,3 +57,4 @@ include!("background_clip.rs");
 include!("transforms.rs");
 include!("layers.rs");
 include!("masks.rs");
+include!("filters.rs");

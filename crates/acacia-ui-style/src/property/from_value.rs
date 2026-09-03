@@ -166,8 +166,8 @@ pub(crate) trait FromStyleValue: Sized {
 /// list out of the arena is animation work this surface does not do yet.
 ///
 /// The list ends with the payloads [`TypedValue::resolve`] has no form for at
-/// all -- a transform list, an angle, a clip shape -- because reading one out
-/// of the arena is work this surface does not do yet either.
+/// all -- a transform list, an angle, a clip shape, a filter list -- because
+/// reading one out of the arena is work this surface does not do yet either.
 macro_rules! no_typed_form {
     ($($ty:ty),+ $(,)?) => {
         $(
@@ -197,6 +197,7 @@ no_typed_form!(
     TransformList,
     crate::dimension::Angle,
     ClipPath,
+    FilterList,
 );
 
 impl FromStyleValue for LengthPercentage {

@@ -6,17 +6,17 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
     UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength,
-    UiImagePlacement, UiImageSampler, UiImageSource, UiLayerEffect, UiLayerId, UiMaskMode,
-    UiObjectFit, UiObjectImageLayout, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
-    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiFilterOp, UiImageInstance,
+    UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiLayerEffect, UiLayerId,
+    UiMaskMode, UiObjectFit, UiObjectImageLayout, UiOverlayDrawList, UiRectInstance,
+    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundBox, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeatStyle,
     BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
-    ClipPath, Color, ComputedStyle, Corners, Display, FillRule, ImageRendering, LengthPercentage,
-    MaskMode, ObjectFit, OutlineStyle, PseudoElement, ShapeRadius, Sides, TextAlign,
-    TextDecorationStyle, Visibility,
+    ClipPath, Color, ComputedStyle, Corners, Display, FillRule, FilterOp, ImageRendering,
+    LengthPercentage, MaskMode, ObjectFit, OutlineStyle, PseudoElement, ShapeRadius, Sides,
+    TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 

@@ -25,7 +25,7 @@ fn only_mask(draw_list: &UiDrawList) -> (UiImageSource, UiMaskMode) {
     assert!(effects.next().is_none(), "and only one does");
     match effect {
         UiLayerEffect::Mask { source, mode } => (source.clone(), *mode),
-        UiLayerEffect::None => panic!("the layer was isolated for a mask"),
+        other => panic!("the layer was isolated for a mask, not for {other:?}"),
     }
 }
 

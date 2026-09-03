@@ -154,4 +154,6 @@ public enum UiPropertyId : uint
 
     MaskImage = 260,
     MaskMode = 261,
+
+    Filter = 270,
 }

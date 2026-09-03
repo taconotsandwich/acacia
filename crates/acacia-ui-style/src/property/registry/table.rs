@@ -16,6 +16,7 @@ use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;
 use crate::parser::clip_path::*;
+use crate::parser::filter::*;
 use crate::parser::shorthand::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;
@@ -61,6 +62,8 @@ mod outline;
 mod clip;
 #[macro_use]
 mod mask;
+#[macro_use]
+mod filter;
 
 properties! {
     [
@@ -84,5 +87,6 @@ properties! {
         rows_outline,
         rows_clip,
         rows_mask,
+        rows_filter,
     ]
 }

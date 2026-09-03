@@ -226,6 +226,64 @@ fn a_masks_image_is_named_the_way_every_image_is() {
     assert_eq!(UiLayerEffect::None.image_source(), None);
 }
 
+/// A filter carries the operations, in order, and samples no image: what it
+/// reads is the layer's own surface, which the tree already names.
+#[test]
+fn a_filter_carries_its_operations_and_asks_for_no_image() {
+    let mut tree = UiLayerTree::new();
+    let filtered = tree.open(UiLayerId::ROOT, 0, 12.0);
+    let ops = vec![UiFilterOp::Blur(4.0), UiFilterOp::Saturate(1.5)];
+    tree.set_effect(filtered, UiLayerEffect::Filter(ops.clone()));
+
+    assert_eq!(tree.effect(filtered).filter_ops(), ops);
+    assert_eq!(
+        tree.effect(filtered).image_source(),
+        None,
+        "nothing has to be resolved for a frame on a filter's behalf"
+    );
+    assert_eq!(
+        tree.reach(filtered),
+        12.0,
+        "how far a blur reads is settled before the layer is opened"
+    );
+}
+
+/// A layer composites its bounds into its parent, not the boxes underneath it.
+/// A blur inside another effect is the case that needs it: sizing the outer
+/// surface from the boxes alone would cut the halo the inner one spread.
+#[test]
+fn a_closed_layer_hands_its_parent_what_it_spread() {
+    let mut tree = UiLayerTree::new();
+    let outer = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let inner = tree.open(outer, 0, 12.0);
+    tree.grow(inner, [40.0, 20.0, 100.0, 60.0]);
+    tree.close(inner, 2);
+    tree.close(outer, 2);
+
+    assert_eq!(tree.bounds(inner), Some([28.0, 8.0, 124.0, 84.0]));
+    assert_eq!(
+        tree.content(outer),
+        Some([28.0, 8.0, 124.0, 84.0]),
+        "the parent holds what the child composited, halo and all"
+    );
+}
+
+/// A mask is not a filter and a filter is not a mask, so each reads only what
+/// it carries and the pass that runs one never has to guess at the other.
+#[test]
+fn an_effect_answers_only_for_what_it_is() {
+    let mask = UiLayerEffect::Mask {
+        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
+        mode: UiMaskMode::Alpha,
+    };
+    assert_eq!(mask.filter_ops(), []);
+    assert_eq!(UiLayerEffect::None.filter_ops(), []);
+
+    let filter = UiLayerEffect::Filter(vec![UiFilterOp::Grayscale(1.0)]);
+    assert_eq!(filter.image_source(), None);
+    assert_ne!(filter, mask);
+}
+
 // -----------------------------------------------------------------------
 // The pool
 // -----------------------------------------------------------------------

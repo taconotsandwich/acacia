@@ -46,5 +46,6 @@ include!("diagnostics.rs");
 include!("shorthand.rs");
 include!("outline.rs");
 include!("clip_path.rs");
+include!("filter.rs");
 include!("math.rs");
 include!("media.rs");

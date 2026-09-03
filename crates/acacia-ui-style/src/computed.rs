@@ -5,13 +5,13 @@ use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundRepeat, BackgroundSize,
     BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners,
-    Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
-    GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
-    OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace,
-    WordBreak, ZIndex,
+    Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontStyle,
+    GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle,
+    Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position,
+    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackSize, UserSelect,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -240,6 +240,12 @@ pub struct ComputedStyle {
     /// CSS `mask-mode`: which channel of that image is read.
     pub mask_mode: MaskMode,
 
+    /// CSS `filter`: what this box's drawn subtree is passed through before it
+    /// reaches the screen. Layout never reads it, so a blurred box takes
+    /// exactly the room it would have taken sharp even though its ink spreads
+    /// well outside it.
+    pub filter: FilterList,
+
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
     /// whole environment, and share the very same one until an element
@@ -379,6 +385,7 @@ impl Default for ComputedStyle {
             clip_path: ClipPath::None,
             mask_image: String::new(),
             mask_mode: MaskMode::default(),
+            filter: FilterList::NONE,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

@@ -173,6 +173,7 @@ entry 7ab927af-0933-50ad-bb7f-b13d66869140 property animation-delay acacia-ui-st
 entry 7aecacd5-64b0-5204-8a39-57b2c6f2961d attribute data-bind-enabled acacia-ui-core.attribute.data-bind-enabled coverage=ui_bindings
 entry 7beb5ec9-1338-5953-baab-4d6a0fb62184 property border-bottom-width acacia-ui-style.property.border-bottom-width coverage=ui_style_cascade
 entry 7bfba762-db2f-5f33-a34c-caab9fe55ebd keyword solid acacia-ui-style.keyword.solid coverage=ui_style_cascade
+entry 7c18e3eb-4e4c-5cc0-9e19-a7e052293e7b property filter acacia-ui-style.property.filter coverage=ui_style_cascade
 entry 7d857327-67da-529f-83db-83952682721d element em acacia-ui-core.element.em coverage=ui_document_text
 entry 7e154f62-d88d-5645-be7f-2b0d7f214783 property align-items acacia-ui-style.property.align-items coverage=ui_style_cascade
 entry 7f3301e2-4adc-530a-860d-96f82e3c3384 element strong acacia-ui-core.element.strong coverage=ui_document_text
