@@ -12,7 +12,7 @@ use super::publish::{
 };
 use super::reduce;
 use super::*;
-use super::{capture, drag, frame, gesture, window};
+use super::{capture, drag, focus, frame, gesture, window};
 
 /// Route this frame's input into the canvases it belongs to.
 ///
@@ -29,19 +29,34 @@ pub fn ui_input_system(world: &mut World) {
     if world.get_resource::<UiPointerCapture>().is_none() {
         world.insert_resource(UiPointerCapture::new());
     }
-    let frame_context = ui_frame_context(world);
     let Some(keyboard) = read_keyboard_frame(world) else {
         return;
     };
+    // A modal scope that has appeared takes focus, and one that has gone away
+    // gives it back. That happens whether or not a window reported anything, so
+    // it is settled before the frame's input is routed rather than inside it.
+    focus::settle(world, keyboard.modifiers);
+    let frame_context = ui_frame_context(world);
 
+    let order = frame::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
-    for (window, canvases) in frame::routing_order(world) {
-        if let Some(answer) = route_window(world, &frame_context, &keyboard, window, &canvases) {
+    for (window, canvases) in &order {
+        if let Some(answer) = route_window(world, &frame_context, &keyboard, *window, canvases) {
             answers.push(answer);
         }
     }
 
     drop(frame_context);
+
+    // Focus belongs to the window rather than to a canvas, and a canvas takes
+    // it from a press or from a scope that appeared -- neither of which asked
+    // the window's other canvases to let go. Settling it here rather than
+    // inside the routing pass reaches a window that reported nothing at all.
+    let took: Vec<(WindowId, acacia_core::Entity)> = answers
+        .iter()
+        .filter_map(|answer| Some((answer.window, answer.focus_took?)))
+        .collect();
+    focus::settle_owners(world, &order, &took, keyboard.modifiers);
 
     let still_held: Vec<(WindowId, &[UiPointerId])> = answers
         .iter()
@@ -76,6 +91,9 @@ struct WindowAnswer {
     /// The shape the window's pointer takes, from the element the pointer is
     /// bound to on the topmost canvas that had it.
     cursor: acacia_window::WindowCursorIcon,
+    /// The canvas a press on it moved focus onto, which is the one that keeps
+    /// the window's focus when the frame is settled.
+    focus_took: Option<acacia_core::Entity>,
 }
 
 /// Route one frame of `window`'s own input through the canvases mounted on it,
@@ -99,34 +117,8 @@ fn route_window(
     // A world-space canvas is placed in the scene, so every pointer's canvas
     // position is a raycast through the placement. The cast reads the world,
     // which the document store is borrowed out of below, so it happens here.
-    let world_space_pointer_positions = {
-        let mut positions: HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> = HashMap::new();
-        if let Some(store) = world.get_resource::<UiDocumentStore>() {
-            for &entity in canvases {
-                let Some(state) = store.get(entity) else {
-                    continue;
-                };
-                if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-                    positions.insert(
-                        entity,
-                        pointers
-                            .all()
-                            .iter()
-                            .map(|pointer| {
-                                world_space_canvas_position(
-                                    world,
-                                    state,
-                                    pointer.position,
-                                    &frame_context.window_sizes,
-                                )
-                            })
-                            .collect(),
-                    );
-                }
-            }
-        }
-        positions
-    };
+    let world_space_pointer_positions =
+        world_space_pointer_positions(world, frame_context, &pointers, canvases);
 
     let mut answer = WindowAnswer {
         window,
@@ -139,9 +131,12 @@ fn route_window(
         any_focused_input: false,
         candidate_area: None,
         cursor: acacia_window::WindowCursorIcon::default(),
+        focus_took: None,
     };
     // Whether a canvas nearer the front has already stated the window's cursor.
     let mut cursor_stated = false;
+    // The canvas that took the window's focus this frame, if one did.
+    let mut focus_holder: Option<acacia_core::Entity> = None;
 
     {
         let resources = world.resources();
@@ -324,24 +319,34 @@ fn route_window(
                 }
             }
 
-            // Native control focus: a pointer press focuses a text input or slider,
-            // and a press anywhere else (another control, or empty space) blurs.
-            // Focus is canvas-level runtime state, mirrored onto `PseudoState::FOCUS`
-            // in the pseudo pass below so `:focus` keeps resolving.
+            // Native control focus: a pointer press focuses the nearest element
+            // able to hold focus, and a press anywhere else blurs. Focus is
+            // mirrored onto `PseudoState::FOCUS` in the pseudo pass below so
+            // `:focus` keeps resolving, and the window it is on takes it from
+            // its other canvases once the frame is routed.
             if pointer.down.is_some() && !disabled_target {
                 let target =
                     hovered_node.and_then(|hovered| reduce::focus_target(state.view(), hovered));
-                if let Some(previous) =
-                    reduce::seat_focus(state, target, reduce::FocusSeat::Pointer)
-                {
-                    push_focus_change(
-                        stream.as_deref_mut(),
-                        entity,
-                        window,
-                        modifiers,
-                        previous.map(|node| UiActionSource::new(state, node)),
-                        target.map(|node| UiActionSource::new(state, node)),
-                    );
+                // A modal scope keeps focus, so a press that lands outside one
+                // moves focus nowhere -- not even to nothing.
+                if focus::may_take(state.view(), target) {
+                    if let Some(previous) =
+                        reduce::seat_focus(state, target, focus::UiFocusModality::Pointer)
+                    {
+                        // Only a canvas that took focus keeps it: one that
+                        // pressed on nothing gave focus up rather than won it.
+                        if target.is_some() {
+                            focus_holder = Some(entity);
+                        }
+                        push_focus_change(
+                            stream.as_deref_mut(),
+                            entity,
+                            window,
+                            modifiers,
+                            previous.map(|node| UiActionSource::new(state, node)),
+                            target.map(|node| UiActionSource::new(state, node)),
+                        );
+                    }
                 }
             }
 
@@ -600,5 +605,6 @@ fn route_window(
         }
     }
 
+    answer.focus_took = focus_holder;
     Some(answer)
 }

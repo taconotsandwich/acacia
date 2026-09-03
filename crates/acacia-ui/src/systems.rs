@@ -96,10 +96,11 @@ pub use canvas_sync::{
 use input::canvas_pointer_position;
 pub use input::{
     canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
-    ui_accessibility_action_system, ui_input_system, UiPointerCapture,
+    ui_accessibility_action_system, ui_input_system, UiFocusModality, UiFocusScopeFrame,
+    UiFocusScopeKind, UiPointerCapture,
 };
 pub(crate) use input::{
-    focus_target, push_focus_change, scroll_extent, seat_focus, DragState, FocusSeat, GestureState,
+    focus_target, push_focus_change, scroll_extent, seat_focus, DragState, GestureState,
 };
 pub use layout::ui_layout_system;
 use layout::{

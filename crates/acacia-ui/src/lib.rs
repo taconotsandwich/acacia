@@ -67,8 +67,8 @@ pub use semantics::{
     UiSemanticValue,
 };
 pub use systems::{
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
-    UiMediaPreferences, UiPointerCapture,
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window, UiFocusModality,
+    UiFocusScopeFrame, UiFocusScopeKind, UiMediaPreferences, UiPointerCapture,
 };
 
 #[cfg(test)]

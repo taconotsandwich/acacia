@@ -37,6 +37,9 @@ const BINDING_SCENARIO: &str = "ui_bindings";
 /// Coverage owner of the accessibility surface.
 const ACCESSIBILITY_SCENARIO: &str = "ui_accessibility";
 
+/// Coverage owner of the keyboard focus surface.
+const FOCUS_SCENARIO: &str = "ui_focus";
+
 /// Coverage owner of the component surface.
 const COMPONENT_SCENARIO: &str = "ui_components";
 
@@ -119,6 +122,12 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
     "accessibility-value",
 ];
 
+/// Attributes the focus model reads: whether an element takes focus at all,
+/// where it sits in the authored order, which element a scope starts focus on,
+/// and which subtrees are scopes of their own. A scope written `modal` keeps
+/// focus inside itself until it goes away.
+const FOCUS_ATTRIBUTES: &[&str] = &["focusable", "tab-index", "default-focus", "focus-scope"];
+
 /// Attributes the component surface reads.
 const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
 
@@ -197,6 +206,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
+        (FOCUS_ATTRIBUTES, FOCUS_SCENARIO),
         (COMPONENT_ATTRIBUTES, COMPONENT_SCENARIO),
         (SLOT_ATTRIBUTES, SLOT_SCENARIO),
     ];

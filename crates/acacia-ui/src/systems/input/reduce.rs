@@ -9,25 +9,19 @@
 
 use super::*;
 
-/// The control focus settles on when the interaction started at `from`: only a
-/// text input or a slider holds keyboard focus today, and a press inside one of
-/// their parts focuses the control rather than the part.
+/// The element focus settles on when the interaction started at `from`: the
+/// nearest one able to hold focus, so a press inside a control's part focuses
+/// the control rather than the part, and a press on decoration inside a
+/// focusable panel focuses the panel.
 pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
-    nearest_interactive_control(view, from).filter(|&idx| {
-        matches!(
-            control_kind(view, idx),
-            Some(ControlKind::TextInput | ControlKind::Slider)
-        )
-    })
-}
-
-/// How focus arrived, which is what decides whether the control advertises it.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FocusSeat {
-    /// A pointer press put focus here.
-    Pointer,
-    /// A key press, or the platform on a reader's behalf, put focus here.
-    Keyboard,
+    let mut current = Some(from);
+    while let Some(node) = current {
+        if focus::is_focusable(view, node) {
+            return Some(node);
+        }
+        current = view.parent(node);
+    }
+    None
 }
 
 /// Seat keyboard focus on `target`, or clear it with `None`.
@@ -35,14 +29,20 @@ pub(crate) enum FocusSeat {
 /// Reports the focus it replaced when focus actually moved, so a caller
 /// publishes one blur and one focus per move rather than one per frame. An open
 /// composition belongs to the control that was focused, so it is closed here.
+///
+/// `modality` records what moved focus, which is what tells focus a person
+/// navigated to from focus a pointer put somewhere. Whether focus may move
+/// here at all is the caller's question: `focus::may_take` answers it for an
+/// interaction, while a scope settling its own focus is never refused.
 pub(crate) fn seat_focus(
     state: &mut MountedUiInstance,
     target: Option<u32>,
-    seat: FocusSeat,
+    modality: UiFocusModality,
 ) -> Option<Option<u32>> {
     if state.focused_node == target {
         return None;
     }
+    state.focus_modality = modality;
     text_edit::clear_text_composition(state);
     if let Some(previous) = state.focused_node {
         // Whatever was being typed there is finished; coming back to it later
@@ -60,12 +60,12 @@ pub(crate) fn seat_focus(
     }
     let previous = state.focused_node;
     state.focused_node = target;
-    // Focus a key press seated is always worth advertising: whoever moved it
-    // cannot see where it went. Focus a pointer seated is not, because the
-    // press said where -- except on a control that is about to receive typed
-    // characters, which has to show where they will go.
+    // Focus anything but a pointer seated is always worth advertising:
+    // whoever moved it cannot see where it went. Focus a pointer seated is
+    // not, because the press said where -- except on a control that is about
+    // to receive typed characters, which has to show where they will go.
     state.focus_visible = target.is_some_and(|node| {
-        seat == FocusSeat::Keyboard
+        modality != UiFocusModality::Pointer
             || control_kind(state.view(), node) == Some(ControlKind::TextInput)
     });
     Some(previous)

@@ -1,3 +1,4 @@
+use super::frame::PointerFrames;
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -286,6 +287,48 @@ fn world_canvas_transform_for_hit(
             }
         }
     }
+}
+
+/// Where each pointer lands on every world-space canvas among `canvases`.
+///
+/// A world-space canvas is placed in the scene rather than over the window, so
+/// a pointer reaches it by a raycast through the placement. The cast reads the
+/// world, so it is answered before the document store is borrowed out for the
+/// frame, and a canvas drawn over the window is absent from the answer.
+pub(super) fn world_space_pointer_positions(
+    world: &World,
+    frame_context: &UiFrameContext,
+    pointers: &PointerFrames,
+    canvases: &[acacia_core::Entity],
+) -> HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> {
+    let mut positions: HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> = HashMap::new();
+    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        return positions;
+    };
+    for &entity in canvases {
+        let Some(state) = store.get(entity) else {
+            continue;
+        };
+        if state.render_mode != crate::canvas::RenderMode::WorldSpace {
+            continue;
+        }
+        positions.insert(
+            entity,
+            pointers
+                .all()
+                .iter()
+                .map(|pointer| {
+                    world_space_canvas_position(
+                        world,
+                        state,
+                        pointer.position,
+                        &frame_context.window_sizes,
+                    )
+                })
+                .collect(),
+        );
+    }
+    positions
 }
 
 pub(super) fn world_space_canvas_position(

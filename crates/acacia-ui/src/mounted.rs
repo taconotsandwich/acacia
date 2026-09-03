@@ -34,7 +34,7 @@ use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
 use crate::semantics::UiSemanticTree;
-use crate::systems::{DragState, GestureState};
+use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
 
 pub use identity::UiHandleRefusal;
 pub use values::{MountedSelection, UiSelectionKey};
@@ -304,12 +304,21 @@ pub struct MountedUiInstance {
     pub hovered_node: Option<u32>,
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
+    /// One window's focus is one element, so a canvas taking it takes it from
+    /// the others on the same window.
     pub focused_node: Option<u32>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
     /// pointer seated is only when the control takes typed text, because a
     /// field that is about to receive characters has to show where they go.
     pub(crate) focus_visible: bool,
+    /// What moved focus to where it is. A ring belongs to focus a person
+    /// navigated to, so this is a fact of its own rather than part of
+    /// `focused_node`.
+    pub focus_modality: UiFocusModality,
+    /// The modal scopes focus has been moved into, innermost last, each
+    /// remembering where to give focus back when it goes away.
+    pub focus_scopes: Vec<UiFocusScopeFrame>,
     /// What the focused input has selected, and where its caret is, as UTF-8
     /// byte positions in that control's committed text. A collapsed selection
     /// is a plain caret.
@@ -388,6 +397,8 @@ impl MountedUiInstance {
             hovered_node: None,
             focused_node: None,
             focus_visible: false,
+            focus_modality: UiFocusModality::default(),
+            focus_scopes: Vec::new(),
             selection: TextSelection::default(),
             text_composition: None,
             pending_paste: None,

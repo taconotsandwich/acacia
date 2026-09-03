@@ -89,7 +89,13 @@ fn apply(
     match request {
         WindowAccessibilityRequest::Focus => {
             let target = reduce::focus_target(state.view(), node);
-            if let Some(previous) = reduce::seat_focus(state, target, reduce::FocusSeat::Keyboard) {
+            // A modal scope keeps focus wherever the ask came from.
+            if !focus::may_take(state.view(), target) {
+                return;
+            }
+            if let Some(previous) =
+                reduce::seat_focus(state, target, focus::UiFocusModality::Programmatic)
+            {
                 push_focus_change(
                     stream,
                     entity,

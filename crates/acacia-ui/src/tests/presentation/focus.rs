@@ -3,10 +3,10 @@
 // -----------------------------------------------------------------------
 
 /// A document with a known focus order: two text inputs around a slider, a
-/// disabled input, and a button, which holds no keyboard focus today.
+/// button, and a disabled input, which holds no keyboard focus at all.
 fn focus_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><input id="first" type="text"></input><slider id="dial" min="0" max="10" value="4"></slider><input id="second" type="text"></input><input id="off" type="text" disabled="true"></input><button id="press">Press</button></body></html>"#,
+        r#"<html><body><input id="first" type="text"></input><slider id="dial" min="0" max="10" value="4"></slider><input id="second" type="text"></input><button id="press">Press</button><input id="off" type="text" disabled="true"></input></body></html>"#,
     )
 }
 
@@ -67,19 +67,17 @@ fn an_element_that_holds_no_keyboard_focus_is_refused_and_focus_stays_put() {
         Ok(true)
     );
 
-    for authored_id in ["press", "off"] {
-        let refused = handle(&state, authored_id);
-        assert_eq!(
-            try_presentation_focus(&mut state, None, focus_canvas(), refused),
-            Err(UiCommandError::PropertyNotWritable),
-            "`{authored_id}` holds no keyboard focus"
-        );
-        assert_eq!(
-            state.focused_node,
-            Some(first),
-            "a refused focus leaves focus where it was"
-        );
-    }
+    let refused = handle(&state, "off");
+    assert_eq!(
+        try_presentation_focus(&mut state, None, focus_canvas(), refused),
+        Err(UiCommandError::PropertyNotWritable),
+        "a disabled control holds no keyboard focus"
+    );
+    assert_eq!(
+        state.focused_node,
+        Some(first),
+        "a refused focus leaves focus where it was"
+    );
 }
 
 #[test]
@@ -125,14 +123,14 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
 fn sequential_movement_walks_authored_order_and_wraps() {
     let mut state = focus_state();
     let canvas = focus_canvas();
-    let order = ["first", "dial", "second"].map(|id| node(&state, id));
+    let order = ["first", "dial", "second", "press"].map(|id| node(&state, id));
 
     // Focus that is nowhere enters at the end the direction comes from.
     assert_eq!(
         move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
         Some(state.identify(order[0]))
     );
-    for expected in [order[1], order[2], order[0]] {
+    for expected in [order[1], order[2], order[3], order[0]] {
         assert_eq!(
             move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
             Some(state.identify(expected))
@@ -140,7 +138,7 @@ fn sequential_movement_walks_authored_order_and_wraps() {
         assert_eq!(state.focused_node, Some(expected));
     }
 
-    for expected in [order[2], order[1], order[0]] {
+    for expected in [order[3], order[2], order[1], order[0]] {
         assert_eq!(
             move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Previous),
             Some(state.identify(expected))
@@ -150,7 +148,7 @@ fn sequential_movement_walks_authored_order_and_wraps() {
     clear_presentation_focus(&mut state, None, canvas);
     assert_eq!(
         move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Previous),
-        Some(state.identify(order[2])),
+        Some(state.identify(order[3])),
         "moving backwards from nowhere enters at the end"
     );
 }
@@ -189,7 +187,7 @@ fn spatial_movement_reports_no_move_and_leaves_focus_alone() {
 #[test]
 fn a_document_with_one_focusable_element_reports_no_move_from_it() {
     let mut state = mounted(
-        r#"<html><body><input id="only" type="text"></input><button id="press">Press</button></body></html>"#,
+        r#"<html><body><input id="only" type="text"></input><div id="plain"></div></body></html>"#,
     );
     let canvas = focus_canvas();
     let only = handle(&state, "only");

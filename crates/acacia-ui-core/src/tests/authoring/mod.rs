@@ -67,6 +67,15 @@ fn every_accessibility_attribute_the_semantic_tree_reads_is_authorable() {
 }
 
 #[test]
+fn every_focus_attribute_the_focus_model_reads_is_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+
+    for stated in ["focusable", "tab-index", "default-focus", "focus-scope"] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    }
+}
+
+#[test]
 fn no_element_or_attribute_is_declared_twice() {
     let mut elements = names(UiAuthoringEntryKind::Element);
     let count = elements.len();

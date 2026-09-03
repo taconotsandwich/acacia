@@ -5,10 +5,11 @@
 //! blur/focus pair is published, and the same elements can hold it. There is no
 //! way in here to focus something a person could not focus.
 //!
-//! Only a text input and a slider hold keyboard focus today, so those are the
-//! elements this surface offers and the ones sequential movement walks. Spatial
-//! movement needs focus scopes and a navigation order that are not built yet,
-//! and reports that focus did not move rather than guessing at one.
+//! What may hold focus is what the focus model says may hold it: an element the
+//! author wrote focusable, one that named its place in the tab order, and every
+//! enabled native control. Those are the elements this surface offers and the
+//! ones sequential movement walks. Spatial movement here still reports that
+//! focus did not move rather than guessing at one.
 
 use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirection};
@@ -17,7 +18,9 @@ use acacia_ui_style::Display;
 use super::element_of;
 use crate::action_stream::UiActionStream;
 use crate::systems::controls::is_within_disabled_control;
-use crate::systems::{focus_target, push_focus_change, seat_focus, FocusSeat, UiActionSource};
+use crate::systems::{
+    focus_target, push_focus_change, seat_focus, UiActionSource, UiFocusModality,
+};
 use crate::MountedUiInstance;
 
 /// Seat keyboard focus on the control `element` names, or on the control that
@@ -83,7 +86,7 @@ fn seat(
     canvas: Entity,
     target: Option<u32>,
 ) -> bool {
-    let Some(previous) = seat_focus(state, target, FocusSeat::Keyboard) else {
+    let Some(previous) = seat_focus(state, target, UiFocusModality::Programmatic) else {
         return false;
     };
     let window = state.target_window;
