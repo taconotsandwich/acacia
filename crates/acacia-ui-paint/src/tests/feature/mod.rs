@@ -96,3 +96,74 @@ fn scaled_scissor_rects_map_canvas_space_to_offset_target_rect() {
         Some([48, 16, 32, 32])
     );
 }
+
+/// A distinguishable entry on `target_window`: `id` names it.
+fn entry_named(id: u32, target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
+    UiCanvasDrawEntry {
+        entity: acacia_core::Entity::new(id, 1),
+        ..entry(target_window)
+    }
+}
+
+#[test]
+fn the_pass_draws_for_the_window_it_says_it_is_drawing() {
+    let mut world = World::new();
+    world.insert_resource(CurrentRenderWindow(acacia_window::WindowId(4)));
+    assert_eq!(current_render_window(&world), acacia_window::WindowId(4));
+}
+
+#[test]
+fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
+    let camera = acacia_core::Entity::new(9, 1);
+    let elsewhere = UiCanvasDrawEntry {
+        target_camera: Some(camera),
+        ..entry_named(1, acacia_window::WindowId(7))
+    };
+    let current = CurrentRenderCamera {
+        entity: Some(camera),
+        is_main: true,
+        target_texture: None,
+    };
+
+    assert!(
+        screen_camera_entry_targets_current_camera(&elsewhere, Some(&current), None, false),
+        "the camera is the one being drawn, so only the window keeps this entry out"
+    );
+    assert!(
+        !entry_targets_render_window(&elsewhere, PRIMARY_WINDOW_ID),
+        "a matching camera does not carry a canvas onto another window's surface"
+    );
+
+    // The editor's authoring preview accepts any entry the main camera draws;
+    // it still only draws the ones on the window it is drawing.
+    let previewed = UiCanvasDrawEntry {
+        screen_rect: Some([0, 0, 320, 180]),
+        ..elsewhere.clone()
+    };
+    assert!(screen_camera_entry_targets_current_camera(
+        &previewed, None, None, true
+    ));
+    assert!(!entry_targets_render_window(&previewed, PRIMARY_WINDOW_ID));
+}
+
+#[test]
+fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
+    let second = acacia_window::WindowId(1);
+    let entries = [
+        entry_named(1, PRIMARY_WINDOW_ID),
+        entry_named(2, second),
+        entry_named(3, PRIMARY_WINDOW_ID),
+        entry_named(4, second),
+        entry_named(5, PRIMARY_WINDOW_ID),
+    ];
+
+    let drawn = |window| {
+        entries
+            .iter()
+            .filter(|entry| entry_targets_render_window(entry, window))
+            .map(|entry| entry.entity.index())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(PRIMARY_WINDOW_ID), vec![1, 3, 5]);
+    assert_eq!(drawn(second), vec![2, 4]);
+}
