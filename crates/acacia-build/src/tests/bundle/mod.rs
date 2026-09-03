@@ -1,5 +1,7 @@
 use crate::platform::TargetPlatform;
-use acacia_project::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
+use acacia_project::manifest::{
+    BundleIosSection, BundleNativeLibrary, BundleResource, BundleSection,
+};
 
 use super::*;
 
@@ -183,6 +185,47 @@ fn test_bundle_ios() {
     assert!(pbxproj.contains("\"-liconv\","));
     assert!(!pbxproj.contains("-force_load"));
     assert!(pbxproj.contains("\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\","));
+}
+
+#[test]
+fn test_bundle_ios_merges_declared_info_plist_keys_without_clobbering_required_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
+    let bundle = BundleSection {
+        ios: BundleIosSection {
+            info_plist: std::collections::HashMap::from([
+                (
+                    "NSCameraUsageDescription".to_string(),
+                    toml::Value::String("Face tracking".to_string()),
+                ),
+                (
+                    "CFBundleName".to_string(),
+                    toml::Value::String("WrongName".to_string()),
+                ),
+            ]),
+        },
+        ..BundleSection::default()
+    };
+
+    let out = dir.path().join("out");
+    bundle_ios(
+        &out,
+        "TestGame",
+        &linked,
+        dir.path(),
+        &bundle,
+        TargetPlatform::Ios,
+    )
+    .unwrap();
+
+    let plist = std::fs::read_to_string(out.join("TestGame-ios/App/Info.plist")).unwrap();
+    assert!(plist.contains("<key>NSCameraUsageDescription</key>"));
+    assert!(plist.contains("<string>Face tracking</string>"));
+    assert_eq!(plist.matches("<key>CFBundleName</key>").count(), 1);
+    assert!(plist.contains("<string>TestGame</string>"));
+    assert!(!plist.contains("WrongName"));
 }
 
 #[test]

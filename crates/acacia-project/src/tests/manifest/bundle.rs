@@ -19,6 +19,9 @@ entitlements = "native/AliasVision/Alias.entitlements"
 [bundle.macos.info_plist]
 NSCameraUsageDescription = "Alias uses the camera to let the character follow your face."
 LSUIElement = true
+
+[bundle.ios.info_plist]
+NSCameraUsageDescription = "Alias uses the camera to follow your face on iPhone."
 "#,
     );
 
@@ -51,6 +54,10 @@ LSUIElement = true
     assert_eq!(
         manifest.bundle.macos.info_plist["LSUIElement"],
         toml::Value::Boolean(true)
+    );
+    assert_eq!(
+        manifest.bundle.ios.info_plist["NSCameraUsageDescription"],
+        toml::Value::String("Alias uses the camera to follow your face on iPhone.".to_string())
     );
 }
 
@@ -168,4 +175,5 @@ probe = { path = "plugins/probe", importers = false }
     assert!(manifest.bundle.resources.is_empty());
     assert!(manifest.bundle.macos.entitlements.is_none());
     assert!(manifest.bundle.macos.info_plist.is_empty());
+    assert!(manifest.bundle.ios.info_plist.is_empty());
 }

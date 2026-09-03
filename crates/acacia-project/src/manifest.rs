@@ -95,6 +95,9 @@ pub struct BundleSection {
 
     #[serde(default)]
     pub macos: BundleMacosSection,
+
+    #[serde(default)]
+    pub ios: BundleIosSection,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -123,6 +126,13 @@ pub struct BundleResource {
 pub struct BundleMacosSection {
     pub entitlements: Option<String>,
 
+    #[serde(default)]
+    pub info_plist: HashMap<String, toml::Value>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleIosSection {
     #[serde(default)]
     pub info_plist: HashMap<String, toml::Value>,
 }

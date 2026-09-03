@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use acacia_fs::{walk_files, WalkOptions};
 
 mod android;
+mod apple;
 mod bare;
 mod desktop;
 mod ios;

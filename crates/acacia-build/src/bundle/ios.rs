@@ -10,10 +10,22 @@ use acacia_project::manifest::BundleSection;
 
 use crate::platform::TargetPlatform;
 
+use super::apple::{append_declared_info_plist, xml_escaped};
 use super::{find_named_or_ext, sanitize_identifier};
 
 #[path = "ios/xcode.rs"]
 mod xcode;
+
+const REQUIRED_INFO_PLIST_KEYS: [&str; 8] = [
+    "CFBundleExecutable",
+    "CFBundleIdentifier",
+    "CFBundleName",
+    "CFBundlePackageType",
+    "CFBundleVersion",
+    "MinimumOSVersion",
+    "UILaunchScreen",
+    "UISupportedInterfaceOrientations",
+];
 
 pub fn bundle_ios(
     output_dir: &Path,
@@ -105,6 +117,7 @@ pub fn bundle_ios(
     )?;
     let bundle_resources =
         ios_bundle_resource_references(&bundle_resources_dir, &staged_resources, app_name)?;
+    let bundle_id_suffix = sanitize_identifier(app_name);
 
     std::fs::write(
         sources_dir.join("main.m"),
@@ -121,43 +134,13 @@ int main(int argc, char * argv[]) {
     )?;
     std::fs::write(
         app_dir.join("Info.plist"),
-        format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleExecutable</key>
-    <string>{app_name}</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.acacia.{id}</string>
-    <key>CFBundleName</key>
-    <string>{app_name}</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleVersion</key>
-    <string>1.0</string>
-    <key>MinimumOSVersion</key>
-    <string>13.0</string>
-    <key>UILaunchScreen</key>
-    <dict/>
-    <key>UISupportedInterfaceOrientations</key>
-    <array>
-        <string>UIInterfaceOrientationPortrait</string>
-        <string>UIInterfaceOrientationLandscapeLeft</string>
-        <string>UIInterfaceOrientationLandscapeRight</string>
-    </array>
-</dict>
-</plist>
-"#,
-            app_name = app_name,
-            id = sanitize_identifier(app_name),
-        ),
+        build_info_plist(app_name, &bundle_id_suffix, &bundle.ios.info_plist)?,
     )?;
     std::fs::write(
         xcodeproj_dir.join("project.pbxproj"),
         xcode::ios_pbxproj(
             app_name,
-            &sanitize_identifier(app_name),
+            &bundle_id_suffix,
             sdkroot,
             &ldflags,
             &bundle_resources,
@@ -171,6 +154,49 @@ int main(int argc, char * argv[]) {
     std::fs::write(project_dir.join("README.txt"), readme)?;
 
     Ok(())
+}
+
+fn build_info_plist(
+    app_name: &str,
+    bundle_id_suffix: &str,
+    declared: &std::collections::HashMap<String, toml::Value>,
+) -> Result<String, std::io::Error> {
+    let name = xml_escaped(app_name);
+    let identifier = xml_escaped(bundle_id_suffix);
+    let mut plist = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>{name}</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.acacia.{identifier}</string>
+    <key>CFBundleName</key>
+    <string>{name}</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleVersion</key>
+    <string>1.0</string>
+    <key>MinimumOSVersion</key>
+    <string>13.0</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>"#,
+    );
+    append_declared_info_plist(
+        &mut plist,
+        declared,
+        &REQUIRED_INFO_PLIST_KEYS,
+        "bundle.ios.info_plist",
+    )?;
+    plist.push_str("\n</dict>\n</plist>");
+    Ok(plist)
 }
 
 /// Stage the managed NativeAOT archive plus the runtime-pack libraries it links

@@ -6,6 +6,8 @@ use std::path::Path;
 #[cfg(target_os = "macos")]
 use acacia_fs::{walk_files, WalkOptions};
 
+use crate::bundle::apple::{append_declared_info_plist, xml_escaped};
+
 const REQUIRED_INFO_PLIST_KEYS: [&str; 4] = [
     "CFBundleExecutable",
     "CFBundleIdentifier",
@@ -86,107 +88,14 @@ pub(super) fn build_info_plist(
     <string>1.0</string>"#,
     );
 
-    let mut keys = declared
-        .keys()
-        .filter(|key| !REQUIRED_INFO_PLIST_KEYS.contains(&key.as_str()))
-        .collect::<Vec<_>>();
-    keys.sort_unstable();
-    for key in keys {
-        plist.push_str("\n    <key>");
-        push_xml_escaped(&mut plist, key);
-        plist.push_str("</key>\n");
-        append_plist_value(&mut plist, &declared[key], 1)?;
-    }
+    append_declared_info_plist(
+        &mut plist,
+        declared,
+        &REQUIRED_INFO_PLIST_KEYS,
+        "bundle.macos.info_plist",
+    )?;
     plist.push_str("\n</dict>\n</plist>");
     Ok(plist)
-}
-
-fn append_plist_value(
-    output: &mut String,
-    value: &toml::Value,
-    indentation: usize,
-) -> Result<(), std::io::Error> {
-    let indent = "    ".repeat(indentation);
-    match value {
-        toml::Value::String(value) => {
-            output.push_str(&indent);
-            output.push_str("<string>");
-            push_xml_escaped(output, value);
-            output.push_str("</string>");
-        }
-        toml::Value::Integer(value) => {
-            output.push_str(&format!("{indent}<integer>{value}</integer>"));
-        }
-        toml::Value::Float(value) if value.is_finite() => {
-            output.push_str(&format!("{indent}<real>{value}</real>"));
-        }
-        toml::Value::Float(_) => {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                "bundle.macos.info_plist cannot contain a non-finite real value",
-            ));
-        }
-        toml::Value::Boolean(true) => output.push_str(&format!("{indent}<true/>")),
-        toml::Value::Boolean(false) => output.push_str(&format!("{indent}<false/>")),
-        toml::Value::Datetime(value) => {
-            output.push_str(&indent);
-            output.push_str("<string>");
-            push_xml_escaped(output, &value.to_string());
-            output.push_str("</string>");
-        }
-        toml::Value::Array(values) if values.is_empty() => {
-            output.push_str(&format!("{indent}<array/>"));
-        }
-        toml::Value::Array(values) => {
-            output.push_str(&format!("{indent}<array>"));
-            for value in values {
-                output.push('\n');
-                append_plist_value(output, value, indentation + 1)?;
-            }
-            output.push('\n');
-            output.push_str(&indent);
-            output.push_str("</array>");
-        }
-        toml::Value::Table(values) if values.is_empty() => {
-            output.push_str(&format!("{indent}<dict/>"));
-        }
-        toml::Value::Table(values) => {
-            output.push_str(&format!("{indent}<dict>"));
-            let mut keys = values.keys().collect::<Vec<_>>();
-            keys.sort_unstable();
-            for key in keys {
-                output.push('\n');
-                output.push_str(&"    ".repeat(indentation + 1));
-                output.push_str("<key>");
-                push_xml_escaped(output, key);
-                output.push_str("</key>\n");
-                append_plist_value(output, &values[key], indentation + 1)?;
-            }
-            output.push('\n');
-            output.push_str(&indent);
-            output.push_str("</dict>");
-        }
-    }
-    Ok(())
-}
-
-fn xml_escaped(value: &str) -> String {
-    let mut escaped = String::new();
-    push_xml_escaped(&mut escaped, value);
-    escaped
-}
-
-fn push_xml_escaped(output: &mut String, value: &str) {
-    for character in value.chars() {
-        match character {
-            '&' => output.push_str("&amp;"),
-            '<' => output.push_str("&lt;"),
-            '>' => output.push_str("&gt;"),
-            '\'' => output.push_str("&apos;"),
-            '"' => output.push_str("&quot;"),
-            _ => output.push(character),
-        }
-    }
 }
 
 #[cfg(target_os = "macos")]
