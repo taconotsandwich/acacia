@@ -24,7 +24,6 @@ pub mod test_fixtures;
 mod world;
 
 pub use acacia_app::AppExit;
-pub use acacia_script_rs::ScriptManifest;
 pub use alloc_arena::ArenaAllocator;
 pub use error::{BootError, RunError, ShutdownError, TickError};
 pub use host::{run_headless_once, run_ticks, Host, TickStatus};

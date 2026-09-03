@@ -7,9 +7,7 @@ use acacia_binary::{Table, Value};
 
 use crate::{run_headless_once, BootError, Host, TickError, TickStatus};
 
-use super::fixtures::{
-    content_image, counter, empty_image, runtime_manifest, scripted_image, SCRIPT_MANIFEST,
-};
+use super::fixtures::{content_image, counter, empty_image, runtime_manifest, scripted_image};
 
 const SEED: [u8; 16] = [7; 16];
 
@@ -19,7 +17,7 @@ fn boot_ticks_and_shuts_down() {
     assert_send::<Host>();
 
     let image = scripted_image();
-    let mut host = Host::boot(&image, &SCRIPT_MANIFEST, SEED).expect("host should boot");
+    let mut host = Host::boot(&image, SEED).expect("host should boot");
     for _ in 0..3 {
         assert_eq!(
             host.tick(Duration::from_millis(16))
@@ -34,7 +32,7 @@ fn boot_ticks_and_shuts_down() {
 #[test]
 fn host_time_is_fed_by_tick_delta() {
     let image = scripted_image();
-    let mut host = Host::boot(&image, &SCRIPT_MANIFEST, SEED).expect("host should boot");
+    let mut host = Host::boot(&image, SEED).expect("host should boot");
     host.tick(Duration::from_millis(25))
         .expect("tick should run");
 
@@ -47,8 +45,7 @@ fn host_time_is_fed_by_tick_delta() {
 #[test]
 fn tick_reports_exit_request_then_errors() {
     let image = empty_image();
-    let mut host = Host::boot(&image, &acacia_script_rs::ScriptManifest::EMPTY, SEED)
-        .expect("host should boot");
+    let mut host = Host::boot(&image, SEED).expect("host should boot");
     host.app().world.resource::<AppExit>().request_with_code(23);
 
     assert_eq!(
@@ -64,8 +61,7 @@ fn tick_reports_exit_request_then_errors() {
 fn run_headless_once_returns_exit_code() {
     let image = empty_image();
     assert_eq!(
-        run_headless_once(&image, &acacia_script_rs::ScriptManifest::EMPTY, SEED)
-            .expect("headless run should succeed"),
+        run_headless_once(&image, SEED).expect("headless run should succeed"),
         0
     );
 }
@@ -73,11 +69,7 @@ fn run_headless_once_returns_exit_code() {
 #[test]
 fn boot_fails_on_bad_image_magic() {
     assert!(matches!(
-        Host::boot(
-            b"not an image",
-            &acacia_script_rs::ScriptManifest::EMPTY,
-            SEED
-        ),
+        Host::boot(b"not an image", SEED),
         Err(BootError::Image(_))
     ));
 }
@@ -97,8 +89,7 @@ fn boot_applies_project_settings() {
         None,
     );
 
-    let host = Host::boot(&image, &acacia_script_rs::ScriptManifest::EMPTY, SEED)
-        .expect("host should boot");
+    let host = Host::boot(&image, SEED).expect("host should boot");
     assert_eq!(
         host.app().world.resource::<LayerSettings>().layer_names,
         "Gameplay,UI,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"

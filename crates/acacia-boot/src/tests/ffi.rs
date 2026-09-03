@@ -106,7 +106,6 @@ fn header_names_every_exported_symbol() {
         "acacia_host_exit_code",
         "acacia_host_on_panic",
         "acacia_host_log",
-        "acacia_host_scripts_manifest",
     ] {
         assert!(header.contains(symbol), "header is missing {symbol}");
     }

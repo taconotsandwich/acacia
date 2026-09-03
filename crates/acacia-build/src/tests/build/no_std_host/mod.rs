@@ -177,8 +177,8 @@ const ACACIA_HOST_HEAP_BYTES: usize = 1234567;\n\
 #[global_allocator]\n\
 static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n\
 #[no_mangle]\n\
-pub extern \"C\" fn acacia_host_scripts_manifest() -> *const acacia_boot::ScriptManifest {\n\
-\x20   game_scripts::_acacia_scripts()\n\
+pub extern \"C\" fn acacia_host_scripts_manifest() -> *const core::ffi::c_void {\n\
+\x20   game_scripts::_acacia_scripts().cast()\n\
 }\n"
     );
 }

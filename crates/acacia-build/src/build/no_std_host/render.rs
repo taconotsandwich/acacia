@@ -58,10 +58,12 @@ pub(super) fn lib_rs(spec: &NoStdHostSpec) -> String {
         .plugin
         .as_ref()
         .map_or("", |_| "extern crate game_scripts;\n");
-    let manifest = spec
-        .plugin
-        .as_ref()
-        .map_or("core::ptr::null()", |_| "game_scripts::_acacia_scripts()");
+    // The getter is an opaque pointer now that boot reads the linked record
+    // slices instead of importing it, so the generated host names no manifest
+    // type: `acacia-boot` no longer re-exports one.
+    let manifest = spec.plugin.as_ref().map_or("core::ptr::null()", |_| {
+        "game_scripts::_acacia_scripts().cast()"
+    });
     format!(
         "#![no_std]\n\
          {plugin_link}\
@@ -69,7 +71,7 @@ pub(super) fn lib_rs(spec: &NoStdHostSpec) -> String {
          #[global_allocator]\n\
          static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n\
          #[no_mangle]\n\
-         pub extern \"C\" fn acacia_host_scripts_manifest() -> *const acacia_boot::ScriptManifest {{\n\
+         pub extern \"C\" fn acacia_host_scripts_manifest() -> *const core::ffi::c_void {{\n\
          \x20   {manifest}\n\
          }}\n",
         spec.heap_bytes,
@@ -98,13 +100,15 @@ pub(super) fn linkcheck_rs() -> &'static str {
 
 pub(super) fn main_rs(plugin: Option<&super::EmbeddedNativePlugin>) -> String {
     let plugin_link = plugin.map_or("", |_| "extern crate game_scripts;\n");
-    let manifest = plugin.map_or("core::ptr::null()", |_| "game_scripts::_acacia_scripts()");
+    let manifest = plugin.map_or("core::ptr::null()", |_| {
+        "game_scripts::_acacia_scripts().cast()"
+    });
     format!(
         "#![no_std]\n\
          #![no_main]\n\
          {plugin_link}\
          #[no_mangle]\n\
-         pub extern \"C\" fn acacia_host_scripts_manifest() -> *const acacia_boot::ScriptManifest {{\n\
+         pub extern \"C\" fn acacia_host_scripts_manifest() -> *const core::ffi::c_void {{\n\
          \x20   {manifest}\n\
          }}\n\
          #[no_mangle]\n\
