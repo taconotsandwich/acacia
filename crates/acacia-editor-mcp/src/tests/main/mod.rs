@@ -9,7 +9,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use acacia_editor_protocol::routes::api;
+use rmcp::model::ProtocolVersion;
 use rmcp::service::QuitReason;
+use rmcp::ServerHandler;
 use serde_json::{json, Value};
 use tokio::io::{
     AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader, DuplexStream, ReadHalf, WriteHalf,
@@ -35,6 +37,13 @@ struct McpClient {
 
 impl McpClient {
     async fn connect(proxy: ShellProxy) -> (Self, Value) {
+        let version = ProtocolVersion::V_2025_06_18;
+        Self::connect_with(proxy, version.as_str()).await
+    }
+
+    /// [`McpClient::connect`] naming the protocol version the client asks for,
+    /// for the tests that are about the handshake itself.
+    async fn connect_with(proxy: ShellProxy, protocol_version: &str) -> (Self, Value) {
         let (server_end, client_end) = tokio::io::duplex(1 << 16);
         let server = tokio::spawn(async move {
             let running = EditorMcpServer::new(proxy)
@@ -54,7 +63,7 @@ impl McpClient {
             .request(
                 "initialize",
                 json!({
-                    "protocolVersion": "2025-06-18",
+                    "protocolVersion": protocol_version,
                     "capabilities": {},
                     "clientInfo": { "name": "acacia-editor-mcp tests", "version": "0" }
                 }),
@@ -177,26 +186,87 @@ fn unused_proxy() -> ShellProxy {
     ShellProxy::new(PathBuf::from("/unused.sock"))
 }
 
+/// The seven tools `tools/list` advertises, in order. Naming them here is what
+/// makes the assertion one about the surface an agent is given, rather than one
+/// about whatever [`crate::tools::tool_list`] happens to hold.
+const ADVERTISED_TOOLS: [&str; 7] = [
+    "editor.dispatch",
+    "editor.describe",
+    "editor.viewport.render_frame",
+    "editor.game_view.render_frame",
+    "editor.game_view.play",
+    "editor.select",
+    "editor.set_property",
+];
+
+/// The handshake as a client sees it: a protocol revision this server serves is
+/// echoed back rather than replaced, the capabilities on the wire are the
+/// handler's own, and `tools/list` then advertises the seven tools with the
+/// schemas the route registry generates.
 #[tokio::test]
-async fn initialize_negotiates_the_requested_version_and_advertises_tools() {
-    let (client, initialize) = McpClient::connect(unused_proxy()).await;
-    assert!(initialize.get("error").is_none(), "{initialize}");
-    let result = &initialize["result"];
-    assert_eq!(result["protocolVersion"], "2025-06-18");
-    assert_eq!(result["serverInfo"]["name"], "acacia-editor-mcp");
-    assert_eq!(result["serverInfo"]["version"], env!("CARGO_PKG_VERSION"));
-    assert!(result["capabilities"]["tools"].is_object(), "{result}");
-    client.shutdown().await;
+async fn initialize_echoes_protocol_version_and_advertises_tools() {
+    let advertised = EditorMcpServer::new(unused_proxy()).get_info().capabilities;
+    let served = [ProtocolVersion::V_2024_11_05, ProtocolVersion::V_2025_06_18];
+    for version in &served {
+        let requested = version.as_str();
+        let (mut client, initialize) = McpClient::connect_with(unused_proxy(), requested).await;
+        assert!(initialize.get("error").is_none(), "{initialize}");
+        let result = &initialize["result"];
+        assert_eq!(result["protocolVersion"], requested, "{result}");
+        assert_eq!(result["serverInfo"]["name"], "acacia-editor-mcp");
+        assert_eq!(result["serverInfo"]["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            result["capabilities"],
+            serde_json::to_value(&advertised).unwrap(),
+            "{result}"
+        );
+        assert!(result["capabilities"]["tools"].is_object(), "{result}");
+
+        let response = client.request("tools/list", Value::Null).await;
+        let listed = &response["result"]["tools"];
+        let names: Vec<&str> = listed
+            .as_array()
+            .unwrap_or_else(|| panic!("tools/list returned no array: {response}"))
+            .iter()
+            .map(|tool| {
+                tool["name"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("an advertised tool has no name: {tool}"))
+            })
+            .collect();
+        assert_eq!(names, ADVERTISED_TOOLS, "{listed}");
+        // The schemas are the registry's own -- commit 7 made `RouteSpec::arguments`
+        // their source and `list_tools` only retypes the JSON `tool_list` builds --
+        // so comparing them against literals here would pin the wrong thing.
+        assert_eq!(listed, &crate::tools::tool_list());
+        client.shutdown().await;
+    }
 }
 
+/// The half of the handshake the hand-rolled server could not do: a revision
+/// this SDK cannot serve over `initialize` is answered with the server's own
+/// version instead of echoed back, so a client naming something unserved still
+/// learns which revision it ends up speaking.
 #[tokio::test]
-async fn tools_list_advertises_the_seven_tools_with_their_registry_schemas() {
-    let (mut client, _) = McpClient::connect(unused_proxy()).await;
-    let response = client.request("tools/list", Value::Null).await;
-    let listed = &response["result"]["tools"];
-    assert_eq!(listed.as_array().map(Vec::len), Some(7), "{response}");
-    assert_eq!(listed, &crate::tools::tool_list());
-    client.shutdown().await;
+async fn an_unserved_protocol_version_falls_back_to_the_server_version() {
+    let server_version = EditorMcpServer::new(unused_proxy())
+        .get_info()
+        .protocol_version;
+    // The revision that replaced the handshake with per-request metadata, and
+    // one no SDK will ever know.
+    let post_handshake = ProtocolVersion::V_2026_07_28;
+    for requested in [post_handshake.as_str(), "1999-01-01"] {
+        let (client, initialize) = McpClient::connect_with(unused_proxy(), requested).await;
+        assert!(initialize.get("error").is_none(), "{initialize}");
+        let negotiated = &initialize["result"]["protocolVersion"];
+        assert_eq!(
+            negotiated,
+            server_version.as_str(),
+            "asking for {requested}"
+        );
+        assert_ne!(negotiated, requested, "asking for {requested}");
+        client.shutdown().await;
+    }
 }
 
 #[tokio::test]
