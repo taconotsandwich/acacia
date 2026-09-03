@@ -34,7 +34,7 @@ use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
 use crate::semantics::UiSemanticTree;
-use crate::systems::GestureState;
+use crate::systems::{DragState, GestureState};
 
 pub use identity::UiHandleRefusal;
 pub use values::{MountedSelection, UiSelectionKey};
@@ -322,6 +322,8 @@ pub struct MountedUiInstance {
     pub(crate) text_history: HashMap<u32, acacia_ui_controls::TextEditHistory>,
     /// Direct pointers being followed, and the pan or pinch they are driving.
     pub(crate) gestures: GestureState,
+    /// The drag this canvas is following: what it carries, and what it is over.
+    pub(crate) drag: DragState,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What this mount currently means, derived from the nodes above. Refreshed
@@ -386,6 +388,7 @@ impl MountedUiInstance {
             pending_paste: None,
             text_history: HashMap::new(),
             gestures: GestureState::default(),
+            drag: DragState::default(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         }

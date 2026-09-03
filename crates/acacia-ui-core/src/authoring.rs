@@ -69,6 +69,10 @@ const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
 /// Attributes the image surface reads.
 const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 
+/// Attributes the semantic action surface reads: the command a press stands
+/// for, the kind a drag source carries, and the kinds a drop target accepts.
+const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-drag", "data-drop"];
+
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
     "name",
@@ -123,7 +127,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (DOCUMENT_ATTRIBUTES, STRUCTURE_SCENARIO),
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
-        (&["data-action"][..], ACTION_SCENARIO),
+        (ACTION_ATTRIBUTES, ACTION_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
         (COMPONENT_ATTRIBUTES, COMPONENT_SCENARIO),
     ];

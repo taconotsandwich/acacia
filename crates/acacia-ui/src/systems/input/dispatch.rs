@@ -1,12 +1,14 @@
 use acacia_ui_api::{
-    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiActionScroll, UiOptionElementId,
-    UiOptionValue, UiPointerButton, UiPointerFacts, UiPointerType, UiValue, UiValueData,
+    UiActionPayloadData, UiActionScroll, UiOptionElementId, UiPointerButton, UiPointerType,
 };
 
-use super::frame::{read_keyboard_frame, read_pointer_frames, PointerFrame};
-use super::gesture::{self, GestureFrame};
+use super::frame::{read_keyboard_frame, read_pointer_frames, RoutedFrame};
+use super::publish::{
+    invoke, pointer_facts, push_focus_change, push_number_changed, push_text_changed,
+};
 use super::reduce;
 use super::*;
+use super::{drag, gesture};
 
 pub fn ui_input_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
@@ -123,6 +125,16 @@ pub fn ui_input_system(world: &mut World) {
                 .iter()
                 .map(|position| position.and_then(|position| hit_test_canvas_at(state, position)))
                 .collect();
+            // What every pointer on this canvas is over, in the shape the
+            // readings of pointer travel -- drag routing and gesture
+            // recognition -- both consume.
+            let routed = RoutedFrame {
+                canvas: entity,
+                window,
+                modifiers,
+                pointers: pointers.all(),
+                targets: &targets,
+            };
             let canvas_position = canvas_positions
                 .get(pointers.primary_index())
                 .copied()
@@ -276,6 +288,11 @@ pub fn ui_input_system(world: &mut World) {
                 }
             }
 
+            // What a pointer that pressed on a drag source is carrying. It
+            // reads the same travel a click or a gesture would, and decides
+            // first, so a completed drag is not also a click.
+            let dragged = drag::recognize(state, stream.as_deref_mut(), &routed);
+
             if let Some(button) = pointer.up {
                 if let Some(target) = state.pressed_node {
                     if !is_within_disabled_control(state.view(), target) {
@@ -298,6 +315,7 @@ pub fn ui_input_system(world: &mut World) {
                         // not the start of a pan or a pinch.
                         if hovered_node == Some(target)
                             && pointer.pointer_type == UiPointerType::Mouse
+                            && dragged != Some(pointer.pointer)
                         {
                             push_ui_action(
                                 stream.as_deref_mut(),
@@ -329,17 +347,7 @@ pub fn ui_input_system(world: &mut World) {
             // What the direct pointers on this canvas are doing: a tap, a pan,
             // or a pinch. The single-pointer route above reports where each
             // pointer is; this decides what its travel means.
-            gesture::recognize(
-                state,
-                stream.as_deref_mut(),
-                &GestureFrame {
-                    canvas: entity,
-                    window,
-                    modifiers,
-                    pointers: pointers.all(),
-                    targets: &targets,
-                },
-            );
+            gesture::recognize(state, stream.as_deref_mut(), &routed);
 
             // Native text editing: apply committed text exactly once, keep IME
             // preedit outside the DOM value, and edit by grapheme boundaries.
@@ -460,160 +468,4 @@ pub fn ui_input_system(world: &mut World) {
     drop(frame_context);
 
     text_edit::sync_window_text_input(world, any_focused_input, candidate_area);
-}
-
-/// The pointer facts one action reports: the identity, kind and pressure the
-/// window reported for this pointer, in logical window units.
-pub(super) fn pointer_facts(
-    pointer: &PointerFrame,
-    button: UiPointerButton,
-    delta: [f32; 2],
-) -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: pointer.pointer,
-        pointer_type: pointer.pointer_type,
-        button,
-        buttons: pointer.buttons,
-        window_x: pointer.position[0],
-        window_y: pointer.position[1],
-        delta_x: delta[0],
-        delta_y: delta[1],
-        pressure: pointer.pressure,
-    }
-}
-
-/// Do what invoking `target` does beyond reporting the pointer that did it.
-///
-/// A click and a platform client's invoke request mean the same thing to a
-/// document: the authored command the element stands for is published, and a
-/// native toggle flips. The pointer facts are the caller's, because only a
-/// pointer has any.
-pub(super) fn invoke(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
-    canvas: acacia_core::Entity,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    target: u32,
-) {
-    // The authored `data-action` name is the semantic command an invocation
-    // stands for. It is published as its own action, so a consumer reads the
-    // command it subscribed to rather than re-deriving it from the pointer.
-    if let Some(action) = crate::action_id_for_node(state.dom(), target) {
-        push_ui_action(
-            stream.as_deref_mut(),
-            canvas,
-            UiActionSource::new(state, target),
-            window,
-            UiActionKind::Command,
-            modifiers,
-            UiActionPayloadData::Command(UiActionCommand {
-                action,
-                argument: UiOptionValue::none(),
-            }),
-        );
-    }
-    // Native toggle: invoking a two-state control flips it.
-    let Some(control) = nearest_interactive_control(state.view(), target) else {
-        return;
-    };
-    if control_kind(state.view(), control) != Some(ControlKind::Toggle) {
-        return;
-    }
-    let checked = controls::toggle_checked(state, control);
-    push_ui_action(
-        stream,
-        canvas,
-        UiActionSource::new(state, control),
-        window,
-        UiActionKind::ValueChanged,
-        modifiers,
-        UiActionPayloadData::Value(UiValue::boolean(checked)),
-    );
-}
-
-/// Publish the blur/focus pair one focus move produces. Each side names the
-/// other, so a consumer sees where focus went without correlating two frames.
-pub(crate) fn push_focus_change(
-    mut stream: Option<&mut UiActionStream>,
-    canvas: acacia_core::Entity,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    previous: Option<UiActionSource>,
-    next: Option<UiActionSource>,
-) {
-    // Each side names the other by the handle the instance already minted for
-    // it, so the pair is consistent without asking anything else who that node
-    // is.
-    let related = |source: Option<UiActionSource>| match source {
-        Some(source) => UiOptionElementId::some(source.element),
-        None => UiOptionElementId::none(),
-    };
-    if let Some(previous) = previous {
-        push_ui_action(
-            stream.as_deref_mut(),
-            canvas,
-            previous,
-            window,
-            UiActionKind::Blur,
-            modifiers,
-            UiActionPayloadData::Focus(related(next)),
-        );
-    }
-    if let Some(next) = next {
-        push_ui_action(
-            stream.as_deref_mut(),
-            canvas,
-            next,
-            window,
-            UiActionKind::Focus,
-            modifiers,
-            UiActionPayloadData::Focus(related(previous)),
-        );
-    }
-}
-
-/// Publish a control's new numeric value.
-pub(super) fn push_number_changed(
-    stream: Option<&mut UiActionStream>,
-    canvas: acacia_core::Entity,
-    source: UiActionSource,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    value: f32,
-) {
-    push_ui_action(
-        stream,
-        canvas,
-        source,
-        window,
-        UiActionKind::ValueChanged,
-        modifiers,
-        UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(value)))),
-    );
-}
-
-/// Publish a control's new text. The text is copied into the producing frame's
-/// arena; a frame whose arena is full publishes no action rather than one
-/// naming bytes it does not hold.
-pub(super) fn push_text_changed(
-    stream: &mut UiActionStream,
-    canvas: acacia_core::Entity,
-    source: UiActionSource,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    text: &str,
-) {
-    let Some(text) = stream.push_text(text) else {
-        return;
-    };
-    push_ui_action(
-        Some(stream),
-        canvas,
-        source,
-        window,
-        UiActionKind::TextChanged,
-        modifiers,
-        UiActionPayloadData::Text(text),
-    );
 }

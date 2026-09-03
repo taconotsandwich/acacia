@@ -15,13 +15,13 @@
 //! contacts cancels the pan one of them had already started.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPinch, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType,
+    UiActionPayloadData, UiActionPinch, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType,
 };
 use acacia_ui_style::TouchActionPermissions;
 
-use super::dispatch::{invoke, pointer_facts};
-use super::frame::PointerFrame;
+use super::frame::RoutedFrame;
+use super::publish::{invoke, pointer_facts};
 use super::*;
 
 /// How far a contact may travel and still be a tap, in logical window units.
@@ -166,47 +166,20 @@ impl GestureState {
     }
 }
 
-/// One frame of routed pointer facts, as gesture recognition reads them.
-pub(super) struct GestureFrame<'a> {
-    pub(super) canvas: acacia_core::Entity,
-    pub(super) window: WindowId,
-    pub(super) modifiers: UiActionModifiers,
-    /// Every pointer the window reported this frame.
-    pub(super) pointers: &'a [PointerFrame],
-    /// The element each pointer is over, in `pointers` order, or `None` where
-    /// the pointer is off this canvas.
-    pub(super) targets: &'a [Option<u32>],
-}
-
-impl GestureFrame<'_> {
-    /// This frame's facts for `pointer`, while the window still reports it.
-    fn pointer(&self, pointer: UiPointerId) -> Option<PointerFrame> {
-        self.pointers
-            .iter()
-            .find(|frame| frame.pointer == pointer)
-            .copied()
-    }
-
-    /// Whether `pointer` is still touching.
-    fn is_held(&self, pointer: UiPointerId) -> bool {
-        self.pointer(pointer).is_some_and(|frame| frame.any_held)
-    }
-
-    /// The element `pointer` is over this frame.
-    fn target(&self, pointer: UiPointerId) -> Option<u32> {
-        let index = self
-            .pointers
-            .iter()
-            .position(|frame| frame.pointer == pointer)?;
-        self.targets[index]
-    }
+/// Give up the pointer a drag has claimed: it no longer taps, pans or pinches.
+///
+/// A drag and a gesture are two readings of the same travel, and the drag's
+/// threshold is the shorter one, so the drag decides first and the contact is
+/// spent by the time gesture recognition looks at it.
+pub(super) fn release_to_drag(state: &mut MountedUiInstance, pointer: UiPointerId) {
+    state.gestures.commit(pointer, ContactRole::Spent);
 }
 
 /// Recognize this frame's gestures on one canvas, publishing what they mean.
 pub(super) fn recognize(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
 ) {
     // The pass reads the tree that owns the state while it writes the state, so
     // the state moves out for the pass and back at the end.
@@ -226,14 +199,14 @@ pub(super) fn recognize(
 /// Start following every direct pointer that landed on the canvas this frame.
 /// An indirect pointer -- the mouse -- clicks and drags instead, so it is never
 /// followed here.
-fn open_contacts(state: &MountedUiInstance, frame: &GestureFrame<'_>, gestures: &mut GestureState) {
+fn open_contacts(state: &MountedUiInstance, frame: &RoutedFrame<'_>, gestures: &mut GestureState) {
     for pointer in frame.pointers {
         if pointer.pointer_type == UiPointerType::Mouse || pointer.down.is_none() {
             continue;
         }
         let Some(node) = frame
             .target(pointer.pointer)
-            .filter(|&node| accepts(state, node))
+            .filter(|&node| node_accepts_input(state, node))
         else {
             continue;
         };
@@ -257,7 +230,7 @@ fn open_contacts(state: &MountedUiInstance, frame: &GestureFrame<'_>, gestures: 
 fn update_pinch(
     state: &MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
     let Some(pinch) = gestures.pinch else {
@@ -268,7 +241,7 @@ fn update_pinch(
         .pointers
         .map(|pointer| gestures.contact(pointer).filter(|_| frame.is_held(pointer)));
     let [Some(first), Some(second)] = held else {
-        let kind = if accepts(state, pinch.node) {
+        let kind = if node_accepts_input(state, pinch.node) {
             UiActionKind::PinchEnd
         } else {
             UiActionKind::PinchCancel
@@ -276,7 +249,7 @@ fn update_pinch(
         finish_pinch(state, stream, frame, gestures, kind);
         return;
     };
-    if !accepts(state, pinch.node) {
+    if !node_accepts_input(state, pinch.node) {
         finish_pinch(state, stream, frame, gestures, UiActionKind::PinchCancel);
         return;
     }
@@ -357,7 +330,7 @@ fn form_pinch(state: &MountedUiInstance, gestures: &mut GestureState) {
         return;
     };
     let node = common_ancestor(state.view(), first.node, second.node);
-    if !accepts(state, node) {
+    if !node_accepts_input(state, node) {
         return;
     }
     let (distance, angle, center) = pair_geometry(first, second);
@@ -376,7 +349,7 @@ fn form_pinch(state: &MountedUiInstance, gestures: &mut GestureState) {
 fn finish_pinch(
     state: &MountedUiInstance,
     stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
     kind: UiActionKind,
 ) {
@@ -402,14 +375,14 @@ fn finish_pinch(
 fn update_pan(
     state: &MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
     let Some(pan) = gestures.pan else {
         start_pan(state, stream, frame, gestures);
         return;
     };
-    if !accepts(state, pan.node) {
+    if !node_accepts_input(state, pan.node) {
         finish_pan(state, stream, frame, gestures, UiActionKind::PanCancel);
         return;
     }
@@ -439,7 +412,7 @@ fn update_pan(
 fn start_pan(
     state: &MountedUiInstance,
     stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
     let Some(contact) = gestures
@@ -448,7 +421,7 @@ fn start_pan(
         .find(|contact| {
             contact.role == ContactRole::Undecided
                 && length(contact.permitted(contact.travel())) > PAN_SLOP
-                && accepts(state, contact.node)
+                && node_accepts_input(state, contact.node)
         })
         .copied()
     else {
@@ -475,7 +448,7 @@ fn start_pan(
 fn finish_pan(
     state: &MountedUiInstance,
     stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
     kind: UiActionKind,
 ) {
@@ -501,7 +474,7 @@ fn finish_pan(
 fn close_contacts(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
     let mut lifted: Vec<Contact> = Vec::new();
@@ -516,7 +489,7 @@ fn close_contacts(
         if contact.role != ContactRole::Undecided
             || length(contact.travel()) > TAP_SLOP
             || frame.target(contact.pointer) != Some(contact.node)
-            || !accepts(state, contact.node)
+            || !node_accepts_input(state, contact.node)
         {
             continue;
         }
@@ -546,7 +519,7 @@ fn close_contacts(
 /// Publish one gesture action addressed to `node`.
 fn publish(
     stream: Option<&mut UiActionStream>,
-    frame: &GestureFrame<'_>,
+    frame: &RoutedFrame<'_>,
     state: &MountedUiInstance,
     node: u32,
     kind: UiActionKind,
@@ -611,10 +584,4 @@ fn common_ancestor(view: MountedDom<'_>, first: u32, second: u32) -> u32 {
         current = view.parent(index);
     }
     view.root()
-}
-
-/// Whether `node` is still an element a gesture may be addressed to: in the
-/// tree the gesture started on, and not inside a disabled control.
-fn accepts(state: &MountedUiInstance, node: u32) -> bool {
-    (node as usize) < state.node_count() && !is_within_disabled_control(state.view(), node)
 }

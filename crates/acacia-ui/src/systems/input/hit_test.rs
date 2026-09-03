@@ -468,3 +468,13 @@ pub(in crate::systems) fn canvas_pointer_position(
         viewport_y * layout_height / viewport_height,
     ])
 }
+
+/// Whether `node` is still an element input may be addressed to: in the tree
+/// the interaction started on, and not inside a disabled control.
+///
+/// A pointer keeps driving one interaction across frames, and the document may
+/// change under it. This is what a retained interaction asks before it reports
+/// anything to the element it remembered.
+pub(super) fn node_accepts_input(state: &MountedUiInstance, node: u32) -> bool {
+    (node as usize) < state.node_count() && !is_within_disabled_control(state.view(), node)
+}

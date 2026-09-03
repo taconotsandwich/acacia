@@ -17,7 +17,7 @@ use acacia_window::{
     WindowAccessibilityRequest,
 };
 
-use super::dispatch::{invoke, push_focus_change, push_number_changed, push_text_changed};
+use super::publish::{invoke, push_focus_change, push_number_changed, push_text_changed};
 use super::reduce;
 use super::*;
 

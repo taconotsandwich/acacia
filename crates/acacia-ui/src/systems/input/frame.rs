@@ -108,6 +108,47 @@ impl PointerFrames {
     }
 }
 
+/// One canvas's view of a routed frame: where every pointer is, what it is
+/// over, and the envelope an action published from it carries.
+///
+/// Drag routing and gesture recognition both decide what a pointer's travel
+/// means, and both decide it against the same facts, so they read the same
+/// view rather than each rebuilding one.
+pub(super) struct RoutedFrame<'a> {
+    pub(super) canvas: acacia_core::Entity,
+    pub(super) window: WindowId,
+    pub(super) modifiers: UiActionModifiers,
+    /// Every pointer the window reported this frame.
+    pub(super) pointers: &'a [PointerFrame],
+    /// The element each pointer is over, in `pointers` order, or `None` where
+    /// the pointer is off this canvas.
+    pub(super) targets: &'a [Option<u32>],
+}
+
+impl RoutedFrame<'_> {
+    /// This frame's facts for `pointer`, while the window still reports it.
+    pub(super) fn pointer(&self, pointer: UiPointerId) -> Option<PointerFrame> {
+        self.pointers
+            .iter()
+            .find(|frame| frame.pointer == pointer)
+            .copied()
+    }
+
+    /// Whether `pointer` is still held down.
+    pub(super) fn is_held(&self, pointer: UiPointerId) -> bool {
+        self.pointer(pointer).is_some_and(|frame| frame.any_held)
+    }
+
+    /// The element `pointer` is over this frame.
+    pub(super) fn target(&self, pointer: UiPointerId) -> Option<u32> {
+        let index = self
+            .pointers
+            .iter()
+            .position(|frame| frame.pointer == pointer)?;
+        self.targets[index]
+    }
+}
+
 /// Read this frame's pointer facts for `window`, or `None` when no window
 /// input is retained at all.
 ///
