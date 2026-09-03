@@ -2021,6 +2021,8 @@ dependencies = [
  "acacia-scripting-ffi",
  "linkme",
  "rayon",
+ "serde",
+ "serde_json",
  "toml",
  "uuid",
 ]

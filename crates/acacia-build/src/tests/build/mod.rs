@@ -2,7 +2,7 @@ use super::content_group_assets::ImportOutputIndex;
 use super::content_groups::parse_compression;
 use super::native_plugins::{
     acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
-    snapshot_native_plugin_artifact, validate_rust_script_product,
+    snapshot_native_plugin_artifact, validate_rust_script_product, with_dylib_script_registries,
 };
 use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
 use super::runtime::{
@@ -306,6 +306,7 @@ include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
+include!("manifest_differential_tests.rs");
 include!("nativeaot_e2e_tests.rs");
 include!("no_std_e2e_tests.rs");
 include!("rust_embedded_e2e_tests.rs");

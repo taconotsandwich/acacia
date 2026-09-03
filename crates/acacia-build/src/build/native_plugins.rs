@@ -7,8 +7,8 @@ use acacia_project::native_plugins::{
     configure_native_plugin_server_build, resolve_native_plugins,
 };
 use acacia_script_rs::{
-    NativeScriptRegistry, ScriptManifest, ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL,
-    SCRIPTS_MANIFEST_SYMBOL_STR,
+    register_native_manifest, NativeDataRegistry, NativeScriptRegistry, ScriptManifest,
+    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR,
 };
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
@@ -299,11 +299,19 @@ pub(super) fn validate_rust_script_product(
     Ok(())
 }
 
-fn merge_script_reference_fields_from_dylib(
-    destination: &mut ScriptReferenceFieldRegistry,
+/// Read `path`'s exported script manifest and hand the registered host tables
+/// to `extract`.
+///
+/// The one place the build crosses the plugin ABI. It loads the artifact,
+/// resolves the canonical manifest getter, registers both record sections into
+/// fresh host tables, and lets the caller take an *owned* projection of them.
+/// The library handle is dropped only after that projection exists, so no thunk
+/// pointer the tables hold is ever read once its code is unmapped.
+pub(super) fn with_dylib_script_registries<T>(
     plugin_name: &str,
     path: &Path,
-) -> Result<(), CliError> {
+    extract: impl FnOnce(&NativeScriptRegistry, &NativeDataRegistry) -> Result<T, CliError>,
+) -> Result<T, CliError> {
     if !path.is_file() {
         return Err(CliError::Other(format!(
             "native Rust-script plugin '{plugin_name}' metadata artifact is missing at {}",
@@ -338,21 +346,34 @@ fn merge_script_reference_fields_from_dylib(
     // SAFETY: the non-null pointer is governed by the plugin ABI and remains
     // live while `library` is held in this function.
     let manifest: &ScriptManifest = unsafe { &*manifest_ptr };
-    let mut native = NativeScriptRegistry::new();
+    let mut scripts = NativeScriptRegistry::new();
+    let mut data = NativeDataRegistry::new();
     // SAFETY: the manifest and all of its static slices remain live while the
     // library handle above is held. The plugin ABI requires every represented
     // script to be Send + Sync + 'static with matching layout and lifecycle
-    // glue. The registry is dropped before the library and no ECS columns are
+    // glue. The registries are dropped before the library and no ECS columns are
     // created here, so every retained thunk remains callable for its full use.
-    unsafe { native.register_manifest(manifest, None) }.map_err(|error| {
-        CliError::Other(format!(
-            "native Rust-script plugin '{plugin_name}' has invalid metadata: {error}"
-        ))
-    })?;
-    let fields = native.script_reference_fields().map_err(|error| {
-        CliError::Other(format!(
-            "native Rust-script plugin '{plugin_name}' has invalid reference metadata: {error}"
-        ))
+    unsafe { register_native_manifest(&mut scripts, &mut data, manifest, None) }.map_err(
+        |error| {
+            CliError::Other(format!(
+                "native Rust-script plugin '{plugin_name}' has invalid metadata: {error}"
+            ))
+        },
+    )?;
+    extract(&scripts, &data)
+}
+
+fn merge_script_reference_fields_from_dylib(
+    destination: &mut ScriptReferenceFieldRegistry,
+    plugin_name: &str,
+    path: &Path,
+) -> Result<(), CliError> {
+    let fields = with_dylib_script_registries(plugin_name, path, |scripts, _data| {
+        scripts.script_reference_fields().map_err(|error| {
+            CliError::Other(format!(
+                "native Rust-script plugin '{plugin_name}' has invalid reference metadata: {error}"
+            ))
+        })
     })?;
     destination.merge(&fields).map_err(|error| {
         CliError::Other(format!(

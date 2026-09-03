@@ -24,6 +24,10 @@ std = [
     "acacia-ecs/std",
     "acacia-scripting-core/std",
     "acacia-loader?/std",
+    # The JSON manifest model. `serde_json` has no bare-target build, so the
+    # model and its two constructors live behind this gate.
+    "dep:serde",
+    "dep:serde_json",
     "uuid/std",
     "uuid/v4",
     "uuid/v5",
@@ -60,6 +64,8 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 uuid = { version = "=1.24.0", default-features = false }
 
 [dev-dependencies]

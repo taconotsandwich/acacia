@@ -98,6 +98,14 @@ pub mod teardown;
 // lane fills. Empty until then.
 pub mod record;
 
+// The canonical JSON manifest an image publishes about its own scripts, and the
+// two constructors that render it - from this image's linked-in records, or from
+// the host tables a loaded plugin's manifest was registered into. `serde_json`
+// is std-only, so the whole model is, which is also where every consumer of it
+// lives.
+#[cfg(feature = "std")]
+pub mod manifest_json;
+
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
 // it carries no stability guarantee. Plugin-only: the host consumes each
@@ -180,6 +188,11 @@ pub use ctx::{
 };
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
+#[cfg(feature = "std")]
+pub use manifest_json::{
+    access_axis_name, field_kind_name, DataJson, FieldJson, LayoutClaimJson, ScriptJson,
+    ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+};
 pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
