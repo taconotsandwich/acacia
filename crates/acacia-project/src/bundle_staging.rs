@@ -28,8 +28,9 @@ pub fn stage_native_libraries(
     platform: &str,
     destination_dir: &Path,
     destinations: &mut StagedDestinations,
-) -> Result<(), Error> {
+) -> Result<Vec<PathBuf>, Error> {
     let mut destination_created = false;
+    let mut staged = Vec::new();
     for library in &bundle.native_libraries {
         if !native_library_applies(library, platform) {
             continue;
@@ -67,9 +68,10 @@ pub fn stage_native_libraries(
             &destination,
             &format!("bundle native library source '{}'", library.source),
         )?;
-        std::fs::copy(&source, destination)?;
+        std::fs::copy(&source, &destination)?;
+        staged.push(destination);
     }
-    Ok(())
+    Ok(staged)
 }
 
 /// Copy every declared resource that applies to `platform` into

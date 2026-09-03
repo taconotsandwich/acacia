@@ -337,7 +337,10 @@ pub(super) fn ios_pbxproj(
                 CODE_SIGN_STYLE = Automatic;
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
-                LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/Libraries";
+                LIBRARY_SEARCH_PATHS = (
+                    "$(PROJECT_DIR)/Libraries",
+                    "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
+                );
                 OTHER_LDFLAGS = (
 {other_ldflags}
                 );
@@ -355,7 +358,10 @@ pub(super) fn ios_pbxproj(
                 CODE_SIGN_STYLE = Automatic;
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
-                LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/Libraries";
+                LIBRARY_SEARCH_PATHS = (
+                    "$(PROJECT_DIR)/Libraries",
+                    "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
+                );
                 OTHER_LDFLAGS = (
 {other_ldflags}
                 );

@@ -1,6 +1,11 @@
 use std::path::Path;
 
 use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
+use acacia_project::bundle_staging::{
+    native_library_applies, portable_bundle_path, reserve_destination, stage_native_libraries,
+    StagedDestinations,
+};
+use acacia_project::manifest::BundleSection;
 
 use crate::platform::TargetPlatform;
 
@@ -13,6 +18,8 @@ pub fn bundle_ios(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
+    source_project_dir: &Path,
+    bundle: &BundleSection,
     target: TargetPlatform,
 ) -> Result<(), std::io::Error> {
     // Device and simulator share every file; they differ only in which SDK
@@ -40,7 +47,12 @@ pub fn bundle_ios(
             "missing iOS runtime static library",
         )
     })?;
-    std::fs::copy(runtime, libraries_dir.join("libacacia_runtime.a"))?;
+    let runtime_destination = libraries_dir.join("libacacia_runtime.a");
+    std::fs::copy(runtime, &runtime_destination)?;
+    let mut destinations = StagedDestinations::from([(
+        runtime_destination,
+        "Acacia iOS runtime archive".to_string(),
+    )]);
     // iOS app bundles are flat: resources must land at the `.app` root, not in a
     // `Resources/` subdirectory (that is the macOS layout, which MobileInstallation
     // rejects with "bundle format unrecognized"). Stage `data`/`scripts` directly
@@ -60,7 +72,14 @@ pub fn bundle_ios(
         "-lobjc".to_string(),
         "-liconv".to_string(),
     ];
-    if let Some(managed) = stage_ios_managed_link(linked_dir, &libraries_dir)? {
+    ldflags.extend(stage_ios_declared_archives(
+        source_project_dir,
+        bundle,
+        target.package_token(),
+        &libraries_dir,
+        &mut destinations,
+    )?);
+    if let Some(managed) = stage_ios_managed_link(linked_dir, &libraries_dir, &mut destinations)? {
         ldflags.extend(managed);
         // The managed archive and link manifest are build inputs, not runtime
         // resources - drop them from the staged `scripts/` payload.
@@ -145,6 +164,7 @@ int main(int argc, char * argv[]) {
 fn stage_ios_managed_link(
     linked_dir: &Path,
     libraries_dir: &Path,
+    destinations: &mut StagedDestinations,
 ) -> Result<Option<Vec<String>>, std::io::Error> {
     let scripts_dir = linked_dir.join("scripts");
     let manifest_path = scripts_dir.join("aot-ios-link.manifest");
@@ -169,7 +189,13 @@ fn stage_ios_managed_link(
             )
         })?
         .to_string();
-    std::fs::copy(&managed, libraries_dir.join(&managed_name))?;
+    let managed_destination = libraries_dir.join(&managed_name);
+    reserve_destination(
+        destinations,
+        &managed_destination,
+        "managed NativeAOT archive",
+    )?;
+    std::fs::copy(&managed, &managed_destination)?;
 
     // `-force_load` keeps the whole managed archive so NativeAOT runtime
     // initialization and reflection metadata are not dead-stripped.
@@ -187,7 +213,13 @@ fn stage_ios_managed_link(
                 continue;
             };
             if lib_path.exists() {
-                std::fs::copy(lib_path, libraries_dir.join(name))?;
+                let destination = libraries_dir.join(name);
+                reserve_destination(
+                    destinations,
+                    &destination,
+                    "managed NativeAOT runtime archive",
+                )?;
+                std::fs::copy(lib_path, destination)?;
                 flags.push(format!("$(PROJECT_DIR)/Libraries/{name}"));
             }
         } else if let Some(framework) = line.strip_prefix("FRAMEWORK:") {
@@ -202,4 +234,49 @@ fn stage_ios_managed_link(
     flags.push("-L/usr/lib/swift".to_string());
 
     Ok(Some(flags))
+}
+
+fn stage_ios_declared_archives(
+    project_dir: &Path,
+    bundle: &BundleSection,
+    platform: &str,
+    libraries_dir: &Path,
+    destinations: &mut StagedDestinations,
+) -> Result<Vec<String>, std::io::Error> {
+    for library in &bundle.native_libraries {
+        if !native_library_applies(library, platform) {
+            continue;
+        }
+        let extension = portable_bundle_path(&library.source)
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .map(str::to_owned);
+        if extension.as_deref() != Some("a") {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!(
+                    "bundle native library source '{}' must be a static .a archive for {platform}",
+                    library.source
+                ),
+            ));
+        }
+    }
+
+    let archives =
+        stage_native_libraries(project_dir, bundle, platform, libraries_dir, destinations)?;
+    let mut flags = Vec::with_capacity(archives.len() * 2);
+    for archive in archives {
+        let name = archive
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "staged iOS native archive has no file name",
+                )
+            })?;
+        flags.push("-force_load".to_string());
+        flags.push(format!("$(PROJECT_DIR)/Libraries/{name}"));
+    }
+    Ok(flags)
 }

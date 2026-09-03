@@ -1,6 +1,23 @@
 use crate::platform::TargetPlatform;
+use acacia_project::manifest::{BundleNativeLibrary, BundleSection};
 
 use super::*;
+
+fn bundle_ios_without_declarations(
+    output_dir: &std::path::Path,
+    app_name: &str,
+    linked_dir: &std::path::Path,
+    target: TargetPlatform,
+) -> Result<(), std::io::Error> {
+    bundle_ios(
+        output_dir,
+        app_name,
+        linked_dir,
+        std::path::Path::new(""),
+        &BundleSection::default(),
+        target,
+    )
+}
 
 #[test]
 fn test_bundle_bare() {
@@ -110,7 +127,7 @@ fn test_bundle_ios() {
     std::fs::write(linked.join("data/catalog.bin"), "fake").unwrap();
 
     let out = dir.path().join("out");
-    bundle_ios(&out, "TestGame", &linked, TargetPlatform::Ios).unwrap();
+    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::Ios).unwrap();
 
     let project = out.join("TestGame-ios");
     assert!(project.join("Libraries/libacacia_runtime.a").exists());
@@ -165,6 +182,7 @@ fn test_bundle_ios() {
     assert!(pbxproj.contains("\"-lobjc\","));
     assert!(pbxproj.contains("\"-liconv\","));
     assert!(!pbxproj.contains("-force_load"));
+    assert!(pbxproj.contains("\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\","));
 }
 
 #[test]
@@ -175,7 +193,8 @@ fn test_bundle_ios_simulator() {
     std::fs::write(linked.join("libacacia_runtime.a"), "fake").unwrap();
 
     let out = dir.path().join("out");
-    bundle_ios(&out, "TestGame", &linked, TargetPlatform::IosSimulator).unwrap();
+    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::IosSimulator)
+        .unwrap();
 
     let project = out.join("TestGame-ios");
     // The simulator bundle is byte-identical to the device bundle except for
@@ -223,7 +242,8 @@ fn test_bundle_ios_statically_links_managed_archive() {
     .unwrap();
 
     let out = dir.path().join("out");
-    bundle_ios(&out, "TestGame", &linked, TargetPlatform::IosSimulator).unwrap();
+    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::IosSimulator)
+        .unwrap();
 
     let project = out.join("TestGame-ios");
     // The managed archive and the runtime-pack library are staged for linking.
@@ -243,6 +263,93 @@ fn test_bundle_ios_statically_links_managed_archive() {
     assert!(pbxproj.contains("\"Foundation\","));
     assert!(pbxproj.contains("\"-lswiftCore\","));
     assert!(pbxproj.contains("\"-L/usr/lib/swift\","));
+}
+
+#[test]
+fn test_bundle_ios_force_loads_declared_static_archives() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
+    let native = dir.path().join("native");
+    std::fs::create_dir_all(&native).unwrap();
+    std::fs::write(native.join("libVision.a"), "vision").unwrap();
+    let bundle = BundleSection {
+        native_libraries: vec![BundleNativeLibrary {
+            source: "native/libVision.a".to_string(),
+            platforms: vec!["ios".to_string()],
+        }],
+        ..BundleSection::default()
+    };
+
+    let out = dir.path().join("out");
+    bundle_ios(
+        &out,
+        "TestGame",
+        &linked,
+        dir.path(),
+        &bundle,
+        TargetPlatform::Ios,
+    )
+    .unwrap();
+
+    let project = out.join("TestGame-ios");
+    assert_eq!(
+        std::fs::read_to_string(project.join("Libraries/libVision.a")).unwrap(),
+        "vision"
+    );
+    let pbxproj =
+        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    assert!(pbxproj.contains("\"-force_load\","));
+    assert!(pbxproj.contains("\"$(PROJECT_DIR)/Libraries/libVision.a\","));
+}
+
+#[test]
+fn test_bundle_ios_skips_and_rejects_incompatible_native_libraries() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
+    let skipped = BundleSection {
+        native_libraries: vec![BundleNativeLibrary {
+            source: "native/device-only.a".to_string(),
+            platforms: vec!["ios".to_string()],
+        }],
+        ..BundleSection::default()
+    };
+    let out = dir.path().join("out");
+    bundle_ios(
+        &out,
+        "TestGame",
+        &linked,
+        dir.path(),
+        &skipped,
+        TargetPlatform::IosSimulator,
+    )
+    .unwrap();
+    assert!(!out.join("TestGame-ios/Libraries/device-only.a").exists());
+
+    let dylib = dir.path().join("native/libVision.dylib");
+    std::fs::create_dir_all(dylib.parent().unwrap()).unwrap();
+    std::fs::write(&dylib, "dynamic").unwrap();
+    let rejected = BundleSection {
+        native_libraries: vec![BundleNativeLibrary {
+            source: "native/libVision.dylib".to_string(),
+            platforms: vec!["ios".to_string()],
+        }],
+        ..BundleSection::default()
+    };
+    let error = bundle_ios(
+        &out,
+        "TestGame",
+        &linked,
+        dir.path(),
+        &rejected,
+        TargetPlatform::Ios,
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(error.to_string().contains("static .a archive"));
 }
 
 #[test]

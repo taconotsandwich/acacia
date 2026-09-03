@@ -49,7 +49,14 @@ pub(super) fn step_bundle(
             );
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            crate::bundle::bundle_ios(&output_dir, &product_name, linked_dir, ctx.target)?;
+            crate::bundle::bundle_ios(
+                &output_dir,
+                &product_name,
+                linked_dir,
+                &ctx.project_dir,
+                &ctx.manifest.bundle,
+                ctx.target,
+            )?;
             eprintln!(
                 "  bundled iOS Xcode-ready project ({}) to {}",
                 ctx.target.as_str(),
