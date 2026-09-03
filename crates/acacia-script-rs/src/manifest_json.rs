@@ -27,6 +27,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use acacia_scripting_core::field_tlv::AuthoredValue;
+use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};
 use serde::{Deserialize, Serialize};
 
 use crate::abi::{FieldKind, SCRIPT_ABI_REVISION};
@@ -171,6 +172,33 @@ impl ScriptManifestJson {
         let mut data = NativeDataRegistry::new();
         crate::registry::register_linked_native(&mut scripts, &mut data, None)?;
         Ok(Self::from_registries(&scripts, &data))
+    }
+
+    /// The authored node-reference metadata this document declares.
+    ///
+    /// The same projection
+    /// [`NativeScriptRegistry::script_reference_fields`](crate::registry::NativeScriptRegistry::script_reference_fields)
+    /// takes off registered host tables, taken off the document instead: every
+    /// `node_ref` field of every script, under the script's derived name. A
+    /// consumer that reads the JSON therefore learns exactly what a consumer
+    /// that loaded the plugin learned, and the differential over the two
+    /// producers keeps proving the documents they render identical.
+    ///
+    /// The scripts are already sorted by name, so the registration order - and
+    /// with it the message of a duplicate-name error - is the canonical one.
+    pub fn script_reference_fields(&self) -> Result<ScriptReferenceFieldRegistry, String> {
+        let node_ref = field_kind_name(FieldKind::NodeRef);
+        let mut references = ScriptReferenceFieldRegistry::new();
+        for script in &self.scripts {
+            let fields = script
+                .fields
+                .iter()
+                .filter(|field| field.kind == node_ref)
+                .map(|field| ScriptReferenceField::direct(field.name.clone()))
+                .collect();
+            references.register_script(script.name.as_str(), fields)?;
+        }
+        Ok(references)
     }
 
     /// The canonical text of this document: sorted keys, stable member order,

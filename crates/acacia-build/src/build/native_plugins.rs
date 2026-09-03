@@ -6,21 +6,20 @@ use std::{
 use acacia_project::native_plugins::{
     configure_native_plugin_server_build, resolve_native_plugins,
 };
-use acacia_script_rs::{
-    register_native_manifest, NativeDataRegistry, NativeScriptRegistry, ScriptManifest,
-    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR,
-};
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    runtime_toolchain::configure_runtime_build_env, workspace_root, BuildContext, CliError,
+    runtime_toolchain::configure_runtime_build_env,
+    script_manifest_inspect::inspect_plugin_script_manifest, workspace_root, BuildContext,
+    CliError,
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
     ctx.script_reference_fields = ScriptReferenceFieldRegistry::new();
     ctx.native_plugin_outputs.clear();
+    ctx.native_plugin_script_manifests.clear();
     ctx.embedded_native_plugins.clear();
     ctx.embedded_native_plugin = None;
     let rust_scripting_product = ctx
@@ -69,6 +68,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
 
     let mut outputs = std::collections::HashMap::new();
+    let mut script_manifests = std::collections::HashMap::new();
     let mut embedded_names = Vec::new();
     let mut embedded_plugin = None;
     let plugins = resolve_native_plugins(&ctx.project_dir, &ctx.manifest)
@@ -118,61 +118,25 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
             if carries_rust_scripts {
-                let (metadata_target, metadata_triple) = if ctx.host_kind().is_no_std() {
-                    let metadata_target = TargetPlatform::detect_native_host()
-                        .ok_or(CliError::NoStdMetadataHostUnavailable)?;
-                    let metadata_triple = metadata_target
-                        .fixed_rust_target()
-                        .expect("native desktop hosts have fixed Rust targets")
-                        .to_string();
-                    (metadata_target, metadata_triple)
-                } else {
-                    (ctx.target, target_triple.clone())
-                };
+                let (inspect_target, inspect_triple) = inspection_host(ctx, &target_triple)?;
                 let artifact_lock =
-                    acquire_native_plugin_build_lock(crate_dir, &metadata_triple, profile_subdir)?;
-                let mut command = std::process::Command::new("cargo");
-                command.arg("rustc");
-                if release {
-                    command.arg("--release");
-                }
-                command
-                    .arg("--target")
-                    .arg(&metadata_triple)
-                    .arg("--crate-type")
-                    .arg("cdylib");
-                if ctx.host_kind().is_no_std() {
-                    configure_no_std_probe_features(&mut command, parsed)?;
-                }
-                super::cargo_jobs::append_explicit_jobs(&mut command);
-                configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
-                command.current_dir(crate_dir);
-                configure_runtime_build_env(metadata_target, &metadata_triple, &mut command)?;
-                let status = command.status().map_err(|error| {
-                    CliError::Other(format!(
-                        "native plugin '{key}': failed to run metadata artifact build: {error}"
-                    ))
-                })?;
-                if !status.success() {
-                    return Err(CliError::Other(format!(
-                        "native plugin '{key}' metadata artifact failed to build ({status})"
-                    )));
-                }
-                let dylib = native_plugin_dylib_output_path(
-                    crate_dir,
-                    library_name,
-                    metadata_target,
-                    &metadata_triple,
+                    acquire_native_plugin_build_lock(crate_dir, &inspect_triple, profile_subdir)?;
+                let inspected = inspect_plugin_script_manifest(
+                    &plugin,
+                    inspect_target,
+                    &inspect_triple,
                     profile_subdir,
-                )?;
-                merge_script_reference_fields_from_dylib(
-                    &mut ctx.script_reference_fields,
-                    key,
-                    &dylib,
+                    release,
+                    ctx.is_server(),
                 )?;
                 drop(artifact_lock);
+                merge_script_reference_fields(
+                    &mut ctx.script_reference_fields,
+                    key,
+                    &inspected.reference_fields,
+                )?;
                 eprintln!(
-                    "  inspected native plugin '{key}' through its canonical {SCRIPTS_MANIFEST_SYMBOL_STR} manifest"
+                    "  inspected native plugin '{key}' through the script manifest its own image published"
                 );
             }
             continue;
@@ -213,14 +177,30 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             profile_subdir,
         )?;
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
-        let snapshot = snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
+        snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
             .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
         if carries_rust_scripts {
-            merge_script_reference_fields_from_dylib(
+            let inspected = inspect_plugin_script_manifest(
+                &plugin,
+                ctx.target,
+                &target_triple,
+                profile_subdir,
+                release,
+                ctx.is_server(),
+            )?;
+            merge_script_reference_fields(
                 &mut ctx.script_reference_fields,
                 key,
-                &snapshot,
+                &inspected.reference_fields,
             )?;
+            // The document travels with the snapshot it describes, so a
+            // consumer of the built data directory reads the plugin's scripts
+            // without the plugin.
+            let document = format!("{library_name}.scripts.json");
+            snapshot_native_plugin_artifact(&inspected.document, &plugins_out.join(&document))
+                .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+            script_manifests.insert(key.clone(), format!("plugins/{document}"));
+            eprintln!("  published native plugin '{key}' scripts -> plugins/{document}");
         }
         outputs.insert(key.clone(), format!("plugins/{filename}"));
         eprintln!("  built native plugin '{key}' -> plugins/{filename}");
@@ -228,16 +208,17 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
 
     ctx.native_plugin_outputs = outputs;
+    ctx.native_plugin_script_manifests = script_manifests;
     ctx.embedded_native_plugins = embedded_names;
     ctx.embedded_native_plugin = embedded_plugin;
     Ok(())
 }
 
-pub(super) fn rust_script_dependency_key(manifest: &toml::Value) -> Option<&str> {
-    dependency_key_for_package(manifest, "acacia-script-rs")
-}
-
-fn dylib_dependency_key(manifest: &toml::Value) -> Option<&str> {
+/// The key a plugin manifest declares its `acacia-dylib` dependency under, if
+/// it declares one. The generated script manifest inspection crate mirrors that
+/// dependency so the plugin's dylib support compiles with `std` in the image,
+/// which is what the no-std host's probe used to select through `--features`.
+pub(super) fn dylib_dependency_key(manifest: &toml::Value) -> Option<&str> {
     dependency_key_for_package(manifest, "acacia-dylib")
 }
 
@@ -254,23 +235,6 @@ fn dependency_key_for_package<'a>(manifest: &'a toml::Value, package: &str) -> O
                 .unwrap_or(key);
             (declared_package == package).then_some(key.as_str())
         })
-}
-
-pub(super) fn configure_no_std_probe_features(
-    command: &mut std::process::Command,
-    manifest: &toml::Value,
-) -> Result<(), CliError> {
-    let script_key = rust_script_dependency_key(manifest).ok_or_else(|| {
-        CliError::Other(
-            "Rust-script plugin manifest has no direct acacia-script-rs dependency".to_string(),
-        )
-    })?;
-    let mut features = vec![format!("{script_key}/std")];
-    if let Some(dylib_key) = dylib_dependency_key(manifest) {
-        features.push(format!("{dylib_key}/std"));
-    }
-    command.arg("--features").arg(features.join(","));
-    Ok(())
 }
 
 pub(super) fn validate_rust_script_product(
@@ -299,83 +263,35 @@ pub(super) fn validate_rust_script_product(
     Ok(())
 }
 
-/// Read `path`'s exported script manifest and hand the registered host tables
-/// to `extract`.
+/// The host the inspection image has to run on, and the triple it is built for.
 ///
-/// The one place the build crosses the plugin ABI. It loads the artifact,
-/// resolves the canonical manifest getter, registers both record sections into
-/// fresh host tables, and lets the caller take an *owned* projection of them.
-/// The library handle is dropped only after that projection exists, so no thunk
-/// pointer the tables hold is ever read once its code is unmapped.
-pub(super) fn with_dylib_script_registries<T>(
-    plugin_name: &str,
-    path: &Path,
-    extract: impl FnOnce(&NativeScriptRegistry, &NativeDataRegistry) -> Result<T, CliError>,
-) -> Result<T, CliError> {
-    if !path.is_file() {
-        return Err(CliError::Other(format!(
-            "native Rust-script plugin '{plugin_name}' metadata artifact is missing at {}",
-            path.display()
-        )));
+/// A no-std host cannot run the image it would produce, so that case resolves
+/// the native desktop host the way the metadata artifact build always has.
+/// Every other build inspects on the target it is already producing, which for
+/// this step is always a desktop host.
+fn inspection_host(
+    ctx: &BuildContext,
+    target_triple: &str,
+) -> Result<(TargetPlatform, String), CliError> {
+    if !ctx.host_kind().is_no_std() {
+        return Ok((ctx.target, target_triple.to_string()));
     }
-
-    // SAFETY: the just-built artifact remains present and loaded for the whole
-    // inspection. The plugin ABI fixes the symbol's function signature.
-    let library = unsafe { libloading::Library::new(path) }.map_err(|error| {
-        CliError::Other(format!(
-            "failed to inspect native Rust-script plugin '{plugin_name}' at {}: {error}",
-            path.display()
-        ))
-    })?;
-    // SAFETY: script plugins declare the canonical manifest symbol through
-    // `export_scripts!`; the exact ABI type is shared with the runtime.
-    let getter = unsafe { library.get::<ScriptsManifestFn>(SCRIPTS_MANIFEST_SYMBOL) }.map_err(
-        |error| {
-            CliError::Other(format!(
-                "native Rust-script plugin '{plugin_name}' does not export {SCRIPTS_MANIFEST_SYMBOL_STR}: {error}"
-            ))
-        },
-    )?;
-    // SAFETY: the ABI getter returns a pointer to the plugin's static manifest.
-    let manifest_ptr = unsafe { getter() };
-    if manifest_ptr.is_null() {
-        return Err(CliError::Other(format!(
-            "native Rust-script plugin '{plugin_name}' returned a null script manifest"
-        )));
-    }
-    // SAFETY: the non-null pointer is governed by the plugin ABI and remains
-    // live while `library` is held in this function.
-    let manifest: &ScriptManifest = unsafe { &*manifest_ptr };
-    let mut scripts = NativeScriptRegistry::new();
-    let mut data = NativeDataRegistry::new();
-    // SAFETY: the manifest and all of its static slices remain live while the
-    // library handle above is held. The plugin ABI requires every represented
-    // script to be Send + Sync + 'static with matching layout and lifecycle
-    // glue. The registries are dropped before the library and no ECS columns are
-    // created here, so every retained thunk remains callable for its full use.
-    unsafe { register_native_manifest(&mut scripts, &mut data, manifest, None) }.map_err(
-        |error| {
-            CliError::Other(format!(
-                "native Rust-script plugin '{plugin_name}' has invalid metadata: {error}"
-            ))
-        },
-    )?;
-    extract(&scripts, &data)
+    let host =
+        TargetPlatform::detect_native_host().ok_or(CliError::NoStdMetadataHostUnavailable)?;
+    let triple = host
+        .fixed_rust_target()
+        .expect("native desktop hosts have fixed Rust targets")
+        .to_string();
+    Ok((host, triple))
 }
 
-fn merge_script_reference_fields_from_dylib(
+/// Fold one plugin's authored-reference metadata into the build's single table.
+fn merge_script_reference_fields(
     destination: &mut ScriptReferenceFieldRegistry,
     plugin_name: &str,
-    path: &Path,
+    fields: &ScriptReferenceFieldRegistry,
 ) -> Result<(), CliError> {
-    let fields = with_dylib_script_registries(plugin_name, path, |scripts, _data| {
-        scripts.script_reference_fields().map_err(|error| {
-            CliError::Other(format!(
-                "native Rust-script plugin '{plugin_name}' has invalid reference metadata: {error}"
-            ))
-        })
-    })?;
-    destination.merge(&fields).map_err(|error| {
+    destination.merge(fields).map_err(|error| {
         CliError::Other(format!(
             "native Rust-script plugin '{plugin_name}' conflicts with another selected script host: {error}"
         ))

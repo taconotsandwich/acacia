@@ -2,7 +2,7 @@ use super::content_group_assets::ImportOutputIndex;
 use super::content_groups::parse_compression;
 use super::native_plugins::{
     acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
-    snapshot_native_plugin_artifact, validate_rust_script_product, with_dylib_script_registries,
+    snapshot_native_plugin_artifact, validate_rust_script_product,
 };
 use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
 use super::runtime::{

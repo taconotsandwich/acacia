@@ -1,23 +1,25 @@
 // The differential proof behind replacing the dylib inspection with a JSON
 // manifest: one fixture plugin, compiled once, rendered twice.
 //
-// The ABI path is exactly what the build does today - dlopen the artifact,
-// resolve `_acacia_scripts`, register the manifest into host tables. The
-// in-graph path is the play child: a binary that statically links the very same
-// script source and writes the document with the child's own
-// `--emit-script-manifests`, off its own linkme record slices, with no dynamic
-// loading anywhere. Both ends run the one renderer in
+// The ABI path is what the build used to do - dlopen the artifact, resolve
+// `_acacia_scripts`, register the manifest into host tables - and it survives
+// only here, as this test's own truth. The document path is the production one:
+// `script_manifest_inspect` generates an image that links the very same plugin
+// crate, runs it with the play child's `--emit-script-manifests`, and reads back
+// what it wrote off its own linkme record slices, with no dynamic loading
+// anywhere. Both ends run the one renderer in
 // `acacia_script_rs::manifest_json`, so a byte difference between the two
 // canonical documents means the two ways of learning a plugin's scripts have
 // diverged - which is the only thing that could make a consumer reading the
 // JSON wrong where dlopening was right.
 //
-// The two targets are built from a single `cargo build` of a generated package
-// whose lib and bin share one `CARGO_CRATE_NAME`, because the derive stamps
-// script names and catalog ids from it; a name mismatch would fail the
-// comparison for a reason that is not a divergence.
+// The fixture is a plugin crate and nothing else: one source file behind a
+// `["cdylib", "rlib"]` library, so the ABI side loads the cdylib and the
+// generated image links the rlib. Both are built for the same explicit target
+// triple into the fixture's own target directory - the one the inspection build
+// uses - so the engine closure is compiled once for the whole test.
 
-/// The fixture plugin's scripts and data types, `include!`d by both targets.
+/// The fixture plugin's scripts and data types.
 const MANIFEST_FIXTURE_SCRIPTS: &str = r##"
 use acacia_core::AssetRef;
 use acacia_script_rs::{data, script, NodeRef, OnDestroy, ScriptCtx, Start, Update};
@@ -173,43 +175,12 @@ include!("scripts.rs");
 export_scripts!();
 "##;
 
-/// The in-graph root: the same scripts, linked into an image whose command line
-/// is the play child's own, so what the differential reads back is what the
-/// child writes for a project.
-///
-/// It links the child's manifest half only - `default-features = false`, no
-/// engine - because emitting a manifest needs the registry the scripts
-/// registered into, not a running world. A served session is therefore the one
-/// thing this image refuses.
-const MANIFEST_FIXTURE_MAIN: &str = r##"#![allow(dead_code)]
-
-use acacia_play_child::{emit_script_manifests, Command};
-
-include!("scripts.rs");
-
-fn main() -> std::process::ExitCode {
-    match Command::parse(std::env::args_os().skip(1)) {
-        Ok(Command::EmitScriptManifests(path)) => match emit_script_manifests(&path) {
-            Ok(()) => std::process::ExitCode::SUCCESS,
-            Err(error) => fail(error.to_string()),
-        },
-        Ok(Command::Serve) => fail("this image emits manifests and serves nothing".to_string()),
-        Err(error) => fail(error.to_string()),
-    }
-}
-
-fn fail(message: String) -> std::process::ExitCode {
-    eprintln!("manifest-fixture: {message}");
-    std::process::ExitCode::FAILURE
-}
-"##;
-
 /// The fixture plugin's manifest, rendered from a compiled artifact over the ABI
-/// and emitted by a child image that statically links the identical scripts,
+/// and published by the image the build generates for that same plugin crate,
 /// must be the same canonical document byte for byte.
 ///
-/// The nested build is a small graph at opt-level 0 in its own target
-/// directory - the scripts, the manifest model, and the child's manifest half -
+/// The nested builds are a small graph in a target directory private to the
+/// fixture - the scripts, the manifest model, and the child's manifest half -
 /// so this runs with the rest of the suite rather than behind `--ignored`.
 #[test]
 fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
@@ -220,25 +191,24 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
         return;
     };
 
+    let triple = host
+        .fixed_rust_target()
+        .expect("native desktop hosts have fixed Rust targets");
+
     let started = std::time::Instant::now();
     let dir = tempfile::tempdir().expect("a scratch directory for the fixture plugin");
     write_manifest_fixture(dir.path());
     // A target directory private to the fixture: the shared one is locked by the
     // `cargo test` that is running this, and a nested build must never write it.
+    // The inspection build below writes the same one, under the same explicit
+    // target triple, so the engine closure is compiled once between them.
     let target_dir = dir.path().join("target");
-    build_manifest_fixture(dir.path(), &target_dir);
+    build_manifest_fixture(dir.path(), &target_dir, triple);
     let built = started.elapsed();
 
-    let artifacts = target_dir.join("debug");
-    let dylib = artifacts.join(
+    let dylib = target_dir.join(triple).join("debug").join(
         dylib_filename_for_target("manifest-fixture", host).expect("a host plugin dylib name"),
     );
-    let binary = artifacts.join(if matches!(host, TargetPlatform::Windows) {
-        "manifest-fixture.exe"
-    } else {
-        "manifest-fixture"
-    });
-
     let from_dylib = with_dylib_script_registries("manifest-fixture", &dylib, |scripts, data| {
         Ok(acacia_script_rs::ScriptManifestJson::from_registries(
             scripts, data,
@@ -248,25 +218,23 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
     .to_canonical_json()
     .expect("the ABI-side document must render");
 
-    // The child writes the document rather than printing it, so what is
-    // compared is the artifact a consumer reads, not a rendering of it.
-    let emitted = dir.path().join("manifests/scripts.json");
-    let output = std::process::Command::new(&binary)
-        .arg("--emit-script-manifests")
-        .arg(&emitted)
-        .output()
-        .unwrap_or_else(|error| panic!("running {}: {error}", binary.display()));
-    assert!(
-        output.status.success(),
-        "{} exited with {}:\n{}",
-        binary.display(),
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let from_registry = std::fs::read_to_string(&emitted).unwrap_or_else(|error| {
+    // The production path, entered where a project build enters it: the plugin
+    // crate directory. It generates the inspection image, builds it, runs it,
+    // and hands back the document the image wrote - so what is compared is the
+    // artifact a consumer reads, not a rendering of it.
+    let inspected = script_manifest_inspect::inspect_plugin_script_manifest(
+        &manifest_fixture_plugin(dir.path()),
+        host,
+        triple,
+        "debug",
+        false,
+        false,
+    )
+    .expect("the build must publish the fixture plugin's script manifest");
+    let from_registry = std::fs::read_to_string(&inspected.document).unwrap_or_else(|error| {
         panic!(
-            "reading the document the child emitted at {}: {error}",
-            emitted.display()
+            "reading the document the inspection image emitted at {}: {error}",
+            inspected.document.display()
         )
     });
 
@@ -289,17 +257,45 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
         "the two manifest paths disagree:\n{}",
         canonical_json_diff(&from_dylib, &from_registry)
     );
+
+    // The build consumes a projection of the document rather than the text, so
+    // check that the one authored `NodeRef` field survives the round trip.
+    assert_eq!(
+        inspected
+            .reference_fields
+            .fields("manifest_fixture::Loadout"),
+        Some(&[acacia_scripting_core::ScriptReferenceField::direct("target")][..]),
+        "the document's node-reference projection is what the build merges"
+    );
+
     eprintln!(
-        "manifest_differential: {} identical bytes from the dylib and the child; fixture build \
-         {:.1}s, test {:.1}s",
+        "manifest_differential: {} identical bytes from the dylib and the inspection image; \
+         fixture build {:.1}s, test {:.1}s",
         from_dylib.len(),
         built.as_secs_f64(),
         started.elapsed().as_secs_f64()
     );
 }
 
-/// Generate the fixture package: one lib target (the plugin artifact) and one
-/// bin target (a stand-in child image) over one shared source file.
+/// The fixture plugin as the build resolves it out of a project manifest.
+fn manifest_fixture_plugin(dir: &Path) -> acacia_project::native_plugins::ResolvedNativePlugin {
+    let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).expect("the fixture manifest");
+    acacia_project::native_plugins::ResolvedNativePlugin {
+        key: "manifest-fixture".to_string(),
+        package_name: "manifest-fixture".to_string(),
+        library_name: "manifest_fixture".to_string(),
+        crate_dir: dir.to_path_buf(),
+        cargo_manifest: toml::from_str(&manifest).expect("the fixture manifest parses"),
+    }
+}
+
+/// Generate the fixture package: a plugin crate whose library is both the
+/// `cdylib` the ABI side loads and the `rlib` the generated inspection image
+/// links, so one compilation of one source file serves both ends.
+///
+/// It carries no `[profile.*]` of its own: the inspection crate the build
+/// generates carries none either, and two different profiles over one target
+/// directory would compile the shared engine crates twice.
 fn write_manifest_fixture(dir: &Path) {
     let crates = workspace_root().join("crates");
     let src = dir.join("src");
@@ -310,16 +306,12 @@ fn write_manifest_fixture(dir: &Path) {
             "[package]\nname = \"manifest-fixture\"\nversion = \"0.1.0\"\n\
              edition = \"2021\"\npublish = false\n\n\
              [workspace]\n\n\
-             [lib]\nname = \"manifest_fixture\"\ncrate-type = [\"cdylib\"]\n\n\
-             [[bin]]\nname = \"manifest-fixture\"\npath = \"src/main.rs\"\n\n\
-             [profile.dev]\ndebug = false\nincremental = false\n\n\
+             [lib]\nname = \"manifest_fixture\"\ncrate-type = [\"cdylib\", \"rlib\"]\n\n\
              [dependencies]\n\
              acacia-core = {{ path = \"{core}\", default-features = false }}\n\
-             acacia-play-child = {{ path = \"{play_child}\", default-features = false }}\n\
              acacia-script-rs = {{ path = \"{script_rs}\" }}\n\
              acacia-scripting-core = {{ path = \"{scripting_core}\", default-features = false }}\n",
             core = crates.join("acacia-core").display(),
-            play_child = crates.join("acacia-play-child").display(),
             script_rs = crates.join("acacia-script-rs").display(),
             scripting_core = crates.join("acacia-scripting-core").display(),
         ),
@@ -327,7 +319,6 @@ fn write_manifest_fixture(dir: &Path) {
     .expect("the fixture manifest");
     std::fs::write(src.join("scripts.rs"), MANIFEST_FIXTURE_SCRIPTS).expect("the fixture scripts");
     std::fs::write(src.join("lib.rs"), MANIFEST_FIXTURE_LIB).expect("the fixture lib root");
-    std::fs::write(src.join("main.rs"), MANIFEST_FIXTURE_MAIN).expect("the fixture bin root");
     // Resolve against the versions this checkout already has on disk, so the
     // offline build below needs nothing the workspace build did not need.
     let lock = workspace_root().join("Cargo.lock");
@@ -336,19 +327,20 @@ fn write_manifest_fixture(dir: &Path) {
     }
 }
 
-/// Build both fixture targets.
+/// Build the fixture library.
 ///
 /// The preferred build is hermetic: the workspace's own lock file, resolved
 /// offline against what this checkout already has on disk. If that lock does
 /// not survive resolution of this much smaller graph, fall back to a plain
-/// resolve rather than failing the differential on a packaging detail.
-fn build_manifest_fixture(dir: &Path, target_dir: &Path) {
-    let (ok, first) = run_fixture_cargo(dir, target_dir, true);
+/// resolve rather than failing the differential on a packaging detail. The lock
+/// that survives is the one the inspection build inherits from the plugin.
+fn build_manifest_fixture(dir: &Path, target_dir: &Path, triple: &str) {
+    let (ok, first) = run_fixture_cargo(dir, target_dir, triple, true);
     if ok {
         return;
     }
     let _ = std::fs::remove_file(dir.join("Cargo.lock"));
-    let (ok, second) = run_fixture_cargo(dir, target_dir, false);
+    let (ok, second) = run_fixture_cargo(dir, target_dir, triple, false);
     assert!(
         ok,
         "building the manifest fixture plugin failed.\n--- offline, workspace lock ---\n{first}\
@@ -359,7 +351,12 @@ fn build_manifest_fixture(dir: &Path, target_dir: &Path) {
 /// One `cargo build` of the fixture package. The output is captured and dropped
 /// on success on purpose: a nested build's own diagnostics must never land in
 /// this suite's log, where they would read as warnings from this crate.
-fn run_fixture_cargo(dir: &Path, target_dir: &Path, offline: bool) -> (bool, String) {
+fn run_fixture_cargo(
+    dir: &Path,
+    target_dir: &Path,
+    triple: &str,
+    offline: bool,
+) -> (bool, String) {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     let mut command = std::process::Command::new(cargo);
     command.arg("build");
@@ -367,7 +364,7 @@ fn run_fixture_cargo(dir: &Path, target_dir: &Path, offline: bool) -> (bool, Str
         command.arg("--offline");
     }
     let output = command
-        .args(["--lib", "--bins"])
+        .args(["--lib", "--target", triple])
         .current_dir(dir)
         // The suite's own target directory is held by the `cargo test` running
         // this; the fixture gets a private one inside its scratch directory.
@@ -408,4 +405,77 @@ fn canonical_json_diff(dylib: &str, registry: &str) -> String {
         report.push_str(&format!("{:>5} + registry: {r}\n", index + 1));
     }
     report
+}
+
+/// Read `path`'s exported script manifest and hand the registered host tables to
+/// `extract`.
+///
+/// The build's own dlopen, kept here as this test's truth after production
+/// stopped needing it. It loads the artifact, resolves the canonical manifest
+/// getter, registers both record sections into fresh host tables, and lets the
+/// caller take an *owned* projection of them. The library handle is dropped only
+/// after that projection exists, so no thunk pointer the tables hold is ever
+/// read once its code is unmapped.
+fn with_dylib_script_registries<T>(
+    plugin_name: &str,
+    path: &Path,
+    extract: impl FnOnce(
+        &acacia_script_rs::NativeScriptRegistry,
+        &acacia_script_rs::NativeDataRegistry,
+    ) -> Result<T, CliError>,
+) -> Result<T, CliError> {
+    use acacia_script_rs::{
+        register_native_manifest, NativeDataRegistry, NativeScriptRegistry, ScriptManifest,
+        ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR,
+    };
+
+    if !path.is_file() {
+        return Err(CliError::Other(format!(
+            "native Rust-script plugin '{plugin_name}' artifact is missing at {}",
+            path.display()
+        )));
+    }
+
+    // SAFETY: the just-built artifact remains present and loaded for the whole
+    // inspection. The plugin ABI fixes the symbol's function signature.
+    let library = unsafe { libloading::Library::new(path) }.map_err(|error| {
+        CliError::Other(format!(
+            "failed to inspect native Rust-script plugin '{plugin_name}' at {}: {error}",
+            path.display()
+        ))
+    })?;
+    // SAFETY: script plugins declare the canonical manifest symbol through
+    // `export_scripts!`; the exact ABI type is shared with the runtime.
+    let getter = unsafe { library.get::<ScriptsManifestFn>(SCRIPTS_MANIFEST_SYMBOL) }.map_err(
+        |error| {
+            CliError::Other(format!(
+                "native Rust-script plugin '{plugin_name}' does not export {SCRIPTS_MANIFEST_SYMBOL_STR}: {error}"
+            ))
+        },
+    )?;
+    // SAFETY: the ABI getter returns a pointer to the plugin's static manifest.
+    let manifest_ptr = unsafe { getter() };
+    if manifest_ptr.is_null() {
+        return Err(CliError::Other(format!(
+            "native Rust-script plugin '{plugin_name}' returned a null script manifest"
+        )));
+    }
+    // SAFETY: the non-null pointer is governed by the plugin ABI and remains
+    // live while `library` is held in this function.
+    let manifest: &ScriptManifest = unsafe { &*manifest_ptr };
+    let mut scripts = NativeScriptRegistry::new();
+    let mut data = NativeDataRegistry::new();
+    // SAFETY: the manifest and all of its static slices remain live while the
+    // library handle above is held. The plugin ABI requires every represented
+    // script to be Send + Sync + 'static with matching layout and lifecycle
+    // glue. The registries are dropped before the library and no ECS columns are
+    // created here, so every retained thunk remains callable for its full use.
+    unsafe { register_native_manifest(&mut scripts, &mut data, manifest, None) }.map_err(
+        |error| {
+            CliError::Other(format!(
+                "native Rust-script plugin '{plugin_name}' has invalid metadata: {error}"
+            ))
+        },
+    )?;
+    extract(&scripts, &data)
 }

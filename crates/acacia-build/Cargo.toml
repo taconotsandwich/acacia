@@ -70,8 +70,11 @@ thiserror.workspace = true
 tempfile.workspace = true
 toml.workspace = true
 uuid = { workspace = true }
-libloading.workspace = true
 
 [dev-dependencies]
 acacia-import = { path = "../acacia-import", features = ["import-worker-fixtures"] }
+# The manifest differential's ABI side is the only dlopen left in this crate:
+# it loads a compiled fixture plugin so the document the build now reads can be
+# checked against the manifest that plugin exports.
+libloading.workspace = true
 acacia-shader = { path = "../acacia-shader", default-features = false }

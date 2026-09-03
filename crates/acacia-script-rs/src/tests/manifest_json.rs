@@ -6,7 +6,9 @@ use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use super::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
+use acacia_scripting_core::ScriptReferenceField;
+
+use super::{FieldJson, ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::abi::SCRIPT_ABI_REVISION;
 use crate::callbacks::Update;
@@ -93,4 +95,80 @@ fn canonical_document_sorts_scripts_and_object_keys() {
             .to_canonical_json()
             .expect("canonical text renders")
     );
+}
+
+/// A document read back from its own text declares exactly the node-reference
+/// fields a loaded plugin would have declared. This is the whole of what the
+/// build needs from a script host, so it is what lets the build read the
+/// document instead of loading the plugin.
+#[test]
+fn a_parsed_document_projects_the_node_reference_fields() {
+    let mut scripts = Vec::new();
+    scripts.push(script_json(
+        "fixture::Alpha",
+        &[
+            ("target", "node_ref"),
+            ("speed", "f32"),
+            ("owner", "node_ref"),
+        ],
+    ));
+    scripts.push(script_json("fixture::Zulu", &[("label", "string")]));
+    let document = ScriptManifestJson {
+        schema: SCRIPT_MANIFEST_JSON_SCHEMA,
+        abi_revision: SCRIPT_ABI_REVISION,
+        scripts,
+        data: Vec::new(),
+    };
+
+    let text = document
+        .to_canonical_json()
+        .expect("canonical text renders");
+    let parsed: ScriptManifestJson =
+        serde_json::from_str(&text).expect("the canonical text parses back");
+    assert_eq!(parsed, document);
+
+    let references = parsed
+        .script_reference_fields()
+        .expect("distinct script names project without a conflict");
+    assert_eq!(
+        references.fields("fixture::Alpha"),
+        Some(
+            &[
+                ScriptReferenceField::direct("target"),
+                ScriptReferenceField::direct("owner"),
+            ][..]
+        ),
+        "every node_ref field is declared, in the document's own field order"
+    );
+    // A script without references still owns its (empty) entry, so a node that
+    // names it is not mistaken for one no script host owns.
+    assert_eq!(references.fields("fixture::Zulu"), Some(&[][..]));
+}
+
+/// A minimal script entry carrying `fields`, given as `(name, kind)` pairs.
+fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
+    ScriptJson {
+        name: name.to_string(),
+        type_id: 0,
+        callback_mask: 0,
+        execution_order: 0,
+        size: 0,
+        align: 1,
+        component_reads: Vec::new(),
+        component_writes: Vec::new(),
+        resource_reads: Vec::new(),
+        resource_writes: Vec::new(),
+        event_reads: Vec::new(),
+        fields: fields
+            .iter()
+            .map(|(name, kind)| FieldJson {
+                name: name.to_string(),
+                kind: kind.to_string(),
+                list: false,
+                asset_type: None,
+                default: None,
+            })
+            .collect(),
+        layout_claims: Vec::new(),
+    }
 }
