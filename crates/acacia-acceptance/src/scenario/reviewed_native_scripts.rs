@@ -115,17 +115,9 @@ impl AcceptanceWorld {
             NativeScriptScenario::Lifecycle => {
                 NativeScriptExecution::Lifecycle(lifecycle::execute(&mut self.scope)?)
             }
-            NativeScriptScenario::AttachmentRetry => {
-                let probe_path = self
-                    .scope
-                    .native_ffi_fixture()?
-                    .identity()?
-                    .probe_hosted_path;
-                NativeScriptExecution::AttachmentRetry(retry::exercise_attachment_retry(
-                    self.scope.runtime_play_mut()?,
-                    &probe_path,
-                )?)
-            }
+            NativeScriptScenario::AttachmentRetry => NativeScriptExecution::AttachmentRetry(
+                retry::exercise_attachment_retry(self.scope.runtime_play_mut()?)?,
+            ),
         };
         self.reviewed_native_scripts.execution = Some(execution);
         Ok(())

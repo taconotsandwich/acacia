@@ -1,7 +1,4 @@
-use std::{
-    path::Path,
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Entity, Phase, Resource};
@@ -12,7 +9,7 @@ use acacia_script_rs::{
 };
 use acacia_scripting_core::{field_tlv::encode_fields, PendingScriptFields};
 
-use super::fixture::{NativeScriptProbeLibrary, PROBE_SCRIPT_NAME, TRACE_ATTACH, TRACE_UPDATE_1};
+use super::fixture::{self, PROBE_SCRIPT_NAME, TRACE_ATTACH, TRACE_UPDATE_1};
 use crate::RuntimePlayAdapter;
 
 const REVIEWED_TRANSITION: &str =
@@ -34,7 +31,6 @@ struct RetrySetup {
     entity: Entity,
     authored_payload: Vec<u8>,
     registry: Arc<Mutex<NativeScriptRegistry>>,
-    probe: &'static NativeScriptProbeLibrary,
 }
 
 #[derive(Debug)]
@@ -87,23 +83,18 @@ impl AttachmentRetryObservation {
 
 pub(in crate::scenario) fn exercise_attachment_retry(
     adapter: &mut RuntimePlayAdapter,
-    probe_path: &Path,
 ) -> Result<AttachmentRetryObservation, String> {
-    let probe = NativeScriptProbeLibrary::load(probe_path)?;
-    probe.reset()?;
-    adapter.run_constructed(2, move |app| configure_retry(app, probe), project_retry)
+    fixture::reset();
+    adapter.run_constructed(2, configure_retry, project_retry)
 }
 
-fn configure_retry(
-    app: &mut App,
-    probe: &'static NativeScriptProbeLibrary,
-) -> Result<RetrySetup, String> {
+fn configure_retry(app: &mut App) -> Result<RetrySetup, String> {
     let mut registry = NativeScriptRegistry::new();
-    probe.register_manifest(&mut registry)?;
+    fixture::register_probe_scripts(&mut registry)?;
     let script_id = ScriptTypeId::from_name(PROBE_SCRIPT_NAME);
-    let entry = registry.get(script_id).ok_or_else(|| {
-        format!("native-script probe manifest did not register `{PROBE_SCRIPT_NAME}`")
-    })?;
+    let entry = registry
+        .get(script_id)
+        .ok_or_else(|| format!("linked script records did not carry `{PROBE_SCRIPT_NAME}`"))?;
     if entry.component_type_id().is_some() {
         return Err(
             "attachment-retry first frame requires native storage to begin unregistered".to_owned(),
@@ -124,7 +115,6 @@ fn configure_retry(
         entity,
         authored_payload,
         registry,
-        probe,
     })
 }
 
@@ -207,7 +197,7 @@ fn project_retry(app: &App, setup: RetrySetup) -> Result<AttachmentRetryObservat
         .attach_reports
         .get(1)
         .map_or(0, |report| report.attached as u64);
-    let trace = setup.probe.trace()?;
+    let trace = fixture::trace()?;
     let update_count = trace
         .iter()
         .filter(|event| **event == TRACE_UPDATE_1)

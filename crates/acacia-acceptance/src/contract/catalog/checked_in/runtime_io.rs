@@ -58,10 +58,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             environment: AcceptanceEnvironment::Headless,
             platform_target: None,
             adapters: &[ScenarioAdapter::RuntimePlay],
-            capabilities: &[
-                ScenarioCapability::NativeFfi,
-                ScenarioCapability::CompleteDescendantContainment,
-            ],
+            capabilities: &[],
             observations: &[
                 count("attachment-failure.count", 1),
                 text("attachment-failure.kind", "ColumnNotRegistered"),

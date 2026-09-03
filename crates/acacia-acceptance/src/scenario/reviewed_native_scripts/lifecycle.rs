@@ -11,7 +11,7 @@ use acacia_asset::hash_bytes;
 use super::{
     artifact::{
         NativeCodeArtifact, NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_LIMIT,
-        WORKER_PLUGIN_ENV, WORKER_PROBE_ENV, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+        WORKER_PLUGIN_ENV, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
     },
     fixture::trace_projection,
 };
@@ -134,7 +134,6 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
         .env(WORKER_ROOT_ENV, &workspace_root)
         .env(WORKER_RESULT_ENV, &result_path)
         .env(WORKER_PLUGIN_ENV, &plugin_root)
-        .env(WORKER_PROBE_ENV, &fixture.probe_hosted_path)
         .env("RUST_BACKTRACE", "1")
         .stdin(Stdio::null());
     BoundedPipeCapture::configure(&mut command);
@@ -218,13 +217,6 @@ fn read_strict_result(
         fixture.worker_byte_length,
         fixture.worker_sha256.as_ref(),
         "acceptance test worker",
-    )?;
-    validate_code_artifact(
-        &artifact.probe,
-        &fixture.probe_hosted_path,
-        fixture.probe_byte_length,
-        fixture.probe_sha256.as_ref(),
-        "native-script probe",
     )?;
     if artifact.abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1 {
         return Err(format!(

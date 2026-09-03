@@ -16,6 +16,7 @@ harness = false
 test = false
 
 [dependencies]
+acacia-acceptance-native-script-probe = { path = "test-support/native-script-probe" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
@@ -38,7 +39,7 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }

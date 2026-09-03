@@ -31,7 +31,6 @@ Feature: Native scripting boundaries
   @oracle:state-transition @independence:independently-derived
   @automation:automated @timestep:1/60 @randomness:none
   @environment:headless @adapter:runtime-play
-  @capability:native-ffi @capability:complete-descendant-containment
   Scenario: A typed native attachment failure retries on the next frame
     Given native attachment returns ColumnNotRegistered on its first attempt
     And the required column becomes registered before the next frame

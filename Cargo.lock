@@ -74,6 +74,7 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia-acceptance-native-script-probe",
  "acacia-app",
  "acacia-asset",
  "acacia-binary",
@@ -124,6 +125,13 @@ dependencies = [
  "tree-sitter",
  "tree-sitter-javascript",
  "wasmparser",
+]
+
+[[package]]
+name = "acacia-acceptance-native-script-probe"
+version = "0.1.0"
+dependencies = [
+ "acacia-script-rs",
 ]
 
 [[package]]

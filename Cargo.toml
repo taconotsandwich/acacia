@@ -127,6 +127,7 @@ members = [
     "crates/acacia-net-derive",
     "crates/acacia-script-rs-derive",
     "crates/acacia-acceptance",
+    "crates/acacia-acceptance/test-support/native-script-probe",
 ]
 
 [workspace.package]
