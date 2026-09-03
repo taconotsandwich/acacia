@@ -12,7 +12,6 @@ use crate::mounted::MountedDom;
 mod canvas_sync;
 mod controls;
 pub(crate) mod coordinates;
-mod gpu_upload;
 mod inline_layout;
 mod input;
 mod layout;
@@ -53,8 +52,6 @@ use crate::dom::DomTree;
 #[cfg(test)]
 use crate::geometry_cache::NodeGeometry;
 #[cfg(test)]
-use crate::integration::ResolvedUiImage;
-#[cfg(test)]
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 #[cfg(test)]
 use crate::{css_loader::CascadingStyleSheets, transition};
@@ -64,7 +61,7 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 #[cfg(test)]
 use acacia_ui_paint::{
-    BatchKind, UiBatch, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
+    BatchKind, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
     UiWorldSpaceDrawList,
 };
 #[cfg(test)]
@@ -83,11 +80,6 @@ pub use canvas_sync::{
     UICanvasBuildConfig,
 };
 #[cfg(test)]
-use gpu_upload::{nine_slice_instance_uvs, ordinary_image_resolution};
-#[cfg(test)]
-use gpu_upload::{resolved_ui_image_instances_into, ui_image_keys_into};
-pub use gpu_upload::{ui_gpu_upload_system, ui_gpu_upload_with_device};
-#[cfg(test)]
 use input::canvas_pointer_position;
 pub use input::{
     canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window, ui_input_system,
@@ -103,8 +95,6 @@ use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucke
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};
-#[cfg(test)]
-use std::collections::HashSet;
 pub(crate) use style::UiTransitionScratch;
 #[cfg(test)]
 use style::{resolve_styles_for_canvas, tick_transitions_for_canvas};

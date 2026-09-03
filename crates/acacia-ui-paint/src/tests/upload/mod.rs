@@ -1,0 +1,177 @@
+use super::*;
+
+use crate::batch::UiBatch;
+use crate::instance::{UiImageDrawInstance, UiTextInstance};
+
+mod background;
+mod nine_slice;
+
+fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {
+    UiBatch {
+        kind: BatchKind::Image,
+        instance_start,
+        instance_count,
+        scissor: None,
+        image_source: Some(UiImageSource::Asset(source.to_string())),
+    }
+}
+
+fn quad(x: f32) -> UiImageDrawInstance {
+    UiImageDrawInstance {
+        instance: UiTextInstance {
+            position: [x, 0.0],
+            size: [16.0, 16.0],
+            uv_min: [0.0, 0.0],
+            uv_max: [1.0, 1.0],
+            color: [1.0, 1.0, 1.0, 1.0],
+        },
+        background: None,
+    }
+}
+
+#[test]
+fn sprite_image_uvs_rewrite_matching_image_batches() {
+    let mut draw_list = UiDrawList::new();
+    draw_list.image_instances = vec![quad(0.0), quad(16.0), quad(32.0)];
+    draw_list.batches = vec![image_batch("hero", 0, 2), image_batch("background", 2, 1)];
+
+    let mut sprite_uvs = HashMap::new();
+    sprite_uvs.insert(
+        UiImageSource::Asset("hero".to_string()),
+        ResolvedUiImage {
+            uv_min: [0.25, 0.5],
+            uv_max: [0.5, 0.75],
+            size_px: [64.0, 64.0],
+        },
+    );
+
+    let mut instances = Vec::new();
+    resolved_ui_image_instances_into(&draw_list, &sprite_uvs, &mut instances);
+    assert_eq!(instances[0].uv_min, [0.25, 0.5]);
+    assert_eq!(instances[0].uv_max, [0.5, 0.75]);
+    assert_eq!(instances[1].uv_min, [0.25, 0.5]);
+    assert_eq!(instances[1].uv_max, [0.5, 0.75]);
+    assert_eq!(instances[2].uv_min, [0.0, 0.0]);
+    assert_eq!(instances[2].uv_max, [1.0, 1.0]);
+}
+
+#[test]
+fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
+    let mut draw_list = UiDrawList::new();
+    draw_list.image_instances = vec![quad(0.0)];
+    draw_list.batches = vec![UiBatch {
+        kind: BatchKind::Image,
+        instance_start: 0,
+        instance_count: 1,
+        scissor: None,
+        image_source: Some(UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+            acacia_window::WindowId(1),
+            acacia_ui_api::UiElementId::new(4, 1),
+        ))),
+    }];
+
+    let mut instances = Vec::new();
+    resolved_ui_image_instances_into(&draw_list, &HashMap::new(), &mut instances);
+    assert_eq!(instances[0].uv_min, [0.0, 0.0]);
+    assert_eq!(instances[0].uv_max, [1.0, 1.0]);
+}
+
+#[test]
+fn ui_image_sources_reuses_seen_scratch() {
+    let mut draw_list = UiDrawList::new();
+    draw_list.batches = vec![
+        image_batch("hero", 0, 1),
+        image_batch("hero", 1, 1),
+        image_batch("ignored", 2, 0),
+        UiBatch {
+            kind: BatchKind::Rect,
+            instance_start: 0,
+            instance_count: 1,
+            scissor: None,
+            image_source: Some(UiImageSource::Asset("not-image".to_string())),
+        },
+        image_batch("background", 3, 1),
+    ];
+    let expected = vec![
+        UiImageSource::Asset("hero".to_string()),
+        UiImageSource::Asset("background".to_string()),
+    ];
+    let mut sources = Vec::new();
+    let mut seen = HashSet::new();
+
+    ui_image_sources_into(&draw_list, &mut sources, &mut seen);
+    let seen_capacity = seen.capacity();
+    assert_eq!(sources, expected);
+    assert!(seen_capacity >= 2);
+    assert!(seen.is_empty());
+
+    sources.clear();
+    ui_image_sources_into(&draw_list, &mut sources, &mut seen);
+    assert_eq!(sources, expected);
+    assert_eq!(seen.capacity(), seen_capacity);
+    assert!(seen.is_empty());
+}
+
+#[test]
+fn a_dynamic_source_is_never_asked_of_the_catalog() {
+    let mut draw_list = UiDrawList::new();
+    draw_list.batches = vec![UiBatch {
+        kind: BatchKind::Image,
+        instance_start: 0,
+        instance_count: 1,
+        scissor: None,
+        image_source: Some(UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+            acacia_window::WindowId(1),
+            acacia_ui_api::UiElementId::new(4, 1),
+        ))),
+    }];
+    let mut sources = Vec::new();
+    let mut seen = HashSet::new();
+    ui_image_sources_into(&draw_list, &mut sources, &mut seen);
+    assert!(sources.is_empty());
+}
+
+#[test]
+fn the_view_matrix_count_covers_the_highest_index_any_list_uses() {
+    let mut world = World::new();
+    let mut overlay = UiOverlayDrawList::new();
+    overlay.entries.push(entry_with_view(0));
+    let mut world_space = UiWorldSpaceDrawList::new();
+    world_space.entries.push(entry_with_view(3));
+    world.insert_resource(overlay);
+    world.insert_resource(world_space);
+
+    assert_eq!(ui_view_matrix_count(&world), 4);
+}
+
+#[test]
+fn only_dedicated_screen_views_get_their_own_orthographic_matrix() {
+    let mut world = World::new();
+    let mut overlay = UiOverlayDrawList::new();
+    overlay.entries.push(entry_with_view(0));
+    overlay.entries.push(entry_with_view(2));
+    world.insert_resource(overlay);
+
+    let mut matrices = Vec::new();
+    ui_screen_view_matrices_into(&world, &mut matrices);
+    assert_eq!(matrices, vec![(2usize, [640.0, 480.0])]);
+}
+
+fn entry_with_view(view_index: u32) -> UiCanvasDrawEntry {
+    UiCanvasDrawEntry {
+        entity: acacia_core::Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        view_index,
+        layout_size: [640.0, 480.0],
+        screen_rect: None,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: false,
+        face_camera: false,
+        batch_start: 0,
+        batch_count: 0,
+    }
+}

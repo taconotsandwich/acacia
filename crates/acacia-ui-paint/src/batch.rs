@@ -6,6 +6,10 @@ use crate::instance::{
     UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 
+/// What a draw list reports for the primary window before anything has told it
+/// otherwise.
+pub const DEFAULT_PRIMARY_WINDOW_SIZE: [f32; 2] = [1920.0, 1080.0];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
     Rect,
@@ -55,6 +59,10 @@ pub struct UiDrawList {
     /// batches (a single full-image quad) are absent and use the resolved atlas
     /// rect directly.
     pub nine_slice: HashMap<usize, NineSliceSource>,
+    /// The primary window's logical size as the frame that built this list saw
+    /// it. The screen view matrix every overlay batch samples is built from it,
+    /// so it travels with the list rather than being read back out of the UI.
+    pub primary_window_size: [f32; 2],
 }
 
 #[derive(Debug, Clone)]
@@ -146,6 +154,7 @@ impl UiDrawList {
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
             nine_slice: HashMap::new(),
+            primary_window_size: DEFAULT_PRIMARY_WINDOW_SIZE,
         }
     }
 
@@ -156,6 +165,7 @@ impl UiDrawList {
         self.shadow_instances.clear();
         self.image_instances.clear();
         self.nine_slice.clear();
+        self.primary_window_size = DEFAULT_PRIMARY_WINDOW_SIZE;
     }
 }
 

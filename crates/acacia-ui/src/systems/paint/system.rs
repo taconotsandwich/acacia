@@ -157,7 +157,15 @@ pub fn ui_paint_system(world: &mut World) {
         }
     }
 
-    let draw_list = overlay_builder.finish();
+    let mut draw_list = overlay_builder.finish();
+    // The window screen-space UI is measured against. Upload sees only the
+    // draw list, so the size it builds the default view matrix from travels
+    // on the list rather than being read from the window resources again.
+    draw_list.primary_window_size = frame_context
+        .window_sizes
+        .get(&PRIMARY_WINDOW_ID)
+        .map(|&(width, height)| [width, height])
+        .unwrap_or(DEFAULT_PRIMARY_WINDOW_SIZE);
 
     if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
         *existing = draw_list;

@@ -20,12 +20,18 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
 acacia-image = { path = "../acacia-image", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-window = { path = "../acacia-window" }
 bytemuck = { workspace = true }
 glam = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

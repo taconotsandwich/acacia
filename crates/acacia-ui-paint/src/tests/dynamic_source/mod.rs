@@ -82,3 +82,82 @@ fn a_refusal_says_which_counts_disagreed() {
     assert!(text.contains("48"), "{text}");
     assert!(text.contains("12"), "{text}");
 }
+
+// -----------------------------------------------------------------------
+// Admission: what the registry refuses before any device is involved
+// -----------------------------------------------------------------------
+
+fn frame(width: u32, height: u32, pixels: &[u8]) -> UiDynamicFrame<'_> {
+    UiDynamicFrame {
+        width,
+        height,
+        revision: 1,
+        pixels,
+    }
+}
+
+#[test]
+fn an_unregistered_source_is_refused() {
+    let sources = UiDynamicImageSources::new();
+    assert!(matches!(
+        sources.admit(id(1, 0, 1), &frame(1, 1, &[0; 4])),
+        Err(UiDynamicSourceRefusal::Unregistered)
+    ));
+}
+
+#[test]
+fn a_zero_sized_frame_is_refused() {
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    assert!(matches!(
+        sources.admit(id(1, 0, 1), &frame(0, 4, &[])),
+        Err(UiDynamicSourceRefusal::ZeroSized)
+    ));
+    assert!(matches!(
+        sources.admit(id(1, 0, 1), &frame(4, 0, &[])),
+        Err(UiDynamicSourceRefusal::ZeroSized)
+    ));
+}
+
+#[test]
+fn a_frame_whose_pixels_do_not_match_its_size_is_refused() {
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    assert!(matches!(
+        sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 12])),
+        Err(UiDynamicSourceRefusal::PixelCountMismatch {
+            expected: 16,
+            found: 12,
+        })
+    ));
+}
+
+#[test]
+fn a_well_formed_frame_is_admitted_with_the_registered_format() {
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    assert_eq!(
+        sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])).ok(),
+        Some(UiDynamicSourceFormat::Rgba8)
+    );
+}
+
+#[test]
+fn pumps_run_in_registration_order() {
+    fn first(_: &acacia_ecs::World, _: &mut UiDynamicFrameSink<'_>) {}
+    fn second(_: &acacia_ecs::World, _: &mut UiDynamicFrameSink<'_>) {}
+
+    let mut pumps = UiDynamicFramePumps::new();
+    assert!(pumps.is_empty());
+    pumps.register(first);
+    pumps.register(second);
+    assert_eq!(pumps.len(), 2);
+    assert!(std::ptr::fn_addr_eq(
+        pumps.pumps()[0],
+        first as UiDynamicFramePump
+    ));
+    assert!(std::ptr::fn_addr_eq(
+        pumps.pumps()[1],
+        second as UiDynamicFramePump
+    ));
+}

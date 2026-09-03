@@ -10,22 +10,23 @@ pub mod painter;
 pub mod pipeline;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
+pub mod upload;
 
 pub use authored_features::register_authored_feature_constructors;
 pub use batch::{
     BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList, DEFAULT_PRIMARY_WINDOW_SIZE,
 };
 pub use batcher::build_draw_list;
 pub use dynamic_source::{
-    UiDynamicFrame, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
-    UiDynamicSourceRefusal,
+    UiDynamicFrame, UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink,
+    UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId, UiDynamicSourceRefusal,
 };
 pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
-pub use gpu_buffers::{DynamicSourceEntry, ImageTextureEntry, UiGpuBuffers};
+pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
     UiBackgroundSizeValue, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
@@ -34,3 +35,7 @@ pub use instance::{
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
 pub use pipeline::UiPipelineRes;
+pub use upload::resolvers::{
+    ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers,
+};
+pub use upload::{register_ui_image_loader, ui_gpu_upload_system};

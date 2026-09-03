@@ -8,7 +8,7 @@ publish = false
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "audio"]
-ui = ["authoring", "dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout", "dep:acacia-gpu"]
+ui = ["authoring", "dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout"]
 # The package's data-only authoring surface: the element and attributes the UI
 # compiler merges into the authoring manifest. No decoding, no UI pipeline.
 authoring = ["dep:acacia-api-desc", "dep:acacia-ui-api"]
@@ -30,7 +30,6 @@ acacia-ui        = { path = "../acacia-ui", optional = true }
 acacia-ui-api    = { path = "../acacia-ui-api", optional = true }
 acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
-acacia-gpu       = { path = "../acacia-gpu", default-features = false, optional = true }
 
 # Audio routing + A/V sync (optional, on by default).
 acacia-audio     = { path = "../acacia-audio", optional = true }

@@ -14,8 +14,8 @@
 //!   keeps a [`crate::VideoPlayback`] per element in sync with its attributes
 //!   (`src`, `loop`, `autoplay`, `playback-speed`), applies queued transport
 //!   commands, and advances the playback clock.
-//! * [`video_ui_bind_system`] (PreRender) submits each changed decoded frame to
-//!   the element's dynamic image source.
+//! * [`video_ui_bind_pump`] (a paint frame pump, run from the UI's GPU upload)
+//!   submits each changed decoded frame to the element's dynamic image source.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
@@ -31,7 +31,7 @@ use acacia_loader::{AssetError, AssetServer, Handle, HandleState};
 use acacia_ui::{UiExtensionElement, UiExtensionFrame, UiMountedExtension};
 use uuid::Uuid;
 
-pub use bind::video_ui_bind_system;
+pub use bind::video_ui_bind_pump;
 pub use transport::VideoCommand;
 
 mod bind;

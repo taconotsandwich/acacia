@@ -36,3 +36,19 @@ fn plugin_registers_the_video_ui_extension() {
     assert!(extensions.contains(crate::authoring::VIDEO_RUNTIME_EXTENSION));
     assert!(app.world.get_resource::<UiVideoStreams>().is_some());
 }
+
+#[test]
+#[cfg(feature = "ui")]
+fn plugin_registers_the_video_ui_frame_pump() {
+    let mut app = App::new();
+    app.add_plugin(VideoPlugin);
+    app.add_plugin(VideoPlugin);
+
+    let pumps = app
+        .world
+        .get_resource::<acacia_ui_paint::UiDynamicFramePumps>()
+        .expect("the plugin registers the frame-pump resource");
+    // Registered once, however many times the plugin is installed: frames are
+    // offered to paint exactly one time per frame.
+    assert_eq!(pumps.len(), 1);
+}

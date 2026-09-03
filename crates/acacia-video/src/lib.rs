@@ -50,4 +50,4 @@ pub use plugin::VideoPlugin;
 pub use stream::StreamState;
 
 #[cfg(feature = "ui")]
-pub use ui::{video_ui_bind_system, UiVideoStreams, VideoCommand, VideoUiExtension};
+pub use ui::{video_ui_bind_pump, UiVideoStreams, VideoCommand, VideoUiExtension};

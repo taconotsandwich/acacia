@@ -5,7 +5,9 @@ use acacia_ecs::Resource;
 use acacia_image::{ImageFormat, Texture};
 
 use crate::dynamic_source::UiDynamicSourceId;
-use crate::instance::{UiImageGpuInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{
+    UiImageGpuInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+};
 use crate::pipeline::UiPipelineRes;
 
 mod allocation;
@@ -113,15 +115,11 @@ fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
     true
 }
 
+/// One image's GPU residency: the texture its pixels live in, the bind group
+/// that samples it, and -- for a dynamic source -- the frame revision that was
+/// last uploaded into it. A catalog image has no revisions and leaves that at
+/// zero.
 pub struct ImageTextureEntry {
-    pub texture: acacia_gpu::api::Texture,
-    pub view: acacia_gpu::api::TextureView,
-    pub bind_group: acacia_gpu::api::BindGroup,
-}
-
-/// One dynamic source's GPU residency: the texture its frames land in, the
-/// bind group that samples it, and the revision that was last uploaded.
-pub struct DynamicSourceEntry {
     pub texture: acacia_gpu::api::Texture,
     pub view: acacia_gpu::api::TextureView,
     pub bind_group: acacia_gpu::api::BindGroup,
@@ -152,13 +150,12 @@ pub struct UiGpuBuffers {
     pub view_capacity: usize,
     pub view_stride: u32,
 
-    pub image_textures: HashMap<String, ImageTextureEntry>,
-
-    /// Persistent GPU residency for dynamic image sources, one entry per
-    /// registered source. Each owns its own texture, so several sources are
-    /// presented in the same frame; a texture is reallocated only when its
-    /// dimensions change.
-    dynamic_sources: HashMap<UiDynamicSourceId, DynamicSourceEntry>,
+    /// Every image the UI samples, under the one identity a batch names it by:
+    /// a catalog key, or the dynamic source a mounted element owns. Each entry
+    /// owns its own texture, so several images are presented in the same frame;
+    /// a dynamic source's texture is reallocated only when its dimensions
+    /// change, and a catalog image's is never reallocated at all.
+    sources: HashMap<UiImageSource, ImageTextureEntry>,
 
     /// The layouts the cached bind groups above were created from.
     /// `UiPipelineRes` is rebuilt whenever the render target format changes,

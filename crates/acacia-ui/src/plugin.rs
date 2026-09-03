@@ -4,8 +4,9 @@ use acacia_loader::AssetServer;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{CameraViewportProviders, RenderPipeline};
 use acacia_ui_paint::{
-    UiDrawList, UiDynamicImageSources, UiGpuBuffers, UiOverlayDrawList, UiOverlayTargetFeature,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    register_ui_image_loader, ui_gpu_upload_system, UiDrawList, UiDynamicFramePumps,
+    UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
+    UiOverlayTargetFeature, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 
@@ -13,14 +14,12 @@ use crate::action_stream::UiActionStream;
 use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
 use crate::css_loader::CssLoader;
 use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExtensions};
-use crate::integration::UiImageResolvers;
 use crate::mounted::UiDocumentStore;
 use crate::systems::{
     ui_action_stream_begin_frame_system, ui_canvas_sync_system, ui_css_load_system,
-    ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
-    ui_gpu_upload_system, ui_input_system, ui_layout_system, ui_paint_system,
-    ui_style_resolution_system, ui_text_shaping_system, ui_transition_system, UiFrameContext,
-    UiTransitionScratch,
+    ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system, ui_input_system,
+    ui_layout_system, ui_paint_system, ui_style_resolution_system, ui_text_shaping_system,
+    ui_transition_system, UiFrameContext, UiTransitionScratch,
 };
 use acacia_ui_core::UIDocumentLoader;
 
@@ -90,6 +89,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<UiDynamicImageSources>().is_none() {
         app.add_resource(UiDynamicImageSources::new());
     }
+    // Where those packages hand the frames over: upload runs each pump once
+    // per frame, holding the device the package never has to name.
+    if app.world.get_resource::<UiDynamicFramePumps>().is_none() {
+        app.add_resource(UiDynamicFramePumps::new());
+    }
     // Engine packages register the behaviour of the elements they own here;
     // the driver below attaches those elements at mount and runs them.
     if app.world.get_resource::<UiMountedExtensions>().is_none() {
@@ -118,7 +122,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
     {
         let server = app.world.resource_mut::<AssetServer>();
-        server.register_loader(acacia_image::ImageLoader);
+        register_ui_image_loader(server);
         server.register_loader(UIDocumentLoader);
         server.register_loader(CssLoader);
     }

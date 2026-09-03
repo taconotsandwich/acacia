@@ -8,15 +8,17 @@ impl UiGpuBuffers {
     /// Take one frame for `id`, uploading it into that source's own texture.
     ///
     /// The pixels are the owner's: nothing is copied on the way in beyond the
-    /// device write itself. Admission is decided here and only here -- the
-    /// source must be registered, the frame must have pixels, and its byte
-    /// count must agree with its dimensions -- so an owner is told why a frame
-    /// was not taken instead of watching a stale texture.
+    /// device write itself. Whether the frame is admissible at all is decided
+    /// on the CPU by [`UiDynamicImageSources::admit`] -- the source must be
+    /// registered, the frame must have pixels, and its byte count must agree
+    /// with its dimensions -- so an owner is told why a frame was not taken
+    /// instead of watching a stale texture, and is told it in a world with no
+    /// device.
     ///
     /// A submit whose `revision` matches the one already resident is a no-op,
     /// which is what makes calling this every frame free for a source that has
     /// produced nothing new.
-    pub fn submit_dynamic_frame(
+    pub(crate) fn submit_dynamic_frame(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
@@ -24,21 +26,10 @@ impl UiGpuBuffers {
         id: UiDynamicSourceId,
         frame: UiDynamicFrame<'_>,
     ) -> Result<(), UiDynamicSourceRefusal> {
-        let Some(format) = sources.format(id) else {
-            return Err(UiDynamicSourceRefusal::Unregistered);
-        };
-        if frame.width == 0 || frame.height == 0 {
-            return Err(UiDynamicSourceRefusal::ZeroSized);
-        }
-        let expected = format.frame_bytes(frame.width, frame.height);
-        if frame.pixels.len() != expected {
-            return Err(UiDynamicSourceRefusal::PixelCountMismatch {
-                expected,
-                found: frame.pixels.len(),
-            });
-        }
+        let format = sources.admit(id, &frame)?;
+        let key = UiImageSource::Dynamic(id);
 
-        let resident = self.dynamic_sources.get(&id);
+        let resident = self.sources.get(&key);
         if resident.is_some_and(|entry| {
             entry.revision == frame.revision
                 && entry.texture.width() == frame.width
@@ -53,12 +44,12 @@ impl UiGpuBuffers {
             let entry = self
                 .create_dynamic_entry(gpu, pipeline_res, format, frame.width, frame.height)
                 .map_err(UiDynamicSourceRefusal::Gpu)?;
-            self.dynamic_sources.insert(id, entry);
+            self.sources.insert(key.clone(), entry);
         }
 
         let entry = self
-            .dynamic_sources
-            .get_mut(&id)
+            .sources
+            .get_mut(&key)
             .expect("the entry was just created when absent");
         gpu.write_texture(
             acacia_gpu::api::TexelCopyTextureInfo {
@@ -91,7 +82,7 @@ impl UiGpuBuffers {
         format: UiDynamicSourceFormat,
         width: u32,
         height: u32,
-    ) -> Result<DynamicSourceEntry, acacia_gpu::GpuError> {
+    ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
         let texture_format = match format {
             UiDynamicSourceFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
         };
@@ -125,7 +116,7 @@ impl UiGpuBuffers {
                 },
             ],
         })?;
-        Ok(DynamicSourceEntry {
+        Ok(ImageTextureEntry {
             texture,
             view,
             bind_group,
@@ -133,31 +124,41 @@ impl UiGpuBuffers {
         })
     }
 
-    /// The bind group a dynamic source's draws sample from.
-    pub fn dynamic_bind_group(&self, id: UiDynamicSourceId) -> Option<&acacia_gpu::api::BindGroup> {
-        self.dynamic_sources.get(&id).map(|entry| &entry.bind_group)
+    /// The frame revision resident for `id`, when its pixels are on the device.
+    pub fn dynamic_revision(&self, id: UiDynamicSourceId) -> Option<u64> {
+        self.sources
+            .get(&UiImageSource::Dynamic(id))
+            .map(|entry| entry.revision)
     }
 
     /// Whether `id`'s frames are resident on the device.
     pub fn has_dynamic_source(&self, id: UiDynamicSourceId) -> bool {
-        self.dynamic_sources.contains_key(&id)
+        self.sources.contains_key(&UiImageSource::Dynamic(id))
     }
 
     /// How many dynamic sources hold GPU objects.
     pub fn dynamic_source_count(&self) -> usize {
-        self.dynamic_sources.len()
+        self.sources
+            .keys()
+            .filter(|source| matches!(source, UiImageSource::Dynamic(_)))
+            .count()
     }
 
     /// Drop the GPU objects of every source `sources` no longer holds, so an
-    /// element that unmounted takes its texture with it.
+    /// element that unmounted takes its texture with it. Catalog images are
+    /// not addressed by the registry and are left alone.
     pub fn retain_dynamic_sources(&mut self, sources: &UiDynamicImageSources) {
-        self.dynamic_sources.retain(|id, _| sources.contains(*id));
+        self.sources.retain(|source, _| match source {
+            UiImageSource::Asset(_) => true,
+            UiImageSource::Dynamic(id) => sources.contains(*id),
+        });
     }
 
     /// Drop every dynamic source's GPU objects, for example when the bind
     /// group layout they were created from has been replaced. Registration is
     /// untouched, so each source's next frame allocates again and uploads.
     pub fn clear_dynamic_sources(&mut self) {
-        self.dynamic_sources.clear();
+        self.sources
+            .retain(|source, _| matches!(source, UiImageSource::Asset(_)));
     }
 }

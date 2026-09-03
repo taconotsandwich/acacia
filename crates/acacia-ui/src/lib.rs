@@ -6,7 +6,6 @@ pub mod canvas_serde;
 pub mod canvas_state;
 pub mod extension;
 pub mod geometry_cache;
-pub mod integration;
 pub mod mounted;
 pub mod packages;
 pub mod plugin;
@@ -36,7 +35,6 @@ pub use extension::{
     ui_extension_system, UiExtensionAttachments, UiExtensionElement, UiExtensionElements,
     UiExtensionFrame, UiExtensionRefusal, UiMountedExtension, UiMountedExtensions,
 };
-pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
 pub use mounted::{MountedDom, MountedNode, MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;

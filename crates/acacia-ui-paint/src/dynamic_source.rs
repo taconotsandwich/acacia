@@ -19,6 +19,10 @@ use acacia_ecs::Resource;
 use acacia_ui_api::UiElementId;
 use acacia_window::WindowId;
 
+mod pump;
+
+pub use pump::{UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink};
+
 /// Which dynamic source a draw refers to.
 ///
 /// The window is part of the identity because a source's texture belongs to
@@ -177,6 +181,35 @@ impl UiDynamicImageSources {
     /// Every registered source.
     pub fn iter(&self) -> impl Iterator<Item = (UiDynamicSourceId, UiDynamicSourceFormat)> + '_ {
         self.sources.iter().map(|(id, format)| (*id, *format))
+    }
+
+    /// Decide whether `frame` may be taken for `id`, reporting the format it
+    /// must be uploaded as.
+    ///
+    /// Everything a CPU can settle is settled here and nowhere else: the
+    /// identity must be registered, the frame must have pixels, and its byte
+    /// count must agree with its dimensions and the source's format. The
+    /// device is only reached once a frame has passed all three, so an owner
+    /// gets the same refusal in a world assembled without one.
+    pub fn admit(
+        &self,
+        id: UiDynamicSourceId,
+        frame: &UiDynamicFrame<'_>,
+    ) -> Result<UiDynamicSourceFormat, UiDynamicSourceRefusal> {
+        let Some(format) = self.format(id) else {
+            return Err(UiDynamicSourceRefusal::Unregistered);
+        };
+        if frame.width == 0 || frame.height == 0 {
+            return Err(UiDynamicSourceRefusal::ZeroSized);
+        }
+        let expected = format.frame_bytes(frame.width, frame.height);
+        if frame.pixels.len() != expected {
+            return Err(UiDynamicSourceRefusal::PixelCountMismatch {
+                expected,
+                found: frame.pixels.len(),
+            });
+        }
+        Ok(format)
     }
 }
 

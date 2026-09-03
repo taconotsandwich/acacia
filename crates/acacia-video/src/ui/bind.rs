@@ -1,35 +1,28 @@
 //! Handing decoded frames to the element that presents them.
 //!
-//! Everything about *where* a frame lands now belongs to acacia-ui: the element
+//! Everything about *where* a frame lands belongs to acacia-ui: the element
 //! carries the dynamic image source its extension attached, paint binds that
-//! source's texture, and the source is retired with the element. All this
-//! system does is offer each element's newest decoded frame to its own source
-//! and let paint decide whether to take it.
+//! source's texture, and the source is retired with the element. All this pump
+//! does is offer each element's newest decoded frame to its own source and let
+//! paint decide whether to take it -- the device it lands on stays paint's,
+//! behind the sink.
 
 use acacia_ecs::World;
 use acacia_ui::UiDocumentStore;
-use acacia_ui_paint::{UiDynamicFrame, UiDynamicImageSources, UiGpuBuffers, UiPipelineRes};
+use acacia_ui_paint::{UiDynamicFrame, UiDynamicFrameSink};
 
 use crate::instance::VideoState;
 
 use super::UiVideoStreams;
 
-/// PreRender: offer every element's newest decoded frame to its dynamic image
-/// source.
-pub fn video_ui_bind_system(world: &mut World) {
+/// Offer every element's newest decoded frame to its dynamic image source.
+/// Registered as a frame pump, so paint calls it once per frame during upload.
+pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
     let resources = world.resources();
-    let (Some(state), Some(streams), Some(store), Some(sources)) = (
+    let (Some(state), Some(streams), Some(store)) = (
         resources.borrow::<VideoState>(),
         resources.borrow::<UiVideoStreams>(),
         resources.borrow::<UiDocumentStore>(),
-        resources.borrow::<UiDynamicImageSources>(),
-    ) else {
-        return;
-    };
-    let (Some(gpu), Some(pipeline_res), Some(mut buffers)) = (
-        resources.borrow::<acacia_gpu::GpuDevice>(),
-        resources.borrow::<UiPipelineRes>(),
-        resources.borrow_mut::<UiGpuBuffers>(),
     ) else {
         return;
     };
@@ -54,10 +47,10 @@ pub fn video_ui_bind_system(world: &mut World) {
         let Some(id) = instance.dynamic_image_at(node) else {
             continue;
         };
-        if let Err(error) = buffers.submit_dynamic_frame(
-            &gpu,
-            &pipeline_res,
-            &sources,
+        if sink.uploaded_revision(id) == Some(revision) {
+            continue;
+        }
+        if let Err(error) = sink.submit(
             id,
             UiDynamicFrame {
                 width: frame.width,

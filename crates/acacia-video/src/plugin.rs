@@ -80,12 +80,22 @@ impl Plugin for VideoPlugin {
             app.add_resource(UiVideoStreams::new());
         }
 
+        // Frames reach paint through its pump registry rather than through a
+        // system of our own: paint runs them inside its upload, where the
+        // device and the pipeline it uploads with already exist.
         #[cfg(feature = "ui")]
         if app.schedule.insert_marker::<VideoSystemsRegistered>() {
-            app.add_exclusive_system(
-                acacia_ecs::Phase::PreRender,
-                crate::ui::video_ui_bind_system,
-            );
+            if app
+                .world
+                .get_resource::<acacia_ui_paint::UiDynamicFramePumps>()
+                .is_none()
+            {
+                app.add_resource(acacia_ui_paint::UiDynamicFramePumps::new());
+            }
+            app.world
+                .get_resource_mut::<acacia_ui_paint::UiDynamicFramePumps>()
+                .expect("the pumps were just inserted when absent")
+                .register(crate::ui::video_ui_bind_pump);
         }
     }
 }

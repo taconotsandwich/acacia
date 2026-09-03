@@ -1,0 +1,315 @@
+//! Getting a frame's UI onto the device.
+//!
+//! Paint produces a draw list of batches naming image sources; this is where
+//! those sources become textures, the instances become bytes, and both reach
+//! the GPU. It owns the pipeline the UI draws with, the catalog images it
+//! samples, and the handover a package's own frames come through, so nothing
+//! upstream of paint has to name a device at all.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use acacia_ecs::{Resource, World};
+use acacia_loader::AssetServer;
+use acacia_ui_text::GlyphAtlas;
+
+use crate::batch::{BatchKind, UiCanvasDrawEntry, UiDrawList};
+use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
+use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
+use crate::gpu_buffers::UiGpuBuffers;
+use crate::instance::{UiImageGpuInstance, UiImageSource};
+use crate::pipeline::UiPipelineRes;
+
+mod assets;
+mod background;
+mod instances;
+pub mod resolvers;
+
+use assets::resolve_referenced_ui_images_into;
+use instances::resolved_ui_image_instances_into;
+use resolvers::{ResolvedUiImage, UiImageResolvers};
+
+/// Register the loader that turns a catalog image into the pixels the UI
+/// samples. Paint owns UI image residency, so it owns the decode step too.
+pub fn register_ui_image_loader(server: &mut AssetServer) {
+    server.register_loader(acacia_image::ImageLoader);
+}
+
+#[derive(Default)]
+struct UiGpuUploadScratch {
+    image_sources: Vec<UiImageSource>,
+    image_source_seen: HashSet<UiImageSource>,
+    resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
+    screen_view_matrices: Vec<(usize, [f32; 2])>,
+    resolved_image_instances: Vec<UiImageGpuInstance>,
+}
+
+impl Resource for UiGpuUploadScratch {}
+
+struct UiImageUploadInput<'a> {
+    asset_server: Option<&'a AssetServer>,
+    gpu: &'a acacia_gpu::GpuDevice,
+    pipeline_res: &'a UiPipelineRes,
+    image_sources: &'a [UiImageSource],
+    image_resolvers: Option<&'a UiImageResolvers>,
+}
+
+// ---------------------------------------------------------------------------
+// GPU upload: push draw list + glyph atlas to GPU
+// ---------------------------------------------------------------------------
+
+fn ui_pipeline_target_format(
+    world: &World,
+    settings: &acacia_render::RenderTargetSettings,
+) -> Option<acacia_gpu::api::TextureFormat> {
+    let Some(pipeline) = world.get_resource::<acacia_render::RenderPipeline>() else {
+        return Some(settings.ldr_format);
+    };
+    let Some(feature) = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == "acacia::ui_overlay")
+    else {
+        return Some(settings.ldr_format);
+    };
+    let Some(target) = feature.produces.iter().find_map(|slot| match slot {
+        acacia_render::PipelineSlot::Color(name) => Some(name.as_str()),
+        acacia_render::PipelineSlot::Depth(_) | acacia_render::PipelineSlot::Buffer(_) => None,
+    }) else {
+        return Some(settings.ldr_format);
+    };
+
+    match target {
+        "ldr" => Some(settings.ldr_format),
+        "hdr" => Some(settings.hdr_format),
+        acacia_render::FRAME_TARGET_GRAPH_OUTPUT => world
+            .get_resource::<acacia_render::FrameTarget>()
+            .map(|target| target.format),
+        _ => None,
+    }
+}
+
+pub fn ui_gpu_upload_system(world: &mut World) {
+    let target_settings = world
+        .get_resource::<acacia_render::RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    let Some(target_format) = ui_pipeline_target_format(world, &target_settings) else {
+        return;
+    };
+    let depth_format = target_settings.depth_format;
+    let needs_pipeline = world
+        .get_resource::<UiPipelineRes>()
+        .is_none_or(|pipeline| {
+            pipeline.target_format != target_format || pipeline.depth_format != depth_format
+        });
+
+    if needs_pipeline {
+        let pipeline_result = {
+            let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() else {
+                return;
+            };
+            let Some(shaders) = world
+                .get_resource::<acacia_shader::ShaderVariantCache>()
+                .map(|cache| Arc::clone(cache.library()))
+            else {
+                return;
+            };
+            UiPipelineRes::new(&gpu, &shaders, target_format, depth_format)
+        };
+        match pipeline_result {
+            Ok(pipeline_res) => world.insert_resource(pipeline_res),
+            Err(error) => {
+                tracing::error!(%error, "failed to initialize UI pipeline");
+                return;
+            }
+        }
+    }
+
+    if !world.resources().contains::<UiGpuUploadScratch>() {
+        world.insert_resource(UiGpuUploadScratch::default());
+    }
+
+    let view_matrix_count = ui_view_matrix_count(world);
+
+    let world: &World = world;
+    let resources = world.resources();
+    let Some(draw_list) = resources.borrow::<UiDrawList>() else {
+        return;
+    };
+    if draw_list.batches.is_empty() {
+        return;
+    }
+    let [vp_w, vp_h] = draw_list.primary_window_size;
+    let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
+        return;
+    };
+    let asset_server = resources.borrow::<AssetServer>();
+    let image_resolvers = resources.borrow::<UiImageResolvers>();
+    let Some(pipeline_res) = resources.borrow::<UiPipelineRes>() else {
+        return;
+    };
+    let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let mut upload_scratch = resources
+        .borrow_mut::<UiGpuUploadScratch>()
+        .expect("inserted above");
+    let upload_scratch = &mut *upload_scratch;
+    ui_image_sources_into(
+        &draw_list,
+        &mut upload_scratch.image_sources,
+        &mut upload_scratch.image_source_seen,
+    );
+    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
+
+    let dynamic_sources = resources.borrow::<UiDynamicImageSources>();
+    let frame_pumps = resources.borrow::<UiDynamicFramePumps>();
+    let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
+        return;
+    };
+    let draw_list = &*draw_list;
+    let gpu = &gpu;
+    let pipeline_res = &*pipeline_res;
+    let atlas = &mut *atlas;
+    let gpu_buffers = &mut *gpu_buffers;
+    // An element that unmounted took its source out of the registry; this is
+    // where its texture and bind group go with it.
+    if let Some(dynamic_sources) = dynamic_sources.as_deref() {
+        gpu_buffers.retain_dynamic_sources(dynamic_sources);
+    }
+
+    let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
+        // Packages offer their own frames here, after the pipeline exists and
+        // after retired sources lost their textures, so a frame never lands in
+        // a bind group belonging to a dead layout or a dead element.
+        if let (Some(dynamic_sources), Some(frame_pumps)) =
+            (dynamic_sources.as_deref(), frame_pumps.as_deref())
+        {
+            let mut sink = UiDynamicFrameSink::new(gpu, pipeline_res, dynamic_sources, gpu_buffers);
+            for pump in frame_pumps.pumps() {
+                pump(world, &mut sink);
+            }
+        }
+        gpu_buffers.ensure_buffers(
+            gpu,
+            view_matrix_count,
+            draw_list.rect_instances.len(),
+            draw_list.text_instances.len(),
+            draw_list.shadow_instances.len(),
+            draw_list.image_instances.len(),
+            pipeline_res,
+        )?;
+        gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
+        resolve_referenced_ui_images_into(
+            gpu_buffers,
+            UiImageUploadInput {
+                asset_server: asset_server.as_deref(),
+                gpu,
+                pipeline_res,
+                image_sources: &upload_scratch.image_sources,
+                image_resolvers: image_resolvers.as_deref(),
+            },
+            &mut upload_scratch.resolved_images,
+        );
+        resolved_ui_image_instances_into(
+            draw_list,
+            &upload_scratch.resolved_images,
+            &mut upload_scratch.resolved_image_instances,
+        );
+        let image_instances = &upload_scratch.resolved_image_instances;
+        gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
+        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
+            gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
+        }
+        gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+        gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
+        gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+        gpu_buffers.upload_image_instances(gpu, image_instances)?;
+
+        if atlas.is_dirty() {
+            gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
+            atlas.clear_dirty();
+        }
+        Ok(())
+    })();
+    if let Err(error) = upload_result {
+        tracing::warn!(%error, "failed to upload UI GPU data");
+    }
+}
+
+/// Every catalog image the draw list references, once each.
+///
+/// Only catalog sources are collected. A dynamic source's pixels come from its
+/// owner, so asking the catalog for one would be asking for a key that does
+/// not exist.
+fn ui_image_sources_into(
+    draw_list: &UiDrawList,
+    sources: &mut Vec<UiImageSource>,
+    seen: &mut HashSet<UiImageSource>,
+) {
+    sources.clear();
+    seen.clear();
+    for batch in &draw_list.batches {
+        if batch.kind != BatchKind::Image || batch.instance_count == 0 {
+            continue;
+        }
+        let Some(source) = batch
+            .image_source
+            .as_ref()
+            .filter(|source| source.asset_key().is_some())
+        else {
+            continue;
+        };
+        if seen.insert(source.clone()) {
+            sources.push(source.clone());
+        }
+    }
+    seen.clear();
+}
+
+fn ui_view_matrix_count(world: &World) -> usize {
+    let mut max_index = 0u32;
+    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+        max_index = max_index.max(max_view_index(&list.entries));
+    }
+    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+        max_index = max_index.max(max_view_index(&list.entries));
+    }
+    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
+        max_index = max_index.max(max_view_index(&list.entries));
+    }
+    max_index as usize + 1
+}
+
+fn max_view_index(entries: &[UiCanvasDrawEntry]) -> u32 {
+    entries
+        .iter()
+        .map(|entry| entry.view_index)
+        .max()
+        .unwrap_or(0)
+}
+
+fn ui_screen_view_matrices_into(world: &World, matrices: &mut Vec<(usize, [f32; 2])>) {
+    matrices.clear();
+    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+        push_screen_view_matrices(matrices, &list.entries);
+    }
+    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+        push_screen_view_matrices(matrices, &list.entries);
+    }
+}
+
+fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UiCanvasDrawEntry]) {
+    for entry in entries {
+        if entry.view_index == 0 {
+            continue;
+        }
+        matrices.push((entry.view_index as usize, entry.layout_size));
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/upload/mod.rs"]
+mod tests;

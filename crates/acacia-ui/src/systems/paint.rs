@@ -7,7 +7,7 @@ use acacia_ui_paint::{
     UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBatch, UiCanvasDrawEntry,
     UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength, UiImageSource,
     UiOverlayDrawList, UiPainter, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
-    UiTextInstance, UiWorldSpaceDrawList,
+    UiTextInstance, UiWorldSpaceDrawList, DEFAULT_PRIMARY_WINDOW_SIZE,
 };
 use acacia_ui_style::{
     BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue,
@@ -15,6 +15,7 @@ use acacia_ui_style::{
     LengthPercentage, Overflow, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
+use acacia_window::PRIMARY_WINDOW_ID;
 
 use crate::canvas::CanvasScaleMode;
 use crate::canvas_state::{TextMeasureKey, UiDebugHighlight, UiTextComposition};

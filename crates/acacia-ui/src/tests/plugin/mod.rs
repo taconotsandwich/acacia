@@ -33,6 +33,22 @@ impl RenderFeature for TestFeature {
 }
 
 #[test]
+fn plugin_installs_the_image_seam_paint_owns() {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+
+    // Paint resolves catalog images and holds the dynamic sources; acacia-ui
+    // only makes sure the seam exists before anything registers into it.
+    assert!(app.world.get_resource::<UiImageResolvers>().is_some());
+    assert!(app.world.get_resource::<UiDynamicImageSources>().is_some());
+    let pumps = app
+        .world
+        .get_resource::<UiDynamicFramePumps>()
+        .expect("the plugin installs the frame-pump registry");
+    assert!(pumps.is_empty(), "no package has registered a pump here");
+}
+
+#[test]
 fn ldr_overlay_inserts_before_composite() {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature {

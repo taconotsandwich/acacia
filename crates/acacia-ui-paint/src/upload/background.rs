@@ -1,4 +1,4 @@
-use acacia_ui_paint::{
+use crate::instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
     UiBackgroundSizeValue, UiImageGpuInstance, UiImageLength,
 };
