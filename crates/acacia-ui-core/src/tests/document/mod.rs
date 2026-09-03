@@ -2,7 +2,9 @@ use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest};
-use acacia_ui_style::{parse_inline_style, parse_stylesheet, CssProperty};
+use acacia_ui_style::{
+    parse_inline_style, parse_stylesheet, CssProperty, MediaEnvironment, Viewport,
+};
 use serde::Serialize;
 
 use super::{UIDocument, UIDocumentLoader, UiDocumentPackage, UiTextSlot};
@@ -17,6 +19,9 @@ use crate::dom::DomTree;
 
 /// The one rule the fixture document carries, as its author wrote it.
 const RULE: &str = ".a { width: 8px; }";
+
+/// A media condition the fixture can put a rule under.
+const CONDITION: &str = "(min-width: 600px)";
 
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const PANEL: CompiledNodeId = CompiledNodeId::new(1);
@@ -48,6 +53,8 @@ struct Fixture {
     parts: CompiledUiDocumentParts,
     owner: CompiledStringId,
     extension: CompiledStringId,
+    /// A media condition, in the canonical form a compiler writes.
+    condition: CompiledStringId,
 }
 
 fn fixture() -> Fixture {
@@ -65,6 +72,7 @@ fn fixture() -> Fixture {
     let href = strings.intern("ui/theme.css");
     let owner = strings.intern("acacia-video");
     let extension = strings.intern("acacia-video.ui");
+    let condition = strings.intern(CONDITION);
 
     let parts = CompiledUiDocumentParts {
         nodes: vec![
@@ -109,6 +117,7 @@ fn fixture() -> Fixture {
             selector,
             specificity: 1 << 10,
             order: 0,
+            condition: None,
             declarations: rule_declarations(RULE),
         }],
         stylesheet_links: vec![href],
@@ -128,6 +137,7 @@ fn fixture() -> Fixture {
         parts,
         owner,
         extension,
+        condition,
     }
 }
 
@@ -191,6 +201,40 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
     let expected = parse_stylesheet(RULE).expect("the fixture parses");
     assert_eq!(projected.stylesheets, vec![expected]);
     assert_eq!(projected.css_hrefs, vec!["ui/theme.css".to_owned()]);
+}
+
+#[test]
+fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.rules[0].condition = Some(fixture.condition);
+    let projected = UIDocument::from_compiled(&document(parts));
+
+    let rule = &projected.stylesheets[0].rules[0];
+    assert!(rule.applies_in(MediaEnvironment {
+        viewport: Viewport {
+            width: 800.0,
+            height: 600.0,
+        },
+        ..Default::default()
+    }));
+    assert!(
+        !rule.applies_in(MediaEnvironment::default()),
+        "the rule is written for one surface, not for every surface"
+    );
+}
+
+#[test]
+fn a_compiled_rule_whose_condition_cannot_be_read_is_dropped() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    // Any string in the table that is not a condition: a rule that says it
+    // applies somewhere is not a rule that applies everywhere, so a document
+    // whose bytes disagree with this grammar loses the rule.
+    parts.rules[0].condition = Some(parts.rules[0].selector);
+    let projected = UIDocument::from_compiled(&document(parts));
+
+    assert!(projected.stylesheets[0].rules.is_empty());
 }
 
 #[test]

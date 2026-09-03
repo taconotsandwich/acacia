@@ -25,7 +25,7 @@ pub use acacia_ui_core::{
     CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIDocument,
     UIDocumentLoader, UiDocumentPackage, UiTextSlot,
 };
-pub use acacia_ui_style::longhand_id;
+pub use acacia_ui_style::{longhand_id, HoverKind, MediaEnvironment, PointerKind};
 pub use action_stream::{
     UiActionRecord, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES,
 };
@@ -54,7 +54,10 @@ pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,
     UiSemanticValue,
 };
-pub use systems::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+pub use systems::{
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
+    UiMediaPreferences,
+};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

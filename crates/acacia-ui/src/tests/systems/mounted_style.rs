@@ -11,7 +11,7 @@ fn mounted_longhand(css_name: &str) -> acacia_ui_api::UiPropertyId {
 /// document whose styles are already settled.
 fn resolved(markup: &str) -> MountedUiInstance {
     let mut state = build_test_state(&crate::tests::document(markup), None);
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     state
 }
 
@@ -33,11 +33,11 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
     assert_eq!(state.style(panel).display, Display::Block);
 
     assert!(state.set_visible_at(panel, false));
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).display, Display::None);
 
     assert!(state.set_visible_at(panel, true));
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(panel).display,
         Display::Block,
@@ -49,7 +49,7 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
         "an element the author hid was never gated"
     );
     assert!(!state.set_visible_at(hidden, true));
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(hidden).display,
         Display::None,
@@ -75,11 +75,11 @@ fn a_runtime_style_override_survives_a_restyle_something_else_triggered() {
         state.write_style_at(panel, mounted_longhand("opacity"), "0.75"),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).opacity, 0.75);
 
     assert!(state.write_class_at(panel, "lit", true));
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
         state.style(panel).width,
@@ -114,14 +114,14 @@ fn clearing_an_override_falls_back_to_the_cascade_and_the_authored_inline_value(
         state.write_style_at(panel, mounted_longhand("opacity"), "0.75"),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).opacity, 0.75);
 
     assert_eq!(
         state.write_style_at(panel, mounted_longhand("opacity"), ""),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(panel).opacity,
         0.5,
@@ -150,7 +150,7 @@ fn a_runtime_override_outranks_an_important_author_declaration() {
         state.write_style_at(panel, mounted_longhand("opacity"), "0.75"),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(state.style(panel).opacity, 0.75);
 }
@@ -178,7 +178,7 @@ fn an_override_reads_the_element_it_applies_to_like_an_authored_inline_value() {
         state.write_style_at(panel, mounted_longhand("height"), "var(--brand)"),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
         state.style(panel).width,
@@ -193,7 +193,7 @@ fn an_override_reads_the_element_it_applies_to_like_an_authored_inline_value() {
         state.write_style_at(panel, mounted_longhand("font-size"), "20px"),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
         state.style(panel).width,
@@ -220,7 +220,7 @@ fn an_inherited_override_reaches_a_descendant_that_declares_nothing() {
         state.write_style_at(panel, mounted_longhand("color"), "rgb(1, 2, 3)"),
         Ok(true)
     );
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     let written = state.style(panel).color;
     assert_ne!(written, before);
@@ -269,7 +269,7 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
             .contains(DirtyFlags::STYLE_DIRTY),
         "a sheet that matches anything must reach every node it could match"
     );
-    resolve_styles_for_canvas(state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(deep).opacity, 0.25);
 }
 

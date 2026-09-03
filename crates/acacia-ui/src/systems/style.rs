@@ -4,12 +4,35 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
-use acacia_ui_style::{damage_between, descriptor, Display, StyleResolver, UiDamage, Viewport};
+use acacia_ui_style::{
+    condition_flip_readers, damage_between, descriptor, Display, HoverKind, MediaEnvironment,
+    PointerKind, StyleResolver, UiDamage, Viewport,
+};
 
 use crate::css_loader::CascadingStyleSheets;
 use crate::dom::DomTree;
 use crate::mounted::{MountedNode, MountedUiInstance, UiDocumentStore};
 use crate::transition;
+
+/// What the surface reports about how a document is being read, beyond the box
+/// it is laid out in: how it is pointed at, and whether less motion was asked
+/// for.
+///
+/// No window system this engine runs on answers all of it, and none answers
+/// any of it the same way, so it is stated once here and every canvas reads
+/// the same answer. The defaults are the ones CSS states for a surface that
+/// says nothing: a fine pointer that can hover, and motion as authored.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct UiMediaPreferences {
+    /// What the reader points with.
+    pub pointer: PointerKind,
+    /// Whether the reader can hover.
+    pub hover: HoverKind,
+    /// Whether the reader asked for less motion.
+    pub reduced_motion: bool,
+}
+
+impl Resource for UiMediaPreferences {}
 
 #[derive(Default)]
 pub(crate) struct UiTransitionScratch {
@@ -157,6 +180,9 @@ pub fn ui_css_restyle_system(world: &mut World) {
 
 pub fn ui_style_resolution_system(world: &mut World) {
     let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+    let preferences = world
+        .get_resource::<UiMediaPreferences>()
+        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
     let frame_context = super::ui_frame_context(world);
 
     let resources = world.resources();
@@ -169,21 +195,27 @@ pub fn ui_style_resolution_system(world: &mut World) {
         // so the values that read it are resolved again once it is known.
         let (width, height) =
             super::layout::canvas_size(state, &frame_context).unwrap_or((0.0, 0.0));
-        resolve_styles_for_canvas(state, Viewport { width, height }, time_secs);
+        let media = MediaEnvironment {
+            viewport: Viewport { width, height },
+            // A window's scale factor is how many physical pixels it draws per
+            // layout pixel, which is what `resolution` asks for.
+            resolution: frame_context.window_scale(state.target_window),
+            pointer: preferences.pointer,
+            hover: preferences.hover,
+            reduced_motion: preferences.reduced_motion,
+        };
+        resolve_styles_for_canvas(state, media, time_secs);
     }
 }
 
 pub(super) fn resolve_styles_for_canvas(
     state: &mut MountedUiInstance,
-    viewport: Viewport,
+    media: MediaEnvironment,
     time_secs: f64,
 ) {
-    // The viewport is the whole document's, not one element's: a dimension of
-    // it that changed reaches every element that measured against that axis,
-    // wherever it sits in the tree.
-    if state.last_style_viewport != Some(viewport) {
-        let previous = state.last_style_viewport.replace(viewport);
-        restyle_viewport_readers(&mut state.nodes, previous, viewport);
+    if state.last_style_environment != Some(media) {
+        let previous = state.last_style_environment.replace(media);
+        restyle_surface_readers(state, previous, media);
     }
     let node_count = state.node_count();
     for i in 0..node_count {
@@ -209,7 +241,7 @@ pub(super) fn resolve_styles_for_canvas(
                 idx,
                 parent_style.as_ref(),
                 &state.stylesheets,
-                viewport,
+                media,
             );
             // A winning declaration the cascade cannot read leaves its longhand
             // at the value it inherited. Say so: a runtime override that never
@@ -335,6 +367,43 @@ fn restyle_custom_property_readers(
 fn restyle_inherited_font_size(dom: &DomTree, nodes: &mut [MountedNode], node: u32) {
     for &child in &dom.nodes[node as usize].children {
         nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
+    }
+}
+
+/// Mark everything a change of surface reaches for restyling.
+///
+/// Two things are written against the surface rather than against an element:
+/// a viewport-relative length, which is a hundredth of a dimension that may
+/// have moved, and a media condition, which decides whether a rule reaches the
+/// elements it matches at all. Each is asked separately, because a surface
+/// rarely moves in both ways at once.
+fn restyle_surface_readers(
+    state: &mut MountedUiInstance,
+    previous: Option<MediaEnvironment>,
+    media: MediaEnvironment,
+) {
+    restyle_viewport_readers(
+        &mut state.nodes,
+        previous.map(|previous| previous.viewport),
+        media.viewport,
+    );
+    // A canvas that was never resolved against any surface is being read in
+    // full already, so which conditions flipped is not a question yet.
+    let Some(previous) = previous else {
+        return;
+    };
+    let readers = condition_flip_readers(
+        &state.view(),
+        state.node_count() as u32,
+        &state.stylesheets,
+        previous,
+        media,
+    );
+    // A rule that started or stopped applying changes what the elements it
+    // matches inherit down, so each is marked the way any other style change
+    // on that element is.
+    for node in readers {
+        state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
     }
 }
 

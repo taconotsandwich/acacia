@@ -6,7 +6,8 @@ use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomDependencies, CustomProperties};
-use crate::parser::Stylesheet;
+use crate::media::MediaEnvironment;
+use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
 use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
@@ -74,16 +75,18 @@ impl MatchedDeclaration<'_> {
 impl StyleResolver {
     /// The computed style of one element.
     ///
-    /// `viewport` is the box the document is laid out in, which the cascade
-    /// cannot know by itself and which the viewport units are hundredths of.
+    /// `media` is the surface the document is shown on, which the cascade
+    /// cannot know by itself: it decides which authored media conditions hold,
+    /// and carries the box the document is laid out in, which the viewport
+    /// units are hundredths of.
     pub fn resolve(
         dom: &dyn DomAccess,
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
-        viewport: units::Viewport,
+        media: MediaEnvironment,
     ) -> ComputedStyle {
-        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets, viewport).0
+        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets, media).0
     }
 
     /// Resolve, also returning a diagnostic for every longhand whose winning
@@ -98,7 +101,7 @@ impl StyleResolver {
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
-        viewport: units::Viewport,
+        media: MediaEnvironment,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
         let element = UiElement {
             dom,
@@ -113,6 +116,7 @@ impl StyleResolver {
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
             &element,
+            media,
             &mut caches,
             &mut matched,
             &mut order,
@@ -124,6 +128,7 @@ impl StyleResolver {
                 stylesheet,
                 CascadeOrigin::Author,
                 &element,
+                media,
                 &mut caches,
                 &mut matched,
                 &mut order,
@@ -177,7 +182,7 @@ impl StyleResolver {
                 Some(parent) => parent.root_font_size,
                 None => units::INITIAL_FONT_SIZE,
             },
-            viewport,
+            viewport: media.viewport,
         };
         let mut dependencies = units::Dependencies::default();
         let font_size = winners
@@ -228,11 +233,18 @@ impl StyleResolver {
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
         element: &UiElement<'_>,
+        media: MediaEnvironment,
         caches: &mut SelectorCaches,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
         for rule in &stylesheet.rules {
+            // A rule written under a media condition reaches the cascade only
+            // while that condition holds, so a block that is not in force
+            // matches nothing rather than losing to something later.
+            if !rule.applies_in(media) {
+                continue;
+            }
             for selector in rule.selectors.slice() {
                 if let Some(spec) = selector_specificity_if_matches(selector, element, caches) {
                     for declaration in &rule.declarations {
@@ -290,6 +302,57 @@ fn apply_declaration(
         }
         Err(diagnostic) => diagnostics.push(diagnostic),
     }
+}
+
+/// Every element whose winning declarations can differ because the surface
+/// moved from `previous` to `current`.
+///
+/// A media condition is a function of the surface alone, so this is answered
+/// without holding any state from the last resolution: the facts that moved
+/// name the conditions that could answer differently, evaluating those on both
+/// surfaces says which ones actually did, and only the rules that flipped are
+/// matched against the document. A resize that no condition reads, or that
+/// leaves every answer where it was, matches nothing.
+pub fn condition_flip_readers(
+    dom: &dyn DomAccess,
+    node_count: u32,
+    stylesheets: &[Stylesheet],
+    previous: MediaEnvironment,
+    current: MediaEnvironment,
+) -> Vec<u32> {
+    let changed = previous.changed(current);
+    if changed.is_empty() {
+        return Vec::new();
+    }
+    let flipped: Vec<&StyleRule> = stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .filter(|rule| match &rule.condition {
+            Some(condition) => {
+                condition.facts().intersects(changed)
+                    && condition.matches(previous) != condition.matches(current)
+            }
+            None => false,
+        })
+        .collect();
+    if flipped.is_empty() {
+        return Vec::new();
+    }
+
+    let mut caches = SelectorCaches::default();
+    let mut readers = Vec::new();
+    for index in 0..node_count {
+        let element = UiElement { dom, index };
+        let matched = flipped.iter().any(|rule| {
+            rule.selectors.slice().iter().any(|selector| {
+                selector_specificity_if_matches(selector, &element, &mut caches).is_some()
+            })
+        });
+        if matched {
+            readers.push(index);
+        }
+    }
+    readers
 }
 
 /// The index of every declaration that wins its longhand, in cascade order.

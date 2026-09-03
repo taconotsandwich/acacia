@@ -9,7 +9,7 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_style::{parse_style_rule, StyleRule, Stylesheet};
+use acacia_ui_style::{parse_media_condition, parse_style_rule, StyleRule, Stylesheet};
 
 use crate::compiled::{writable_text_slot, CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
 use crate::dom::{DomNode, DomTree};
@@ -208,7 +208,23 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
         .filter_map(|rule| {
             let selector = compiled.string(rule.selector);
             let declarations = rule.declarations.clone();
-            match parse_style_rule(selector, declarations) {
+            let condition = match rule.condition {
+                Some(text) => match parse_media_condition(compiled.string(text)) {
+                    Ok(condition) => Some(condition),
+                    Err(error) => {
+                        // A rule whose condition cannot be read is dropped
+                        // rather than applied unconditionally: the author
+                        // asked for it on some surfaces, not on all of them.
+                        tracing::warn!(
+                            target: "acacia_ui::css",
+                            "dropped compiled rule `{selector}`: {error}"
+                        );
+                        return None;
+                    }
+                },
+                None => None,
+            };
+            match parse_style_rule(selector, condition, declarations) {
                 Ok(rule) => Some(rule),
                 Err(error) => {
                     // The compiler wrote this selector in the form this parser

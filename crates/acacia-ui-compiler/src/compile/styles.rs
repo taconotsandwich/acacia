@@ -22,6 +22,10 @@ impl DocumentBuilder<'_> {
             let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
             self.report_css(&diagnostics, line);
             for rule in &stylesheet.rules {
+                let condition = rule
+                    .condition
+                    .as_ref()
+                    .map(|condition| self.strings.intern(&condition.to_string()));
                 for selector in rule.canonical_selectors() {
                     let order = self.rules.len() as u32;
                     let text = self.strings.intern(&selector.text);
@@ -29,6 +33,7 @@ impl DocumentBuilder<'_> {
                         selector: text,
                         specificity: selector.specificity,
                         order,
+                        condition,
                         declarations: rule.declarations.clone(),
                     });
                 }

@@ -26,6 +26,14 @@ fn viewport_document() -> crate::document::UIDocument {
     )
 }
 
+/// A surface of the given size, with nothing else to say about itself.
+fn surface(width: f32, height: f32) -> MediaEnvironment {
+    MediaEnvironment {
+        viewport: Viewport { width, height },
+        ..Default::default()
+    }
+}
+
 /// Forget every mark the last pass left and write a width no declaration in
 /// the document says, so a value that survives the next pass proves the
 /// element was not restyled.
@@ -46,14 +54,7 @@ fn width_of(state: &MountedUiInstance, node: u32) -> acacia_ui_style::LengthPerc
 #[test]
 fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
     let mut state = build_test_state(&viewport_document(), None);
-    resolve_styles_for_canvas(
-        &mut state,
-        Viewport {
-            width: 800.0,
-            height: 600.0,
-        },
-        0.0,
-    );
+    resolve_styles_for_canvas(&mut state, surface(800.0, 600.0), 0.0);
 
     let wide = state.dom().query_selector("#wide").expect("wide");
     let tall = state.dom().query_selector("#tall").expect("tall");
@@ -80,14 +81,7 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
     // Widen the viewport and mark nothing: what gets read again is the
     // viewport change's own doing.
     poison(&mut state, &[tall, fixed]);
-    resolve_styles_for_canvas(
-        &mut state,
-        Viewport {
-            width: 1000.0,
-            height: 600.0,
-        },
-        0.0,
-    );
+    resolve_styles_for_canvas(&mut state, surface(1000.0, 600.0), 0.0);
 
     assert_eq!(
         width_of(&state, wide),
@@ -114,28 +108,14 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
 #[test]
 fn a_changed_viewport_height_leaves_the_width_readers_alone() {
     let mut state = build_test_state(&viewport_document(), None);
-    resolve_styles_for_canvas(
-        &mut state,
-        Viewport {
-            width: 800.0,
-            height: 600.0,
-        },
-        0.0,
-    );
+    resolve_styles_for_canvas(&mut state, surface(800.0, 600.0), 0.0);
 
     let wide = state.dom().query_selector("#wide").expect("wide");
     let tall = state.dom().query_selector("#tall").expect("tall");
     let shorter = state.dom().query_selector("#shorter").expect("shorter");
 
     poison(&mut state, &[wide]);
-    resolve_styles_for_canvas(
-        &mut state,
-        Viewport {
-            width: 800.0,
-            height: 400.0,
-        },
-        0.0,
-    );
+    resolve_styles_for_canvas(&mut state, surface(800.0, 400.0), 0.0);
 
     assert_eq!(
         state.nodes[tall as usize].computed_style.height,
@@ -156,18 +136,15 @@ fn a_changed_viewport_height_leaves_the_width_readers_alone() {
 
 #[test]
 fn a_viewport_that_says_the_same_thing_restyles_nothing() {
-    let viewport = Viewport {
-        width: 800.0,
-        height: 600.0,
-    };
+    let media = surface(800.0, 600.0);
     let mut state = build_test_state(&viewport_document(), None);
-    resolve_styles_for_canvas(&mut state, viewport, 0.0);
+    resolve_styles_for_canvas(&mut state, media, 0.0);
 
     let wide = state.dom().query_selector("#wide").expect("wide");
     let shorter = state.dom().query_selector("#shorter").expect("shorter");
 
     poison(&mut state, &[wide, shorter]);
-    resolve_styles_for_canvas(&mut state, viewport, 0.0);
+    resolve_styles_for_canvas(&mut state, media, 0.0);
 
     assert_eq!(
         width_of(&state, wide),

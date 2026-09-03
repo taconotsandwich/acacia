@@ -6,7 +6,7 @@
 //! a handle names a node of one mount of one canvas or nothing at all.
 
 use acacia_ui_api::UiElementId;
-use acacia_ui_style::{parse_stylesheet, StyleResolver, Viewport};
+use acacia_ui_style::{parse_stylesheet, MediaEnvironment, StyleResolver};
 
 use super::*;
 
@@ -186,7 +186,7 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
             switch,
             None,
             std::slice::from_ref(&sheet),
-            Viewport::ZERO,
+            MediaEnvironment::default(),
         )
         .opacity
     };

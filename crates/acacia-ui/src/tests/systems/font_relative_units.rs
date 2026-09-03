@@ -66,7 +66,7 @@ fn root_font_size_document(size: &str) -> crate::document::UIDocument {
 #[test]
 fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
     let mut state = build_test_state(&font_size_document("10px"), None);
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     let root = state.dom().query_selector("#root").expect("root");
     let reader = state.dom().query_selector("#reader").expect("reader");
@@ -94,7 +94,7 @@ fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
         acacia_ui_style::LengthPercentageAuto::Px(42.0);
     state.nodes[root as usize].dirty |= DirtyFlags::STYLE_DIRTY;
 
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
         state.nodes[reader as usize].computed_style.width,
@@ -111,7 +111,7 @@ fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
 #[test]
 fn a_changed_root_font_size_restyles_the_rem_lengths_and_nothing_else() {
     let mut state = build_test_state(&root_font_size_document("10px"), None);
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     let root = state.dom().root;
     let reader = state.dom().query_selector("#reader").expect("reader");
@@ -134,7 +134,7 @@ fn a_changed_root_font_size_restyles_the_rem_lengths_and_nothing_else() {
         acacia_ui_style::LengthPercentageAuto::Px(42.0);
     state.nodes[root as usize].dirty |= DirtyFlags::STYLE_DIRTY;
 
-    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
         state.nodes[reader as usize].computed_style.width,

@@ -43,3 +43,4 @@ include!("advanced.rs");
 include!("diagnostics.rs");
 include!("shorthand.rs");
 include!("math.rs");
+include!("media.rs");

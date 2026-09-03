@@ -5,6 +5,7 @@ pub mod cascade;
 pub mod computed;
 pub mod custom;
 pub mod dimension;
+pub mod media;
 pub mod parser;
 pub mod property;
 pub mod pseudo;
@@ -17,14 +18,15 @@ pub use animation::{interpolate, AnimatableValue};
 pub use authoring::{
     style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
 };
-pub use cascade::StyleResolver;
+pub use cascade::{condition_flip_readers, StyleResolver};
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
 pub use dimension::{parse_angle, parse_time, Angle};
+pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{
-    parse_inline_style, parse_inline_style_with_diagnostics, parse_style_rule, parse_stylesheet,
-    parse_stylesheet_with_diagnostics, CanonicalSelector, CssDiagnostic, CssDropReason,
-    CssLocation, StyleParseError, StyleRule, Stylesheet,
+    parse_inline_style, parse_inline_style_with_diagnostics, parse_media_condition,
+    parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics, CanonicalSelector,
+    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,

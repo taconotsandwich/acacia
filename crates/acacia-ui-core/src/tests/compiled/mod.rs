@@ -236,6 +236,24 @@ fn every_node_carries_its_provenance() {
 }
 
 #[test]
+fn a_rule_condition_names_a_string_in_the_table() {
+    let mut parts = parts();
+    let condition = parts.strings.len() as u32;
+    parts.rules.push(super::CompiledStyleRule {
+        selector: super::CompiledStringId::new(0),
+        specificity: 0,
+        order: 0,
+        condition: Some(super::CompiledStringId::new(condition)),
+        declarations: Vec::new(),
+    });
+
+    assert_eq!(
+        error(parts),
+        CompiledUiDocumentError::StringOutOfRange { id: condition }
+    );
+}
+
+#[test]
 fn a_package_requirement_names_strings_in_the_table() {
     let mut parts = parts();
     let owner = parts.strings.len() as u32;

@@ -230,9 +230,10 @@ pub struct MountedUiInstance {
     pub external_stylesheets: Vec<Option<Stylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
-    /// Viewport the styles were last resolved against, so a canvas that is
-    /// drawn at a new size reads its viewport-relative lengths again.
-    pub last_style_viewport: Option<acacia_ui_style::Viewport>,
+    /// Surface the styles were last resolved against, so a canvas that is
+    /// drawn on a different one reads its viewport-relative lengths and its
+    /// authored media conditions again.
+    pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: acacia_window::WindowId,
@@ -306,7 +307,7 @@ impl MountedUiInstance {
             external_stylesheets: Vec::new(),
             needs_full_rebuild: true,
             last_layout_size: None,
-            last_style_viewport: None,
+            last_style_environment: None,
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,

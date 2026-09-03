@@ -233,6 +233,9 @@ impl Checker<'_> {
     fn styles(&self) -> Checked {
         for rule in &self.parts.rules {
             self.string(rule.selector)?;
+            if let Some(condition) = rule.condition {
+                self.string(condition)?;
+            }
         }
         for link in &self.parts.stylesheet_links {
             self.string(*link)?;

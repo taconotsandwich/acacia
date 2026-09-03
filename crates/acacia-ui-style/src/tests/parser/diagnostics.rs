@@ -71,9 +71,9 @@ fn unsupported_selector_reported() {
 #[test]
 fn unsupported_at_rule_reported_without_leaking_inner_rules() {
     for css in [
-        "@media screen { .x { color: red; } }",
         "@font-face { font-family: x; }",
         "@keyframes spin { from { opacity: 0; } }",
+        "@supports (display: flex) { .x { color: red; } }",
     ] {
         let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
         assert!(
@@ -83,6 +83,38 @@ fn unsupported_at_rule_reported_without_leaking_inner_rules() {
         assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
         assert_eq!(diags[0].reason, CssDropReason::UnsupportedAtRule);
     }
+}
+
+#[test]
+fn a_media_condition_the_reader_cannot_answer_drops_its_block() {
+    // Accepting `@media` is accepting the conditions this reader can answer.
+    // One it cannot is dropped where it is written, rather than applying its
+    // rules on every surface as if nothing had been asked.
+    for css in [
+        "@media (width >= 600px) { .x { color: red; } }",
+        "@media (min-width: 600) { .x { color: red; } }",
+        "@media (min-width: 600px) and (hover: hover) or (pointer: fine) { .x { color: red; } }",
+    ] {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert!(
+            sheet.rules.is_empty(),
+            "the block and its rules should be dropped for {css:?}"
+        );
+        assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedAtRule);
+    }
+}
+
+#[test]
+fn a_media_block_reports_what_its_own_rules_drop() {
+    let css = "@media screen { .x:enabled { color: red; } .y { wiggle: 1px; } }";
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+
+    assert_eq!(sheet.rules.len(), 1, "the readable rule still applies");
+    assert_eq!(diags.len(), 2);
+    assert_eq!(diags[0].reason, CssDropReason::UnsupportedSelector);
+    assert_eq!(diags[1].reason, CssDropReason::UnknownProperty);
+    assert_eq!(diags[1].property.as_deref(), Some("wiggle"));
 }
 
 #[test]

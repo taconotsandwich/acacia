@@ -7,6 +7,7 @@ use cssparser::{
 use selectors::parser::ParseRelative;
 use selectors::SelectorList;
 
+use crate::media::{parse::media_condition, MediaCondition, MediaEnvironment};
 use crate::property::*;
 use crate::selector::{AcaciaSelector, SelectorParser};
 use crate::specified::{self, Declaration, SpecifiedOrigin};
@@ -109,9 +110,24 @@ impl std::fmt::Display for CssDiagnostic {
 pub struct StyleRule {
     pub selectors: SelectorList<AcaciaSelector>,
     pub declarations: Vec<Declaration>,
+    /// The media condition the rule was written under, when it stands inside
+    /// a `@media` block. A rule written outside one applies on every surface.
+    pub condition: Option<MediaCondition>,
 }
 
 impl StyleRule {
+    /// Whether this rule applies on `environment`.
+    ///
+    /// A rule under a condition applies exactly while the condition holds; the
+    /// cascade asks this before it matches a selector, so a block that is not
+    /// in force costs nothing to skip.
+    pub fn applies_in(&self, environment: MediaEnvironment) -> bool {
+        match &self.condition {
+            Some(condition) => condition.matches(environment),
+            None => true,
+        }
+    }
+
     /// Each selector this rule carries, in canonical text and with the
     /// specificity the cascade orders by.
     ///
@@ -166,7 +182,7 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
         let iter = StyleSheetParser::new(&mut parser, &mut rule_parser);
         for result in iter {
             match result {
-                Ok(rule) => rules.push(rule),
+                Ok(rule) => rules.extend(rule),
                 // Rule-level drop: bad selector, unsupported at-rule, or a
                 // malformed/blockless rule.
                 Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
@@ -184,14 +200,17 @@ pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
     parse_inline_style_with_diagnostics(style).0
 }
 
-/// Rebuild a rule from a canonical selector and declarations parsed earlier.
+/// Rebuild a rule from a canonical selector, the media condition it was
+/// written under, and declarations parsed earlier.
 ///
 /// This is how a consumer that stored rules outside this crate — a compiled
 /// document, say — gets them back: the selector text produced by
-/// [`StyleRule::canonical_selectors`] round-trips through the same parser, and
-/// the declarations are carried across as they were parsed.
+/// [`StyleRule::canonical_selectors`] and the condition text a
+/// [`MediaCondition`] writes itself as both round-trip through the same
+/// parser, and the declarations are carried across as they were parsed.
 pub fn parse_style_rule(
     selector: &str,
+    condition: Option<MediaCondition>,
     declarations: Vec<Declaration>,
 ) -> Result<StyleRule, StyleParseError> {
     let mut input = ParserInput::new(selector);
@@ -201,7 +220,27 @@ pub fn parse_style_rule(
     Ok(StyleRule {
         selectors,
         declarations,
+        condition,
     })
+}
+
+/// Read a `@media` prelude into the condition it states.
+///
+/// This is the one reading of a media condition: the stylesheet parser calls
+/// it where a `@media` rule is written, and a consumer storing rules outside
+/// this crate calls it for the text a stored condition was written back as.
+pub fn parse_media_condition(css: &str) -> Result<MediaCondition, StyleParseError> {
+    let mut input = ParserInput::new(css);
+    let mut parser = Parser::new(&mut input);
+    let condition = media_condition(&mut parser)
+        .map_err(|()| StyleParseError::Parse(format!("unsupported media condition `{css}`")))?;
+    if parser.is_exhausted() {
+        Ok(condition)
+    } else {
+        Err(StyleParseError::Parse(format!(
+            "trailing tokens in media condition `{css}`"
+        )))
+    }
 }
 
 /// Parse the declarations of an inline `style="…"` attribute, also returning a
@@ -357,14 +396,69 @@ struct TopLevelParser {
 type CssParseError<'i> = ParseError<'i, DropPayload>;
 
 impl<'i> AtRuleParser<'i> for TopLevelParser {
-    type Prelude = ();
-    type AtRule = StyleRule;
+    type Prelude = MediaCondition;
+    type AtRule = Vec<StyleRule>;
     type Error = DropPayload;
+
+    /// `@media` is the at-rule this runtime implements. Its prelude is read
+    /// here, where it is written: a condition the grammar cannot read drops
+    /// the block it heads, with a diagnostic, rather than letting the rules
+    /// under it apply on every surface.
+    fn parse_prelude<'t>(
+        &mut self,
+        name: CowRcStr<'i>,
+        input: &mut Parser<'i, 't>,
+    ) -> Result<Self::Prelude, CssParseError<'i>> {
+        if !name.eq_ignore_ascii_case("media") {
+            return Err(input.new_error(BasicParseErrorKind::AtRuleInvalid(name)));
+        }
+        let condition = input
+            .try_parse(|input| {
+                let condition = media_condition(input).map_err(|()| ())?;
+                // A prelude is all of what was written or none of it: a
+                // condition the reader stopped short of is not honored as far
+                // as it got.
+                input.is_exhausted().then_some(condition).ok_or(())
+            })
+            .map_err(|()| input.new_error(BasicParseErrorKind::AtRuleInvalid(name)))?;
+        Ok(condition)
+    }
+
+    /// The rules a `@media` block heads, each carrying the condition it was
+    /// written under. A block nested inside another asks both conditions.
+    fn parse_block<'t>(
+        &mut self,
+        prelude: Self::Prelude,
+        _start: &cssparser::ParserState,
+        input: &mut Parser<'i, 't>,
+    ) -> Result<Self::AtRule, CssParseError<'i>> {
+        let mut rules = Vec::new();
+        let mut dropped = Vec::new();
+        {
+            let iter = cssparser::RuleBodyParser::new(input, self);
+            for result in iter {
+                match result {
+                    Ok(nested) => rules.extend(nested),
+                    Err((err, slice)) => dropped.push(diagnostic_from(err, slice)),
+                }
+            }
+        }
+        self.diagnostics.append(&mut dropped);
+        for rule in &mut rules {
+            let condition = match rule.condition.take() {
+                Some(inner) => prelude.and(&inner),
+                None => prelude.clone(),
+            };
+            // A condition every surface answers is no condition at all.
+            rule.condition = (!condition.is_always()).then_some(condition);
+        }
+        Ok(rules)
+    }
 }
 
 impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
     type Prelude = SelectorList<AcaciaSelector>;
-    type QualifiedRule = StyleRule;
+    type QualifiedRule = Vec<StyleRule>;
     type Error = DropPayload;
 
     fn parse_prelude<'t>(
@@ -392,19 +486,20 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
                 Err((err, slice)) => self.diagnostics.push(diagnostic_from(err, slice)),
             }
         }
-        Ok(StyleRule {
+        Ok(vec![StyleRule {
             selectors: prelude,
             declarations,
-        })
+            condition: None,
+        }])
     }
 }
 
 impl<'i> DeclarationParser<'i> for TopLevelParser {
-    type Declaration = StyleRule;
+    type Declaration = Vec<StyleRule>;
     type Error = DropPayload;
 }
 
-impl<'i> RuleBodyItemParser<'i, StyleRule, DropPayload> for TopLevelParser {
+impl<'i> RuleBodyItemParser<'i, Vec<StyleRule>, DropPayload> for TopLevelParser {
     fn parse_qualified(&self) -> bool {
         true
     }

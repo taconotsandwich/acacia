@@ -2,15 +2,16 @@ use super::*;
 use crate::specified::Declaration;
 use crate::selector::DomAccess;
 
-/// Resolve one element of a document that is laid out in no viewport: a test
-/// that writes no viewport-relative unit does not depend on one.
+/// Resolve one element of a document shown on an ordinary surface that is laid
+/// out in no viewport: a test that writes no viewport-relative unit and no
+/// media condition does not depend on either.
 fn resolve_style(
     dom: &dyn DomAccess,
     node: u32,
     parent: Option<&ComputedStyle>,
     stylesheets: &[Stylesheet],
 ) -> ComputedStyle {
-    StyleResolver::resolve(dom, node, parent, stylesheets, Viewport::ZERO)
+    StyleResolver::resolve(dom, node, parent, stylesheets, MediaEnvironment::default())
 }
 
 /// The same, with every value the cascade refused.
@@ -20,7 +21,13 @@ fn resolve_style_with_diagnostics(
     parent: Option<&ComputedStyle>,
     stylesheets: &[Stylesheet],
 ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
-    StyleResolver::resolve_with_diagnostics(dom, node, parent, stylesheets, Viewport::ZERO)
+    StyleResolver::resolve_with_diagnostics(
+        dom,
+        node,
+        parent,
+        stylesheets,
+        MediaEnvironment::default(),
+    )
 }
 
 struct TestDom {

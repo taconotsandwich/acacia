@@ -7,7 +7,11 @@
 fn in_viewport(css: &str, width: f32, height: f32) -> ComputedStyle {
     let dom = TestDom::single("div").with_class("x");
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
-    StyleResolver::resolve(&dom, 0, None, &[sheet], Viewport { width, height })
+    let media = MediaEnvironment {
+        viewport: Viewport { width, height },
+        ..Default::default()
+    };
+    StyleResolver::resolve(&dom, 0, None, &[sheet], media)
 }
 
 #[test]

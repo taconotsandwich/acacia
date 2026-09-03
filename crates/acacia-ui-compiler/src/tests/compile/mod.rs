@@ -269,6 +269,37 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
 }
 
 #[test]
+fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
+    let markup = concat!(
+        "<html><head><style>",
+        ".panel { width: 100px; }",
+        "@media screen and (min-width: 40em) { .panel, .wide { width: 50%; } }",
+        "</style></head><body></body></html>"
+    );
+    let document = compile(markup).expect("the document compiles");
+
+    let rules: Vec<(&str, Option<&str>)> = document
+        .rules()
+        .iter()
+        .map(|rule| {
+            (
+                document.string(rule.selector),
+                rule.condition.map(|text| document.string(text)),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            (".panel", None),
+            (".panel", Some("(min-width: 640px)")),
+            (".wide", Some("(min-width: 640px)")),
+        ],
+        "every rule of a block carries the block's condition, written the way the runtime reads it back"
+    );
+}
+
+#[test]
 fn dropped_css_is_reported_on_the_authored_line() {
     let markup = "<html>\n<head>\n<style>\n.panel { width: 100px; wiggle: 3px; }\n</style>\n</head>\n<body></body>\n</html>\n";
     let errors = compile(markup).expect_err("an unknown property is not silently ignored");

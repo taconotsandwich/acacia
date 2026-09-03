@@ -72,7 +72,7 @@ use acacia_ui_paint::{
     UiWorldSpaceDrawList,
 };
 #[cfg(test)]
-use acacia_ui_style::{Display, TextAlign, Viewport};
+use acacia_ui_style::{Display, MediaEnvironment, TextAlign, Viewport};
 #[cfg(test)]
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 #[cfg(test)]
@@ -110,6 +110,7 @@ pub(crate) use style::UiTransitionScratch;
 use style::{resolve_styles_for_canvas, tick_transitions_for_canvas};
 pub use style::{
     ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, ui_transition_system,
+    UiMediaPreferences,
 };
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 
