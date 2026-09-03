@@ -5,6 +5,7 @@ pub mod components;
 pub mod config;
 pub mod dsp;
 pub mod error;
+pub mod event;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod mixer;
@@ -54,6 +55,12 @@ pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
 pub use mixer::{
     ActiveVoice, AudioDiagnosticsSnapshot, AudioMixerState, Bus, RenderLimits, VoiceSampleSource,
+};
+pub use event::{
+    blend, ActiveSnapshot, AudioEventDefinition, Automation, AutomationTarget, BlendedMix,
+    BuiltinParameter, BusVolumeMix, EffectParamMix, FadeShapeSpec, FadeSpec, Instrument, Marker,
+    ParameterDefinition, ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData,
+    StealingMode, Timeline,
 };
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{

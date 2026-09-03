@@ -74,6 +74,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
+bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
 claxon                      = { workspace = true, optional = true }

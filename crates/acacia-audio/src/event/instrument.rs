@@ -1,0 +1,101 @@
+use serde::{Deserialize, Serialize};
+
+use crate::error::AudioError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectionMode {
+    Random,
+    Sequential,
+    Shuffle,
+    RandomNoRepeat,
+}
+
+/// What an event plays. Clip references are asset paths that instances
+/// resolve when they start; the definition never holds clip data.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Instrument {
+    Single {
+        clip: String,
+    },
+    Multi {
+        clips: Vec<String>,
+        selection: SelectionMode,
+    },
+    Scatterer {
+        clips: Vec<String>,
+        interval_seconds: (f32, f32),
+        spread: f32,
+        count: u32,
+    },
+    Programmer {
+        name: String,
+    },
+}
+
+impl Instrument {
+    pub fn validate(&self) -> Result<(), AudioError> {
+        match self {
+            Self::Single { clip } => non_empty("clip", clip),
+            Self::Multi { clips, .. } => validate_clips(clips),
+            Self::Scatterer {
+                clips,
+                interval_seconds: (min, max),
+                spread,
+                count,
+            } => {
+                validate_clips(clips)?;
+                if !(min.is_finite() && *min >= 0.0) {
+                    return Err(AudioError::InvalidEvent(format!(
+                        "interval_seconds.0: {min} must be finite and non-negative"
+                    )));
+                }
+                if !(max.is_finite() && max >= min) {
+                    return Err(AudioError::InvalidEvent(format!(
+                        "interval_seconds.1: {max} must be at least the minimum {min}"
+                    )));
+                }
+                if !(spread.is_finite() && *spread >= 0.0) {
+                    return Err(AudioError::InvalidEvent(format!(
+                        "spread: {spread} must be finite and non-negative"
+                    )));
+                }
+                if *count == 0 {
+                    return Err(AudioError::InvalidEvent(
+                        "count: must be at least 1".to_string(),
+                    ));
+                }
+                Ok(())
+            }
+            Self::Programmer { name } => non_empty("name", name),
+        }
+    }
+}
+
+fn non_empty(field: &str, value: &str) -> Result<(), AudioError> {
+    if value.is_empty() {
+        return Err(AudioError::InvalidEvent(format!(
+            "{field}: must not be empty"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_clips(clips: &[String]) -> Result<(), AudioError> {
+    if clips.is_empty() {
+        return Err(AudioError::InvalidEvent(
+            "clips: must reference at least one clip".to_string(),
+        ));
+    }
+    if let Some(index) = clips.iter().position(String::is_empty) {
+        return Err(AudioError::InvalidEvent(format!(
+            "clips[{index}]: must not be empty"
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../tests/event/instrument/mod.rs"]
+mod tests;

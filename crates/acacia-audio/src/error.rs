@@ -37,4 +37,6 @@ pub enum AudioError {
         name: &'static str,
         reason: &'static str,
     },
+    #[error("invalid audio event: {0}")]
+    InvalidEvent(String),
 }

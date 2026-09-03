@@ -20,6 +20,7 @@ use crate::mixer::reclaim::drain_reclaims;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::mixer::reclaim::drain_reclaims_until_disconnected;
 use crate::mixer::reclaim::{reclaim_channel, Reclaim};
+use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::AudioMixerState;
 #[cfg(feature = "dimension-2d")]
 use crate::node_descriptors::{
@@ -164,6 +165,8 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         // The `expect` above is the real precondition and stays in every
         // shape: AudioPlugin needs the asset server whether or not this build
         // can decode anything, since a clip may arrive already decoded.
+        server.register_loader(AudioEventLoader);
+        server.register_loader(AudioSnapshotLoader);
         #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
         #[cfg(feature = "vorbis")]
@@ -174,14 +177,6 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         server.register_loader(OpusLoader);
         #[cfg(feature = "qoa")]
         server.register_loader(QoaLoader);
-        #[cfg(not(any(
-            feature = "wav",
-            feature = "vorbis",
-            feature = "flac",
-            feature = "opus",
-            feature = "qoa"
-        )))]
-        let _ = server;
         app.add_resource(AudioAssetLoadersRegistered);
     }
 

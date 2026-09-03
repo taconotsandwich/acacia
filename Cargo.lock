@@ -264,6 +264,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-scripting-core",
+ "bitflags 2.13.1",
  "claxon",
  "cpal",
  "crossbeam-channel",

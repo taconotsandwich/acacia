@@ -1,0 +1,39 @@
+//! Event and snapshot data model, used on the game thread only. Loaders
+//! decode the `acacia_binary` value form the importers emit; TOML never
+//! enters this crate.
+
+pub mod automation;
+pub mod definition;
+pub mod instrument;
+pub mod parameter;
+pub mod snapshot;
+pub mod timeline;
+
+pub use automation::{Automation, AutomationTarget};
+pub use definition::{
+    AudioEventDefinition, AudioEventLoader, FadeShapeSpec, FadeSpec, StealingMode,
+};
+pub use instrument::{Instrument, SelectionMode};
+pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
+pub use snapshot::{
+    blend, ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix,
+    SnapshotData,
+};
+pub use timeline::{Marker, Region, Timeline};
+
+use crate::error::AudioError;
+
+/// Prefix a nested validation error with the field that holds the value, so
+/// the final message names the full path from the asset root.
+fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), AudioError> {
+    result.map_err(|error| match error {
+        AudioError::InvalidEvent(message) => {
+            AudioError::InvalidEvent(format!("{prefix}.{message}"))
+        }
+        other => other,
+    })
+}
+
+#[cfg(test)]
+#[path = "../tests/event/loader/mod.rs"]
+mod loader_tests;
