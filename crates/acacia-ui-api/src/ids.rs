@@ -4,6 +4,16 @@
 //! numbers: no surface derives meaning from their ordering, and none of them
 //! carries a pointer or a platform-sized integer.
 
+use acacia_api_desc::DescriptorKey;
+
+/// The authoring key every style keyword is filed under.
+///
+/// A keyword belongs to the style engine's authoring surface, so it is named
+/// the way every other entry there is named and derives its identity from the
+/// same key. Keeping the prefix here rather than in the style crate is what
+/// lets a keyword identifier be computed without a running engine.
+const KEYWORD_KEY_PREFIX: &str = "acacia-ui-style.keyword.";
+
 crate::abi_id! {
     /// Stable identifier of one canonical style longhand.
     pub struct UiPropertyId(u32);
@@ -103,6 +113,35 @@ const fn derived_id(name: &str) -> u32 {
         1
     } else {
         hash
+    }
+}
+
+impl UiKeywordId {
+    /// Derive the identifier of a style keyword spelling.
+    ///
+    /// The identity is the first 32 bits of the UUID the authoring manifest
+    /// files the same keyword under, so one derivation rule serves both
+    /// surfaces and no second table can disagree with the first. A spelling
+    /// carries one identifier everywhere: `none` is the same number for every
+    /// property that accepts it, and a property says which of them it takes by
+    /// publishing its own keyword list rather than by owning a private
+    /// numbering.
+    ///
+    /// Zero is reserved for "no keyword", so a spelling that is not a
+    /// descriptor key -- empty, non-ASCII, padded, or holding a control
+    /// character -- answers zero instead of colliding with a real one.
+    pub fn from_spelling(spelling: &str) -> Self {
+        if spelling.is_empty() {
+            return Self::ZERO;
+        }
+        let key = format!("{KEYWORD_KEY_PREFIX}{spelling}");
+        let Ok(key) = DescriptorKey::new(key) else {
+            return Self::ZERO;
+        };
+        match key.descriptor_id().uuid().as_fields().0 {
+            0 => Self::new(1),
+            derived => Self::new(derived),
+        }
     }
 }
 

@@ -1,12 +1,18 @@
 //! What the style engine implements, published as one authoring fragment.
 //!
-//! The property and shorthand entries are generated from the registry, so a
-//! row added there is authorable the moment it exists and no second list can
-//! disagree with it. Selector constructs and pseudo-classes are named here
-//! because the selector parser is the only place they exist.
+//! The property, shorthand, and keyword entries are generated from the
+//! registry, so a row added there is authorable the moment it exists and no
+//! second list can disagree with it. Selector constructs and pseudo-classes
+//! are named here because the selector parser is the only place they exist.
+//!
+//! A keyword is filed once for the whole engine rather than once per property
+//! that accepts it: the spelling is what carries the identity, and a property
+//! says which spellings it takes by publishing its own keyword list. That is
+//! what makes [`acacia_ui_api::UiKeywordId::from_spelling`] answer the same
+//! number as the entry a manifest files the keyword under.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiKeywordId};
 
 use crate::property::registry::{longhands, shorthand_css_names};
 
@@ -80,6 +86,11 @@ pub fn style_authoring_fragment() -> UiAuthoringFragment {
             .core_entry(UiAuthoringEntryKind::Shorthand, name, CASCADE_SCENARIO)
             .expect("shorthand names are descriptor keys");
     }
+    for spelling in keyword_spellings() {
+        fragment = fragment
+            .core_entry(UiAuthoringEntryKind::Keyword, spelling, CASCADE_SCENARIO)
+            .expect("keyword spellings are descriptor keys");
+    }
     for name in SELECTORS {
         fragment = fragment
             .core_entry(UiAuthoringEntryKind::Selector, *name, SELECTOR_SCENARIO)
@@ -100,6 +111,30 @@ pub fn style_authoring_fragment() -> UiAuthoringFragment {
             .expect("pseudo-element names are descriptor keys");
     }
     fragment
+}
+
+/// Every keyword spelling any registry row accepts, once each and ordered.
+///
+/// Two properties that accept the same spelling file one entry between them,
+/// so the manifest describes the engine's keyword vocabulary rather than the
+/// cross product of properties and their values.
+pub fn keyword_spellings() -> Vec<&'static str> {
+    let mut spellings: Vec<&'static str> = longhands()
+        .iter()
+        .flat_map(|descriptor| descriptor.keywords().iter().copied())
+        .collect();
+    spellings.sort_unstable();
+    spellings.dedup();
+    spellings
+}
+
+/// The identifier `spelling` carries wherever it is accepted.
+///
+/// A keyword is one entry in the manifest and one number everywhere, so this
+/// is the same identity [`style_authoring_fragment`] files it under and the
+/// one a generated language surface publishes.
+pub fn keyword_identity(spelling: &str) -> UiKeywordId {
+    UiKeywordId::from_spelling(spelling)
 }
 
 #[cfg(test)]

@@ -5,10 +5,10 @@
 //! the author wrote, so a reload or a second mount of the same document starts
 //! from the authored baseline again.
 
-use acacia_ui_api::{UiElementId, UiPropertyId, UiStateId};
+use acacia_ui_api::{UiElementId, UiPropertyId, UiStateId, UiStyleValue};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiDynamicSourceId;
-use acacia_ui_style::{descriptor, Declaration, PresentationRefusal};
+use acacia_ui_style::{descriptor, presentation_declaration, Declaration};
 
 use super::{MountedDom, MountedUiInstance, UiHandleRefusal};
 
@@ -414,31 +414,55 @@ impl MountedUiInstance {
     }
 
     /// Write one canonical longhand onto a mounted element, as if the author
-    /// had written it inline, reporting whether it changed. An empty value
-    /// clears the override and hands the longhand back to the cascade.
+    /// had written it inline, reporting whether it changed.
     ///
-    /// The value is a specified value like any other: one that says the same
-    /// thing for every element is read here, so a value this runtime cannot
-    /// honor is refused at the write; one that reads a custom property or an
-    /// element-dependent unit is read when it wins, against this element.
+    /// The value is canonical data, not text: the longhand's own registry row
+    /// says which payload kinds and which keywords it takes, and a value it
+    /// does not take is refused here rather than stored and dropped later.
+    /// Nothing is parsed, so a runtime override can never read a custom
+    /// property or a unit whose meaning depends on the element -- what a
+    /// caller writes is what the cascade resolves.
+    ///
+    /// `arena` holds the bytes any reference in `value` points into.
     pub fn write_style_at(
         &mut self,
         element: u32,
         property: UiPropertyId,
-        value: &str,
+        value: &UiStyleValue,
+        arena: &[u8],
     ) -> Result<bool, UiHandleRefusal> {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
-        let written = if value.is_empty() {
-            Vec::new()
-        } else {
-            acacia_ui_style::presentation_declarations(longhand.name(), value).map_err(
-                |refusal| match refusal {
-                    PresentationRefusal::UnknownProperty => UiHandleRefusal::NotALonghand,
-                    PresentationRefusal::UnsupportedValue => UiHandleRefusal::UnsupportedValue,
-                },
-            )?
-        };
-        let id = longhand.id();
+        // A payload of the wrong kind and a keyword this longhand does not
+        // accept are the same answer to the caller: the value is not one this
+        // longhand takes.
+        let parsed = longhand
+            .declaration_from_value(value, arena)
+            .map_err(|_| UiHandleRefusal::UnsupportedValue)?;
+        self.store_style_at(
+            element,
+            longhand.id(),
+            vec![presentation_declaration(parsed)],
+        )
+    }
+
+    /// Clear one canonical longhand's runtime override, handing it back to the
+    /// cascade and reporting whether it changed.
+    pub fn clear_style_at(
+        &mut self,
+        element: u32,
+        property: UiPropertyId,
+    ) -> Result<bool, UiHandleRefusal> {
+        let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
+        self.store_style_at(element, longhand.id(), Vec::new())
+    }
+
+    /// Replace what this element overrides for one longhand.
+    fn store_style_at(
+        &mut self,
+        element: u32,
+        id: UiPropertyId,
+        written: Vec<Declaration>,
+    ) -> Result<bool, UiHandleRefusal> {
         let stored = &mut self.nodes[element as usize].presentation;
         if stored
             .iter()
@@ -522,10 +546,21 @@ impl MountedUiInstance {
         &mut self,
         handle: UiElementId,
         property: UiPropertyId,
-        value: &str,
+        value: &UiStyleValue,
+        arena: &[u8],
     ) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        self.write_style_at(element, property, value)
+        self.write_style_at(element, property, value, arena)
+    }
+
+    /// Clear one canonical longhand's override on the element `handle` names.
+    pub fn clear_style(
+        &mut self,
+        handle: UiElementId,
+        property: UiPropertyId,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        self.clear_style_at(element, property)
     }
 
     /// Add or remove one class on the element `handle` names.

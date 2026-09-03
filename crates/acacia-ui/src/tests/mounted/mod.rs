@@ -6,6 +6,8 @@
 //! a handle names a node of one mount of one canvas or nothing at all.
 
 use acacia_ui_api::{UiElementId, UiStateId};
+
+use crate::tests::number_value;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     intern_custom_state, parse_stylesheet, MediaEnvironment, StyleContext, StyleResolver,
@@ -50,7 +52,7 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     first.nodes[panel as usize].scroll_offset = [0.0, 24.0];
     assert_eq!(first.write_text_at(label, "written"), Ok(true));
     assert_eq!(
-        first.write_style_at(panel, longhand("opacity"), "0.5"),
+        first.write_style_at(panel, longhand("opacity"), &number_value(0.5), &[]),
         Ok(true)
     );
     assert!(first.write_class_at(panel, "active", true));

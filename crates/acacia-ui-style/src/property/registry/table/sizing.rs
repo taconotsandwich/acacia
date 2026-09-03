@@ -7,34 +7,46 @@ macro_rules! rows_sizing {
         $cb! { [$($rest),*] $($rows)*
 
         60, "width", Width -> width,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::Width),
+            grammar grammar!(parse_length_percentage_auto => CssProperty::Width, values ["auto"]),
             initial "auto",
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         61, "height", Height -> height,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::Height),
+            grammar grammar!(parse_length_percentage_auto => CssProperty::Height, values ["auto"]),
             initial "auto",
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         62, "min-width", MinWidth -> min_width,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MinWidth),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MinWidth,
+                values ["auto"]
+            ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         63, "min-height", MinHeight -> min_height,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MinHeight),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MinHeight,
+                values ["auto"]
+            ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         64, "max-width", MaxWidth -> max_width,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MaxWidth),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MaxWidth,
+                values ["auto"]
+            ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         65, "max-height", MaxHeight -> max_height,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MaxHeight),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MaxHeight,
+                values ["auto"]
+            ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
@@ -53,7 +65,7 @@ macro_rules! rows_sizing {
         // editor gets text because no number control spells both `auto` and the
         // two-number `16 / 9` form, and zero is not a ratio a spinner could floor.
         67, "aspect-ratio", AspectRatio -> aspect_ratio,
-            grammar grammar!(parse_aspect_ratio => CssProperty::AspectRatio),
+            grammar grammar!(parse_aspect_ratio => CssProperty::AspectRatio, values ["auto"]),
             initial "auto",
             kinds [Keyword, Number], editor control::TEXT, damage LAYOUT;
 

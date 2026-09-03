@@ -33,11 +33,12 @@
 //! because the engine stores exactly one computed value for them: `overflow`
 //! and `transition` have no per-axis or per-part longhands.
 
-use acacia_ui_api::{UiPropertyId, UiStyleValueKind};
+use acacia_ui_api::{UiKeywordId, UiPropertyId, UiStyleValue, UiStyleValueKind};
 use cssparser::Parser;
 
 use crate::animation::AnimatableValue;
 use crate::computed::ComputedStyle;
+use crate::property::from_value::TypedValue;
 use crate::property::CssProperty;
 
 bitflags::bitflags! {
@@ -126,18 +127,36 @@ pub struct UiGrammar {
     /// The closed keyword set this grammar accepts, in declaration order, or
     /// empty when the grammar is not a keyword set.
     keywords: &'static [&'static str],
+    /// Builds this longhand's declaration from a canonical typed value, which
+    /// is how a runtime surface writes it without composing CSS text.
+    from_value: fn(&TypedValue<'_>) -> Option<CssProperty>,
 }
 
 impl UiGrammar {
-    /// A grammar that is not a closed keyword set.
+    /// A grammar that is not a closed keyword set and has no typed form.
+    ///
+    /// The one row that builds its grammar this way stores a declaration no
+    /// canonical value describes, so it declares no value kinds either and the
+    /// kind gate refuses a typed write before reaching the conversion.
     pub const fn new(
         parse: for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<CssProperty, ()>,
     ) -> Self {
         Self {
             parse,
             keywords: &[],
+            from_value: |_| None,
         }
     }
+}
+
+/// Why a canonical typed value is not a declaration of some longhand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiValueRefusal {
+    /// The longhand does not take this payload kind at all.
+    WrongKind,
+    /// The longhand takes this kind, but not this value: a keyword it does not
+    /// accept, a unit the cascade cannot store, or a payload out of range.
+    UnsupportedValue,
 }
 
 /// How one longhand interpolates, and how a transition reads and writes it.
@@ -191,6 +210,49 @@ impl UiPropertyDescriptor {
     /// its grammar is not a closed keyword set.
     pub fn keywords(&self) -> &'static [&'static str] {
         self.grammar.keywords
+    }
+
+    /// The identifier of `spelling`, when this longhand accepts that keyword.
+    pub fn keyword_id(&self, spelling: &str) -> Option<UiKeywordId> {
+        self.keywords()
+            .contains(&spelling)
+            .then(|| UiKeywordId::from_spelling(spelling))
+    }
+
+    /// Whether this longhand accepts `keyword`.
+    ///
+    /// A keyword identifier is derived from its spelling and shared by every
+    /// property that accepts that spelling, so this -- not the identifier
+    /// itself -- is what says `flex-start` is a `justify-content` value and
+    /// not a `width` one.
+    pub fn accepts_keyword(&self, keyword: UiKeywordId) -> bool {
+        self.keywords()
+            .iter()
+            .any(|spelling| UiKeywordId::from_spelling(spelling) == keyword)
+    }
+
+    /// Build this longhand's declaration from a canonical typed value.
+    ///
+    /// `arena` holds the bytes a string payload refers to; a value with no
+    /// arena-backed payload ignores it. Nothing here parses CSS: the row's
+    /// declared kinds decide which payloads are admissible, its keyword list
+    /// decides which keywords are, and its grammar's typed conversion turns
+    /// the payload into the declaration the cascade stores.
+    pub fn declaration_from_value(
+        &self,
+        value: &UiStyleValue,
+        arena: &[u8],
+    ) -> Result<CssProperty, UiValueRefusal> {
+        if !self.kinds.contains(&value.kind()) {
+            return Err(UiValueRefusal::WrongKind);
+        }
+        let typed = TypedValue::resolve(value, arena).ok_or(UiValueRefusal::UnsupportedValue)?;
+        if let TypedValue::Keyword(keyword) = typed {
+            if !self.accepts_keyword(keyword) {
+                return Err(UiValueRefusal::UnsupportedValue);
+            }
+        }
+        (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)
     }
 
     /// This longhand's initial value, in the syntax its own grammar accepts.
@@ -266,212 +328,8 @@ impl UiPropertyDescriptor {
 // Row expansion
 // ---------------------------------------------------------------------------
 
-/// A grammar that accepts a closed keyword set, listed once: the same list is
-/// what the parser matches, what the editor offers, and what the manifest
-/// publishes.
-macro_rules! keywords {
-    ($wrap:path { $($css:literal => $value:expr),+ $(,)? }) => {
-        $crate::property::registry::UiGrammar {
-            parse: |input| {
-                let ident = input.expect_ident().map_err(|_| ())?;
-                match ident.as_ref() {
-                    $($css => Ok($wrap($value)),)+
-                    _ => Err(()),
-                }
-            },
-            keywords: &[$($css),+],
-        }
-    };
-    ({ $($css:literal => $value:expr),+ $(,)? }) => {
-        $crate::property::registry::UiGrammar {
-            parse: |input| {
-                let ident = input.expect_ident().map_err(|_| ())?;
-                match ident.as_ref() {
-                    $($css => Ok($value),)+
-                    _ => Err(()),
-                }
-            },
-            keywords: &[$($css),+],
-        }
-    };
-}
-
-/// A grammar parsed by `$parse`, whose result becomes `$wrap`'s declaration.
-///
-/// The `values` form states the closed set of authored spellings the grammar
-/// accepts where that set is not one identifier per value (`row dense`). The
-/// list is published exactly like a [`keywords!`] one, so such a property still
-/// edits as a choice instead of free text.
-macro_rules! grammar {
-    ($parse:path => $wrap:path) => {
-        $crate::property::registry::UiGrammar::new(|input| $parse(input).map($wrap))
-    };
-    ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
-        $crate::property::registry::UiGrammar {
-            parse: |input| $parse(input).map($wrap),
-            keywords: &[$($css),+],
-        }
-    };
-}
-
-/// The write half of a row: assign the declaration's payload to its field,
-/// unless the row states how to write it.
-macro_rules! apply_fn {
-    ([$variant:ident, $($field:ident).+]) => {
-        |style, declaration| {
-            if let $crate::property::CssProperty::$variant(value) = declaration {
-                style.$($field).+ = ::core::clone::Clone::clone(value);
-            }
-        }
-    };
-    ([$variant:ident, $($field:ident).+] $custom:expr) => {
-        $custom
-    };
-}
-
-/// The change half of a row: compare the field the row names, unless the row
-/// states how to compare it.
-macro_rules! changed_fn {
-    ([$($field:ident).+]) => {
-        |old: &$crate::computed::ComputedStyle, new: &$crate::computed::ComputedStyle| {
-            old.$($field).+ != new.$($field).+
-        }
-    };
-    ([$($field:ident).+] $custom:expr) => {
-        $custom
-    };
-}
-
-/// The inheritance half of a row: absent unless the row says `inherit yes`.
-macro_rules! inherit_fn {
-    ([$($field:ident).+]) => {
-        None
-    };
-    ([$($field:ident).+] yes) => {
-        Some(
-            (|child: &mut $crate::computed::ComputedStyle,
-              parent: &$crate::computed::ComputedStyle| {
-                child.$($field).+ = ::core::clone::Clone::clone(&parent.$($field).+);
-            }) as fn(&mut $crate::computed::ComputedStyle, &$crate::computed::ComputedStyle),
-        )
-    };
-}
-
-/// The interpolation half of a row: absent unless the row names an
-/// interpolation kind, in which case the row's own field is what moves.
-macro_rules! animation_fn {
-    ([$($field:ident).+]) => {
-        None
-    };
-    ([$($field:ident).+] $kind:tt) => {
-        Some($crate::property::registry::UiAnimation {
-            kind: $crate::property::registry::UiInterpolation::$kind,
-            read: |style: &$crate::computed::ComputedStyle| {
-                $crate::animation::Animatable::to_animatable(style.$($field).+)
-            },
-            write: |style: &mut $crate::computed::ComputedStyle, value| {
-                style.$($field).+ =
-                    $crate::animation::Animatable::from_animatable(style.$($field).+, value);
-            },
-        })
-    };
-}
-
-/// The canonical longhand table.
-///
-/// One row per longhand, one longhand per row: the row is the only place its
-/// identifier, grammar, initial value, inheritance, damage, interpolation, and
-/// editor control are written down. A row reads
-///
-/// ```text
-/// <id>, "<css name>", <CssProperty variant> -> <ComputedStyle field>,
-///     grammar <grammar>,
-///     initial "<initial value>",
-///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,]
-///     kinds [<UiStyleValueKind>...], editor <control>, damage <flags>;
-/// ```
-///
-/// The field the row names is what inheritance copies, what interpolation
-/// moves, what a declaration writes, and what a restyle compares; a row states
-/// `apply` or `changed` only where the value is not one plain field.
-///
-/// The rows themselves live one module per reserved identifier range, so this
-/// is invoked with the list of those groups rather than with the rows:
-///
-/// ```text
-/// properties! { [rows_flex, rows_grid, ...] }
-/// ```
-///
-/// Each group is a macro of the shape
-///
-/// ```text
-/// macro_rules! rows_flex {
-///     ($cb:ident [$($rest:ident),*] $($rows:tt)*) => {
-///         $cb! { [$($rest),*] $($rows)* <its own rows> }
-///     };
-/// }
-/// ```
-///
-/// so the groups are asked for their rows one after another, each appending to
-/// what the ones before it gathered. Only when the list runs out are the rows
-/// expanded, as one array and one match: splitting the rows across files
-/// therefore costs neither the identifier order nor the compile-time
-/// exhaustiveness of `CssProperty::id`.
-macro_rules! properties {
-    // Hand the rows gathered so far to the next group, which appends its own.
-    ([$head:ident $(, $tail:ident)* $(,)?] $($rows:tt)*) => {
-        $head! { properties [$($tail),*] $($rows)* }
-    };
-
-    // Every group has spoken: expand what they gathered.
-    ([] $($rows:tt)*) => {
-        properties! { @table $($rows)* }
-    };
-
-    (@table $(
-        $id:literal, $css:literal, $variant:ident -> $($field:ident).+,
-            grammar $grammar:expr,
-            initial $initial:literal,
-            $(inherit $inherit:tt,)?
-            $(animate $animate:tt,)?
-            $(apply $apply:expr,)?
-            $(changed $changed:expr,)?
-            kinds [ $($kind:ident),* ],
-            editor $editor:expr,
-            damage $($damage:ident)|+ ;
-    )*) => {
-        /// Every canonical longhand, ordered by identifier.
-        pub(crate) static DESCRIPTORS: &[UiPropertyDescriptor] = &[
-            $(UiPropertyDescriptor {
-                id: ::acacia_ui_api::UiPropertyId::new($id),
-                name: $css,
-                grammar: $grammar,
-                initial: $initial,
-                kinds: &[$(::acacia_ui_api::UiStyleValueKind::$kind),*],
-                editor: $editor,
-                damage: $crate::property::registry::UiDamage::from_bits_truncate(
-                    $($crate::property::registry::UiDamage::$damage.bits())|+
-                ),
-                inherit: inherit_fn!([$($field).+] $($inherit)?),
-                animation: animation_fn!([$($field).+] $($animate)?),
-                apply: apply_fn!([$variant, $($field).+] $($apply)?),
-                changed: changed_fn!([$($field).+] $($changed)?),
-            },)*
-        ];
-
-        impl $crate::property::CssProperty {
-            /// The stable identifier of this longhand.
-            ///
-            /// Every parsed declaration is a longhand, so every declaration
-            /// has an identifier.
-            pub fn id(&self) -> ::acacia_ui_api::UiPropertyId {
-                match self {
-                    $(Self::$variant { .. } => ::acacia_ui_api::UiPropertyId::new($id),)*
-                }
-            }
-        }
-    };
-}
+#[macro_use]
+mod rows;
 
 mod table;
 

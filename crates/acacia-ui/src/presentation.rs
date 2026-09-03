@@ -14,7 +14,9 @@ mod geometry;
 mod selection;
 mod value;
 
-use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiStateId};
+use acacia_ui_api::{
+    UiActionId, UiCommandError, UiElementId, UiPropertyId, UiStateId, UiStyleValue,
+};
 
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance};
@@ -90,22 +92,41 @@ pub fn set_presentation_text(
 }
 
 /// Write one canonical longhand onto an element, as if the author had written
-/// it inline. `value` is checked against that longhand's own grammar -- the one
-/// the cascade parses with -- so a value this runtime cannot honor is refused
-/// here instead of being stored and dropped later. An empty value clears the
-/// runtime override.
+/// it inline.
+///
+/// The property is named by its registry identifier and the value is the
+/// canonical typed value, so no CSS is composed here and none is parsed. That
+/// longhand's own row says which payload kinds and which keywords it accepts,
+/// and anything else is refused at the write instead of being stored and
+/// dropped later. `arena` holds the bytes any reference in `value` points
+/// into.
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_style(
     state: &mut MountedUiInstance,
     element: UiElementId,
     property: UiPropertyId,
-    value: &str,
+    value: &UiStyleValue,
+    arena: &[u8],
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     state
-        .write_style_at(node, property, value)
+        .write_style_at(node, property, value, arena)
         .map_err(Into::into)
+}
+
+/// Clear one canonical longhand's runtime override on an element, handing that
+/// longhand back to the cascade. What the author wrote is untouched and wins
+/// again, because an override never wrote over it.
+///
+/// Returns whether the mutation changed anything.
+pub fn clear_presentation_style(
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    property: UiPropertyId,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state.clear_style_at(node, property).map_err(Into::into)
 }
 
 /// Add or remove one class on an element.

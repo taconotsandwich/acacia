@@ -1,30 +1,30 @@
-//! The committed C# enum is checked against a fresh emission, and every
-//! identifier in it is the registry's own.
+//! The committed C# enums are checked against a fresh emission, and every
+//! identifier in them is the registry's own.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use acacia_ui_style::longhands;
+use acacia_ui_style::{keyword_identity, keyword_spellings, longhands};
 
-use super::{emit_csharp_property_ids, pascal_case, CSHARP_PROPERTY_IDS_PATH};
+use super::{
+    emit_csharp_property_surfaces, pascal_case, CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH,
+};
 use crate::api_sources::workspace_root;
 
-/// Set to rewrite the committed enum after a registry row changes.
+/// Set to rewrite the committed enums after a registry row changes.
 const UPDATE: &str = "UPDATE_UI_PROPERTY_SURFACES";
 
-fn committed_path() -> PathBuf {
-    workspace_root()
-        .join("dotnet/Acacia")
-        .join(CSHARP_PROPERTY_IDS_PATH)
+fn committed_path(relative: &str) -> PathBuf {
+    workspace_root().join("dotnet/Acacia").join(relative)
 }
 
-fn emitted() -> String {
-    let files = emit_csharp_property_ids();
-    let [(path, content)] = files.as_slice() else {
-        panic!("the property enum is one file");
-    };
-    assert_eq!(path, CSHARP_PROPERTY_IDS_PATH);
-    content.clone()
+/// The text the registry emits today for the surface committed at `relative`.
+fn emitted(relative: &str) -> String {
+    emit_csharp_property_surfaces()
+        .into_iter()
+        .find(|(path, _)| path == relative)
+        .unwrap_or_else(|| panic!("`{relative}` is one of the emitted surfaces"))
+        .1
 }
 
 /// `Name = 123,` members of the enum, in order.
@@ -42,24 +42,28 @@ fn members(source: &str) -> Vec<(u32, String)> {
         .collect()
 }
 
-/// The committed enum is exactly what the registry emits today. It is the
+/// The committed enums are exactly what the registry emits today. They are the
 /// checked manifest of the managed property surface: a registry row that
 /// changed without regeneration fails here and in `check-bindgen`, naming the
 /// line that moved rather than dumping the file.
 #[test]
 fn the_committed_enum_is_a_fresh_emission_of_the_registry() {
-    let emitted = emitted();
-    let path = committed_path();
+    for (relative, emitted) in emit_csharp_property_surfaces() {
+        check_surface(&committed_path(&relative), &emitted);
+    }
+}
 
+/// One surface, compared against the file committed for it.
+fn check_surface(path: &Path, emitted: &str) {
     if std::env::var_os(UPDATE).is_some() {
         let parent = path.parent().expect("the enum lives in a directory");
         fs::create_dir_all(parent).unwrap_or_else(|error| panic!("create {parent:?}: {error}"));
-        fs::write(&path, &emitted).unwrap_or_else(|error| panic!("write {path:?}: {error}"));
+        fs::write(path, emitted).unwrap_or_else(|error| panic!("write {path:?}: {error}"));
         return;
     }
 
-    let committed = fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let committed =
+        fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
     if committed == emitted {
         return;
     }
@@ -96,14 +100,28 @@ fn the_enum_carries_the_registry_identifiers() {
         .map(|row| (row.id().get(), pascal_case(row.name())))
         .collect();
     assert!(!registry.is_empty());
-    assert_eq!(members(&emitted()), registry);
+    assert_eq!(members(&emitted(CSHARP_PROPERTY_IDS_PATH)), registry);
+}
+
+/// The keyword enum carries one member per spelling the registry accepts,
+/// numbered by the spelling rather than by the property, so managed code names
+/// `None` once and the engine decides which properties take it.
+#[test]
+fn the_keyword_enum_carries_one_member_per_spelling() {
+    let spellings: Vec<(u32, String)> = keyword_spellings()
+        .into_iter()
+        .map(|spelling| (keyword_identity(spelling).get(), pascal_case(spelling)))
+        .collect();
+    assert!(!spellings.is_empty());
+    assert_eq!(members(&emitted(CSHARP_KEYWORD_IDS_PATH)), spellings);
 }
 
 /// The committed file is read back as well as emitted, so an enum edited by
 /// hand cannot pass while the generator is correct.
 #[test]
 fn the_committed_enum_agrees_with_the_registry_identifiers() {
-    let committed = fs::read_to_string(committed_path()).expect("read the committed enum");
+    let committed =
+        fs::read_to_string(committed_path(CSHARP_PROPERTY_IDS_PATH)).expect("read the enum");
     let ids: Vec<u32> = longhands().iter().map(|row| row.id().get()).collect();
     assert_eq!(
         members(&committed)
@@ -119,4 +137,5 @@ fn css_names_become_their_csharp_spelling() {
     assert_eq!(pascal_case("display"), "Display");
     assert_eq!(pascal_case("z-index"), "ZIndex");
     assert_eq!(pascal_case("border-top-left-radius"), "BorderTopLeftRadius");
+    assert_eq!(pascal_case("row dense"), "RowDense");
 }

@@ -48,6 +48,8 @@ pub enum UiAuthoringEntryKind {
     Property,
     /// A style shorthand expanded into longhands before the cascade.
     Shorthand,
+    /// A keyword spelling some longhand's value grammar accepts.
+    Keyword,
     /// A selector construct the style engine matches.
     Selector,
     /// A pseudo-class the style engine matches.
@@ -64,6 +66,7 @@ impl UiAuthoringEntryKind {
             Self::Attribute => "attribute",
             Self::Property => "property",
             Self::Shorthand => "shorthand",
+            Self::Keyword => "keyword",
             Self::Selector => "selector",
             Self::PseudoClass => "pseudo-class",
             Self::PseudoElement => "pseudo-element",

@@ -7,12 +7,12 @@ macro_rules! rows_grid {
         $cb! { [$($rest),*] $($rows)*
 
         40, "grid-template-columns", GridTemplateColumns -> grid_template_columns,
-            grammar grammar!(parse_track_list => CssProperty::GridTemplateColumns),
+            grammar grammar!(parse_track_list => CssProperty::GridTemplateColumns, values ["none"]),
             initial "none",
             kinds [Keyword, TrackList], editor control::TEXT, damage LAYOUT;
 
         41, "grid-template-rows", GridTemplateRows -> grid_template_rows,
-            grammar grammar!(parse_track_list => CssProperty::GridTemplateRows),
+            grammar grammar!(parse_track_list => CssProperty::GridTemplateRows, values ["none"]),
             initial "none",
             kinds [Keyword, TrackList], editor control::TEXT, damage LAYOUT;
 

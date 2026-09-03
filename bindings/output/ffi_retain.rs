@@ -1621,6 +1621,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_clear_focus();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_clear_style();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_get_checked();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_get_element_rect();
@@ -1630,6 +1632,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_presentation_get_number();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_get_selected_index();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_get_state();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_get_text();
         #[cfg(feature = "acacia-ui")]
@@ -1650,6 +1654,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_presentation_set_number();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_set_selected_index();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_set_state();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_set_style();
         #[cfg(feature = "acacia-ui")]
@@ -3331,6 +3337,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_clear_focus as *const () as usize);
     #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_clear_style as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_get_checked as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_get_element_rect as *const () as usize);
@@ -3340,6 +3348,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_presentation_get_number as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_get_selected_index as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_get_state as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_get_text as *const () as usize);
     #[cfg(feature = "acacia-ui")]
@@ -3360,6 +3370,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_presentation_set_number as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_set_selected_index as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_set_state as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_set_style as *const () as usize);
     #[cfg(feature = "acacia-ui")]

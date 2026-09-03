@@ -43,7 +43,7 @@ macro_rules! rows_text_and_font {
             kinds [Number], editor control::FONT_WEIGHT, damage LAYOUT | PAINT;
 
         174, "line-height", LineHeight -> line_height,
-            grammar grammar!(parse_line_height => CssProperty::LineHeight),
+            grammar grammar!(parse_line_height => CssProperty::LineHeight, values ["normal"]),
             initial "normal",
             inherit yes,
             kinds [Keyword, Number, LengthPercentage], editor control::TEXT,
@@ -77,7 +77,7 @@ macro_rules! rows_text_and_font {
         // breaks as well as ink. No length control offers `normal`, so an editor
         // gets the free-text control.
         177, "letter-spacing", LetterSpacing -> letter_spacing,
-            grammar grammar!(parse_text_spacing => CssProperty::LetterSpacing),
+            grammar grammar!(parse_text_spacing => CssProperty::LetterSpacing, values ["normal"]),
             initial "normal",
             inherit yes,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
@@ -86,7 +86,7 @@ macro_rules! rows_text_and_font {
         // it widens the gaps between words without touching the words themselves.
         // It moves line breaks for the same reason tracking does.
         178, "word-spacing", WordSpacing -> word_spacing,
-            grammar grammar!(parse_text_spacing => CssProperty::WordSpacing),
+            grammar grammar!(parse_text_spacing => CssProperty::WordSpacing, values ["normal"]),
             initial "normal",
             inherit yes,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
@@ -134,13 +134,19 @@ macro_rules! rows_text_and_font {
         // it covers. A rule is drawn from the shaped runs already on the line and
         // never moves one, so all three damage paint alone.
         182, "text-decoration-line", TextDecorationLine -> text_decoration_line,
-            grammar grammar!(parse_text_decoration_line => CssProperty::TextDecorationLine),
+            grammar grammar!(
+                parse_text_decoration_line => CssProperty::TextDecorationLine,
+                values ["none", "underline", "overline", "line-through"]
+            ),
             initial "none",
             inherit yes,
             kinds [Keyword], editor control::TEXT, damage PAINT;
 
         183, "text-decoration-color", TextDecorationColor -> text_decoration_color,
-            grammar grammar!(parse_text_decoration_color => CssProperty::TextDecorationColor),
+            grammar grammar!(
+                parse_text_decoration_color => CssProperty::TextDecorationColor,
+                values ["currentcolor"]
+            ),
             initial "currentcolor",
             inherit yes,
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
@@ -148,7 +154,10 @@ macro_rules! rows_text_and_font {
         // `auto` is the font's own thickness for the rule being drawn, so the
         // initial value follows the face the text shaped in.
         184, "text-decoration-thickness", TextDecorationThickness -> text_decoration_thickness,
-            grammar grammar!(parse_text_decoration_thickness => CssProperty::TextDecorationThickness),
+            grammar grammar!(
+                parse_text_decoration_thickness => CssProperty::TextDecorationThickness,
+                values ["auto"]
+            ),
             initial "auto",
             inherit yes,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;

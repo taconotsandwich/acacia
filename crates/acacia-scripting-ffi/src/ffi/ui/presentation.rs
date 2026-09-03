@@ -67,6 +67,17 @@ pub(super) fn missing_element(element_id: &str) -> StatusCode {
 }
 
 /// The identity of the authored element, or the status saying it names none.
+/// Read one custom state name, which is never blank: a state with no name is
+/// a state nothing can select on.
+fn read_state_name(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
+    let value = unsafe { read_utf8(ptr, len, "UI state name") }?;
+    if value.trim().is_empty() {
+        set_last_error("UI state name must not be empty");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(value)
+}
+
 pub(super) fn element_of(
     state: &acacia_ui::MountedUiInstance,
     element_id: &str,
@@ -161,10 +172,67 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_text(
     })
 }
 
+/// Borrow `len` bytes at `ptr` as a slice, treating an empty run as no bytes
+/// rather than as a null argument.
+///
 /// # Safety
 ///
-/// String pointers must be valid for their declared lengths.
+/// `ptr` must be valid for `len` bytes when `len` is greater than zero.
+unsafe fn read_slice<'a>(ptr: *const u8, len: i32, label: &str) -> Result<&'a [u8], StatusCode> {
+    if len < 0 {
+        set_last_error(&format!("{label} length must not be negative"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    if len == 0 {
+        return Ok(&[]);
+    }
+    if ptr.is_null() {
+        set_last_error(&format!("{label} pointer is null"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len as usize) })
+}
+
+/// Report a refused style write, telling the identifier apart from the value.
+fn refused_style(
+    element_id: &str,
+    property: acacia_ui::UiPropertyId,
+    error: acacia_ui::UiCommandError,
+) -> StatusCode {
+    match error {
+        // The identifier and the value are refused apart: one says the
+        // longhand does not exist, the other that this longhand's own row
+        // does not take that value.
+        acacia_ui::UiCommandError::PropertyNotWritable => {
+            set_last_error(&format!(
+                "`{}` is not a canonical style longhand identifier",
+                property.get()
+            ));
+            StatusCode::InvalidArgument
+        }
+        acacia_ui::UiCommandError::WrongValueKind => {
+            set_last_error(&format!(
+                "that value is not one style longhand `{}` accepts",
+                property.get()
+            ));
+            StatusCode::InvalidArgument
+        }
+        error => refused(element_id, "style", error),
+    }
+}
+
+/// Write one canonical longhand on an element as typed data.
+///
+/// `value` is one `UiStyleValue` record in its wire encoding and `arena` holds
+/// the bytes any reference in it points into. No CSS is parsed here: the
+/// longhand's registry row decides which payload kinds and which keywords it
+/// takes, and anything else is refused.
+///
+/// # Safety
+///
+/// Pointers must be valid for their declared lengths.
 #[no_mangle]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_ui_presentation_set_style(
     canvas_entity: FfiEntity,
     element_id_ptr: *const u8,
@@ -172,15 +240,30 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
     property: u32,
     value_ptr: *const u8,
     value_len: i32,
+    arena_ptr: *const u8,
+    arena_len: i32,
 ) -> StatusCode {
     let element_id = match read_element_id(element_id_ptr, element_id_len) {
         Ok(value) => value,
         Err(status) => return status,
     };
     let property = acacia_ui::UiPropertyId::new(property);
-    let value = match unsafe { read_utf8(value_ptr, value_len, "UI style value") } {
-        Ok(value) => value,
+    let encoded = match unsafe { read_slice(value_ptr, value_len, "UI style value") } {
+        Ok(bytes) => bytes,
         Err(status) => return status,
+    };
+    let arena = match unsafe { read_slice(arena_ptr, arena_len, "UI style value arena") } {
+        Ok(bytes) => bytes,
+        Err(status) => return status,
+    };
+    let value = match <acacia_ui::UiStyleValue as acacia_ui::AbiType>::abi_read(encoded) {
+        Ok(value) => value,
+        Err(error) => {
+            set_last_error(&format!(
+                "UI style value is not a canonical record: {error}"
+            ));
+            return StatusCode::InvalidArgument;
+        }
     };
     with_world_mut(|world| {
         let canvas = acacia_core::Entity::from(canvas_entity);
@@ -192,26 +275,48 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
             Ok(element) => element,
             Err(status) => return status,
         };
-        match acacia_ui::set_presentation_style(state, element, property, &value) {
+        match acacia_ui::set_presentation_style(state, element, property, &value, arena) {
             Ok(_) => StatusCode::Ok,
-            // The identifier and the value are refused apart: one says the
-            // longhand does not exist, the other that this longhand's own
-            // grammar will not have that value.
-            Err(acacia_ui::UiCommandError::PropertyNotWritable) => {
-                set_last_error(&format!(
-                    "`{}` is not a canonical style longhand identifier",
-                    property.get()
-                ));
-                StatusCode::InvalidArgument
-            }
-            Err(acacia_ui::UiCommandError::WrongValueKind) => {
-                set_last_error(&format!(
-                    "`{value}` is not a value style longhand `{}` accepts",
-                    property.get()
-                ));
-                StatusCode::InvalidArgument
-            }
-            Err(error) => refused(&element_id, "style", error),
+            Err(error) => refused_style(&element_id, property, error),
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Clear one canonical longhand's runtime override, handing that longhand back
+/// to the cascade.
+///
+/// # Safety
+///
+/// String pointers must be valid for their declared lengths.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_presentation_clear_style(
+    canvas_entity: FfiEntity,
+    element_id_ptr: *const u8,
+    element_id_len: i32,
+    property: u32,
+) -> StatusCode {
+    let element_id = match read_element_id(element_id_ptr, element_id_len) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let property = acacia_ui::UiPropertyId::new(property);
+    with_world_mut(|world| {
+        let canvas = acacia_core::Entity::from(canvas_entity);
+        let state = match mounted_state_mut(world, canvas) {
+            Ok(state) => state,
+            Err(status) => return status,
+        };
+        let element = match element_of(state, &element_id) {
+            Ok(element) => element,
+            Err(status) => return status,
+        };
+        match acacia_ui::clear_presentation_style(state, element, property) {
+            Ok(_) => StatusCode::Ok,
+            Err(error) => refused_style(&element_id, property, error),
         }
     })
     .unwrap_or_else(|| {
@@ -261,6 +366,111 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_class(
         match acacia_ui::set_presentation_class(state, element, &class_name, enabled != 0) {
             Ok(_) => StatusCode::Ok,
             Err(error) => refused(&element_id, "class", error),
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Set or clear one custom presentation state on an element.
+///
+/// The name is interned once, so the identifier this writes is the one
+/// `:state(name)` matches on and the one a read of the same name asks about.
+///
+/// # Safety
+///
+/// String pointers must be valid for their declared lengths.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_presentation_set_state(
+    canvas_entity: FfiEntity,
+    element_id_ptr: *const u8,
+    element_id_len: i32,
+    state_ptr: *const u8,
+    state_len: i32,
+    enabled: u8,
+) -> StatusCode {
+    let element_id = match read_element_id(element_id_ptr, element_id_len) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let state_name = match read_state_name(state_ptr, state_len) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let enabled = match read_flag("state enabled", enabled) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    with_world_mut(|world| {
+        let canvas = acacia_core::Entity::from(canvas_entity);
+        let state = match mounted_state_mut(world, canvas) {
+            Ok(state) => state,
+            Err(status) => return status,
+        };
+        let element = match element_of(state, &element_id) {
+            Ok(element) => element,
+            Err(status) => return status,
+        };
+        match acacia_ui::set_presentation_state(state, element, &state_name, enabled) {
+            Ok(_) => StatusCode::Ok,
+            Err(error) => refused(&element_id, "state", error),
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Report whether one custom presentation state is set on an element.
+///
+/// A name nothing has interned yet is a state no element can have, so it
+/// answers `false` rather than interning it: reading is not how a state comes
+/// into being.
+///
+/// # Safety
+///
+/// String pointers must be valid for their declared lengths, and `out_enabled`
+/// must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_presentation_get_state(
+    canvas_entity: FfiEntity,
+    element_id_ptr: *const u8,
+    element_id_len: i32,
+    state_ptr: *const u8,
+    state_len: i32,
+    out_enabled: *mut u8,
+) -> StatusCode {
+    if out_enabled.is_null() {
+        set_last_error("UI state output pointer is null");
+        return StatusCode::InvalidArgument;
+    }
+    let element_id = match read_element_id(element_id_ptr, element_id_len) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let state_name = match read_state_name(state_ptr, state_len) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    with_world(|world| {
+        let canvas = acacia_core::Entity::from(canvas_entity);
+        let state = match mounted_state(world, canvas) {
+            Ok(state) => state,
+            Err(status) => return status,
+        };
+        let element = match element_of(&state, &element_id) {
+            Ok(element) => element,
+            Err(status) => return status,
+        };
+        match acacia_ui::presentation_state(&state, element, &state_name) {
+            Ok(enabled) => {
+                unsafe { *out_enabled = u8::from(enabled) };
+                StatusCode::Ok
+            }
+            Err(error) => refused(&element_id, "state", error),
         }
     })
     .unwrap_or_else(|| {

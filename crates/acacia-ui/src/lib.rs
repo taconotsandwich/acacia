@@ -15,13 +15,13 @@ pub mod semantics;
 pub mod systems;
 
 pub use acacia_ui_api::{
-    UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent,
+    AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent,
     UiActionId, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
     UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiActionScroll, UiBindingId,
-    UiCommandError, UiElementId, UiElementRect, UiFocusDirection, UiHitTestResult, UiMessage,
-    UiOptionElementId, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiPropertyId, UiSelectionMode, UiStateId, UiUnitScalar, UiValue,
-    UiValueData,
+    UiCommandError, UiElementId, UiElementRect, UiFocusDirection, UiHitTestResult, UiKeywordId,
+    UiMessage, UiOptionElementId, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiPropertyId, UiSelectionMode, UiStateId, UiStyleValue,
+    UiStyleValueData, UiStyleValueKind, UiUnitScalar, UiValue, UiValueData,
 };
 pub use acacia_ui_core::{animation, css_loader, document, dom, transition};
 pub use acacia_ui_core::{
@@ -30,8 +30,8 @@ pub use acacia_ui_core::{
     UiDocumentPackage, UiTextSlot,
 };
 pub use acacia_ui_style::{
-    custom_state_id, custom_state_name, intern_custom_state, longhand_id, HoverKind,
-    MediaEnvironment, PointerKind,
+    custom_state_id, custom_state_name, intern_custom_state, keyword_identity, longhand_id,
+    HoverKind, MediaEnvironment, PointerKind,
 };
 pub use action_stream::{
     UiActionRecord, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES,
@@ -51,14 +51,15 @@ pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
 pub use presentation::{
     action_id_for_node, apply_presentation_bindings, clear_presentation_focus,
-    move_presentation_focus, presentation_binding, presentation_checked, presentation_element_rect,
-    presentation_enabled, presentation_hit_test, presentation_number, presentation_selected_index,
-    presentation_selected_key, presentation_selected_keys, presentation_state, presentation_text,
-    presentation_visible, set_presentation_binding, set_presentation_checked,
-    set_presentation_class, set_presentation_enabled, set_presentation_number,
-    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
-    set_presentation_state, set_presentation_style, set_presentation_text,
-    set_presentation_visible, try_presentation_focus, UiBindingValue, UiBindingWrite,
+    clear_presentation_style, move_presentation_focus, presentation_binding, presentation_checked,
+    presentation_element_rect, presentation_enabled, presentation_hit_test, presentation_number,
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    presentation_state, presentation_text, presentation_visible, set_presentation_binding,
+    set_presentation_checked, set_presentation_class, set_presentation_enabled,
+    set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
+    set_presentation_selected_keys, set_presentation_state, set_presentation_style,
+    set_presentation_text, set_presentation_visible, try_presentation_focus, UiBindingValue,
+    UiBindingWrite,
 };
 pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,

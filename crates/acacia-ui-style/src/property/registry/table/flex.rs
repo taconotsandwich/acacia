@@ -73,7 +73,10 @@ macro_rules! rows_flex {
             kinds [Number], editor control::FACTOR, damage LAYOUT;
 
         27, "flex-basis", FlexBasis -> flex_basis,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::FlexBasis),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::FlexBasis,
+                values ["auto"]
+            ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 

@@ -1763,7 +1763,10 @@ acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_u
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
 uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint32_t property, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint32_t property, const uint8_t* value_ptr, int32_t value_len, const uint8_t* arena_ptr, int32_t arena_len);
+acacia_status_code acacia_ui_presentation_clear_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint32_t property);
+acacia_status_code acacia_ui_presentation_set_state(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* state_ptr, int32_t state_len, uint8_t enabled);
+acacia_status_code acacia_ui_presentation_get_state(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* state_ptr, int32_t state_len, uint8_t* out_enabled);
 acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
 acacia_status_code acacia_ui_presentation_get_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t* out_text, int32_t out_capacity, int32_t* out_len);
 acacia_status_code acacia_ui_presentation_get_number(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, double* out_value);

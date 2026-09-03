@@ -6,6 +6,8 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Arc, Mutex};
 
+mod presentation;
+
 fn setup() -> World {
     clear_world_ptr();
     let mut world = World::new();
@@ -272,71 +274,6 @@ fn presentation_updates_mounted_authored_elements() {
             )
         },
         StatusCode::InvalidHandle
-    );
-    clear_world_ptr();
-}
-
-#[test]
-fn presentation_style_writes_longhands_and_refuses_every_other_identifier() {
-    let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-    let (canvas, _, _) = mount_test_document(&mut world);
-    let canvas = FfiEntity::from(canvas);
-    let element = b"panel";
-    let missing = b"missing";
-    let value = b"none";
-    let display = acacia_ui::longhand_id("display")
-        .expect("display is a canonical longhand")
-        .get();
-
-    let set_style = |element: &[u8], property: u32| unsafe {
-        acacia_ui_presentation_set_style(
-            canvas,
-            element.as_ptr(),
-            element.len() as i32,
-            property,
-            value.as_ptr(),
-            value.len() as i32,
-        )
-    };
-
-    assert_eq!(set_style(element, display), StatusCode::Ok);
-    // Shorthands never receive an identifier, so no number a caller can pass
-    // names one; an identifier that is no longhand is an invalid argument,
-    // which stays distinct from an element the document does not have.
-    assert_eq!(set_style(element, 0), StatusCode::InvalidArgument);
-    assert_eq!(set_style(element, u32::MAX), StatusCode::InvalidArgument);
-    assert_eq!(set_style(missing, display), StatusCode::InvalidHandle);
-    // A value the longhand's own grammar rejects is refused here, not stored
-    // and dropped later by the cascade.
-    let refused = b"wiggle";
-    assert_eq!(
-        unsafe {
-            acacia_ui_presentation_set_style(
-                canvas,
-                element.as_ptr(),
-                element.len() as i32,
-                display,
-                refused.as_ptr(),
-                refused.len() as i32,
-            )
-        },
-        StatusCode::InvalidArgument
-    );
-
-    let store = world.resource::<acacia_ui::UiDocumentStore>();
-    let state = store.get(acacia_core::Entity::from(canvas)).unwrap();
-    let panel = state.dom().query_selector("#panel").unwrap();
-    let display = acacia_ui::longhand_id("display").expect("`display` is a canonical longhand");
-    assert_eq!(
-        state
-            .view()
-            .presentation(panel)
-            .iter()
-            .find(|declaration| declaration.longhand() == Some(display))
-            .map(|declaration| declaration.value.css()),
-        Some("none"),
-        "a refused write leaves the stored override alone"
     );
     clear_world_ptr();
 }

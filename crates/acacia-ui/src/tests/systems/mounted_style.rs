@@ -72,7 +72,7 @@ fn a_runtime_style_override_survives_a_restyle_something_else_triggered() {
     assert_eq!(state.style(panel).opacity, 0.25);
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), "0.75"),
+        state.write_style_at(panel, mounted_longhand("opacity"), &number_value(0.75), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -111,14 +111,14 @@ fn clearing_an_override_falls_back_to_the_cascade_and_the_authored_inline_value(
     );
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), "0.75"),
+        state.write_style_at(panel, mounted_longhand("opacity"), &number_value(0.75), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).opacity, 0.75);
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), ""),
+        state.clear_style_at(panel, mounted_longhand("opacity")),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -147,7 +147,7 @@ fn a_runtime_override_outranks_an_important_author_declaration() {
     );
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), "0.75"),
+        state.write_style_at(panel, mounted_longhand("opacity"), &number_value(0.75), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -155,10 +155,13 @@ fn a_runtime_override_outranks_an_important_author_declaration() {
     assert_eq!(state.style(panel).opacity, 0.75);
 }
 
-/// A runtime override reads the element it applies to, exactly as the same text
-/// authored inline on a twin element does.
+/// A runtime override is settled where it is written, so what a caller may
+/// write is exactly what the cascade can resolve without the element: a length
+/// whose meaning depends on the element it lands on is refused at the write,
+/// while the same length authored inline on a twin is still read against that
+/// twin when it wins.
 #[test]
-fn an_override_reads_the_element_it_applies_to_like_an_authored_inline_value() {
+fn an_override_refuses_a_unit_whose_meaning_depends_on_the_element() {
     let mut state = resolved(
         r#"<html><head><style>
 #panel, #twin { font-size: 10px; --brand: 4px; }
@@ -170,12 +173,25 @@ fn an_override_reads_the_element_it_applies_to_like_an_authored_inline_value() {
     let panel = state.dom().query_selector("#panel").expect("panel");
     let twin = state.dom().query_selector("#twin").expect("twin");
 
+    // The ABI can spell `em`; this runtime cannot store one, so the write is
+    // refused rather than stored and dropped when it wins.
+    let em = acacia_ui_api::UiLengthPercentage {
+        value: 1.5,
+        unit: acacia_ui_api::UiLengthPercentageUnit::Em,
+    };
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("width"), "1.5em"),
-        Ok(true)
+        state.write_style_at(panel, mounted_longhand("width"), &length_value(em), &[]),
+        Err(crate::mounted::UiHandleRefusal::UnsupportedValue)
     );
+    assert!(
+        state.view().presentation(panel).is_empty(),
+        "a refused write stores nothing"
+    );
+
+    // What the runtime can spell it writes, and the twin's authored `em` is
+    // still read against the twin.
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("height"), "var(--brand)"),
+        state.write_style_at(panel, mounted_longhand("width"), &px_value(15.0), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -185,24 +201,24 @@ fn an_override_reads_the_element_it_applies_to_like_an_authored_inline_value() {
         acacia_ui_style::LengthPercentageAuto::Px(15.0)
     );
     assert_eq!(state.style(panel).width, state.style(twin).width);
-    assert_eq!(state.style(panel).height, state.style(twin).height);
 
-    // The element's own font size moves what `em` is worth on it, and only on
-    // it: the twin measured against its own.
+    // The element's own font size moves what `em` is worth on the twin, and
+    // leaves the written override alone.
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("font-size"), "20px"),
+        state.write_style_at(twin, mounted_longhand("font-size"), &px_value(20.0), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
-        state.style(panel).width,
+        state.style(twin).width,
         acacia_ui_style::LengthPercentageAuto::Px(30.0),
-        "the override is read against the element again"
+        "the authored value is read against the element again"
     );
     assert_eq!(
-        state.style(twin).width,
-        acacia_ui_style::LengthPercentageAuto::Px(15.0)
+        state.style(panel).width,
+        acacia_ui_style::LengthPercentageAuto::Px(15.0),
+        "and the override is the value it was written as"
     );
 }
 
@@ -217,7 +233,12 @@ fn an_inherited_override_reaches_a_descendant_that_declares_nothing() {
     let before = state.style(child).color;
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("color"), "rgb(1, 2, 3)"),
+        state.write_style_at(
+            panel,
+            mounted_longhand("color"),
+            &color_value([0.1, 0.2, 0.3, 1.0]),
+            &[]
+        ),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);

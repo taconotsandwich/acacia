@@ -168,8 +168,50 @@ params = [
     { name = "property", type = "u32" },
     { name = "value_ptr", type = "*const u8" },
     { name = "value_len", type = "i32" },
+    { name = "arena_ptr", type = "*const u8" },
+    { name = "arena_len", type = "i32" },
 ]
-doc = "Set one canonical style longhand, by property id, on a stable authored UI element id."
+doc = """Set one canonical style longhand, by property id, on a stable authored UI element id. \
+The value is one encoded UiStyleValue record and the arena holds the bytes its references \
+point into."""
+
+[[functions]]
+name = "acacia_ui_presentation_clear_style"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "property", type = "u32" },
+]
+doc = """Clear one canonical style longhand's runtime override on a stable authored UI element \
+id, handing that longhand back to the cascade."""
+
+[[functions]]
+name = "acacia_ui_presentation_set_state"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "state_ptr", type = "*const u8" },
+    { name = "state_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set or clear one custom presentation state on a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_get_state"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "state_ptr", type = "*const u8" },
+    { name = "state_len", type = "i32" },
+    { name = "out_enabled", type = "*mut u8", web_single_value = true },
+]
+doc = "Read whether one custom presentation state is set on a stable authored UI element id."
 
 [[functions]]
 name = "acacia_ui_presentation_set_class"

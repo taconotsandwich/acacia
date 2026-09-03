@@ -7,22 +7,34 @@ macro_rules! rows_margin {
         $cb! { [$($rest),*] $($rows)*
 
         90, "margin-top", MarginTop -> margin.top,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MarginTop),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MarginTop,
+                values ["auto"]
+            ),
             initial "0px",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         91, "margin-right", MarginRight -> margin.right,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MarginRight),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MarginRight,
+                values ["auto"]
+            ),
             initial "0px",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         92, "margin-bottom", MarginBottom -> margin.bottom,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MarginBottom),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MarginBottom,
+                values ["auto"]
+            ),
             initial "0px",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         93, "margin-left", MarginLeft -> margin.left,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::MarginLeft),
+            grammar grammar!(
+                parse_length_percentage_auto => CssProperty::MarginLeft,
+                values ["auto"]
+            ),
             initial "0px",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 

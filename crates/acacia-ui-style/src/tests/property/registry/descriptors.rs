@@ -368,22 +368,28 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
 
 /// The control an editor offers must accept values this property's own grammar
 /// parses, so an editor never writes CSS the runtime then drops.
+///
+/// A row's keyword list and its control answer different questions: the list
+/// says which keywords are values of this property, whatever else it takes,
+/// and the control says how one is edited. So every published keyword must
+/// parse whether or not the control is the keyword one -- `width` takes `auto`
+/// and is still edited as a length.
 #[test]
 fn editor_controls_offer_values_the_grammar_accepts() {
     for row in longhands() {
         let name = row.name();
+        for keyword in row.keywords() {
+            let parsed = row
+                .parse_value(keyword)
+                .unwrap_or_else(|()| panic!("`{name}: {keyword}` must parse"));
+            assert_eq!(parsed.id(), row.id());
+        }
         match row.editor_control() {
             UiEditorControl::Keyword => {
                 assert!(
                     !row.keywords().is_empty(),
                     "`{name}` offers keywords, so it must publish them"
                 );
-                for keyword in row.keywords() {
-                    let parsed = row
-                        .parse_value(keyword)
-                        .unwrap_or_else(|()| panic!("`{name}: {keyword}` must parse"));
-                    assert_eq!(parsed.id(), row.id());
-                }
             }
             UiEditorControl::Length => {
                 row.parse_value("10px")
@@ -403,12 +409,6 @@ fn editor_controls_offer_values_the_grammar_accepts() {
                     .unwrap_or_else(|()| panic!("`{name}` edits a number from {min}"));
             }
             UiEditorControl::Text => {}
-        }
-        if row.editor_control() != UiEditorControl::Keyword {
-            assert!(
-                row.keywords().is_empty(),
-                "`{name}` publishes keywords no keyword control offers"
-            );
         }
     }
 }

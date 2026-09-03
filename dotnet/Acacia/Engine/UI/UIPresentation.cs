@@ -74,18 +74,22 @@ public sealed partial class UiPresentation
         }
     }
 
-    public unsafe bool TrySetStyle(
-        string elementId,
-        UiPropertyId property,
-        string value)
+    /// <summary>
+    /// Write one canonical longhand on an element, as if the author had
+    /// written it inline. The property is named by its engine identifier and
+    /// the value is canonical typed data, so nothing composes CSS here and the
+    /// engine parses none: the longhand's own registry row decides which
+    /// payload kinds and which keywords it takes, and anything else is refused.
+    /// </summary>
+    public unsafe bool TrySetStyle(string elementId, UiPropertyId property, UiStyleValue value)
     {
         EnumGuards.ThrowIfUndefined(property, nameof(property));
         byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        ArgumentNullException.ThrowIfNull(value);
-        byte[] valueBytes = Encoding.UTF8.GetBytes(value);
         EntityGuards.EnsureAlive(_canvas.Inner);
+        Span<byte> encoded = stackalloc byte[UiStyleValue.ByteLength];
+        value.WriteTo(encoded);
         fixed (byte* idPtr = idBytes)
-        fixed (byte* valuePtr = valueBytes)
+        fixed (byte* valuePtr = encoded)
         {
             StatusCode status = NativeMethods.acacia_ui_presentation_set_style(
                 _canvas.Inner,
@@ -93,8 +97,61 @@ public sealed partial class UiPresentation
                 idBytes.Length,
                 (uint)property,
                 (nint)valuePtr,
-                valueBytes.Length);
+                encoded.Length,
+                IntPtr.Zero,
+                0);
             return HandleMutationStatus(status, "Failed to set UI presentation style");
+        }
+    }
+
+    /// <summary>
+    /// Write a literal string onto one canonical longhand, such as generated
+    /// content. The text travels beside the value as the bytes the value
+    /// refers to; the engine copies what it keeps.
+    /// </summary>
+    public unsafe bool TrySetStyle(string elementId, UiPropertyId property, string text)
+    {
+        EnumGuards.ThrowIfUndefined(property, nameof(property));
+        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
+        ArgumentNullException.ThrowIfNull(text);
+        byte[] arena = Encoding.UTF8.GetBytes(text);
+        EntityGuards.EnsureAlive(_canvas.Inner);
+        Span<byte> encoded = stackalloc byte[UiStyleValue.ByteLength];
+        UiStyleValue.Text(0, arena.Length).WriteTo(encoded);
+        fixed (byte* idPtr = idBytes)
+        fixed (byte* valuePtr = encoded)
+        fixed (byte* arenaPtr = arena)
+        {
+            StatusCode status = NativeMethods.acacia_ui_presentation_set_style(
+                _canvas.Inner,
+                (nint)idPtr,
+                idBytes.Length,
+                (uint)property,
+                (nint)valuePtr,
+                encoded.Length,
+                (nint)arenaPtr,
+                arena.Length);
+            return HandleMutationStatus(status, "Failed to set UI presentation style");
+        }
+    }
+
+    /// <summary>
+    /// Clear one canonical longhand's runtime override, handing that longhand
+    /// back to the cascade. What the author wrote is untouched and wins again.
+    /// </summary>
+    public unsafe bool TryClearStyle(string elementId, UiPropertyId property)
+    {
+        EnumGuards.ThrowIfUndefined(property, nameof(property));
+        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
+        EntityGuards.EnsureAlive(_canvas.Inner);
+        fixed (byte* idPtr = idBytes)
+        {
+            StatusCode status = NativeMethods.acacia_ui_presentation_clear_style(
+                _canvas.Inner,
+                (nint)idPtr,
+                idBytes.Length,
+                (uint)property);
+            return HandleMutationStatus(status, "Failed to clear UI presentation style");
         }
     }
 
@@ -115,6 +172,62 @@ public sealed partial class UiPresentation
                 enabled ? (byte)1 : (byte)0);
             return HandleMutationStatus(status, "Failed to set UI presentation class");
         }
+    }
+
+    /// <summary>
+    /// Set or clear one custom presentation state on an element. The name is
+    /// the one <c>:state(name)</c> selects on, and nothing about it is stored
+    /// on the element: what it holds is the identifier the name interns to.
+    /// </summary>
+    public unsafe bool TrySetState(string elementId, string stateName, bool enabled)
+    {
+        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
+        byte[] stateBytes = EncodeRequired(stateName, nameof(stateName));
+        EntityGuards.EnsureAlive(_canvas.Inner);
+        fixed (byte* idPtr = idBytes)
+        fixed (byte* statePtr = stateBytes)
+        {
+            StatusCode status = NativeMethods.acacia_ui_presentation_set_state(
+                _canvas.Inner,
+                (nint)idPtr,
+                idBytes.Length,
+                (nint)statePtr,
+                stateBytes.Length,
+                enabled ? (byte)1 : (byte)0);
+            return HandleMutationStatus(status, "Failed to set UI presentation state");
+        }
+    }
+
+    /// <summary>
+    /// Whether one custom presentation state is set on an element. A name
+    /// nothing has interned yet is a state no element can have, so it answers
+    /// <see langword="false"/>: reading is not how a state comes into being.
+    /// </summary>
+    public unsafe bool TryGetState(string elementId, string stateName, out bool enabled)
+    {
+        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
+        byte[] stateBytes = EncodeRequired(stateName, nameof(stateName));
+        EntityGuards.EnsureAlive(_canvas.Inner);
+        byte answer;
+        StatusCode status;
+        fixed (byte* idPtr = idBytes)
+        fixed (byte* statePtr = stateBytes)
+        {
+            status = NativeMethods.acacia_ui_presentation_get_state(
+                _canvas.Inner,
+                (nint)idPtr,
+                idBytes.Length,
+                (nint)statePtr,
+                stateBytes.Length,
+                (nint)(&answer));
+        }
+        if (!HandleMutationStatus(status, "Failed to read UI presentation state"))
+        {
+            enabled = false;
+            return false;
+        }
+        enabled = ReadFlag(answer, "Failed to read UI presentation state");
+        return true;
     }
 
     /// <summary>

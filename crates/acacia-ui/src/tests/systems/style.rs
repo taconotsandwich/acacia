@@ -285,11 +285,11 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
         .expect("game screen");
     let howto = state.dom().query_selector("#howto").expect("howto");
 
-    set_inline_style_property(&mut state, title, "left", "-2000px");
-    set_inline_style_property(&mut state, title, "opacity", "0");
-    set_inline_style_property(&mut state, game, "left", "0px");
-    set_inline_style_property(&mut state, howto, "left", "253px");
-    set_inline_style_property(&mut state, howto, "top", "160px");
+    set_inline_style_property(&mut state, title, "left", &px_value(-2000.0));
+    set_inline_style_property(&mut state, title, "opacity", &number_value(0.0));
+    set_inline_style_property(&mut state, game, "left", &px_value(0.0));
+    set_inline_style_property(&mut state, howto, "left", &px_value(253.0));
+    set_inline_style_property(&mut state, howto, "top", &px_value(160.0));
 
     let mut world = World::new();
     world.insert_resource(WindowState {

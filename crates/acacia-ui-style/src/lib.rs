@@ -20,7 +20,8 @@ pub mod units;
 pub use acacia_ui_api::{UiPropertyId, UiStateId};
 pub use animation::{AnimatableValue, Composited, Sample, Segment};
 pub use authoring::{
-    style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
+    keyword_identity, keyword_spellings, style_authoring_fragment, STYLE_AUTHORING_OWNER,
+    STYLE_AUTHORING_SCHEMA_VERSION,
 };
 pub use cascade::{
     any_rule_targets, condition_flip_readers, container_flip_readers, StyleContext, StyleResolver,

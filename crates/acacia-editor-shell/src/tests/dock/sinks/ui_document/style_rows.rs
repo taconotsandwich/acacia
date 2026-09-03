@@ -85,6 +85,12 @@ fn every_style_row_carries_its_registry_control() {
             row.field_key
         );
         assert_eq!(row.name.as_str(), field.label());
-        assert_eq!(row.variants.iter().count(), field.keywords().len());
+        // Only a keyword control offers its keywords as a closed list of
+        // variants; a length that also takes `auto` is still typed, not picked.
+        let variants = match field.control() {
+            UiEditorControl::Keyword => field.keywords().len(),
+            _ => 0,
+        };
+        assert_eq!(row.variants.iter().count(), variants);
     }
 }

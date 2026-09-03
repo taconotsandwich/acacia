@@ -19474,25 +19474,97 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Set one canonical style longhand, by property id, on a stable authored UI element id.</summary>
+    /// <summary>Set one canonical style longhand, by property id, on a stable authored UI element id. The value is one encoded UiStyleValue record and the arena holds the bytes its references point into.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_set_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_presentation_set_style_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property, IntPtr value_ptr, int value_len);
+    private static partial StatusCode acacia_ui_presentation_set_style_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property, IntPtr value_ptr, int value_len, IntPtr arena_ptr, int arena_len);
 
-    internal static StatusCode acacia_ui_presentation_set_style(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property, IntPtr value_ptr, int value_len)
+    internal static StatusCode acacia_ui_presentation_set_style(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property, IntPtr value_ptr, int value_len, IntPtr arena_ptr, int arena_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_presentation_set_style_native(canvas_entity, element_id_ptr, element_id_len, property, value_ptr, value_len);
+            return acacia_ui_presentation_set_style_native(canvas_entity, element_id_ptr, element_id_len, property, value_ptr, value_len, arena_ptr, arena_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_presentation_set_style_native(canvas_entity, element_id_ptr, element_id_len, property, value_ptr, value_len);
+            return acacia_ui_presentation_set_style_native(canvas_entity, element_id_ptr, element_id_len, property, value_ptr, value_len, arena_ptr, arena_len);
         }
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_set_style", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Clear one canonical style longhand's runtime override on a stable authored UI element id, handing that longhand back to the cascade.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_clear_style")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_clear_style_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property);
+
+    internal static StatusCode acacia_ui_presentation_clear_style(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, uint property)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_clear_style_native(canvas_entity, element_id_ptr, element_id_len, property);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_clear_style_native(canvas_entity, element_id_ptr, element_id_len, property);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_clear_style", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear one custom presentation state on a stable authored UI element id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_set_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_set_state_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr state_ptr, int state_len, byte enabled);
+
+    internal static StatusCode acacia_ui_presentation_set_state(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr state_ptr, int state_len, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_set_state_native(canvas_entity, element_id_ptr, element_id_len, state_ptr, state_len, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_set_state_native(canvas_entity, element_id_ptr, element_id_len, state_ptr, state_len, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_set_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read whether one custom presentation state is set on a stable authored UI element id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_get_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_get_state_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr state_ptr, int state_len, IntPtr out_enabled);
+
+    internal static StatusCode acacia_ui_presentation_get_state(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr state_ptr, int state_len, IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_get_state_native(canvas_entity, element_id_ptr, element_id_len, state_ptr, state_len, out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_get_state_native(canvas_entity, element_id_ptr, element_id_len, state_ptr, state_len, out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_get_state", __ffiStart);
         }
     }
 

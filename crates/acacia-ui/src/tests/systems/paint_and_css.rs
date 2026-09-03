@@ -106,12 +106,12 @@ fn set_inline_style_property(
     state: &mut MountedUiInstance,
     node_index: u32,
     property: &str,
-    value: &str,
+    value: &crate::UiStyleValue,
 ) {
     let longhand =
         crate::longhand_id(property).expect("test property must be a canonical longhand");
     state
-        .write_style_at(node_index, longhand, value)
+        .write_style_at(node_index, longhand, value, &[])
         .expect("test value must be one the runtime honors");
     state.mark_dirty(
         node_index,

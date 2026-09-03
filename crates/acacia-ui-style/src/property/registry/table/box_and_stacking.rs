@@ -86,7 +86,7 @@ macro_rules! rows_box_and_stacking {
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
         7, "z-index", ZIndex -> z_index,
-            grammar grammar!(parse_z_index => CssProperty::ZIndex),
+            grammar grammar!(parse_z_index => CssProperty::ZIndex, values ["auto"]),
             initial "auto",
             kinds [Keyword, Integer], editor control::INTEGER, damage PAINT;
 
@@ -123,7 +123,7 @@ macro_rules! rows_box_and_stacking {
         // moves nothing on screen: it decides which boxes a query written
         // under it reads, which the elements under it are restyled for.
         11, "container-name", ContainerName -> container_name,
-            grammar grammar!(parse_container_name => CssProperty::ContainerName),
+            grammar grammar!(parse_container_name => CssProperty::ContainerName, values ["none"]),
             initial "none",
             kinds [Keyword, String], editor control::TEXT, damage NONE;
 
