@@ -165,6 +165,12 @@ acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 acacia-runtime = { path = "../acacia-runtime" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+# The Rust declaration producer reads `acacia_script_rs::editor::EDITOR_DECLARATIONS`,
+# the distributed slice a project's Rust plugin appends its editor extensions to.
+# `plugin` is the feature that compiles that slice; `acacia-runtime`'s
+# `scripting-rs` already turns it on for this graph, so naming it here changes
+# nothing about feature resolution - it only makes the crate nameable.
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }

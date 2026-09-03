@@ -99,6 +99,13 @@ pub mod teardown;
 #[cfg(feature = "std")]
 pub mod manifest_json;
 
+// The editor extensions a plugin declares: plain `'static` data appended to
+// a linkme distributed slice the editor host walks at startup. Gated on the
+// same `plugin` feature as `__private` because it carries a `#[used]` slice
+// too, and exactly one image in a process may compile one.
+#[cfg(feature = "plugin")]
+pub mod editor;
+
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
 // it carries no stability guarantee. Plugin-only: the host consumes each

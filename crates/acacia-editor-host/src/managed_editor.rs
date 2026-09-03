@@ -10,6 +10,8 @@ mod declarations;
 mod paths;
 #[path = "managed_editor/producer.rs"]
 mod producer;
+#[path = "managed_editor/rust_producer.rs"]
+mod rust_producer;
 
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
@@ -20,6 +22,7 @@ pub use declarations::{
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
+pub use rust_producer::LinkedRustDeclarationProducer;
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};
 use paths::resolve_dotnet_dir;

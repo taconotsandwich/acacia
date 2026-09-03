@@ -1,7 +1,15 @@
 use acacia_editor::state::NodeDimension;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+/// One editor startup declaration document.
+///
+/// The shape is `Serialize` as well as `Deserialize` because not every producer
+/// is handed a document: one that assembles the declarations itself (the Rust
+/// producer walks a linkme slice) encodes this type to get the field names,
+/// nesting and order the managed editor emits, then hands the bytes to
+/// `parse_declarations` like any other producer. Serializing here is what
+/// keeps the two producers on one set of field names.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedEditorDeclarations {
     #[serde(default)]
@@ -30,7 +38,7 @@ pub struct ManagedEditorDeclarations {
     pub loaded_plugin_assemblies: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorWindowDeclaration {
     pub id: String,
@@ -39,7 +47,7 @@ pub struct EditorWindowDeclaration {
     pub default_dock_area: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommandDeclaration {
     pub id: String,
@@ -48,7 +56,7 @@ pub struct CommandDeclaration {
     pub description: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItemDeclaration {
     pub path: String,
@@ -56,14 +64,14 @@ pub struct MenuItemDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutDeclaration {
     pub command_id: String,
     pub shortcut: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeCreationDeclaration {
     pub id: String,
@@ -103,14 +111,14 @@ impl NodeCreationDeclaration {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentTypeDeclaration {
     pub stable_id: String,
     pub display_name: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorToolDeclaration {
     pub id: String,
@@ -122,7 +130,7 @@ pub struct EditorToolDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetActionDeclaration {
     pub id: String,
@@ -134,7 +142,7 @@ pub struct AssetActionDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetPreviewProviderDeclaration {
     pub id: String,
@@ -144,13 +152,13 @@ pub struct AssetPreviewProviderDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedTypeDeclaration {
     pub type_name: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorOverlayDeclaration {
     pub id: String,
@@ -159,7 +167,7 @@ pub struct EditorOverlayDeclaration {
     pub order: i32,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectorEditorDeclaration {
     pub id: String,

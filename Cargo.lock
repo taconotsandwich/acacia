@@ -704,6 +704,7 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-shader",
  "acacia-shader-aot",
