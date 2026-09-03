@@ -70,6 +70,20 @@ enum CapabilityPreflight {
     Failed(String),
 }
 
+struct CapabilityProbes<
+    GpuProbe,
+    NetworkProbe,
+    Av1VideoDecodeProbe,
+    AppleAv1HardwareDecodeProbe,
+    AudioOutputProbe,
+> {
+    gpu: GpuProbe,
+    network: NetworkProbe,
+    av1_video_decode: Av1VideoDecodeProbe,
+    apple_av1_hardware_decode: AppleAv1HardwareDecodeProbe,
+    audio_output: AudioOutputProbe,
+}
+
 static HARDWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> =
     OnceLock::new();
 static SOFTWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> =
@@ -104,43 +118,67 @@ impl Step {
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
         self.validate_required_artifacts_and_capability_with(
             root,
-            || cached_gpu_device(self).map(drop),
-            cached_network_isolation_probe,
-            || {
-                cached_gpu_device(self).and_then(|device| {
-                    device
-                        .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
-                        .map_err(GpuProbeFailure::from)
-                })
+            CapabilityProbes {
+                gpu: || cached_gpu_device(self).map(drop),
+                network: cached_network_isolation_probe,
+                av1_video_decode: || {
+                    cached_gpu_device(self).and_then(|device| {
+                        device
+                            .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
+                            .map_err(GpuProbeFailure::from)
+                    })
+                },
+                apple_av1_hardware_decode: probe_apple_av1_hardware_decoder,
+                audio_output: acacia_audio::probe_default_audio_output_device,
             },
-            probe_apple_av1_hardware_decoder,
-            acacia_audio::probe_default_audio_output_device,
             std::env::var_os,
         )
     }
 
-    fn validate_required_artifacts_and_capability_with(
+    fn validate_required_artifacts_and_capability_with<
+        GpuProbe,
+        NetworkProbe,
+        Av1VideoDecodeProbe,
+        AppleAv1HardwareDecodeProbe,
+        AudioOutputProbe,
+    >(
         &self,
         root: &Path,
-        gpu_probe: impl FnOnce() -> Result<(), GpuProbeFailure>,
-        network_probe: impl FnOnce() -> Result<(), String>,
-        av1_video_decode_probe: impl FnOnce() -> Result<Option<bool>, GpuProbeFailure>,
-        apple_av1_hardware_decode_probe: impl FnOnce() -> Option<bool>,
-        audio_output_probe: impl FnOnce() -> Result<(), String>,
+        probes: CapabilityProbes<
+            GpuProbe,
+            NetworkProbe,
+            Av1VideoDecodeProbe,
+            AppleAv1HardwareDecodeProbe,
+            AudioOutputProbe,
+        >,
         mut environment: impl FnMut(&'static str) -> Option<OsString>,
-    ) -> Result<BTreeMap<String, String>, StepOutcome> {
+    ) -> Result<BTreeMap<String, String>, StepOutcome>
+    where
+        GpuProbe: FnOnce() -> Result<(), GpuProbeFailure>,
+        NetworkProbe: FnOnce() -> Result<(), String>,
+        Av1VideoDecodeProbe: FnOnce() -> Result<Option<bool>, GpuProbeFailure>,
+        AppleAv1HardwareDecodeProbe: FnOnce() -> Option<bool>,
+        AudioOutputProbe: FnOnce() -> Result<(), String>,
+    {
         let digests =
             snapshot_artifact_digests(root, &self.required_artifacts).map_err(|reason| {
                 StepOutcome::Failed(format!("required artifact is invalid: {reason}"))
             })?;
         if let Some(capability) = self.evidence_policy.required_capability() {
+            let CapabilityProbes {
+                gpu,
+                network,
+                av1_video_decode,
+                apple_av1_hardware_decode,
+                audio_output,
+            } = probes;
             if let Some(outcome) = preflight_with(
                 capability,
-                gpu_probe,
-                network_probe,
-                av1_video_decode_probe,
-                apple_av1_hardware_decode_probe,
-                audio_output_probe,
+                gpu,
+                network,
+                av1_video_decode,
+                apple_av1_hardware_decode,
+                audio_output,
                 &mut environment,
             )
             .into_outcome()

@@ -256,11 +256,13 @@ fn av1_video_decode_queue_capability_is_ready_when_the_selected_adapter_reports_
     let result = capability_step(RequiredCapabilityKind::Av1VideoDecodeQueue)
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU adapter probe"),
-            || panic!("unexpected network probe"),
-            || Ok(Some(true)),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU adapter probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || Ok(Some(true)),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |_| panic!("unexpected environment lookup"),
         );
 
@@ -275,11 +277,13 @@ fn av1_video_decode_queue_capability_is_unavailable_when_absent_or_unsurfaced() 
             capability_step(RequiredCapabilityKind::Av1VideoDecodeQueue)
                 .validate_required_artifacts_and_capability_with(
                     root.path(),
-                    || panic!("unexpected GPU adapter probe"),
-                    || panic!("unexpected network probe"),
-                    || Ok(support),
-                    || panic!("unexpected Apple AV1 probe"),
-                    || panic!("unexpected audio output probe"),
+                    CapabilityProbes {
+                        gpu: || panic!("unexpected GPU adapter probe"),
+                        network: || panic!("unexpected network probe"),
+                        av1_video_decode: || Ok(support),
+                        apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                        audio_output: || panic!("unexpected audio output probe"),
+                    },
                     |_| panic!("unexpected environment lookup"),
                 )
         else {
@@ -301,11 +305,13 @@ fn apple_hardware_av1_decoder_capability_is_ready_when_videotoolbox_reports_it()
     let result = capability_step(RequiredCapabilityKind::AppleHardwareAv1Decoder)
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU adapter probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || Some(true),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU adapter probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || Some(true),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |_| panic!("unexpected environment lookup"),
         );
 
@@ -320,11 +326,13 @@ fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple
             capability_step(RequiredCapabilityKind::AppleHardwareAv1Decoder)
                 .validate_required_artifacts_and_capability_with(
                     root.path(),
-                    || panic!("unexpected GPU adapter probe"),
-                    || panic!("unexpected network probe"),
-                    || panic!("unexpected AV1 video decode probe"),
-                    || support,
-                    || panic!("unexpected audio output probe"),
+                    CapabilityProbes {
+                        gpu: || panic!("unexpected GPU adapter probe"),
+                        network: || panic!("unexpected network probe"),
+                        av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                        apple_av1_hardware_decode: || support,
+                        audio_output: || panic!("unexpected audio output probe"),
+                    },
                     |_| panic!("unexpected environment lookup"),
                 )
         else {
@@ -346,11 +354,13 @@ fn configured_browser_runner_capability_is_ready() {
     let result = capability_step(RequiredCapabilityKind::BrowserRunner)
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU adapter probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU adapter probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |name| {
                 assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
                 Some(OsString::from("/configured/browser-runner"))
@@ -367,11 +377,13 @@ fn unconfigured_browser_runner_capability_is_unavailable() {
         capability_step(RequiredCapabilityKind::BrowserRunner)
             .validate_required_artifacts_and_capability_with(
                 root.path(),
-                || panic!("unexpected GPU adapter probe"),
-                || panic!("unexpected network probe"),
-                || panic!("unexpected AV1 video decode probe"),
-                || panic!("unexpected Apple AV1 probe"),
-                || panic!("unexpected audio output probe"),
+                CapabilityProbes {
+                    gpu: || panic!("unexpected GPU adapter probe"),
+                    network: || panic!("unexpected network probe"),
+                    av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                    apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                    audio_output: || panic!("unexpected audio output probe"),
+                },
                 |name| {
                     assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
                     None
@@ -390,11 +402,13 @@ fn empty_browser_runner_configuration_fails_preflight() {
     let Err(StepOutcome::Failed(reason)) = capability_step(RequiredCapabilityKind::BrowserRunner)
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU adapter probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU adapter probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |name| {
                 assert_eq!(name, BROWSER_RUNNER_PATH_ENV);
                 Some(OsString::new())
@@ -413,11 +427,13 @@ fn configured_target_device_capability_is_ready() {
     let root = tempfile::tempdir().unwrap();
     let result = target_device_step().validate_required_artifacts_and_capability_with(
         root.path(),
-        || panic!("unexpected GPU probe"),
-        || panic!("unexpected network probe"),
-        || panic!("unexpected AV1 video decode probe"),
-        || panic!("unexpected Apple AV1 probe"),
-        || panic!("unexpected audio output probe"),
+        CapabilityProbes {
+            gpu: || panic!("unexpected GPU probe"),
+            network: || panic!("unexpected network probe"),
+            av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+            apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+            audio_output: || panic!("unexpected audio output probe"),
+        },
         |name| match name {
             TARGET_DEVICE_RUNNER_PATH_ENV | TARGET_DEVICE_ID_ENV => Some(OsString::new()),
             _ => panic!("unexpected environment lookup: {name}"),
@@ -433,11 +449,13 @@ fn unconfigured_target_device_capability_is_unavailable() {
     let Err(StepOutcome::Unavailable(reason)) = target_device_step()
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |_| None,
         )
     else {
@@ -454,11 +472,13 @@ fn target_device_runner_without_device_id_fails() {
     let Err(StepOutcome::Failed(reason)) = target_device_step()
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |name| (name == TARGET_DEVICE_RUNNER_PATH_ENV).then(OsString::new),
         )
     else {
@@ -474,11 +494,13 @@ fn target_device_id_without_runner_fails() {
     let Err(StepOutcome::Failed(reason)) = target_device_step()
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |name| (name == TARGET_DEVICE_ID_ENV).then(OsString::new),
         )
     else {
@@ -496,11 +518,13 @@ fn steps_without_target_device_marker_do_not_read_target_device_environment() {
     assert!(step
         .validate_required_artifacts_and_capability_with(
             root.path(),
-            || panic!("unexpected GPU probe"),
-            || panic!("unexpected network probe"),
-            || panic!("unexpected AV1 video decode probe"),
-            || panic!("unexpected Apple AV1 probe"),
-            || panic!("unexpected audio output probe"),
+            CapabilityProbes {
+                gpu: || panic!("unexpected GPU probe"),
+                network: || panic!("unexpected network probe"),
+                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+                audio_output: || panic!("unexpected audio output probe"),
+            },
             |_| panic!("unexpected target-device environment lookup"),
         )
         .is_ok());
@@ -567,11 +591,19 @@ fn required_artifact_failure_precedes_gpu_unavailability() {
         .requiring_workspace_executable("target/missing-fixture");
     let Err(StepOutcome::Failed(reason)) = step.validate_required_artifacts_and_capability_with(
         root.path(),
-        || panic!("GPU probe must not run before required artifact validation"),
-        || panic!("network probe must not run before required artifact validation"),
-        || panic!("AV1 video decode probe must not run before required artifact validation"),
-        || panic!("Apple AV1 probe must not run before required artifact validation"),
-        || panic!("audio output probe must not run before required artifact validation"),
+        CapabilityProbes {
+            gpu: || panic!("GPU probe must not run before required artifact validation"),
+            network: || panic!("network probe must not run before required artifact validation"),
+            av1_video_decode: || {
+                panic!("AV1 video decode probe must not run before required artifact validation")
+            },
+            apple_av1_hardware_decode: || {
+                panic!("Apple AV1 probe must not run before required artifact validation")
+            },
+            audio_output: || {
+                panic!("audio output probe must not run before required artifact validation")
+            },
+        },
         |_| panic!("environment lookup must not run before required artifact validation"),
     ) else {
         panic!("missing required artifact must fail");

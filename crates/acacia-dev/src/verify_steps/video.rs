@@ -11,7 +11,7 @@ pub(crate) fn video_steps() -> Vec<Step> {
             "video playback core tests",
             vec!["test", "-p", "acacia-video"],
             LibtestSelection::new(None, false, false).with_package_wide(true),
-            library_and_docs_suites("acacia-video", "acacia_video"),
+            video_playback_core_suites(),
         )
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
@@ -263,4 +263,21 @@ fn video_feature_lint_step(
     Step::command(id, name, "cargo", args)
         .no_cache()
         .with_timeout(Duration::from_secs(600))
+}
+
+/// Every test target of `acacia-video`, since the playback-core row selects
+/// the whole package: the library, its doctests, and the two integration
+/// tests that install decode backends process-wide and therefore cannot live
+/// in the library test binary.
+fn video_playback_core_suites() -> Vec<LibtestSuite> {
+    let mut suites = library_and_docs_suites("acacia-video", "acacia_video");
+    suites.push(LibtestSuite::new(
+        "acacia-video",
+        CargoTestTarget::IntegrationTest("installed_backends"),
+    ));
+    suites.push(LibtestSuite::new(
+        "acacia-video",
+        CargoTestTarget::IntegrationTest("late_backend_install"),
+    ));
+    suites
 }

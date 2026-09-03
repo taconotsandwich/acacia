@@ -441,6 +441,15 @@ fn every_executing_cargo_suite_has_exact_host_applicability() {
             ],
         ),
         (
+            "video.playback-core",
+            vec![
+                CargoTestTarget::Lib,
+                CargoTestTarget::DocTests("acacia_video"),
+                CargoTestTarget::IntegrationTest("installed_backends"),
+                CargoTestTarget::IntegrationTest("late_backend_install"),
+            ],
+        ),
+        (
             "release.editor-build-streaming",
             vec![
                 CargoTestTarget::Lib,
