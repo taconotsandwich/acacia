@@ -1,8 +1,13 @@
+use std::collections::BTreeMap;
+
 use acacia_ui_api::{
     UiActionPayloadData, UiActionScroll, UiOptionElementId, UiPointerButton, UiPointerType,
 };
 
-use super::frame::{read_keyboard_frame, read_pointer_frames, RoutedFrame};
+use super::frame::{
+    read_keyboard_frame, read_pointer_frames, window_holds_keyboard_focus, KeyboardFrame,
+    RoutedFrame,
+};
 use super::publish::{
     invoke, pointer_facts, push_focus_change, push_number_changed, push_text_changed,
 };
@@ -10,19 +15,99 @@ use super::reduce;
 use super::*;
 use super::{drag, gesture, window};
 
+/// Route this frame's input into the canvases it belongs to.
+///
+/// Every window is routed on its own facts: its own pointers, at its own
+/// display scale, through the canvases mounted on it. Nothing a window reports
+/// is ever offered to a canvas on another window, so the reach of a pointer is
+/// bounded by the window it arrived on rather than by a check each canvas
+/// remembers to make.
 pub fn ui_input_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
-    let scale = frame_context
-        .window_scales
-        .get(&PRIMARY_WINDOW_ID)
-        .copied()
-        .unwrap_or(1.0);
-    let pointers = read_pointer_frames(world, PRIMARY_WINDOW_ID, scale);
-    let keyboard = read_keyboard_frame(world);
-    let (Some(pointers), Some(keyboard)) = (pointers, keyboard) else {
+    let Some(keyboard) = read_keyboard_frame(world) else {
         return;
     };
+
+    let mut answers: Vec<WindowAnswer> = Vec::new();
+    for (window, canvases) in routing_order(world) {
+        if let Some(answer) = route_window(world, &frame_context, &keyboard, window, &canvases) {
+            answers.push(answer);
+        }
+    }
+
+    drop(frame_context);
+
+    for answer in answers {
+        text_edit::sync_window_text_input(
+            world,
+            answer.window,
+            answer.any_focused_input,
+            answer.candidate_area,
+        );
+        window::sync_window_cursor(world, answer.window, answer.cursor);
+    }
+}
+
+/// What one window's routing pass leaves for that window to be told.
+struct WindowAnswer {
+    /// The window this answers for.
+    window: WindowId,
+    /// Whether any canvas on it ends the frame with a focused text input.
+    /// Drives the window's text-input (IME) enable state.
+    any_focused_input: bool,
+    /// Where that field paints its caret, which is where the platform stands
+    /// the candidate window an input method composes in.
+    candidate_area: Option<acacia_window::WindowCandidateArea>,
+    /// The shape the window's pointer takes, from the element the pointer is
+    /// bound to on the topmost canvas that had it.
+    cursor: acacia_window::WindowCursorIcon,
+}
+
+/// Which canvases each window holds, in the order routing visits them.
+///
+/// `sort_order` ascending is the order a window draws its canvases in, and
+/// canvases stating the same order are drawn in the order they were mounted.
+/// Reversing both is the order the pointer meets them in: topmost first, so
+/// the canvas drawn over another answers for the window before it does.
+fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
+    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        return Vec::new();
+    };
+    let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
+    for (&entity, state) in store.iter() {
+        windows
+            .entry(state.target_window)
+            .or_default()
+            .push((state.sort_order, entity));
+    }
+    drop(store);
+    windows
+        .into_iter()
+        .map(|(window, mut canvases)| {
+            canvases.sort_by(|left, right| right.cmp(left));
+            let order = canvases.into_iter().map(|(_, entity)| entity).collect();
+            (window, order)
+        })
+        .collect()
+}
+
+/// Route one frame of `window`'s own input through the canvases mounted on it,
+/// reporting what the window is left to be told. `None` where the window
+/// reported no input this frame, or where the world holds no document store.
+fn route_window(
+    world: &World,
+    frame_context: &UiFrameContext,
+    keyboard: &KeyboardFrame,
+    window: WindowId,
+    canvases: &[acacia_core::Entity],
+) -> Option<WindowAnswer> {
+    let scale = frame_context.window_scale(window);
+    let pointers = read_pointer_frames(world, window, scale)?;
     let pointer = pointers.primary();
+    // Keys are one application-wide fact, so the UI they are meant for is the
+    // one on the window holding focus. A field left focused on any other window
+    // is not being typed into.
+    let takes_keys = window_holds_keyboard_focus(world, window);
 
     // A world-space canvas is placed in the scene, so every pointer's canvas
     // position is a raycast through the placement. The cast reads the world,
@@ -30,7 +115,10 @@ pub fn ui_input_system(world: &mut World) {
     let world_space_pointer_positions = {
         let mut positions: HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> = HashMap::new();
         if let Some(store) = world.get_resource::<UiDocumentStore>() {
-            for (&entity, state) in store.iter() {
+            for &entity in canvases {
+                let Some(state) = store.get(entity) else {
+                    continue;
+                };
                 if state.render_mode == crate::canvas::RenderMode::WorldSpace {
                     positions.insert(
                         entity,
@@ -53,15 +141,14 @@ pub fn ui_input_system(world: &mut World) {
         positions
     };
 
-    // Whether any primary-window canvas ends the frame with a focused text
-    // input. Drives the window's text-input (IME) enable state after the loop.
-    let mut any_focused_input = false;
-    // Where that field paints its caret, which is where the platform stands the
-    // candidate window an input method composes in.
-    let mut candidate_area: Option<acacia_window::WindowCandidateArea> = None;
-    // The shape the primary window's pointer takes, from the element the
-    // pointer is bound to on the last canvas that had it.
-    let mut cursor = acacia_window::WindowCursorIcon::default();
+    let mut answer = WindowAnswer {
+        window,
+        any_focused_input: false,
+        candidate_area: None,
+        cursor: acacia_window::WindowCursorIcon::default(),
+    };
+    // Whether a canvas nearer the front has already stated the window's cursor.
+    let mut cursor_stated = false;
 
     {
         let resources = world.resources();
@@ -70,15 +157,12 @@ pub fn ui_input_system(world: &mut World) {
         // let go of text it could not hand over.
         let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
         let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
-            return;
-        };
+        let mut store = resources.borrow_mut::<UiDocumentStore>()?;
 
-        for (&entity, state) in store.iter_mut() {
-            if state.target_window != PRIMARY_WINDOW_ID {
+        for &entity in canvases {
+            let Some(state) = store.get_mut(entity) else {
                 continue;
-            }
-            let window = state.target_window;
+            };
             let modifiers = keyboard.modifiers;
             if let Some(focused) = state.focused_node {
                 if is_within_disabled_control(state.view(), focused) {
@@ -356,7 +440,9 @@ pub fn ui_input_system(world: &mut World) {
 
             // Native text editing: apply committed text exactly once, keep IME
             // preedit outside the DOM value, and edit by grapheme boundaries.
-            if let Some(focused) = state.focused_node {
+            // Only the window the keys are going to edits: a field left focused
+            // on another window keeps what it holds, caret and all.
+            if let Some(focused) = state.focused_node.filter(|_| takes_keys) {
                 let is_editable = control_kind(state.view(), focused)
                     == Some(ControlKind::TextInput)
                     && !state.is_disabled(focused);
@@ -401,8 +487,12 @@ pub fn ui_input_system(world: &mut World) {
 
             // Native slider stepping: arrow/page/home/end keys nudge a focused
             // slider through the shared step math and stream the clamped result via
-            // the same value-attribute write path as a pointer drag.
-            if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
+            // the same value-attribute write path as a pointer drag. The keys are
+            // the focused window's, so a slider on any other window does not move.
+            if let (Some(op), Some(focused)) = (
+                keyboard.slider_step.filter(|_| takes_keys),
+                state.focused_node,
+            ) {
                 let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
                     && !state.is_disabled(focused);
                 if is_slider {
@@ -446,13 +536,13 @@ pub fn ui_input_system(world: &mut World) {
             }
 
             // Only a focused text input drives the window IME; a focused slider
-            // takes keyboard steps without opening text input. The first such
+            // takes keyboard steps without opening text input. The topmost such
             // field also names where the platform composes: one window has one
             // candidate window, and it belongs to the field being typed into.
             if let Some(focused) = state.focused_node {
                 if control_kind(state.view(), focused) == Some(ControlKind::TextInput) {
-                    any_focused_input = true;
-                    candidate_area = candidate_area.or_else(|| {
+                    answer.any_focused_input = true;
+                    answer.candidate_area = answer.candidate_area.or_else(|| {
                         text_edit::candidate_area(
                             state,
                             focused,
@@ -471,20 +561,20 @@ pub fn ui_input_system(world: &mut World) {
             // The element the pointer is bound to states the window's cursor:
             // the one it pressed while a button is held, so a shape survives a
             // drag off its own element, and the one it is over otherwise.
-            // Canvases are visited in entity order and a later one overwrites
-            // an earlier one, the way a deeper hit overwrites a shallower one.
-            if let Some(bound) = state
-                .pressed_node
-                .filter(|_| pointer.any_held)
-                .or(hovered_node)
-            {
-                cursor = window::cursor_icon(state, bound);
+            // Canvases are visited topmost first and the first one holding the
+            // pointer answers, the way a deeper hit answers over a shallower.
+            if !cursor_stated {
+                if let Some(bound) = state
+                    .pressed_node
+                    .filter(|_| pointer.any_held)
+                    .or(hovered_node)
+                {
+                    answer.cursor = window::cursor_icon(state, bound);
+                    cursor_stated = true;
+                }
             }
         }
     }
 
-    drop(frame_context);
-
-    text_edit::sync_window_text_input(world, any_focused_input, candidate_area);
-    window::sync_window_cursor(world, PRIMARY_WINDOW_ID, cursor);
+    Some(answer)
 }

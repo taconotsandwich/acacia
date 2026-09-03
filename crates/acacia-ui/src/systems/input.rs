@@ -5,7 +5,7 @@ use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiViewProjection, UiViewSpace};
 use acacia_ui_style::{Display, PseudoState, UserSelect, Visibility};
-use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
+use acacia_window::WindowId;
 #[cfg(feature = "dimension-2d")]
 use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
@@ -21,7 +21,7 @@ use super::controls::{
 };
 use super::{
     authoring_screen_camera_target, canvas_layout_size, push_ui_action,
-    screen_camera_viewport_for_state, ui_frame_context, UiActionSource,
+    screen_camera_viewport_for_state, ui_frame_context, UiActionSource, UiFrameContext,
 };
 
 mod clipboard;

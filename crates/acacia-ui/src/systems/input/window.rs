@@ -1,8 +1,9 @@
 //! What shape a frame of routing leaves the window's pointer in.
 //!
-//! A cursor is one answer per window rather than per canvas: every canvas on
-//! the window has its say, the last one the pointer is bound to wins, and the
-//! window is asked for the shape only when it differs from the one it holds --
+//! A cursor is one answer per window rather than per canvas: the canvases on
+//! the window are asked topmost first, the first one the pointer is bound to
+//! answers, and the window is asked for the shape only when it differs from
+//! the one it holds --
 //! a window is told what to become, not told again every frame what it already
 //! is. Text input is the window's other per-frame answer and belongs to the
 //! field that has focus, so `text_edit::sync_window_text_input` states it.

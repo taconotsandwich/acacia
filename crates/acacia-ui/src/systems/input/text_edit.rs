@@ -18,15 +18,18 @@ pub(super) fn clear_text_composition(state: &mut MountedUiInstance) {
     );
 }
 
-/// Tell the window what its text input is doing: whether an input method
-/// should be capturing keys at all, and where it composes when it is.
+/// Tell `window` what its text input is doing: whether an input method should
+/// be capturing keys at all, and where it composes when it is.
 ///
-/// This is what makes committed characters flow to a focused input in a
-/// shipped build; it is a no-op in headless tests that inject text directly.
-/// Only a command that changes something is queued, so a window that is
-/// already in the state asked for is not told again every frame.
+/// Every window composes for itself, so the answer is asked of the state that
+/// window holds and the commands name it. This is what makes committed
+/// characters flow to a focused input in a shipped build; it is a no-op in
+/// headless tests that inject text directly. Only a command that changes
+/// something is queued, so a window that is already in the state asked for is
+/// not told again every frame.
 pub(super) fn sync_window_text_input(
     world: &mut acacia_ecs::World,
+    window: acacia_window::WindowId,
     any_focused_input: bool,
     candidate_area: Option<acacia_window::WindowCandidateArea>,
 ) {
@@ -34,7 +37,7 @@ pub(super) fn sync_window_text_input(
         let windows = world.get_resource::<acacia_window::Windows>();
         let current = windows.as_deref().and_then(|windows| {
             windows
-                .get(PRIMARY_WINDOW_ID)
+                .get(window)
                 .map(|state| (state.text_input_enabled, state.ime_candidate_area))
         });
         drop(windows);
@@ -44,6 +47,7 @@ pub(super) fn sync_window_text_input(
         let state = world.get_resource::<acacia_window::WindowState>();
         let current = state
             .as_deref()
+            .filter(|state| state.id == window)
             .map(|state| (state.text_input_enabled, state.ime_candidate_area));
         drop(state);
         current
@@ -54,12 +58,12 @@ pub(super) fn sync_window_text_input(
     if current_text_input != any_focused_input || current_candidate_area != candidate_area {
         if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
             if current_text_input != any_focused_input {
-                commands.set_text_input_enabled_for(PRIMARY_WINDOW_ID, any_focused_input);
+                commands.set_text_input_enabled_for(window, any_focused_input);
             }
             // A field that is gone hands back no area: the platform forgets
             // where it was composing rather than keeping a stale caret.
             if current_candidate_area != candidate_area {
-                commands.set_ime_candidate_area_for(PRIMARY_WINDOW_ID, candidate_area);
+                commands.set_ime_candidate_area_for(window, candidate_area);
             }
         }
     }

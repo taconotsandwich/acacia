@@ -149,8 +149,12 @@ impl RoutedFrame<'_> {
     }
 }
 
-/// Read this frame's pointer facts for `window`, or `None` when no window
-/// input is retained at all.
+/// Read this frame's pointer facts for `window`, or `None` when the platform
+/// has reported no input for it.
+///
+/// A window nothing has been reported for has no pointer on it at all, which
+/// is not the same as a pointer resting at its origin -- an origin is a place
+/// a canvas can be hit. So it routes nothing rather than routing a phantom.
 ///
 /// The window may hold several pointers at once, and gesture recognition reads
 /// the whole set. The single-pointer route follows the primary one -- the
@@ -164,14 +168,10 @@ pub(super) fn read_pointer_frames(
 ) -> Option<PointerFrames> {
     let frames = world.get_resource::<WindowInputFrames>()?;
     let mut all: Vec<PointerFrame> = frames
-        .get(window)
-        .map(|frame| {
-            frame
-                .pointers()
-                .map(|pointer| pointer_frame(pointer, scale))
-                .collect()
-        })
-        .unwrap_or_default();
+        .get(window)?
+        .pointers()
+        .map(|pointer| pointer_frame(pointer, scale))
+        .collect();
     // A window with nothing to follow routes as a mouse that has never moved,
     // holding nothing, rather than following a contact that has already lifted.
     let primary = primary_pointer(&all).unwrap_or_else(|| {
@@ -251,6 +251,24 @@ fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
         WindowMouseButton::Middle => UiPointerButton::Auxiliary,
         WindowMouseButton::Other => UiPointerButton::None,
     }
+}
+
+/// Whether `window` is the one the platform is delivering keystrokes to.
+///
+/// Keyboard facts are application-wide: [`read_keyboard_frame`] reads one
+/// gameplay input state, not one per window. What says which UI those keys
+/// belong to is the window each retained input frame was reported for, so
+/// routing asks the frame rather than the keyboard. A window that has reported
+/// no frame at all has never been told it lost focus either, which is every
+/// headless world with one window and nothing to arbitrate.
+pub(super) fn window_holds_keyboard_focus(
+    world: &acacia_ecs::World,
+    window: acacia_window::WindowId,
+) -> bool {
+    world
+        .get_resource::<WindowInputFrames>()
+        .and_then(|frames| frames.get(window).map(|frame| frame.focused()))
+        .unwrap_or(true)
 }
 
 /// Read this frame's keyboard facts, or `None` when the world routes no
