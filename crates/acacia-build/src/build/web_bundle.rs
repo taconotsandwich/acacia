@@ -9,6 +9,8 @@ use super::{
 };
 
 const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";
+const WEB_WORKLET_HEADERS: &str =
+    "/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n";
 
 #[derive(Serialize)]
 #[cfg_attr(test, derive(Debug, serde::Deserialize, PartialEq))]
@@ -41,7 +43,12 @@ pub(super) fn bundle_web(
     copy_payload_dir(&linked_dir.join("scripts"), &output_dir.join("scripts"))?;
     copy_web_public_assets(ctx, output_dir)?;
     let player_config = load_player_config(ctx)?;
-    write_web_bundle_files(output_dir, app_name, &player_config)?;
+    write_web_bundle_files(
+        output_dir,
+        app_name,
+        &player_config,
+        ctx.manifest.build.features.audio_web_worklet,
+    )?;
     // The manifest binds every other bundle file's length and digest, so it can
     // only be written after the bundle is complete.
     write_web_asset_manifest(output_dir)
@@ -129,6 +136,7 @@ pub(super) fn write_web_bundle_files(
     output_dir: &Path,
     app_name: &str,
     player_config: &PlayerConfig,
+    audio_web_worklet: bool,
 ) -> Result<(), CliError> {
     let title = html_escape(app_name);
     let canvas_id = "acacia-canvas";
@@ -154,6 +162,24 @@ pub(super) fn write_web_bundle_files(
         .map_err(|err| CliError::Other(format!("failed to encode web cache token: {err}")))?;
     let main_js_src = format!("./main.js?v={cache_token}");
     let runtime_js_src = format!("./pkg/acacia_runtime.js?v={cache_token}");
+    let boot_script = if audio_web_worklet {
+        let main_js_src_json = serde_json::to_string(&main_js_src)
+            .map_err(|err| CliError::Other(format!("failed to encode main.js URL: {err}")))?;
+        format!(
+            r#"<script type="module">
+    if (!globalThis.crossOriginIsolated) {{
+      const message = document.createElement("pre");
+      message.id = "acacia-error";
+      message.textContent = "Audio web worklets require hosting with Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp.";
+      document.getElementById("acacia-canvas").replaceWith(message);
+    }} else {{
+      await import({main_js_src_json});
+    }}
+  </script>"#
+        )
+    } else {
+        format!(r#"<script type="module" src="{main_js_src}"></script>"#)
+    };
 
     let index = format!(
         r#"<!doctype html>
@@ -198,7 +224,7 @@ pub(super) fn write_web_bundle_files(
 </head>
 <body>
   <canvas id="{canvas_id}" tabindex="0"{canvas_attrs}></canvas>
-  <script type="module" src="{main_js_src}"></script>
+  {boot_script}
 </body>
 </html>
 "#
@@ -305,6 +331,9 @@ async function installManagedScriptsIfPresent(rust) {{
 
     std::fs::write(output_dir.join("index.html"), index)?;
     std::fs::write(output_dir.join("main.js"), main)?;
+    if audio_web_worklet {
+        std::fs::write(output_dir.join("_headers"), WEB_WORKLET_HEADERS)?;
+    }
     Ok(())
 }
 

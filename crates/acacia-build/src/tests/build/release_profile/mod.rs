@@ -176,7 +176,12 @@ fn bare_rustflags_keep_linkme_sections() {
     let target_key = target_rustflags_key(&target.triple);
     let mut command = Command::new("cargo");
     command.env(&target_key, "-C target-feature=+strict-align");
-    apply_release_rustflags(&BuildReleaseSection::default(), &target, &mut command);
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &target,
+        false,
+        &mut command,
+    );
     let rustflags = command
         .get_envs()
         .find(|(key, _)| *key == OsStr::new(&target_key))
@@ -196,11 +201,155 @@ fn bare_rustflags_keep_linkme_sections() {
     apply_release_rustflags(
         &BuildReleaseSection::default(),
         &non_bare_target,
+        false,
         &mut non_bare_command,
     );
     assert!(!non_bare_command
         .get_envs()
         .any(|(key, _)| key == OsStr::new(&target_key)));
+}
+
+#[test]
+fn web_worklet_appends_wasm_atomics_rustflags() {
+    let target = ResolvedBuildTarget {
+        platform: TargetPlatform::Web,
+        triple: "wasm32-unknown-unknown".to_string(),
+        architecture: "wasm32".to_string(),
+    };
+    let target_key = target_rustflags_key(&target.triple);
+    assert_eq!(target_key, "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS");
+    let baseline = "-C target-cpu=generic";
+
+    let mut disabled_command = Command::new("cargo");
+    disabled_command.env(&target_key, baseline);
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &target,
+        false,
+        &mut disabled_command,
+    );
+    assert_eq!(
+        command_env(&disabled_command, &target_key).as_deref(),
+        Some(baseline)
+    );
+
+    let mut enabled_command = Command::new("cargo");
+    enabled_command.env(&target_key, baseline);
+    enabled_command.env_remove("CARGO_ENCODED_RUSTFLAGS");
+    enabled_command.env_remove("RUSTFLAGS");
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &target,
+        true,
+        &mut enabled_command,
+    );
+    assert_eq!(
+        command_env(&enabled_command, &target_key).as_deref(),
+        Some("-C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals")
+    );
+
+    let native_target = ResolvedBuildTarget {
+        platform: TargetPlatform::Linux,
+        triple: "x86_64-unknown-linux-gnu".to_string(),
+        architecture: "x86_64".to_string(),
+    };
+    let native_key = target_rustflags_key(&native_target.triple);
+    let mut native_command = Command::new("cargo");
+    native_command.env(&native_key, baseline);
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &native_target,
+        true,
+        &mut native_command,
+    );
+    assert_eq!(
+        command_env(&native_command, &native_key).as_deref(),
+        Some(baseline)
+    );
+}
+
+#[test]
+fn web_worklet_target_rustflags_keep_immediate_abort() {
+    let release = BuildReleaseSection {
+        build_std: true,
+        panic_immediate_abort: true,
+        ..BuildReleaseSection::default()
+    };
+    let target = ResolvedBuildTarget {
+        platform: TargetPlatform::Web,
+        triple: "wasm32-unknown-unknown".to_string(),
+        architecture: "wasm32".to_string(),
+    };
+    let target_key = target_rustflags_key(&target.triple);
+    let mut command = Command::new("cargo");
+    command.env_remove(&target_key);
+    command.env_remove("CARGO_ENCODED_RUSTFLAGS");
+    command.env_remove("RUSTFLAGS");
+
+    apply_release_rustflags(&release, &target, true, &mut command);
+
+    assert_eq!(
+        command_env(&command, &target_key).as_deref(),
+        Some(
+            "-C target-feature=+atomics,+bulk-memory,+mutable-globals -Zunstable-options -Cpanic=immediate-abort"
+        )
+    );
+}
+
+#[test]
+fn web_worklet_moves_global_rustflags_to_the_wasm_target() {
+    let target = ResolvedBuildTarget {
+        platform: TargetPlatform::Web,
+        triple: "wasm32-unknown-unknown".to_string(),
+        architecture: "wasm32".to_string(),
+    };
+    let target_key = target_rustflags_key(&target.triple);
+
+    let mut encoded_command = Command::new("cargo");
+    encoded_command.env(&target_key, "-C debuginfo=0");
+    encoded_command.env("CARGO_ENCODED_RUSTFLAGS", "-C\x1ftarget-cpu=generic");
+    encoded_command.env("RUSTFLAGS", "-C target-cpu=ignored");
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &target,
+        true,
+        &mut encoded_command,
+    );
+    assert_eq!(
+        command_env(&encoded_command, &target_key).as_deref(),
+        Some(
+            "-C debuginfo=0 -C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals"
+        )
+    );
+    assert_eq!(
+        command_env(&encoded_command, "CARGO_ENCODED_RUSTFLAGS"),
+        None
+    );
+    assert_eq!(command_env(&encoded_command, "RUSTFLAGS"), None);
+
+    let mut plain_command = Command::new("cargo");
+    plain_command.env_remove(&target_key);
+    plain_command.env_remove("CARGO_ENCODED_RUSTFLAGS");
+    plain_command.env("RUSTFLAGS", "-C target-cpu=mvp");
+    apply_release_rustflags(
+        &BuildReleaseSection::default(),
+        &target,
+        true,
+        &mut plain_command,
+    );
+    assert_eq!(
+        command_env(&plain_command, &target_key).as_deref(),
+        Some("-C target-cpu=mvp -C target-feature=+atomics,+bulk-memory,+mutable-globals")
+    );
+    assert_eq!(command_env(&plain_command, "RUSTFLAGS"), None);
+}
+
+fn command_env(command: &Command, key: &str) -> Option<String> {
+    command
+        .get_envs()
+        .find(|(name, _)| *name == OsStr::new(key))
+        .and_then(|(_, value)| value)
+        .map(|value| value.to_string_lossy().into_owned())
 }
 
 #[test]
@@ -220,6 +369,7 @@ fn build_std_size_knobs_require_build_std() {
     };
     let error = validate_release_build_config_with_probe(
         &immediate_abort,
+        false,
         BuildHostKind::Std,
         "std",
         |_| Ok(true),
@@ -234,6 +384,7 @@ fn build_std_size_knobs_require_build_std() {
     };
     let error = validate_release_build_config_with_probe(
         &size_optimized,
+        false,
         BuildHostKind::Std,
         "std",
         |_| Ok(true),
@@ -244,16 +395,97 @@ fn build_std_size_knobs_require_build_std() {
 }
 
 #[test]
+fn web_worklet_requires_build_std() {
+    let release = BuildReleaseSection {
+        toolchain: Some("nightly".to_string()),
+        ..BuildReleaseSection::default()
+    };
+    let error =
+        validate_release_build_config_with_probe(&release, true, BuildHostKind::Std, "std", |_| {
+            panic!("invalid worklet settings must fail before probing rustc")
+        })
+        .unwrap_err()
+        .to_string();
+    assert_web_worklet_requirements(&error);
+}
+
+#[test]
+fn web_worklet_requires_an_explicit_nightly_toolchain() {
+    let missing = BuildReleaseSection {
+        build_std: true,
+        ..BuildReleaseSection::default()
+    };
+    let error =
+        validate_release_build_config_with_probe(&missing, true, BuildHostKind::Std, "std", |_| {
+            panic!("a missing worklet toolchain must fail before probing rustc")
+        })
+        .unwrap_err()
+        .to_string();
+    assert_web_worklet_requirements(&error);
+
+    let stable = BuildReleaseSection {
+        build_std: true,
+        toolchain: Some("stable".to_string()),
+        ..BuildReleaseSection::default()
+    };
+    let error = validate_release_build_config_with_probe(
+        &stable,
+        true,
+        BuildHostKind::Std,
+        "std",
+        |toolchain| {
+            assert_eq!(toolchain, Some("stable"));
+            Ok(false)
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert_web_worklet_requirements(&error);
+}
+
+#[test]
+fn web_worklet_accepts_an_explicit_nightly_toolchain() {
+    let release = BuildReleaseSection {
+        build_std: true,
+        toolchain: Some("nightly".to_string()),
+        ..BuildReleaseSection::default()
+    };
+    validate_release_build_config_with_probe(
+        &release,
+        true,
+        BuildHostKind::Std,
+        "std",
+        |toolchain| {
+            assert_eq!(toolchain, Some("nightly"));
+            Ok(true)
+        },
+    )
+    .expect("nightly build-std satisfies the worklet requirements");
+}
+
+fn assert_web_worklet_requirements(error: &str) {
+    assert!(error.contains("`audio_web_worklet = true`"));
+    assert!(error.contains("`build_std = true`"));
+    assert!(error.contains("`toolchain = \"nightly\"`"));
+    assert!(error.contains("`[build.release]`"));
+}
+
+#[test]
 fn panic_immediate_abort_requires_abort_profile() {
     let release = BuildReleaseSection {
         build_std: true,
         panic_immediate_abort: true,
         ..BuildReleaseSection::default()
     };
-    let error =
-        validate_release_build_config_with_probe(&release, BuildHostKind::Std, "std", |_| Ok(true))
-            .unwrap_err()
-            .to_string();
+    let error = validate_release_build_config_with_probe(
+        &release,
+        false,
+        BuildHostKind::Std,
+        "std",
+        |_| Ok(true),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(error.contains("requires `panic = \"abort\"`"));
 }
 
@@ -265,6 +497,7 @@ fn no_std_hosts_reject_an_explicit_unwind_panic() {
     };
     let error = validate_release_build_config_with_probe(
         &release,
+        false,
         BuildHostKind::NoStd,
         "handheld",
         |_| Ok(true),
@@ -284,9 +517,13 @@ fn immediate_abort_is_satisfied_by_the_no_std_forced_abort() {
         panic_immediate_abort: true,
         ..BuildReleaseSection::default()
     };
-    validate_release_build_config_with_probe(&release, BuildHostKind::NoStd, "handheld", |_| {
-        Ok(true)
-    })
+    validate_release_build_config_with_probe(
+        &release,
+        false,
+        BuildHostKind::NoStd,
+        "handheld",
+        |_| Ok(true),
+    )
     .expect("the forced abort strategy satisfies immediate abort");
 }
 
@@ -299,6 +536,7 @@ fn build_std_rejects_a_toolchain_without_unstable_flag_support() {
     };
     let error = validate_release_build_config_with_probe(
         &release,
+        false,
         BuildHostKind::Std,
         "std",
         |toolchain| {

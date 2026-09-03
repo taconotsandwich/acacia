@@ -198,6 +198,7 @@ pub(super) fn compile_embedded_host_runtime(
         apply_release_rustflags(
             &ctx.manifest.build.release,
             &ctx.resolved_target,
+            ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
     }

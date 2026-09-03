@@ -315,6 +315,7 @@ fn features_defaults_keep_current_behavior() {
     assert!(features.concurrent_assets);
     assert!(features.audio_vorbis);
     assert!(features.audio_wav);
+    assert!(!features.audio_web_worklet);
     // Unset, not false: the build derives this one from the content it packs.
     assert_eq!(features.node_references, None);
     assert_eq!(features.tracing_level, TracingLevel::Trace);
@@ -336,6 +337,7 @@ lockfree_handles = false
 concurrent_assets = false
 audio_vorbis = false
 audio_wav = false
+audio_web_worklet = true
 node_references = false
 tracing_level = "warn"
 "#,
@@ -352,6 +354,7 @@ tracing_level = "warn"
     assert!(!features.concurrent_assets);
     assert!(!features.audio_vorbis);
     assert!(!features.audio_wav);
+    assert!(features.audio_web_worklet);
     assert_eq!(features.node_references, Some(false));
     assert_eq!(features.tracing_level, TracingLevel::Warn);
 }

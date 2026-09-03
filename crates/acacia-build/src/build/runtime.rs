@@ -141,6 +141,10 @@ pub(super) fn step_compile_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if let Some(feature) = audio_web_worklet_cargo_feature(&ctx.manifest.build.features, ctx.target)
+    {
+        features.push(feature.to_string());
+    }
     if let Some(feature) = node_reference_cargo_feature(
         ctx.manifest.build.features.node_references,
         node_capabilities,
@@ -176,6 +180,7 @@ pub(super) fn step_compile_runtime(
         apply_release_rustflags(
             &ctx.manifest.build.release,
             &ctx.resolved_target,
+            ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
     }
@@ -483,6 +488,13 @@ pub(super) fn build_features_cargo_features(
         }
     }
     list
+}
+
+pub(super) fn audio_web_worklet_cargo_feature(
+    features: &BuildFeaturesSection,
+    target: TargetPlatform,
+) -> Option<&'static str> {
+    (features.audio_web_worklet && target == TargetPlatform::Web).then_some("audio-web-worklet")
 }
 
 pub(super) fn dynamic_plugin_cargo_features(

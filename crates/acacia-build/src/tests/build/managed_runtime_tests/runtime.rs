@@ -2,8 +2,15 @@
 fn step4_compile_runtime_uses_expected_cargo_targets() {
     for target in [
         TargetPlatform::Linux,
+        TargetPlatform::SteamOS,
+        TargetPlatform::Fedora,
+        TargetPlatform::Ubuntu,
         TargetPlatform::Windows,
         TargetPlatform::MacOS,
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Bare,
     ] {
         let args = runtime_cargo_target_args(target).unwrap();
         assert_eq!(args, ["--bin", "acacia-runtime"]);
@@ -339,6 +346,32 @@ fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "audio-wav"));
+}
+
+#[test]
+fn audio_web_worklet_knob_adds_the_feature_for_web_only() {
+    let enabled = BuildFeaturesSection {
+        audio_web_worklet: true,
+        ..BuildFeaturesSection::default()
+    };
+    assert_eq!(
+        audio_web_worklet_cargo_feature(&enabled, TargetPlatform::Web),
+        Some("audio-web-worklet")
+    );
+
+    let disabled = BuildFeaturesSection::default();
+    assert_eq!(
+        audio_web_worklet_cargo_feature(&disabled, TargetPlatform::Web),
+        None
+    );
+
+    for target in [
+        TargetPlatform::Linux,
+        TargetPlatform::Windows,
+        TargetPlatform::MacOS,
+    ] {
+        assert_eq!(audio_web_worklet_cargo_feature(&enabled, target), None);
+    }
 }
 
 #[test]

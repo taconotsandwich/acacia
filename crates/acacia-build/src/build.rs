@@ -211,6 +211,7 @@ pub fn cmd_build_with_options(
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
             &ctx.manifest.build.release,
+            ctx.target == TargetPlatform::Web && ctx.manifest.build.features.audio_web_worklet,
             ctx.host_kind(),
             host_profile_name,
         )?;

@@ -236,6 +236,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         apply_release_rustflags(
             &ctx.manifest.build.release,
             &ctx.resolved_target,
+            ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
     }
