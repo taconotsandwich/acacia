@@ -87,6 +87,13 @@ fn replay_with_opacity_scales_alpha() {
             color: [0.0, 0.0, 0.0, 0.9],
         }],
         over_text_rects: Vec::new(),
+        outline_rects: vec![UiRectInstance {
+            position: [-2.0, -2.0],
+            size: [104.0, 54.0],
+            color: [0.0, 0.0, 1.0, 1.0],
+            corner_radii: [0.0; 4],
+            border_widths: [2.0; 4],
+        }],
     };
 
     let adjusted = geo.replay_with_opacity(0.5);
@@ -101,6 +108,7 @@ fn replay_with_opacity_scales_alpha() {
         Some("textures/icon.png")
     );
     assert!((adjusted.text[0].color[3] - 0.45).abs() < 1e-6);
+    assert_eq!(adjusted.outline_rects[0].color, [0.0, 0.0, 1.0, 0.5]);
 
     // Position/size/other fields unchanged
     assert_eq!(adjusted.rects[0].position, [0.0, 0.0]);

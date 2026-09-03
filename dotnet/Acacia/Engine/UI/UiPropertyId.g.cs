@@ -144,4 +144,9 @@ public enum UiPropertyId : uint
     Translate = 232,
     Scale = 233,
     Rotate = 234,
+
+    OutlineWidth = 240,
+    OutlineColor = 241,
+    OutlineStyle = 242,
+    OutlineOffset = 243,
 }

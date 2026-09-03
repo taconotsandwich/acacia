@@ -351,7 +351,7 @@ impl FromStyleValue for TextDecorationThickness {
     }
 }
 
-impl FromStyleValue for TextDecorationColor {
+impl FromStyleValue for ColorOrCurrent {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         if value.is_keyword("currentcolor") {
             return Some(Self::CurrentColor);
@@ -445,6 +445,20 @@ impl FromStyleValue for Scale {
             x: factor,
             y: factor,
         })
+    }
+}
+
+impl FromStyleValue for OutlineStyle {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        // The row publishes these four spellings and the type has exactly four
+        // variants, so the typed set is the authored one.
+        match value {
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ if value.is_keyword("solid") => Some(Self::Solid),
+            _ if value.is_keyword("dotted") => Some(Self::Dotted),
+            _ if value.is_keyword("dashed") => Some(Self::Dashed),
+            _ => None,
+        }
     }
 }
 

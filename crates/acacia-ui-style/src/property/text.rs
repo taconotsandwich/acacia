@@ -5,8 +5,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Color;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextAlign {
     Left,
@@ -162,27 +160,6 @@ impl TextDecorationLine {
     /// Whether this value draws nothing.
     pub const fn is_none(self) -> bool {
         !self.underline && !self.overline && !self.line_through
-    }
-}
-
-/// CSS `text-decoration-color`: the colour the rules paint in.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub enum TextDecorationColor {
-    /// `currentcolor`, the initial value: the rules take the colour the text
-    /// they decorate paints in.
-    #[default]
-    CurrentColor,
-    /// An explicit colour, which lets a rule differ from its text.
-    Color(Color),
-}
-
-impl TextDecorationColor {
-    /// The colour to paint a rule in, given the colour its text paints in.
-    pub fn resolve(self, current: Color) -> Color {
-        match self {
-            Self::CurrentColor => current,
-            Self::Color(color) => color,
-        }
     }
 }
 

@@ -4,13 +4,14 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundRepeat, BackgroundSize,
-    BorderImage, BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display,
-    FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
-    ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, ObjectFit, Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection,
-    PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    BorderImage, BoxShadow, BoxSizing, Color, ColorOrCurrent, ContainerType, Corners, Cursor,
+    Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
+    GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
+    TextTransform, TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace,
+    WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -76,7 +77,7 @@ pub struct ComputedStyle {
     pub word_break: WordBreak,
     pub text_overflow: TextOverflow,
     pub text_decoration_line: TextDecorationLine,
-    pub text_decoration_color: TextDecorationColor,
+    pub text_decoration_color: ColorOrCurrent,
     pub text_decoration_thickness: TextDecorationThickness,
     pub text_decoration_style: TextDecorationStyle,
     pub direction: Direction,
@@ -195,6 +196,18 @@ pub struct ComputedStyle {
     /// element's property, and a derived box exists exactly while it is not
     /// `None`.
     pub content: GeneratedContent,
+    /// CSS `outline-width`, in pixels: how thick the outline is drawn. An
+    /// outline is drawn outside the border box and takes no space, so this is
+    /// the one width in the box model that layout never reads.
+    pub outline_width: f32,
+    /// CSS `outline-color`: what the outline is drawn in, `currentcolor` by
+    /// default so a focus ring follows the text it rings.
+    pub outline_color: ColorOrCurrent,
+    /// CSS `outline-style`: how the outline is drawn, and whether it is.
+    pub outline_style: OutlineStyle,
+    /// CSS `outline-offset`, in pixels: how far outside the border box the
+    /// outline sits. Negative pulls it back over the box's own edge.
+    pub outline_offset: f32,
 
     /// CSS `transform`: the operations this box's whole subtree is mapped by,
     /// in the order they were written. A transform never moves a box in the
@@ -284,7 +297,7 @@ impl Default for ComputedStyle {
             word_break: WordBreak::Normal,
             text_overflow: TextOverflow::Clip,
             text_decoration_line: TextDecorationLine::NONE,
-            text_decoration_color: TextDecorationColor::CurrentColor,
+            text_decoration_color: ColorOrCurrent::CurrentColor,
             text_decoration_thickness: TextDecorationThickness::Auto,
             text_decoration_style: TextDecorationStyle::Solid,
             direction: Direction::Auto,
@@ -341,6 +354,10 @@ impl Default for ComputedStyle {
             border_image: BorderImage::default(),
 
             content: GeneratedContent::None,
+            outline_width: 0.0,
+            outline_color: ColorOrCurrent::CurrentColor,
+            outline_style: OutlineStyle::None,
+            outline_offset: 0.0,
             transform: TransformList::NONE,
             transform_origin: TransformOrigin::default(),
             translate: Translate::default(),

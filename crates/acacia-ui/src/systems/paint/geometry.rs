@@ -170,6 +170,11 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.nine_slices.push(ns);
     }
 
+    // The outline, which is the one thing a box paints outside itself, so it
+    // travels in its own bucket and is replayed before the box's own overflow
+    // clip is pushed.
+    push_outline(style, layout, opacity, corner_radii, &mut geo.outline_rects);
+
     // Inset box shadows (rendered inside the element, after background/borders)
     for shadow in &style.box_shadow {
         if !shadow.inset {
@@ -306,103 +311,6 @@ fn append_decorations(
     }
 }
 
-fn ui_image_length(value: LengthPercentage) -> UiImageLength {
-    match value {
-        LengthPercentage::Px(value) => UiImageLength::Px(value),
-        LengthPercentage::Percent(value) => UiImageLength::Percent(value),
-    }
-}
-
-fn ui_background_size_value(value: BackgroundSizeValue) -> UiBackgroundSizeValue {
-    match value {
-        BackgroundSizeValue::Auto => UiBackgroundSizeValue::Auto,
-        BackgroundSizeValue::Length(value) => UiBackgroundSizeValue::Length(ui_image_length(value)),
-    }
-}
-
-fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPositionAxis {
-    match value {
-        BackgroundPositionAxis::Offset(value) => {
-            UiBackgroundPositionAxis::Offset(ui_image_length(value))
-        }
-        BackgroundPositionAxis::Start(value) => {
-            UiBackgroundPositionAxis::Start(ui_image_length(value))
-        }
-        BackgroundPositionAxis::End(value) => UiBackgroundPositionAxis::End(ui_image_length(value)),
-    }
-}
-
-fn ui_background_repeat_style(value: BackgroundRepeatStyle) -> UiBackgroundRepeatStyle {
-    match value {
-        BackgroundRepeatStyle::Repeat => UiBackgroundRepeatStyle::Repeat,
-        BackgroundRepeatStyle::NoRepeat => UiBackgroundRepeatStyle::NoRepeat,
-        BackgroundRepeatStyle::Space => UiBackgroundRepeatStyle::Space,
-        BackgroundRepeatStyle::Round => UiBackgroundRepeatStyle::Round,
-    }
-}
-
-fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
-    let size = match style.background_size {
-        BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
-            width: ui_background_size_value(width),
-            height: ui_background_size_value(height),
-        },
-        BackgroundSize::Cover => UiBackgroundSize::Cover,
-        BackgroundSize::Contain => UiBackgroundSize::Contain,
-    };
-    UiBackgroundImageLayout {
-        size,
-        position: [
-            ui_background_position_axis(style.background_position.x),
-            ui_background_position_axis(style.background_position.y),
-        ],
-        repeat: [
-            ui_background_repeat_style(style.background_repeat.x),
-            ui_background_repeat_style(style.background_repeat.y),
-        ],
-    }
-}
-
-fn ui_object_fit(value: ObjectFit) -> UiObjectFit {
-    match value {
-        ObjectFit::Fill => UiObjectFit::Fill,
-        ObjectFit::Contain => UiObjectFit::Contain,
-        ObjectFit::Cover => UiObjectFit::Cover,
-        ObjectFit::None => UiObjectFit::None,
-        ObjectFit::ScaleDown => UiObjectFit::ScaleDown,
-    }
-}
-
-fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
-    UiObjectImageLayout {
-        fit: ui_object_fit(style.object_fit),
-        position: [
-            ui_background_position_axis(style.object_position.x),
-            ui_background_position_axis(style.object_position.y),
-        ],
-    }
-}
-
-/// The quad an image fills: the element's box, whole and unflipped. What the
-/// image does inside it is the placement's business, not the quad's.
-/// The sampler policy an element's images are filtered with.
-pub(super) fn ui_image_sampler(value: ImageRendering) -> UiImageSampler {
-    match value {
-        ImageRendering::Smooth => UiImageSampler::Smooth,
-        ImageRendering::Pixelated => UiImageSampler::Pixelated,
-    }
-}
-
-fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) -> UiTextInstance {
-    UiTextInstance {
-        position: [layout.x, layout.y],
-        size: [layout.width, layout.height],
-        uv_min: [0.0, 0.0],
-        uv_max: [1.0, 1.0],
-        color: [1.0, 1.0, 1.0, opacity],
-    }
-}
-
 pub(super) fn shaped_line_width(line: &acacia_ui_text::ShapedLine) -> f32 {
     line.glyphs
         .iter()
@@ -423,9 +331,22 @@ pub(in crate::systems) fn line_text_offset_x(
     }
 }
 
-/// Push all instances from a [`NodeGeometry`] into the draw-list builder.
-pub(super) fn replay_geometry(geo: &NodeGeometry, builder: &mut DrawListBuilder) {
-    replay_geometry_with_opacity(geo, builder, 1.0);
+/// Push the instances of a node's outline, which is drawn outside the box and
+/// so is replayed before the box's own overflow clip is pushed: what clipped
+/// the box clips its outline, and the box's own clip does not.
+pub(super) fn replay_outline_with_opacity(
+    geo: &NodeGeometry,
+    builder: &mut DrawListBuilder,
+    opacity: f32,
+) {
+    let apply = (opacity - 1.0).abs() > f32::EPSILON;
+    for r in &geo.outline_rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
 }
 
 /// Push all instances from a [`NodeGeometry`] into the draw-list builder,
@@ -502,10 +423,27 @@ pub(super) fn replay_geometry_with_opacity(
 /// edges. The shader additionally clamps each radius to half the box, so the
 /// output is always paint-safe.
 pub(super) fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
-    let tl = resolve_lp(&style.border_radius.top_left, w).max(0.0);
-    let tr = resolve_lp(&style.border_radius.top_right, w).max(0.0);
-    let br = resolve_lp(&style.border_radius.bottom_right, w).max(0.0);
-    let bl = resolve_lp(&style.border_radius.bottom_left, w).max(0.0);
+    constrain_corner_radii(
+        [
+            resolve_lp(&style.border_radius.top_left, w),
+            resolve_lp(&style.border_radius.top_right, w),
+            resolve_lp(&style.border_radius.bottom_right, w),
+            resolve_lp(&style.border_radius.bottom_left, w),
+        ],
+        w,
+        h,
+    )
+}
+
+/// CSS's corner overlap rule: shrink `radii` (`[top_left, top_right,
+/// bottom_right, bottom_left]`) by the one factor that stops any pair of
+/// corners from claiming more than the edge they share is long.
+///
+/// The outline runs it again on its own contour, which is the border box's
+/// contour grown outwards, so both follow the same rule instead of two
+/// spellings of it.
+pub(super) fn constrain_corner_radii(radii: [f32; 4], w: f32, h: f32) -> [f32; 4] {
+    let [tl, tr, br, bl] = radii.map(|r| r.max(0.0));
 
     let ratio = |sum: f32, len: f32| {
         if sum > len && sum > 0.0 {

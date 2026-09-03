@@ -86,7 +86,7 @@ pub enum CssProperty {
     WordBreak(WordBreak),
     TextOverflow(TextOverflow),
     TextDecorationLine(TextDecorationLine),
-    TextDecorationColor(TextDecorationColor),
+    TextDecorationColor(ColorOrCurrent),
     TextDecorationThickness(TextDecorationThickness),
     TextDecorationStyle(TextDecorationStyle),
     Direction(Direction),
@@ -203,4 +203,13 @@ pub enum CssProperty {
     BorderImageWidth(Sides<BorderImageWidthValue>),
     /// V1's supported `border-image-repeat` value, `stretch`.
     BorderImageRepeat,
+
+    /// `outline-width`: how thick the outline is drawn, in pixels.
+    OutlineWidth(f32),
+    /// `outline-color`: what colour it is drawn in.
+    OutlineColor(ColorOrCurrent),
+    /// `outline-style`: how it is drawn, and whether it is drawn at all.
+    OutlineStyle(OutlineStyle),
+    /// `outline-offset`: how far outside the border box it sits, in pixels.
+    OutlineOffset(f32),
 }

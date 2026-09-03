@@ -176,6 +176,64 @@ pub(super) fn paint_node_cached(
     };
     let absolute_layout = coordinates.border_box;
 
+    // What the compositor is carrying for this node, if it is carrying
+    // anything. Geometry is emitted opacity-neutral while it does, so the
+    // interpolated value multiplies in on replay without re-emitting anything.
+    let promoted = compositor_opacity.get(&idx).copied();
+    // `visibility: hidden` keeps the box in the layout tree (unlike
+    // `display: none`) but paints nothing. It still emits empty geometry when
+    // dirty so the cache stays consistent, and the recursion below still runs
+    // so a `visibility: visible` descendant reveals itself. Because visibility
+    // inherits, an inheriting-hidden child also lands here and paints nothing,
+    // giving CSS subtree-hiding for free.
+    let hidden = style.visibility == Visibility::Hidden;
+    if view.nodes[idx as usize]
+        .dirty
+        .intersects(DirtyFlags::PAINT_DIRTY)
+    {
+        let geometry = if hidden {
+            NodeGeometry::default()
+        } else {
+            let emitted_at = promoted.map_or(style.opacity, |_| 1.0);
+            let mut geometry = emit_cached_node_geometry(
+                view,
+                inline_layout,
+                shaped_text,
+                idx,
+                &absolute_layout,
+                emitted_at,
+                placeholder_color,
+                selected_run.as_ref(),
+            );
+            crate::systems::controls::append_control_parts(
+                &mut geometry,
+                view,
+                idx,
+                &absolute_layout,
+                text_input_paint,
+                emitted_at,
+            );
+            geometry
+        };
+        cache.insert(idx, geometry);
+    }
+    let painted = if hidden { None } else { cache.get(idx) };
+    let opacity = promoted.unwrap_or(1.0);
+
+    // Everything this node draws -- its outline, its own geometry and both
+    // derived boxes -- is emitted in the space the node was laid out in, so
+    // what maps that space into the canvas travels with the batch. Children
+    // set their own before they draw, which is why it is set again below.
+    let node_transform = coordinates.batch_transform();
+    builder.set_transform(node_transform);
+
+    // An outline is drawn outside the box, so the box's own overflow never cuts
+    // it: it is batched against whatever clipped the box itself, before the box
+    // states the clip its content and its descendants paint under.
+    if let Some(geometry) = painted {
+        replay_outline_with_opacity(geometry, builder, opacity);
+    }
+
     // Clip management always runs regardless of dirty state so that the
     // scissor stack remains correct for child nodes. The rectangle comes from
     // the used overflow of both axes, so a box that clips one axis alone
@@ -197,87 +255,8 @@ pub(super) fn paint_node_cached(
         builder.set_scissor(painter.current_scissor());
     }
 
-    // Everything this node draws -- its own geometry and both derived boxes --
-    // is emitted in the space the node was laid out in, so what maps that
-    // space into the canvas travels with the batch. Children set their own
-    // before they draw, which is why it is set again below.
-    let node_transform = coordinates.batch_transform();
-    builder.set_transform(node_transform);
-
-    if style.visibility == Visibility::Hidden {
-        // `visibility: hidden` keeps the box in the layout tree (unlike
-        // `display: none`) but paints nothing. Emit empty geometry when dirty
-        // so the cache stays consistent; recursion below still runs so a
-        // `visibility: visible` descendant reveals itself. Because visibility
-        // inherits, an inheriting-hidden child also lands here and paints
-        // nothing, giving CSS subtree-hiding for free.
-        if view.nodes[idx as usize]
-            .dirty
-            .intersects(DirtyFlags::PAINT_DIRTY)
-        {
-            cache.insert(idx, NodeGeometry::default());
-        }
-    } else if view.nodes[idx as usize]
-        .dirty
-        .intersects(DirtyFlags::PAINT_DIRTY)
-    {
-        // Node is dirty: re-emit geometry and store in cache.
-        if let Some(&opacity) = compositor_opacity.get(&idx) {
-            // Compositor layer promotion: emit geometry at opacity=1.0 so the
-            // cache stores opacity-neutral instances. Then replay with the
-            // current interpolated opacity applied.
-            let mut geo = emit_cached_node_geometry(
-                view,
-                inline_layout,
-                shaped_text,
-                idx,
-                &absolute_layout,
-                1.0,
-                placeholder_color,
-                selected_run.as_ref(),
-            );
-            crate::systems::controls::append_control_parts(
-                &mut geo,
-                view,
-                idx,
-                &absolute_layout,
-                text_input_paint.clone(),
-                1.0,
-            );
-            replay_geometry_with_opacity(&geo, builder, opacity);
-            cache.insert(idx, geo);
-        } else {
-            let mut geo = emit_cached_node_geometry(
-                view,
-                inline_layout,
-                shaped_text,
-                idx,
-                &absolute_layout,
-                style.opacity,
-                placeholder_color,
-                selected_run.as_ref(),
-            );
-            crate::systems::controls::append_control_parts(
-                &mut geo,
-                view,
-                idx,
-                &absolute_layout,
-                text_input_paint,
-                style.opacity,
-            );
-            replay_geometry(&geo, builder);
-            cache.insert(idx, geo);
-        }
-    } else if let Some(&opacity) = compositor_opacity.get(&idx) {
-        // Compositor layer promotion: the node's geometry is clean but it has
-        // an active opacity transition. Replay the cached geometry with the
-        // interpolated opacity multiplied into the alpha channels.
-        if let Some(geo) = cache.get(idx) {
-            replay_geometry_with_opacity(geo, builder, opacity);
-        }
-    } else if let Some(geo) = cache.get(idx) {
-        // Node is clean: replay cached instances.
-        replay_geometry(geo, builder);
+    if let Some(geometry) = painted {
+        replay_geometry_with_opacity(geometry, builder, opacity);
     }
 
     // A derived box is drawn where a child of its owner is drawn, in its
@@ -366,7 +345,10 @@ fn paint_generated_box(
         ReplacedImage::None,
         None,
     );
-    replay_geometry(&geometry, builder);
+    // A derived box draws its own outline outside itself, in the clip it is
+    // drawn in, exactly as its owner does.
+    replay_outline_with_opacity(&geometry, builder, 1.0);
+    replay_geometry_with_opacity(&geometry, builder, 1.0);
 
     // The box's own text, in the box's content box: a derived box holds text
     // rather than a text child, so there is no child taffy could have put
@@ -382,8 +364,9 @@ fn paint_generated_box(
         width: content_width,
         height: content_height,
     };
-    replay_geometry(
+    replay_geometry_with_opacity(
         &emit_own_text_geometry(style, &content, shaped, style.opacity),
         builder,
+        1.0,
     );
 }

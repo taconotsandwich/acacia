@@ -126,6 +126,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
             "text-decoration-style",
         ],
     },
+    Shorthand {
+        name: "outline",
+        expand: expand_outline,
+        longhands: &["outline-width", "outline-color", "outline-style"],
+    },
 ];
 
 /// The expansion for `name`, when `name` is a shorthand.
@@ -516,7 +521,7 @@ fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssP
             }
         }
         if color.is_none() {
-            if let Ok(value) = input.try_parse(parse_text_decoration_color) {
+            if let Ok(value) = input.try_parse(parse_color_or_current) {
                 color = Some(value);
                 continue;
             }
@@ -531,5 +536,48 @@ fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssP
         CssProperty::TextDecorationColor(color.unwrap_or_default()),
         CssProperty::TextDecorationThickness(thickness.unwrap_or_default()),
         CssProperty::TextDecorationStyle(style.unwrap_or_default()),
+    ])
+}
+
+/// `outline: <'outline-width'> || <'outline-style'> || <'outline-color'>`, in
+/// any order, each written at most once.
+///
+/// `outline-offset` is not part of the shorthand: CSS keeps it out because it
+/// says where the outline goes rather than what it looks like, and a shorthand
+/// resets every longhand it names. Anything the declaration leaves out is reset
+/// to its own initial value, so `outline: red` draws nothing until a style asks
+/// for one.
+fn expand_outline<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let mut width = None;
+    let mut style = None;
+    let mut color = None;
+    while !input.is_exhausted() {
+        if style.is_none() {
+            if let Ok(value) = input.try_parse(parse_outline_style) {
+                style = Some(value);
+                continue;
+            }
+        }
+        if width.is_none() {
+            if let Ok(value) = input.try_parse(parse_outline_width) {
+                width = Some(value);
+                continue;
+            }
+        }
+        if color.is_none() {
+            if let Ok(value) = input.try_parse(parse_color_or_current) {
+                color = Some(value);
+                continue;
+            }
+        }
+        return Err(());
+    }
+    if width.is_none() && style.is_none() && color.is_none() {
+        return Err(());
+    }
+    Ok(vec![
+        CssProperty::OutlineWidth(width.unwrap_or_default()),
+        CssProperty::OutlineColor(color.unwrap_or_default()),
+        CssProperty::OutlineStyle(style.unwrap_or_default()),
     ])
 }

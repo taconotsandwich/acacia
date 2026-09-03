@@ -122,6 +122,11 @@ fn damage_classes_match_documented_css_behavior() {
         ("line-height", UiDamage::LAYOUT | UiDamage::PAINT),
         // A rounded corner clips ink; it never moves a box.
         ("border-top-left-radius", UiDamage::PAINT),
+        // An outline is drawn outside every edge a box has, so however thick
+        // or far out it is drawn, it takes no space from anything.
+        ("outline-width", UiDamage::PAINT),
+        ("outline-offset", UiDamage::PAINT),
+        ("outline-style", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),

@@ -242,7 +242,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 /// Mount a tree the runtime built itself, so the dirty column it owns can be
 /// asked what one change cost.
 fn mount(dom: crate::dom::DomTree) -> crate::mounted::MountedUiInstance {
-    crate::mounted::MountedUiInstance::new(std::sync::Arc::new(UIDocument::new(dom, Vec::new())), None)
+    crate::mounted::MountedUiInstance::new(
+        std::sync::Arc::new(UIDocument::new(dom, Vec::new())),
+        None,
+    )
 }
 
 /// Every node a fresh mount holds is dirty; clear the column so a single mark
@@ -327,7 +330,9 @@ fn dom_tree_structure() {
 
 #[test]
 fn dom_node_attributes() {
-    let dom = crate::tests::document(r#"<div id="main" class="container wide" data-x="42">text</div>"#).dom;
+    let dom =
+        crate::tests::document(r#"<div id="main" class="container wide" data-x="42">text</div>"#)
+            .dom;
     let main = dom.query_selector("#main").expect("should find #main");
     let node = dom.node(main);
     assert_eq!(node.id.as_deref(), Some("main"));
@@ -470,6 +475,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
         control_rects: vec![],
         text: vec![],
         over_text_rects: vec![],
+        outline_rects: vec![],
     };
     cache.insert(0, geo.clone());
 

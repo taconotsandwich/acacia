@@ -37,6 +37,10 @@ pub struct NodeGeometry {
     /// strikes, while `underline` and `overline` go behind it with the other
     /// rects, so this is the one bucket that replays last.
     pub over_text_rects: Vec<UiRectInstance>,
+    /// The outline, which is the one part of a box drawn outside the box. It
+    /// replays before the box pushes its own overflow clip, so a box that clips
+    /// its content still shows the ring around it.
+    pub outline_rects: Vec<UiRectInstance>,
 }
 
 impl NodeGeometry {
@@ -48,6 +52,7 @@ impl NodeGeometry {
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
         self.over_text_rects.append(&mut other.over_text_rects);
+        self.outline_rects.append(&mut other.outline_rects);
     }
 
     /// Return a clone of this geometry with every instance's colour alpha
@@ -119,6 +124,15 @@ impl NodeGeometry {
                 r
             })
             .collect();
+        let outline_rects = self
+            .outline_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
         NodeGeometry {
             shadows,
             rects,
@@ -127,6 +141,7 @@ impl NodeGeometry {
             control_rects,
             text,
             over_text_rects,
+            outline_rects,
         }
     }
 }

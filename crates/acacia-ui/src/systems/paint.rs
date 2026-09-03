@@ -13,8 +13,8 @@ use acacia_ui_paint::{
 use acacia_ui_style::{
     BackgroundBox, BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize,
     BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color,
-    ComputedStyle, Display, ImageRendering, LengthPercentage, ObjectFit, PseudoElement, Sides,
-    TextAlign, TextDecorationStyle, Visibility,
+    ComputedStyle, Display, ImageRendering, LengthPercentage, ObjectFit, OutlineStyle,
+    PseudoElement, Sides, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 
@@ -35,7 +35,9 @@ mod cache;
 mod decoration;
 mod generated_text;
 mod geometry;
+mod image_values;
 mod nine_slice;
+mod outline;
 mod selection;
 mod system;
 
@@ -45,14 +47,18 @@ use cache::paint_node_cached;
 use generated_text::emit_own_text_geometry;
 #[cfg(test)]
 pub(super) use geometry::line_text_offset_x;
+use geometry::{
+    constrain_corner_radii, emit_node_geometry_with_opacity, replay_geometry_with_opacity,
+    replay_outline_with_opacity, ReplacedImage, SelectedRun, TextPositioning,
+};
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};
-use geometry::{
-    emit_node_geometry_with_opacity, replay_geometry, replay_geometry_with_opacity,
-    ui_image_sampler, ReplacedImage, SelectedRun, TextPositioning,
+use image_values::{
+    image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
 };
 pub(super) use nine_slice::build_nine_slice;
 use nine_slice::resolve_lp;
+use outline::push_outline;
 use selection::push_selection_highlight;
 pub use system::ui_paint_system;
 

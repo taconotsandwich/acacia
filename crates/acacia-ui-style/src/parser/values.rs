@@ -416,17 +416,58 @@ pub(crate) fn parse_text_decoration_line<'i, 't>(
     Ok(line)
 }
 
-/// CSS `text-decoration-color`: `currentcolor | <color>`.
-pub(crate) fn parse_text_decoration_color<'i, 't>(
+/// `currentcolor | <color>`, the grammar of every property whose colour may
+/// defer to the element's own `color`: `text-decoration-color` and
+/// `outline-color` both read it.
+pub(crate) fn parse_color_or_current<'i, 't>(
     input: &mut Parser<'i, 't>,
-) -> Result<TextDecorationColor, ()> {
+) -> Result<ColorOrCurrent, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("currentcolor"))
         .is_ok()
     {
-        return Ok(TextDecorationColor::CurrentColor);
+        return Ok(ColorOrCurrent::CurrentColor);
     }
-    parse_color(input).map(TextDecorationColor::Color)
+    parse_color(input).map(ColorOrCurrent::Color)
+}
+
+/// CSS `outline-width`: `<length [0,inf]>`.
+///
+/// An outline is drawn outside the border box, where a percentage has no box
+/// edge to resolve against, so this is a plain length and a percentage is
+/// refused rather than silently resolved against the border box.
+pub(crate) fn parse_outline_width<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) if px >= 0.0 => Ok(px),
+        _ => Err(()),
+    }
+}
+
+/// CSS `outline-offset`: `<length>`.
+///
+/// Signed: a negative offset pulls the outline back towards the border box, and
+/// far enough in it is drawn over the box's own edge.
+pub(crate) fn parse_outline_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) => Ok(px),
+        LengthPercentage::Percent(_) => Err(()),
+    }
+}
+
+/// CSS `outline-style`: `none | solid | dotted | dashed`.
+///
+/// The registry row publishes the same spellings for the editor; this is the
+/// one place they are mapped to values, and the form the `outline` shorthand
+/// reads, which needs a parser it can rewind past.
+pub(crate) fn parse_outline_style<'i, 't>(input: &mut Parser<'i, 't>) -> Result<OutlineStyle, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.as_ref() {
+        "none" => Ok(OutlineStyle::None),
+        "solid" => Ok(OutlineStyle::Solid),
+        "dotted" => Ok(OutlineStyle::Dotted),
+        "dashed" => Ok(OutlineStyle::Dashed),
+        _ => Err(()),
+    }
 }
 
 /// CSS `text-decoration-style`: `solid | double | dotted | dashed | wavy`.

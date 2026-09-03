@@ -54,6 +54,8 @@ mod image;
 mod generated;
 #[macro_use]
 mod transform;
+#[macro_use]
+mod outline;
 
 properties! {
     [
@@ -74,5 +76,6 @@ properties! {
         rows_image,
         rows_generated,
         rows_transform,
+        rows_outline,
     ]
 }

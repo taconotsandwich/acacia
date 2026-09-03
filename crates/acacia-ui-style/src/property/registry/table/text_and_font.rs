@@ -144,7 +144,7 @@ macro_rules! rows_text_and_font {
 
         183, "text-decoration-color", TextDecorationColor -> text_decoration_color,
             grammar grammar!(
-                parse_text_decoration_color => CssProperty::TextDecorationColor,
+                parse_color_or_current => CssProperty::TextDecorationColor,
                 values ["currentcolor"]
             ),
             initial "currentcolor",

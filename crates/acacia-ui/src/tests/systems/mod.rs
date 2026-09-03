@@ -34,6 +34,7 @@ include!("letter_spacing.rs");
 include!("word_spacing.rs");
 include!("text_overflow.rs");
 include!("text_decoration.rs");
+include!("outline.rs");
 include!("text_direction.rs");
 include!("text_transform.rs");
 include!("font_style.rs");

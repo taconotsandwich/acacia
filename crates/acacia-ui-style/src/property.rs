@@ -7,13 +7,17 @@ pub mod registry;
 pub use declaration::CssProperty;
 
 mod animation;
+mod color;
 mod image;
 mod interaction;
+mod outline;
 mod text;
 mod touch;
 pub use animation::*;
+pub use color::*;
 pub use image::*;
 pub use interaction::*;
+pub use outline::*;
 pub use text::*;
 pub use touch::*;
 

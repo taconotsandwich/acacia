@@ -126,6 +126,10 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (232, "translate", "10px 20px"),
     (233, "scale", "2"),
     (234, "rotate", "45deg"),
+    (240, "outline-width", "2px"),
+    (241, "outline-color", "#00ff00"),
+    (242, "outline-style", "dashed"),
+    (243, "outline-offset", "-1px"),
 ];
 
 #[test]
@@ -254,6 +258,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("transition", "opacity 1s ease-in 2s"),
         ("animation", "fade 1s ease-in 2s 3 reverse both paused"),
         ("text-decoration", "underline wavy 2px red"),
+        ("outline", "2px dashed red"),
     ];
     let names: Vec<&str> = shorthand_css_names().collect();
     let sampled: Vec<&str> = sample.iter().map(|(name, _)| *name).collect();
