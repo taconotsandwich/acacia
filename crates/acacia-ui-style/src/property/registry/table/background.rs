@@ -15,7 +15,7 @@ macro_rules! rows_background {
         151, "background-image", BackgroundImage -> background_image,
             grammar grammar!(parse_background_image => CssProperty::BackgroundImage),
             initial "none",
-            kinds [String], editor control::TEXT, damage PAINT;
+            kinds [String, Gradient], editor control::TEXT, damage PAINT;
 
         // Two axes of `auto | <length-percentage> | cover | contain` have no
         // canonical payload yet.

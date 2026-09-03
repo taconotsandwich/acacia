@@ -6,17 +6,18 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
     UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiFilterOp, UiImageInstance,
-    UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiLayerEffect, UiLayerId,
-    UiMaskMode, UiObjectFit, UiObjectImageLayout, UiOverlayDrawList, UiRectInstance,
-    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiFilterOp, UiGradientDrawInstance,
+    UiGradientQuad, UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement,
+    UiImageSampler, UiImageSource, UiLayerEffect, UiLayerId, UiMaskMode, UiObjectFit,
+    UiObjectImageLayout, UiOverlayDrawList, UiPainter, UiRectInstance, UiScreenCameraDrawList,
+    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
-    BackgroundBox, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeatStyle,
-    BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
-    ClipPath, Color, ComputedStyle, Corners, Display, FillRule, FilterOp, ImageRendering,
-    LengthPercentage, MaskMode, ObjectFit, OutlineStyle, PseudoElement, ShapeRadius, Sides,
-    TextAlign, TextDecorationStyle, Visibility,
+    BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis,
+    BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
+    BorderImageWidthValue, ClipPath, Color, ComputedStyle, Corners, Display, FillRule, FilterOp,
+    ImageRendering, LengthPercentage, MaskMode, ObjectFit, OutlineStyle, PseudoElement,
+    ShapeRadius, Sides, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 
@@ -31,6 +32,7 @@ use super::{
     ui_frame_context,
 };
 
+mod background;
 mod boxes;
 mod builder;
 mod cache;
@@ -44,7 +46,8 @@ mod outline;
 mod selection;
 mod system;
 
-use boxes::{background_paint_box, sides_px};
+use background::emit_background_image;
+use boxes::{background_paint_box, sides_px, PaintedBox};
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
 pub(crate) use clip_path::clip_path_shape;

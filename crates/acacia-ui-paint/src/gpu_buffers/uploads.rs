@@ -165,6 +165,27 @@ impl UiGpuBuffers {
         Ok(())
     }
 
+    pub fn upload_gradient_instances(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        instances: &[UiGradientGpuInstance],
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let Some(buf) = &self.gradient_buffer else {
+            return Ok(());
+        };
+        if instances.is_empty() {
+            return Ok(());
+        }
+        let bytes = bytemuck::cast_slice(instances);
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if cache.gradient_bytes.as_slice() == bytes {
+            return Ok(());
+        }
+        gpu.write_buffer(buf, 0, bytes)?;
+        cache_bytes_changed(&mut cache.gradient_bytes, bytes);
+        Ok(())
+    }
+
     pub fn upload_atlas(
         &self,
         gpu: &acacia_gpu::GpuDevice,

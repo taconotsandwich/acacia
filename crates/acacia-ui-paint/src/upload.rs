@@ -17,16 +17,19 @@ use crate::batch::{BatchKind, UiCanvasDrawEntry, UiDrawList};
 use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
-use crate::instance::{UiImageGpuInstance, UiImageSource};
+use crate::gradient::UiGradientRamps;
+use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource};
 use crate::pipeline::UiPipelineRes;
 
 mod assets;
 mod background;
 mod fit;
+mod gradients;
 mod instances;
 pub mod resolvers;
 
 use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
+use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
 use resolvers::{ResolvedUiImage, UiImageResolvers};
 
@@ -43,6 +46,7 @@ struct UiGpuUploadScratch {
     resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
+    gradient_instances: Vec<UiGradientGpuInstance>,
 }
 
 impl Resource for UiGpuUploadScratch {}
@@ -163,6 +167,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     );
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
+    let gradient_ramps = resources.borrow::<UiGradientRamps>();
     let dynamic_sources = resources.borrow::<UiDynamicImageSources>();
     let frame_pumps = resources.borrow::<UiDynamicFramePumps>();
     let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
@@ -199,9 +204,16 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             draw_list.text_instances.len(),
             draw_list.shadow_instances.len(),
             draw_list.image_instances.len(),
+            draw_list.gradient_instances.len(),
             pipeline_res,
         )?;
         gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
+        // The ramps are one texture in the same source table the images use, so
+        // they are made resident alongside them. Rows only ever get appended,
+        // so a frame that drew no new gradient uploads nothing.
+        if let Some(ramps) = gradient_ramps.as_deref() {
+            gpu_buffers.ensure_gradient_ramps(gpu, pipeline_res, ramps)?;
+        }
         resolve_referenced_ui_images_into(
             gpu_buffers,
             UiImageUploadInput {
@@ -233,6 +245,11 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
         gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
+        gradient_gpu_instances_into(
+            &draw_list.gradient_instances,
+            &mut upload_scratch.gradient_instances,
+        );
+        gpu_buffers.upload_gradient_instances(gpu, &upload_scratch.gradient_instances)?;
 
         if atlas.is_dirty() {
             gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;

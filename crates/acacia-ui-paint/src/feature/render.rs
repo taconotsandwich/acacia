@@ -166,6 +166,32 @@ pub(super) fn render_ui_batches(
                 pass.set_bind_group(1, bg1, &[]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
+            BatchKind::Gradient => {
+                let Some(ref bg0) = gpu_buffers.gradient_bg else {
+                    continue;
+                };
+                // A gradient batch names no source: every gradient in a frame
+                // reads the one ramp texture, so the binding is the same for
+                // all of them and is looked up rather than carried. It is
+                // sampled smooth because a ramp is a colour line to interpolate
+                // along, not pixels an element asked to keep sharp.
+                let Some(bg1) = gpu_buffers
+                    .image_bind_group(&UiImageSource::GradientRamps, UiImageSampler::Smooth)
+                else {
+                    continue;
+                };
+                let pipeline = if depth_test {
+                    &pipeline_res.gradient_depth_pipeline
+                } else if depth_attachment {
+                    &pipeline_res.gradient_depth_always_pipeline
+                } else {
+                    &pipeline_res.gradient_pipeline
+                };
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, bg0, &[view_offset]);
+                pass.set_bind_group(1, bg1, &[]);
+                pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
+            }
         }
     }
 }

@@ -261,6 +261,57 @@ pub struct UiGradientDrawInstance {
     pub ramp_row: u32,
 }
 
+/// One gradient quad as paint emits it, before a ramp row exists for it.
+///
+/// The whole normalized gradient travels with the quad because a row is not a
+/// property of the element: rows are handed out by the store while a frame's
+/// draw list is assembled, and a quad cached across frames has to be able to
+/// ask for its row again. What the store answers becomes the
+/// [`UiGradientDrawInstance`] this turns into.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiGradientQuad {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    /// Per-corner radii, so a gradient background is bounded by the same
+    /// rounded box a flat one is.
+    pub corner_radii: [f32; 4],
+    /// Multiplied into every texel the ramp yields, which is where opacity
+    /// arrives.
+    pub color: [f32; 4],
+    pub gradient: crate::gradient::NormalizedGradient,
+}
+
+/// A linear gradient's colour line: a vector to project onto.
+pub const UI_GRADIENT_LINEAR: u32 = 0;
+
+/// A radial gradient's colour line: two radii to measure a distance in.
+pub const UI_GRADIENT_RADIAL: u32 = 1;
+
+/// GPU-ready gradient instance.
+///
+/// The colour line is resolved against the quad on the CPU, so the shader is
+/// left with one projection or one distance and a texture read. Both
+/// geometries are the same instance because they differ only in how `origin`
+/// and `extent` are read, which is one branch rather than a second pipeline.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiGradientGpuInstance {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    pub corner_radii: [f32; 4],
+    pub color: [f32; 4],
+    /// Position zero of the colour line, in the quad's own pixels.
+    pub origin: [f32; 2],
+    /// Position one, relative to the origin: a vector along the line for a
+    /// linear gradient, two radii for a radial one.
+    pub extent: [f32; 2],
+    /// [`UI_GRADIENT_LINEAR`] or [`UI_GRADIENT_RADIAL`].
+    pub kind: u32,
+    /// The row of the ramp texture this gradient was rasterized into.
+    pub ramp_row: u32,
+    pub _padding: [u32; 2],
+}
+
 /// GPU-ready image instance. Background fitting is resolved on the CPU once
 /// the source image's natural size is known; the shader only clips and maps a
 /// pixel to the resolved tile grid.

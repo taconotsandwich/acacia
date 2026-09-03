@@ -40,6 +40,7 @@ fn inline_longhand(name: &str, value: &str) -> CssProperty {
 
 include!("values.rs");
 include!("advanced.rs");
+include!("gradient.rs");
 include!("animation.rs");
 include!("keyframes.rs");
 include!("diagnostics.rs");

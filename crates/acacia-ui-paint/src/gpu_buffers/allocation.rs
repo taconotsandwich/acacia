@@ -8,6 +8,7 @@ impl UiGpuBuffers {
             text_buffer: None,
             shadow_buffer: None,
             image_buffer: None,
+            gradient_buffer: None,
             atlas_texture: None,
             atlas_view: None,
             atlas_size: (0, 0),
@@ -16,10 +17,12 @@ impl UiGpuBuffers {
             text_atlas_bg: None,
             shadow_bg: None,
             image_bg: None,
+            gradient_bg: None,
             rect_capacity: 0,
             text_capacity: 0,
             shadow_capacity: 0,
             image_capacity: 0,
+            gradient_capacity: 0,
             view_capacity: 0,
             view_stride: 0,
             sources: HashMap::new(),
@@ -47,6 +50,7 @@ impl UiGpuBuffers {
             self.rebuild_text_bind_group(gpu, pipeline_res)?;
             self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
             self.rebuild_image_bind_group(gpu, pipeline_res)?;
+            self.rebuild_gradient_bind_group(gpu, pipeline_res)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
         }
         if self.bound_text_layout.as_ref() != Some(&pipeline_res.text_bg_layout) {
@@ -72,6 +76,7 @@ impl UiGpuBuffers {
         text_count: usize,
         shadow_count: usize,
         image_count: usize,
+        gradient_count: usize,
         pipeline_res: &UiPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
         let mut changed = false;
@@ -146,6 +151,19 @@ impl UiGpuBuffers {
             changed = true;
         }
 
+        let needed_gradient = gradient_count.max(1);
+        if needed_gradient > self.gradient_capacity {
+            let capacity = needed_gradient.next_power_of_two();
+            self.gradient_buffer = Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+                label: Some("ui_gradient_buffer"),
+                size: (capacity * GRADIENT_INSTANCE_SIZE) as u64,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
+            })?);
+            self.gradient_capacity = capacity;
+            changed = true;
+        }
+
         if changed {
             self.upload_cache
                 .lock()
@@ -155,6 +173,7 @@ impl UiGpuBuffers {
             self.rebuild_text_bind_group(gpu, pipeline_res)?;
             self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
             self.rebuild_image_bind_group(gpu, pipeline_res)?;
+            self.rebuild_gradient_bind_group(gpu, pipeline_res)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
         }
 
@@ -331,6 +350,41 @@ impl UiGpuBuffers {
                 ],
             },
         )?);
+        Ok(())
+    }
+
+    pub fn rebuild_gradient_bind_group(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UiPipelineRes,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let (Some(view_buf), Some(gradient_buf)) = (&self.view_buffer, &self.gradient_buffer)
+        else {
+            return Ok(());
+        };
+
+        self.gradient_bg = Some(
+            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                label: Some("ui_gradient_bg"),
+                layout: &pipeline_res.view_bg_layout,
+                entries: &[
+                    acacia_gpu::api::BindGroupEntry {
+                        binding: 0,
+                        resource: acacia_gpu::api::BindingResource::Buffer(
+                            acacia_gpu::api::BufferBinding {
+                                buffer: view_buf,
+                                offset: 0,
+                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                            },
+                        ),
+                    },
+                    acacia_gpu::api::BindGroupEntry {
+                        binding: 1,
+                        resource: gradient_buf.as_entire_binding(),
+                    },
+                ],
+            })?,
+        );
         Ok(())
     }
 

@@ -3,15 +3,15 @@ use std::sync::Arc;
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundRepeat, BackgroundSize,
-    BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners,
-    Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontStyle,
-    GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle,
-    Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position,
-    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackSize, UserSelect,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
+    BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent,
+    ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
+    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit,
+    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection,
+    PointerEvents, Position, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -172,7 +172,7 @@ pub struct ComputedStyle {
     /// CSS `animation-timing-function`: the pacing each animation gives a key
     /// that states none of its own.
     pub animation_timing_function: Vec<TimingFunction>,
-    pub background_image: String,
+    pub background_image: BackgroundImage,
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
     pub background_repeat: BackgroundRepeat,
@@ -361,7 +361,7 @@ impl Default for ComputedStyle {
             animation_fill_mode: vec![FillMode::None],
             animation_play_state: vec![PlayState::Running],
             animation_timing_function: vec![TimingFunction::Ease],
-            background_image: String::new(),
+            background_image: BackgroundImage::None,
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),
             background_repeat: BackgroundRepeat::default(),

@@ -6,6 +6,7 @@ use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiImageSampler, UiT
 
 mod background;
 mod fit;
+mod gradients;
 mod nine_slice;
 
 fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {

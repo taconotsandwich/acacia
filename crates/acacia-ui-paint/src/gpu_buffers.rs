@@ -6,8 +6,8 @@ use acacia_image::{ImageFormat, Texture};
 
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
@@ -19,6 +19,9 @@ mod uploads;
 
 const INSTANCE_SIZE: usize = 48;
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
+/// A gradient instance carries a colour line and a ramp row on top of the
+/// rounded box every background shares, so it has a stride of its own.
+const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>();
 /// Rect instances carry per-corner radii and per-side border widths, so they
 /// are wider than the shared 48-byte text/shadow/image instance stride.
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
@@ -139,6 +142,7 @@ pub struct UiGpuBuffers {
     pub text_buffer: Option<acacia_gpu::api::Buffer>,
     pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
     pub image_buffer: Option<acacia_gpu::api::Buffer>,
+    pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
@@ -149,11 +153,13 @@ pub struct UiGpuBuffers {
     pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
     pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
     pub image_bg: Option<acacia_gpu::api::BindGroup>,
+    pub gradient_bg: Option<acacia_gpu::api::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
     pub shadow_capacity: usize,
     pub image_capacity: usize,
+    pub gradient_capacity: usize,
     pub view_capacity: usize,
     pub view_stride: u32,
 
@@ -181,6 +187,7 @@ struct UiUploadCache {
     text_bytes: Vec<u8>,
     shadow_bytes: Vec<u8>,
     image_bytes: Vec<u8>,
+    gradient_bytes: Vec<u8>,
 }
 
 impl UiUploadCache {
@@ -190,6 +197,7 @@ impl UiUploadCache {
         self.text_bytes.clear();
         self.shadow_bytes.clear();
         self.image_bytes.clear();
+        self.gradient_bytes.clear();
     }
 }
 

@@ -15,6 +15,10 @@ pub enum BatchKind {
     Text,
     Shadow,
     Image,
+    /// A run of gradient quads, all sampling the one ramp texture the UI
+    /// rasterizes for itself. Its instances are their own list, so a gradient
+    /// never shares a buffer with the images the catalog loaded.
+    Gradient,
 }
 
 /// Source-space slice metadata for a nine-slice (`border-image`) image batch.

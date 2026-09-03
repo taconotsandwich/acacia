@@ -412,7 +412,7 @@ fn expand_border_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProp
     while progressed {
         progressed = false;
         if source.is_none() {
-            if let Ok(s) = input.try_parse(parse_background_image) {
+            if let Ok(s) = input.try_parse(parse_image_url) {
                 source = Some(s);
                 progressed = true;
                 continue;

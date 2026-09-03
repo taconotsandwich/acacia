@@ -21,6 +21,7 @@ use crate::batch::{
     UiWorldSpaceDrawList,
 };
 use crate::gpu_buffers::{orthographic_2d, screen_rect_orthographic_2d, UiGpuBuffers};
+use crate::instance::{UiImageSampler, UiImageSource};
 use crate::pipeline::UiPipelineRes;
 
 /// Editor authoring mode for screen-space UI.

@@ -65,6 +65,28 @@ fn replay_with_opacity_scales_alpha() {
             inset: 0.0,
             _padding: 0.0,
         }],
+        gradients: vec![acacia_ui_paint::UiGradientQuad {
+            position: [0.0, 0.0],
+            size: [100.0, 50.0],
+            corner_radii: [0.0; 4],
+            color: [1.0, 1.0, 1.0, 0.6],
+            gradient: acacia_ui_paint::NormalizedGradient::normalize(
+                acacia_ui_paint::GradientGeometry::Linear {
+                    angle: acacia_ui_api::UiAngle::ZERO,
+                },
+                &[
+                    acacia_ui_paint::GradientStop {
+                        color: [1.0, 0.0, 0.0, 1.0],
+                        position: Some(0.0),
+                    },
+                    acacia_ui_paint::GradientStop {
+                        color: [0.0, 0.0, 1.0, 1.0],
+                        position: Some(1.0),
+                    },
+                ],
+            )
+            .expect("two placed stops normalize"),
+        }],
         images: vec![UiImageInstance {
             source: acacia_ui_paint::UiImageSource::Asset("textures/icon.png".to_string()),
             instance: UiTextInstance {
@@ -102,6 +124,9 @@ fn replay_with_opacity_scales_alpha() {
     assert_eq!(adjusted.rects[0].color, [1.0, 0.0, 0.0, 0.5]);
     assert!((adjusted.shadows[0].color[3] - 0.4).abs() < 1e-6);
     assert_eq!(adjusted.images[0].instance.color, [1.0, 1.0, 1.0, 0.5]);
+    // A gradient dims by the same multiply, and keeps the stops it samples.
+    assert!((adjusted.gradients[0].color[3] - 0.3).abs() < 1e-6);
+    assert_eq!(adjusted.gradients[0].gradient, geo.gradients[0].gradient);
     // The image's source key is carried through unchanged.
     assert_eq!(
         adjusted.images[0].source.asset_key(),

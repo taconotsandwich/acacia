@@ -16,8 +16,9 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // Rect, text, shadow, and image each ship linear and sRGB-target variants.
-    assert_eq!(total, 8);
+    // Rect, text, shadow, image, and gradient each ship linear and
+    // sRGB-target variants.
+    assert_eq!(total, 10);
 }
 
 #[test]

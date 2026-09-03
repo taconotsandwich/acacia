@@ -20,6 +20,7 @@ pub(crate) mod animation;
 mod at_rule;
 pub(crate) mod clip_path;
 pub(crate) mod filter;
+pub(crate) mod gradient;
 mod keyframes;
 pub(crate) mod shorthand;
 pub(crate) mod transform;

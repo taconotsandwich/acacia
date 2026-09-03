@@ -16,9 +16,11 @@
 
 use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
+mod line;
 mod normalize;
 mod ramp;
 
+pub use line::GradientLine;
 pub use ramp::{UiGradientRamps, RAMP_WIDTH};
 
 /// One authored colour stop, as paint receives it.

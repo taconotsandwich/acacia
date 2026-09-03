@@ -159,7 +159,7 @@ pub enum CssProperty {
     /// `animation-timing-function`: the pacing each animation gives a key that
     /// states none of its own.
     AnimationTimingFunction(Vec<TimingFunction>),
-    BackgroundImage(String),
+    BackgroundImage(BackgroundImage),
     BackgroundSize(BackgroundSize),
     BackgroundPosition(BackgroundPosition),
     BackgroundRepeat(BackgroundRepeat),

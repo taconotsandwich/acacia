@@ -58,3 +58,4 @@ include!("transforms.rs");
 include!("layers.rs");
 include!("masks.rs");
 include!("filters.rs");
+include!("gradient_background.rs");

@@ -434,9 +434,10 @@ fn display_none_skips_painting() {
         default_style.box_shadow.is_empty(),
         "default box_shadow should be empty"
     );
-    assert!(
-        default_style.background_image.is_empty(),
-        "default background_image should be empty"
+    assert_eq!(
+        default_style.background_image,
+        acacia_ui_style::BackgroundImage::None,
+        "default background_image should name nothing"
     );
 }
 
@@ -470,6 +471,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
                 border_widths: [0.0; 4],
             },
         ],
+        gradients: vec![],
         images: vec![],
         nine_slices: vec![],
         control_rects: vec![],

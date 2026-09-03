@@ -220,3 +220,21 @@ fn a_keyword_one_property_accepts_is_not_a_value_for_another() {
         "`flex` is a display value and not a width one"
     );
 }
+#[test]
+fn background_image_reads_a_catalog_key_from_a_typed_value() {
+    let row = longhands()
+        .iter()
+        .find(|row| row.name() == "background-image")
+        .expect("background-image is a longhand");
+    let arena = b"..logo.png";
+    let url = UiStyleValue::new(UiStyleValueData::String(acacia_ui_api::UiStringRef {
+        offset: 2,
+        byte_len: 8,
+    }));
+    assert_eq!(
+        row.declaration_from_value(&url, arena),
+        Ok(crate::property::CssProperty::BackgroundImage(
+            crate::property::BackgroundImage::Url("logo.png".to_owned())
+        ))
+    );
+}

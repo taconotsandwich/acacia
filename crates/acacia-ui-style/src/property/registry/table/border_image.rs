@@ -7,7 +7,7 @@ macro_rules! rows_border_image {
         $cb! { [$($rest),*] $($rows)*
 
         140, "border-image-source", BorderImageSource -> border_image.source,
-            grammar grammar!(parse_background_image => CssProperty::BorderImageSource),
+            grammar grammar!(parse_image_url => CssProperty::BorderImageSource),
             initial "none",
             kinds [String], editor control::TEXT, damage PAINT;
 

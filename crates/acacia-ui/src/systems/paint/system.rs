@@ -14,6 +14,13 @@ pub fn ui_paint_system(world: &mut World) {
                 .rect
                 .map(|rect| (rect, highlight.color, highlight.thickness))
         });
+    // The rasterized ramps outlive the frame that filled them: a row a gradient
+    // was given is still its row next frame, so the store is a resource rather
+    // than something the draw list carries. Paint is the first to want one, so
+    // paint is where it starts existing.
+    if !world.resources().contains::<UiGradientRamps>() {
+        world.insert_resource(UiGradientRamps::new());
+    }
     let frame_context = ui_frame_context(world);
     let resources = world.resources();
     let mut overlay_list = resources.borrow_mut::<UiOverlayDrawList>();
@@ -159,7 +166,11 @@ pub fn ui_paint_system(world: &mut World) {
         }
     }
 
-    let draw_list = overlay_builder.finish();
+    let Some(mut gradient_ramps) = resources.borrow_mut::<UiGradientRamps>() else {
+        return;
+    };
+    let draw_list = overlay_builder.finish(&mut gradient_ramps);
+    drop(gradient_ramps);
     if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
         *existing = draw_list;
     }

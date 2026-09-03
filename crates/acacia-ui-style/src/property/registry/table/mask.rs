@@ -13,7 +13,7 @@ macro_rules! rows_mask {
         // very grammar, so one key names one image whichever longhand asks for
         // it and the resolver behind them never learns there are two.
         260, "mask-image", MaskImage -> mask_image,
-            grammar grammar!(parse_background_image => CssProperty::MaskImage),
+            grammar grammar!(parse_image_url => CssProperty::MaskImage),
             initial "none",
             kinds [String], editor control::TEXT, damage PAINT;
 

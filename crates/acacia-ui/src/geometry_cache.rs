@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_ui_paint::{
-    NineSliceSource, UiImageInstance, UiImageSampler, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    NineSliceSource, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -27,6 +27,10 @@ pub struct NineSliceGeometry {
 pub struct NodeGeometry {
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
+    /// Authored gradient backgrounds, drawn after the background colour and
+    /// before any image, which is the order CSS paints an element's background
+    /// layers in.
+    pub gradients: Vec<UiGradientQuad>,
     pub images: Vec<UiImageInstance>,
     pub nine_slices: Vec<NineSliceGeometry>,
     /// Native control chrome painted after image-backed box art but before
@@ -47,6 +51,7 @@ impl NodeGeometry {
     pub(crate) fn append(&mut self, mut other: NodeGeometry) {
         self.shadows.append(&mut other.shadows);
         self.rects.append(&mut other.rects);
+        self.gradients.append(&mut other.gradients);
         self.images.append(&mut other.images);
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
@@ -75,6 +80,15 @@ impl NodeGeometry {
                 let mut r = *r;
                 r.color[3] *= opacity;
                 r
+            })
+            .collect();
+        let gradients = self
+            .gradients
+            .iter()
+            .map(|g| {
+                let mut g = g.clone();
+                g.color[3] *= opacity;
+                g
             })
             .collect();
         let images = self
@@ -136,6 +150,7 @@ impl NodeGeometry {
         NodeGeometry {
             shadows,
             rects,
+            gradients,
             images,
             nine_slices,
             control_rects,

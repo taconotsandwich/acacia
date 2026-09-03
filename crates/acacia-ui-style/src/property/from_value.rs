@@ -385,6 +385,12 @@ impl FromStyleValue for TextDecorationLine {
     }
 }
 
+impl FromStyleValue for BackgroundImage {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        Some(Self::Url(value.text()?.to_owned()))
+    }
+}
+
 impl FromStyleValue for BackgroundPosition {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         let TypedValue::Position(position) = value else {

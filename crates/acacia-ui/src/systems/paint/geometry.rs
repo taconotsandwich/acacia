@@ -112,13 +112,8 @@ pub(super) fn emit_node_geometry_with_opacity(
     // what makes `background-size: cover` cover the clip rather than the border
     // box it no longer reaches.
     let sampler = ui_image_sampler(style.image_rendering);
-    if background_paints && !style.background_image.is_empty() {
-        geo.images.push(UiImageInstance {
-            source: UiImageSource::Asset(style.background_image.clone()),
-            instance: image_quad(&background.rect, opacity),
-            placement: UiImagePlacement::Background(ui_background_image_layout(style)),
-            sampler,
-        });
+    if background_paints {
+        emit_background_image(&mut geo, style, &background, opacity, sampler);
     }
 
     let paints = layout.width > 0.0 && layout.height > 0.0;
@@ -371,6 +366,13 @@ pub(super) fn replay_geometry_with_opacity(
             r.color[3] *= opacity;
         }
         builder.push_rect(r);
+    }
+    for g in &geo.gradients {
+        let mut g = g.clone();
+        if apply {
+            g.color[3] *= opacity;
+        }
+        builder.push_gradient(g);
     }
     for i in &geo.images {
         let mut i = i.clone();

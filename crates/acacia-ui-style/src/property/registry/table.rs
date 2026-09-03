@@ -17,6 +17,7 @@ use crate::parser::advanced::*;
 use crate::parser::animation::*;
 use crate::parser::clip_path::*;
 use crate::parser::filter::*;
+use crate::parser::gradient::*;
 use crate::parser::shorthand::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;

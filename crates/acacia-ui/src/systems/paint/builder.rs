@@ -19,6 +19,7 @@ pub(super) struct DrawListBuilder {
     rect_batch_start: u32,
     text_batch_start: u32,
     image_batch_start: u32,
+    gradient_batch_start: u32,
     current_image_source: Option<UiImageSource>,
     current_image_sampler: UiImageSampler,
     current_transform: Option<[f32; 6]>,
@@ -28,6 +29,16 @@ pub(super) struct DrawListBuilder {
     /// place here, counted from one, so slot zero is always the canvas's own
     /// untransformed view.
     canvas_transforms: Vec<[f32; 6]>,
+    /// The gradients pushed so far, still carrying their whole normalized
+    /// form rather than a ramp row.
+    ///
+    /// A row is asked of the store once, in [`DrawListBuilder::finish`], where
+    /// the caller can lend it: paint walks a tree of cached geometry and
+    /// nothing along that walk would have anywhere to put a borrow of a store
+    /// that has to stay borrowed for the whole frame. Rows are handed out in
+    /// this list's order, so the batch ranges built while walking still name
+    /// the instances they named.
+    gradient_sources: Vec<UiGradientQuad>,
 }
 
 impl DrawListBuilder {
@@ -43,11 +54,13 @@ impl DrawListBuilder {
             rect_batch_start: 0,
             text_batch_start: 0,
             image_batch_start: 0,
+            gradient_batch_start: 0,
             current_image_source: None,
             current_image_sampler: UiImageSampler::default(),
             current_transform: None,
             current_view_slot: 0,
             canvas_transforms: Vec::new(),
+            gradient_sources: Vec::new(),
         }
     }
 
@@ -196,6 +209,11 @@ impl DrawListBuilder {
         self.draw_list.rect_instances.push(rect);
     }
 
+    pub(super) fn push_gradient(&mut self, gradient: UiGradientQuad) {
+        self.ensure_batch(BatchKind::Gradient);
+        self.gradient_sources.push(gradient);
+    }
+
     pub(super) fn push_text(&mut self, text: UiTextInstance) {
         self.ensure_batch(BatchKind::Text);
         self.draw_list.text_instances.push(text);
@@ -304,6 +322,13 @@ impl DrawListBuilder {
                 self.text_batch_start = end;
                 (start, count, None, sampler)
             }
+            BatchKind::Gradient => {
+                let end = self.gradient_sources.len() as u32;
+                let count = end - self.gradient_batch_start;
+                let start = self.gradient_batch_start;
+                self.gradient_batch_start = end;
+                (start, count, None, sampler)
+            }
             BatchKind::Image => {
                 let end = self.draw_list.image_instances.len() as u32;
                 let count = end - self.image_batch_start;
@@ -332,8 +357,26 @@ impl DrawListBuilder {
         }
     }
 
-    pub(super) fn finish(mut self) -> UiDrawList {
+    /// Close the last batch and hand over the draw list, rasterizing every
+    /// gradient it collected into `ramps` on the way out.
+    ///
+    /// Two elements whose stops agree get the same row, however differently
+    /// their colour lines run, so a list repeating one gradient rasterizes it
+    /// once.
+    pub(super) fn finish(mut self, ramps: &mut UiGradientRamps) -> UiDrawList {
         self.flush_active();
+        self.draw_list.gradient_instances = self
+            .gradient_sources
+            .iter()
+            .map(|quad| UiGradientDrawInstance {
+                position: quad.position,
+                size: quad.size,
+                corner_radii: quad.corner_radii,
+                color: quad.color,
+                geometry: quad.gradient.geometry(),
+                ramp_row: ramps.row(&quad.gradient),
+            })
+            .collect();
         self.draw_list
     }
 }

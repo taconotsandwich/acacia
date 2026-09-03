@@ -12,14 +12,21 @@ pub struct UiPipelineRes {
     pub text_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
     pub image_pipeline: acacia_gpu::api::RenderPipeline,
+    /// The authored-gradient pipeline. It shares the image pipeline's two
+    /// layouts -- a view plus a sampled texture -- because a gradient is also
+    /// a quad sampling a texture; only the instance it reads and the way it
+    /// finds a texel differ, and both live in the shader.
+    pub gradient_pipeline: acacia_gpu::api::RenderPipeline,
     pub rect_depth_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_depth_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_depth_pipeline: acacia_gpu::api::RenderPipeline,
     pub image_depth_pipeline: acacia_gpu::api::RenderPipeline,
+    pub gradient_depth_pipeline: acacia_gpu::api::RenderPipeline,
     pub rect_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub image_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    pub gradient_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub sampler: acacia_gpu::api::Sampler,
@@ -162,6 +169,7 @@ impl UiPipelineRes {
         let text_package = fixed_package(shaders, "ui_text", target_format)?;
         let shadow_package = fixed_package(shaders, "ui_shadow", target_format)?;
         let image_package = fixed_package(shaders, "ui_image", target_format)?;
+        let gradient_package = fixed_package(shaders, "ui_gradient", target_format)?;
         let rect_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("ui_rect_shader"),
             package: &rect_package,
@@ -178,6 +186,11 @@ impl UiPipelineRes {
             label: Some("ui_image_shader"),
             package: &image_package,
         })?;
+        let gradient_module =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("ui_gradient_shader"),
+                package: &gradient_package,
+            })?;
 
         let rect_pipeline_layout =
             gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
@@ -327,6 +340,44 @@ impl UiPipelineRes {
             )),
         )?;
 
+        let gradient_pipeline_layout =
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_gradient_pipeline"),
+                bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+                immediate_size: 0,
+            })?;
+
+        let gradient_pipeline = create_ui_pipeline(
+            gpu,
+            "ui_gradient",
+            &gradient_pipeline_layout,
+            &gradient_module,
+            target_format,
+            None,
+        )?;
+        let gradient_depth_pipeline = create_ui_pipeline(
+            gpu,
+            "ui_gradient_depth",
+            &gradient_pipeline_layout,
+            &gradient_module,
+            target_format,
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::LessEqual,
+            )),
+        )?;
+        let gradient_depth_always_pipeline = create_ui_pipeline(
+            gpu,
+            "ui_gradient_depth_always",
+            &gradient_pipeline_layout,
+            &gradient_module,
+            target_format,
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::Always,
+            )),
+        )?;
+
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("ui_atlas_sampler"),
             mag_filter: acacia_gpu::api::FilterMode::Linear,
@@ -348,14 +399,17 @@ impl UiPipelineRes {
             text_pipeline,
             shadow_pipeline,
             image_pipeline,
+            gradient_pipeline,
             rect_depth_pipeline,
             text_depth_pipeline,
             shadow_depth_pipeline,
             image_depth_pipeline,
+            gradient_depth_pipeline,
             rect_depth_always_pipeline,
             text_depth_always_pipeline,
             shadow_depth_always_pipeline,
             image_depth_always_pipeline,
+            gradient_depth_always_pipeline,
             view_bg_layout,
             text_bg_layout,
             sampler,

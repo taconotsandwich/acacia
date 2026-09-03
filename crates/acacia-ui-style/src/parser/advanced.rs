@@ -161,7 +161,14 @@ pub(crate) fn parse_touch_action<'i, 't>(input: &mut Parser<'i, 't>) -> Result<T
     })
 }
 
-pub(crate) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+/// `none | <url>`: an image named by a catalog key, with `none` as the key no
+/// catalog holds.
+///
+/// This is the whole of `border-image-source`, and the url half of
+/// `background-image`. It is deliberately not the whole of `background-image`:
+/// a border image cannot be a gradient here, so offering it the gradient
+/// grammar would accept CSS the paint path has nowhere to draw.
+pub(crate) fn parse_image_url<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(String::new());
     }
@@ -271,15 +278,25 @@ impl BackgroundPositionToken {
 pub(crate) fn parse_background_position<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundPosition, ()> {
+    let position = parse_position(input)?;
+    background_value_complete(input)
+        .then_some(position)
+        .ok_or(())
+}
+
+/// `<position>`: the same grammar `background-position` is, read as one value
+/// inside a larger one.
+///
+/// The property stands alone and so may check that nothing follows it; a
+/// radial gradient's `at <position>` is followed by the rest of the gradient,
+/// so the check is the property's rather than the grammar's.
+pub(crate) fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BackgroundPosition, ()> {
     let mut tokens = Vec::with_capacity(4);
     while tokens.len() < 5 {
         let Ok(token) = input.try_parse(parse_background_position_token) else {
             break;
         };
         tokens.push(token);
-    }
-    if !background_value_complete(input) {
-        return Err(());
     }
     match tokens.as_slice() {
         [] => Err(()),
