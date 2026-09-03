@@ -7,6 +7,7 @@ use cssparser::{
 use selectors::parser::ParseRelative;
 use selectors::SelectorList;
 
+use crate::keyframes::KeyframesRule;
 use crate::media::container::{ContainerCondition, QueryContainers};
 use crate::media::parse::{container_condition, media_condition};
 use crate::media::{MediaCondition, MediaEnvironment};
@@ -17,6 +18,7 @@ use crate::specified::{self, Declaration, SpecifiedOrigin};
 pub(crate) mod advanced;
 pub(crate) mod animation;
 mod at_rule;
+mod keyframes;
 pub(crate) mod shorthand;
 pub(crate) mod values;
 
@@ -177,6 +179,10 @@ pub struct CanonicalSelector {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stylesheet {
     pub rules: Vec<StyleRule>,
+    /// The `@keyframes` rules the sheet declares, in authored order. They head
+    /// no style rules and match no element: an element runs one by naming it in
+    /// `animation-name`.
+    pub keyframes: Vec<KeyframesRule>,
 }
 
 pub fn parse_stylesheet(css: &str) -> Result<Stylesheet, StyleParseError> {
@@ -212,7 +218,8 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
     // present everything in source order.
     diagnostics.append(&mut rule_parser.diagnostics);
     diagnostics.sort_by_key(|d| (d.location.line, d.location.column));
-    (Stylesheet { rules }, diagnostics)
+    let keyframes = std::mem::take(&mut rule_parser.keyframes);
+    (Stylesheet { rules, keyframes }, diagnostics)
 }
 
 pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
@@ -425,6 +432,10 @@ enum DropPayload {
 #[derive(Default)]
 struct TopLevelParser {
     diagnostics: Vec<CssDiagnostic>,
+    /// The `@keyframes` rules read so far. They are gathered here rather than
+    /// returned because an at-rule that heads no style rules has nothing to
+    /// hand back through the rule iterator.
+    keyframes: Vec<KeyframesRule>,
 }
 
 type CssParseError<'i> = ParseError<'i, DropPayload>;

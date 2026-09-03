@@ -3,11 +3,15 @@
 //! `@media` asks about the surface a document is shown on and `@container`
 //! about a box inside the document; both are read here, where they are
 //! written, because a prelude the grammar cannot read must drop the block it
-//! heads rather than let the rules under it apply unconditionally.
+//! heads rather than let the rules under it apply unconditionally. `@keyframes`
+//! heads no rules at all - it names a set of keys elements may run - so it is
+//! read here and kept beside them.
 
 use cssparser::{AtRuleParser, BasicParseErrorKind, CowRcStr, Parser};
 
+use super::keyframes::{keyframe_blocks, keyframes_name};
 use super::{diagnostic_from, CssParseError, DropPayload, StyleRule, TopLevelParser};
+use crate::keyframes::KeyframesRule;
 use crate::media::container::ContainerCondition;
 use crate::media::parse::{container_condition, media_condition};
 use crate::media::MediaCondition;
@@ -19,6 +23,8 @@ pub(super) enum Prelude {
     Media(MediaCondition),
     /// `@container`: a question about a box the rules under it are inside of.
     Container(ContainerCondition),
+    /// `@keyframes`: the name of a set of keys, rather than a condition.
+    Keyframes(String),
 }
 
 impl<'i> AtRuleParser<'i> for TopLevelParser {
@@ -26,9 +32,10 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
     type AtRule = Vec<StyleRule>;
     type Error = DropPayload;
 
-    /// `@media` and `@container` are the at-rules this runtime implements.
-    /// A prelude is all of what was written or none of it: a condition the
-    /// reader stopped short of is not honored as far as it got.
+    /// `@media`, `@container` and `@keyframes` are the at-rules this runtime
+    /// implements. A prelude is all of what was written or none of it: a
+    /// condition the reader stopped short of is not honored as far as it got,
+    /// and half a name finds no animation.
     fn parse_prelude<'t>(
         &mut self,
         name: CowRcStr<'i>,
@@ -38,6 +45,8 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
             whole(input, media_condition).map(Prelude::Media)
         } else if name.eq_ignore_ascii_case("container") {
             whole(input, container_condition).map(Prelude::Container)
+        } else if name.eq_ignore_ascii_case("keyframes") {
+            whole(input, keyframes_name).map(Prelude::Keyframes)
         } else {
             Err(())
         };
@@ -52,6 +61,16 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
         _start: &cssparser::ParserState,
         input: &mut Parser<'i, 't>,
     ) -> Result<Self::AtRule, CssParseError<'i>> {
+        if let Prelude::Keyframes(name) = prelude {
+            let mut dropped = Vec::new();
+            let blocks = keyframe_blocks(input, &mut dropped);
+            self.diagnostics.append(&mut dropped);
+            // A later rule of the same name replaces the one before it, so
+            // both are kept and the reader takes the last: that is what the
+            // cascade does with everything else an author writes twice.
+            self.keyframes.push(KeyframesRule { name, blocks });
+            return Ok(Vec::new());
+        }
         let mut rules = Vec::new();
         let mut dropped = Vec::new();
         {
@@ -77,6 +96,8 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
                 // Outermost first, so the conditions read in the order they
                 // were written; every one of them has to hold.
                 Prelude::Container(container) => rule.containers.insert(0, container.clone()),
+                // Answered above: a `@keyframes` body holds no style rules.
+                Prelude::Keyframes(_) => {}
             }
         }
         Ok(rules)

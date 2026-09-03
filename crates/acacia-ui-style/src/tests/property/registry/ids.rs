@@ -107,6 +107,14 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (194, "transition-duration", "0.2s, 250ms"),
     (195, "transition-delay", "-1s"),
     (196, "transition-timing-function", "steps(4, jump-none)"),
+    (197, "animation-name", "fade, none"),
+    (198, "animation-duration", "0.2s, 250ms"),
+    (199, "animation-delay", "-1s"),
+    (200, "animation-iteration-count", "infinite, 2"),
+    (201, "animation-direction", "alternate-reverse"),
+    (202, "animation-fill-mode", "both"),
+    (203, "animation-play-state", "paused"),
+    (204, "animation-timing-function", "steps(4, jump-none)"),
 ];
 
 #[test]
@@ -233,6 +241,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("border-radius", "4px"),
         ("border-image", "url(\"panel.png\") 10 fill"),
         ("transition", "opacity 1s ease-in 2s"),
+        ("animation", "fade 1s ease-in 2s 3 reverse both paused"),
         ("text-decoration", "underline wavy 2px red"),
     ];
     let names: Vec<&str> = shorthand_css_names().collect();

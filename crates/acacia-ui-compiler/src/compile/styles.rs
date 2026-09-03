@@ -1,7 +1,9 @@
 //! Compiling authored CSS: inline `<style>` blocks, `style` attributes, and
 //! the links to stylesheets that stay separate assets.
 
-use acacia_ui_core::compiled::{CompiledDeclaration, CompiledStyleRule};
+use acacia_ui_core::compiled::{
+    CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
+};
 use acacia_ui_style::{
     parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics, CssDiagnostic,
 };
@@ -46,6 +48,20 @@ impl DocumentBuilder<'_> {
                         declarations: rule.declarations.clone(),
                     });
                 }
+            }
+            for rule in &stylesheet.keyframes {
+                let name = self.strings.intern(&rule.name);
+                self.keyframes.push(CompiledKeyframes {
+                    name,
+                    blocks: rule
+                        .blocks
+                        .iter()
+                        .map(|block| CompiledKeyframeBlock {
+                            offsets: block.offsets.clone(),
+                            declarations: block.declarations.clone(),
+                        })
+                        .collect(),
+                });
             }
         }
         for href in source.stylesheet_links() {

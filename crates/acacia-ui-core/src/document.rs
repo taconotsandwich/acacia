@@ -9,6 +9,7 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
 use acacia_ui_style::{
     parse_container_condition, parse_media_condition, parse_style_rule, StyleParseError, StyleRule,
     Stylesheet,
@@ -229,7 +230,33 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
             )
         })
         .collect();
-    Stylesheet { rules }
+    Stylesheet {
+        rules,
+        keyframes: compiled_keyframes(compiled),
+    }
+}
+
+/// The document's `@keyframes` rules, in the order they were authored in.
+///
+/// Nothing here is re-read: a compiled keyframe already holds the declarations
+/// the style parser produced, so projecting one is interning its name back into
+/// a string and copying what it says.
+fn compiled_keyframes(compiled: &CompiledUiDocument) -> Vec<KeyframesRule> {
+    compiled
+        .keyframes()
+        .iter()
+        .map(|rule| KeyframesRule {
+            name: compiled.string(rule.name).to_owned(),
+            blocks: rule
+                .blocks
+                .iter()
+                .map(|block| KeyframeBlock {
+                    offsets: block.offsets.clone(),
+                    declarations: block.declarations.clone(),
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 /// What reading part of a compiled rule produced, or nothing and a line saying

@@ -103,6 +103,20 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         ],
     },
     Shorthand {
+        name: "animation",
+        expand: expand_animation,
+        longhands: &[
+            "animation-name",
+            "animation-duration",
+            "animation-timing-function",
+            "animation-delay",
+            "animation-iteration-count",
+            "animation-direction",
+            "animation-fill-mode",
+            "animation-play-state",
+        ],
+    },
+    Shorthand {
         name: "text-decoration",
         expand: expand_text_decoration,
         longhands: &[
@@ -152,6 +166,24 @@ fn expand_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProper
         CssProperty::TransitionDuration(lists.durations),
         CssProperty::TransitionTimingFunction(lists.timings),
         CssProperty::TransitionDelay(lists.delays),
+    ])
+}
+
+/// `animation: <single-animation>#`.
+///
+/// The shorthand writes all eight lists, so a component no entry mentions is
+/// written as its own initial value instead of being left as it was.
+fn expand_animation<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let lists = parse_animation_shorthand(input)?;
+    Ok(vec![
+        CssProperty::AnimationName(lists.names),
+        CssProperty::AnimationDuration(lists.durations),
+        CssProperty::AnimationTimingFunction(lists.timings),
+        CssProperty::AnimationDelay(lists.delays),
+        CssProperty::AnimationIterationCount(lists.iteration_counts),
+        CssProperty::AnimationDirection(lists.directions),
+        CssProperty::AnimationFillMode(lists.fill_modes),
+        CssProperty::AnimationPlayState(lists.play_states),
     ])
 }
 

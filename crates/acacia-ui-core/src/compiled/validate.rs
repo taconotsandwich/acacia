@@ -240,6 +240,9 @@ impl Checker<'_> {
                 self.string(*container)?;
             }
         }
+        for keyframes in &self.parts.keyframes {
+            self.string(keyframes.name)?;
+        }
         for link in &self.parts.stylesheet_links {
             self.string(*link)?;
         }

@@ -49,6 +49,54 @@ macro_rules! rows_effects_and_animation {
             initial "ease",
             kinds [TimingFunctionList], editor control::TEXT, damage NONE;
 
+        // Declaring an animation changes nothing on screen by itself either:
+        // the timelines it starts damage whatever the properties their keys
+        // move damage. The eight lists pair up by index the way the transition
+        // ones do, and `animation-name` is the one that says how many there
+        // are, which is why its initial value is the empty list rather than a
+        // one-entry one.
+        197, "animation-name", AnimationName -> animation_name,
+            grammar grammar!(parse_animation_name => CssProperty::AnimationName),
+            initial "none",
+            kinds [], editor control::TEXT, damage NONE;
+
+        198, "animation-duration", AnimationDuration -> animation_duration,
+            grammar grammar!(parse_animation_duration => CssProperty::AnimationDuration),
+            initial "0s",
+            kinds [], editor control::TEXT, damage NONE;
+
+        199, "animation-delay", AnimationDelay -> animation_delay,
+            grammar grammar!(parse_animation_delay => CssProperty::AnimationDelay),
+            initial "0s",
+            kinds [], editor control::TEXT, damage NONE;
+
+        200, "animation-iteration-count", AnimationIterationCount -> animation_iteration_count,
+            grammar grammar!(parse_animation_iteration_count
+                => CssProperty::AnimationIterationCount),
+            initial "1",
+            kinds [], editor control::TEXT, damage NONE;
+
+        201, "animation-direction", AnimationDirection -> animation_direction,
+            grammar grammar!(parse_animation_direction => CssProperty::AnimationDirection),
+            initial "normal",
+            kinds [], editor control::TEXT, damage NONE;
+
+        202, "animation-fill-mode", AnimationFillMode -> animation_fill_mode,
+            grammar grammar!(parse_animation_fill_mode => CssProperty::AnimationFillMode),
+            initial "none",
+            kinds [], editor control::TEXT, damage NONE;
+
+        203, "animation-play-state", AnimationPlayState -> animation_play_state,
+            grammar grammar!(parse_animation_play_state => CssProperty::AnimationPlayState),
+            initial "running",
+            kinds [], editor control::TEXT, damage NONE;
+
+        204, "animation-timing-function", AnimationTimingFunction -> animation_timing_function,
+            grammar grammar!(parse_animation_timing_function
+                => CssProperty::AnimationTimingFunction),
+            initial "ease",
+            kinds [TimingFunctionList], editor control::TEXT, damage NONE;
+
         }
     };
 }

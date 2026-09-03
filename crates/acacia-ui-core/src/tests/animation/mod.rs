@@ -20,7 +20,7 @@ fn mounted(start_time_secs: f64) -> AnimationState {
         },
     ];
     let track = Track::new(property, keys).expect("a track with keys");
-    AnimationState::new(Timeline::new(vec![track], 1.0), start_time_secs)
+    AnimationState::new("fade", Timeline::new(vec![track], 1.0), start_time_secs)
 }
 
 #[test]
@@ -83,5 +83,30 @@ fn a_delayed_animation_has_not_started_when_it_is_mounted() {
     assert_eq!(
         animation.timeline.progress_at(animation.elapsed(10.75)),
         Some(0.25)
+    );
+}
+
+#[test]
+fn an_animation_holds_the_values_the_cascade_gave_what_it_moves() {
+    let mut base = ComputedStyle::default();
+    base.opacity = 0.4;
+    let mut animation = mounted(10.0).against(&base);
+
+    let mut style = ComputedStyle::default();
+    style.opacity = 1.0;
+    animation.restore(&mut style);
+    assert_eq!(
+        style.opacity, 0.4,
+        "what shows through is what the cascade said, not what a frame wrote"
+    );
+
+    animation.timeline.tracks = Vec::new().into();
+    let unmoved = animation.against(&base);
+    let mut style = ComputedStyle::default();
+    unmoved.restore(&mut style);
+    assert_eq!(
+        style.opacity,
+        ComputedStyle::default().opacity,
+        "an animation that moves nothing holds nothing back"
     );
 }

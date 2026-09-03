@@ -10,6 +10,7 @@ use crate::action_stream::UiActionStream;
 use crate::mounted::MountedDom;
 
 mod accessibility;
+pub(crate) mod animation;
 mod canvas_sync;
 pub(crate) mod controls;
 pub(crate) mod coordinates;
@@ -20,6 +21,7 @@ mod paint;
 mod semantics;
 pub(crate) mod style;
 mod text;
+pub(crate) mod transitions;
 
 /// Visit `parent`'s children in the order they paint and are hit-tested in:
 /// the one visual order layout also walks, with `z-index` layered on top.
@@ -78,6 +80,9 @@ use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 #[cfg(test)]
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 pub use accessibility::ui_accessibility_publish_system;
+pub use animation::ui_animation_system;
+#[cfg(test)]
+use animation::{mount_for_node, tick_animations_for_canvas};
 use canvas_sync::mark_canvas_layout_dirty;
 #[cfg(test)]
 use canvas_sync::resolve_css_href;
@@ -106,14 +111,16 @@ pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};
 pub use semantics::ui_semantics_system;
-pub(crate) use style::UiTransitionScratch;
 #[cfg(test)]
-use style::{resolve_styles_for_canvas, tick_transitions_for_canvas};
+use style::resolve_styles_for_canvas;
 pub use style::{
-    ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, ui_transition_system,
-    UiMediaPreferences,
+    ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, UiMediaPreferences,
 };
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
+#[cfg(test)]
+use transitions::tick_transitions_for_canvas;
+pub use transitions::ui_transition_system;
+pub(crate) use transitions::UiTransitionScratch;
 
 /// Open a new UI action frame. Runs at the start of EarlyUpdate, immediately
 /// before input routing, so the actions this frame's input produces carry this

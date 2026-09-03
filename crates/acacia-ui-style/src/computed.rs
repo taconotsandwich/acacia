@@ -3,12 +3,13 @@ use std::sync::Arc;
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
-    BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display, FlexDirection,
-    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap,
-    PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
+    BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display, FillMode,
+    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes,
+    OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides, TextAlign,
+    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackSize, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
@@ -136,6 +137,28 @@ pub struct ComputedStyle {
     /// CSS `transition-timing-function`: how each declared movement is paced.
     /// Never empty, and cycled the same way.
     pub transition_timing_function: Vec<TimingFunction>,
+
+    /// CSS `animation-name`: which `@keyframes` rule each animation this
+    /// element declares runs, with `None` for the `none` keyword. The list's
+    /// length is how many animations there are, and an entry naming nothing
+    /// holds its place in the other seven without running anything - which is
+    /// what the one-entry initial value `none` is.
+    pub animation_name: Vec<Option<String>>,
+    /// CSS `animation-duration` and `animation-delay`, in seconds: how long one
+    /// run of each animation takes, and how long it waits first. Read at the
+    /// index of the `animation-name` entry they belong to, cycling when they
+    /// are shorter.
+    pub animation_duration: Vec<f32>,
+    pub animation_delay: Vec<f32>,
+    /// CSS `animation-iteration-count`, `animation-direction`,
+    /// `animation-fill-mode` and `animation-play-state`, cycled the same way.
+    pub animation_iteration_count: Vec<IterationCount>,
+    pub animation_direction: Vec<PlaybackDirection>,
+    pub animation_fill_mode: Vec<FillMode>,
+    pub animation_play_state: Vec<PlayState>,
+    /// CSS `animation-timing-function`: the pacing each animation gives a key
+    /// that states none of its own.
+    pub animation_timing_function: Vec<TimingFunction>,
     pub background_image: String,
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
@@ -256,6 +279,14 @@ impl Default for ComputedStyle {
             transition_duration: vec![0.0],
             transition_delay: vec![0.0],
             transition_timing_function: vec![TimingFunction::Ease],
+            animation_name: vec![None],
+            animation_duration: vec![0.0],
+            animation_delay: vec![0.0],
+            animation_iteration_count: vec![IterationCount::Finite(1.0)],
+            animation_direction: vec![PlaybackDirection::Normal],
+            animation_fill_mode: vec![FillMode::None],
+            animation_play_state: vec![PlayState::Running],
+            animation_timing_function: vec![TimingFunction::Ease],
             background_image: String::new(),
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),

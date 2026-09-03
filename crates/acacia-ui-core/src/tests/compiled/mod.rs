@@ -64,6 +64,7 @@ fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<Compiled
         instances: Vec::new(),
         root: BODY,
         rules: Vec::new(),
+        keyframes: Vec::new(),
         stylesheet_links: Vec::new(),
         local_ids: vec![CompiledLocalId {
             name,

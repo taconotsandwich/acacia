@@ -9,10 +9,10 @@ pub use elements::is_authoring_identity;
 
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledComponentInstance, CompiledInstanceId, CompiledLocalId, CompiledNode,
-    CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
-    CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot,
-    CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledBinding, CompiledComponentInstance, CompiledInstanceId, CompiledKeyframes,
+    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement,
+    CompiledPackageRequirement, CompiledSource, CompiledStringId, CompiledStringsBuilder,
+    CompiledStyleRule, CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 use crate::compile::component::{collect_definitions, ComponentDefinitions};
@@ -59,6 +59,7 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) packages: Vec<CompiledPackageRequirement>,
     pub(crate) package_elements: Vec<CompiledPackageElement>,
     pub(crate) rules: Vec<CompiledStyleRule>,
+    pub(crate) keyframes: Vec<CompiledKeyframes>,
     pub(crate) links: Vec<CompiledStringId>,
     pub(crate) errors: Vec<UiCompileError>,
     /// Problems found before compiling, waiting to be reported in order.
@@ -96,6 +97,7 @@ impl<'a> DocumentBuilder<'a> {
             packages: Vec::new(),
             package_elements: Vec::new(),
             rules: Vec::new(),
+            keyframes: Vec::new(),
             links: Vec::new(),
             errors: Vec::new(),
             pending: Vec::new(),
@@ -121,6 +123,7 @@ impl<'a> DocumentBuilder<'a> {
             instances: self.instances,
             root,
             rules: self.rules,
+            keyframes: self.keyframes,
             stylesheet_links: self.links,
             local_ids: self.local_ids,
             text_slots: self.text_slots,

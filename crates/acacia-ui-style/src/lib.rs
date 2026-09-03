@@ -7,6 +7,7 @@ pub mod custom;
 pub mod custom_state;
 pub mod dimension;
 pub mod env;
+pub mod keyframes;
 pub mod media;
 pub mod parser;
 pub mod property;
@@ -29,6 +30,7 @@ pub use custom::{CustomDependencies, CustomProperties};
 pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};
 pub use dimension::{parse_angle, parse_time, Angle};
 pub use env::EnvError;
+pub use keyframes::{animations, Animation, KeyframeBlock, KeyframesRule};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{

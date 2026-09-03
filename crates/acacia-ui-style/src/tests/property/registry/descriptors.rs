@@ -147,6 +147,15 @@ fn damage_classes_match_documented_css_behavior() {
         ("transition-duration", UiDamage::NONE),
         ("transition-delay", UiDamage::NONE),
         ("transition-timing-function", UiDamage::NONE),
+        // Nor does declaring an animation: what its keys move is what costs.
+        ("animation-name", UiDamage::NONE),
+        ("animation-duration", UiDamage::NONE),
+        ("animation-delay", UiDamage::NONE),
+        ("animation-iteration-count", UiDamage::NONE),
+        ("animation-direction", UiDamage::NONE),
+        ("animation-fill-mode", UiDamage::NONE),
+        ("animation-play-state", UiDamage::NONE),
+        ("animation-timing-function", UiDamage::NONE),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");
@@ -168,7 +177,15 @@ fn damage_classes_match_documented_css_behavior() {
             "transition-property",
             "transition-duration",
             "transition-delay",
-            "transition-timing-function"
+            "transition-timing-function",
+            "animation-name",
+            "animation-duration",
+            "animation-delay",
+            "animation-iteration-count",
+            "animation-direction",
+            "animation-fill-mode",
+            "animation-play-state",
+            "animation-timing-function"
         ],
         "a property that rebuilds nothing must be deliberate"
     );
@@ -320,6 +337,13 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
             "transition-property",
             "transition-duration",
             "transition-delay",
+            "animation-name",
+            "animation-duration",
+            "animation-delay",
+            "animation-iteration-count",
+            "animation-direction",
+            "animation-fill-mode",
+            "animation-play-state",
         ],
         "a longhand may only lose its canonical payload deliberately"
     );

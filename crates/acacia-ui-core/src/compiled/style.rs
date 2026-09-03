@@ -40,3 +40,25 @@ pub struct CompiledStyleRule {
     /// The rule's declarations, in authored order.
     pub declarations: Vec<CompiledDeclaration>,
 }
+
+/// One compiled `@keyframes` rule.
+///
+/// The blocks keep their authored order and their declarations are the ones the
+/// style parser produced, exactly as a style rule's are: a compiled keyframe is
+/// the authored one with its name interned, not a re-reading of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CompiledKeyframes {
+    /// The name `animation-name` matches against.
+    pub name: CompiledStringId,
+    /// The blocks the rule holds, in authored order.
+    pub blocks: Vec<CompiledKeyframeBlock>,
+}
+
+/// One block of a compiled `@keyframes` rule.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CompiledKeyframeBlock {
+    /// Where in a run the block was written, from 0 to 1.
+    pub offsets: Vec<f32>,
+    /// The block's declarations, in authored order.
+    pub declarations: Vec<CompiledDeclaration>,
+}

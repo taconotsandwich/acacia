@@ -121,4 +121,13 @@ public enum UiPropertyId : uint
     TransitionDuration = 194,
     TransitionDelay = 195,
     TransitionTimingFunction = 196,
+    AnimationName = 197,
+    AnimationDuration = 198,
+    AnimationDelay = 199,
+
+    AnimationIterationCount = 200,
+    AnimationDirection = 201,
+    AnimationFillMode = 202,
+    AnimationPlayState = 203,
+    AnimationTimingFunction = 204,
 }

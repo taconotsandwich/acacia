@@ -135,6 +135,27 @@ pub enum CssProperty {
     /// `transition-timing-function`: how each declared transition is paced,
     /// cycled the same way.
     TransitionTimingFunction(Vec<TimingFunction>),
+
+    /// `animation-name`: the `@keyframes` rule each declared animation runs.
+    /// `None` is the `none` keyword, which holds the entry's place in the eight
+    /// lists without running anything. This is the list that says how many
+    /// animations an element declares.
+    AnimationName(Vec<Option<String>>),
+    /// `animation-duration`, `animation-delay`: seconds, one per declared
+    /// animation, cycled once the list runs out.
+    AnimationDuration(Vec<f32>),
+    AnimationDelay(Vec<f32>),
+    /// `animation-iteration-count`, `animation-direction`,
+    /// `animation-fill-mode`, `animation-play-state`: how many runs each
+    /// animation has, which way round they play, what it writes outside them,
+    /// and whether its clock is moving. All cycled the same way.
+    AnimationIterationCount(Vec<IterationCount>),
+    AnimationDirection(Vec<PlaybackDirection>),
+    AnimationFillMode(Vec<FillMode>),
+    AnimationPlayState(Vec<PlayState>),
+    /// `animation-timing-function`: the pacing each animation gives a key that
+    /// states none of its own.
+    AnimationTimingFunction(Vec<TimingFunction>),
     BackgroundImage(String),
     BackgroundSize(BackgroundSize),
     BackgroundPosition(BackgroundPosition),

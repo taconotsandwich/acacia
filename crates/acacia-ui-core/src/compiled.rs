@@ -37,14 +37,14 @@ pub use node::{
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::CompiledSource;
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
-pub use style::{CompiledDeclaration, CompiledStyleRule};
+pub use style::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
 pub use text::{writable_text_slot, CompiledTextSlot};
 
 /// The version of the compiled document schema.
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 5;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 6;
 
 /// The tables a compiled document is made of.
 ///
@@ -63,6 +63,9 @@ pub struct CompiledUiDocumentParts {
     /// Every rule from the document's inline `<style>` blocks, in authored
     /// order.
     pub rules: Vec<CompiledStyleRule>,
+    /// Every `@keyframes` rule from the document's inline `<style>` blocks, in
+    /// authored order.
+    pub keyframes: Vec<CompiledKeyframes>,
     /// The `href` of every linked stylesheet, in authored order.
     pub stylesheet_links: Vec<CompiledStringId>,
     /// Every authored `data-acacia-id`, in document order.
@@ -209,6 +212,11 @@ impl CompiledUiDocument {
     /// Every compiled style rule, in authored order.
     pub fn rules(&self) -> &[CompiledStyleRule] {
         &self.parts.rules
+    }
+
+    /// Every `@keyframes` rule the document declares.
+    pub fn keyframes(&self) -> &[CompiledKeyframes] {
+        &self.parts.keyframes
     }
 
     /// The `href` of every linked stylesheet.

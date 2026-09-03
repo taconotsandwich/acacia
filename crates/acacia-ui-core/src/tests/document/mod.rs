@@ -127,6 +127,7 @@ fn fixture() -> Fixture {
             containers: Vec::new(),
             declarations: rule_declarations(RULE),
         }],
+        keyframes: Vec::new(),
         stylesheet_links: vec![href],
         local_ids: Vec::new(),
         text_slots: Vec::new(),

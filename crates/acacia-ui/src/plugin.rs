@@ -17,10 +17,11 @@ use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExt
 use crate::mounted::UiDocumentStore;
 use crate::systems::{
     ui_accessibility_action_system, ui_accessibility_publish_system,
-    ui_action_stream_begin_frame_system, ui_canvas_sync_system, ui_css_load_system,
-    ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system, ui_input_system,
-    ui_layout_system, ui_paint_system, ui_semantics_system, ui_style_resolution_system,
-    ui_text_shaping_system, ui_transition_system, UiFrameContext, UiTransitionScratch,
+    ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
+    ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
+    ui_input_system, ui_layout_system, ui_paint_system, ui_semantics_system,
+    ui_style_resolution_system, ui_text_shaping_system, ui_transition_system, UiFrameContext,
+    UiTransitionScratch,
 };
 use acacia_ui_core::UIDocumentLoader;
 
@@ -164,6 +165,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
+    // Animations write over what the cascade settled and transitions write
+    // over what the animations produced, which is the order CSS states them
+    // in and the order they run in here.
+    app.add_exclusive_system(Phase::LateUpdate, ui_animation_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_font_asset_sync_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_frame_context_system);
