@@ -52,28 +52,29 @@ pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
     )
 }
 
+/// The plugin's link line, shared by both rendered shapes.
+///
+/// Boot registers every `#[script]` and `#[data]` type from the record slices
+/// linked into the image, so no generated path names the plugin: the `extern
+/// crate` is the whole reason it reaches the link. This mirrors the linkcheck
+/// bins in `acacia-boot-linkcheck`.
+fn plugin_extern_crate(plugin: Option<&super::EmbeddedNativePlugin>) -> &'static str {
+    plugin.map_or("", |_| {
+        "// The plugin's scripts reach the image through the linkme record slices, so\n\
+         // the crate has to be in the link even though no path here names it.\n\
+         extern crate game_scripts;\n"
+    })
+}
+
 pub(super) fn lib_rs(spec: &NoStdHostSpec) -> String {
     debug_assert_eq!(spec.shape, NoStdHostShape::BareStaticlib);
-    let plugin_link = spec
-        .plugin
-        .as_ref()
-        .map_or("", |_| "extern crate game_scripts;\n");
-    // The getter is an opaque pointer now that boot reads the linked record
-    // slices instead of importing it, so the generated host names no manifest
-    // type: `acacia-boot` no longer re-exports one.
-    let manifest = spec.plugin.as_ref().map_or("core::ptr::null()", |_| {
-        "game_scripts::_acacia_scripts().cast()"
-    });
+    let plugin_link = plugin_extern_crate(spec.plugin.as_ref());
     format!(
         "#![no_std]\n\
          {plugin_link}\
          const ACACIA_HOST_HEAP_BYTES: usize = {};\n\
          #[global_allocator]\n\
-         static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n\
-         #[no_mangle]\n\
-         pub extern \"C\" fn acacia_host_scripts_manifest() -> *const core::ffi::c_void {{\n\
-         \x20   {manifest}\n\
-         }}\n",
+         static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n",
         spec.heap_bytes,
     )
 }
@@ -99,21 +100,14 @@ pub(super) fn linkcheck_rs() -> &'static str {
 }
 
 pub(super) fn main_rs(plugin: Option<&super::EmbeddedNativePlugin>) -> String {
-    let plugin_link = plugin.map_or("", |_| "extern crate game_scripts;\n");
-    let manifest = plugin.map_or("core::ptr::null()", |_| {
-        "game_scripts::_acacia_scripts().cast()"
-    });
     format!(
         "#![no_std]\n\
          #![no_main]\n\
          {plugin_link}\
          #[no_mangle]\n\
-         pub extern \"C\" fn acacia_host_scripts_manifest() -> *const core::ffi::c_void {{\n\
-         \x20   {manifest}\n\
-         }}\n\
-         #[no_mangle]\n\
          pub extern \"C\" fn main(argc: core::ffi::c_int, argv: *const *const core::ffi::c_char) -> core::ffi::c_int {{\n\
          \x20   acacia_boot::shell_libc::run(argc, argv)\n\
-         }}\n"
+         }}\n",
+        plugin_link = plugin_extern_crate(plugin),
     )
 }

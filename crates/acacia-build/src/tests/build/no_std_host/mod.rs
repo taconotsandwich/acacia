@@ -131,21 +131,23 @@ fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
 }
 
 #[test]
-fn desktop_shell_main_is_no_std_no_main_and_calls_the_plugin_directly() {
+fn desktop_shell_main_is_no_std_no_main_and_links_the_plugin() {
     let main = render::main_rs(Some(&plugin()));
 
     assert!(main.starts_with("#![no_std]\n#![no_main]\n"));
     assert!(main.contains("extern crate game_scripts;"));
-    assert!(main.contains("game_scripts::_acacia_scripts()"));
+    assert!(!main.contains("acacia_host_scripts_manifest"));
+    assert!(!main.contains("_acacia_scripts"));
     assert!(main.contains("acacia_boot::shell_libc::run(argc, argv)"));
 }
 
 #[test]
-fn host_without_scripts_returns_a_null_manifest() {
+fn host_without_scripts_links_no_plugin_crate() {
     let main = render::main_rs(None);
 
-    assert!(!main.contains("extern crate game_scripts;"));
-    assert!(main.contains("core::ptr::null()"));
+    assert!(!main.contains("game_scripts"));
+    assert!(!main.contains("acacia_host_scripts_manifest"));
+    assert!(main.contains("acacia_boot::shell_libc::run(argc, argv)"));
 }
 
 #[test]
@@ -172,14 +174,12 @@ fn bare_lib_sizes_the_arena_from_heap_bytes() {
     assert_eq!(
         lib,
         "#![no_std]\n\
+// The plugin's scripts reach the image through the linkme record slices, so\n\
+// the crate has to be in the link even though no path here names it.\n\
 extern crate game_scripts;\n\
 const ACACIA_HOST_HEAP_BYTES: usize = 1234567;\n\
 #[global_allocator]\n\
-static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n\
-#[no_mangle]\n\
-pub extern \"C\" fn acacia_host_scripts_manifest() -> *const core::ffi::c_void {\n\
-\x20   game_scripts::_acacia_scripts().cast()\n\
-}\n"
+static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n"
     );
 }
 
