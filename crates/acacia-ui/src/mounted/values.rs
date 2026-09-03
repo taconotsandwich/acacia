@@ -74,11 +74,52 @@ impl<'a> MountedDom<'a> {
     }
 
     /// Whether this control is checked. A `checked` value counts as checked
-    /// unless it is exactly `"false"`, so authored `checked`, `checked="true"`
-    /// and `checked="checked"` are all on while the native toggle path writes
-    /// an explicit `"true"`/`"false"`.
+    /// unless it is exactly `"false"` or `"mixed"`, so authored `checked`,
+    /// `checked="true"` and `checked="checked"` are all on while the native
+    /// toggle path writes an explicit `"true"`/`"false"`.
     pub fn is_checked(self, idx: u32) -> bool {
-        matches!(self.value(idx, "checked"), Some(value) if value != "false")
+        matches!(self.value(idx, "checked"), Some(value) if value != "false" && value != "mixed")
+    }
+
+    /// Whether this control is neither checked nor unchecked.
+    ///
+    /// `checked="mixed"` is the third answer a checkbox can give: a box
+    /// standing for several others, some of which are on. It is spelled in the
+    /// same value the other two are so that a control has one state and not
+    /// two that could disagree, which is why `is_checked` refuses it.
+    pub fn is_indeterminate(self, idx: u32) -> bool {
+        matches!(self.value(idx, "checked"), Some("mixed"))
+    }
+
+    /// Whether this element is one of the records its parent has selected.
+    ///
+    /// What is selected is held by the element that selects, in whichever of
+    /// the two spellings was written, so this reads the parent's selection and
+    /// asks whether it names this child: a position among the parent's element
+    /// children, or a key, which for an authored child is its `value`. An
+    /// element whose parent selects nothing is not selected, and neither is a
+    /// root, which has no parent to be selected by.
+    pub fn is_selected(self, idx: u32) -> bool {
+        let Some(parent) = self.dom.nodes[idx as usize].parent else {
+            return false;
+        };
+        let selection = self.selection(parent);
+        let by_index = selection.index.and_then(|index| {
+            let position = usize::try_from(index).ok()?;
+            self.dom.element_children(parent).nth(position)
+        });
+        if by_index == Some(idx) {
+            return true;
+        }
+        let Some(value) = self.value(idx, "value") else {
+            return false;
+        };
+        selection.keys.iter().any(|key| match key {
+            UiSelectionKey::Text(text) => text == value,
+            UiSelectionKey::Integer(number) => {
+                value.parse::<i64>().is_ok_and(|parsed| parsed == *number)
+            }
+        })
     }
 
     /// Whether this control is disabled and must not respond to input.
@@ -277,6 +318,14 @@ impl MountedUiInstance {
         }
         self.nodes[idx as usize].selection = selection;
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+        // `:selected` is a question a child answers about its parent, so a new
+        // selection restyles the children and nothing else. The element that
+        // selects is not one of them: what it has selected changed, not what it
+        // is.
+        let children: Vec<u32> = self.dom().element_children(idx).collect();
+        for child in children {
+            self.mark_dirty(child, DirtyFlags::STYLE_DIRTY);
+        }
         true
     }
 
@@ -305,7 +354,8 @@ impl MountedUiInstance {
     /// What the write costs to lay out or paint is not decided here: a caller
     /// that knows marks it. What it costs a reader is not the caller's to know
     /// -- a mounted value is control state, and a control that changed says
-    /// something else -- so the semantic derivation is staled here.
+    /// something else -- so the semantic derivation is staled here, and so is
+    /// the style of any element whose value a selector reads.
     pub fn set_value_at(&mut self, idx: u32, name: &str, value: &str) -> bool {
         if self.view().value(idx, name) == Some(value) {
             return false;
@@ -318,6 +368,15 @@ impl MountedUiInstance {
         self.nodes[idx as usize]
             .dirty
             .insert(DirtyFlags::SEMANTICS_DIRTY);
+        // These four are the values a selector asks about, so writing one is a
+        // restyle of the element and everything under it: `checked` answers
+        // `:checked` and `:indeterminate`, `disabled` answers `:disabled`,
+        // `placeholder` decides whether a field is showing a hint, and a
+        // child's `value` is the key its parent's selection names it by.
+        // Every other value is control state no rule can match on.
+        if matches!(name, "checked" | "disabled" | "placeholder" | "value") {
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
         true
     }
 
@@ -336,10 +395,21 @@ impl MountedUiInstance {
         if self.view().direct_text_content(element).as_deref() == Some(value) {
             return Ok(false);
         }
+        let was_empty = self
+            .view()
+            .direct_text_content(element)
+            .unwrap_or_default()
+            .is_empty();
         let target = slot.text.unwrap_or(element);
         self.nodes[target as usize].text = Some(value.to_owned());
         self.mark_dirty(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
+        // A field that stopped being empty stopped showing its placeholder, and
+        // that is something rules select on. Only the crossing costs a restyle:
+        // text replaced by other text displays the same way.
+        if was_empty != value.is_empty() {
+            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+        }
         Ok(true)
     }
 

@@ -20,7 +20,9 @@ pub use animation::{AnimatableValue, Composited, Sample, Segment};
 pub use authoring::{
     style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
 };
-pub use cascade::{condition_flip_readers, container_flip_readers, StyleContext, StyleResolver};
+pub use cascade::{
+    any_rule_targets, condition_flip_readers, container_flip_readers, StyleContext, StyleResolver,
+};
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
 pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};

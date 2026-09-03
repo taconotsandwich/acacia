@@ -207,7 +207,9 @@ pub fn ui_input_system(world: &mut World) {
             if pointer.down.is_some() && !disabled_target {
                 let target =
                     hovered_node.and_then(|hovered| reduce::focus_target(state.view(), hovered));
-                if let Some(previous) = reduce::seat_focus(state, target) {
+                if let Some(previous) =
+                    reduce::seat_focus(state, target, reduce::FocusSeat::Pointer)
+                {
                     push_focus_change(
                         stream.as_deref_mut(),
                         entity,
@@ -404,25 +406,7 @@ pub fn ui_input_system(world: &mut World) {
                 }
             }
 
-            for i in 0..state.node_count() {
-                let idx = i as u32;
-                let mut new_state = acacia_ui_style::PseudoState::empty();
-
-                if hovered_node == Some(idx) {
-                    new_state |= acacia_ui_style::PseudoState::HOVER;
-                }
-                if pointer.any_held && state.pressed_node == Some(idx) {
-                    new_state |= acacia_ui_style::PseudoState::ACTIVE;
-                }
-                if state.focused_node == Some(idx) {
-                    new_state |= acacia_ui_style::PseudoState::FOCUS;
-                }
-
-                if state.nodes[i].pseudo_state != new_state {
-                    state.nodes[i].pseudo_state = new_state;
-                    state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
-                }
-            }
+            reduce::refresh_pseudo_states(state, hovered_node, pointer.any_held);
 
             // Scroll handling: find the scrollable ancestor of the hovered node
             // and apply the mouse wheel delta.

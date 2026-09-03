@@ -89,7 +89,7 @@ fn apply(
     match request {
         WindowAccessibilityRequest::Focus => {
             let target = reduce::focus_target(state.view(), node);
-            if let Some(previous) = reduce::seat_focus(state, target) {
+            if let Some(previous) = reduce::seat_focus(state, target, reduce::FocusSeat::Keyboard) {
                 push_focus_change(
                     stream,
                     entity,

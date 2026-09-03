@@ -25,7 +25,7 @@ use acacia_ui_api::UiStateId;
 use acacia_ui_controls::TextSelection;
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::{PaintList, UiDynamicSourceId};
-use acacia_ui_style::{ComputedStyle, Declaration, PseudoState, Stylesheet};
+use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState, Stylesheet};
 use acacia_ui_text::ShapedText;
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey, UiTextComposition};
@@ -86,6 +86,26 @@ pub struct MountedNode {
     pub(crate) visible: bool,
     /// What this node has selected, for an element that selects.
     pub(crate) selection: MountedSelection,
+    /// What a `::selection` rule says the selected run of this node's text is
+    /// drawn in, or `None` while no rule says anything about it. It is a style
+    /// of a fragment rather than of a node: it has no box and no place in the
+    /// tree, and it is stored here only because the fragment is part of what
+    /// this node paints.
+    pub(crate) selection_style: Option<SelectionStyle>,
+}
+
+/// How the selected run of one element's text is drawn.
+///
+/// Only what an author actually wrote is kept. A `background` nobody declared
+/// leaves the runtime's own highlight in place, and a `color` nobody declared
+/// leaves the selected glyphs the colour the rest of the text is drawn in, so
+/// a rule that says one thing changes exactly that one thing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SelectionStyle {
+    /// The fill drawn behind the selected run.
+    pub(crate) background: Option<Color>,
+    /// The colour the selected glyphs are drawn in.
+    pub(crate) color: Option<Color>,
 }
 
 impl MountedNode {
@@ -120,6 +140,7 @@ impl MountedNode {
             dynamic_image: None,
             visible: true,
             selection: MountedSelection::default(),
+            selection_style: None,
         }
     }
 }
@@ -135,6 +156,11 @@ pub struct MountedDom<'a> {
     pub nodes: &'a [MountedNode],
     /// The order each box's children are laid out, painted and hit-tested in.
     pub visual_order: &'a VisualOrder,
+    /// What an input method is composing right now, when it is. A preedit is
+    /// text a field displays without holding, so a reader that asks what a
+    /// field is showing -- the cascade included, for `:placeholder-shown` --
+    /// cannot answer from the document alone.
+    pub(crate) composition: Option<&'a UiTextComposition>,
 }
 
 impl<'a> MountedDom<'a> {
@@ -144,6 +170,7 @@ impl<'a> MountedDom<'a> {
             dom: &instance.document.dom,
             nodes: &instance.nodes,
             visual_order: &instance.visual_order,
+            composition: instance.text_composition.as_ref(),
         }
     }
 
@@ -274,6 +301,11 @@ pub struct MountedUiInstance {
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     pub focused_node: Option<u32>,
+    /// Whether the focus that is seated is focus the control should advertise.
+    /// Focus that arrived by keyboard or from the platform always is; focus a
+    /// pointer seated is only when the control takes typed text, because a
+    /// field that is about to receive characters has to show where they go.
+    pub(crate) focus_visible: bool,
     /// What the focused input has selected, and where its caret is, as UTF-8
     /// byte positions in that control's committed text. A collapsed selection
     /// is a plain caret.
@@ -345,6 +377,7 @@ impl MountedUiInstance {
             hovered_node: None,
             pressed_node: None,
             focused_node: None,
+            focus_visible: false,
             selection: TextSelection::default(),
             text_composition: None,
             pending_paste: None,

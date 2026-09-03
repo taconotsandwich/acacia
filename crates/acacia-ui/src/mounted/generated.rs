@@ -86,16 +86,16 @@ impl MountedUiInstance {
                 let Some(parent) = self.nodes[owner as usize].taffy_node else {
                     return false;
                 };
+                // `::before` is the first box inside its owner and `::after`
+                // the last, so the owner's own children keep the order the
+                // document gave them and the derived ones bracket them. A slot
+                // that is no box has no place among them and derives nothing.
+                let Some(index) = slot.box_index() else {
+                    return false;
+                };
                 let taffy_node = self
                     .layout_tree
                     .add_node(computed_to_taffy(&computed_style), owner);
-                // `::before` is the first box inside its owner and `::after`
-                // the last, so the owner's own children keep the order the
-                // document gave them and the derived ones bracket them.
-                let index = match slot {
-                    PseudoElement::Before => 0,
-                    PseudoElement::After => usize::MAX,
-                };
                 self.layout_tree.insert_child_at(parent, index, taffy_node);
                 self.generated.boxes.insert(
                     (owner, slot),

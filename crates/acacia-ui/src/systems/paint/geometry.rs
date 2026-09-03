@@ -6,6 +6,20 @@ pub(super) enum TextPositioning {
     Positioned,
 }
 
+/// The run of an element's text that is selected, and the colour a
+/// `::selection` rule said to draw it in.
+///
+/// The range is in the bytes of the text that was shaped, which for a field is
+/// the text it displays rather than the text it holds. Only a rule that
+/// declared a `color` produces one of these: with nothing declared the
+/// selected glyphs are the same colour as the rest, so there is no second run
+/// to draw.
+#[derive(Clone)]
+pub(super) struct SelectedRun {
+    pub(super) range: std::ops::Range<usize>,
+    pub(super) color: Color,
+}
+
 /// Emit geometry for a single DOM node with an explicit opacity override.
 ///
 /// Used by compositor layer promotion to emit geometry at opacity=1.0 so the
@@ -26,6 +40,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     text_positioning: TextPositioning,
     text_color: Option<Color>,
     dynamic_image: Option<UiDynamicSourceId>,
+    selected: Option<&SelectedRun>,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
     // Per-corner radii (px), resolved and constrained by the CSS border-radius
@@ -155,6 +170,7 @@ pub(super) fn emit_node_geometry_with_opacity(
             opacity,
             text_positioning,
             text_color.unwrap_or(style.color),
+            selected,
         );
     }
 
@@ -170,6 +186,7 @@ fn append_shaped_text(
     opacity: f32,
     positioning: TextPositioning,
     color: Color,
+    selected: Option<&SelectedRun>,
 ) {
     for line in &shaped.lines {
         let text_offset_x = match positioning {
@@ -180,6 +197,18 @@ fn append_shaped_text(
         };
         append_decorations(geo, style, layout, line, text_offset_x, opacity, color);
         for glyph in &line.glyphs {
+            // A glyph is drawn in the selection's colour only while the whole
+            // cluster it came from is selected: a cluster the selection ends
+            // inside is one glyph and cannot be two colours.
+            let color = match selected {
+                Some(run)
+                    if glyph.source_start >= run.range.start
+                        && glyph.source_end <= run.range.end =>
+                {
+                    run.color
+                }
+                _ => color,
+            };
             if glyph.width > 0.0 && glyph.height > 0.0 {
                 // The pen position is logical and the atlas bearing has already
                 // been converted back to logical pixels, so the quad stays the

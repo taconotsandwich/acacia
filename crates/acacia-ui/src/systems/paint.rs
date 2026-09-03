@@ -44,7 +44,8 @@ pub(super) use geometry::line_text_offset_x;
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};
 use geometry::{
-    emit_node_geometry_with_opacity, replay_geometry, replay_geometry_with_opacity, TextPositioning,
+    emit_node_geometry_with_opacity, replay_geometry, replay_geometry_with_opacity, SelectedRun,
+    TextPositioning,
 };
 pub(super) use nine_slice::build_nine_slice;
 use nine_slice::resolve_lp;

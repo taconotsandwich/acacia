@@ -1,5 +1,6 @@
 use super::*;
 
+#[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
     inline_layout: &crate::canvas_state::InlineLayoutState,
@@ -8,6 +9,7 @@ fn emit_cached_node_geometry(
     absolute_layout: &acacia_ui_layout::LayoutResult,
     opacity: f32,
     text_color: Option<Color>,
+    selected: Option<&SelectedRun>,
 ) -> NodeGeometry {
     let node = view.node(idx);
     let positioned = if inline_layout.manages(idx) && node.is_text() {
@@ -33,6 +35,7 @@ fn emit_cached_node_geometry(
                 TextPositioning::Flow,
                 None,
                 view.dynamic_image(idx),
+                None,
             ));
         }
         geometry
@@ -45,6 +48,7 @@ fn emit_cached_node_geometry(
             positioned,
             text_color,
             view.dynamic_image(idx),
+            selected,
         )
     }
 }
@@ -83,7 +87,7 @@ pub(super) fn paint_node_cached(
     let direct_text = view.dom.direct_text_nodes(idx).next();
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
-    let placeholder = crate::systems::controls::placeholder_display_text(view, composition, idx);
+    let placeholder = crate::systems::controls::placeholder_display_text(view, idx);
     let placeholder_color = placeholder.map(|_| crate::systems::controls::placeholder_color(style));
     let active_composition = composition.filter(|active| active.control == idx);
     // A text input's display text is derived rather than authored, so the shape
@@ -119,6 +123,22 @@ pub(super) fn paint_node_cached(
         None => selection.range(),
     };
     let composition_range = active_composition.map(|active| active.display_range(composed_from));
+    // A `::selection` rule that declared a colour makes the selected run a
+    // second run of text with a colour of its own. A rule that declared none
+    // leaves one run, because the selected glyphs are already the right
+    // colour, and an unfocused field has no selection to draw at all.
+    let selected_run = view.nodes[idx as usize]
+        .selection_style
+        .and_then(|fragment| fragment.color)
+        .filter(|_| {
+            crate::systems::controls::is_text_input(view, idx)
+                && focused_node == Some(idx)
+                && !control_selection.is_empty()
+        })
+        .map(|color| SelectedRun {
+            range: control_selection.clone(),
+            color,
+        });
     let text_input_paint = crate::systems::controls::TextInputPaintState {
         shaped: control_shaped,
         text: control_text,
@@ -188,6 +208,7 @@ pub(super) fn paint_node_cached(
                 &absolute_layout,
                 1.0,
                 placeholder_color,
+                selected_run.as_ref(),
             );
             crate::systems::controls::append_control_parts(
                 &mut geo,
@@ -208,6 +229,7 @@ pub(super) fn paint_node_cached(
                 &absolute_layout,
                 style.opacity,
                 placeholder_color,
+                selected_run.as_ref(),
             );
             crate::systems::controls::append_control_parts(
                 &mut geo,
@@ -314,6 +336,7 @@ fn paint_generated_box(
         None,
         style.opacity,
         TextPositioning::Flow,
+        None,
         None,
         None,
     );

@@ -39,12 +39,23 @@ const PSEUDO_CLASSES: &[&str] = &[
     "hover",
     "active",
     "focus",
+    "focus-visible",
+    "focus-within",
     "first-child",
     "last-child",
     "checked",
+    "indeterminate",
     "disabled",
+    "selected",
+    "placeholder-shown",
     "state",
 ];
+
+/// Pseudo-elements the engine gives a style of its own, in
+/// [`crate::selector::PseudoElement`] order. The derived boxes are not here:
+/// the runtime owns them, but no selector parses their names yet, so nothing
+/// an author writes can reach one.
+const PSEUDO_ELEMENTS: &[&str] = &["selection"];
 
 /// Every style surface an author may write.
 ///
@@ -78,6 +89,15 @@ pub fn style_authoring_fragment() -> UiAuthoringFragment {
         fragment = fragment
             .core_entry(UiAuthoringEntryKind::PseudoClass, *name, SELECTOR_SCENARIO)
             .expect("pseudo-class names are descriptor keys");
+    }
+    for name in PSEUDO_ELEMENTS {
+        fragment = fragment
+            .core_entry(
+                UiAuthoringEntryKind::PseudoElement,
+                *name,
+                SELECTOR_SCENARIO,
+            )
+            .expect("pseudo-element names are descriptor keys");
     }
     fragment
 }

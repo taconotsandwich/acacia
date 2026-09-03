@@ -22,7 +22,6 @@ use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 
-use crate::canvas_state::UiTextComposition;
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUiInstance};
 
@@ -281,8 +280,7 @@ fn text_input_shape<'a>(
     state: &'a MountedUiInstance,
     control: u32,
 ) -> Option<(&'a ShapedText, &'a str)> {
-    let composition = state.text_composition.as_ref();
-    if placeholder_display_text(state.view(), composition, control).is_some() {
+    if placeholder_display_text(state.view(), control).is_some() {
         return None;
     }
     let shaped = state.shaped_text.get(&control)?;
@@ -393,15 +391,12 @@ pub(super) fn is_text_input(view: MountedDom<'_>, idx: u32) -> bool {
 /// children that hold the committed value, and the uncommitted composition --
 /// so the hint never enters the document, the control value, or the text a
 /// script reads back through `direct_text_content`.
-pub(super) fn placeholder_display_text<'a>(
-    view: MountedDom<'a>,
-    composition: Option<&UiTextComposition>,
-    idx: u32,
-) -> Option<&'a str> {
+pub(crate) fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'a str> {
     if !is_text_input(view, idx) {
         return None;
     }
-    let preedit = composition
+    let preedit = view
+        .composition
         .filter(|active| active.control == idx)
         .map_or("", |active| active.preedit.as_str());
     let value = view.direct_text_content(idx).unwrap_or_default();
@@ -438,7 +433,7 @@ pub(super) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
     if !committed.is_empty() {
         return Some(committed);
     }
-    placeholder_display_text(view, None, idx).map(str::to_owned)
+    placeholder_display_text(view, idx).map(str::to_owned)
 }
 
 /// Drop the derived shape stored under a control's own node index. Called when
@@ -543,7 +538,13 @@ pub(super) fn append_control_parts(
             // glyphs. It shares the caret's line box rather than the shape's own
             // line tops, so highlight and caret stand in one place. While an
             // input method is composing, what is highlighted is the clause it
-            // has selected inside its own preedit.
+            // has selected inside its own preedit. A `::selection` rule that
+            // declared a background replaces the runtime's own; one that did
+            // not leaves it, because a fill nobody wrote is no fill at all.
+            let highlight = view.nodes[idx as usize]
+                .selection_style
+                .and_then(|selection| selection.background)
+                .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
             if let Some(shaped) = shaped {
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
                     geo.control_rects.push(fill_rect(
@@ -551,7 +552,7 @@ pub(super) fn append_control_parts(
                         line.top,
                         rect.width,
                         line.height,
-                        scale_alpha(SELECTION_FILL, opacity),
+                        scale_alpha(highlight, opacity),
                     ));
                 }
             }

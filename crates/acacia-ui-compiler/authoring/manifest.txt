@@ -1,5 +1,6 @@
 owner acacia-ui-core schema=1 extension=-
 owner acacia-ui-style schema=1 extension=-
+entry 02ab9c2a-224c-5133-99b3-263a6665eaef pseudo-class focus-visible acacia-ui-style.pseudo-class.focus-visible coverage=ui_style_selectors
 entry 03bf119a-163e-57a4-9b8c-3badab7f4909 attribute data-bind-selected-keys acacia-ui-core.attribute.data-bind-selected-keys coverage=ui_bindings
 entry 049342bc-b3e4-5c38-b931-ae772ba85edd property border-top-left-radius acacia-ui-style.property.border-top-left-radius coverage=ui_style_cascade
 entry 067472ff-7eed-5d20-bc1d-bcd04246a6b5 property row-gap acacia-ui-style.property.row-gap coverage=ui_style_cascade
@@ -17,6 +18,7 @@ entry 10c60db5-9fa1-5ab5-9fa1-afc26b15e96d attribute accessibility-value acacia-
 entry 111e87ff-42b3-5507-81f4-1563a7411ffc element header acacia-ui-core.element.header coverage=ui_document_structure
 entry 11988b83-31a1-5e69-bf42-5bb89f13b1d2 element main acacia-ui-core.element.main coverage=ui_document_structure
 entry 12c2ef73-bafb-5e33-b1b7-2a91b883ffb4 element slider acacia-ui-core.element.slider coverage=ui_controls
+entry 135adff5-3b06-540c-9c5f-cfbbc82d152e pseudo-element selection acacia-ui-style.pseudo-element.selection coverage=ui_style_selectors
 entry 13bd68db-b769-557c-853d-dc01c20bc42b selector descendant acacia-ui-style.selector.descendant coverage=ui_style_selectors
 entry 14be6315-0a3a-5d6a-ab53-7d4fae2cd7a7 property margin-right acacia-ui-style.property.margin-right coverage=ui_style_cascade
 entry 14cf66dc-2962-593f-9956-f4f2856e5e6c element input acacia-ui-core.element.input coverage=ui_controls
@@ -40,6 +42,7 @@ entry 251422dc-cba2-51dc-9f10-1ef660d9dd64 shorthand border-width acacia-ui-styl
 entry 257ee878-f8f0-5f3e-9988-f11ceaa85be8 property width acacia-ui-style.property.width coverage=ui_style_cascade
 entry 25c3b9d8-d6d0-5694-a3f1-3c941f6e104f attribute readonly acacia-ui-core.attribute.readonly coverage=ui_controls
 entry 28e8ffef-db6a-516c-aedf-2407e9c88758 property text-transform acacia-ui-style.property.text-transform coverage=ui_style_cascade
+entry 29c88088-af14-56a9-a358-66c599a1af8b pseudo-class indeterminate acacia-ui-style.pseudo-class.indeterminate coverage=ui_style_selectors
 entry 2a59a451-7c3a-5009-a4f0-6d482de331e3 attribute class acacia-ui-core.attribute.class coverage=ui_document_structure
 entry 2b6087a3-5784-5170-a9c1-53585ae8f40e property margin-left acacia-ui-style.property.margin-left coverage=ui_style_cascade
 entry 2c78f32f-3f67-55ed-92db-48f13b56a350 attribute src acacia-ui-core.attribute.src coverage=ui_document_images
@@ -68,6 +71,7 @@ entry 50498fb8-a6db-5d7f-8b8b-a1f0f6f24427 element label acacia-ui-core.element.
 entry 50ca69e7-ea2b-50ef-84c5-52524eb2ee83 property align-content acacia-ui-style.property.align-content coverage=ui_style_cascade
 entry 514c5ec9-5ffb-510b-951a-c21a8a4a7c08 property border-top-right-radius acacia-ui-style.property.border-top-right-radius coverage=ui_style_cascade
 entry 537c137e-b981-5cfc-81aa-7a4b863014c3 attribute data-bind-image acacia-ui-core.attribute.data-bind-image coverage=ui_bindings
+entry 54d22dba-977c-54cb-9d65-47b40ef5ee37 pseudo-class selected acacia-ui-style.pseudo-class.selected coverage=ui_style_selectors
 entry 55ee57c0-d6ba-57aa-80a4-f5a3de1e045c selector universal acacia-ui-style.selector.universal coverage=ui_style_selectors
 entry 56fe7492-9af8-5f10-a258-9c68cb44a4d8 property justify-content acacia-ui-style.property.justify-content coverage=ui_style_cascade
 entry 596eadab-9c0d-52ca-9632-c702e0e6b286 pseudo-class hover acacia-ui-style.pseudo-class.hover coverage=ui_style_selectors
@@ -153,6 +157,7 @@ entry c957e9e6-484c-57d5-b79b-e79a49fe1e9c element button acacia-ui-core.element
 entry cb19c0cc-4a38-5d0e-ac93-cd0d32d28943 shorthand flex acacia-ui-style.shorthand.flex coverage=ui_style_cascade
 entry cc24f8c1-a7c4-559b-96db-33c86bf81f5f property letter-spacing acacia-ui-style.property.letter-spacing coverage=ui_style_cascade
 entry cd5fb43a-51c0-56d0-b892-5ca9ec652cb1 property padding-top acacia-ui-style.property.padding-top coverage=ui_style_cascade
+entry ce3ea65f-9de9-555d-9a3e-711961aa575f pseudo-class placeholder-shown acacia-ui-style.pseudo-class.placeholder-shown coverage=ui_style_selectors
 entry cf572d3c-90a4-5b51-9602-299754410a99 element span acacia-ui-core.element.span coverage=ui_document_structure
 entry d093c3c9-ced4-5c86-817d-da53aa1c1cc3 attribute value acacia-ui-core.attribute.value coverage=ui_controls
 entry d50732d3-f47c-5cde-a06c-f39cfcbeb45b property border-top-color acacia-ui-style.property.border-top-color coverage=ui_style_cascade
@@ -183,4 +188,5 @@ entry f741c660-0401-5912-9a74-04b286b3db14 property max-width acacia-ui-style.pr
 entry f9892c22-2383-530d-98b4-70c649a4d37c pseudo-class state acacia-ui-style.pseudo-class.state coverage=ui_style_selectors
 entry fac03038-36d0-50c4-87d5-f22a998d31b6 property flex-grow acacia-ui-style.property.flex-grow coverage=ui_style_cascade
 entry fc94b89c-39c3-582b-93b2-cb3053f3ea7a property flex-wrap acacia-ui-style.property.flex-wrap coverage=ui_style_cascade
+entry fe559d57-01d7-565e-8718-8530affae0e3 pseudo-class focus-within acacia-ui-style.pseudo-class.focus-within coverage=ui_style_selectors
 entry fe93d847-88a9-5b79-b611-ec3a33909574 attribute default acacia-ui-core.attribute.default coverage=ui_components

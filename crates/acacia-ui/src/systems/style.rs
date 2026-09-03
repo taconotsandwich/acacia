@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+mod restyle;
 
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
@@ -6,14 +6,18 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::animation::{self, Composited};
 use acacia_ui_style::{
-    condition_flip_readers, damage_between, ComputedStyle, Display, HoverKind, MediaEnvironment,
-    PointerKind, PseudoElement, SafeArea, StyleContext, StyleResolver, UiDamage, Viewport,
+    any_rule_targets, damage_between, ComputedStyle, Display, HoverKind, MediaEnvironment,
+    PointerKind, PseudoElement, StyleContext, StyleResolver, UiDamage, Viewport,
+};
+
+use restyle::{
+    restyle_custom_property_readers, restyle_inherited_font_size, restyle_root_font_size_readers,
+    restyle_surface_readers,
 };
 
 use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
-use crate::dom::DomTree;
-use crate::mounted::{MountedNode, MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedUiInstance, SelectionStyle, UiDocumentStore};
 use crate::transition;
 
 /// What the surface reports about how a document is being read, beyond the box
@@ -235,6 +239,10 @@ pub(crate) fn resolve_styles_for_canvas(
         restyle_surface_readers(state, previous, media);
     }
     let node_count = state.node_count();
+    // Resolving a fragment costs a cascade of its own, so a document nobody
+    // wrote a `::selection` rule in is asked this once rather than paying for
+    // a resolve per element that could only ever answer with nothing.
+    let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
     for i in 0..node_count {
         let idx = i as u32;
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
@@ -349,11 +357,55 @@ pub(crate) fn resolve_styles_for_canvas(
 
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
-        for slot in PseudoElement::ALL {
+        for slot in PseudoElement::BOXES {
             let generated = generated_style(state, idx, slot);
             state.reconcile_generated_box(idx, slot, generated);
         }
+
+        // `::selection` is derived the same way and is not a box: it says what
+        // the selected run of this element's text is drawn in, so it changes
+        // what the element paints and nothing about where anything sits.
+        let selection_style = selection_fragment_style(state, idx, media, selection_authored);
+        if state.nodes[i].selection_style != selection_style {
+            state.nodes[i].selection_style = selection_style;
+            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        }
     }
+}
+
+/// What a `::selection` rule says the selected run of one element's text is
+/// drawn in, or `None` when no rule says anything about it.
+///
+/// The fragment inherits from the element it belongs to, so only what an
+/// author actually declared is kept: a fill nobody wrote is transparent, which
+/// is the absence of a highlight rather than an invisible one, and a colour
+/// nobody wrote is the colour the rest of the text is already drawn in.
+fn selection_fragment_style(
+    state: &MountedUiInstance,
+    node: u32,
+    media: MediaEnvironment,
+    authored: bool,
+) -> Option<SelectionStyle> {
+    if !authored || !state.dom().nodes[node as usize].is_element() {
+        return None;
+    }
+    let element_style = &state.nodes[node as usize].computed_style;
+    let containers = Containers::stored(state.dom(), &state.nodes);
+    let fragment = StyleResolver::resolve_pseudo_element(
+        &state.view(),
+        node,
+        PseudoElement::Selection,
+        element_style,
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+        },
+    )?;
+    Some(SelectionStyle {
+        background: (fragment.background_color.a > 0.0).then_some(fragment.background_color),
+        color: (fragment.color != element_style.color).then_some(fragment.color),
+    })
 }
 
 /// The computed style of one derived box of `node`, or `None` when no rule
@@ -369,186 +421,6 @@ fn generated_style(
     _slot: PseudoElement,
 ) -> Option<ComputedStyle> {
     None
-}
-
-/// Mark every descendant of `node` whose own winning declarations read one of
-/// the custom properties in `changed` for restyling.
-///
-/// The walk carries a name past an element only while that element inherits
-/// it: an element that declares the name itself gives its whole subtree its
-/// own value, which the change above never reached.
-fn restyle_custom_property_readers(
-    dom: &DomTree,
-    nodes: &mut [MountedNode],
-    node: u32,
-    changed: &[&str],
-) {
-    let mut slot = 0;
-    while slot < dom.nodes[node as usize].children.len() {
-        let child = dom.nodes[node as usize].children[slot];
-        slot += 1;
-        let dependencies = nodes[child as usize]
-            .computed_style
-            .custom_dependencies
-            .clone();
-        let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
-            Cow::Owned(
-                changed
-                    .iter()
-                    .copied()
-                    .filter(|name| !dependencies.declares(name))
-                    .collect(),
-            )
-        } else {
-            Cow::Borrowed(changed)
-        };
-        if inherited.is_empty() {
-            continue;
-        }
-        if inherited.iter().any(|name| dependencies.reads(name)) {
-            nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
-        }
-        restyle_custom_property_readers(dom, nodes, child, &inherited);
-    }
-}
-
-/// Mark the children of an element whose computed font size changed for
-/// restyling.
-///
-/// A child that sets no font size of its own inherits this one, and the `em`
-/// lengths in its declarations were measured against it. Recomputing the child
-/// says whether its own font size changed in turn, which is what carries the
-/// walk further down: a child that pins its font size stops it.
-fn restyle_inherited_font_size(dom: &DomTree, nodes: &mut [MountedNode], node: u32) {
-    for &child in &dom.nodes[node as usize].children {
-        nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
-    }
-}
-
-/// Mark everything a change of surface reaches for restyling.
-///
-/// Three things are written against the surface rather than against an
-/// element: a viewport-relative length, which is a hundredth of a dimension
-/// that may have moved, a safe-area environment value, which is a strip the
-/// platform may have started or stopped drawing over, and a media condition,
-/// which decides whether a rule reaches the elements it matches at all. Each
-/// is asked separately, because a surface rarely moves in more than one way at
-/// once.
-fn restyle_surface_readers(
-    state: &mut MountedUiInstance,
-    previous: Option<MediaEnvironment>,
-    media: MediaEnvironment,
-) {
-    restyle_viewport_readers(
-        &mut state.nodes,
-        previous.map(|previous| previous.viewport),
-        media.viewport,
-    );
-    restyle_safe_area_readers(
-        &mut state.nodes,
-        previous.map(|previous| previous.safe_area),
-        media.safe_area,
-    );
-    // A canvas that was never resolved against any surface is being read in
-    // full already, so which conditions flipped is not a question yet.
-    let Some(previous) = previous else {
-        return;
-    };
-    let readers = condition_flip_readers(
-        &state.view(),
-        state.node_count() as u32,
-        &state.stylesheets,
-        previous,
-        media,
-    );
-    // A rule that started or stopped applying changes what the elements it
-    // matches inherit down, so each is marked the way any other style change
-    // on that element is.
-    for node in readers {
-        state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
-    }
-}
-
-/// Mark every element that measured a length against a viewport dimension
-/// that changed for restyling.
-///
-/// A viewport unit says nothing about where its element sits, so this is a
-/// pass over the document rather than a walk down it, and each axis is asked
-/// separately: a window that grew only wider leaves the `vh` lengths alone.
-/// A canvas that had no viewport yet has both axes to answer for.
-fn restyle_viewport_readers(
-    nodes: &mut [MountedNode],
-    previous: Option<Viewport>,
-    viewport: Viewport,
-) {
-    let (width_changed, height_changed) = match previous {
-        Some(previous) => (
-            previous.width != viewport.width,
-            previous.height != viewport.height,
-        ),
-        None => (true, true),
-    };
-    if !width_changed && !height_changed {
-        return;
-    }
-    for node in nodes.iter_mut() {
-        let dependencies = node.computed_style.unit_dependencies;
-        if (width_changed && dependencies.viewport_width())
-            || (height_changed && dependencies.viewport_height())
-        {
-            node.mark(DirtyFlags::STYLE_DIRTY);
-        }
-    }
-}
-
-/// Mark every element that read a safe-area inset for restyling when the
-/// surface reports different ones.
-///
-/// The four insets arrive in one report from the platform, so they are asked
-/// about together: an element that read any of them is read again when any of
-/// them moves, which is a single pass over the document rather than a walk down
-/// it, because an `env()` says nothing about where its element sits.
-fn restyle_safe_area_readers(
-    nodes: &mut [MountedNode],
-    previous: Option<SafeArea>,
-    safe_area: SafeArea,
-) {
-    if previous == Some(safe_area) {
-        return;
-    }
-    for node in nodes.iter_mut() {
-        if node.computed_style.unit_dependencies.safe_area() {
-            node.dirty |= DirtyFlags::STYLE_DIRTY;
-        }
-    }
-}
-
-/// Give every descendant of `node` the root font size `rem` now stands for,
-/// and mark the ones whose own winning declarations wrote `rem` for restyling.
-///
-/// The root's font size is document-wide: an element holds it to resolve the
-/// `rem` lengths written on it, so the value is carried down to all of them
-/// while only the elements that used it are read again.
-fn restyle_root_font_size_readers(
-    dom: &DomTree,
-    nodes: &mut [MountedNode],
-    node: u32,
-    root_font_size: f32,
-) {
-    let mut slot = 0;
-    while slot < dom.nodes[node as usize].children.len() {
-        let child = dom.nodes[node as usize].children[slot];
-        slot += 1;
-        let reads_root = {
-            let style = &mut nodes[child as usize].computed_style;
-            style.root_font_size = root_font_size;
-            style.unit_dependencies.root_font()
-        };
-        if reads_root {
-            nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
-        }
-        restyle_root_font_size_readers(dom, nodes, child, root_font_size);
-    }
 }
 
 // ---------------------------------------------------------------------------

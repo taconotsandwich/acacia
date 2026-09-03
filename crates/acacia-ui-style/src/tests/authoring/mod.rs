@@ -49,13 +49,42 @@ fn every_matched_pseudo_class_is_authorable() {
         PseudoClass::Hover,
         PseudoClass::Active,
         PseudoClass::Focus,
+        PseudoClass::FocusVisible,
+        PseudoClass::FocusWithin,
         PseudoClass::FirstChild,
         PseudoClass::LastChild,
         PseudoClass::Checked,
+        PseudoClass::Indeterminate,
         PseudoClass::Disabled,
+        PseudoClass::Selected,
+        PseudoClass::PlaceholderShown,
         PseudoClass::State(crate::custom_state::intern_custom_state("authorable")),
     ];
     assert_eq!(declared.len(), matched.len());
+}
+
+#[test]
+fn every_authorable_pseudo_element_is_one_a_selector_parses() {
+    let fragment = style_authoring_fragment();
+
+    let declared: Vec<&str> = fragment
+        .entries()
+        .iter()
+        .filter(|entry| entry.kind() == UiAuthoringEntryKind::PseudoElement)
+        .map(|entry| entry.name())
+        .collect();
+
+    assert_eq!(declared, ["selection"]);
+    // The derived boxes exist in the runtime but nothing parses their names,
+    // so declaring them here would promise an author something no rule can
+    // reach.
+    for name in declared {
+        let text = format!("div::{name}");
+        assert!(
+            crate::parser::parse_style_rule(&text, None, Vec::new(), Vec::new()).is_ok(),
+            "`{text}` is declared authorable, so it has to parse"
+        );
+    }
 }
 
 #[test]

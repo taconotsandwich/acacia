@@ -9,10 +9,12 @@ pub(super) fn clear_text_composition(state: &mut MountedUiInstance) {
     controls::remove_control_display_shape(state, composition.control);
     // LAYOUT_DIRTY, not just PAINT_DIRTY: dropping the preedit hands the field's
     // display back to its derived state, and that has to be re-shaped by the
-    // layout pass before it can be painted.
+    // layout pass before it can be painted. STYLE_DIRTY with it, because an
+    // empty field with the preedit gone is showing its placeholder again, which
+    // is something rules select on.
     state.mark_dirty(
         composition.control,
-        DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
+        DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
     );
 }
 
@@ -256,5 +258,10 @@ fn sync_text_composition(
         state.mark_dirty(previous.control, DirtyFlags::PAINT_DIRTY);
     }
     controls::remove_control_display_shape(state, focused);
-    state.mark_dirty(focused, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+    // A field with a preedit displays the preedit, so an empty one has stopped
+    // showing its placeholder.
+    state.mark_dirty(
+        focused,
+        DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
+    );
 }

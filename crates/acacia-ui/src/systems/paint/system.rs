@@ -48,6 +48,7 @@ pub fn ui_paint_system(world: &mut World) {
                 dom: &state.document.dom,
                 nodes: &state.nodes,
                 visual_order: &state.visual_order,
+                composition: state.text_composition.as_ref(),
             },
             &state.layout_tree,
             &state.inline_layout,

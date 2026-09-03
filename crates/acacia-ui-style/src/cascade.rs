@@ -10,7 +10,10 @@ use crate::media::container::QueryContainers;
 use crate::media::MediaEnvironment;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
-use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
+use crate::selector::{
+    pseudo_element_specificity_if_matches, selector_specificity_if_matches, DomAccess,
+    PseudoElement, UiElement,
+};
 use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -144,6 +147,7 @@ impl StyleResolver {
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
             &element,
+            None,
             scope,
             &mut caches,
             &mut matched,
@@ -156,6 +160,7 @@ impl StyleResolver {
                 stylesheet,
                 CascadeOrigin::Author,
                 &element,
+                None,
                 scope,
                 &mut caches,
                 &mut matched,
@@ -176,92 +181,63 @@ impl StyleResolver {
             &mut order,
         );
 
-        matched.sort_by_key(MatchedDeclaration::weight);
-
-        let mut style = parent_style
-            .map(ComputedStyle::inherited_from)
-            .unwrap_or_default();
-        let mut diagnostics = Vec::new();
-        let winners = winning_declarations(&matched);
-
-        // Custom properties are resolved before anything reads them: a
-        // longhand's value can name one, and one can name another.
-        let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
-        let mut reads: BTreeSet<String> = BTreeSet::new();
-        for &index in &winners {
-            let value = matched[index].value;
-            reads.extend(value.references().iter().cloned());
-            if let Some(name) = value.custom_property() {
-                declared.insert(name, value);
-            }
-        }
-        let environment = custom::environment(&style.custom_properties, &declared);
-        let declares = declared.keys().map(|name| (*name).to_owned()).collect();
-
-        // `em` is the element's own font size, so the winning `font-size` is
-        // read first, against the font size the element inherited, and every
-        // other declaration is read against what it settled on. `rem` is the
-        // root's font size, which the root element settles for its whole
-        // subtree; in the root's own `font-size` it is still the initial font
-        // size, because that declaration is what decides it.
-        let mut context = units::Context {
-            font_size: style.font_size,
-            root_font_size: match parent_style {
-                Some(parent) => parent.root_font_size,
-                None => units::INITIAL_FONT_SIZE,
-            },
-            viewport: scope.media.viewport,
-            safe_area: scope.media.safe_area,
-        };
-        let mut dependencies = units::Dependencies::default();
-        let font_size = winners
-            .iter()
-            .copied()
-            .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
-        if let Some(index) = font_size {
-            apply_declaration(
-                matched[index].value,
-                &environment,
-                &context,
-                &mut style,
-                &mut dependencies,
-                &mut diagnostics,
-            );
-        }
-        context.font_size = style.font_size;
-        if parent_style.is_none() {
-            style.root_font_size = style.font_size;
-        }
-        context.root_font_size = style.root_font_size;
-
-        for &index in &winners {
-            if Some(index) == font_size {
-                continue;
-            }
-            let value = matched[index].value;
-            if value.custom_property().is_some() {
-                continue;
-            }
-            apply_declaration(
-                value,
-                &environment,
-                &context,
-                &mut style,
-                &mut dependencies,
-                &mut diagnostics,
-            );
-        }
-
-        style.custom_properties = environment;
-        style.custom_dependencies = CustomDependencies::new(reads, declares);
-        style.unit_dependencies = dependencies;
-        (style, diagnostics)
+        cascade(matched, parent_style, scope)
     }
 
+    /// The computed style of one pseudo-element of `node_index`, or `None`
+    /// when no rule gives it one.
+    ///
+    /// A pseudo-element is styled through the element it hangs off, so its
+    /// style inherits from `element_style` and nothing else: it is not in the
+    /// tree, so it has no parent of its own, and the element it belongs to is
+    /// the only thing above it. Only authored rules reach it -- the UA sheet
+    /// says nothing about pseudo-elements, and the element's inline style and
+    /// its runtime overrides are declarations about the element itself. A slot
+    /// no rule names has no style rather than an initial one, so a document
+    /// nobody wrote a `::selection` rule in carries no selection style at all.
+    pub fn resolve_pseudo_element(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        slot: PseudoElement,
+        element_style: &ComputedStyle,
+        stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
+    ) -> Option<ComputedStyle> {
+        let element = UiElement {
+            dom,
+            index: node_index,
+        };
+        let mut caches = SelectorCaches::default();
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+
+        for stylesheet in stylesheets {
+            Self::collect_matches(
+                stylesheet,
+                CascadeOrigin::Author,
+                &element,
+                Some(slot),
+                scope,
+                &mut caches,
+                &mut matched,
+                &mut order,
+            );
+        }
+        if matched.is_empty() {
+            return None;
+        }
+        Some(cascade(matched, Some(element_style), scope).0)
+    }
+
+    /// Collect every declaration in one stylesheet that reaches what is being
+    /// styled: the element itself when `slot` is `None`, and one of its
+    /// pseudo-elements when it names one.
+    #[allow(clippy::too_many_arguments)]
     fn collect_matches<'a>(
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
         element: &UiElement<'_>,
+        slot: Option<PseudoElement>,
         scope: StyleContext<'_>,
         caches: &mut SelectorCaches,
         matched: &mut Vec<MatchedDeclaration<'a>>,
@@ -275,7 +251,13 @@ impl StyleResolver {
                 continue;
             }
             for selector in rule.selectors.slice() {
-                if let Some(spec) = selector_specificity_if_matches(selector, element, caches) {
+                let matched_here = match slot {
+                    Some(slot) => {
+                        pseudo_element_specificity_if_matches(selector, slot, element, caches)
+                    }
+                    None => selector_specificity_if_matches(selector, element, caches),
+                };
+                if let Some(spec) = matched_here {
                     for declaration in &rule.declarations {
                         matched.push(MatchedDeclaration {
                             value: &declaration.value,
@@ -312,6 +294,116 @@ impl StyleResolver {
             *order += 1;
         }
     }
+}
+
+/// Weigh every declaration that reached the cascade and read the winners into
+/// one computed style.
+///
+/// This is the half of resolving that does not depend on what is being styled:
+/// an element and one of its pseudo-elements collect different declarations
+/// and then settle them in exactly the same order, against whatever they
+/// inherit from.
+fn cascade(
+    mut matched: Vec<MatchedDeclaration<'_>>,
+    parent_style: Option<&ComputedStyle>,
+    scope: StyleContext<'_>,
+) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+    matched.sort_by_key(MatchedDeclaration::weight);
+
+    let mut style = parent_style
+        .map(ComputedStyle::inherited_from)
+        .unwrap_or_default();
+    let mut diagnostics = Vec::new();
+    let winners = winning_declarations(&matched);
+
+    // Custom properties are resolved before anything reads them: a
+    // longhand's value can name one, and one can name another.
+    let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
+    let mut reads: BTreeSet<String> = BTreeSet::new();
+    for &index in &winners {
+        let value = matched[index].value;
+        reads.extend(value.references().iter().cloned());
+        if let Some(name) = value.custom_property() {
+            declared.insert(name, value);
+        }
+    }
+    let environment = custom::environment(&style.custom_properties, &declared);
+    let declares = declared.keys().map(|name| (*name).to_owned()).collect();
+
+    // `em` is the element's own font size, so the winning `font-size` is
+    // read first, against the font size the element inherited, and every
+    // other declaration is read against what it settled on. `rem` is the
+    // root's font size, which the root element settles for its whole
+    // subtree; in the root's own `font-size` it is still the initial font
+    // size, because that declaration is what decides it.
+    let mut context = units::Context {
+        font_size: style.font_size,
+        root_font_size: match parent_style {
+            Some(parent) => parent.root_font_size,
+            None => units::INITIAL_FONT_SIZE,
+        },
+        viewport: scope.media.viewport,
+        safe_area: scope.media.safe_area,
+    };
+    let mut dependencies = units::Dependencies::default();
+    let font_size = winners
+        .iter()
+        .copied()
+        .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
+    if let Some(index) = font_size {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+    context.font_size = style.font_size;
+    if parent_style.is_none() {
+        style.root_font_size = style.font_size;
+    }
+    context.root_font_size = style.root_font_size;
+
+    for &index in &winners {
+        if Some(index) == font_size {
+            continue;
+        }
+        let value = matched[index].value;
+        if value.custom_property().is_some() {
+            continue;
+        }
+        apply_declaration(
+            value,
+            &environment,
+            &context,
+            &mut style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+
+    style.custom_properties = environment;
+    style.custom_dependencies = CustomDependencies::new(reads, declares);
+    style.unit_dependencies = dependencies;
+    (style, diagnostics)
+}
+
+/// Whether any rule in these stylesheets is written for one pseudo-element.
+///
+/// Resolving a pseudo-element costs a cascade of its own, so a document that
+/// authors none answers this once rather than paying for a resolve per
+/// element that turns up nothing.
+pub fn any_rule_targets(stylesheets: &[Stylesheet], slot: PseudoElement) -> bool {
+    stylesheets.iter().any(|stylesheet| {
+        stylesheet.rules.iter().any(|rule| {
+            rule.selectors
+                .slice()
+                .iter()
+                .any(|selector| selector.pseudo_element() == Some(&slot))
+        })
+    })
 }
 
 /// Read one winning declaration and give its longhand what it says, keeping

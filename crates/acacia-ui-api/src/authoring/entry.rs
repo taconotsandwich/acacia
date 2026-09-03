@@ -52,6 +52,8 @@ pub enum UiAuthoringEntryKind {
     Selector,
     /// A pseudo-class the style engine matches.
     PseudoClass,
+    /// A pseudo-element the style engine gives a style of its own.
+    PseudoElement,
 }
 
 impl UiAuthoringEntryKind {
@@ -64,6 +66,7 @@ impl UiAuthoringEntryKind {
             Self::Shorthand => "shorthand",
             Self::Selector => "selector",
             Self::PseudoClass => "pseudo-class",
+            Self::PseudoElement => "pseudo-element",
         }
     }
 }

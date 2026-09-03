@@ -21,6 +21,15 @@ pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
     })
 }
 
+/// How focus arrived, which is what decides whether the control advertises it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FocusSeat {
+    /// A pointer press put focus here.
+    Pointer,
+    /// A key press, or the platform on a reader's behalf, put focus here.
+    Keyboard,
+}
+
 /// Seat keyboard focus on `target`, or clear it with `None`.
 ///
 /// Reports the focus it replaced when focus actually moved, so a caller
@@ -29,6 +38,7 @@ pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
 pub(crate) fn seat_focus(
     state: &mut MountedUiInstance,
     target: Option<u32>,
+    seat: FocusSeat,
 ) -> Option<Option<u32>> {
     if state.focused_node == target {
         return None;
@@ -50,7 +60,65 @@ pub(crate) fn seat_focus(
     }
     let previous = state.focused_node;
     state.focused_node = target;
+    // Focus a key press seated is always worth advertising: whoever moved it
+    // cannot see where it went. Focus a pointer seated is not, because the
+    // press said where -- except on a control that is about to receive typed
+    // characters, which has to show where they will go.
+    state.focus_visible = target.is_some_and(|node| {
+        seat == FocusSeat::Keyboard
+            || control_kind(state.view(), node) == Some(ControlKind::TextInput)
+    });
     Some(previous)
+}
+
+/// Recompute every node's interaction state from what the pointer and focus
+/// are doing, and restyle the nodes whose answer changed.
+///
+/// Every one of these states is a fact about the frame rather than about the
+/// element, so they are settled in one pass instead of being written by
+/// whichever event happened to move them. Only a node whose state actually
+/// changed is marked, which is what keeps a pointer crossing a document from
+/// restyling all of it.
+pub(crate) fn refresh_pseudo_states(
+    state: &mut MountedUiInstance,
+    hovered: Option<u32>,
+    any_held: bool,
+) {
+    // `:focus-within` holds on the focused node and on everything it sits
+    // inside, so the ancestors are walked once here rather than asked about
+    // node by node below.
+    let mut focus_line: Vec<u32> = Vec::new();
+    let mut climb = state.focused_node;
+    while let Some(node) = climb {
+        focus_line.push(node);
+        climb = state.dom().nodes[node as usize].parent;
+    }
+
+    for i in 0..state.node_count() {
+        let idx = i as u32;
+        let mut new_state = PseudoState::empty();
+
+        if hovered == Some(idx) {
+            new_state |= PseudoState::HOVER;
+        }
+        if any_held && state.pressed_node == Some(idx) {
+            new_state |= PseudoState::ACTIVE;
+        }
+        if state.focused_node == Some(idx) {
+            new_state |= PseudoState::FOCUS;
+            if state.focus_visible {
+                new_state |= PseudoState::FOCUS_VISIBLE;
+            }
+        }
+        if focus_line.contains(&idx) {
+            new_state |= PseudoState::FOCUS_WITHIN;
+        }
+
+        if state.nodes[i].pseudo_state != new_state {
+            state.nodes[i].pseudo_state = new_state;
+            state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
+    }
 }
 
 /// Replace a text input's committed text, reporting the text it now holds when
