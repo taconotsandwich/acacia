@@ -126,6 +126,8 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 
 fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 
+mod slow_command;
+
 /// The handle's whole reason to exist: it can be moved to, and shared with,
 /// other threads, which the session it speaks for never can.
 #[test]
