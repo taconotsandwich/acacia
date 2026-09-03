@@ -17,6 +17,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            accessibility: BTreeMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
@@ -56,6 +57,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            accessibility: BTreeMap::new(),
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),
             web_input_bridge: None,

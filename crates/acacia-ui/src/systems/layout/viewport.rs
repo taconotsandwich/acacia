@@ -111,6 +111,51 @@ pub(crate) fn canvas_viewport_size(
     Some((width, height))
 }
 
+/// Where a canvas is drawn on its window, in logical window pixels, together
+/// with the viewport size its layout is measured against.
+///
+/// The pointer path maps a window position onto a canvas through the same two
+/// facts. This is the way back out: something holding a rectangle in canvas
+/// space and needing to say where it is on the window reads its placement here.
+///
+/// A world-space canvas is not a rectangle on any window and reports nothing,
+/// the same answer the pointer path gives it.
+pub(crate) fn canvas_window_placement(
+    state: &MountedUiInstance,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    camera_viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
+) -> Option<([f32; 4], (f32, f32))> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return None;
+    }
+    if let Some(target) = authoring_screen_camera_target(state, preview) {
+        let [x, y, width, height] = target.rect;
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        return Some((
+            [x as f32, y as f32, width as f32, height as f32],
+            target.logical_target_size(),
+        ));
+    }
+    let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        let [x, y, width, height] = screen_camera_viewport_for_state(state, camera_viewports)?;
+        let rect = [
+            x * window_width,
+            y * window_height,
+            width * window_width,
+            height * window_height,
+        ];
+        return Some((rect, (rect[2], rect[3])));
+    }
+    Some((
+        [0.0, 0.0, window_width, window_height],
+        (window_width, window_height),
+    ))
+}
+
 pub(crate) fn canvas_layout_size(
     state: &MountedUiInstance,
     viewport_width: f32,

@@ -91,6 +91,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         };
 
+        // The platform adapter reads every window event before the application
+        // does: focus and geometry are facts it reports on too.
+        let native = self.windows.get(&id).cloned();
+        if let (Some(adapter), Some(native)) = (self.accessibility.get_mut(&id), native) {
+            adapter.process_event(&native, &event);
+        }
+
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
                 #[cfg(target_arch = "wasm32")]
@@ -350,6 +357,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
             AcaciaEvent::Redraw => self.redraw(event_loop),
+            AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),
         }
     }
 

@@ -166,6 +166,14 @@ pub(super) fn set_slider_value_from_pointer(
     write_slider_value(state, idx, value)
 }
 
+/// Set a slider's value directly, clamped into its range, through the same
+/// write a pointer drag and a keyboard step end in. Reports the value it wrote,
+/// and `None` when the slider already held it.
+pub(crate) fn set_slider_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
+    let (min, max) = slider_range(state.view(), idx);
+    write_slider_value(state, idx, value.clamp(min, max))
+}
+
 /// Nudge a focused slider's value by a keyboard step and write the clamped
 /// result back through the same streaming path as the pointer driver.
 pub(super) fn step_slider_value(
@@ -177,6 +185,23 @@ pub(super) fn step_slider_value(
     let (min, max) = slider_range(view, idx);
     let stepped = acacia_ui_controls::step_value(slider_value(view, idx), min, max, op);
     write_slider_value(state, idx, stepped)
+}
+
+// ---------------------------------------------------------------------------
+// Toggle
+// ---------------------------------------------------------------------------
+
+/// Flip a two-state control, reporting what it now holds.
+///
+/// `STYLE_DIRTY` alongside the repaint re-resolves styles so a
+/// `.toggle:checked` rule applies immediately, and it fans out to descendants so
+/// a `:checked` rule targeting inner parts restyles too. The write is
+/// runtime-only: the authored markup is never rewritten.
+pub(crate) fn toggle_checked(state: &mut MountedUiInstance, control: u32) -> bool {
+    let checked = !state.is_checked(control);
+    state.set_value_at(control, "checked", if checked { "true" } else { "false" });
+    state.mark_dirty(control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+    checked
 }
 
 // ---------------------------------------------------------------------------

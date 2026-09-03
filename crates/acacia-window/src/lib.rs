@@ -3,10 +3,17 @@ use std::collections::BTreeMap;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
+mod accessibility;
 mod clipboard;
 mod input;
 mod text;
 
+pub use accessibility::{
+    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
+    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRequest,
+    WindowAccessibilityRole, WindowAccessibilityTree, WindowAccessibilityUpdate,
+    WindowAccessibilityValue,
+};
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,

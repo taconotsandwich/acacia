@@ -128,6 +128,10 @@ impl AcaciaApp {
             false
         };
 
+        // The frame that just ran settled what every window means; the
+        // platform hears about it before this frame is presented.
+        self.publish_accessibility();
+
         if let Some((texture_handle, frame)) = acquired_frame {
             if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
                 let _ = textures.remove_imported(texture_handle);

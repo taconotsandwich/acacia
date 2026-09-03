@@ -9,6 +9,7 @@ use acacia_window::WindowId;
 use crate::action_stream::UiActionStream;
 use crate::mounted::MountedDom;
 
+mod accessibility;
 mod canvas_sync;
 pub(crate) mod controls;
 pub(crate) mod coordinates;
@@ -71,6 +72,7 @@ use acacia_ui_style::{Display, TextAlign, Viewport};
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 #[cfg(test)]
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+pub use accessibility::ui_accessibility_publish_system;
 use canvas_sync::mark_canvas_layout_dirty;
 #[cfg(test)]
 use canvas_sync::resolve_css_href;
@@ -83,13 +85,14 @@ pub use canvas_sync::{
 #[cfg(test)]
 use input::canvas_pointer_position;
 pub use input::{
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window, ui_input_system,
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
+    ui_accessibility_action_system, ui_input_system,
 };
 pub use layout::ui_layout_system;
 use layout::{
-    authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state,
-    screen_camera_viewports_into, screen_space_rect, window_logical_sizes_into,
-    window_scale_factors_into,
+    authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
+    screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
+    window_logical_sizes_into, window_scale_factors_into,
 };
 #[cfg(test)]
 use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};

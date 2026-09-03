@@ -1,0 +1,197 @@
+use super::*;
+
+use acacia_window::WindowAccessibilityActions;
+
+fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
+    WindowAccessibilityNode {
+        id: WindowAccessibilityNodeId(id),
+        role,
+        name: None,
+        description: None,
+        value: WindowAccessibilityValue::None,
+        bounds: [0.0, 0.0, 0.0, 0.0],
+        children: Vec::new(),
+        disabled: false,
+        actions: WindowAccessibilityActions::default(),
+    }
+}
+
+fn update(nodes: Vec<WindowAccessibilityNode>) -> WindowAccessibilityUpdate {
+    WindowAccessibilityUpdate {
+        root: nodes.first().map(|node| node.id),
+        focus: None,
+        changed: nodes,
+        removed: Vec::new(),
+    }
+}
+
+fn request(action: Action, data: Option<ActionData>) -> ActionRequest {
+    ActionRequest {
+        action,
+        target_tree: TreeId::ROOT,
+        target_node: NodeId(7),
+        data,
+    }
+}
+
+#[test]
+fn what_a_window_states_is_what_the_platform_is_sent() {
+    let mut window = node(1, WindowAccessibilityRole::Window);
+    window.children = vec![WindowAccessibilityNodeId(2)];
+    let mut button = node(2, WindowAccessibilityRole::Button);
+    button.name = Some("Play".to_owned());
+    button.description = Some("Start the run".to_owned());
+    button.bounds = [10.0, 20.0, 30.0, 40.0];
+
+    let sent = tree_update(&update(vec![window, button])).expect("a stated window has a root");
+    assert_eq!(sent.tree.expect("a tree names its root").root, NodeId(1));
+    assert_eq!(sent.nodes.len(), 2);
+
+    let (id, root) = &sent.nodes[0];
+    assert_eq!(*id, NodeId(1));
+    assert_eq!(root.role(), Role::Window);
+    assert_eq!(root.children(), [NodeId(2)]);
+
+    let (_, button) = &sent.nodes[1];
+    assert_eq!(button.role(), Role::Button);
+    assert_eq!(button.label(), Some("Play"));
+    assert_eq!(button.description(), Some("Start the run"));
+    assert_eq!(
+        button.bounds(),
+        Some(Rect {
+            x0: 10.0,
+            y0: 20.0,
+            x1: 40.0,
+            y1: 60.0,
+        }),
+        "a box is stated as a corner and a size, and read as two corners"
+    );
+}
+
+#[test]
+fn a_platform_tree_always_names_a_focused_node() {
+    let stated = update(vec![
+        node(1, WindowAccessibilityRole::Window),
+        node(2, WindowAccessibilityRole::TextInput),
+    ]);
+    assert_eq!(
+        tree_update(&stated)
+            .expect("a stated window has a root")
+            .focus,
+        NodeId(1),
+        "focus nowhere in particular is the window itself"
+    );
+
+    let mut focused = stated;
+    focused.focus = Some(WindowAccessibilityNodeId(2));
+    assert_eq!(
+        tree_update(&focused)
+            .expect("a stated window has a root")
+            .focus,
+        NodeId(2)
+    );
+}
+
+#[test]
+fn a_window_that_has_stated_nothing_sends_nothing() {
+    assert!(tree_update(&WindowAccessibilityUpdate::default()).is_none());
+}
+
+#[test]
+fn only_what_a_node_offers_is_advertised() {
+    let plain = node(1, WindowAccessibilityRole::Label);
+    let sent = tree_update(&update(vec![plain])).expect("a stated window has a root");
+    let (_, label) = &sent.nodes[0];
+    assert!(!label.supports_action(Action::Click));
+    assert!(!label.supports_action(Action::Focus));
+    assert!(!label.supports_action(Action::SetValue));
+
+    let mut input = node(1, WindowAccessibilityRole::TextInput);
+    input.actions = WindowAccessibilityActions {
+        focus: true,
+        set_text: true,
+        ..WindowAccessibilityActions::default()
+    };
+    input.disabled = true;
+    let sent = tree_update(&update(vec![input])).expect("a stated window has a root");
+    let (_, input) = &sent.nodes[0];
+    assert!(input.supports_action(Action::Focus));
+    assert!(input.supports_action(Action::SetValue));
+    assert!(!input.supports_action(Action::Click));
+    assert!(input.is_disabled());
+}
+
+#[test]
+fn a_value_is_carried_as_the_kind_of_value_it_is() {
+    let mut toggle = node(1, WindowAccessibilityRole::CheckBox);
+    toggle.value = WindowAccessibilityValue::Toggle(true);
+    let mut slider = node(2, WindowAccessibilityRole::Slider);
+    slider.value = WindowAccessibilityValue::Number {
+        value: 3.0,
+        min: 0.0,
+        max: 10.0,
+    };
+    let mut text = node(3, WindowAccessibilityRole::TextInput);
+    text.value = WindowAccessibilityValue::Text("hello".to_owned());
+
+    let sent =
+        tree_update(&update(vec![toggle, slider, text])).expect("a stated window has a root");
+
+    assert_eq!(sent.nodes[0].1.toggled(), Some(Toggled::True));
+    assert_eq!(sent.nodes[1].1.numeric_value(), Some(3.0));
+    assert_eq!(sent.nodes[1].1.min_numeric_value(), Some(0.0));
+    assert_eq!(sent.nodes[1].1.max_numeric_value(), Some(10.0));
+    assert_eq!(sent.nodes[2].1.value(), Some("hello"));
+}
+
+#[test]
+fn what_the_platform_asks_becomes_what_a_window_understands() {
+    assert_eq!(
+        window_request(&request(Action::Focus, None)),
+        Some((
+            WindowAccessibilityNodeId(7),
+            WindowAccessibilityRequest::Focus
+        ))
+    );
+    assert_eq!(
+        window_request(&request(Action::Click, None)),
+        Some((
+            WindowAccessibilityNodeId(7),
+            WindowAccessibilityRequest::Invoke
+        ))
+    );
+    assert_eq!(
+        window_request(&request(
+            Action::SetValue,
+            Some(ActionData::NumericValue(4.5))
+        )),
+        Some((
+            WindowAccessibilityNodeId(7),
+            WindowAccessibilityRequest::SetValue(4.5)
+        ))
+    );
+    assert_eq!(
+        window_request(&request(
+            Action::SetValue,
+            Some(ActionData::Value("typed".into()))
+        )),
+        Some((
+            WindowAccessibilityNodeId(7),
+            WindowAccessibilityRequest::SetText("typed".to_owned())
+        ))
+    );
+}
+
+#[test]
+fn an_action_nobody_offered_is_refused() {
+    assert!(window_request(&request(Action::Increment, None)).is_none());
+    assert!(window_request(&request(Action::SetValue, None)).is_none());
+    assert!(window_request(&request(Action::ScrollUp, None)).is_none());
+}
+
+#[test]
+fn a_request_meant_for_another_tree_is_not_ours() {
+    let mut elsewhere = request(Action::Focus, None);
+    elsewhere.target_tree = TreeId(accesskit::Uuid::from_u128(1));
+    assert!(window_request(&elsewhere).is_none());
+}

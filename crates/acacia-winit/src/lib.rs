@@ -1,3 +1,4 @@
+mod accessibility;
 // Headless frame capture is native-only (PNG readback to a file). The web
 // build renders to a live canvas and never compiles the capture path.
 #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]

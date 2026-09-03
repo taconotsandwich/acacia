@@ -18,7 +18,7 @@ use super::{mark_canvas_layout_dirty, ui_frame_context};
 mod viewport;
 
 pub(super) use viewport::{
-    authoring_screen_camera_target, canvas_layout_size, canvas_size,
+    authoring_screen_camera_target, canvas_layout_size, canvas_size, canvas_window_placement,
     screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
     window_logical_sizes_into, window_scale_factors_into,
 };

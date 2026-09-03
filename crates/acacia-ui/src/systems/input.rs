@@ -27,6 +27,8 @@ use super::{
 mod dispatch;
 mod frame;
 mod hit_test;
+mod platform;
+mod reduce;
 mod scroll;
 mod text_edit;
 
@@ -34,4 +36,5 @@ pub use dispatch::ui_input_system;
 pub(super) use hit_test::canvas_pointer_position;
 use hit_test::world_space_canvas_position;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+pub use platform::ui_accessibility_action_system;
 use scroll::{apply_scroll, find_scrollable_ancestor};

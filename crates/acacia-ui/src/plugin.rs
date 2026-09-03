@@ -8,6 +8,7 @@ use acacia_ui_paint::{
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_window::WindowAccessibility;
 
 use crate::action_stream::UiActionStream;
 use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
@@ -15,6 +16,7 @@ use crate::css_loader::CssLoader;
 use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExtensions};
 use crate::mounted::UiDocumentStore;
 use crate::systems::{
+    ui_accessibility_action_system, ui_accessibility_publish_system,
     ui_action_stream_begin_frame_system, ui_canvas_sync_system, ui_css_load_system,
     ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system, ui_input_system,
     ui_layout_system, ui_paint_system, ui_semantics_system, ui_style_resolution_system,
@@ -72,6 +74,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiWorldSpaceDrawList::new());
     app.add_resource(UiFrameContext::default());
     app.add_resource(UiTransitionScratch::default());
+    // The window backend owns this exchange where there is one; a headless or
+    // editor runtime still derives and publishes into it.
+    if app.world.get_resource::<WindowAccessibility>().is_none() {
+        app.add_resource(WindowAccessibility::default());
+    }
     ensure_ui_camera_viewports(&mut app.world);
     if app.world.get_resource::<UiImageResolvers>().is_none() {
         app.add_resource(UiImageResolvers::new());
@@ -133,6 +140,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // the next frame's `Update`.
     app.add_exclusive_system(Phase::EarlyUpdate, ui_action_stream_begin_frame_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
+    // What a platform accessibility client asked for happened while the
+    // previous frame was on screen, so it is applied before this frame's
+    // pointer and keys, through the same reducers they use.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_accessibility_action_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
     // Straight after the mount, so a package element runs on the frame it
@@ -149,8 +160,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // then text shaping consumes those final shapes.
     app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
-    // Semantics reads the settled boxes, so it runs after layout and shaping.
+    // Semantics reads the settled boxes, so it runs after layout and shaping,
+    // and the platform is told what they mean once they are current.
     app.add_exclusive_system(Phase::LateUpdate, ui_semantics_system);
+    app.add_exclusive_system(Phase::LateUpdate, ui_accessibility_publish_system);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);

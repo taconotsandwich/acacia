@@ -2546,6 +2546,8 @@ dependencies = [
  "acacia-input-core",
  "acacia-render",
  "acacia-window",
+ "accesskit",
+ "accesskit_winit",
  "png",
  "pollster 1.0.1",
  "thiserror 2.0.20",

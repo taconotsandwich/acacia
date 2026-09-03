@@ -5,6 +5,7 @@ use acacia_ui_api::{
 };
 
 use super::frame::{read_input_frame, PointerFrame};
+use super::reduce;
 use super::*;
 
 /// The one logical pointer a mouse drives. Multi-pointer input names its own
@@ -172,43 +173,16 @@ pub fn ui_input_system(world: &mut World) {
             // Focus is canvas-level runtime state, mirrored onto `PseudoState::FOCUS`
             // in the pseudo pass below so `:focus` keeps resolving.
             if pointer.down.is_some() && !disabled_target {
-                let focus_target = hovered_node
-                    .and_then(|hovered| nearest_interactive_control(state.view(), hovered))
-                    .filter(|&idx| {
-                        matches!(
-                            control_kind(state.view(), idx),
-                            Some(ControlKind::TextInput | ControlKind::Slider)
-                        )
-                    });
-                if state.focused_node != focus_target {
-                    text_edit::clear_text_composition(state);
-                    if let Some(previous) = state.focused_node {
-                        state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
-                    }
-                    if let Some(next) = focus_target {
-                        // Only a text input carries an editable caret; a slider seats
-                        // it at the origin.
-                        state.caret =
-                            if control_kind(state.view(), next) == Some(ControlKind::TextInput) {
-                                state
-                                    .direct_text_content(next)
-                                    .as_deref()
-                                    .map(|text| text.len())
-                                    .unwrap_or(0)
-                            } else {
-                                0
-                            };
-                        state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
-                    }
-                    let previous = state.focused_node;
-                    state.focused_node = focus_target;
+                let target =
+                    hovered_node.and_then(|hovered| reduce::focus_target(state.view(), hovered));
+                if let Some(previous) = reduce::seat_focus(state, target) {
                     push_focus_change(
                         stream.as_deref_mut(),
                         entity,
                         window,
                         modifiers,
                         previous.map(|node| UiActionSource::new(state, node)),
-                        focus_target.map(|node| UiActionSource::new(state, node)),
+                        target.map(|node| UiActionSource::new(state, node)),
                     );
                 }
             }
@@ -275,57 +249,14 @@ pub fn ui_input_system(world: &mut World) {
                                     [0.0, 0.0],
                                 )),
                             );
-                            // The authored `data-action` name is the semantic
-                            // command a click stands for. It is published as its
-                            // own action, so a consumer reads the command it
-                            // subscribed to rather than re-deriving it from the
-                            // pointer.
-                            if let Some(action) = crate::action_id_for_node(state.dom(), target) {
-                                push_ui_action(
-                                    stream.as_deref_mut(),
-                                    entity,
-                                    UiActionSource::new(state, target),
-                                    window,
-                                    UiActionKind::Command,
-                                    modifiers,
-                                    UiActionPayloadData::Command(UiActionCommand {
-                                        action,
-                                        argument: UiOptionValue::none(),
-                                    }),
-                                );
-                            }
-                            // Native toggle: a click (press+release on the same node)
-                            // flips the runtime `checked` attribute. Runtime-only -- the
-                            // authored `.html` is never rewritten. Marking STYLE_DIRTY
-                            // (alongside PAINT_DIRTY) re-resolves styles so a
-                            // `.toggle:checked { ... }` rule applies immediately; the
-                            // STYLE_DIRTY flag also fans out to descendants so a
-                            // `:checked` rule targeting inner parts restyles too.
-                            if let Some(control) = nearest_interactive_control(state.view(), target)
-                            {
-                                if control_kind(state.view(), control) == Some(ControlKind::Toggle)
-                                {
-                                    let checked = state.is_checked(control);
-                                    state.set_value_at(
-                                        control,
-                                        "checked",
-                                        if checked { "false" } else { "true" },
-                                    );
-                                    state.mark_dirty(
-                                        control,
-                                        DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
-                                    );
-                                    push_ui_action(
-                                        stream.as_deref_mut(),
-                                        entity,
-                                        UiActionSource::new(state, control),
-                                        window,
-                                        UiActionKind::ValueChanged,
-                                        modifiers,
-                                        UiActionPayloadData::Value(UiValue::boolean(!checked)),
-                                    );
-                                }
-                            }
+                            invoke(
+                                state,
+                                stream.as_deref_mut(),
+                                entity,
+                                window,
+                                modifiers,
+                                target,
+                            );
                         }
                     }
                 }
@@ -480,9 +411,59 @@ fn pointer_facts(
     }
 }
 
+/// Do what invoking `target` does beyond reporting the pointer that did it.
+///
+/// A click and a platform client's invoke request mean the same thing to a
+/// document: the authored command the element stands for is published, and a
+/// native toggle flips. The pointer facts are the caller's, because only a
+/// pointer has any.
+pub(super) fn invoke(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+) {
+    // The authored `data-action` name is the semantic command an invocation
+    // stands for. It is published as its own action, so a consumer reads the
+    // command it subscribed to rather than re-deriving it from the pointer.
+    if let Some(action) = crate::action_id_for_node(state.dom(), target) {
+        push_ui_action(
+            stream.as_deref_mut(),
+            canvas,
+            UiActionSource::new(state, target),
+            window,
+            UiActionKind::Command,
+            modifiers,
+            UiActionPayloadData::Command(UiActionCommand {
+                action,
+                argument: UiOptionValue::none(),
+            }),
+        );
+    }
+    // Native toggle: invoking a two-state control flips it.
+    let Some(control) = nearest_interactive_control(state.view(), target) else {
+        return;
+    };
+    if control_kind(state.view(), control) != Some(ControlKind::Toggle) {
+        return;
+    }
+    let checked = controls::toggle_checked(state, control);
+    push_ui_action(
+        stream,
+        canvas,
+        UiActionSource::new(state, control),
+        window,
+        UiActionKind::ValueChanged,
+        modifiers,
+        UiActionPayloadData::Value(UiValue::boolean(checked)),
+    );
+}
+
 /// Publish the blur/focus pair one focus move produces. Each side names the
 /// other, so a consumer sees where focus went without correlating two frames.
-fn push_focus_change(
+pub(super) fn push_focus_change(
     mut stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
@@ -522,7 +503,7 @@ fn push_focus_change(
 }
 
 /// Publish a control's new numeric value.
-fn push_number_changed(
+pub(super) fn push_number_changed(
     stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
@@ -544,7 +525,7 @@ fn push_number_changed(
 /// Publish a control's new text. The text is copied into the producing frame's
 /// arena; a frame whose arena is full publishes no action rather than one
 /// naming bytes it does not hold.
-fn push_text_changed(
+pub(super) fn push_text_changed(
     stream: &mut UiActionStream,
     canvas: acacia_core::Entity,
     source: UiActionSource,

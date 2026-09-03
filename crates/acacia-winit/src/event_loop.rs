@@ -32,12 +32,13 @@ use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
-    CurrentRenderWindow, WindowCandidateArea, WindowClipboardOutcome, WindowClipboardResult,
-    WindowCommand, WindowCommands, WindowDescriptor, WindowEvent as AcaciaWindowEvent,
-    WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
-    WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState, WindowTextEvent, Windows,
-    PRIMARY_WINDOW_ID,
+    CurrentRenderWindow, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
+    WindowClipboardResult, WindowCommand, WindowCommands, WindowDescriptor,
+    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
+    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState,
+    WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
 };
+use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 // `LogicalSize` feeds desktop windows and the explicit fixed-size web policy.
@@ -71,10 +72,18 @@ pub enum WinitError {
     Gpu(#[from] acacia_gpu::GpuError),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 enum AcaciaEvent {
     Redraw,
+    /// A platform accessibility client woke up, or asked something of a window.
+    Accessibility(AccessKitEvent),
+}
+
+impl From<AccessKitEvent> for AcaciaEvent {
+    fn from(event: AccessKitEvent) -> Self {
+        Self::Accessibility(event)
+    }
 }
 
 mod frame_timing;
@@ -212,6 +221,10 @@ struct AcaciaApp {
     /// standing request survives focus loss, which withdraws the candidate
     /// window from the platform without forgetting where it belongs.
     candidate_areas: BTreeMap<AcaciaWindowId, WindowCandidateArea>,
+    /// Each window's platform accessibility adapter. A window gets one before
+    /// it is first shown, which is the only moment AccessKit accepts it, and
+    /// only where the platform has an adapter to give.
+    accessibility: BTreeMap<AcaciaWindowId, accesskit_winit::Adapter>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,
     /// Active when the `ACACIA_CAPTURE_*` env vars request a headless
@@ -240,6 +253,7 @@ struct AcaciaApp {
     web_frame_gate: Rc<Cell<bool>>,
 }
 
+include!("event_loop/accessibility.rs");
 include!("event_loop/app_state.rs");
 include!("event_loop/windows.rs");
 include!("event_loop/frame.rs");
