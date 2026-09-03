@@ -133,19 +133,22 @@ impl DeferredCommandScope {
     }
 
     pub fn commit(mut self) {
-        commit_core_commands(&self.checkpoint);
-        self.committed = true;
+        self.mark_committed();
     }
 
     pub fn commit_and_take(mut self) -> Vec<CoreCommand> {
         let commands = take_core_commands_after(&self.checkpoint);
-        commit_core_commands(&self.checkpoint);
-        self.committed = true;
+        self.mark_committed();
         commands
     }
 
     pub fn take_pending(&mut self) -> Vec<CoreCommand> {
         take_core_commands_after(&self.checkpoint)
+    }
+
+    fn mark_committed(&mut self) {
+        commit_core_commands(&self.checkpoint);
+        self.committed = true;
     }
 }
 
@@ -170,5 +173,60 @@ impl Drop for DeferredCommandScope {
             }
         }
         exit_deferred();
+    }
+}
+
+/// A deferred-command transaction that owns the caller's exclusive world
+/// access.
+///
+/// The exclusive dispatch passes (attach, despawn teardown, the stage runners)
+/// buffer commands over a whole pass while they keep mutating the world between
+/// callbacks. This scope takes their `&mut World` for its whole life and lends
+/// it back through [`world`](Self::world), so every use of the world while the
+/// transaction is open is a reborrow of the one reference the rollback also
+/// uses: dropping the scope uncommitted releases the clone roots its discarded
+/// commands reserved through that reference, and no pointer outlives the borrow
+/// it came from. The command window itself is a [`DeferredCommandScope`]
+/// entered through a shared [`WorldAccess`](acacia_ecs::WorldAccess) formed
+/// from the same reference.
+#[doc(hidden)]
+pub struct DeferredWorldScope<'w> {
+    world: &'w mut acacia_ecs::World,
+    scope: DeferredCommandScope,
+}
+
+impl<'w> DeferredWorldScope<'w> {
+    /// Open a deferred window over `world`, owning it until the scope commits
+    /// or drops.
+    pub fn enter(world: &'w mut acacia_ecs::World) -> Self {
+        let scope = DeferredCommandScope::enter_without_write_access_cell(
+            acacia_ecs::WorldAccess::from_shared(&*world),
+        );
+        Self { world, scope }
+    }
+
+    /// The owned world, reborrowed for one use.
+    pub fn world(&mut self) -> &mut acacia_ecs::World {
+        &mut *self.world
+    }
+
+    /// Retain the commands buffered since the scope was entered.
+    pub fn commit(mut self) {
+        self.scope.mark_committed();
+    }
+}
+
+impl Drop for DeferredWorldScope<'_> {
+    fn drop(&mut self) {
+        if self.scope.committed {
+            return;
+        }
+        // Discard the suffix through the owned reference; the inner scope's own
+        // rollback then finds nothing left to release.
+        for command in self.scope.take_pending() {
+            if let CoreCommand::CloneRecursiveInto { root, .. } = command {
+                self.world.release_reserved_entity(root);
+            }
+        }
     }
 }

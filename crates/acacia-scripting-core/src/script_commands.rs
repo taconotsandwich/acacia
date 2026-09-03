@@ -31,7 +31,7 @@ mod apply;
 pub use apply::apply_core_commands;
 #[path = "script_commands/scope.rs"]
 mod scope;
-pub use scope::DeferredCommandScope;
+pub use scope::{DeferredCommandScope, DeferredWorldScope};
 
 /// An owned, type-erased component value staged for deferred insertion.
 ///

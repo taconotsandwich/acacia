@@ -55,7 +55,7 @@ use acacia_scripting_core::{
 
 use crate::abi::DeserializeStatus;
 use crate::ctx::ScriptSeams;
-use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
+use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle;
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
@@ -149,10 +149,9 @@ pub fn attach_pending_native_scripts(
     // once for the whole pass.
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
-    let world_ptr = world as *mut World;
-    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
-    // SAFETY: `world` remains live and exclusive through the attach pass.
-    let deferred_scope = unsafe { DeferredScope::enter_raw(world_ptr) };
+    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    // The scope owns `world` for the pass; every use below reborrows it back.
+    let mut scope = script_commands::DeferredWorldScope::enter(world);
 
     // Phase 2: initialize, insert, consume, and fire callbacks - mutating world.
     for item in staged {
@@ -171,20 +170,20 @@ pub fn attach_pending_native_scripts(
 
         // SAFETY: `cid` is the column registered for this script type, of the
         // record's own size/align; the entry's thunks are the real ABI thunks.
-        match unsafe { init_and_insert(world, item.entity, cid, entry, &item.blob) } {
+        match unsafe { init_and_insert(scope.world(), item.entity, cid, entry, &item.blob) } {
             InitOutcome::Attached => {
-                consume_name(world, item.entity, pending_id, &item.name);
+                consume_name(scope.world(), item.entity, pending_id, &item.name);
                 // Seed the lifecycle bookkeeping *before* the attach callbacks, so
                 // a callback's own `set_script_enabled` writes into a live entry
                 // that a later seed cannot clobber.
-                lifecycle::states_mut(world).seed_attached(item.entity, cid, item.enabled);
-                run_attach_callbacks(world, &seams, item.entity, cid, entry, timing);
+                lifecycle::states_mut(scope.world()).seed_attached(item.entity, cid, item.enabled);
+                run_attach_callbacks(scope.world(), &seams, item.entity, cid, entry, timing);
                 report.attached += 1;
             }
             InitOutcome::Failed(status) => {
                 // Single-owner: this native name is claimed even on failure, so
                 // the managed pass never re-attempts it. Report it instead.
-                consume_name(world, item.entity, pending_id, &item.name);
+                consume_name(scope.world(), item.entity, pending_id, &item.name);
                 report.failures.push(NativeAttachFailure {
                     entity: item.entity,
                     script: item.name,
@@ -194,7 +193,7 @@ pub fn attach_pending_native_scripts(
         }
     }
 
-    deferred_scope.commit();
+    scope.commit();
     if owns_deferred_scope {
         script_commands::flush_core_commands(world);
     }
