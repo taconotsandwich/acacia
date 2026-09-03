@@ -14,6 +14,7 @@ const CASES: &[(&str, DspEffectKind)] = &[
     ("Compressor", DspEffectKind::Compressor),
     ("Limiter", DspEffectKind::Limiter),
     ("Gate", DspEffectKind::Gate),
+    ("Reverb", DspEffectKind::Reverb),
 ];
 
 #[test]
@@ -54,4 +55,35 @@ gain_db = 1000.0
         effect.param(Gain::GAIN_DB),
         Some(Gain::PARAMS[Gain::GAIN_DB].max)
     );
+}
+
+#[cfg(feature = "convolution")]
+#[test]
+fn convolution_config_keeps_the_ir_path_and_reports_missing_data() {
+    let config: DspEffectConfig = toml::from_str(
+        r#"
+type = "ConvolutionReverb"
+ir = "audio/rooms/hall.wav"
+mix = 0.75
+gain_db = -3.0
+"#,
+    )
+    .unwrap();
+    assert_eq!(config.kind(), DspEffectKind::ConvolutionReverb);
+
+    let (mut missing, error) = config.build_with_ir(128, 2, 48_000, None);
+    assert!(error.unwrap().to_string().contains("audio/rooms/hall.wav"));
+    let mut input = [0.25, -0.5];
+    missing.process(&mut input, 1, 2, 48_000);
+    assert_eq!(input, [0.25, -0.5]);
+
+    let (loaded, error) = config.build_with_ir(128, 2, 48_000, Some((&[1.0], 1)));
+    assert!(error.is_none());
+    assert_eq!(loaded.kind(), DspEffectKind::ConvolutionReverb);
+    assert_eq!(loaded.param(ConvolutionReverb::MIX), Some(0.75));
+    assert_eq!(loaded.param(ConvolutionReverb::GAIN_DB), Some(-3.0));
+
+    let encoded = toml::to_string(&config).unwrap();
+    let decoded: DspEffectConfig = toml::from_str(&encoded).unwrap();
+    assert_eq!(decoded, config);
 }

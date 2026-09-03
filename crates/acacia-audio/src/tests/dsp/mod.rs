@@ -18,6 +18,7 @@ const CONFIG_TAGS: &[&str] = &[
     "Compressor",
     "Limiter",
     "Gate",
+    "Reverb",
 ];
 
 fn default_effects() -> Vec<Box<dyn DspEffect>> {
@@ -94,6 +95,21 @@ fn associated_indices_cover_each_parameter_table_in_order() {
             Gate::RELEASE_MS,
             Gate::HOLD_MS,
         ],
+    );
+    assert_indices(
+        &Reverb::new(CHANNELS, SAMPLE_RATE),
+        &[
+            Reverb::ROOM_SIZE,
+            Reverb::DAMPING,
+            Reverb::PRE_DELAY_MS,
+            Reverb::MIX,
+            Reverb::DECAY_SECONDS,
+        ],
+    );
+    #[cfg(feature = "convolution")]
+    assert_indices(
+        &ConvolutionReverb::new(FRAMES, CHANNELS),
+        &[ConvolutionReverb::MIX, ConvolutionReverb::GAIN_DB],
     );
 }
 

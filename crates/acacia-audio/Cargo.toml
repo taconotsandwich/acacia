@@ -24,6 +24,7 @@ default = []
 # `default` through feature unification.
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
+convolution = ["dep:rustfft"]
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",
@@ -72,6 +73,7 @@ serde.workspace             = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
+rustfft                     = { workspace = true, optional = true }
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true

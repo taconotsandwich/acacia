@@ -2,9 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "convolution")]
+use crate::AudioError;
+
+#[cfg(feature = "convolution")]
+use super::ConvolutionReverb;
 use super::{
     BandPass, Compressor, Delay, DspEffect, DspEffectKind, Gain, Gate, HighPass, HighShelf,
-    Limiter, LowPass, LowShelf, Notch, Pan, Peaking,
+    Limiter, LowPass, LowShelf, Notch, Pan, Peaking, Reverb,
 };
 
 fn low_pass_cutoff_default() -> f32 {
@@ -135,6 +140,36 @@ fn gate_hold_default() -> f32 {
     Gate::PARAMS[Gate::HOLD_MS].default
 }
 
+fn reverb_room_size_default() -> f32 {
+    Reverb::PARAMS[Reverb::ROOM_SIZE].default
+}
+
+fn reverb_damping_default() -> f32 {
+    Reverb::PARAMS[Reverb::DAMPING].default
+}
+
+fn reverb_pre_delay_default() -> f32 {
+    Reverb::PARAMS[Reverb::PRE_DELAY_MS].default
+}
+
+fn reverb_mix_default() -> f32 {
+    Reverb::PARAMS[Reverb::MIX].default
+}
+
+fn reverb_decay_default() -> f32 {
+    Reverb::PARAMS[Reverb::DECAY_SECONDS].default
+}
+
+#[cfg(feature = "convolution")]
+fn convolution_mix_default() -> f32 {
+    ConvolutionReverb::PARAMS[ConvolutionReverb::MIX].default
+}
+
+#[cfg(feature = "convolution")]
+fn convolution_gain_default() -> f32 {
+    ConvolutionReverb::PARAMS[ConvolutionReverb::GAIN_DB].default
+}
+
 fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect> {
     for (index, value) in values.iter().copied().enumerate() {
         let configured = effect.set_param(index, value);
@@ -144,8 +179,8 @@ fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect>
 }
 
 /// Construction-time descriptions for the effects implemented in this lane.
-/// Every field may be omitted when deserializing and then takes its parameter
-/// table's default.
+/// Every numeric parameter may be omitted when deserializing and then takes
+/// its parameter table's default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum DspEffectConfig {
@@ -239,6 +274,26 @@ pub enum DspEffectConfig {
         #[serde(default = "gate_hold_default")]
         hold_ms: f32,
     },
+    Reverb {
+        #[serde(default = "reverb_room_size_default")]
+        room_size: f32,
+        #[serde(default = "reverb_damping_default")]
+        damping: f32,
+        #[serde(default = "reverb_pre_delay_default")]
+        pre_delay_ms: f32,
+        #[serde(default = "reverb_mix_default")]
+        mix: f32,
+        #[serde(default = "reverb_decay_default")]
+        decay_seconds: f32,
+    },
+    #[cfg(feature = "convolution")]
+    ConvolutionReverb {
+        ir: String,
+        #[serde(default = "convolution_mix_default")]
+        mix: f32,
+        #[serde(default = "convolution_gain_default")]
+        gain_db: f32,
+    },
 }
 
 impl DspEffectConfig {
@@ -257,6 +312,9 @@ impl DspEffectConfig {
             Self::Compressor { .. } => DspEffectKind::Compressor,
             Self::Limiter { .. } => DspEffectKind::Limiter,
             Self::Gate { .. } => DspEffectKind::Gate,
+            Self::Reverb { .. } => DspEffectKind::Reverb,
+            #[cfg(feature = "convolution")]
+            Self::ConvolutionReverb { .. } => DspEffectKind::ConvolutionReverb,
         }
     }
 
@@ -317,7 +375,50 @@ impl DspEffectConfig {
                 Gate::new(sample_rate),
                 &[*threshold_db, *attack_ms, *release_ms, *hold_ms],
             ),
+            Self::Reverb {
+                room_size,
+                damping,
+                pre_delay_ms,
+                mix,
+                decay_seconds,
+            } => configured(
+                Reverb::new(channels, sample_rate),
+                &[*room_size, *damping, *pre_delay_ms, *mix, *decay_seconds],
+            ),
+            #[cfg(feature = "convolution")]
+            Self::ConvolutionReverb { mix, gain_db, .. } => configured(
+                ConvolutionReverb::new(_max_frames, channels),
+                &[*mix, *gain_db],
+            ),
         }
+    }
+
+    /// Builds with an already buffered impulse response. A failed or missing
+    /// IR leaves the returned convolution effect empty and therefore exactly
+    /// pass-through while the caller receives the diagnostic to surface.
+    #[cfg(feature = "convolution")]
+    pub fn build_with_ir(
+        &self,
+        max_frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        impulse_response: Option<(&[f32], usize)>,
+    ) -> (Box<dyn DspEffect>, Option<AudioError>) {
+        let Self::ConvolutionReverb { ir, mix, gain_db } = self else {
+            return (self.build(max_frames, channels, sample_rate), None);
+        };
+
+        let mut effect = ConvolutionReverb::new(max_frames, channels);
+        let configured_mix = effect.set_param(ConvolutionReverb::MIX, *mix);
+        let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, *gain_db);
+        debug_assert!(configured_mix && configured_gain);
+        let error = match impulse_response {
+            Some((samples, ir_channels)) => effect.set_impulse_response(samples, ir_channels).err(),
+            None => Some(AudioError::Decode(format!(
+                "convolution impulse response asset `{ir}` was not resolved"
+            ))),
+        };
+        (Box::new(effect), error)
     }
 }
 

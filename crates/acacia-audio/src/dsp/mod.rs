@@ -4,15 +4,21 @@
 
 pub mod biquad;
 pub mod config;
+#[cfg(feature = "convolution")]
+pub mod convolution;
 pub mod delay;
 pub mod dynamics;
 pub mod gain_pan;
+pub mod reverb;
 
 pub use biquad::{BandPass, HighPass, HighShelf, LowPass, LowShelf, Notch, Peaking};
 pub use config::DspEffectConfig;
+#[cfg(feature = "convolution")]
+pub use convolution::ConvolutionReverb;
 pub use delay::Delay;
 pub use dynamics::{Compressor, Gate, Limiter};
 pub use gain_pan::{Gain, Pan};
+pub use reverb::Reverb;
 
 /// The most channels an effect keeps per-channel state for. Channels beyond
 /// it pass through untouched.
