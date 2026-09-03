@@ -8,8 +8,9 @@ use crate::property::{
     LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap,
     PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
     TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TouchAction, TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TimingFunction, TouchAction, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
+use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -122,7 +123,19 @@ pub struct ComputedStyle {
     pub z_index: ZIndex,
     pub inset: Sides<LengthPercentageAuto>,
 
-    pub transition: Vec<Transition>,
+    /// CSS `transition-property`: what each transition this element declares
+    /// moves. The list's length is how many transitions there are; empty is
+    /// `none`, and the initial value is the one-entry list `all`.
+    pub transition_property: Vec<TransitionTarget>,
+    /// CSS `transition-duration` and `transition-delay`, in seconds: how long
+    /// each declared movement takes, and how long it waits first. Never empty
+    /// — the initial is the one-entry list `0s` — and both cycle when they are
+    /// shorter than the property list.
+    pub transition_duration: Vec<f32>,
+    pub transition_delay: Vec<f32>,
+    /// CSS `transition-timing-function`: how each declared movement is paced.
+    /// Never empty, and cycled the same way.
+    pub transition_timing_function: Vec<TimingFunction>,
     pub background_image: String,
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
@@ -239,7 +252,10 @@ impl Default for ComputedStyle {
             z_index: ZIndex::Auto,
             inset: Sides::all(LengthPercentageAuto::Auto),
 
-            transition: Vec::new(),
+            transition_property: vec![TransitionTarget::All],
+            transition_duration: vec![0.0],
+            transition_delay: vec![0.0],
+            transition_timing_function: vec![TimingFunction::Ease],
             background_image: String::new(),
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),

@@ -221,42 +221,6 @@ fn an_implicit_track_list_has_no_none_and_is_never_empty() {
     );
 }
 
-#[test]
-fn a_transition_duration_is_read_in_seconds_whichever_unit_it_was_written_in() {
-    for (value, expected) in [
-        ("opacity 0.25s", 0.25),
-        ("opacity 250ms", 0.25),
-        ("opacity 0s", 0.0),
-        ("opacity calc(125ms * 2)", 0.25),
-        ("opacity min(1s, 250ms) ease-in", 0.25),
-    ] {
-        let property = single_property(&format!(".x {{ transition: {value}; }}"));
-        let CssProperty::Transition(ref transitions) = property else {
-            panic!("`transition: {value}` parsed into {property:?}");
-        };
-        assert_eq!(transitions.len(), 1, "value: {value}");
-        assert_eq!(transitions[0].duration_secs, expected, "value: {value}");
-    }
-}
-
-#[test]
-fn a_transition_whose_duration_has_no_reading_says_nothing_at_all() {
-    for css in [
-        ".x { transition: opacity -1s; }",
-        ".x { transition: opacity 1e39s; }",
-        ".x { transition: opacity 250; }",
-        ".x { transition: opacity 250px; }",
-        ".x { transition: opacity 1s, color -1s; }",
-    ] {
-        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(css);
-        assert!(
-            sheet.rules[0].declarations.is_empty(),
-            "one entry with no reading drops the whole list: {css}"
-        );
-        assert_eq!(diagnostics.len(), 1, "css: {css}");
-    }
-}
-
 /// The flow a grid places its automatic items with. `dense` names the packing
 /// alone, so it carries the initial `row` axis with it.
 #[test]

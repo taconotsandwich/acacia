@@ -143,7 +143,10 @@ fn damage_classes_match_documented_css_behavior() {
         // Gesture arbitration reads this when a gesture starts.
         ("touch-action", UiDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
-        ("transition", UiDamage::NONE),
+        ("transition-property", UiDamage::NONE),
+        ("transition-duration", UiDamage::NONE),
+        ("transition-delay", UiDamage::NONE),
+        ("transition-timing-function", UiDamage::NONE),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");
@@ -162,7 +165,10 @@ fn damage_classes_match_documented_css_behavior() {
             "cursor",
             "container-name",
             "touch-action",
-            "transition"
+            "transition-property",
+            "transition-duration",
+            "transition-delay",
+            "transition-timing-function"
         ],
         "a property that rebuilds nothing must be deliberate"
     );
@@ -311,7 +317,9 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
             "border-image-width",
             "background-size",
             "background-repeat",
-            "transition",
+            "transition-property",
+            "transition-duration",
+            "transition-delay",
         ],
         "a longhand may only lose its canonical payload deliberately"
     );

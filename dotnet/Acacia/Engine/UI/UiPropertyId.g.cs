@@ -117,5 +117,8 @@ public enum UiPropertyId : uint
 
     Opacity = 190,
     BoxShadow = 191,
-    Transition = 192,
+    TransitionProperty = 193,
+    TransitionDuration = 194,
+    TransitionDelay = 195,
+    TransitionTimingFunction = 196,
 }

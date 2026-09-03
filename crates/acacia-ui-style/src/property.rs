@@ -5,8 +5,6 @@ pub mod registry;
 
 pub use declaration::CssProperty;
 
-use acacia_ui_api::UiPropertyId;
-
 mod text;
 mod touch;
 pub use text::*;
@@ -408,7 +406,11 @@ pub enum Position {
     Absolute,
 }
 
-/// Easing function for CSS transitions.
+/// How a movement is paced: what fraction of it is done at each fraction of
+/// its duration.
+///
+/// The five keyword curves are the cubic Beziers CSS names them after, kept as
+/// their own variants so an authored `ease` stays the word it was written as.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum TimingFunction {
     Ease,
@@ -416,37 +418,44 @@ pub enum TimingFunction {
     EaseIn,
     EaseOut,
     EaseInOut,
+    /// `cubic-bezier(x1, y1, x2, y2)`.
+    CubicBezier(CubicBezier),
+    /// `steps(<count>, <position>)`.
+    Steps(Steps),
 }
 
-/// What one `transition` entry animates.
+/// The two control points of an authored `cubic-bezier()` curve.
 ///
-/// Authored names are resolved to canonical longhand identifiers while parsing,
-/// so nothing downstream matches property names as strings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TransitionProperty {
-    /// `all`: every longhand that interpolates.
-    All,
-    /// The longhands one authored name covers: itself when it names a longhand,
-    /// every longhand it writes when it names a shorthand.
-    Longhands(Vec<UiPropertyId>),
+/// Both x coordinates are within [0, 1], which is what keeps the curve a
+/// function of time; the y coordinates are free, so a value may overshoot.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CubicBezier {
+    pub x1: f32,
+    pub y1: f32,
+    pub x2: f32,
+    pub y2: f32,
 }
 
-impl TransitionProperty {
-    /// Whether this entry animates the longhand `id`.
-    pub fn matches(&self, id: UiPropertyId) -> bool {
-        match self {
-            Self::All => true,
-            Self::Longhands(ids) => ids.contains(&id),
-        }
-    }
+/// An authored `steps()` curve: how many equal jumps the movement is made of,
+/// and where in each interval the jump happens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Steps {
+    /// Always at least one, and at least two for [`StepPosition::JumpNone`].
+    pub count: u32,
+    pub position: StepPosition,
 }
 
-/// A single `transition` entry: which property, how long, and what easing.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Transition {
-    pub property: TransitionProperty,
-    pub duration_secs: f32,
-    pub timing_function: TimingFunction,
+/// Where a stepped timing function jumps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StepPosition {
+    /// Jump at the start of each interval; authored `start` normalizes here.
+    JumpStart,
+    /// Jump at the end of each interval; authored `end` normalizes here.
+    JumpEnd,
+    /// Jump at neither end.
+    JumpNone,
+    /// Jump at both ends.
+    JumpBoth,
 }
 
 /// A single `box-shadow` value.

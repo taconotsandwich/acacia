@@ -23,16 +23,17 @@ fn running(
     end: transition::AnimatableValue,
     elapsed: f64,
 ) -> transition::TransitionState {
-    transition::TransitionState {
-        segment: transition::Segment {
+    transition::TransitionState::new(
+        transition::Segment {
             property: acacia_ui_style::longhand_id(css_name).expect("a canonical longhand"),
             start,
             end,
             duration_secs: 1.0,
             timing: acacia_ui_style::property::TimingFunction::Linear,
         },
-        start_time_secs: -elapsed,
-    }
+        -elapsed,
+        0.0,
+    )
 }
 
 #[test]
@@ -140,4 +141,57 @@ fn a_moving_length_damages_layout_and_a_moving_colour_damages_paint() {
     assert_eq!(state.nodes[0].computed_style.color.r, 0.5);
     assert!(state.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
     assert!(!state.nodes[0].dirty.intersects(DirtyFlags::LAYOUT_DIRTY));
+}
+
+/// A document that fades its panel out when the class is added.
+fn fading_document() -> crate::document::UIDocument {
+    crate::tests::document(
+        r#"
+            <html>
+              <head><style>
+                #panel { opacity: 1; transition: opacity 1s linear; }
+                #panel.dim { opacity: 0; }
+              </style></head>
+              <body><div id="panel"></div></body>
+            </html>
+        "#,
+    )
+}
+
+/// A reader who asked for less motion is given the value the cascade
+/// produced, not the movement towards it. The same document fades for
+/// everyone else.
+#[test]
+fn a_reader_who_asked_for_less_motion_is_given_the_value() {
+    for reduced_motion in [false, true] {
+        let media = MediaEnvironment {
+            reduced_motion,
+            ..MediaEnvironment::default()
+        };
+        let mut state = build_test_state(&fading_document(), None);
+        let panel = state
+            .dom()
+            .query_selector("#panel")
+            .expect("the document has a panel");
+        resolve_styles_for_canvas(&mut state, media, 0.0);
+        assert!(state.write_class_at(panel, "dim", true));
+        resolve_styles_for_canvas(&mut state, media, 0.0);
+
+        let moving = state.transitions.get(&panel).is_some_and(|active| {
+            active
+                .iter()
+                .any(|state| state.segment.property == mounted_longhand("opacity"))
+        });
+        assert_eq!(
+            moving, !reduced_motion,
+            "reduced motion: {reduced_motion}, the fade must not start"
+        );
+        if reduced_motion {
+            assert_eq!(
+                state.style(panel).opacity,
+                0.0,
+                "the value the cascade produced is what is on screen"
+            );
+        }
+    }
 }

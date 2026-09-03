@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::*;
+use crate::transition::TransitionTarget;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum CssProperty {
@@ -124,7 +125,16 @@ pub enum CssProperty {
     Bottom(LengthPercentageAuto),
     Left(LengthPercentageAuto),
 
-    Transition(Vec<Transition>),
+    /// `transition-property`: what each declared transition moves. Empty is
+    /// `none`; the initial value is the one-entry list `all`.
+    TransitionProperty(Vec<TransitionTarget>),
+    /// `transition-duration`, `transition-delay`: seconds, one per declared
+    /// transition, cycled once the list runs out.
+    TransitionDuration(Vec<f32>),
+    TransitionDelay(Vec<f32>),
+    /// `transition-timing-function`: how each declared transition is paced,
+    /// cycled the same way.
+    TransitionTimingFunction(Vec<TimingFunction>),
     BackgroundImage(String),
     BackgroundSize(BackgroundSize),
     BackgroundPosition(BackgroundPosition),

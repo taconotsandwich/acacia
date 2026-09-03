@@ -13,6 +13,7 @@ pub mod property;
 pub mod pseudo;
 pub mod selector;
 pub mod specified;
+pub mod transition;
 pub mod units;
 
 pub use acacia_ui_api::{UiPropertyId, UiStateId};
@@ -45,12 +46,12 @@ pub use property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, ContainerType, Corners, CssProperty,
-    Cursor, Direction, Display, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow,
-    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow,
-    OverflowAxes, OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackSize, Transition,
-    TransitionProperty, Visibility, WhiteSpace, WordBreak, ZIndex,
+    CubicBezier, Cursor, Direction, Display, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
+    GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    Overflow, OverflowAxes, OverflowWrap, PointerEvents, Position, Sides, StepPosition, Steps,
+    TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TouchActionPermissions, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{
@@ -60,6 +61,9 @@ pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,
     DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
     StyleRefusal,
+};
+pub use transition::{
+    declares_movement, transition_for, transitions, Transition, TransitionTarget,
 };
 pub use units::{Dependencies as UnitDependencies, SafeArea, Side, Viewport, INITIAL_FONT_SIZE};
 

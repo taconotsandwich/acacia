@@ -297,10 +297,21 @@ pub(crate) fn resolve_styles_for_canvas(
             computed.display = Display::None;
         }
 
-        // Detect transitions before overwriting the style.
-        if !computed.transition.is_empty() {
-            let existing = state.transitions.entry(idx).or_default();
-            transition::detect_transitions(&old_style, &computed, existing, time_secs);
+        // Detect transitions before overwriting the style. A style that
+        // declares no movement is still asked about a node that is moving,
+        // because what a restyle stops declaring is what stops.
+        if acacia_ui_style::declares_movement(&computed) || state.transitions.contains_key(&idx) {
+            let mut active = state.transitions.remove(&idx).unwrap_or_default();
+            transition::detect_transitions(
+                &old_style,
+                &computed,
+                &mut active,
+                time_secs,
+                media.reduced_motion,
+            );
+            if !active.is_empty() {
+                state.transitions.insert(idx, active);
+            }
         }
 
         // A custom property that stands for something new reaches an element

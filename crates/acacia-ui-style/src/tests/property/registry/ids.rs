@@ -103,7 +103,10 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (188, "font-style", "italic"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
-    (192, "transition", "opacity 0.2s ease"),
+    (193, "transition-property", "opacity, margin"),
+    (194, "transition-duration", "0.2s, 250ms"),
+    (195, "transition-delay", "-1s"),
+    (196, "transition-timing-function", "steps(4, jump-none)"),
 ];
 
 #[test]
@@ -229,6 +232,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("border-color", "red"),
         ("border-radius", "4px"),
         ("border-image", "url(\"panel.png\") 10 fill"),
+        ("transition", "opacity 1s ease-in 2s"),
         ("text-decoration", "underline wavy 2px red"),
     ];
     let names: Vec<&str> = shorthand_css_names().collect();

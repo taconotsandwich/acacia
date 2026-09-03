@@ -14,6 +14,7 @@
 use super::{control, UiGrammar, UiPropertyDescriptor};
 use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
+use crate::parser::animation::*;
 use crate::parser::shorthand::*;
 use crate::parser::values::*;
 use crate::property::*;

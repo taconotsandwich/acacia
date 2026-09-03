@@ -93,6 +93,16 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         ],
     },
     Shorthand {
+        name: "transition",
+        expand: expand_transition,
+        longhands: &[
+            "transition-property",
+            "transition-duration",
+            "transition-timing-function",
+            "transition-delay",
+        ],
+    },
+    Shorthand {
         name: "text-decoration",
         expand: expand_text_decoration,
         longhands: &[
@@ -128,6 +138,20 @@ fn expand_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()
     Ok(vec![
         CssProperty::RowGap(row),
         CssProperty::ColumnGap(column),
+    ])
+}
+
+/// `transition: none | <single-transition>#`.
+///
+/// The shorthand writes all four lists, so a component no entry mentions is
+/// written as its own initial value instead of being left as it was.
+fn expand_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let lists = parse_transition_shorthand(input)?;
+    Ok(vec![
+        CssProperty::TransitionProperty(lists.targets),
+        CssProperty::TransitionDuration(lists.durations),
+        CssProperty::TransitionTimingFunction(lists.timings),
+        CssProperty::TransitionDelay(lists.delays),
     ])
 }
 

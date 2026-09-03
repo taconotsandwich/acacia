@@ -12,7 +12,9 @@ use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
-use crate::property::{Color, LengthPercentage, LengthPercentageAuto, TimingFunction};
+use crate::property::{
+    Color, LengthPercentage, LengthPercentageAuto, StepPosition, Steps, TimingFunction,
+};
 
 /// One value an interpolating property moves between.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -170,6 +172,24 @@ fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
     bezier_component(y1, y2, u)
 }
 
+/// Where a staircase stands at a linear progress value `t` in [0, 1].
+///
+/// The count is how many equal jumps the movement is made of; the position is
+/// which of the interval's ends they happen at, which is what decides whether
+/// the first jump is already behind the movement when it starts and whether
+/// the last one lands on the end value.
+fn stepped(steps: Steps, t: f32) -> f32 {
+    let count = steps.count as f32;
+    let climbed = (t * count).floor();
+    let value = match steps.position {
+        StepPosition::JumpStart => (climbed + 1.0) / count,
+        StepPosition::JumpEnd => climbed / count,
+        StepPosition::JumpNone => climbed / (count - 1.0),
+        StepPosition::JumpBoth => (climbed + 1.0) / (count + 1.0),
+    };
+    value.clamp(0.0, 1.0)
+}
+
 /// Apply a CSS timing function to a linear progress value `t` in [0, 1].
 pub fn ease(timing: TimingFunction, t: f32) -> f32 {
     match timing {
@@ -178,6 +198,10 @@ pub fn ease(timing: TimingFunction, t: f32) -> f32 {
         TimingFunction::EaseIn => cubic_bezier(0.42, 0.0, 1.0, 1.0, t),
         TimingFunction::EaseOut => cubic_bezier(0.0, 0.0, 0.58, 1.0, t),
         TimingFunction::EaseInOut => cubic_bezier(0.42, 0.0, 0.58, 1.0, t),
+        TimingFunction::CubicBezier(curve) => {
+            cubic_bezier(curve.x1, curve.y1, curve.x2, curve.y2, t)
+        }
+        TimingFunction::Steps(staircase) => stepped(staircase, t),
     }
 }
 
@@ -214,7 +238,14 @@ impl Segment {
     }
 
     /// The value the segment holds `elapsed_secs` after it started.
+    ///
+    /// A negative elapsed time is a movement that has not begun: it is waiting
+    /// out a delay, and what is on screen until it does is the value it starts
+    /// from, whatever its pacing would make of a progress of zero.
     pub fn value_at(&self, elapsed_secs: f32) -> AnimatableValue {
+        if elapsed_secs < 0.0 {
+            return self.start;
+        }
         let eased = ease(self.timing, self.progress(elapsed_secs));
         interpolate(&self.start, &self.end, eased)
     }
@@ -262,7 +293,10 @@ pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -
 
     let value = segment.value_at(elapsed_secs);
     row.set_animatable_value(style, &value);
-    let running = segment.progress(elapsed_secs) < 1.0;
+    // A movement that has not begun still has values to give: it is waiting
+    // out its delay, and landing on the end value when the wait is over is the
+    // whole point of a delayed change.
+    let running = elapsed_secs < 0.0 || segment.progress(elapsed_secs) < 1.0;
 
     // A promoted property costs nothing while it moves: the compositor scales
     // the layer the node already painted. It costs a repaint once, at the end,
