@@ -2,6 +2,11 @@
 //! it, edit it in place, and refuse anything the importer would.
 
 mod authoring;
+// The round trip writes an element the video package owns, so it is a test
+// of the builds that selected that package: without it there is no such
+// element to author and nothing to round trip.
+#[cfg(feature = "editor-package-acacia-video")]
+mod round_trip;
 mod stylesheets;
 mod templates;
 

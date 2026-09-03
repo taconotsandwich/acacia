@@ -21,9 +21,11 @@ pub mod source;
 // stated once beside the lists that declare the engine's elements and the
 // slots a runtime applies. They are re-exported here because a reader of a
 // description reads both off it, and the compiler is the only thing such a
-// reader depends on.
+// reader depends on. The compiled document itself is re-exported for the same
+// reason: compiling returns one, and a caller that depends on the compiler
+// alone could not otherwise name what it was handed.
 pub use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
+    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget, CompiledUiDocument,
 };
 pub use acacia_ui_core::{authored_element_is_void, authored_element_role, UiAuthoredElementRole};
 pub use compile::{
