@@ -4,6 +4,7 @@ pub mod calc;
 pub mod cascade;
 pub mod computed;
 pub mod custom;
+pub mod custom_state;
 pub mod dimension;
 pub mod env;
 pub mod media;
@@ -14,7 +15,7 @@ pub mod selector;
 pub mod specified;
 pub mod units;
 
-pub use acacia_ui_api::UiPropertyId;
+pub use acacia_ui_api::{UiPropertyId, UiStateId};
 pub use animation::{AnimatableValue, Composited, Sample, Segment};
 pub use authoring::{
     style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
@@ -22,6 +23,7 @@ pub use authoring::{
 pub use cascade::{condition_flip_readers, container_flip_readers, StyleContext, StyleResolver};
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
+pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};
 pub use dimension::{parse_angle, parse_time, Angle};
 pub use env::EnvError;
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};

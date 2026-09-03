@@ -305,6 +305,78 @@ fn a_text_write_to_an_element_with_children_is_refused() {
 }
 
 #[test]
+fn a_custom_state_is_written_by_name_and_read_back_by_the_same_name() {
+    let mut state = state();
+    let panel_handle = handle(&state, "panel");
+    let panel = node(&state, "panel");
+
+    assert_eq!(
+        presentation_state(&state, panel_handle, "expanded"),
+        Ok(false)
+    );
+    assert_eq!(
+        set_presentation_state(&mut state, panel_handle, "expanded", true),
+        Ok(true)
+    );
+    assert_eq!(
+        set_presentation_state(&mut state, panel_handle, "expanded", true),
+        Ok(false),
+        "setting a state that is already set is not a change"
+    );
+    assert_eq!(presentation_state(&state, panel_handle, "expanded"), Ok(true));
+    assert_eq!(
+        presentation_state(&state, panel_handle, "collapsed"),
+        Ok(false),
+        "one state says nothing about another"
+    );
+    assert_eq!(
+        state.custom_states_at(panel),
+        &[acacia_ui_style::intern_custom_state("expanded")],
+        "the element holds the interned identifier, not the name"
+    );
+
+    assert_eq!(
+        set_presentation_state(&mut state, panel_handle, "expanded", false),
+        Ok(true)
+    );
+    assert_eq!(
+        presentation_state(&state, panel_handle, "expanded"),
+        Ok(false)
+    );
+    assert!(state.custom_states_at(panel).is_empty());
+}
+
+#[test]
+fn a_state_read_does_not_intern_the_name_and_an_unknown_element_is_refused() {
+    let other = state();
+    let mut state = state();
+    let panel_handle = handle(&state, "panel");
+    let foreign = handle(&other, "panel");
+
+    assert_eq!(
+        presentation_state(&state, panel_handle, "read-but-never-set"),
+        Ok(false)
+    );
+    assert_eq!(
+        acacia_ui_style::custom_state_id("read-but-never-set"),
+        None,
+        "reading a state is not how one comes into being"
+    );
+    assert_eq!(
+        presentation_state(&state, foreign, "expanded"),
+        Err(UiCommandError::UnknownElement)
+    );
+    assert_eq!(
+        set_presentation_state(&mut state, foreign, "expanded", true),
+        Err(UiCommandError::UnknownElement)
+    );
+    assert!(
+        state.nodes.iter().all(|node| node.custom_states.is_empty()),
+        "a refused mutation must write nothing"
+    );
+}
+
+#[test]
 fn semantic_actions_resolve_from_descendants() {
     let state = state();
     let child = node(&state, "child");

@@ -5,8 +5,11 @@
 //! see each other's state, a write reaches the mount and not the document, and
 //! a handle names a node of one mount of one canvas or nothing at all.
 
-use acacia_ui_api::UiElementId;
-use acacia_ui_style::{parse_stylesheet, MediaEnvironment, StyleContext, StyleResolver};
+use acacia_ui_api::{UiElementId, UiStateId};
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::{
+    intern_custom_state, parse_stylesheet, MediaEnvironment, StyleContext, StyleResolver,
+};
 
 use super::*;
 
@@ -51,6 +54,7 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
         Ok(true)
     );
     assert!(first.write_class_at(panel, "active", true));
+    assert!(first.write_custom_state_at(panel, intern_custom_state("expanded"), true));
     assert!(first.set_value_at(panel, "data-open", "true"));
 
     // The other canvas mounted the same document and sees none of it.
@@ -69,6 +73,7 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
         .classes_at(panel)
         .iter()
         .any(|class| class == "active"));
+    assert!(second.custom_states_at(panel).is_empty());
     assert_eq!(second.value_at(panel, "data-open"), None);
 
     // And the document itself still says what the author wrote.
@@ -206,5 +211,125 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
         state.dom().node(switch).attribute("checked"),
         Some("false"),
         "the authored attribute is never rewritten"
+    );
+}
+
+#[test]
+fn a_state_a_surface_set_matches_while_the_document_authors_none() {
+    let mut dom = DomTree::new();
+    let panel = dom.add_node(dom.root, "div");
+    let mut state = mount_built(dom);
+    let sheet =
+        parse_stylesheet("div:state(expanded) { opacity: 0.5; }").expect("test css must parse");
+    let opacity = |state: &MountedUiInstance| {
+        StyleResolver::resolve(
+            &state.view(),
+            panel,
+            None,
+            std::slice::from_ref(&sheet),
+            StyleContext::on(MediaEnvironment::default()),
+        )
+        .opacity
+    };
+    let expanded = intern_custom_state("expanded");
+
+    assert_eq!(opacity(&state), 1.0);
+
+    assert!(state.write_custom_state_at(panel, expanded, true));
+    assert!(state.custom_state_at(panel, expanded));
+    assert_eq!(
+        opacity(&state),
+        0.5,
+        "the rule matches the state the surface set"
+    );
+    assert!(
+        state.dom().node(panel).attributes.is_empty(),
+        "a custom state is never an authored attribute"
+    );
+
+    assert!(state.write_custom_state_at(panel, expanded, false));
+    assert_eq!(
+        opacity(&state),
+        1.0,
+        "clearing the state unmatches the rule"
+    );
+}
+
+#[test]
+fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
+    let mut dom = DomTree::new();
+    let panel = dom.add_node(dom.root, "div");
+    let label = dom.add_node(panel, "span");
+    let mut state = mount_built(dom);
+    let expanded = intern_custom_state("expanded");
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+
+    assert!(state.write_custom_state_at(panel, expanded, true));
+
+    assert!(state.nodes[panel as usize]
+        .dirty
+        .contains(DirtyFlags::STYLE_DIRTY));
+    assert!(
+        state.nodes[label as usize]
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY),
+        "a rule the state matches inherits into the subtree"
+    );
+    assert!(
+        !state.nodes[panel as usize]
+            .dirty
+            .contains(DirtyFlags::LAYOUT_DIRTY),
+        "a state costs a restyle, and what the restyle finds decides the rest"
+    );
+
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+    assert!(
+        !state.write_custom_state_at(panel, expanded, true),
+        "setting a state that is already set is not a change"
+    );
+    assert!(state.nodes[panel as usize].dirty.is_empty());
+}
+
+#[test]
+fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
+    let document = Arc::new(crate::tests::document(MARKUP));
+    let mut first = MountedUiInstance::new(Arc::clone(&document), None);
+    let mut second = MountedUiInstance::new(Arc::clone(&document), None);
+    let panel = node(&first, "panel");
+    let handle = first.identify(panel);
+    let expanded = intern_custom_state("expanded");
+
+    assert_eq!(first.write_custom_state(handle, expanded, true), Ok(true));
+    assert_eq!(first.custom_state(handle, expanded), Ok(true));
+    assert_eq!(
+        second.write_custom_state(handle, expanded, true),
+        Err(UiHandleRefusal::ForeignInstance)
+    );
+    assert_eq!(
+        second.custom_state(handle, expanded),
+        Err(UiHandleRefusal::ForeignInstance)
+    );
+
+    let mut remounted = MountedUiInstance::new(Arc::clone(&document), None);
+    remounted.adopt_identity_of(&first);
+    assert_eq!(
+        remounted.write_custom_state(handle, expanded, true),
+        Err(UiHandleRefusal::Stale)
+    );
+    assert!(
+        remounted
+            .nodes
+            .iter()
+            .all(|node| node.custom_states.is_empty()),
+        "a refused write stores nothing"
+    );
+    assert_eq!(
+        first.custom_state(handle, UiStateId::ZERO),
+        Ok(false),
+        "the reserved identity names no state anywhere"
     );
 }

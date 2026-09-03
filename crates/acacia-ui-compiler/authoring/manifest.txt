@@ -180,6 +180,7 @@ entry f3fa0dd8-7b1a-56bd-8e65-ea569ec694f8 property text-decoration-style acacia
 entry f5e7487f-0455-56cc-b2d1-dd9db25a7faa property opacity acacia-ui-style.property.opacity coverage=ui_style_cascade
 entry f6517e0f-024d-512e-b1da-13d183988eba element p acacia-ui-core.element.p coverage=ui_document_text
 entry f741c660-0401-5912-9a74-04b286b3db14 property max-width acacia-ui-style.property.max-width coverage=ui_style_cascade
+entry f9892c22-2383-530d-98b4-70c649a4d37c pseudo-class state acacia-ui-style.pseudo-class.state coverage=ui_style_selectors
 entry fac03038-36d0-50c4-87d5-f22a998d31b6 property flex-grow acacia-ui-style.property.flex-grow coverage=ui_style_cascade
 entry fc94b89c-39c3-582b-93b2-cb3053f3ea7a property flex-wrap acacia-ui-style.property.flex-wrap coverage=ui_style_cascade
 entry fe93d847-88a9-5b79-b611-ec3a33909574 attribute default acacia-ui-core.attribute.default coverage=ui_components

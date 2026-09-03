@@ -1,10 +1,12 @@
 //! What the selector engine and the cascade see of a mounted document.
 //!
 //! Matching runs against the instance, not against the authored tree: a class
-//! toggled at runtime, a control that was checked, a value that was typed and
-//! the pseudo state the input pass recomputed all decide which rules apply.
+//! toggled at runtime, a control that was checked, a value that was typed, a
+//! custom state a surface set and the pseudo state the input pass recomputed
+//! all decide which rules apply.
 //! Structure and authored identity come from the shared document underneath.
 
+use acacia_ui_api::UiStateId;
 use acacia_ui_style::{Declaration, DomAccess, PseudoState};
 
 use super::MountedDom;
@@ -63,5 +65,9 @@ impl DomAccess for MountedDom<'_> {
 
     fn is_disabled(&self, idx: u32) -> bool {
         MountedDom::is_disabled(*self, idx)
+    }
+
+    fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
+        MountedDom::has_custom_state(*self, idx, state)
     }
 }

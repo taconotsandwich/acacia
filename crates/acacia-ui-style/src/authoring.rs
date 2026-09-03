@@ -43,6 +43,7 @@ const PSEUDO_CLASSES: &[&str] = &[
     "last-child",
     "checked",
     "disabled",
+    "state",
 ];
 
 /// Every style surface an author may write.

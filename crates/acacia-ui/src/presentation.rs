@@ -11,7 +11,7 @@
 mod selection;
 mod value;
 
-use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId};
+use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiStateId};
 
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance};
@@ -110,6 +110,40 @@ pub fn set_presentation_class(
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     Ok(state.write_class_at(node, class_name, enabled))
+}
+
+/// Set or clear one custom presentation state on an element.
+///
+/// The name is interned once, so the identifier this writes is the one
+/// `:state(name)` carries and the one the presentation `TrySetState` command
+/// addresses the same state by. Nothing about the name is stored on the
+/// element: what it holds is the identifier.
+///
+/// Returns whether the mutation changed anything.
+pub fn set_presentation_state(
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    state_name: &str,
+    enabled: bool,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    let custom_state: UiStateId = acacia_ui_style::intern_custom_state(state_name);
+    Ok(state.write_custom_state_at(node, custom_state, enabled))
+}
+
+/// Whether one custom presentation state is set on an element.
+///
+/// A name nothing has interned yet is a state no element can have, so it
+/// answers `false` without interning it: reading is not how a state comes into
+/// being.
+pub fn presentation_state(
+    state: &MountedUiInstance,
+    element: UiElementId,
+    state_name: &str,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    Ok(acacia_ui_style::custom_state_id(state_name)
+        .is_some_and(|custom_state| state.custom_state_at(node, custom_state)))
 }
 
 /// The semantic command a click on `node_index` stands for: the nearest

@@ -1,5 +1,6 @@
 use std::fmt;
 
+use acacia_ui_api::UiStateId;
 use cssparser::{Parser, ParserInput, ToCss};
 use precomputed_hash::PrecomputedHash;
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
@@ -12,6 +13,7 @@ use selectors::parser::{self, NonTSPseudoClass, ParseRelative, SelectorImpl};
 use selectors::Element;
 use selectors::SelectorList;
 
+use crate::custom_state::{custom_state_name, intern_custom_state};
 use crate::pseudo::PseudoState;
 use crate::specified::Declaration;
 
@@ -67,6 +69,16 @@ pub trait DomAccess {
     /// Whether the node's control is disabled, surfacing `DomNode::is_disabled`
     /// to the `:disabled` selector. Defaults to `false`.
     fn is_disabled(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether one custom presentation state is set on the node, answering the
+    /// `:state()` selector. The state is the identifier
+    /// [`crate::custom_state::intern_custom_state`] handed out for the name the
+    /// author wrote, which is the same identifier the surface that set the
+    /// state was given. Defaults to `false` for a tree that carries no
+    /// runtime state.
+    fn has_custom_state(&self, _idx: u32, _state: UiStateId) -> bool {
         false
     }
 }
@@ -172,6 +184,10 @@ pub enum PseudoClass {
     LastChild,
     Checked,
     Disabled,
+    /// `:state(name)`, carrying the identifier the name was interned under
+    /// rather than the name itself, so matching compares two numbers and the
+    /// state a runtime surface set is the state the selector asks about.
+    State(UiStateId),
 }
 
 impl ToCss for PseudoClass {
@@ -184,6 +200,15 @@ impl ToCss for PseudoClass {
             PseudoClass::LastChild => dest.write_str(":last-child"),
             PseudoClass::Checked => dest.write_str(":checked"),
             PseudoClass::Disabled => dest.write_str(":disabled"),
+            PseudoClass::State(state) => {
+                // The identifier came from interning the name, so the store
+                // still holds it and the canonical text an author reads back
+                // is the name they wrote.
+                let name = custom_state_name(*state).unwrap_or_default();
+                dest.write_str(":state(")?;
+                cssparser::serialize_identifier(&name, dest)?;
+                dest.write_str(")")
+            }
         }
     }
 }
@@ -257,6 +282,28 @@ impl<'i> parser::Parser<'i> for SelectorParser {
                 location: _location,
             }),
         }
+    }
+
+    /// `:state(name)` is the one functional pseudo-class this engine has.
+    ///
+    /// The name is interned as it is parsed, so the rule carries the same
+    /// identifier the presentation surface is given for that name and matching
+    /// never compares strings. A `:state()` with anything but one identifier
+    /// inside it is refused, and the rule carrying it is dropped with the
+    /// diagnostic every unsupported selector gets.
+    fn parse_non_ts_functional_pseudo_class<'t>(
+        &self,
+        name: cssparser::CowRcStr<'i>,
+        parser: &mut Parser<'i, 't>,
+        _after_part: bool,
+    ) -> Result<PseudoClass, cssparser::ParseError<'i, Self::Error>> {
+        if name.as_ref() != "state" {
+            return Err(parser.new_custom_error(
+                selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement(name),
+            ));
+        }
+        let state = parser.expect_ident()?.as_ref().to_owned();
+        Ok(PseudoClass::State(intern_custom_state(&state)))
     }
 }
 
@@ -469,6 +516,7 @@ impl<'a> Element for UiElement<'a> {
             }
             PseudoClass::Checked => self.dom.is_checked(self.index),
             PseudoClass::Disabled => self.dom.is_disabled(self.index),
+            PseudoClass::State(state) => self.dom.has_custom_state(self.index, *state),
         }
     }
 

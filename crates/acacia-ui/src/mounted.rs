@@ -3,9 +3,9 @@
 //! A [`UIDocument`] is what the author wrote: immutable, shareable, and the
 //! same for every canvas that mounts it. A [`MountedUiInstance`] is what one
 //! canvas made of it -- computed styles, dirty flags, layout nodes, control
-//! state, runtime text, classes and style overrides -- and it is the only half
-//! anything mutates. Two canvases mounting the same `Arc<UIDocument>` therefore
-//! hover, scroll, type and restyle independently.
+//! state, runtime text, classes, custom states and style overrides -- and it is
+//! the only half anything mutates. Two canvases mounting the same
+//! `Arc<UIDocument>` therefore hover, scroll, type and restyle independently.
 //!
 //! Per-node mounted state is a column of [`MountedNode`] parallel to the
 //! document's nodes: index `i` of `nodes` is index `i` of `document.dom.nodes`.
@@ -20,6 +20,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
+use acacia_ui_api::UiStateId;
 use acacia_ui_controls::TextSelection;
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::{PaintList, UiDynamicSourceId};
@@ -66,6 +67,10 @@ pub struct MountedNode {
     pub(crate) text: Option<String>,
     /// The runtime class list, or `None` while it is still the authored one.
     pub(crate) classes: Option<Vec<String>>,
+    /// The custom presentation states set on this node, by the identifiers the
+    /// one interned store handed out, in ascending order. A document never
+    /// authors one: a state exists because a runtime surface set it.
+    pub(crate) custom_states: Vec<UiStateId>,
     /// Style overrides written at runtime, in write order.
     pub(crate) presentation: Vec<Declaration>,
     /// The dynamic image source a package attached to this element, when one
@@ -109,6 +114,7 @@ impl MountedNode {
             values: Vec::new(),
             text: None,
             classes: None,
+            custom_states: Vec::new(),
             presentation: Vec::new(),
             dynamic_image: None,
             visible: true,

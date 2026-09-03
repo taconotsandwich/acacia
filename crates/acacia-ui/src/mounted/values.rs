@@ -1,11 +1,11 @@
-//! What a mounted instance made of the document: control values, text, classes
-//! and style overrides.
+//! What a mounted instance made of the document: control values, text, classes,
+//! custom states and style overrides.
 //!
 //! Every write here is the instance's. The authored document keeps saying what
 //! the author wrote, so a reload or a second mount of the same document starts
 //! from the authored baseline again.
 
-use acacia_ui_api::{UiElementId, UiPropertyId};
+use acacia_ui_api::{UiElementId, UiPropertyId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiDynamicSourceId;
 use acacia_ui_style::{descriptor, Declaration, PresentationRefusal};
@@ -130,6 +130,23 @@ impl<'a> MountedDom<'a> {
         }
     }
 
+    /// The custom presentation states set on this element, in ascending
+    /// identifier order.
+    ///
+    /// They are the identifiers the one interned store handed out, which is
+    /// what `:state()` matches against: nothing here keeps the names.
+    pub fn custom_states(self, idx: u32) -> &'a [UiStateId] {
+        &self.nodes[idx as usize].custom_states
+    }
+
+    /// Whether one custom presentation state is set on this element.
+    pub fn has_custom_state(self, idx: u32, state: UiStateId) -> bool {
+        self.nodes[idx as usize]
+            .custom_states
+            .binary_search(&state)
+            .is_ok()
+    }
+
     /// The style overrides written onto this element at runtime.
     pub fn presentation(self, idx: u32) -> &'a [Declaration] {
         &self.nodes[idx as usize].presentation
@@ -183,6 +200,44 @@ impl MountedUiInstance {
     /// The classes the element at `idx` matches with.
     pub fn classes_at(&self, idx: u32) -> &[String] {
         self.view().classes(idx)
+    }
+
+    /// The custom presentation states set on the element at `idx`.
+    pub fn custom_states_at(&self, idx: u32) -> &[UiStateId] {
+        self.view().custom_states(idx)
+    }
+
+    /// Whether the element at `idx` has one custom presentation state.
+    pub fn custom_state_at(&self, idx: u32, state: UiStateId) -> bool {
+        self.view().has_custom_state(idx, state)
+    }
+
+    /// Set or clear one custom presentation state on the element at `idx`,
+    /// reporting whether it changed.
+    ///
+    /// A state is one of the things rules select on, so a change costs what a
+    /// class toggle costs: this element restyles, and so does everything that
+    /// inherits from it. Nothing else is recomputed, because a state is not a
+    /// value, a box or a glyph.
+    pub fn write_custom_state_at(&mut self, idx: u32, state: UiStateId, enabled: bool) -> bool {
+        let states = &mut self.nodes[idx as usize].custom_states;
+        let changed = match (states.binary_search(&state), enabled) {
+            (Err(slot), true) => {
+                states.insert(slot, state);
+                true
+            }
+            (Ok(slot), false) => {
+                states.remove(slot);
+                true
+            }
+            _ => false,
+        };
+        if changed {
+            // Restyling computes what the rules this state matches actually
+            // cost.
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
+        changed
     }
 
     /// The dynamic image source attached to the element at `idx`.
@@ -412,5 +467,33 @@ impl MountedUiInstance {
     ) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.write_class_at(element, class_name, enabled))
+    }
+
+    /// Whether the element `handle` names has one custom presentation state.
+    ///
+    /// This is what the presentation `TryGetState` command reads: the state is
+    /// the identifier `acacia_ui_style::intern_custom_state` handed out for a
+    /// name, so a caller asks about exactly what `:state()` matches.
+    pub fn custom_state(
+        &self,
+        handle: UiElementId,
+        state: UiStateId,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        Ok(self.custom_state_at(element, state))
+    }
+
+    /// Set or clear one custom presentation state on the element `handle`
+    /// names, reporting whether it changed.
+    ///
+    /// This is what the presentation `TrySetState` command writes.
+    pub fn write_custom_state(
+        &mut self,
+        handle: UiElementId,
+        state: UiStateId,
+        enabled: bool,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        Ok(self.write_custom_state_at(element, state, enabled))
     }
 }
