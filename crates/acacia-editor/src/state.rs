@@ -156,14 +156,14 @@ use inspector_rows::editor_kind_for_script_value;
 use node_instances::ExpansionMeta;
 pub use node_model::Node;
 pub use node_placement::NewNodeParent;
-pub(crate) use reference_field_commands::SerializedReferenceFieldValue;
 pub use reference_field_commands::{
-    SerializedReferenceEditorMetadata, SerializedReferenceTypeDefaults,
+    SerializedReferenceEditorMetadata, SerializedReferenceFieldValue,
+    SerializedReferenceTypeDefaults,
 };
 pub use script_model::{
     script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
 };
-pub use snapshot::{EditorDirtyState, EditorPanelSnapshot};
+pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapshot};
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};
 pub use tool::EditorTool;
 pub use views::{

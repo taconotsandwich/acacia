@@ -12,14 +12,16 @@ use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-use super::args::node_targets_arg;
+use super::args::{component_type_arg, node_targets_arg, property_path_arg};
 use super::registry::inspector_editor_descriptor_value;
 use super::schema::{
-    attached_component_descriptors, component_schema_value, inspector_context_value,
+    attached_component_descriptors, component_descriptor, component_schema_value,
+    inspector_context_value, missing_component_manifest_response, property_reference_value,
+    property_value_for_field,
 };
 use super::scripts::node_scripts_value;
 use crate::host::{object, string_arg};
-use crate::state::EditorPanelSnapshot;
+use crate::state::{EditorPanelSnapshot, EditorStateError};
 
 pub(in crate::host) fn answer(
     snapshot: &EditorPanelSnapshot,
@@ -40,6 +42,7 @@ pub(in crate::host) fn answer(
         InspectionRoute::InspectionInspectorEditorRegistryGetRegisteredEditors => {
             registered_editors(snapshot)
         }
+        InspectionRoute::InspectionInspectorGetValue => inspector_get_value(snapshot, request),
         _ => return None,
     })
 }
@@ -184,4 +187,123 @@ fn missing_node_response(node_id: &str) -> EditorHostResponse {
         EditorHostErrorKind::State,
         format!("Node '{node_id}' was not found."),
     )
+}
+
+/// Read one component property from the published snapshot.
+///
+/// Reference-typed fields resolve through the serialized-reference roles the
+/// inspector state publishes alongside the expanded nodes, so this needs no
+/// session to walk the field-map metadata itself.
+pub(in crate::host) fn inspector_get_value(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let entity = match string_arg(request, "node") {
+        Ok(entity) => entity,
+        Err(response) => return response,
+    };
+    let component = match component_type_arg(request) {
+        Ok(component) => component,
+        Err(response) => return response,
+    };
+    let path = match property_path_arg(request) {
+        Ok(path) => path,
+        Err(response) => return response,
+    };
+    if !snapshot.component_manifest_available {
+        return missing_component_manifest_response();
+    }
+    let Some(descriptor) = component_descriptor(&snapshot.component_descriptors, &component) else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("Component '{component}' is not in the descriptor manifest."),
+        );
+    };
+    let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
+    let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("Component '{}' has no field '{root}'.", descriptor.name),
+        );
+    };
+    let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("Node '{entity}' was not found."),
+        );
+    };
+    let Some(table) = node
+        .components
+        .get(&descriptor.name)
+        .and_then(acacia_binary::Value::as_table)
+    else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!(
+                "Component '{}' is not attached to node '{entity}'.",
+                descriptor.name
+            ),
+        );
+    };
+    if field.ty.contains_reference() {
+        return reference_value(snapshot, &entity, &descriptor.name, &path);
+    }
+    if path != root {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!(
+                "Component '{}' has no scalar field '{path}'.",
+                descriptor.name
+            ),
+        );
+    }
+    EditorHostResponse::success(Some(property_value_for_field(
+        &field.ty,
+        table.get(&field.name),
+        field.default_value.as_ref(),
+        Some(&node.refs),
+    )))
+}
+
+fn reference_value(
+    snapshot: &EditorPanelSnapshot,
+    entity: &str,
+    component: &str,
+    path: &str,
+) -> EditorHostResponse {
+    let missing_role = || {
+        EditorStateError::InvalidComponentInput {
+            component: component.to_string(),
+            field: path.to_string(),
+            value: String::new(),
+            message: "field-map metadata has no serialized-reference role at this path".to_string(),
+        }
+        .to_string()
+    };
+    let value = snapshot
+        .component_reference_values
+        .iter()
+        .find(|entry| entry.node_id == entity && entry.component == component)
+        .map_or_else(
+            || Err(missing_role()),
+            |entry| match &entry.values {
+                Ok(values) => values
+                    .iter()
+                    .find(|(role_path, _)| role_path == path)
+                    .map(|(_, value)| value.clone())
+                    .ok_or_else(missing_role),
+                Err(error) => Err(error.clone()),
+            },
+        );
+    match value {
+        Ok(value) => EditorHostResponse::success(Some(property_reference_value(
+            value.reference_id,
+            value.concrete_type_id,
+            &value.declared_type,
+        ))),
+        Err(error) => EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("Reference value unavailable: {error}"),
+        ),
+    }
 }

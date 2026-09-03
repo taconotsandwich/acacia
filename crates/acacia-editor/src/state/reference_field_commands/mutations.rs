@@ -92,43 +92,6 @@ impl EditorState {
         self.set_node_reference_type(node_id, ReferenceFieldOwner::Script(script), field, type_id)
     }
 
-    pub(crate) fn component_reference_value(
-        &self,
-        node_id: &str,
-        component: &str,
-        field: &str,
-    ) -> Result<SerializedReferenceFieldValue, EditorStateError> {
-        let node = self
-            .expanded_nodes
-            .iter()
-            .find(|node| node.id == node_id)
-            .or_else(|| self.nodes.iter().find(|node| node.id == node_id))
-            .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
-        let role = self
-            .component_reference_roles(node, component)?
-            .into_iter()
-            .find(|role| role.path == field)
-            .ok_or_else(|| {
-                invalid_component_input(
-                    component,
-                    field,
-                    "",
-                    "field-map metadata has no serialized-reference role at this path",
-                )
-            })?;
-        Ok(SerializedReferenceFieldValue {
-            reference_id: role.target,
-            concrete_type_id: (role.target != 0)
-                .then(|| {
-                    node.refs
-                        .get(role.target)
-                        .map(SerializedReferenceEntry::type_id)
-                })
-                .flatten(),
-            declared_type: role.declared_type,
-        })
-    }
-
     pub(in crate::state) fn mutate_node_component_reference_collection(
         &mut self,
         node_id: &str,

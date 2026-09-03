@@ -5,6 +5,7 @@ use acacia_engine_packages::ResolvedEnginePackages;
 use acacia_import::ImporterMetadata;
 use acacia_node::NodeFile;
 
+use super::reference_field_commands::SerializedReferenceFieldValue;
 use super::tool::EditorTool;
 use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
@@ -138,6 +139,23 @@ pub struct EditorPanelSnapshot {
     /// Session-owned.
     #[cfg(feature = "editor-package-acacia-graph")]
     pub graph_node_create_options: Vec<GraphNodeCreateOption>,
+    /// Serialized-reference field values for every attached component that
+    /// declares one, keyed by node and component. State-owned: it is built from
+    /// the expanded node graph and the field-map metadata the state holds.
+    pub component_reference_values: Vec<ComponentReferenceValues>,
+}
+
+/// The serialized-reference field values one component contributes on one node.
+///
+/// `Inspection.Inspector.GetValue` reads a single path out of this; carrying the
+/// whole set lets the snapshot answer it without the expanded node graph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComponentReferenceValues {
+    pub node_id: String,
+    pub component: String,
+    /// Every reference role path on the component paired with its value, or the
+    /// field-map failure that replaces the whole set.
+    pub values: Result<Vec<(String, SerializedReferenceFieldValue)>, String>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

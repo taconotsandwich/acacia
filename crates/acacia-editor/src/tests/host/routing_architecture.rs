@@ -5,6 +5,7 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     let route_src = include_str!("../../host/routes/inspection.rs");
     let args_src = include_str!("../../host/routes/inspection/args.rs");
     let components_src = include_str!("../../host/routes/inspection/components.rs");
+    let queries_src = include_str!("../../host/routes/inspection/queries.rs");
     let registry_src = include_str!("../../host/routes/inspection/registry.rs");
     let schema_src = include_str!("../../host/routes/inspection/schema.rs");
     let schema_value_src = include_str!("../../host/routes/inspection/schema/value.rs");
@@ -87,7 +88,6 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         );
     }
     for helper in [
-        "inspector_get_value_route",
         "inspector_array_edit_route",
         "inspector_set_value_route",
         "inspector_reset_component_route",
@@ -101,6 +101,19 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !route_src.contains(&format!("fn {helper}(")),
             "inspection route dispatch must not own property value helper `{helper}`"
+        );
+    }
+    // The property value read is served from a published snapshot, so it lives
+    // with the other snapshot queries rather than with the session-bound value
+    // mutations.
+    assert!(
+        queries_src.contains("pub(in crate::host) fn inspector_get_value("),
+        "inspection queries module must own the snapshot-served `inspector_get_value`"
+    );
+    for module_src in [values_src, route_src] {
+        assert!(
+            !module_src.contains("fn inspector_get_value_route("),
+            "the inspector value read must not move back onto the session route path"
         );
     }
     for helper in [

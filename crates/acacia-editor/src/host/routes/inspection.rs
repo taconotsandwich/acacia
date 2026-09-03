@@ -52,7 +52,9 @@ pub(in crate::host) fn dispatch(
         InspectionRoute::InspectionInspectorSetScriptEnabled => {
             session.inspector_set_script_enabled_route(request)
         }
-        InspectionRoute::InspectionInspectorGetValue => session.inspector_get_value_route(request),
+        InspectionRoute::InspectionInspectorGetValue => {
+            queries::inspector_get_value(&session.snapshot(), request)
+        }
         InspectionRoute::InspectionInspectorSetValue => session.inspector_set_value_route(request),
         InspectionRoute::InspectionInspectorArrayEdit => {
             session.inspector_array_edit_route(request)
