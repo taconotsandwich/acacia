@@ -12,7 +12,7 @@ use crate::compile::component::{
 };
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement};
+use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 
 /// The content one use site supplies for one slot.
 #[derive(Clone, Debug)]
@@ -31,7 +31,7 @@ impl DocumentBuilder<'_> {
         source: &UiSourceDocument,
         index: u32,
         definition: &ComponentDefinition,
-        line: u32,
+        range: UiSourceRange,
     ) -> Option<Vec<SlotFill>> {
         let Some(node) = source.node(index) else {
             return Some(Vec::new());
@@ -56,15 +56,16 @@ impl DocumentBuilder<'_> {
                 default.push(*child);
                 continue;
             }
-            let Some(slot) = self.filled_slot(element, child_node.line) else {
+            let Some(slot) = self.filled_slot(element, child_node.range()) else {
                 rejected = true;
                 continue;
             };
             let content = child_node.children.clone();
-            rejected |= !self.record_fill(definition, slot, content, child_node.line, &mut fills);
+            rejected |=
+                !self.record_fill(definition, slot, content, child_node.range(), &mut fills);
         }
         if !default.is_empty() {
-            rejected |= !self.record_fill(definition, None, default, line, &mut fills);
+            rejected |= !self.record_fill(definition, None, default, range, &mut fills);
         }
         (!rejected).then_some(fills)
     }
@@ -76,12 +77,12 @@ impl DocumentBuilder<'_> {
         definition: &ComponentDefinition,
         slot: Option<String>,
         content: Vec<u32>,
-        line: u32,
+        range: UiSourceRange,
         fills: &mut Vec<SlotFill>,
     ) -> bool {
-        if !definition.slots.contains(&slot) {
+        if !definition.holds_slot(&slot) {
             self.error(
-                line,
+                range,
                 UiCompileErrorKind::UnknownSlot {
                     component: definition.name.clone(),
                     name: slot,
@@ -90,7 +91,7 @@ impl DocumentBuilder<'_> {
             return false;
         }
         if fills.iter().any(|fill| fill.slot == slot) {
-            self.error(line, UiCompileErrorKind::DuplicateFill { name: slot });
+            self.error(range, UiCompileErrorKind::DuplicateFill { name: slot });
             return false;
         }
         fills.push(SlotFill { slot, content });
@@ -151,8 +152,12 @@ impl DocumentBuilder<'_> {
 
     /// The slot one `<ui-fill>` supplies, reporting a name that is no
     /// identity: a fill is read once per use site, so this is its only check.
-    fn filled_slot(&mut self, element: &UiSourceElement, line: u32) -> Option<Option<String>> {
-        let named = slot_identity(element, SLOT_ATTRIBUTE, line, &mut self.pending);
+    fn filled_slot(
+        &mut self,
+        element: &UiSourceElement,
+        range: UiSourceRange,
+    ) -> Option<Option<String>> {
+        let named = slot_identity(element, SLOT_ATTRIBUTE, range, &mut self.pending);
         self.drain_pending();
         named
     }

@@ -324,7 +324,7 @@ fn dropped_css_is_reported_on_the_authored_line() {
     };
     assert_eq!(diagnostic.reason, CssDropReason::UnknownProperty);
     assert_eq!(diagnostic.property.as_deref(), Some("wiggle"));
-    assert_eq!(error.line, 4);
+    assert_eq!(error.line(), 4);
 }
 
 #[test]

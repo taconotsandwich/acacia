@@ -17,7 +17,7 @@ use std::ops::Range;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
-use super::{authoring::check, UI_ELEMENT_ID_ATTR};
+use super::{authoring::check, LOCAL_ID_ATTRIBUTE};
 
 /// Where a new element sits relative to a target element.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

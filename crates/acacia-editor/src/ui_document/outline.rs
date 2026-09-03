@@ -5,9 +5,9 @@
 //! interprets a value; the inspector and the cascade do that from the same
 //! tree.
 
-use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_compiler::{authored_element_role, UiAuthoredElementRole, UiSourceDocument};
 
-use super::{element_children, local_id, takes_authoring_identity, UiDocumentOutlineRow};
+use super::{element_children, local_id, UiDocumentOutlineRow};
 
 /// Every authored element under the document body, depth-first.
 pub fn outline_rows(source: &UiSourceDocument) -> Vec<UiDocumentOutlineRow> {
@@ -30,7 +30,7 @@ fn push_row(
     // An element that never takes an authoring identity is not a row, but what
     // it contains still is: the outline shows the author's elements, at the
     // depth their authored ancestors put them.
-    if !takes_authoring_identity(&element.tag) {
+    if authored_element_role(&element.tag) == UiAuthoredElementRole::Document {
         for child in element_children(source, index) {
             push_row(source, child, depth, rows);
         }

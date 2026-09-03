@@ -92,7 +92,7 @@ pub(super) fn element_tag(start: &BytesStart<'_>) -> String {
 pub(super) fn element_id(start: &BytesStart<'_>) -> Result<Option<String>, HtmlSpanError> {
     for attr in start.attributes() {
         let attr = attr.map_err(|err| HtmlSpanError::Scan(err.to_string()))?;
-        if attr.key.as_ref() == UI_ELEMENT_ID_ATTR.as_bytes() {
+        if attr.key.as_ref() == LOCAL_ID_ATTRIBUTE.as_bytes() {
             let value = attr
                 .normalized_value(XmlVersion::Implicit1_0)
                 .map_err(|err| HtmlSpanError::Scan(err.to_string()))?

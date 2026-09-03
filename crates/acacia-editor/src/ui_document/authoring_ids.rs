@@ -10,10 +10,10 @@ use std::collections::HashSet;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
-use acacia_ui_compiler::is_authoring_identity;
+use acacia_ui_compiler::{authored_element_role, is_authoring_identity, UiAuthoredElementRole};
 
 use super::html_spans::{escape_attribute_value, HtmlSpanError};
-use super::{authoring::check, takes_authoring_identity, UiDocumentError, UI_ELEMENT_ID_ATTR};
+use super::{authoring::check, UiDocumentError, LOCAL_ID_ATTRIBUTE};
 
 pub fn add_missing_authoring_ids(markup: &str) -> Result<(String, usize), UiDocumentError> {
     let mut reader = Reader::from_str(markup);
@@ -66,7 +66,7 @@ fn queue_missing_authoring_id(
     insertions: &mut Vec<(usize, String)>,
 ) -> Result<(), UiDocumentError> {
     let tag = String::from_utf8_lossy(start.name().as_ref()).into_owned();
-    if !takes_authoring_identity(&tag) {
+    if authored_element_role(&tag) == UiAuthoredElementRole::Document {
         return Ok(());
     }
 
@@ -80,7 +80,7 @@ fn queue_missing_authoring_id(
             .map_err(|err| scan_error(&err))?
             .into_owned();
         match key.as_str() {
-            UI_ELEMENT_ID_ATTR => authored_id = Some(value),
+            LOCAL_ID_ATTRIBUTE => authored_id = Some(value),
             "id" => html_id = Some(value),
             _ => {}
         }
@@ -100,7 +100,7 @@ fn queue_missing_authoring_id(
     insertions.push((
         offset,
         format!(
-            " {UI_ELEMENT_ID_ATTR}=\"{}\"",
+            " {LOCAL_ID_ATTRIBUTE}=\"{}\"",
             escape_attribute_value(&id, b'"')
         ),
     ));

@@ -42,6 +42,7 @@ fn element_node(tag: &str, line: u32) -> UiSourceNode {
         parent: None,
         children: Vec::new(),
         line,
+        end_line: line,
         kind: UiSourceNodeKind::Element(UiSourceElement {
             tag: tag.to_owned(),
             attributes: Vec::new(),
@@ -49,13 +50,23 @@ fn element_node(tag: &str, line: u32) -> UiSourceNode {
     }
 }
 
+/// A run of text ending on `line`.
+///
+/// The tokenizer reports where a token ends, so a run written across several
+/// lines began as many lines earlier as it holds newlines.
 fn text_node(text: String, line: u32) -> UiSourceNode {
     UiSourceNode {
         parent: None,
         children: Vec::new(),
-        line,
+        line: line.saturating_sub(newlines(&text)),
+        end_line: line,
         kind: UiSourceNodeKind::Text(text),
     }
+}
+
+/// How many lines a run of text carries past the one it starts on.
+fn newlines(text: &str) -> u32 {
+    text.bytes().filter(|byte| *byte == b'\n').count() as u32
 }
 
 fn push_attributes(node: &mut UiSourceNode, attrs: &[Attribute], skip_existing: bool) {
@@ -76,8 +87,10 @@ fn append_text(data: &mut SinkData, parent: usize, text: StrTendril, line: u32) 
         return;
     }
     if let Some(last) = data.nodes[parent].children.last().copied() {
-        if let UiSourceNodeKind::Text(existing) = &mut data.nodes[last as usize].kind {
+        let node = &mut data.nodes[last as usize];
+        if let UiSourceNodeKind::Text(existing) = &mut node.kind {
             existing.push_str(&text);
+            node.end_line = line;
             return;
         }
     }
@@ -246,8 +259,6 @@ impl TreeSink for SourceSink {
 
     fn mark_script_already_started(&self, _node: &usize) {}
 
-    fn pop(&self, _node: &usize) {}
-
     fn associate_with_form(
         &self,
         _target: &usize,
@@ -265,10 +276,39 @@ impl TreeSink for SourceSink {
     }
 }
 
+/// Lift every node's last line to cover everything it holds.
+///
+/// The parser never says an element closed: a generic end tag truncates its
+/// stack of open elements without telling the sink. So an element's last line
+/// is the last line of what it holds, which is the line its closing tag stands
+/// on whenever anything at all separates the two -- the newline before it is
+/// itself a run of text the element holds.
+fn close_ranges(nodes: &mut [UiSourceNode], root: u32) {
+    let mut order = Vec::with_capacity(nodes.len());
+    let mut open = vec![root];
+    while let Some(index) = open.pop() {
+        order.push(index);
+        open.extend(nodes[index as usize].children.iter().copied());
+    }
+    for index in order.into_iter().rev() {
+        let node = &nodes[index as usize];
+        let end = node.end_line;
+        let Some(parent) = node.parent else {
+            continue;
+        };
+        let parent = &mut nodes[parent as usize];
+        if end > parent.end_line {
+            parent.end_line = end;
+        }
+    }
+}
+
 /// Parse `markup` into source nodes and the index of the document element.
 pub(crate) fn parse_source(markup: &str) -> (Vec<UiSourceNode>, u32) {
     let sink = SourceSink::new();
-    html5ever::parse_document(sink, html5ever::ParseOpts::default())
+    let (mut nodes, root) = html5ever::parse_document(sink, html5ever::ParseOpts::default())
         .from_utf8()
-        .one(markup.as_bytes())
+        .one(markup.as_bytes());
+    close_ranges(&mut nodes, root);
+    (nodes, root)
 }

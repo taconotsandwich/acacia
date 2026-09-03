@@ -10,10 +10,14 @@ use acacia_ui_core::compiled::{
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind};
+use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
 
 /// The authored attribute that names an element inside its document.
-const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
+///
+/// One statement of the identity attribute: the compiler reads it here, and
+/// every reader that stamps or preserves an identity -- the editor included --
+/// names it from here rather than spelling the string again.
+pub const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
 
 impl DocumentBuilder<'_> {
     /// Compile the node at `index` and everything under it.
@@ -24,10 +28,11 @@ impl DocumentBuilder<'_> {
         parent: Option<CompiledNodeId>,
     ) -> Option<CompiledNodeId> {
         let node = source.node(index)?;
+        let range = node.range();
         match &node.kind {
-            UiSourceNodeKind::Text(text) => Some(self.push_text(text, node.line, parent)),
+            UiSourceNodeKind::Text(text) => Some(self.push_text(text, range, parent)),
             UiSourceNodeKind::Element(element) => {
-                Some(self.push_element(source, index, element, node.line, parent))
+                Some(self.push_element(source, index, element, range, parent))
             }
         }
     }
@@ -56,7 +61,7 @@ impl DocumentBuilder<'_> {
             match element.tag.as_str() {
                 COMPONENT_TAG | FILL_TAG => return,
                 USE_TAG => {
-                    return self.expand_use(source, index, element, node.line, parent, out);
+                    return self.expand_use(source, index, element, node.range(), parent, out);
                 }
                 SLOT_TAG => {
                     return self.expand_slot(source, index, element, parent, out);
@@ -77,10 +82,10 @@ impl DocumentBuilder<'_> {
     fn push_text(
         &mut self,
         text: &str,
-        line: u32,
+        range: UiSourceRange,
         parent: Option<CompiledNodeId>,
     ) -> CompiledNodeId {
-        let text = self.intern_substituted(text, line);
+        let text = self.intern_substituted(text, range);
         let instance = self.expansion.instance;
         self.push(
             CompiledNode {
@@ -88,7 +93,7 @@ impl DocumentBuilder<'_> {
                 instance,
                 kind: CompiledNodeKind::Text(text),
             },
-            line,
+            range.start,
         )
     }
 
@@ -97,10 +102,10 @@ impl DocumentBuilder<'_> {
         source: &UiSourceDocument,
         index: u32,
         element: &UiSourceElement,
-        line: u32,
+        range: UiSourceRange,
         parent: Option<CompiledNodeId>,
     ) -> CompiledNodeId {
-        let entry = self.declared_element(&element.tag, line);
+        let entry = self.declared_element(&element.tag, range);
         let tag = self.strings.intern(&element.tag);
         let instance = self.expansion.instance;
         let id = self.push(
@@ -117,13 +122,13 @@ impl DocumentBuilder<'_> {
                     children: Vec::new(),
                 }),
             },
-            line,
+            range.start,
         );
         if let Some(entry) = entry {
             self.record_package_element(&entry, id);
         }
 
-        let compiled = self.compile_attributes(element, index, id, line);
+        let compiled = self.compile_attributes(element, index, id, range);
         let children = self.compile_children(source, index, id);
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
@@ -137,19 +142,19 @@ impl DocumentBuilder<'_> {
         if let Some(text) = slot {
             self.text_slots.push(CompiledTextSlot { element: id, text });
         }
-        self.record_bindings(element, id, slot.is_some(), line);
+        self.record_bindings(element, id, slot.is_some(), range);
         id
     }
 
     /// The manifest entry that declares `<tag>`, or an error naming it.
-    fn declared_element(&mut self, tag: &str, line: u32) -> Option<UiAuthoringEntry> {
+    fn declared_element(&mut self, tag: &str, range: UiSourceRange) -> Option<UiAuthoringEntry> {
         let entry = self
             .manifest
             .entry(UiAuthoringEntryKind::Element, tag)
             .cloned();
         if entry.is_none() {
             self.error(
-                line,
+                range,
                 UiCompileErrorKind::UnknownElement {
                     tag: tag.to_owned(),
                 },
@@ -197,11 +202,11 @@ impl DocumentBuilder<'_> {
         element: &UiSourceElement,
         index: u32,
         id: CompiledNodeId,
-        line: u32,
+        range: UiSourceRange,
     ) -> CompiledAttributes {
         let mut compiled = CompiledAttributes::default();
         for (name, value) in &element.attributes {
-            let value = &self.substitute(value, line);
+            let value = &self.substitute(value, range);
             match name.as_str() {
                 "id" => compiled.dom_id = Some(self.strings.intern(value)),
                 "class" => {
@@ -210,9 +215,9 @@ impl DocumentBuilder<'_> {
                         .map(|class| self.strings.intern(class))
                         .collect()
                 }
-                "style" => compiled.inline_style = self.compile_inline_style(value, line),
+                "style" => compiled.inline_style = self.compile_inline_style(value, range),
                 LOCAL_ID_ATTRIBUTE => {
-                    compiled.local_id = self.compile_local_id(value, index, id, line)
+                    compiled.local_id = self.compile_local_id(value, index, id, range)
                 }
                 _ if CompiledBindingTarget::from_attribute(name).is_some() => {}
                 _ => {
@@ -239,15 +244,15 @@ impl DocumentBuilder<'_> {
         value: &str,
         index: u32,
         element: CompiledNodeId,
-        line: u32,
+        range: UiSourceRange,
     ) -> Option<CompiledStringId> {
         if value.is_empty() {
-            self.error(line, UiCompileErrorKind::EmptyLocalId);
+            self.error(range, UiCompileErrorKind::EmptyLocalId);
             return None;
         }
         if !is_authoring_identity(value) {
             self.error(
-                line,
+                range,
                 UiCompileErrorKind::InvalidLocalId {
                     value: value.to_owned(),
                 },
@@ -263,7 +268,7 @@ impl DocumentBuilder<'_> {
         match declared {
             Some(declarer) if declarer != index => {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::DuplicateLocalId {
                         value: value.to_owned(),
                     },

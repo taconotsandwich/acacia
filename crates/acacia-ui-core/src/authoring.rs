@@ -114,6 +114,41 @@ const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
 /// Attributes the slot surface reads.
 const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 
+/// What the engine does with an authored element.
+///
+/// An author writes three kinds of element and the difference is not a matter
+/// of taste: the document's own frame carries the file rather than any
+/// content, a compiler definition is read and expanded away, and everything
+/// else mounts. Stating it beside the lists that declare those elements keeps
+/// every reader -- the compiler, the importer, the editor -- asking one place
+/// what an element is instead of keeping a tag table of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiAuthoredElementRole {
+    /// The document's own frame: read for structure and stylesheets, never
+    /// mounted, and never given an authoring identity.
+    Document,
+    /// A compiler definition: expanded away before a runtime sees it.
+    Definition,
+    /// An element that mounts.
+    Mounted,
+}
+
+/// What `tag` is to the engine.
+///
+/// An element no fragment declares is still described as mounting: whether it
+/// exists at all is the manifest's answer, not this one.
+pub fn authored_element_role(tag: &str) -> UiAuthoredElementRole {
+    let lowered = tag.to_ascii_lowercase();
+    let name = lowered.as_str();
+    if DOCUMENT_ELEMENTS.contains(&name) {
+        return UiAuthoredElementRole::Document;
+    }
+    if COMPONENT_ELEMENTS.contains(&name) || SLOT_ELEMENTS.contains(&name) {
+        return UiAuthoredElementRole::Definition;
+    }
+    UiAuthoredElementRole::Mounted
+}
+
 /// Every element and attribute the engine itself implements.
 ///
 /// # Panics

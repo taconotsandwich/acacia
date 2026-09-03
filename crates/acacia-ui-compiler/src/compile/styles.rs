@@ -10,7 +10,7 @@ use acacia_ui_style::{
 
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::UiSourceDocument;
+use crate::source::{UiSourceDocument, UiSourceRange};
 
 impl DocumentBuilder<'_> {
     /// Compile every `<style>` block in the document and record every linked
@@ -74,12 +74,12 @@ impl DocumentBuilder<'_> {
     pub(crate) fn compile_inline_style(
         &mut self,
         style: &str,
-        line: u32,
+        range: UiSourceRange,
     ) -> Vec<CompiledDeclaration> {
         let (declarations, diagnostics) = parse_inline_style_with_diagnostics(style);
         for diagnostic in &diagnostics {
             self.error(
-                line,
+                range,
                 UiCompileErrorKind::DroppedCss {
                     diagnostic: diagnostic.clone(),
                 },
@@ -93,7 +93,7 @@ impl DocumentBuilder<'_> {
         for diagnostic in diagnostics {
             let line = block_line.saturating_add(diagnostic.location.line.saturating_sub(1));
             self.error(
-                line,
+                UiSourceRange::line(line),
                 UiCompileErrorKind::DroppedCss {
                     diagnostic: diagnostic.clone(),
                 },

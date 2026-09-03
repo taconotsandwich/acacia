@@ -6,6 +6,8 @@
 
 mod sink;
 
+use std::fmt;
+
 use crate::source::sink::parse_source;
 
 /// One authored document, as written.
@@ -83,6 +85,64 @@ impl UiSourceDocument {
     pub fn attribute(&self, index: u32, name: &str) -> Option<&str> {
         self.node(index)?.element()?.attribute(name)
     }
+
+    /// The authored lines the node at `index` covers.
+    pub fn range(&self, index: u32) -> Option<UiSourceRange> {
+        self.node(index).map(UiSourceNode::range)
+    }
+}
+
+/// The authored lines something covers, counting from one.
+///
+/// A range is the source a reader is being pointed at: one line for a void
+/// element or a run of text written on one, and from where an element opens
+/// through the last line of what it holds otherwise. Line zero is the document
+/// as a whole, which is what a problem with no place in the markup is reported
+/// against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct UiSourceRange {
+    /// The first line covered.
+    pub start: u32,
+    /// The last line covered, never before `start`.
+    pub end: u32,
+}
+
+impl UiSourceRange {
+    /// The range covering `line` alone.
+    pub const fn line(line: u32) -> Self {
+        Self {
+            start: line,
+            end: line,
+        }
+    }
+
+    /// The range from `start` through `end`, or `start` alone when the two
+    /// arrive out of order.
+    pub const fn new(start: u32, end: u32) -> Self {
+        Self {
+            start,
+            end: if end > start { end } else { start },
+        }
+    }
+
+    /// Whether this range covers one line.
+    pub const fn is_single_line(self) -> bool {
+        self.start == self.end
+    }
+
+    /// Whether this range names a place in the markup at all.
+    pub const fn is_document(self) -> bool {
+        self.start == 0
+    }
+}
+
+impl fmt::Display for UiSourceRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_single_line() {
+            return write!(f, "line {}", self.start);
+        }
+        write!(f, "lines {}-{}", self.start, self.end)
+    }
 }
 
 /// One node of an authored document.
@@ -94,11 +154,19 @@ pub struct UiSourceNode {
     pub children: Vec<u32>,
     /// The source line the node was authored on, counting from one.
     pub line: u32,
+    /// The last source line the node covers: the last line of what it holds,
+    /// or `line` again for a void element and a run of text written on one.
+    pub end_line: u32,
     /// What the author wrote.
     pub kind: UiSourceNodeKind,
 }
 
 impl UiSourceNode {
+    /// The authored lines this node covers.
+    pub fn range(&self) -> UiSourceRange {
+        UiSourceRange::new(self.line, self.end_line)
+    }
+
     /// This node's element, or `None` when it is text.
     pub fn element(&self) -> Option<&UiSourceElement> {
         match &self.kind {

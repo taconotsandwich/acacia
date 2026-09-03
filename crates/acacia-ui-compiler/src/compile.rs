@@ -7,7 +7,7 @@ mod expand;
 mod slot;
 mod styles;
 
-pub use elements::is_authoring_identity;
+pub use elements::{is_authoring_identity, LOCAL_ID_ATTRIBUTE};
 
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
@@ -21,7 +21,7 @@ use crate::compile::component::{collect_definitions, ComponentDefinitions};
 use crate::compile::slot::SlotFill;
 
 use crate::diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
-use crate::source::parse_ui_source;
+use crate::source::{parse_ui_source, UiSourceDocument, UiSourceRange};
 
 /// Compile the document authored at `document` into compiled bytes.
 ///
@@ -34,15 +34,28 @@ pub fn compile_ui_document(
     markup: &str,
     manifest: &UiAuthoringManifest,
 ) -> Result<CompiledUiDocument, UiCompileErrors> {
-    let source = parse_ui_source(markup);
+    compile_ui_source(document, &parse_ui_source(markup), manifest)
+}
+
+/// Compile the document already parsed into `source`.
+///
+/// The parse and the compile are separate steps because a reader that means to
+/// describe a document as well as compile it -- the editor asking what an
+/// author may write, the importer reporting what is wrong -- reads one tree
+/// rather than parsing the same markup again for each answer.
+pub fn compile_ui_source(
+    document: &str,
+    source: &UiSourceDocument,
+    manifest: &UiAuthoringManifest,
+) -> Result<CompiledUiDocument, UiCompileErrors> {
     let mut pending = Vec::new();
-    let components = collect_definitions(&source, &mut pending);
+    let components = collect_definitions(source, &mut pending);
     let mut builder = DocumentBuilder::new(document, manifest);
     builder.components = components;
     builder.pending = pending;
     builder.drain_pending();
-    let root = builder.compile_node(&source, source.body(), None);
-    builder.compile_styles(&source);
+    let root = builder.compile_node(source, source.body(), None);
+    builder.compile_styles(source);
     builder.finish(root)
 }
 
@@ -76,7 +89,7 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) links: Vec<CompiledStringId>,
     pub(crate) errors: Vec<UiCompileError>,
     /// Problems found before compiling, waiting to be reported in order.
-    pub(crate) pending: Vec<(u32, UiCompileErrorKind)>,
+    pub(crate) pending: Vec<(UiSourceRange, UiCompileErrorKind)>,
 }
 
 /// The component expansion whose body is being compiled.
@@ -131,13 +144,13 @@ impl<'a> DocumentBuilder<'a> {
         }
     }
 
-    /// Report what is wrong on `line`, once.
+    /// Report what is wrong over `range`, once.
     ///
     /// A component body is compiled once per use site, so one mistake in it is
     /// found again at every use. The author wrote it once and reads it once:
-    /// the same problem on the same line is the same problem.
-    pub(crate) fn error(&mut self, line: u32, kind: UiCompileErrorKind) {
-        let error = UiCompileError::at(line, kind);
+    /// the same problem over the same source is the same problem.
+    pub(crate) fn error(&mut self, range: UiSourceRange, kind: UiCompileErrorKind) {
+        let error = UiCompileError::over(range, kind);
         if self.errors.contains(&error) {
             return;
         }

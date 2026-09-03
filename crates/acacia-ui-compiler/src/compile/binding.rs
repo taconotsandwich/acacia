@@ -8,7 +8,7 @@ use acacia_ui_core::compiled::{
 
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::UiSourceElement;
+use crate::source::{UiSourceElement, UiSourceRange};
 
 impl DocumentBuilder<'_> {
     /// Record every binding attribute the element declares.
@@ -23,13 +23,13 @@ impl DocumentBuilder<'_> {
         element: &UiSourceElement,
         id: CompiledNodeId,
         has_text_slot: bool,
-        line: u32,
+        range: UiSourceRange,
     ) {
         let declared_mode = element
             .attributes
             .iter()
             .find(|(name, _)| name == SELECTION_MODE_ATTRIBUTE)
-            .map(|(_, value)| self.substitute(value, line));
+            .map(|(_, value)| self.substitute(value, range));
         let surface = CompiledBindingSurface {
             tag: &element.tag,
             selection_mode: UiSelectionMode::from_authored(declared_mode.as_deref()),
@@ -41,7 +41,7 @@ impl DocumentBuilder<'_> {
             };
             if declared.contains(&target) {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::DuplicateBinding {
                         attribute: name.clone(),
                     },
@@ -49,10 +49,10 @@ impl DocumentBuilder<'_> {
                 continue;
             }
             declared.push(target);
-            let value = self.substitute(value, line);
+            let value = self.substitute(value, range);
             if value.is_empty() {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::EmptyBindingName {
                         attribute: name.clone(),
                     },
@@ -61,7 +61,7 @@ impl DocumentBuilder<'_> {
             }
             if value.split_whitespace().count() != 1 || value.trim() != value {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::InvalidBindingName {
                         attribute: name.clone(),
                         value,
@@ -71,7 +71,7 @@ impl DocumentBuilder<'_> {
             }
             if target == CompiledBindingTarget::Text && !has_text_slot {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::TextSlotRequired {
                         attribute: name.clone(),
                         tag: element.tag.clone(),
@@ -80,10 +80,10 @@ impl DocumentBuilder<'_> {
                 continue;
             }
             let Some(kind) = target.kind_on(&surface) else {
-                self.error(line, unbindable(target, name, &element.tag));
+                self.error(range, unbindable(target, name, &element.tag));
                 continue;
             };
-            let Some(slot) = self.binding_slot(&value, kind, line) else {
+            let Some(slot) = self.binding_slot(&value, kind, range) else {
                 continue;
             };
             self.bindings.push(CompiledBinding {
@@ -100,7 +100,12 @@ impl DocumentBuilder<'_> {
     /// one write, so a second element has to agree with the first about what
     /// the name carries. Two names that derive one identity would merge into
     /// a slot neither author wrote, so the document is rejected instead.
-    fn binding_slot(&mut self, name: &str, kind: CompiledBindingKind, line: u32) -> Option<u32> {
+    fn binding_slot(
+        &mut self,
+        name: &str,
+        kind: CompiledBindingKind,
+        range: UiSourceRange,
+    ) -> Option<u32> {
         let id = UiBindingId::from_name(name);
         let interned = self.strings.intern(name);
         let known = self
@@ -119,7 +124,7 @@ impl DocumentBuilder<'_> {
         if slot.name != interned {
             let other = self.strings.get(slot.name).unwrap_or_default().to_owned();
             self.error(
-                line,
+                range,
                 UiCompileErrorKind::BindingNameCollision {
                     name: name.to_owned(),
                     other,
@@ -129,7 +134,7 @@ impl DocumentBuilder<'_> {
         }
         if slot.kind != kind {
             self.error(
-                line,
+                range,
                 UiCompileErrorKind::ConflictingBindingKind {
                     name: name.to_owned(),
                     carries: slot.kind.name(),

@@ -7,7 +7,7 @@ use acacia_ui_core::compiled::{
 use crate::compile::component::{is_use_attribute, used_component, ComponentDefinition};
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement};
+use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 
 impl DocumentBuilder<'_> {
     /// Replace one `<ui-use>` with the component's body, appending whatever it
@@ -17,30 +17,30 @@ impl DocumentBuilder<'_> {
         source: &UiSourceDocument,
         index: u32,
         element: &UiSourceElement,
-        line: u32,
+        range: UiSourceRange,
         parent: Option<CompiledNodeId>,
         out: &mut Vec<CompiledNodeId>,
     ) {
-        let Some(name) = used_component(element, line, &mut self.pending) else {
+        let Some(name) = used_component(element, range, &mut self.pending) else {
             self.drain_pending();
             return;
         };
         self.drain_pending();
         let Some(definition) = self.components.get(&name).cloned() else {
-            self.error(line, UiCompileErrorKind::UnknownComponent { name });
+            self.error(range, UiCompileErrorKind::UnknownComponent { name });
             return;
         };
         if self.expansion.stack.iter().any(|open| *open == name) {
-            self.error(line, UiCompileErrorKind::RecursiveComponent { name });
+            self.error(range, UiCompileErrorKind::RecursiveComponent { name });
             return;
         }
-        let Some(arguments) = self.bind_arguments(&definition, element, line) else {
+        let Some(arguments) = self.bind_arguments(&definition, element, range) else {
             return;
         };
-        let Some(fills) = self.collect_fills(source, index, &definition, line) else {
+        let Some(fills) = self.collect_fills(source, index, &definition, range) else {
             return;
         };
-        let instance = self.push_instance(&name, line);
+        let instance = self.push_instance(&name, range.start);
         let mut stack = self.expansion.stack.clone();
         stack.push(name);
         self.open_frame(Expansion {
@@ -75,7 +75,7 @@ impl DocumentBuilder<'_> {
         &mut self,
         definition: &ComponentDefinition,
         element: &UiSourceElement,
-        line: u32,
+        range: UiSourceRange,
     ) -> Option<Vec<(String, String)>> {
         let mut arguments: Vec<(String, String)> = Vec::with_capacity(definition.params.len());
         let mut supplied: Vec<&str> = Vec::with_capacity(definition.params.len());
@@ -87,7 +87,7 @@ impl DocumentBuilder<'_> {
             supplied.push(name);
             let Some(param) = definition.param(name) else {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::UnknownComponentArgument {
                         component: definition.name.clone(),
                         name: name.clone(),
@@ -96,10 +96,10 @@ impl DocumentBuilder<'_> {
                 rejected = true;
                 continue;
             };
-            let value = self.substitute(value, line);
+            let value = self.substitute(value, range);
             if !param.param_type.accepts(&value) {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::InvalidComponentArgument {
                         name: name.clone(),
                         expected: param.param_type.name(),
@@ -117,7 +117,7 @@ impl DocumentBuilder<'_> {
             }
             let Some(default) = param.default.clone() else {
                 self.error(
-                    line,
+                    range,
                     UiCompileErrorKind::MissingComponentArgument {
                         component: definition.name.clone(),
                         name: param.name.clone(),
@@ -139,7 +139,7 @@ impl DocumentBuilder<'_> {
     /// the instance, decides that: content projected into a slot is compiled
     /// under the component that holds it but reads the scope it was written
     /// in, so a `$` written at document scope stays a `$` wherever it lands.
-    pub(crate) fn substitute(&mut self, text: &str, line: u32) -> String {
+    pub(crate) fn substitute(&mut self, text: &str, range: UiSourceRange) -> String {
         if self.expansion.stack.is_empty() || !text.contains('$') {
             return text.to_owned();
         }
@@ -159,7 +159,7 @@ impl DocumentBuilder<'_> {
                 Some(value) => out.push_str(&value),
                 None => {
                     self.error(
-                        line,
+                        range,
                         UiCompileErrorKind::UnknownComponentParam {
                             name: name.to_owned(),
                         },
@@ -175,8 +175,12 @@ impl DocumentBuilder<'_> {
     }
 
     /// Substitute `text` and intern the result.
-    pub(crate) fn intern_substituted(&mut self, text: &str, line: u32) -> CompiledStringId {
-        let text = self.substitute(text, line);
+    pub(crate) fn intern_substituted(
+        &mut self,
+        text: &str,
+        range: UiSourceRange,
+    ) -> CompiledStringId {
+        let text = self.substitute(text, range);
         self.strings.intern(&text)
     }
 
@@ -191,8 +195,8 @@ impl DocumentBuilder<'_> {
 
     /// Move everything the definition reader found into the error list.
     pub(crate) fn drain_pending(&mut self) {
-        for (line, kind) in std::mem::take(&mut self.pending) {
-            self.error(line, kind);
+        for (range, kind) in std::mem::take(&mut self.pending) {
+            self.error(range, kind);
         }
     }
 }

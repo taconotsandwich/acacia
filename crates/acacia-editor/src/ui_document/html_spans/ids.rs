@@ -54,7 +54,7 @@ pub(super) fn collect_authoring_id_spans(
         if let Some(id) = &node.id {
             let attrs = scan_attributes(bytes, &node.open_span)?;
             if let Some(attr) = attrs.iter().find(|attr| {
-                block[attr.name_range.clone()].eq_ignore_ascii_case(UI_ELEMENT_ID_ATTR)
+                block[attr.name_range.clone()].eq_ignore_ascii_case(LOCAL_ID_ATTRIBUTE)
             }) {
                 if let Some(value_range) = attr.value_range.clone() {
                     out.push((value_range, attr.quote.unwrap_or(b'"'), id.clone()));

@@ -1,4 +1,4 @@
-use super::{parse_ui_source, UiSourceNodeKind};
+use super::{parse_ui_source, UiSourceNodeKind, UiSourceRange};
 
 #[test]
 fn builds_the_authored_tree_with_parents_and_children() {
@@ -25,6 +25,40 @@ fn records_the_line_each_node_was_authored_on() {
     let span = source.element_by_tag("span").expect("the span is parsed");
     assert_eq!(source.node(div).unwrap().line, 3);
     assert_eq!(source.node(span).unwrap().line, 4);
+}
+
+#[test]
+fn an_element_covers_the_lines_from_its_opening_tag_to_its_closing_one() {
+    let markup = concat!(
+        "<html>\n<body>\n<div class=\"card\">\n",
+        "<span>hi</span>\n<img src=\"a.png\">\n",
+        "</div>\n</body>\n</html>\n"
+    );
+    let source = parse_ui_source(markup);
+
+    let div = source.element_by_tag("div").expect("the div is parsed");
+    let span = source.element_by_tag("span").expect("the span is parsed");
+    let image = source.element_by_tag("img").expect("the image is parsed");
+    assert_eq!(
+        source.range(div),
+        Some(UiSourceRange::new(3, 6)),
+        "an element covers everything it holds, not the line it opened on"
+    );
+    assert_eq!(source.range(span), Some(UiSourceRange::line(4)));
+    assert_eq!(
+        source.range(image),
+        Some(UiSourceRange::line(5)),
+        "a void element closes where it opened"
+    );
+}
+
+#[test]
+fn a_run_of_text_covers_the_lines_it_was_written_across() {
+    let source = parse_ui_source("<html>\n<body>\n<p>one\ntwo\nthree</p>\n</body>\n</html>\n");
+
+    let paragraph = source.element_by_tag("p").expect("the paragraph is parsed");
+    let text = source.node(paragraph).unwrap().children[0];
+    assert_eq!(source.range(text), Some(UiSourceRange::new(3, 5)));
 }
 
 #[test]

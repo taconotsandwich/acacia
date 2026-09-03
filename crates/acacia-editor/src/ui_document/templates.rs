@@ -5,7 +5,7 @@ use acacia_ui_compiler::UiSourceDocument;
 
 use super::{
     element_with_local_id, embedded_style_blocks, html_spans, insert_embedded_style_block,
-    local_id, ui_source, UiDocumentError, UI_ELEMENT_ID_ATTR,
+    local_id, ui_source, UiDocumentError, LOCAL_ID_ATTRIBUTE,
 };
 
 /// Editor-authorable creation defaults for one ordinary HTML element.
@@ -311,7 +311,7 @@ fn next_template_element_id(source: &UiSourceDocument, base: &str) -> String {
 /// author-facing `id`, its class, and its text.
 fn template_markup(template: &UiElementTemplateDescriptor, id: &str) -> String {
     let tag = template.tag();
-    let mut markup = format!("<{tag} {UI_ELEMENT_ID_ATTR}=\"{id}\" id=\"{id}\"");
+    let mut markup = format!("<{tag} {LOCAL_ID_ATTRIBUTE}=\"{id}\" id=\"{id}\"");
     if !template.class_name().is_empty() {
         markup.push_str(&format!(
             " class=\"{}\"",

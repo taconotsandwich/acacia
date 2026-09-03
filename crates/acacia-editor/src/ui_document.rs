@@ -8,9 +8,7 @@
 //! still compiles against the assembled authoring manifest, so an edit can
 //! never leave a document the project cannot import.
 
-pub use acacia_ui_compiler::UiSourceDocument;
-
-pub const UI_ELEMENT_ID_ATTR: &str = "data-acacia-id";
+pub use acacia_ui_compiler::{UiSourceDocument, LOCAL_ID_ATTRIBUTE};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiDocumentOutlineRow {
@@ -97,19 +95,6 @@ impl From<html_spans::HtmlSpanError> for UiDocumentError {
     }
 }
 
-/// The elements that never take an authoring identity.
-///
-/// `<html>`, `<head>` and `<body>` are the document's own frame and `<style>`
-/// and `<link>` carry stylesheet text; everything else an author writes is an
-/// element they can select, style and edit, and so carries a `data-acacia-id`.
-/// This is the only place that distinction is drawn.
-pub(crate) fn takes_authoring_identity(tag: &str) -> bool {
-    !matches!(
-        tag.to_ascii_lowercase().as_str(),
-        "html" | "head" | "body" | "style" | "link"
-    )
-}
-
 /// The element children of `index`, in source order.
 pub(crate) fn element_children(
     source: &UiSourceDocument,
@@ -130,7 +115,7 @@ pub(crate) fn element_children(
 /// The element's authoring identity, when it has one.
 pub(crate) fn local_id(source: &UiSourceDocument, index: u32) -> Option<&str> {
     source
-        .attribute(index, UI_ELEMENT_ID_ATTR)
+        .attribute(index, LOCAL_ID_ATTRIBUTE)
         .filter(|value| !value.is_empty())
 }
 
@@ -227,7 +212,7 @@ fn set_or_clear_attribute(
 
 fn is_editable_attr_name(name: &str) -> bool {
     !name.is_empty()
-        && name != UI_ELEMENT_ID_ATTR
+        && name != LOCAL_ID_ATTRIBUTE
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b':' | b'.'))

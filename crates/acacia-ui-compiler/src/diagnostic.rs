@@ -5,29 +5,43 @@ use std::fmt;
 use acacia_ui_core::compiled::CompiledUiDocumentError;
 use acacia_ui_style::CssDiagnostic;
 
+use crate::source::UiSourceRange;
+
 /// One reason a document does not compile.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiCompileError {
-    /// The authored line the problem is on, counting from one, or zero when it
-    /// belongs to the document as a whole.
-    pub line: u32,
+    /// The authored lines the problem covers: the element it is about, from
+    /// its opening tag through its closing one, so a reader is pointed at the
+    /// whole of what was rejected rather than at where it started.
+    pub range: UiSourceRange,
     /// What is wrong.
     pub kind: UiCompileErrorKind,
 }
 
 impl UiCompileError {
-    /// A problem on `line`.
+    /// A problem on `line` alone.
     pub fn at(line: u32, kind: UiCompileErrorKind) -> Self {
-        Self { line, kind }
+        Self::over(UiSourceRange::line(line), kind)
+    }
+
+    /// A problem covering `range`.
+    pub fn over(range: UiSourceRange, kind: UiCompileErrorKind) -> Self {
+        Self { range, kind }
+    }
+
+    /// The first authored line the problem is on, or zero when it belongs to
+    /// the document as a whole.
+    pub fn line(&self) -> u32 {
+        self.range.start
     }
 }
 
 impl fmt::Display for UiCompileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.line == 0 {
+        if self.range.is_document() {
             return write!(f, "{}", self.kind);
         }
-        write!(f, "line {}: {}", self.line, self.kind)
+        write!(f, "{}: {}", self.range, self.kind)
     }
 }
 
@@ -130,6 +144,72 @@ pub enum UiCompileErrorKind {
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]
     InvalidDocument(CompiledUiDocumentError),
+}
+
+impl UiCompileErrorKind {
+    /// The value compilation refused, when one was written.
+    ///
+    /// The message already says it, but a reader that means to put the value
+    /// back in front of the author -- a field to correct, a name to rename --
+    /// needs the value itself rather than the sentence it appears in.
+    pub fn rejected_value(&self) -> Option<&str> {
+        match self {
+            Self::UnknownElement { tag } | Self::UnbindableTarget { tag, .. } => Some(tag),
+            Self::InvalidLocalId { value }
+            | Self::DuplicateLocalId { value }
+            | Self::InvalidBindingName { value, .. }
+            | Self::InvalidComponentName { value, .. }
+            | Self::InvalidComponentParamName { value }
+            | Self::UnknownComponentParamType { value, .. }
+            | Self::InvalidComponentArgument { value, .. } => Some(value),
+            Self::DuplicateComponent { name }
+            | Self::UnknownComponent { name }
+            | Self::RecursiveComponent { name }
+            | Self::DuplicateComponentParam { name }
+            | Self::UnknownComponentParam { name }
+            | Self::UnknownComponentArgument { name, .. }
+            | Self::MissingComponentArgument { name, .. }
+            | Self::BindingNameCollision { name, .. }
+            | Self::ConflictingBindingKind { name, .. } => Some(name),
+            Self::DuplicateSlot { name, .. }
+            | Self::DuplicateFill { name }
+            | Self::UnknownSlot { name, .. } => name.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// What would have been accepted in place of the rejected value.
+    ///
+    /// Stated as the authored words themselves -- a type name, a mode, the
+    /// list of what a parameter may be -- so a reader can offer them as
+    /// choices without reading the message back.
+    pub fn expected(&self) -> Option<&str> {
+        match self {
+            Self::SelectionModeRequired { mode, .. } => Some(mode),
+            Self::UnknownComponentParamType { available, .. } => Some(available),
+            Self::InvalidComponentArgument { expected, .. } => Some(expected),
+            Self::ConflictingBindingKind { carries, .. } => Some(carries),
+            _ => None,
+        }
+    }
+
+    /// The authored attribute the problem is about, when one names it.
+    pub fn attribute(&self) -> Option<&str> {
+        match self {
+            Self::EmptyBindingName { attribute }
+            | Self::InvalidBindingName { attribute, .. }
+            | Self::TextSlotRequired { attribute, .. }
+            | Self::DuplicateBinding { attribute }
+            | Self::UnbindableTarget { attribute, .. }
+            | Self::SelectionModeRequired { attribute, .. }
+            | Self::MissingComponentName { attribute, .. }
+            | Self::InvalidComponentName { attribute, .. } => Some(attribute),
+            Self::EmptyLocalId | Self::InvalidLocalId { .. } | Self::DuplicateLocalId { .. } => {
+                Some(crate::compile::LOCAL_ID_ATTRIBUTE)
+            }
+            _ => None,
+        }
+    }
 }
 
 /// How a slot is named in a message.
