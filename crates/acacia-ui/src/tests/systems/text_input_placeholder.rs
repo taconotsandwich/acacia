@@ -28,9 +28,9 @@ fn placeholder_frame(world: &mut World) {
     ui_paint_system(world);
 }
 
-/// Glyphs painted for `node` itself. Derived display text is shaped under the
-/// control's own index, so for an `<input>` this is exactly the hint or preedit
-/// it painted; a committed value lives in a text child, not here.
+/// Glyphs painted for `node` itself. A text input's display text is derived and
+/// shaped under the control's own index, so for an `<input>` this is exactly
+/// what the field showed: its preedit, its value, or its hint.
 fn node_glyphs(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<UiTextInstance> {
     canvas(world, entity)
         .geometry_cache
@@ -174,16 +174,21 @@ fn typing_a_value_takes_the_display_back_from_the_placeholder() {
     type_frame(&mut world, [20.0, 14.0], "Ada");
     placeholder_frame(&mut world);
 
-    {
-        let state = canvas(&world, entity);
-        assert_eq!(state.direct_text_content(input).as_deref(), Some("Ada"));
-        assert!(
-            !state.shaped_text.contains_key(&input),
-            "a populated field drops the shape its placeholder left behind"
-        );
-        assert!(!state.shaped_text_keys.contains_key(&input));
-    }
-    assert!(node_glyphs(&world, entity, input).is_empty());
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(input).as_deref(),
+        Some("Ada")
+    );
+    assert_eq!(
+        derived_text(&world, entity, input).as_deref(),
+        Some("Ada"),
+        "the value takes the display the hint had"
+    );
+    let glyphs = node_glyphs(&world, entity, input);
+    assert!(!glyphs.is_empty(), "a populated field paints what it holds");
+    assert!(
+        !glyphs.iter().any(is_muted),
+        "a value is not a hint: it paints at the field's own colour"
+    );
     assert_eq!(
         painted_muted_glyphs(&world),
         0,
@@ -198,7 +203,12 @@ fn clearing_a_value_brings_the_placeholder_back() {
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "A");
     placeholder_frame(&mut world);
-    assert!(node_glyphs(&world, entity, input).is_empty());
+    let valued = node_glyphs(&world, entity, input);
+    assert!(
+        !valued.is_empty(),
+        "the value took the display from the hint"
+    );
+    assert!(!valued.iter().any(is_muted));
 
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     placeholder_frame(&mut world);

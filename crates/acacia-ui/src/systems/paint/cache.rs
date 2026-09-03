@@ -82,11 +82,21 @@ pub(super) fn paint_node_cached(
     let direct_text = view.dom.direct_text_nodes(idx).next();
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
-    let placeholder_color =
-        crate::systems::controls::placeholder_display_text(view, composition, idx)
-            .map(|_| crate::systems::controls::placeholder_color(style));
+    let placeholder = crate::systems::controls::placeholder_display_text(view, composition, idx);
+    let placeholder_color = placeholder.map(|_| crate::systems::controls::placeholder_color(style));
     let active_composition = composition.filter(|active| active.control == idx);
-    let control_shape_node = active_composition.map_or(direct_text, |_| Some(idx));
+    // A text input's display text is derived rather than authored, so the shape
+    // under its own index is the one it paints: the preedit, the value, or the
+    // hint. A hint is displayed rather than held, so a field showing one
+    // measures its caret against no text at all. Every other element paints the
+    // text child it was authored with.
+    let control_shape_node = if !crate::systems::controls::is_text_input(view, idx) {
+        direct_text
+    } else if placeholder.is_none() && shaped_text.contains_key(&idx) {
+        Some(idx)
+    } else {
+        None
+    };
     let control_shaped = control_shape_node.and_then(|text_node| shaped_text.get(&text_node));
     let control_text = control_shape_node
         .and_then(|text_node| shaped_text_keys.get(&text_node))

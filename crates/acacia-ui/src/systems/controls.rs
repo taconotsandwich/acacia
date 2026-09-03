@@ -263,20 +263,28 @@ pub(super) fn placeholder_display_text<'a>(
 }
 
 /// The display text a text input derives instead of storing in the DOM: the IME
-/// composition while composing, otherwise the placeholder of an empty field.
-/// `None` means the control paints its committed text children as authored.
+/// preedit while composing, the committed value once the field holds one, and
+/// the placeholder only while it holds neither.
+///
+/// `<input>` is an empty element, so a field's value is never an authored text
+/// run a parent paints for it -- it is written onto the element itself and has
+/// to be derived here to be shaped at all. `None` means the element paints the
+/// text children it was authored with, which is what every other element does.
 pub(super) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Option<String> {
     let view = state.view();
     if !is_text_input(view, idx) {
         return None;
     }
+    let committed = view.direct_text_content(idx).unwrap_or_default();
     if let Some(composition) = state
         .text_composition
         .as_ref()
         .filter(|active| active.control == idx)
     {
-        let committed = view.direct_text_content(idx).unwrap_or_default();
         return Some(composition.display_text(&committed));
+    }
+    if !committed.is_empty() {
+        return Some(committed);
     }
     placeholder_display_text(view, None, idx).map(str::to_owned)
 }
