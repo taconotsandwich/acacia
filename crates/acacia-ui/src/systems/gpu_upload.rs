@@ -5,8 +5,9 @@ use acacia_ecs::{Resource, World};
 use acacia_image::Texture;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    BatchKind, NineSliceSource, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageGpuInstance,
-    UiOverlayDrawList, UiPipelineRes, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiCanvasDrawEntry, UiDrawList, UiDynamicImageSources, UiGpuBuffers,
+    UiImageGpuInstance, UiImageSource, UiOverlayDrawList, UiPipelineRes, UiScreenCameraDrawList,
+    UiWorldSpaceDrawList,
 };
 use acacia_ui_text::GlyphAtlas;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -150,6 +151,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     );
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
+    let dynamic_sources = resources.borrow::<UiDynamicImageSources>();
     let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
         return;
     };
@@ -158,6 +160,11 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     let pipeline_res = &*pipeline_res;
     let atlas = &mut *atlas;
     let gpu_buffers = &mut *gpu_buffers;
+    // An element that unmounted took its source out of the registry; this is
+    // where its texture and bind group go with it.
+    if let Some(dynamic_sources) = dynamic_sources.as_deref() {
+        gpu_buffers.retain_dynamic_sources(dynamic_sources);
+    }
 
     let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
         gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
@@ -280,6 +287,7 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     );
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
+    let dynamic_sources = resources.borrow::<UiDynamicImageSources>();
     let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
         return;
     };
@@ -287,6 +295,9 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     let pipeline_res = &*pipeline_res;
     let atlas = &mut *atlas;
     let gpu_buffers = &mut *gpu_buffers;
+    if let Some(dynamic_sources) = dynamic_sources.as_deref() {
+        gpu_buffers.retain_dynamic_sources(dynamic_sources);
+    }
 
     let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
         gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
@@ -348,7 +359,14 @@ pub(super) fn ui_image_keys_into(
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
         }
-        let Some(key) = batch.image_key.as_deref() else {
+        // Only catalog images are resolved through the asset server. A
+        // dynamic source's pixels come from its owner, so asking the catalog
+        // for it would be asking for a key that does not exist.
+        let Some(key) = batch
+            .image_source
+            .as_ref()
+            .and_then(UiImageSource::asset_key)
+        else {
             continue;
         };
         if seen.insert(key.to_string()) {
@@ -438,10 +456,10 @@ fn resolve_referenced_ui_images_into(
         let Some(image) = handle.get() else {
             continue;
         };
-        if gpu_buffers.image_bind_group(key).is_none() {
+        if gpu_buffers.asset_bind_group(key).is_none() {
             gpu_buffers.ensure_image_texture(gpu, pipeline_res, key, &image)?;
         }
-        if gpu_buffers.image_bind_group(key).is_some() {
+        if gpu_buffers.asset_bind_group(key).is_some() {
             sprite_uvs.insert(key.clone(), ordinary_image_resolution(&image));
         }
     }
@@ -480,10 +498,16 @@ fn resolve_ui_image_instances_in_place(
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
         }
-        let Some(key) = batch.image_key.as_deref() else {
+        let Some(source) = batch.image_source.as_ref() else {
             continue;
         };
-        let resolved = sprite_uvs.get(key).copied();
+        // A dynamic source resolves to nothing in the catalog, which leaves its
+        // UVs at 0..1 and its natural size at the quad -- the same geometry a
+        // catalog image whose texture has not arrived yet is drawn with.
+        let resolved = source
+            .asset_key()
+            .and_then(|key| sprite_uvs.get(key))
+            .copied();
         let start = batch.instance_start as usize;
         let end = start
             .saturating_add(batch.instance_count as usize)

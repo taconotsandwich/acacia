@@ -52,13 +52,13 @@ pub fn resolve_sprite_ui_image(
     let atlas = atlas_handle.get()?;
     let texture = atlas.texture.as_ref()?;
     let image = texture.get()?;
-    if context.gpu_buffers.image_bind_group(key).is_none() {
+    if context.gpu_buffers.asset_bind_group(key).is_none() {
         context
             .gpu_buffers
             .ensure_image_texture(context.gpu, context.pipeline_res, key, &image)
             .ok()?;
     }
-    context.gpu_buffers.image_bind_group(key)?;
+    context.gpu_buffers.asset_bind_group(key)?;
     Some(sprite_ui_image_uv(&sprite, &atlas))
 }
 

@@ -1,4 +1,6 @@
-use crate::instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{
+    UiImageInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+};
 use crate::paint_list::PaintList;
 
 pub struct UiPainter {
@@ -147,7 +149,7 @@ impl UiPainter {
             }
         }
         list.images.push(UiImageInstance {
-            key: key.into(),
+            source: UiImageSource::Asset(key.into()),
             instance: UiTextInstance {
                 position: [x, y],
                 size: [w, h],

@@ -21,8 +21,9 @@ pub const VIDEO_RUNTIME_EXTENSION: &str = "acacia-video.ui";
 /// The behavior suite that covers the video surface.
 const VIDEO_SUITE: &str = "video_ui";
 
-/// The attributes a `<video>` element accepts.
-const VIDEO_ATTRIBUTES: &[&str] = &["autoplay", "loop", "playback-speed"];
+/// The attributes a `<video>` element accepts. This is also the set the
+/// mounted extension may write: a package writes what it published.
+pub(crate) const VIDEO_ATTRIBUTES: &[&str] = &["autoplay", "loop", "playback-speed"];
 
 /// The video package's authoring surface.
 ///

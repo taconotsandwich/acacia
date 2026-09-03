@@ -46,14 +46,14 @@ fn sprite_image_uvs_rewrite_matching_image_batches() {
             instance_start: 0,
             instance_count: 2,
             scissor: None,
-            image_key: Some("hero".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("hero".to_string())),
         },
         UiBatch {
             kind: BatchKind::Image,
             instance_start: 2,
             instance_count: 1,
             scissor: None,
-            image_key: Some("background".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("background".to_string())),
         },
     ];
 
@@ -98,7 +98,7 @@ fn resolve_background_for_test(
         instance_start: 0,
         instance_count: 1,
         scissor: None,
-        image_key: Some("image".to_string()),
+        image_source: Some(acacia_ui_paint::UiImageSource::Asset("image".to_string())),
     }];
     let mut resolved = HashMap::new();
     resolved.insert(
@@ -251,35 +251,35 @@ fn ui_image_keys_reuses_seen_scratch() {
             instance_start: 0,
             instance_count: 1,
             scissor: None,
-            image_key: Some("hero".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("hero".to_string())),
         },
         UiBatch {
             kind: BatchKind::Image,
             instance_start: 1,
             instance_count: 1,
             scissor: None,
-            image_key: Some("hero".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("hero".to_string())),
         },
         UiBatch {
             kind: BatchKind::Image,
             instance_start: 2,
             instance_count: 0,
             scissor: None,
-            image_key: Some("ignored".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("ignored".to_string())),
         },
         UiBatch {
             kind: BatchKind::Rect,
             instance_start: 0,
             instance_count: 1,
             scissor: None,
-            image_key: Some("not-image".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("not-image".to_string())),
         },
         UiBatch {
             kind: BatchKind::Image,
             instance_start: 3,
             instance_count: 1,
             scissor: None,
-            image_key: Some("background".to_string()),
+            image_source: Some(acacia_ui_paint::UiImageSource::Asset("background".to_string())),
         },
     ];
     let mut keys = Vec::new();

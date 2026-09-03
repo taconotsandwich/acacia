@@ -5,8 +5,9 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, NineSliceSource, UiBackgroundImageLayout, UiBackgroundPositionAxis,
     UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBatch, UiCanvasDrawEntry,
-    UiDrawList, UiImageInstance, UiImageLength, UiOverlayDrawList, UiPainter, UiRectInstance,
-    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength, UiImageSource,
+    UiOverlayDrawList, UiPainter, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
+    UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue,

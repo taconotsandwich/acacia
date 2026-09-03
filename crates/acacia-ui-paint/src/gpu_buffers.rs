@@ -1,13 +1,15 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::{ImageFormat, Texture};
 
+use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{UiImageGpuInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 use crate::pipeline::UiPipelineRes;
 
 mod allocation;
+mod dynamic;
 mod images;
 mod uploads;
 
@@ -117,11 +119,13 @@ pub struct ImageTextureEntry {
     pub bind_group: acacia_gpu::api::BindGroup,
 }
 
-pub struct UiSurfaceRgbaUpload<'a> {
-    pub key: u32,
-    pub width: u32,
-    pub height: u32,
-    pub rgba: &'a [u8],
+/// One dynamic source's GPU residency: the texture its frames land in, the
+/// bind group that samples it, and the revision that was last uploaded.
+pub struct DynamicSourceEntry {
+    pub texture: acacia_gpu::api::Texture,
+    pub view: acacia_gpu::api::TextureView,
+    pub bind_group: acacia_gpu::api::BindGroup,
+    pub revision: u64,
 }
 
 pub struct UiGpuBuffers {
@@ -140,10 +144,6 @@ pub struct UiGpuBuffers {
     pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
     pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
     pub image_bg: Option<acacia_gpu::api::BindGroup>,
-    /// Per-surface-key bind groups for per-frame image surfaces (e.g. several
-    /// `<Video>` elements), so each can sample its own texture. Keyed by the
-    /// `video:<n>` surface key; static background images use `image_textures`.
-    pub image_bind_groups: HashMap<u32, acacia_gpu::api::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
@@ -154,10 +154,11 @@ pub struct UiGpuBuffers {
 
     pub image_textures: HashMap<String, ImageTextureEntry>,
 
-    /// Persistent textures for per-frame-updated background images (e.g. video),
-    /// keyed by texture key. Reused across frames; a texture is reallocated only
-    /// when its dimensions change.
-    pub video_surfaces: HashMap<u32, (acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>,
+    /// Persistent GPU residency for dynamic image sources, one entry per
+    /// registered source. Each owns its own texture, so several sources are
+    /// presented in the same frame; a texture is reallocated only when its
+    /// dimensions change.
+    dynamic_sources: HashMap<UiDynamicSourceId, DynamicSourceEntry>,
 
     /// The layouts the cached bind groups above were created from.
     /// `UiPipelineRes` is rebuilt whenever the render target format changes,

@@ -2,7 +2,9 @@ use std::collections::HashMap;
 
 use acacia_ecs::Resource;
 
-use crate::instance::{UiImageDrawInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{
+    UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
@@ -36,10 +38,9 @@ pub struct UiBatch {
     pub instance_start: u32,
     pub instance_count: u32,
     pub scissor: Option<[u32; 4]>,
-    /// Source key for `Image` batches. For static background images this is the
-    /// image path; for a `<Video>` surface it is the `video:<n>` sentinel (see
-    /// `UiGpuBuffers::image_bind_group`). `None` for non-image batches.
-    pub image_key: Option<String>,
+    /// Where an `Image` batch's pixels come from: a catalog key, or the
+    /// dynamic source one mounted element owns. `None` for non-image batches.
+    pub image_source: Option<UiImageSource>,
 }
 
 #[derive(Clone)]

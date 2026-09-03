@@ -7,6 +7,7 @@
 
 use acacia_ui_api::{UiElementId, UiPropertyId};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_paint::UiDynamicSourceId;
 use acacia_ui_style::{descriptor, Declaration, PresentationRefusal};
 
 use super::{MountedDom, MountedUiInstance, UiHandleRefusal};
@@ -104,6 +105,12 @@ impl<'a> MountedDom<'a> {
     pub fn presentation(self, idx: u32) -> &'a [Declaration] {
         &self.nodes[idx as usize].presentation
     }
+
+    /// The dynamic image source attached to this element, when a package
+    /// attached one.
+    pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
+        self.nodes[idx as usize].dynamic_image
+    }
 }
 
 impl MountedUiInstance {
@@ -135,6 +142,26 @@ impl MountedUiInstance {
     /// The classes the element at `idx` matches with.
     pub fn classes_at(&self, idx: u32) -> &[String] {
         self.view().classes(idx)
+    }
+
+    /// The dynamic image source attached to the element at `idx`.
+    pub fn dynamic_image_at(&self, idx: u32) -> Option<UiDynamicSourceId> {
+        self.view().dynamic_image(idx)
+    }
+
+    /// Attach or clear the dynamic image source the element at `idx` draws,
+    /// reporting whether it changed.
+    ///
+    /// The node repaints when it changes: what it draws is a different image
+    /// from what it drew, and its box is unchanged, so this costs a repaint and
+    /// no relayout.
+    pub fn set_dynamic_image_at(&mut self, idx: u32, source: Option<UiDynamicSourceId>) -> bool {
+        if self.nodes[idx as usize].dynamic_image == source {
+            return false;
+        }
+        self.nodes[idx as usize].dynamic_image = source;
+        self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+        true
     }
 
     /// Write one value onto a mounted element, reporting whether it changed.

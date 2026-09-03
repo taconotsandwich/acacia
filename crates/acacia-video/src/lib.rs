@@ -1,17 +1,19 @@
 //! Video playback for the Acacia engine.
 //!
 //! FFmpeg demuxes and decodes compressed clips on demand. Decoded RGBA frames
-//! are presented through keyed `<Video>` UI textures; decoded PCM is routed to
-//! the audio mixer when the `audio` feature is enabled.
+//! are presented through the dynamic image source each `<video>` element owns;
+//! decoded PCM is routed to the audio mixer when the `audio` feature is
+//! enabled.
 //!
 //! # Capabilities
 //! * **One backend:** FFmpeg handles container probing, metadata, video, audio,
 //!   scaling, resampling, and seeking for every clip.
-//! * **Multiple simultaneous videos** — each `<Video>` element samples its own
-//!   GPU texture (the UI image pipeline binds per-node texture keys).
-//! * **Full transport:** play / pause / stop / **loop** / **playback speed** /
-//!   **seek**, plus time / length / progress / frame / dimension / state
-//!   read-back, driven by `<Video>` element attributes (feature `ui`).
+//! * **Multiple simultaneous videos** — each `<video>` element owns one dynamic
+//!   image source, so each samples its own GPU texture.
+//! * **Full transport:** play / pause / stop / **seek** through
+//!   [`UiVideoStreams`], **loop** and **playback speed** from the element's own
+//!   attributes, and time / length / progress / state read back off
+//!   [`VideoState`] (feature `ui`).
 //! * **Audio + A/V sync** (feature `audio`, default on): a clip's PCM is routed
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so sound and video share one transport clock.
@@ -48,4 +50,4 @@ pub use plugin::VideoPlugin;
 pub use stream::StreamState;
 
 #[cfg(feature = "ui")]
-pub use ui::{ui_video_system, video_ui_bind_system, UiVideoStreams};
+pub use ui::{video_ui_bind_system, UiVideoStreams, VideoCommand, VideoUiExtension};

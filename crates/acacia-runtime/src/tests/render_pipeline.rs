@@ -90,9 +90,9 @@ fn platform_plugins_install_video_ui_runtime() {
         .is_some());
 
     // Compile-time guard that the shipped runtime enables acacia-video's UI
-    // surface. The crate's own tests cover system registration.
-    let _ui_systems = (
-        acacia_video::ui::ui_video_system,
+    // surface. The crate's own tests cover extension registration.
+    let _ui_surface: (acacia_video::VideoUiExtension, fn(&mut acacia_ecs::World)) = (
+        acacia_video::VideoUiExtension,
         acacia_video::ui::video_ui_bind_system,
     );
 }

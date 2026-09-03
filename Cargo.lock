@@ -2424,6 +2424,7 @@ dependencies = [
  "acacia-image",
  "acacia-render",
  "acacia-shader",
+ "acacia-ui-api",
  "acacia-wgsl-minify",
  "acacia-window",
  "bytemuck",

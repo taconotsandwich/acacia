@@ -4,14 +4,15 @@ use acacia_loader::AssetServer;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{CameraViewportProviders, RenderPipeline};
 use acacia_ui_paint::{
-    UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiOverlayTargetFeature, UiScreenCameraDrawList,
-    UiWorldSpaceDrawList,
+    UiDrawList, UiDynamicImageSources, UiGpuBuffers, UiOverlayDrawList, UiOverlayTargetFeature,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 
 use crate::action_stream::UiActionStream;
 use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
 use crate::css_loader::CssLoader;
+use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExtensions};
 use crate::integration::UiImageResolvers;
 use crate::mounted::UiDocumentStore;
 use crate::systems::{
@@ -83,6 +84,20 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<UiImageResolvers>().is_none() {
         app.add_resource(UiImageResolvers::new());
     }
+    // Packages hand paint frames through this registry rather than through the
+    // asset catalog; it is CPU-only, so a world assembled without a device
+    // still attaches, paints and retires sources.
+    if app.world.get_resource::<UiDynamicImageSources>().is_none() {
+        app.add_resource(UiDynamicImageSources::new());
+    }
+    // Engine packages register the behaviour of the elements they own here;
+    // the driver below attaches those elements at mount and runs them.
+    if app.world.get_resource::<UiMountedExtensions>().is_none() {
+        app.add_resource(UiMountedExtensions::new());
+    }
+    if app.world.get_resource::<UiExtensionAttachments>().is_none() {
+        app.add_resource(UiExtensionAttachments::new());
+    }
     // Engine packages register their descriptors here; a canvas refuses to
     // mount a document that needs a package this runtime was not assembled
     // with.
@@ -123,6 +138,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
+    // Straight after the mount, so a package element runs on the frame it
+    // appeared and whatever its extension writes is styled, laid out and
+    // painted by the passes below rather than a frame later.
+    app.add_exclusive_system(Phase::LateUpdate, ui_extension_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);

@@ -135,10 +135,10 @@ pub(super) fn render_ui_batches(
                 let Some(ref bg0) = gpu_buffers.image_bg else {
                     continue;
                 };
-                let Some(image_key) = batch.image_key.as_deref() else {
+                let Some(image_source) = batch.image_source.as_ref() else {
                     continue;
                 };
-                let Some(bg1) = gpu_buffers.image_bind_group(image_key) else {
+                let Some(bg1) = gpu_buffers.image_bind_group(image_source) else {
                     continue;
                 };
                 let pipeline = if depth_test {

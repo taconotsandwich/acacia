@@ -32,6 +32,7 @@ fn emit_cached_node_geometry(
                 opacity,
                 TextPositioning::Flow,
                 None,
+                view.dynamic_image(idx),
             ));
         }
         geometry
@@ -43,6 +44,7 @@ fn emit_cached_node_geometry(
             opacity,
             positioned,
             text_color,
+            view.dynamic_image(idx),
         )
     }
 }

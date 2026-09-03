@@ -4,6 +4,7 @@ pub mod action_stream;
 pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;
+pub mod extension;
 pub mod geometry_cache;
 pub mod integration;
 pub mod mounted;
@@ -31,6 +32,10 @@ pub use action_stream::{
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
+pub use extension::{
+    ui_extension_system, UiExtensionAttachments, UiExtensionElement, UiExtensionElements,
+    UiExtensionFrame, UiExtensionRefusal, UiMountedExtension, UiMountedExtensions,
+};
 pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
 pub use mounted::{MountedDom, MountedNode, MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};

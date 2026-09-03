@@ -16,7 +16,6 @@ impl UiGpuBuffers {
             text_atlas_bg: None,
             shadow_bg: None,
             image_bg: None,
-            image_bind_groups: HashMap::new(),
             rect_capacity: 0,
             text_capacity: 0,
             shadow_capacity: 0,
@@ -24,7 +23,7 @@ impl UiGpuBuffers {
             view_capacity: 0,
             view_stride: 0,
             image_textures: HashMap::new(),
-            video_surfaces: HashMap::new(),
+            dynamic_sources: HashMap::new(),
             bound_view_layout: None,
             bound_text_layout: None,
             upload_cache: Mutex::new(UiUploadCache::default()),
@@ -54,6 +53,10 @@ impl UiGpuBuffers {
         if self.bound_text_layout.as_ref() != Some(&pipeline_res.text_bg_layout) {
             self.rebuild_text_atlas_bind_group(gpu, pipeline_res)?;
             self.rebuild_image_texture_bind_groups(gpu, pipeline_res)?;
+            // A dynamic source's texture holds only what its owner last sent,
+            // so it is dropped rather than rebound: the owner's next frame
+            // allocates against the new layout and uploads again.
+            self.clear_dynamic_sources();
             self.bound_text_layout = Some(pipeline_res.text_bg_layout.clone());
         }
         Ok(())

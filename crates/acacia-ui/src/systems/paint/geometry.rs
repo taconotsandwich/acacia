@@ -15,6 +15,9 @@ pub(super) enum TextPositioning {
 /// `text_color` overrides the computed `color` for this node's glyphs only. It
 /// carries the muted colour of a control's derived placeholder, which paints
 /// through this one text path rather than a parallel one.
+/// `dynamic_image` is the source a package attached to this element, which
+/// stands in for the catalog `background-image` a style would otherwise name.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn emit_node_geometry_with_opacity(
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
@@ -22,6 +25,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     opacity: f32,
     text_positioning: TextPositioning,
     text_color: Option<Color>,
+    dynamic_image: Option<UiDynamicSourceId>,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
     // Per-corner radii (px), resolved and constrained by the CSS border-radius
@@ -65,19 +69,31 @@ pub(super) fn emit_node_geometry_with_opacity(
         ));
     }
 
-    // Background image
-    if !style.background_image.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
-        geo.images.push(UiImageInstance {
-            key: style.background_image.clone(),
-            instance: UiTextInstance {
-                position: [layout.x, layout.y],
-                size: [layout.width, layout.height],
-                uv_min: [0.0, 0.0],
-                uv_max: [1.0, 1.0],
-                color: [1.0, 1.0, 1.0, opacity],
-            },
-            background: Some(ui_background_image_layout(style)),
-        });
+    // Background image, or the dynamic source a package attached in its place.
+    // An attached source outranks the style: the element exists to present what
+    // its package produces, and the box, the layout rules and the UVs are the
+    // same either way.
+    let image_source = match dynamic_image {
+        Some(id) => Some(UiImageSource::Dynamic(id)),
+        None if !style.background_image.is_empty() => {
+            Some(UiImageSource::Asset(style.background_image.clone()))
+        }
+        None => None,
+    };
+    if let Some(source) = image_source {
+        if layout.width > 0.0 && layout.height > 0.0 {
+            geo.images.push(UiImageInstance {
+                source,
+                instance: UiTextInstance {
+                    position: [layout.x, layout.y],
+                    size: [layout.width, layout.height],
+                    uv_min: [0.0, 0.0],
+                    uv_max: [1.0, 1.0],
+                    color: [1.0, 1.0, 1.0, opacity],
+                },
+                background: Some(ui_background_image_layout(style)),
+            });
+        }
     }
 
     // Borders

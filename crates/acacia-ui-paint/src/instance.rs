@@ -125,9 +125,33 @@ pub struct UiBackgroundImageLayout {
     pub repeat: [UiBackgroundRepeatStyle; 2],
 }
 
+/// Where an image batch's pixels come from.
+///
+/// A catalog key names an image the asset server loads once and paint keeps.
+/// A dynamic source has no key at all: its owner hands paint new pixels as it
+/// produces them (see [`crate::dynamic_source`]). Both draw through the same
+/// image pipeline; only the bind group they resolve to differs.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum UiImageSource {
+    /// A catalog key: an image path, or a sprite key a resolver understands.
+    Asset(String),
+    /// A per-frame source one mounted element owns.
+    Dynamic(crate::dynamic_source::UiDynamicSourceId),
+}
+
+impl UiImageSource {
+    /// The catalog key this source names, or `None` for a dynamic one.
+    pub fn asset_key(&self) -> Option<&str> {
+        match self {
+            Self::Asset(key) => Some(key.as_str()),
+            Self::Dynamic(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct UiImageInstance {
-    pub key: String,
+    pub source: UiImageSource,
     pub instance: UiTextInstance,
     /// Present for CSS background images whose geometry depends on the
     /// source's natural size. `None` keeps the supplied quad and UVs exactly as

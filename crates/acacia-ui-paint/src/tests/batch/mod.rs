@@ -18,7 +18,7 @@ fn clear_resets_draw_list() {
         instance_start: 0,
         instance_count: 1,
         scissor: None,
-        image_key: None,
+        image_source: None,
     });
     list.rect_instances
         .push(UiRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));

@@ -1,4 +1,5 @@
 use crate::batch::{BatchKind, UiBatch, UiDrawList};
+use crate::instance::UiImageSource;
 use crate::paint_list::PaintList;
 use crate::painter::UiPainter;
 
@@ -17,7 +18,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             instance_start: 0,
             instance_count: paint_list.shadows.len() as u32,
             scissor,
-            image_key: None,
+            image_source: None,
         });
         draw_list
             .shadow_instances
@@ -30,7 +31,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             instance_start: 0,
             instance_count: paint_list.rects.len() as u32,
             scissor,
-            image_key: None,
+            image_source: None,
         });
         draw_list
             .rect_instances
@@ -43,27 +44,27 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             instance_start: 0,
             instance_count: paint_list.text.len() as u32,
             scissor,
-            image_key: None,
+            image_source: None,
         });
         draw_list.text_instances.extend_from_slice(&paint_list.text);
     }
 
     let mut image_start = 0u32;
-    let mut image_key: Option<&str> = None;
+    let mut image_source: Option<&UiImageSource> = None;
     for image in &paint_list.images {
-        if image_key.is_none() {
-            image_key = Some(&image.key);
-        } else if image_key != Some(image.key.as_str()) {
+        if image_source.is_none() {
+            image_source = Some(&image.source);
+        } else if image_source != Some(&image.source) {
             let image_end = draw_list.image_instances.len() as u32;
             draw_list.batches.push(UiBatch {
                 kind: BatchKind::Image,
                 instance_start: image_start,
                 instance_count: image_end - image_start,
                 scissor,
-                image_key: image_key.map(str::to_string),
+                image_source: image_source.cloned(),
             });
             image_start = image_end;
-            image_key = Some(&image.key);
+            image_source = Some(&image.source);
         }
         draw_list.image_instances.push(crate::UiImageDrawInstance {
             instance: image.instance,
@@ -71,14 +72,14 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
         });
     }
 
-    if let Some(key) = image_key {
+    if let Some(source) = image_source {
         let image_end = draw_list.image_instances.len() as u32;
         draw_list.batches.push(UiBatch {
             kind: BatchKind::Image,
             instance_start: image_start,
             instance_count: image_end - image_start,
             scissor,
-            image_key: Some(key.to_string()),
+            image_source: Some(source.clone()),
         });
     }
 

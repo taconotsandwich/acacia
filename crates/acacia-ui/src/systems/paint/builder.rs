@@ -12,7 +12,7 @@ pub(super) struct DrawListBuilder {
     rect_batch_start: u32,
     text_batch_start: u32,
     image_batch_start: u32,
-    current_image_key: Option<String>,
+    current_image_source: Option<UiImageSource>,
 }
 
 impl DrawListBuilder {
@@ -25,7 +25,7 @@ impl DrawListBuilder {
             rect_batch_start: 0,
             text_batch_start: 0,
             image_batch_start: 0,
-            current_image_key: None,
+            current_image_source: None,
         }
     }
 
@@ -56,7 +56,7 @@ impl DrawListBuilder {
     }
 
     pub(super) fn push_image(&mut self, image: UiImageInstance) {
-        self.ensure_image_batch(&image.key);
+        self.ensure_image_batch(&image.source);
         self.draw_list
             .image_instances
             .push(acacia_ui_paint::UiImageDrawInstance {
@@ -79,7 +79,7 @@ impl DrawListBuilder {
         // current image-instance count, so the dedicated batch starts cleanly.
         self.flush_active();
         self.current_batch_kind = Some(BatchKind::Image);
-        self.current_image_key = Some(key.to_owned());
+        self.current_image_source = Some(UiImageSource::Asset(key.to_owned()));
         self.image_batch_start = self.draw_list.image_instances.len() as u32;
         for q in quads {
             self.draw_list
@@ -105,19 +105,19 @@ impl DrawListBuilder {
         self.flush_active();
         self.current_batch_kind = Some(kind);
         if kind != BatchKind::Image {
-            self.current_image_key = None;
+            self.current_image_source = None;
         }
     }
 
-    pub(super) fn ensure_image_batch(&mut self, image_key: &str) {
+    pub(super) fn ensure_image_batch(&mut self, source: &UiImageSource) {
         if self.current_batch_kind == Some(BatchKind::Image)
-            && self.current_image_key.as_deref() == Some(image_key)
+            && self.current_image_source.as_ref() == Some(source)
         {
             return;
         }
         self.flush_active();
         self.current_batch_kind = Some(BatchKind::Image);
-        self.current_image_key = Some(image_key.to_owned());
+        self.current_image_source = Some(source.clone());
     }
 
     pub(super) fn flush_active(&mut self) {
@@ -125,7 +125,7 @@ impl DrawListBuilder {
             return;
         };
 
-        let (instance_start, instance_count, image_key) = match kind {
+        let (instance_start, instance_count, image_source) = match kind {
             BatchKind::Shadow => {
                 let end = self.draw_list.shadow_instances.len() as u32;
                 let count = end - self.shadow_batch_start;
@@ -152,7 +152,7 @@ impl DrawListBuilder {
                 let count = end - self.image_batch_start;
                 let start = self.image_batch_start;
                 self.image_batch_start = end;
-                (start, count, self.current_image_key.take())
+                (start, count, self.current_image_source.take())
             }
         };
 
@@ -162,7 +162,7 @@ impl DrawListBuilder {
                 instance_start,
                 instance_count,
                 scissor: self.current_scissor,
-                image_key,
+                image_source,
             });
         }
     }

@@ -129,20 +129,21 @@ impl UiGpuBuffers {
         Ok(())
     }
 
-    /// Resolve the image bind group for a draw-list `image_key`.
-    ///
-    /// Static background images are stored in `image_textures` keyed by path.
-    /// A `<Video>` surface uses a `video:<n>` sentinel (see `video_surfaces`),
-    /// in which case its per-frame texture is looked up in `image_bind_groups`
-    /// by the parsed surface key.
-    pub fn image_bind_group(&self, key: &str) -> Option<&acacia_gpu::api::BindGroup> {
-        if let Some(surface_key) = key
-            .strip_prefix("video:")
-            .and_then(|n| n.parse::<u32>().ok())
-        {
-            return self.image_bind_groups.get(&surface_key);
-        }
+    /// The bind group a catalog image's draws sample from.
+    pub fn asset_bind_group(&self, key: &str) -> Option<&acacia_gpu::api::BindGroup> {
         self.image_textures.get(key).map(|entry| &entry.bind_group)
+    }
+
+    /// The bind group an image batch samples from, whichever kind of source it
+    /// names.
+    pub fn image_bind_group(
+        &self,
+        source: &crate::instance::UiImageSource,
+    ) -> Option<&acacia_gpu::api::BindGroup> {
+        match source {
+            crate::instance::UiImageSource::Asset(key) => self.asset_bind_group(key),
+            crate::instance::UiImageSource::Dynamic(id) => self.dynamic_bind_group(*id),
+        }
     }
 }
 

@@ -25,9 +25,14 @@ fn reinstall_is_idempotent() {
 
 #[test]
 #[cfg(feature = "ui")]
-fn plugin_installs_video_ui_scratch() {
+fn plugin_registers_the_video_ui_extension() {
     let mut app = App::new();
     app.add_plugin(VideoPlugin);
 
-    assert!(app.world.get_resource::<VideoUiScratch>().is_some());
+    let extensions = app
+        .world
+        .get_resource::<acacia_ui::UiMountedExtensions>()
+        .expect("the plugin registers the mounted extension resource");
+    assert!(extensions.contains(crate::authoring::VIDEO_RUNTIME_EXTENSION));
+    assert!(app.world.get_resource::<UiVideoStreams>().is_some());
 }

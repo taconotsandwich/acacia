@@ -7,7 +7,7 @@ use acacia_loader::AssetServer;
 use crate::clip::VideoClipLoader;
 use crate::instance::VideoState;
 #[cfg(feature = "ui")]
-use crate::ui::{UiVideoStreams, VideoUiScratch};
+use crate::ui::{UiVideoStreams, VideoUiExtension};
 
 /// Marker resource: the `VideoClipLoader` has been registered with the asset
 /// server (guards against double-registration across plugin reinstalls).
@@ -57,9 +57,22 @@ impl Plugin for VideoPlugin {
                 ));
         }
 
+        // What the elements do is this package's own: acacia-ui hands them to
+        // the extension registered under the descriptor's runtime key, and
+        // runs it once a frame. There is no video system in `LateUpdate`.
         #[cfg(feature = "ui")]
-        if app.world.get_resource::<VideoUiScratch>().is_none() {
-            app.add_resource(VideoUiScratch::new());
+        {
+            if app
+                .world
+                .get_resource::<acacia_ui::UiMountedExtensions>()
+                .is_none()
+            {
+                app.add_resource(acacia_ui::UiMountedExtensions::new());
+            }
+            app.world
+                .get_resource_mut::<acacia_ui::UiMountedExtensions>()
+                .expect("the extensions were just inserted when absent")
+                .register(Box::new(VideoUiExtension));
         }
 
         #[cfg(feature = "ui")]
@@ -69,7 +82,6 @@ impl Plugin for VideoPlugin {
 
         #[cfg(feature = "ui")]
         if app.schedule.insert_marker::<VideoSystemsRegistered>() {
-            app.add_exclusive_system(acacia_ecs::Phase::LateUpdate, crate::ui::ui_video_system);
             app.add_exclusive_system(
                 acacia_ecs::Phase::PreRender,
                 crate::ui::video_ui_bind_system,

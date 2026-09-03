@@ -1,5 +1,5 @@
 use super::*;
-use crate::instance::{UiImageInstance, UiRectInstance, UiTextInstance};
+use crate::instance::{UiImageInstance, UiImageSource, UiRectInstance, UiTextInstance};
 
 #[test]
 fn empty_paint_list_produces_no_batches() {
@@ -55,7 +55,7 @@ fn text_only_single_batch() {
 fn images_split_batches_by_key() {
     let mut list = PaintList::new();
     list.images.push(UiImageInstance {
-        key: "ui/a.png".to_string(),
+        source: UiImageSource::Asset("ui/a.png".to_string()),
         instance: UiTextInstance {
             position: [0.0, 0.0],
             size: [8.0, 8.0],
@@ -66,7 +66,7 @@ fn images_split_batches_by_key() {
         background: None,
     });
     list.images.push(UiImageInstance {
-        key: "ui/b.png".to_string(),
+        source: UiImageSource::Asset("ui/b.png".to_string()),
         instance: UiTextInstance {
             position: [8.0, 0.0],
             size: [8.0, 8.0],
@@ -81,9 +81,23 @@ fn images_split_batches_by_key() {
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 2);
     assert_eq!(draw_list.batches[0].kind, BatchKind::Image);
-    assert_eq!(draw_list.batches[0].image_key.as_deref(), Some("ui/a.png"));
+    assert_eq!(
+        draw_list.batches[0]
+            .image_source
+            .as_ref()
+            .unwrap()
+            .asset_key(),
+        Some("ui/a.png")
+    );
     assert_eq!(draw_list.batches[1].kind, BatchKind::Image);
-    assert_eq!(draw_list.batches[1].image_key.as_deref(), Some("ui/b.png"));
+    assert_eq!(
+        draw_list.batches[1]
+            .image_source
+            .as_ref()
+            .unwrap()
+            .asset_key(),
+        Some("ui/b.png")
+    );
     assert_eq!(draw_list.image_instances.len(), 2);
 }
 

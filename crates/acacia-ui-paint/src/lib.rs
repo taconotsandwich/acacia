@@ -1,6 +1,7 @@
 pub mod authored_features;
 pub mod batch;
 pub mod batcher;
+pub mod dynamic_source;
 pub mod feature;
 pub mod gpu_buffers;
 pub mod instance;
@@ -16,15 +17,19 @@ pub use batch::{
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
+pub use dynamic_source::{
+    UiDynamicFrame, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
+    UiDynamicSourceRefusal,
+};
 pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
-pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers, UiSurfaceRgbaUpload};
+pub use gpu_buffers::{DynamicSourceEntry, ImageTextureEntry, UiGpuBuffers};
 pub use instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
     UiBackgroundSizeValue, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
-    UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

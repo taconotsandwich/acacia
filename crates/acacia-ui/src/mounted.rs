@@ -21,7 +21,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree};
-use acacia_ui_paint::PaintList;
+use acacia_ui_paint::{PaintList, UiDynamicSourceId};
 use acacia_ui_style::{ComputedStyle, Declaration, PseudoState, Stylesheet};
 use acacia_ui_text::ShapedText;
 
@@ -61,6 +61,10 @@ pub struct MountedNode {
     pub(crate) classes: Option<Vec<String>>,
     /// Style overrides written at runtime, in write order.
     pub(crate) presentation: Vec<Declaration>,
+    /// The dynamic image source a package attached to this element, when one
+    /// is attached. Paint draws it where a catalog `background-image` would go,
+    /// so an element a package feeds frames to needs no CSS at all.
+    pub(crate) dynamic_image: Option<UiDynamicSourceId>,
 }
 
 impl MountedNode {
@@ -76,6 +80,7 @@ impl MountedNode {
             text: None,
             classes: None,
             presentation: Vec::new(),
+            dynamic_image: None,
         }
     }
 }

@@ -66,7 +66,7 @@ fn replay_with_opacity_scales_alpha() {
             _padding: 0.0,
         }],
         images: vec![UiImageInstance {
-            key: "textures/icon.png".to_string(),
+            source: acacia_ui_paint::UiImageSource::Asset("textures/icon.png".to_string()),
             instance: UiTextInstance {
                 position: [0.0, 0.0],
                 size: [64.0, 64.0],
@@ -95,7 +95,10 @@ fn replay_with_opacity_scales_alpha() {
     assert!((adjusted.shadows[0].color[3] - 0.4).abs() < 1e-6);
     assert_eq!(adjusted.images[0].instance.color, [1.0, 1.0, 1.0, 0.5]);
     // The image's source key is carried through unchanged.
-    assert_eq!(adjusted.images[0].key, "textures/icon.png");
+    assert_eq!(
+        adjusted.images[0].source.asset_key(),
+        Some("textures/icon.png")
+    );
     assert!((adjusted.text[0].color[3] - 0.45).abs() < 1e-6);
 
     // Position/size/other fields unchanged
