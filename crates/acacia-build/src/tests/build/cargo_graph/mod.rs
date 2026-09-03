@@ -294,8 +294,8 @@ fn std_graph_rules_are_unchanged() {
     .unwrap();
 
     let existing_widening = graph_from_metadata(
-        &[("host", "acacia-runtime-host"), ("loader", "libloading")],
-        &[("host", &[], &[]), ("loader", &[], &[])],
+        &[("host", "acacia-runtime-host"), ("dylib", "acacia-dylib")],
+        &[("host", &[], &[]), ("dylib", &[], &["loader"])],
     );
     assert_eq!(
         validate_release_graph(
@@ -305,6 +305,6 @@ fn std_graph_rules_are_unchanged() {
         )
         .unwrap_err()
         .to_string(),
-        "generated release host graph contains forbidden runtime widening: dynamic library loading package 'libloading'"
+        "generated release host graph contains forbidden runtime widening: feature 'acacia-dylib::loader'"
     );
 }

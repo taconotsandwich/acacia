@@ -323,9 +323,13 @@ fn validate_no_std_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result
 }
 
 fn forbidden_release_package(name: &str) -> Option<&'static str> {
-    if name == "libloading" {
-        Some("dynamic library loading")
-    } else if name == "notify" || name.starts_with("notify-debouncer-") {
+    // `libloading` is deliberately absent. It is what a runtime would load a
+    // plugin with, but it is equally what `ash` opens the Vulkan loader with
+    // and what `dlib` opens Wayland with, so forbidding it by name forbids
+    // every release build off the Metal path -- Linux and Windows both. The
+    // widening it stood for is caught where it is actually switched on, as the
+    // `acacia-dylib::loader` and `native-plugin-dylib` features below.
+    if name == "notify" || name.starts_with("notify-debouncer-") {
         Some("hot-reload")
     } else if name == "acacia-editor" || name.starts_with("acacia-editor-") {
         Some("editor")
