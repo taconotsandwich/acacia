@@ -32,3 +32,8 @@ ffmpeg-next = { version = "9", default-features = false, features = [
 # writes a container, and a container is written to a path -- the muxer takes
 # nothing else, the same constraint the demuxer has.
 tempfile.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Reads the test executable's dynamic symbol table to keep the engine's
+# vendored AV1 decoder from interposing on FFmpeg's system libdav1d.
+goblin = "=0.10.7"

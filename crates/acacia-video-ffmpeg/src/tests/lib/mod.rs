@@ -17,6 +17,30 @@ pub(crate) const MP4: &[u8] =
 /// The ordinary profile's generated frame count, recorded in the adjacent manifest.
 pub(crate) const WEBM_FRAMES: usize = 3;
 
+#[cfg(target_os = "linux")]
+#[test]
+fn the_test_executable_does_not_export_the_dav1d_c_abi() {
+    use goblin::elf::{section_header::SHN_UNDEF, Elf};
+
+    let executable = std::env::current_exe().expect("resolve the current test executable");
+    let bytes = std::fs::read(&executable).expect("read the current test executable");
+    let elf = Elf::parse(&bytes).expect("the Linux test executable is valid ELF");
+    let mut dav1d_exports = elf
+        .dynsyms
+        .iter()
+        .filter(|symbol| symbol.st_shndx != SHN_UNDEF as usize)
+        .filter_map(|symbol| elf.dynstrtab.get_at(symbol.st_name))
+        .filter(|name| name.starts_with("dav1d_"))
+        .collect::<Vec<_>>();
+    dav1d_exports.sort_unstable();
+    dav1d_exports.dedup();
+
+    assert!(
+        dav1d_exports.is_empty(),
+        "the executable exports dav1d C ABI symbols that can shadow libdav1d: {dav1d_exports:?}"
+    );
+}
+
 #[test]
 fn a_probe_reports_the_container_without_decoding_it() {
     let metadata = probe(WEBM).expect("probe succeeds");

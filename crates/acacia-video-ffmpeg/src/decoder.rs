@@ -149,32 +149,13 @@ impl FfmpegDecoder {
         let duration = facts.duration;
         let timeline = facts.timeline;
 
-        // The audio validation pass runs before the video decoder exists, and that
-        // ordering is load-bearing rather than stylistic. Opening a second
-        // demuxer while a video decode is live corrupts it: measured on FFmpeg
-        // 7.1.5 with libdav1d, an AV1 decoder two packets into an MP4 rejects
-        // the next inter frame with "Invalid data found when processing input"
-        // once any other input context has been opened and closed, whatever
-        // file that context named. The packets themselves stay intact -- sizes
-        // and keyframe flags read back correct -- so what the second
-        // `avformat_find_stream_info` and its teardown disturb is a live
-        // decoder's reference state, not the container.
-        //
-        // Decoding the audio before the video decoder is *created* is what
-        // makes that unreachable rather than merely unlikely. Doing it after,
-        // and only before the first packet, leaves the decoder allocated across
-        // the second demuxer's lifetime, and whether it survives then depends
-        // on codegen: a byte-identical copy of this function's one caller,
-        // compiled into another module, decoded the same file correctly while
-        // the original failed every time. No second demuxer is opened once this
-        // returns, so nothing later in the decode can reach that state.
-        //
-        // What this does not buy is safety against a *second* decoder: one
-        // opening here while another is mid-playback is the same collision from
-        // the outside, and the editor can ask for that -- a thumbnail worker and
-        // an inspector probe at once. Nothing in the workspace does today, and
-        // the fix is a lock or the streaming demuxer that retires this path, not
-        // an ordering.
+        // Keep the validation passes sequential so the video decoder need not
+        // stay allocated while the audio track is scanned. The AV1 corruption
+        // once blamed on opening a second demuxer was actually ELF symbol
+        // interposition: the Linux executable exported the vendored Rust
+        // port's `dav1d_*` C ABI, so libavcodec called it with system-libdav1d
+        // layouts. The port now exports those names only with its opt-in `capi`
+        // feature, and the Linux executable-symbol test guards that boundary.
         if validate_audio {
             let ictx_audio = ff::format::input(source.file_path())
                 .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
@@ -187,12 +168,9 @@ impl FfmpegDecoder {
         // logical processor -- and that is deliberate rather than overlooked.
         // The engine's decode budget (`acacia_video::decode::budget`) bounds
         // decoders that play on a surface, and this one never does: it probes,
-        // validates, and renders posters for the editor. Nothing opens two of
-        // these at once, and by the note above nothing may -- a second demuxer
-        // opened while one of these decodes corrupts it. So the multiplication
-        // the budget exists to stop is unreachable here, and capping a
-        // whole-file validation at one thread would cost the editor real time
-        // for no bound.
+        // validates, and renders posters for the editor. Capping a whole-file
+        // validation at one thread would cost the editor real time without
+        // enforcing a runtime surface budget.
         let video_context = ff::codec::context::Context::from_parameters(vparams).map_err(|e| {
             crate::stream_error(
                 "video",
