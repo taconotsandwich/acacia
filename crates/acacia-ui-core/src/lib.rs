@@ -9,8 +9,8 @@ pub mod transition;
 pub use acacia_ui_style::PseudoState;
 pub use animation::{ActiveAnimations, AnimationState};
 pub use authoring::{
-    authored_element_role, core_authoring_fragment, UiAuthoredElementRole, CORE_AUTHORING_OWNER,
-    CORE_AUTHORING_SCHEMA_VERSION,
+    authored_element_is_void, authored_element_role, core_authoring_fragment,
+    UiAuthoredElementRole, CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION,
 };
 pub use compiled::{
     CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentError,

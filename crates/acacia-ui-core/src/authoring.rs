@@ -69,6 +69,17 @@ const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
 /// compiled where the slot stands.
 const SLOT_ELEMENTS: &[&str] = &["ui-slot", "ui-fill"];
 
+/// Elements HTML closes at their own tag.
+///
+/// An author writes no closing tag for these and they hold nothing. It is the
+/// shape the compiler's own parse applies, stated once here so every reader of
+/// authored bytes asks the engine what a tag does with a closing tag instead
+/// of keeping an HTML table of its own.
+const VOID_ELEMENTS: &[&str] = &[
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
+
 /// Attributes every element accepts.
 const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "data-acacia-id"];
 
@@ -147,6 +158,15 @@ pub fn authored_element_role(tag: &str) -> UiAuthoredElementRole {
         return UiAuthoredElementRole::Definition;
     }
     UiAuthoredElementRole::Mounted
+}
+
+/// Whether HTML closes `tag` at its own tag.
+///
+/// A void element holds nothing and is written without a closing tag, so a
+/// reader walking authored bytes must stop it where it opens rather than wait
+/// for a close that never comes.
+pub fn authored_element_is_void(tag: &str) -> bool {
+    VOID_ELEMENTS.contains(&tag.to_ascii_lowercase().as_str())
 }
 
 /// Every element and attribute the engine itself implements.

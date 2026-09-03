@@ -30,7 +30,7 @@ impl DocumentBuilder<'_> {
             self.error(range, UiCompileErrorKind::UnknownComponent { name });
             return;
         };
-        if self.expansion.stack.iter().any(|open| *open == name) {
+        if self.expansion.stack.contains(&name) {
             self.error(range, UiCompileErrorKind::RecursiveComponent { name });
             return;
         }

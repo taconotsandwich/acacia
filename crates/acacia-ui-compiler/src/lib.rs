@@ -25,7 +25,7 @@ pub mod source;
 pub use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
 };
-pub use acacia_ui_core::{authored_element_role, UiAuthoredElementRole};
+pub use acacia_ui_core::{authored_element_is_void, authored_element_role, UiAuthoredElementRole};
 pub use compile::{
     compile_ui_document, compile_ui_source, is_authoring_identity, LOCAL_ID_ATTRIBUTE,
 };

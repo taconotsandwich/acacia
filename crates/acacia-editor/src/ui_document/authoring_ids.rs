@@ -12,7 +12,8 @@ use quick_xml::{Reader, XmlVersion};
 
 use acacia_ui_compiler::{authored_element_role, is_authoring_identity, UiAuthoredElementRole};
 
-use super::html_spans::{escape_attribute_value, HtmlSpanError};
+use super::html_spans::HtmlSpanError;
+use super::rewrite::escape_attribute_value;
 use super::{authoring::check, UiDocumentError, LOCAL_ID_ATTRIBUTE};
 
 pub fn add_missing_authoring_ids(markup: &str) -> Result<(String, usize), UiDocumentError> {

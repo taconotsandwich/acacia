@@ -32,6 +32,7 @@ mod authoring_ids;
 mod controls;
 pub mod html_spans;
 mod outline;
+mod rewrite;
 mod style;
 mod templates;
 

@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn scan_attributes(
     bytes: &[u8],
     open_span: &Range<usize>,
-) -> Result<Vec<AttrSpan>, HtmlSpanError> {
+) -> Result<Vec<AttrSpan>, RewriteError> {
     let start = open_span.start;
     let end = open_span.end;
     let mut pos = start + 1;
@@ -32,7 +32,7 @@ pub(super) fn scan_attributes(
             pos += 1;
         }
         if pos == name_start {
-            return Err(HtmlSpanError::Scan(
+            return Err(RewriteError::Scan(
                 "unexpected character in element attributes".to_string(),
             ));
         }
@@ -55,7 +55,7 @@ pub(super) fn scan_attributes(
                     cursor += 1;
                 }
                 if cursor >= end {
-                    return Err(HtmlSpanError::Scan(
+                    return Err(RewriteError::Scan(
                         "unterminated attribute value".to_string(),
                     ));
                 }
@@ -97,10 +97,10 @@ pub(super) fn scan_attributes(
 pub(super) fn attribute_insert_offset(
     bytes: &[u8],
     open_span: &Range<usize>,
-) -> Result<usize, HtmlSpanError> {
+) -> Result<usize, RewriteError> {
     let gt = open_span.end - 1;
     if bytes.get(gt) != Some(&b'>') {
-        return Err(HtmlSpanError::Scan("open tag has no '>'".to_string()));
+        return Err(RewriteError::Scan("open tag has no '>'".to_string()));
     }
     let mut offset = gt;
     while offset > open_span.start && bytes[offset - 1].is_ascii_whitespace() {

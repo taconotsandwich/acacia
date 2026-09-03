@@ -1,3 +1,5 @@
+use crate::authored_element_is_void;
+
 use super::{parse_ui_source, UiSourceNodeKind, UiSourceRange};
 
 #[test]
@@ -50,6 +52,49 @@ fn an_element_covers_the_lines_from_its_opening_tag_to_its_closing_one() {
         Some(UiSourceRange::line(5)),
         "a void element closes where it opened"
     );
+}
+
+#[test]
+fn the_tags_the_engine_calls_void_are_the_tags_its_parse_closes() {
+    for tag in ["img", "input", "link", "br"] {
+        let source = parse_ui_source(&format!(
+            "<html><body><{tag}><span>after</span></body></html>"
+        ));
+        let element = source.element_by_tag(tag).expect("the element is parsed");
+        let span = source.element_by_tag("span").expect("the span is parsed");
+
+        assert!(
+            authored_element_is_void(tag),
+            "<{tag}> is written without a closing tag"
+        );
+        assert!(
+            source.node(element).unwrap().children.is_empty(),
+            "<{tag}> holds nothing"
+        );
+        assert_eq!(
+            source.node(span).unwrap().parent,
+            source.node(element).unwrap().parent,
+            "what follows <{tag}> is its sibling, not its child"
+        );
+    }
+
+    for tag in ["panel", "label", "ui-slot"] {
+        let source = parse_ui_source(&format!(
+            "<html><body><{tag}><span>inside</span></{tag}></body></html>"
+        ));
+        let element = source.element_by_tag(tag).expect("the element is parsed");
+        let span = source.element_by_tag("span").expect("the span is parsed");
+
+        assert!(
+            !authored_element_is_void(tag),
+            "<{tag}> is written with a closing tag"
+        );
+        assert_eq!(
+            source.node(span).unwrap().parent,
+            Some(element),
+            "<{tag}> holds what was written inside it"
+        );
+    }
 }
 
 #[test]

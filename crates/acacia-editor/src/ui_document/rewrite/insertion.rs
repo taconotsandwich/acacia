@@ -2,10 +2,10 @@ use super::*;
 
 pub(super) fn build_insertion(
     original: &str,
-    target: &RawElement,
+    target: &Element,
     position: InsertPosition,
     raw_block: &str,
-) -> Result<(usize, String), HtmlSpanError> {
+) -> Result<(usize, String), RewriteError> {
     let bytes = original.as_bytes();
     let target_indent = line_indent(original, &target.open_span).to_string();
 
@@ -31,9 +31,9 @@ pub(super) fn build_insertion(
             Ok((target.full_span.end, format!("\n{block}")))
         }
         InsertPosition::Into => {
-            if target.is_empty {
-                return Err(HtmlSpanError::UnlocatableSpan {
-                    element: target.id.clone().unwrap_or_default(),
+            if target.closed_at_tag {
+                return Err(RewriteError::UnlocatableSpan {
+                    tag: target.tag.clone(),
                     span: "children",
                 });
             }
