@@ -7,7 +7,6 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use acacia_editor_manifest::build_builtin_manifest;
-use acacia_editor_runtime::RuntimePlayBackend;
 use slint::ComponentHandle;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -34,6 +33,7 @@ use super::managed_declarations::{
     node_create_menu_entries,
 };
 use super::play_actions::presentation::PlayPresentation;
+use super::play_child::PlayChild;
 use super::play_session::sync_play_session_state;
 use super::project_capabilities::{
     panel_availability_for_project, sync_package_capabilities_for_project,
@@ -185,7 +185,7 @@ impl EditorApplication {
         let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
         session
             .borrow_mut()
-            .install_play_backend(RuntimePlayBackend::new())
+            .install_play_backend(PlayChild::spawn())
             .map_err(std::io::Error::other)?;
         sync_play_session_state(
             &window,

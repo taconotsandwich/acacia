@@ -21,7 +21,7 @@ use super::RenderCoordinator;
 /// This is the single-tick body the render timer runs each tick while play mode
 /// is running (and not paused), and the Step button runs once while paused -- so
 /// stepping is identical whether driven by the clock or by hand. The play backend
-/// has no pause concept (see `RuntimePlayBackend::step`): not calling this IS
+/// has no pause concept (see the backend's `step`): not calling this IS
 /// pausing. If the runtime session died mid-step, play mode is dropped here
 /// (playing + paused reset, surfaces synced) so callers fall back to edit mode.
 pub(super) fn step_play_world(

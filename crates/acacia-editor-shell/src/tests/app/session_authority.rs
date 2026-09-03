@@ -76,7 +76,7 @@ fn active_tool_is_a_one_way_projection_from_session_to_ui_and_renderer() {
     assert!(refresh.contains("render.set_viewport_tool(&snapshot.active_tool)"));
     for duplicate in [
         "Rc::new(RefCell::new(PlaySessionState::Stopped))",
-        "Rc<RefCell<RuntimePlayBackend>>",
+        "Rc<RefCell<PlayChild>>",
         "playing: Rc<RefCell<bool>>",
         "paused: Rc<RefCell<bool>>",
     ] {

@@ -27,8 +27,8 @@ pub(super) fn run_command(
 
 /// When a project-settings edit lands while a play session is active, drop a
 /// console hint that the change applies on the *next* play start, not the running
-/// session. Editor play sessions hydrate authored settings at play start (see
-/// `RuntimePlayBackend::enter`), so a live edit does not retroactively re-publish
+/// session. Editor play sessions hydrate authored settings at play start, in the
+/// play child's `enter`, so a live edit does not retroactively re-publish
 /// layer names / collision matrices into the world that is already running; the
 /// honest, simple surface is a hint, not live hot-apply plumbing. No-op when
 /// the edit failed/was a no-op, or when nothing is playing.

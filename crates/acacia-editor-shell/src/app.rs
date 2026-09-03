@@ -62,6 +62,7 @@ mod live_timeline_control;
 mod managed_declarations;
 mod model_helpers;
 mod play_actions;
+mod play_child;
 mod play_runtime;
 mod play_session;
 mod profiler_actions;
