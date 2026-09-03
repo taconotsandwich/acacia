@@ -1,8 +1,25 @@
 use super::*;
 
-/// The name the render graph knows one layer's surface by.
+/// The name the render graph knows one layer's surface by: what the layer drew,
+/// before anything was done to it.
 pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {
     format!("ui_layer_{target}_{}", layer.index())
+}
+
+/// The name of the surface a layer is composited from.
+///
+/// A blurred layer is composited from what the second half of its blur wrote
+/// rather than from what it drew, so the two names come apart for exactly the
+/// layers a blur was asked of, and everything that reads a layer's result --
+/// its parent's declared reads, and the composite itself -- asks for it by
+/// this name without knowing which case it is in.
+pub(super) fn ui_layer_result_name(target: &str, plan: &UiLayerPlan) -> String {
+    let surface = ui_layer_surface_name(target, plan.layer);
+    if plan.effect.is_blurred() {
+        format!("{surface}_blurred")
+    } else {
+        surface
+    }
 }
 
 /// Give every isolated layer of the frame a pass of its own.
@@ -28,10 +45,11 @@ pub(super) fn add_ui_layer_passes(
         let children: Vec<String> = plans
             .iter()
             .filter(|child| child.parent == plan.layer)
-            .map(|child| ui_layer_surface_name(target, child.layer))
+            .map(|child| ui_layer_result_name(target, child))
             .collect();
         let pass_plans = Arc::clone(plans);
-        graph.add_pass(&format!("ui_layer_{target}_{}", plan.layer.index()), |b| {
+        let pass_name = surface.clone();
+        graph.add_pass(&pass_name, |b| {
             for child in children {
                 b.read(&child);
             }
@@ -40,7 +58,57 @@ pub(super) fn add_ui_layer_passes(
                 draw_ui_layer(ctx, world, res, target, &pass_plans, index);
             });
         });
+        add_ui_blur_passes(target, format, graph, plans, index);
     }
+}
+
+/// The two passes a blurred layer's surface goes through on its way to being
+/// composited, and none at all for a layer that asked for no blur.
+///
+/// A Gaussian is separable, so the pair costs what one pass of the same reach
+/// would in each direction rather than the square of it, and the pair is what
+/// the composite then reads.
+fn add_ui_blur_passes(
+    target: &'static str,
+    format: acacia_gpu::api::TextureFormat,
+    graph: &mut RenderGraph,
+    plans: &Arc<Vec<UiLayerPlan>>,
+    index: usize,
+) {
+    let plan = &plans[index];
+    if !plan.effect.is_blurred() {
+        return;
+    }
+    let surface = ui_layer_surface_name(target, plan.layer);
+    let across = format!("{surface}_blur");
+    let down = ui_layer_result_name(target, plan);
+    let axis = UiBlurAxis::Across;
+    add_ui_blur_pass(format, graph, plans, index, axis, surface, across.clone());
+    add_ui_blur_pass(format, graph, plans, index, UiBlurAxis::Down, across, down);
+}
+
+/// One half of a layer's blur: a pass reading `from` and writing `to`, both the
+/// size of the layer's own surface.
+fn add_ui_blur_pass(
+    format: acacia_gpu::api::TextureFormat,
+    graph: &mut RenderGraph,
+    plans: &Arc<Vec<UiLayerPlan>>,
+    index: usize,
+    axis: UiBlurAxis,
+    from: String,
+    to: String,
+) {
+    let (width, height) = plans[index].surface;
+    let pass_plans = Arc::clone(plans);
+    let source = from.clone();
+    let pass_name = to.clone();
+    graph.add_pass(&pass_name, |b| {
+        b.read(&from);
+        b.write_color_fixed(&to, format, width, height);
+        b.set_execute_with_world(move |ctx, world, res| {
+            draw_ui_layer_blur(ctx, world, res, &source, &pass_plans, index, axis);
+        });
+    });
 }
 
 /// Draw what one isolated layer holds, into the surface it was given.
@@ -122,7 +190,48 @@ fn draw_ui_layer(
     }
 }
 
-/// Put one layer's surface back into whatever composites it.
+/// Blur one layer's surface along one axis, into the surface that follows it.
+fn draw_ui_layer_blur(
+    ctx: &mut acacia_render::context::RenderPassContext<'_>,
+    world: &World,
+    res: &acacia_render::context::RenderResources<'_>,
+    source: &str,
+    plans: &[UiLayerPlan],
+    index: usize,
+    axis: UiBlurAxis,
+) {
+    let Some(plan) = plans.get(index) else {
+        return;
+    };
+    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+        return;
+    };
+    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+        return;
+    };
+    let Some(view) = graph_texture_view(res, source) else {
+        return;
+    };
+    let slot = index * UNIFORMS_PER_LAYER
+        + match axis {
+            UiBlurAxis::Across => 1,
+            UiBlurAxis::Down => 2,
+        };
+    let uniform = UiCompositeUniform::blur(plan.content, plan.surface, axis, plan.effect.blur);
+    let pass = ctx.pass();
+    gpu_buffers.record_composite_at(pass, slot, &uniform);
+    let Some(bind_group) =
+        gpu_buffers.composite_bind_group(res.gpu, &pipeline_res, slot, view, None)
+    else {
+        return;
+    };
+    pass.set_pipeline(&pipeline_res.blur_pipeline);
+    pass.set_bind_group(0, &bind_group, &[]);
+    pass.draw(0..6, 0..1);
+}
+
+/// Put one layer's surface back into whatever composites it, with the effect it
+/// was isolated for applied on the way.
 ///
 /// `base` is that parent's own view matrix, so the same call serves a layer
 /// landing on a canvas and a layer landing in another layer's surface.
@@ -139,23 +248,39 @@ pub(super) fn composite_ui_layer(
     let Some((slot, plan)) = ui_layer_plan(plans, child) else {
         return;
     };
-    let name = ui_layer_surface_name(target, child);
-    let Some(&resource) = res.resource_names.get(&name) else {
+    let Some(view) = graph_texture_view(res, &ui_layer_result_name(target, plan)) else {
         return;
     };
-    let Some(handle) = res.allocations.texture_handle(resource) else {
-        return;
-    };
-    let Ok(view) = res.textures.view(handle) else {
-        return;
-    };
-    let uniform = UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface);
+    let mask = plan
+        .effect
+        .mask
+        .as_ref()
+        .and_then(|(source, _)| gpu_buffers.image_source_view(source));
+    let slot = slot * UNIFORMS_PER_LAYER;
+    let mut uniform =
+        UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.effect);
+    // A mask whose pixels have not arrived leaves the layer as it is, rather
+    // than hiding what it covers until they do.
+    if mask.is_none() {
+        uniform.params[1] = 0.0;
+    }
     gpu_buffers.record_composite_at(pass, slot, &uniform);
-    let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view)
+    let Some(bind_group) =
+        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, mask)
     else {
         return;
     };
     pass.set_pipeline(&pipeline_res.composite_pipeline);
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);
+}
+
+/// The texture the render graph is holding under `name`, if it has one.
+fn graph_texture_view<'a>(
+    res: &'a acacia_render::context::RenderResources<'_>,
+    name: &str,
+) -> Option<&'a acacia_gpu::api::TextureView> {
+    let resource = *res.resource_names.get(name)?;
+    let handle = res.allocations.texture_handle(resource)?;
+    res.textures.view(handle).ok()
 }

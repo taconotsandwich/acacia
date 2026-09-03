@@ -364,8 +364,7 @@ pub struct UiShadowInstance {
 #[path = "tests/instance/mod.rs"]
 mod tests;
 
-/// What one composite of an isolated layer needs: where the surface goes, and
-/// which corner of it holds the layer.
+/// What one step of resolving an isolated layer needs.
 ///
 /// A layer's surface is drawn back into whatever the layer sits in, so `view`
 /// is that parent's own view matrix and `dest` is the layer's bounds in the
@@ -374,7 +373,14 @@ mod tests;
 /// the bounds are stated against it either way.
 ///
 /// `uv` exists because a surface is padded up to a block and the layer only
-/// drew into the corner of it.
+/// drew into the corner of it. It is the one field both steps read: a blur
+/// treats everything outside it as the nothing that is there, so a layer fades
+/// into its own padding instead of smearing along the edge of it.
+///
+/// The rest is the effect. `color` and `params` are what the composite applies
+/// in the fragment that was going to run anyway; `blur` is the one operation
+/// that cannot be folded into them, and is filled in only for the two passes
+/// that carry it out.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiCompositeUniform {
@@ -384,23 +390,93 @@ pub struct UiCompositeUniform {
     pub dest: [f32; 4],
     /// `[u_min, v_min, u_max, v_max]` of the surface.
     pub uv: [f32; 4],
+    /// The layer's colour transform, a row per channel: weights then offset.
+    pub color: [[f32; 4]; 3],
+    /// `[alpha multiplier, mask mode, 0, 0]`.
+    pub params: [f32; 4],
+    /// One blur step: `[du, dv, deviation in steps, taps either side]`.
+    pub blur: [f32; 4],
 }
+
+/// Which way one half of a separable blur walks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiBlurAxis {
+    Across,
+    Down,
+}
+
+/// The most taps one blur pass takes on each side of a pixel.
+///
+/// A wide blur is spread over the same taps rather than more of them: the step
+/// between them grows and the kernel is sampled at that spacing, which costs a
+/// fixed amount per pixel however far the blur reaches.
+const MAX_BLUR_TAPS: f32 = 32.0;
+
+/// How far a Gaussian is worth reading, in standard deviations.
+const BLUR_REACH: f32 = 3.0;
 
 impl UiCompositeUniform {
     /// The composite of a layer that drew `content` pixels into a `surface`
-    /// sized texture, landing at `dest` under `view`.
-    pub fn new(view: [f32; 16], dest: [f32; 4], content: (u32, u32), surface: (u32, u32)) -> Self {
-        let width = surface.0.max(1) as f32;
-        let height = surface.1.max(1) as f32;
+    /// sized texture, landing at `dest` under `view`, with `effect` applied.
+    pub fn new(
+        view: [f32; 16],
+        dest: [f32; 4],
+        content: (u32, u32),
+        surface: (u32, u32),
+        effect: &crate::layer::UiLayerComposite,
+    ) -> Self {
         Self {
             view,
             dest,
-            uv: [
-                0.0,
-                0.0,
-                (content.0 as f32 / width).clamp(0.0, 1.0),
-                (content.1 as f32 / height).clamp(0.0, 1.0),
-            ],
+            uv: content_uv(content, surface),
+            color: effect.color,
+            params: [effect.alpha, effect.mask_mode(), 0.0, 0.0],
+            blur: [0.0; 4],
         }
     }
+
+    /// One half of the separable blur that precedes such a composite.
+    ///
+    /// Nothing but `uv` and `blur` is read by it: the pass covers its whole
+    /// attachment, so it needs no projection and no destination.
+    pub fn blur(
+        content: (u32, u32),
+        surface: (u32, u32),
+        axis: UiBlurAxis,
+        deviation: f32,
+    ) -> Self {
+        let reach = (BLUR_REACH * deviation).ceil().max(1.0);
+        let spacing = (reach / MAX_BLUR_TAPS).ceil().max(1.0);
+        let taps = (reach / spacing).ceil().max(1.0);
+        let extent = match axis {
+            UiBlurAxis::Across => surface.0,
+            UiBlurAxis::Down => surface.1,
+        }
+        .max(1) as f32;
+        let step = spacing / extent;
+        let (du, dv) = match axis {
+            UiBlurAxis::Across => (step, 0.0),
+            UiBlurAxis::Down => (0.0, step),
+        };
+        Self {
+            view: [0.0; 16],
+            dest: [0.0; 4],
+            uv: content_uv(content, surface),
+            color: crate::layer::COLOR_IDENTITY,
+            params: [1.0, 0.0, 0.0, 0.0],
+            blur: [du, dv, deviation / spacing, taps],
+        }
+    }
+}
+
+/// The corner of a padded surface that `content` pixels occupy.
+fn content_uv(content: (u32, u32), surface: (u32, u32)) -> [f32; 4] {
+    let width = surface.0.max(1) as f32;
+    let height = surface.1.max(1) as f32;
+    [
+        0.0,
+        0.0,
+        (content.0 as f32 / width).clamp(0.0, 1.0),
+        (content.1 as f32 / height).clamp(0.0, 1.0),
+    ]
 }

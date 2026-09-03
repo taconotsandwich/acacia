@@ -22,10 +22,10 @@ use crate::batch::{
     UiWorldSpaceDrawList,
 };
 use crate::gpu_buffers::{orthographic_2d, screen_rect_orthographic_2d, UiGpuBuffers};
-use crate::instance::UiCompositeUniform;
-use crate::instance::{UiImageSampler, UiImageSource};
+use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{
     ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiLayerId, UiLayerPlan, UiLayerStep,
+    UNIFORMS_PER_LAYER,
 };
 use crate::pipeline::UiPipelineRes;
 use crate::upload::ui_overlay_layer_plans;
@@ -203,7 +203,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
     let top_level: Vec<String> = plans
         .iter()
         .filter(|plan| plan.parent == UiLayerId::ROOT)
-        .map(|plan| layer::ui_layer_surface_name(target, plan.layer))
+        .map(|plan| layer::ui_layer_result_name(target, plan))
         .collect();
 
     graph.add_pass("ui_overlay", |b| {

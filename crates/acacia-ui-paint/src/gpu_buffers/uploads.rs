@@ -32,17 +32,23 @@ impl UiGpuBuffers {
         );
     }
 
-    /// The group one composite draws through: its own slice of the uniform
-    /// buffer, the surface it puts back, and the sampler that reads it.
+    /// The group one step of resolving a layer draws through: its own slice of
+    /// the uniform buffer, the surface it reads, the sampler that reads it, and
+    /// the mask that covers it.
     ///
-    /// Built per composite rather than cached, because the surface belongs to
-    /// the render graph and is handed out fresh on every frame it is used.
+    /// A layer with no mask passes `None` and the surface is bound in its
+    /// place, which the shader never reads: one layout serves a masked layer
+    /// and an unmasked one, and a blur step, so there is one group to build.
+    ///
+    /// Built per step rather than cached, because the surface belongs to the
+    /// render graph and is handed out fresh on every frame it is used.
     pub fn composite_bind_group(
         &self,
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
         index: usize,
         view: &acacia_gpu::api::TextureView,
+        mask: Option<&acacia_gpu::api::TextureView>,
     ) -> Option<acacia_gpu::api::BindGroup> {
         let buffer = self.composite_buffer.as_ref()?;
         if index >= self.composite_capacity {
@@ -69,6 +75,10 @@ impl UiGpuBuffers {
                 acacia_gpu::api::BindGroupEntry {
                     binding: 2,
                     resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 3,
+                    resource: acacia_gpu::api::BindingResource::TextureView(mask.unwrap_or(view)),
                 },
             ],
         })

@@ -16,7 +16,7 @@
 use std::ops::Range;
 
 use crate::batch::{UiCanvasDrawEntry, UiDrawList};
-use crate::layer::{UiLayerId, UiLayerStep, UiLayerTree};
+use crate::layer::{UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
 
 /// The granularity a surface is allocated at.
 ///
@@ -33,6 +33,13 @@ const SURFACE_BLOCK: u32 = 64;
 /// and keeps the content, rather than asking for a texture that would fail to
 /// allocate.
 const MAX_SURFACE: u32 = 8192;
+
+/// How many uniform slots one planned layer owns: the composite that puts it
+/// back, and the two halves of the blur that may precede it.
+///
+/// They are counted per layer rather than per blurred layer so a slot is found
+/// from the plan's own position, which every pass already knows.
+pub const UNIFORMS_PER_LAYER: usize = 3;
 
 /// The size a surface is allocated at to hold `width` by `height` pixels.
 pub fn padded_surface_size(width: u32, height: u32) -> (u32, u32) {
@@ -61,6 +68,9 @@ pub struct UiLayerPlan {
     /// goes here, and the views its transformed batches name follow it.
     pub view_base: usize,
     pub view_count: usize,
+    /// The layer's effect, folded into what the passes apply: a colour
+    /// transform, an alpha multiplier, a blur and a mask.
+    pub effect: UiLayerComposite,
 }
 
 impl UiLayerPlan {
@@ -148,6 +158,7 @@ pub fn ui_layer_plans(
             surface,
             view_base: view_slot,
             view_count,
+            effect: UiLayerComposite::of(layers.effect(layer)),
         });
         view_slot += view_count;
     }

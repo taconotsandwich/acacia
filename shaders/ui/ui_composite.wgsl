@@ -1,5 +1,5 @@
-// ui/ui_composite.wgsl -- putting an isolated UI layer's surface back where it
-// came from.
+// ui/ui_composite.wgsl -- resolving an isolated UI layer: the blur that
+// precedes it, and the composite that puts it back where it came from.
 //
 // A layer draws into a surface of its own, at its own origin, and this is what
 // draws that surface onto whatever the layer sits in. The quad is positioned in
@@ -13,7 +13,9 @@
 //
 // Colour is premultiplied. A layer's batches blend onto a transparent surface,
 // which leaves premultiplied pixels behind, so the composite blends with OVER
-// on colour that is already multiplied through by its own alpha.
+// on colour that is already multiplied through by its own alpha -- and undoes
+// the multiply before it applies a colour transform, because a transform with
+// an offset in it is stated about the colour rather than about the coverage.
 
 struct UiComposite {
     // The parent's own view matrix: the layer lands where its batches would.
@@ -22,18 +24,37 @@ struct UiComposite {
     dest: vec4<f32>,
     // The corner of the surface the layer drew into: min then max.
     uv: vec4<f32>,
+    // The layer's colour transform, a row per channel: weights then offset.
+    color_r: vec4<f32>,
+    color_g: vec4<f32>,
+    color_b: vec4<f32>,
+    // (alpha multiplier, mask mode, unused, unused).
+    params: vec4<f32>,
+    // One blur step: (du, dv, deviation in steps, taps either side).
+    blur: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> composite: UiComposite;
 @group(0) @binding(1) var layer_texture: texture_2d<f32>;
 @group(0) @binding(2) var layer_sampler: sampler;
+// The mask, when there is one. A layer with no mask binds its own surface here
+// and never reads it, so one layout serves both.
+@group(0) @binding(3) var mask_texture: texture_2d<f32>;
+
+const MASK_ALPHA: f32 = 1.0;
+const MASK_LUMINANCE: f32 = 2.0;
+// Rec. 709, over the linear colour a surface is sampled in.
+const LUMA: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) uv: vec2<f32>,
+    // Where in the layer's own bounds this pixel is, which is how a mask is
+    // read: over the subtree, not over any one box of it.
+    @location(1) mask_uv: vec2<f32>,
 }
 
-// The unit quad both entry points expand, as two triangles over six vertices.
+// The unit quad every entry point expands, as two triangles over six vertices.
 fn quad_corner(vertex_index: u32) -> vec2<f32> {
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(0.0, 0.0),
@@ -53,12 +74,73 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     var out: VertexOutput;
     out.clip_position = composite.view * vec4<f32>(position, 0.0, 1.0);
     out.uv = composite.uv.xy + corner * (composite.uv.zw - composite.uv.xy);
+    out.mask_uv = corner;
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return textureSample(layer_texture, layer_sampler, in.uv);
+    let texel = textureSampleLevel(layer_texture, layer_sampler, in.uv, 0.0);
+    var alpha = texel.a * composite.params.x;
+    let mode = composite.params.y;
+    if (mode >= MASK_ALPHA) {
+        let mask = textureSampleLevel(mask_texture, layer_sampler, in.mask_uv, 0.0);
+        if (mode >= MASK_LUMINANCE) {
+            alpha = alpha * dot(mask.rgb, LUMA) * mask.a;
+        } else {
+            alpha = alpha * mask.a;
+        }
+    }
+    // The transform is stated about the layer's colour, so the coverage comes
+    // out of it first and goes back in at the end.
+    let straight = texel.rgb / max(texel.a, 0.0001);
+    let color = vec3<f32>(
+        dot(composite.color_r.rgb, straight) + composite.color_r.a,
+        dot(composite.color_g.rgb, straight) + composite.color_g.a,
+        dot(composite.color_b.rgb, straight) + composite.color_b.a,
+    );
+    return vec4<f32>(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0)) * alpha, alpha);
+}
+
+// One half of a separable Gaussian.
+//
+// The pass covers its whole attachment, so there is nothing to project: the
+// quad is written in clip space directly and the surface is read straight
+// through. What falls outside the corner the layer drew into is the nothing
+// that is outside the layer, and is read as such rather than as the nearest
+// edge pixel, so a blurred layer fades out instead of streaking.
+struct BlurOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+}
+
+@vertex
+fn vs_blur(@builtin(vertex_index) vertex_index: u32) -> BlurOutput {
+    let corner = quad_corner(vertex_index);
+    var out: BlurOutput;
+    out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
+    out.uv = corner;
+    return out;
+}
+
+@fragment
+fn fs_blur(in: BlurOutput) -> @location(0) vec4<f32> {
+    let stride = composite.blur.xy;
+    let deviation = max(composite.blur.z, 0.0001);
+    let taps = i32(composite.blur.w);
+    var total = vec4<f32>(0.0);
+    var weights = 0.0;
+    for (var tap = -taps; tap <= taps; tap = tap + 1) {
+        let offset = f32(tap);
+        let weight = exp(-0.5 * offset * offset / (deviation * deviation));
+        let at = in.uv + stride * offset;
+        let inside = all(at >= composite.uv.xy) && all(at <= composite.uv.zw);
+        if (inside) {
+            total = total + weight * textureSampleLevel(layer_texture, layer_sampler, at, 0.0);
+        }
+        weights = weights + weight;
+    }
+    return total / max(weights, 0.0001);
 }
 
 // Emptying a surface before the layer draws into it.

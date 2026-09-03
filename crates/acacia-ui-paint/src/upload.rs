@@ -141,7 +141,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     // buffer they are written into are sized from one calculation.
     let layer_plans = ui_overlay_layer_plans(world);
     let view_matrix_count = ui_layer_view_end(&layer_plans, ui_canvas_view_matrix_count(world));
-    let composite_count = layer_plans.len();
+    let composite_count = layer_plans.len() * crate::layer::UNIFORMS_PER_LAYER;
 
     let world: &World = world;
     let resources = world.resources();

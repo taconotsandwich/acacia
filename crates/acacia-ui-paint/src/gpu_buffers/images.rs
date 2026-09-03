@@ -132,6 +132,18 @@ impl UiGpuBuffers {
             .map(|entry| [entry.texture.width(), entry.texture.height()])
     }
 
+    /// The view a mask reads `source` through.
+    ///
+    /// A mask is bound beside a layer's surface rather than in a group of its
+    /// own, so it is the view that is wanted here and not the bind group an
+    /// image batch would sample.
+    pub fn image_source_view(
+        &self,
+        source: &UiImageSource,
+    ) -> Option<&acacia_gpu::api::TextureView> {
+        self.sources.get(source).map(|entry| &entry.view)
+    }
+
     /// Whether `source`'s pixels are resident on the device.
     pub fn has_image_source(&self, source: &UiImageSource) -> bool {
         self.sources.contains_key(source)

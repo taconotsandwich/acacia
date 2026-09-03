@@ -8,8 +8,8 @@ use super::*;
 
 use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
-use crate::instance::{UiCompositeUniform, UiImageSampler};
-use crate::layer::UiLayerEffect;
+use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
+use crate::layer::{UiFilterOp, UiLayerEffect, UiMaskMode};
 
 fn batch(view_slot: u32) -> UiBatch {
     UiBatch {
@@ -229,10 +229,88 @@ fn a_layers_projection_puts_its_bounds_in_the_corner_of_its_surface() {
 
 #[test]
 fn a_composite_samples_only_the_corner_the_layer_drew_into() {
-    let uniform = UiCompositeUniform::new([0.0; 16], [10.0, 20.0, 40.0, 30.0], (40, 30), (64, 64));
+    let plain = UiLayerComposite::default();
+    let uniform = UiCompositeUniform::new(
+        [0.0; 16],
+        [10.0, 20.0, 40.0, 30.0],
+        (40, 30),
+        (64, 64),
+        &plain,
+    );
     assert_eq!(uniform.dest, [10.0, 20.0, 40.0, 30.0]);
     assert_eq!(uniform.uv, [0.0, 0.0, 40.0 / 64.0, 30.0 / 64.0]);
 
-    let full = UiCompositeUniform::new([0.0; 16], [0.0; 4], (64, 64), (64, 64));
+    let full = UiCompositeUniform::new([0.0; 16], [0.0; 4], (64, 64), (64, 64), &plain);
     assert_eq!(full.uv, [0.0, 0.0, 1.0, 1.0]);
+}
+
+#[test]
+fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
+    let mut list = draw_list(4);
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    list.layers.set_effect(
+        layer,
+        UiLayerEffect::Mask {
+            source: UiImageSource::Asset("mask.png".to_string()),
+            mode: UiMaskMode::Luminance,
+        },
+    );
+    list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
+    list.layers.close(layer, 4);
+    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
+
+    assert!(
+        !plans[0].effect.is_blurred(),
+        "a mask is applied where the layer was going back anyway"
+    );
+    let uniform = UiCompositeUniform::new(
+        [0.0; 16],
+        plans[0].bounds,
+        plans[0].content,
+        plans[0].surface,
+        &plans[0].effect,
+    );
+    assert_eq!(uniform.params[1], 2.0, "read by luminance");
+}
+
+#[test]
+fn a_filtered_layers_composite_is_the_whole_chain_folded() {
+    let mut list = draw_list(4);
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 6.0);
+    list.layers.set_effect(
+        layer,
+        UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5), UiFilterOp::Blur(2.0)]),
+    );
+    list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
+    list.layers.close(layer, 4);
+    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
+
+    assert_eq!(plans[0].effect.alpha, 0.5);
+    assert_eq!(plans[0].effect.blur, 2.0);
+    let uniform = UiCompositeUniform::new(
+        [0.0; 16],
+        plans[0].bounds,
+        plans[0].content,
+        plans[0].surface,
+        &plans[0].effect,
+    );
+    assert_eq!(uniform.params[0], 0.5);
+    assert_eq!(uniform.params[1], 0.0, "nothing masks it");
+    assert_eq!(uniform.blur, [0.0; 4], "the blur is the passes before it");
+}
+
+#[test]
+fn a_blur_steps_a_texel_at_a_time_until_that_would_take_too_many_steps() {
+    let near = UiCompositeUniform::blur((40, 30), (64, 64), UiBlurAxis::Across, 3.0);
+    assert_eq!(near.uv, [0.0, 0.0, 40.0 / 64.0, 30.0 / 64.0]);
+    assert_eq!(
+        near.blur,
+        [1.0 / 64.0, 0.0, 3.0, 9.0],
+        "one texel a step, three deviations of reach"
+    );
+
+    // Ten times the deviation over ten times the step, which is the same
+    // Gaussian read at a coarser spacing rather than a longer loop.
+    let far = UiCompositeUniform::blur((300, 200), (512, 256), UiBlurAxis::Down, 100.0);
+    assert_eq!(far.blur, [0.0, 10.0 / 256.0, 10.0, 30.0]);
 }

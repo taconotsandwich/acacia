@@ -54,8 +54,8 @@ fn canvas(batch_count: usize) -> UiCanvasDrawEntry {
     }
 }
 
-/// A frame of six batches whose middle holds an isolated layer with a blurred
-/// layer nested inside it.
+/// A frame of six batches whose middle holds an isolated layer with a
+/// desaturated layer nested inside it.
 fn nested_layer_world() -> World {
     let mut world = World::new();
     let mut list = UiDrawList::new();
@@ -64,8 +64,10 @@ fn nested_layer_world() -> World {
     let outer = list.layers.open(UiLayerId::ROOT, 1, 0.0);
     list.layers.set_effect(outer, UiLayerEffect::None);
     let inner = list.layers.open(outer, 2, 4.0);
-    list.layers
-        .set_effect(inner, UiLayerEffect::Filter(vec![UiFilterOp::Blur(2.0)]));
+    list.layers.set_effect(
+        inner,
+        UiLayerEffect::Filter(vec![UiFilterOp::Saturate(0.0)]),
+    );
     list.layers.grow(inner, [20.0, 30.0, 40.0, 50.0]);
     list.layers.close(inner, 4);
     list.layers.close(outer, 5);
@@ -107,6 +109,57 @@ fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     );
 }
 
+/// One layer, blurred, which is the effect that costs passes of its own.
+fn blurred_layer_world() -> World {
+    let mut world = World::new();
+    let mut list = UiDrawList::new();
+    list.batches = (0..4).map(|_| batch()).collect();
+
+    let blurred = list.layers.open(UiLayerId::ROOT, 1, 9.0);
+    list.layers
+        .set_effect(blurred, UiLayerEffect::Filter(vec![UiFilterOp::Blur(3.0)]));
+    list.layers.grow(blurred, [10.0, 10.0, 60.0, 40.0]);
+    list.layers.close(blurred, 3);
+
+    world.insert_resource(list);
+    world.insert_resource(UiOverlayDrawList {
+        entries: vec![canvas(4)],
+    });
+    world.insert_resource(ScreenSize {
+        width: TARGET,
+        height: TARGET,
+    });
+    world
+}
+
+#[test]
+fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
+    let world = blurred_layer_world();
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+
+    assert!(graph.has_resource("ui_layer_ldr_1"), "what the layer drew");
+    assert!(graph.has_resource("ui_layer_ldr_1_blur"), "blurred across");
+    assert!(
+        graph.has_resource("ui_layer_ldr_1_blurred"),
+        "and then down, which is what the composite reads"
+    );
+    assert_eq!(
+        graph.pass_count(),
+        5,
+        "the scene, the layer, both halves of the blur, and the overlay"
+    );
+}
+
+#[test]
+fn a_layer_with_no_blur_is_composited_from_what_it_drew() {
+    let world = nested_layer_world();
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+    assert!(!graph.has_resource("ui_layer_ldr_1_blur"));
+    assert!(!graph.has_resource("ui_layer_ldr_2_blur"));
+}
+
 #[test]
 fn a_canvas_with_no_isolated_layers_builds_the_pass_it_always_did() {
     let mut world = World::new();
@@ -140,6 +193,12 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
+    for world in [nested_layer_world(), blurred_layer_world()] {
+        execute_layered_graph(&gpu, world);
+    }
+}
+
+fn execute_layered_graph(gpu: &acacia_gpu::GpuDevice, world: World) {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -149,7 +208,7 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        &gpu,
+        gpu,
         &acacia_gpu::TextureDescriptor {
             label: "ldr",
             size: acacia_gpu::Extent3d {
@@ -167,14 +226,13 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
         },
     );
 
-    let world = nested_layer_world();
     let mut graph = RenderGraph::new(TARGET, TARGET);
     graph.import_texture("ldr", output);
     UiOverlayFeature.build(&mut graph, &world);
     graph.set_output("ldr");
 
     let result = graph.execute(
-        &gpu,
+        gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,

@@ -35,6 +35,9 @@ pub struct UiPipelineRes {
     /// Writes transparent black over a layer surface before the layer draws
     /// into it, which is the clear a graph attachment does not give it.
     pub layer_clear_pipeline: acacia_gpu::api::RenderPipeline,
+    /// One half of the separable blur a filtered layer is put through before
+    /// it is composited, over the same group the composite uses.
+    pub blur_pipeline: acacia_gpu::api::RenderPipeline,
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// The uniform, the surface and its sampler, in one group: a composite
@@ -447,7 +450,8 @@ impl UiPipelineRes {
                 entries: &[
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX
+                            .union(acacia_gpu::api::ShaderStages::FRAGMENT),
                         ty: acacia_gpu::api::BindingType::Buffer {
                             ty: acacia_gpu::api::BufferBindingType::Uniform,
                             has_dynamic_offset: false,
@@ -475,6 +479,18 @@ impl UiPipelineRes {
                         ty: acacia_gpu::api::BindingType::Sampler(
                             acacia_gpu::api::SamplerBindingType::Filtering,
                         ),
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
                         count: None,
                     },
                 ],
@@ -520,6 +536,17 @@ impl UiPipelineRes {
             target_format,
             None,
         )?;
+        // A blur step writes every pixel of the surface it is given, so it
+        // replaces what is there rather than blending into it.
+        let blur_pipeline = create_composite_pipeline(
+            gpu,
+            "ui_layer_blur",
+            &composite_pipeline_layout,
+            &composite_module,
+            ("vs_blur", "fs_blur"),
+            target_format,
+            None,
+        )?;
 
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("ui_atlas_sampler"),
@@ -554,6 +581,7 @@ impl UiPipelineRes {
             image_depth_always_pipeline,
             gradient_depth_always_pipeline,
             composite_pipeline,
+            blur_pipeline,
             layer_clear_pipeline,
             view_bg_layout,
             text_bg_layout,

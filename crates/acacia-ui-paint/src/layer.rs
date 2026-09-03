@@ -17,11 +17,13 @@
 
 use std::ops::Range;
 
+mod effect;
 mod plan;
 
+pub use effect::{UiColorTransform, UiLayerComposite, COLOR_IDENTITY};
 pub use plan::{
     padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
-    ui_layer_view_end, UiLayerPlan,
+    ui_layer_view_end, UiLayerPlan, UNIFORMS_PER_LAYER,
 };
 
 /// Names one node of a frame's layer graph.

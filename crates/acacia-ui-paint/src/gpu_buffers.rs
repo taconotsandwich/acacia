@@ -144,9 +144,10 @@ pub struct UiGpuBuffers {
     pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
     pub image_buffer: Option<acacia_gpu::api::Buffer>,
     pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
-    /// One [`UiCompositeUniform`] per isolated layer the frame composites,
-    /// spaced by the device's uniform offset alignment. A composite binds a
-    /// slice of this, not the whole of it.
+    /// The uniforms every isolated layer of the frame is resolved through --
+    /// its composite, and the two halves of the blur that may precede it --
+    /// spaced by the device's uniform offset alignment. A pass binds one slice
+    /// of this, not the whole of it.
     pub composite_buffer: Option<acacia_gpu::api::Buffer>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
