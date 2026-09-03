@@ -157,12 +157,19 @@ impl Checker<'_> {
         }
     }
 
+    /// One identity names one element in one scope.
+    ///
+    /// The scope is the element's component instance, so a body expanded twice
+    /// declares its identities twice, once in each expansion. Only a name
+    /// repeated inside a single scope leaves an element no one can address.
     fn local_ids(&self) -> Checked {
-        let mut seen: Vec<CompiledStringId> = Vec::with_capacity(self.parts.local_ids.len());
+        let mut seen: Vec<(CompiledStringId, Option<CompiledInstanceId>)> =
+            Vec::with_capacity(self.parts.local_ids.len());
         for local_id in &self.parts.local_ids {
             self.string(local_id.name)?;
             self.element(local_id.element)?;
-            if seen.contains(&local_id.name) {
+            let scope = self.parts.nodes[local_id.element.index() as usize].instance;
+            if seen.contains(&(local_id.name, scope)) {
                 let name = self
                     .strings()
                     .get(local_id.name)
@@ -170,7 +177,7 @@ impl Checker<'_> {
                     .to_owned();
                 return Err(CompiledUiDocumentError::DuplicateLocalId { name });
             }
-            seen.push(local_id.name);
+            seen.push((local_id.name, scope));
         }
         Ok(())
     }

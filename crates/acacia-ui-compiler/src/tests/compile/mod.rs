@@ -1,4 +1,5 @@
 mod component;
+mod identity;
 mod slot;
 
 use acacia_api_desc::DescriptorKey;

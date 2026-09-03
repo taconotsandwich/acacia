@@ -123,7 +123,7 @@ impl DocumentBuilder<'_> {
             self.record_package_element(&entry, id);
         }
 
-        let compiled = self.compile_attributes(element, id, line);
+        let compiled = self.compile_attributes(element, index, id, line);
         let children = self.compile_children(source, index, id);
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
@@ -195,6 +195,7 @@ impl DocumentBuilder<'_> {
     fn compile_attributes(
         &mut self,
         element: &UiSourceElement,
+        index: u32,
         id: CompiledNodeId,
         line: u32,
     ) -> CompiledAttributes {
@@ -210,7 +211,9 @@ impl DocumentBuilder<'_> {
                         .collect()
                 }
                 "style" => compiled.inline_style = self.compile_inline_style(value, line),
-                LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, id, line),
+                LOCAL_ID_ATTRIBUTE => {
+                    compiled.local_id = self.compile_local_id(value, index, id, line)
+                }
                 _ if CompiledBindingTarget::from_attribute(name).is_some() => {}
                 _ => {
                     let name = self.strings.intern(name);
@@ -223,9 +226,18 @@ impl DocumentBuilder<'_> {
     }
 
     /// Check and record one authored `data-acacia-id`.
+    ///
+    /// An identity is recorded once per expansion, so the element it names is
+    /// addressed inside the instance it stands in. The same authored element
+    /// declaring it again in the next expansion is that same identity; a
+    /// second authored element claiming the name is a duplicate wherever it
+    /// stands, because a definition and the document that uses it are one
+    /// source file and the editor addresses an identity by the element that
+    /// carries it.
     fn compile_local_id(
         &mut self,
         value: &str,
+        index: u32,
         element: CompiledNodeId,
         line: u32,
     ) -> Option<CompiledStringId> {
@@ -243,14 +255,23 @@ impl DocumentBuilder<'_> {
             return None;
         }
         let name = self.strings.intern(value);
-        if self.local_ids.iter().any(|known| known.name == name) {
-            self.error(
-                line,
-                UiCompileErrorKind::DuplicateLocalId {
-                    value: value.to_owned(),
-                },
-            );
-            return None;
+        let declared = self
+            .declared_ids
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, declarer)| *declarer);
+        match declared {
+            Some(declarer) if declarer != index => {
+                self.error(
+                    line,
+                    UiCompileErrorKind::DuplicateLocalId {
+                        value: value.to_owned(),
+                    },
+                );
+                return None;
+            }
+            Some(_) => {}
+            None => self.declared_ids.push((name, index)),
         }
         self.local_ids.push(CompiledLocalId { name, element });
         Some(name)

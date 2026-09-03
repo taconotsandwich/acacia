@@ -107,23 +107,25 @@ fn projected_content_keeps_its_identity_and_provenance() {
     let markup = "<html>\n<body>\n<ui-component name=\"card\">\n<div class=\"card\"><ui-slot></ui-slot></div>\n</ui-component>\n<ui-use component=\"card\">\n<span data-acacia-id=\"tag\">hi</span>\n</ui-use>\n</body>\n</html>\n";
     let compiled = compile(markup).expect("the document compiles");
 
+    let div = body_children(&compiled)[0];
+    assert_eq!(compiled.source().line(div), Some(4));
+    let [holder] = compiled.instance_path(div)[..] else {
+        panic!("the card body stands in one instance");
+    };
     let span = compiled
-        .element_by_local_id("tag")
+        .element_by_local_id_in(Some(holder), "tag")
         .expect("the authored identity survives projection");
     assert_eq!(
         compiled.source().line(span),
         Some(7),
         "provenance is the line the use site wrote it on"
     );
-    let div = body_children(&compiled)[0];
-    assert_eq!(compiled.source().line(div), Some(4));
-    let path = compiled.instance_path(span);
     assert_eq!(
-        path,
-        compiled.instance_path(div),
+        compiled.instance_path(span),
+        [holder],
         "projected content takes the path of the component holding it"
     );
-    let instance = compiled.instance(path[0]).expect("the instance resolves");
+    let instance = compiled.instance(holder).expect("the instance resolves");
     assert_eq!(compiled.string(instance.component), "card");
     assert_eq!(instance.line, 6, "the instance remembers the use site");
 }

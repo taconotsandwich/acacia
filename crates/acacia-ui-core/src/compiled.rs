@@ -232,12 +232,32 @@ impl CompiledUiDocument {
         &self.parts.local_ids
     }
 
-    /// The element authored as `data-acacia-id="name"`.
+    /// The element authored as `data-acacia-id="name"` at document scope.
+    ///
+    /// This answers for what the document itself named. An identity written in
+    /// a component body belongs to each expansion of that body, so ask
+    /// [`Self::element_by_local_id_in`] for what an instance holds.
     pub fn element_by_local_id(&self, name: &str) -> Option<CompiledNodeId> {
+        self.element_by_local_id_in(None, name)
+    }
+
+    /// The element authored as `data-acacia-id="name"` inside `instance`, or
+    /// at document scope for `None`.
+    ///
+    /// The instance is half the address: one authored identity inside a
+    /// component body names one element in every expansion of it.
+    pub fn element_by_local_id_in(
+        &self,
+        instance: Option<CompiledInstanceId>,
+        name: &str,
+    ) -> Option<CompiledNodeId> {
         self.parts
             .local_ids
             .iter()
-            .find(|local_id| self.parts.strings.get(local_id.name) == Some(name))
+            .find(|local_id| {
+                self.parts.strings.get(local_id.name) == Some(name)
+                    && self.node(local_id.element).and_then(|node| node.instance) == instance
+            })
             .map(|local_id| local_id.element)
     }
 

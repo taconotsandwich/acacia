@@ -364,6 +364,28 @@ fn a_node_is_addressed_by_the_instances_it_stands_inside() {
 }
 
 #[test]
+fn one_identity_names_one_element_in_each_expansion() {
+    let mut parts = nested_instances();
+    let name = parts.local_ids[0].name;
+    parts.local_ids.push(CompiledLocalId {
+        name,
+        element: BODY,
+    });
+    let document = CompiledUiDocument::new(parts).expect("the two scopes are different");
+
+    assert_eq!(
+        document.element_by_local_id("score"),
+        Some(BODY),
+        "the document scope answers for what the document itself named"
+    );
+    assert_eq!(
+        document.element_by_local_id_in(Some(CompiledInstanceId::new(1)), "score"),
+        Some(LABEL),
+        "an identity in a component body belongs to the expansion holding it"
+    );
+}
+
+#[test]
 fn a_node_in_an_instance_no_one_expanded_is_rejected() {
     let mut parts = parts();
     parts.nodes[1].instance = Some(CompiledInstanceId::new(0));

@@ -58,6 +58,12 @@ pub(crate) struct DocumentBuilder<'a> {
     /// The expansions open around the current one, outermost first.
     pub(crate) enclosing: Vec<Expansion>,
     pub(crate) local_ids: Vec<CompiledLocalId>,
+    /// The source element that declared each authored identity.
+    ///
+    /// A body is compiled once per use site, so the same element declares its
+    /// identity again in every expansion. Remembering which element that was
+    /// tells the copies apart from a second element claiming the same name.
+    pub(crate) declared_ids: Vec<(CompiledStringId, u32)>,
     pub(crate) text_slots: Vec<CompiledTextSlot>,
     pub(crate) bindings: Vec<CompiledBinding>,
     pub(crate) packages: Vec<CompiledPackageRequirement>,
@@ -108,6 +114,7 @@ impl<'a> DocumentBuilder<'a> {
             expansion: Expansion::default(),
             enclosing: Vec::new(),
             local_ids: Vec::new(),
+            declared_ids: Vec::new(),
             text_slots: Vec::new(),
             bindings: Vec::new(),
             packages: Vec::new(),
@@ -120,8 +127,17 @@ impl<'a> DocumentBuilder<'a> {
         }
     }
 
+    /// Report what is wrong on `line`, once.
+    ///
+    /// A component body is compiled once per use site, so one mistake in it is
+    /// found again at every use. The author wrote it once and reads it once:
+    /// the same problem on the same line is the same problem.
     pub(crate) fn error(&mut self, line: u32, kind: UiCompileErrorKind) {
-        self.errors.push(UiCompileError::at(line, kind));
+        let error = UiCompileError::at(line, kind);
+        if self.errors.contains(&error) {
+            return;
+        }
+        self.errors.push(error);
     }
 
     /// Open `frame`, keeping the one it stands inside.

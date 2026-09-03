@@ -77,6 +77,11 @@ pub struct CompiledAttribute {
 }
 
 /// One authored `data-acacia-id`, resolved to the element that carries it.
+///
+/// An identity names one element in one scope, and the scope is the element's
+/// own component instance. One identity written in a component body becomes
+/// one entry per expansion of that body: the copies are told apart by the
+/// instance they stand in, never by their place in the node table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledLocalId {
     /// The authored identity.
