@@ -132,6 +132,7 @@ entry ae3f3743-806b-53b8-b88a-97f93a6e6a69 property border-image-slice acacia-ui
 entry b0119b46-9ac4-542f-9f38-affb12bac21b property flex-basis acacia-ui-style.property.flex-basis coverage=ui_style_cascade
 entry b1a011e7-235d-586a-915c-7291382639f4 attribute component acacia-ui-core.attribute.component coverage=ui_components
 entry b5535f7a-bcc1-5859-86a2-d6d4f3e3b073 shorthand padding acacia-ui-style.shorthand.padding coverage=ui_style_cascade
+entry b770c5a6-58a2-5bc1-b86b-faca0f0abae6 property order acacia-ui-style.property.order coverage=ui_style_cascade
 entry b97d6651-ca83-5fb0-9b8f-27979dc11813 property border-left-color acacia-ui-style.property.border-left-color coverage=ui_style_cascade
 entry b9f9fd3f-8f3c-58ac-867e-bb8d50b96658 shorthand border-color acacia-ui-style.shorthand.border-color coverage=ui_style_cascade
 entry bb22bb07-3307-5ca0-bafe-d0940a6304bc element panel acacia-ui-core.element.panel coverage=ui_document_structure

@@ -16,6 +16,7 @@ use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod viewport;
+mod visual_order;
 
 pub(super) use viewport::{
     authoring_screen_camera_target, canvas_layout_size, canvas_size, canvas_window_placement,
@@ -56,6 +57,7 @@ pub fn ui_layout_system(world: &mut World) {
         }
 
         super::inline_layout::prepare_inline_layout_styles(state);
+        visual_order::refresh_visual_order(state);
         compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
 
         // After layout settles, ensure every text node has a shaped result at
@@ -105,11 +107,13 @@ fn compute_canvas_layout(
         nodes,
         layout_tree,
         measure_cache,
+        visual_order,
         ..
     } = state;
     let view = MountedDom {
         dom: &document.dom,
         nodes: &nodes[..],
+        visual_order,
     };
     layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, _id, ctx, _style| {
         measure_text_node(

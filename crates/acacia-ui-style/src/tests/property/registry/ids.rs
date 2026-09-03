@@ -29,6 +29,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (29, "align-content", "space-between"),
     (30, "row-gap", "4px"),
     (31, "column-gap", "8px"),
+    (32, "order", "2"),
     (40, "grid-template-columns", "1fr 2fr"),
     (41, "grid-template-rows", "auto"),
     (42, "grid-column", "1"),

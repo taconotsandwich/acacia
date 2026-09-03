@@ -29,6 +29,10 @@ pub struct ComputedStyle {
     /// CSS `column-gap`: the gap between items within a flex line, or between
     /// grid columns.
     pub column_gap: LengthPercentage,
+    /// CSS `order`: where this box sits in its flex or grid container's visual
+    /// order. Layout, paint and hit testing walk that order; the document keeps
+    /// the order the box was authored in.
+    pub order: i32,
 
     pub width: LengthPercentageAuto,
     pub height: LengthPercentageAuto,
@@ -145,6 +149,7 @@ impl Default for ComputedStyle {
             align_content: AlignContent::Stretch,
             row_gap: LengthPercentage::Px(0.0),
             column_gap: LengthPercentage::Px(0.0),
+            order: 0,
 
             width: LengthPercentageAuto::Auto,
             height: LengthPercentageAuto::Auto,

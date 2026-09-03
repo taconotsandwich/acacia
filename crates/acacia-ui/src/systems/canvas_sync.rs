@@ -361,6 +361,7 @@ pub fn build_canvas_state_from_shared(
         MountedDom {
             dom: &state.document.dom,
             nodes: &state.nodes,
+            visual_order: &state.visual_order,
         },
         &mut state.layout_tree,
     );

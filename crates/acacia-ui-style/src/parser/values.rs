@@ -173,6 +173,10 @@ pub(crate) fn parse_text_spacing<'i, 't>(input: &mut Parser<'i, 't>) -> Result<T
     }
 }
 
+pub(crate) fn parse_integer<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i32, ()> {
+    input.expect_integer().map_err(|_| ())
+}
+
 pub(crate) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ZIndex::Auto);

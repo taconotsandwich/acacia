@@ -21,8 +21,13 @@ mod semantics;
 mod style;
 mod text;
 
+/// Visit `parent`'s children in the order they paint and are hit-tested in:
+/// the one visual order layout also walks, with `z-index` layered on top.
+///
+/// The z-index sort is stable, so siblings on the same layer keep the visual
+/// order the traversal handed them.
 fn for_each_child_in_paint_order(view: MountedDom<'_>, parent: u32, mut visit: impl FnMut(u32)) {
-    let children = view.children(parent);
+    let children = view.visual_children(parent);
     let Some(&first) = children.first() else {
         return;
     };

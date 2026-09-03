@@ -21,7 +21,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_ui_controls::TextSelection;
-use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree};
+use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::{PaintList, UiDynamicSourceId};
 use acacia_ui_style::{ComputedStyle, Declaration, PseudoState, Stylesheet};
 use acacia_ui_text::ShapedText;
@@ -121,6 +121,8 @@ impl MountedNode {
 pub struct MountedDom<'a> {
     pub dom: &'a DomTree,
     pub nodes: &'a [MountedNode],
+    /// The order each box's children are laid out, painted and hit-tested in.
+    pub visual_order: &'a VisualOrder,
 }
 
 impl<'a> MountedDom<'a> {
@@ -129,6 +131,7 @@ impl<'a> MountedDom<'a> {
         Self {
             dom: &instance.document.dom,
             nodes: &instance.nodes,
+            visual_order: &instance.visual_order,
         }
     }
 
@@ -159,6 +162,12 @@ impl<'a> MountedDom<'a> {
     pub fn children(self, idx: u32) -> &'a [u32] {
         &self.dom.nodes[idx as usize].children
     }
+
+    /// `idx`'s children in the order layout, paint and hit testing walk them:
+    /// the source order, moved by whatever `order` its children declare.
+    pub fn visual_children(self, idx: u32) -> &'a [u32] {
+        self.visual_order.children(idx, self.children(idx))
+    }
 }
 
 /// One canvas's mounted document.
@@ -174,6 +183,9 @@ pub struct MountedUiInstance {
     /// Mount generation every identity this instance hands out reports.
     pub(crate) generation: u32,
     pub layout_tree: LayoutTree,
+    /// The visual order every box's children are traversed in, derived from
+    /// their `order`. The document's own child lists keep the authored order.
+    pub visual_order: VisualOrder,
     pub paint_list: PaintList,
     /// Final shaped text per DOM node index, shaped at the node's final layout
     /// width. Consumed by the paint path.
@@ -276,6 +288,7 @@ impl MountedUiInstance {
             slot_capacity,
             generation: 1,
             layout_tree: LayoutTree::new(),
+            visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
             shaped_text: HashMap::new(),
             shaped_text_keys: HashMap::new(),

@@ -23,6 +23,10 @@ pub enum CssProperty {
     AlignContent(AlignContent),
     RowGap(LengthPercentage),
     ColumnGap(LengthPercentage),
+    /// `order`: where a flex or grid item sits in the visual order its
+    /// container lays out, paints and hit-tests in. The document keeps the
+    /// order the item was authored in.
+    Order(i32),
 
     Width(LengthPercentageAuto),
     Height(LengthPercentageAuto),

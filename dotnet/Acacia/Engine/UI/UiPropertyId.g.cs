@@ -29,6 +29,7 @@ public enum UiPropertyId : uint
 
     RowGap = 30,
     ColumnGap = 31,
+    Order = 32,
 
     GridTemplateColumns = 40,
     GridTemplateRows = 41,

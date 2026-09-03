@@ -105,6 +105,17 @@ macro_rules! rows_flex {
             initial "normal",
             kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
+        // Where a flex or grid item sits among its siblings. It moves the box
+        // in the one visual order layout, paint and hit testing share, and
+        // leaves the document in the order it was authored in, so a query, a
+        // structural selector and serialization all still read source order.
+        // A box whose container lays neither flex nor grid items out keeps its
+        // source position, as CSS defines the property.
+        32, "order", Order -> order,
+            grammar grammar!(parse_integer => CssProperty::Order),
+            initial "0",
+            kinds [Integer], editor control::INTEGER, damage LAYOUT | PAINT;
+
         }
     };
 }

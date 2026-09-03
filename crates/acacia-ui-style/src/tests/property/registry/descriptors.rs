@@ -126,6 +126,8 @@ fn damage_classes_match_documented_css_behavior() {
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
+        // `order` moves a box in the one traversal layout and paint share.
+        ("order", UiDamage::LAYOUT | UiDamage::PAINT),
         ("opacity", UiDamage::PAINT | UiDamage::COMPOSITE),
         // Hit testing and the pointer read these live.
         ("cursor", UiDamage::NONE),

@@ -15,6 +15,7 @@ include!("text_input_clipboard.rs");
 include!("text_input_undo.rs");
 include!("text_input_ime.rs");
 include!("scrolling.rs");
+include!("visual_order.rs");
 include!("inline_layout.rs");
 include!("text_scale.rs");
 include!("white_space.rs");

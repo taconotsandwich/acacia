@@ -47,6 +47,7 @@ pub fn ui_paint_system(world: &mut World) {
             MountedDom {
                 dom: &state.document.dom,
                 nodes: &state.nodes,
+                visual_order: &state.visual_order,
             },
             &state.layout_tree,
             &state.inline_layout,

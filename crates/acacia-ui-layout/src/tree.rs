@@ -77,6 +77,16 @@ impl LayoutTree {
             .expect("add_child should not fail");
     }
 
+    /// Replace `parent`'s children with `children`, in that order.
+    ///
+    /// The order children are attached in is the order the layout algorithms
+    /// lay them out in, so this is how a derived visual order reaches taffy.
+    pub fn set_children(&mut self, parent: taffy::NodeId, children: &[taffy::NodeId]) {
+        self.inner
+            .set_children(parent, children)
+            .expect("set_children should not fail");
+    }
+
     pub fn remove_node(&mut self, node: taffy::NodeId) {
         if self.root == Some(node) {
             self.root = None;
