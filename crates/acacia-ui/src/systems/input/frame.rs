@@ -19,6 +19,7 @@ use acacia_window::{
 use super::*;
 
 /// Everything one frame's pointer contributes to routing.
+#[derive(Clone, Copy)]
 pub(super) struct PointerFrame {
     /// Identity of the pointer this frame describes.
     pub(super) pointer: UiPointerId,
@@ -79,43 +80,78 @@ pub(super) struct KeyboardFrame {
     pub(super) slider_step: Option<StepOp>,
 }
 
+/// This frame's pointers on one window, and which of them a single-pointer
+/// route follows.
+pub(super) struct PointerFrames {
+    /// Every pointer the window reported, plus the state of a window that
+    /// reported nothing when it has no pointer to follow.
+    all: Vec<PointerFrame>,
+    /// Index into `all` of the pointer a single-pointer route follows.
+    primary: usize,
+}
+
+impl PointerFrames {
+    /// The pointer a single-pointer route follows.
+    pub(super) fn primary(&self) -> PointerFrame {
+        self.all[self.primary]
+    }
+
+    /// Every pointer the window reported this frame.
+    pub(super) fn all(&self) -> &[PointerFrame] {
+        &self.all
+    }
+
+    /// Where the primary pointer sits in `all`, so a per-pointer result read
+    /// from the same order names the pointer the single-pointer route follows.
+    pub(super) fn primary_index(&self) -> usize {
+        self.primary
+    }
+}
+
 /// Read this frame's pointer facts for `window`, or `None` when no window
 /// input is retained at all.
 ///
-/// The window may hold several pointers at once. Routing drives the primary
-/// one -- the cursor when the platform has a cursor, otherwise the
-/// lowest-numbered live contact -- and every action it publishes carries that
-/// pointer's own identity, kind and pressure. A contact is never reported as
-/// the mouse.
-pub(super) fn read_pointer_frame(
+/// The window may hold several pointers at once, and gesture recognition reads
+/// the whole set. The single-pointer route follows the primary one -- the
+/// cursor when the platform has a cursor, otherwise the lowest-numbered live
+/// contact -- and every action it publishes carries that pointer's own
+/// identity, kind and pressure. A contact is never reported as the mouse.
+pub(super) fn read_pointer_frames(
     world: &acacia_ecs::World,
     window: acacia_window::WindowId,
     scale: f32,
-) -> Option<PointerFrame> {
+) -> Option<PointerFrames> {
     let frames = world.get_resource::<WindowInputFrames>()?;
-    let Some(frame) = frames.get(window) else {
-        return Some(PointerFrame::none_reported());
-    };
-    Some(match primary_pointer(frame.pointers()) {
-        Some(pointer) => pointer_frame(pointer, scale),
-        None => PointerFrame::none_reported(),
-    })
+    let mut all: Vec<PointerFrame> = frames
+        .get(window)
+        .map(|frame| {
+            frame
+                .pointers()
+                .map(|pointer| pointer_frame(pointer, scale))
+                .collect()
+        })
+        .unwrap_or_default();
+    // A window with nothing to follow routes as a mouse that has never moved,
+    // holding nothing, rather than following a contact that has already lifted.
+    let primary = primary_pointer(&all).unwrap_or_else(|| {
+        all.push(PointerFrame::none_reported());
+        all.len() - 1
+    });
+    Some(PointerFrames { all, primary })
 }
 
 /// The pointer a single-pointer route follows: the mouse cursor when the window
 /// has one, otherwise the lowest-numbered contact that is touching or moved
-/// this frame. Multi-contact gestures read the whole set instead.
-fn primary_pointer<'a>(
-    pointers: impl Iterator<Item = &'a WindowPointer>,
-) -> Option<&'a WindowPointer> {
-    let mut live: Option<&WindowPointer> = None;
-    for pointer in pointers {
-        if pointer.id().is_mouse() {
-            return Some(pointer);
+/// this frame.
+fn primary_pointer(pointers: &[PointerFrame]) -> Option<usize> {
+    let mut live: Option<usize> = None;
+    for (index, pointer) in pointers.iter().enumerate() {
+        if pointer.pointer_type == UiPointerType::Mouse {
+            return Some(index);
         }
-        let active = !pointer.buttons().is_empty() || pointer.moved();
-        if active && live.is_none_or(|current| pointer.id() < current.id()) {
-            live = Some(pointer);
+        let active = pointer.any_held || pointer.delta != [0.0, 0.0];
+        if active && live.is_none_or(|current| pointer.pointer < pointers[current].pointer) {
+            live = Some(index);
         }
     }
     live

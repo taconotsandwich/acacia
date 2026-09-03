@@ -1,9 +1,10 @@
 use acacia_ui_api::{
     UiActionCommand, UiActionModifiers, UiActionPayloadData, UiActionScroll, UiOptionElementId,
-    UiOptionValue, UiPointerButton, UiPointerFacts, UiValue, UiValueData,
+    UiOptionValue, UiPointerButton, UiPointerFacts, UiPointerType, UiValue, UiValueData,
 };
 
-use super::frame::{read_keyboard_frame, read_pointer_frame, PointerFrame};
+use super::frame::{read_keyboard_frame, read_pointer_frames, PointerFrame};
+use super::gesture::{self, GestureFrame};
 use super::reduce;
 use super::*;
 
@@ -14,25 +15,35 @@ pub fn ui_input_system(world: &mut World) {
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or(1.0);
-    let pointer = read_pointer_frame(world, PRIMARY_WINDOW_ID, scale);
+    let pointers = read_pointer_frames(world, PRIMARY_WINDOW_ID, scale);
     let keyboard = read_keyboard_frame(world);
-    let (Some(pointer), Some(keyboard)) = (pointer, keyboard) else {
+    let (Some(pointers), Some(keyboard)) = (pointers, keyboard) else {
         return;
     };
+    let pointer = pointers.primary();
 
+    // A world-space canvas is placed in the scene, so every pointer's canvas
+    // position is a raycast through the placement. The cast reads the world,
+    // which the document store is borrowed out of below, so it happens here.
     let world_space_pointer_positions = {
-        let mut positions = HashMap::new();
+        let mut positions: HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> = HashMap::new();
         if let Some(store) = world.get_resource::<UiDocumentStore>() {
             for (&entity, state) in store.iter() {
                 if state.render_mode == crate::canvas::RenderMode::WorldSpace {
                     positions.insert(
                         entity,
-                        world_space_canvas_position(
-                            world,
-                            state,
-                            pointer.position,
-                            &frame_context.window_sizes,
-                        ),
+                        pointers
+                            .all()
+                            .iter()
+                            .map(|pointer| {
+                                world_space_canvas_position(
+                                    world,
+                                    state,
+                                    pointer.position,
+                                    &frame_context.window_sizes,
+                                )
+                            })
+                            .collect(),
                     );
                 }
             }
@@ -84,24 +95,39 @@ pub fn ui_input_system(world: &mut World) {
                     );
                 }
             }
-            let canvas_position = if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-                world_space_pointer_positions
-                    .get(&entity)
-                    .copied()
-                    .flatten()
-            } else {
-                canvas_pointer_position(
-                    state,
-                    pointer.position,
-                    &frame_context.window_sizes,
-                    frame_context.authoring_preview.as_ref(),
-                    screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
-                )
-            };
-
+            let canvas_positions: Vec<Option<[f32; 2]>> =
+                if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+                    world_space_pointer_positions
+                        .get(&entity)
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    let viewport =
+                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+                    pointers
+                        .all()
+                        .iter()
+                        .map(|pointer| {
+                            canvas_pointer_position(
+                                state,
+                                pointer.position,
+                                &frame_context.window_sizes,
+                                frame_context.authoring_preview.as_ref(),
+                                viewport,
+                            )
+                        })
+                        .collect()
+                };
             // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
-            let hovered_node =
-                canvas_position.and_then(|position| hit_test_canvas_at(state, position));
+            let targets: Vec<Option<u32>> = canvas_positions
+                .iter()
+                .map(|position| position.and_then(|position| hit_test_canvas_at(state, position)))
+                .collect();
+            let canvas_position = canvas_positions
+                .get(pointers.primary_index())
+                .copied()
+                .flatten();
+            let hovered_node = targets.get(pointers.primary_index()).copied().flatten();
             let disabled_target = hovered_node
                 .map(|target| is_within_disabled_control(state.view(), target))
                 .unwrap_or(false);
@@ -264,7 +290,13 @@ pub fn ui_input_system(world: &mut World) {
                                 [0.0, 0.0],
                             )),
                         );
-                        if hovered_node == Some(target) {
+                        // A click is what an indirect pointer completes. A
+                        // direct one completes a tap instead, which gesture
+                        // recognition publishes once it knows the contact was
+                        // not the start of a pan or a pinch.
+                        if hovered_node == Some(target)
+                            && pointer.pointer_type == UiPointerType::Mouse
+                        {
                             push_ui_action(
                                 stream.as_deref_mut(),
                                 entity,
@@ -291,6 +323,21 @@ pub fn ui_input_system(world: &mut World) {
                 }
                 state.pressed_node = None;
             }
+
+            // What the direct pointers on this canvas are doing: a tap, a pan,
+            // or a pinch. The single-pointer route above reports where each
+            // pointer is; this decides what its travel means.
+            gesture::recognize(
+                state,
+                stream.as_deref_mut(),
+                &GestureFrame {
+                    canvas: entity,
+                    window,
+                    modifiers,
+                    pointers: pointers.all(),
+                    targets: &targets,
+                },
+            );
 
             // Native text editing: apply committed text exactly once, keep IME
             // preedit outside the DOM value, and edit by grapheme boundaries.
@@ -433,7 +480,7 @@ pub fn ui_input_system(world: &mut World) {
 
 /// The pointer facts one action reports: the identity, kind and pressure the
 /// window reported for this pointer, in logical window units.
-fn pointer_facts(
+pub(super) fn pointer_facts(
     pointer: &PointerFrame,
     button: UiPointerButton,
     delta: [f32; 2],

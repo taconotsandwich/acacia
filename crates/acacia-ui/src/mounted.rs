@@ -32,6 +32,7 @@ use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
 use crate::semantics::UiSemanticTree;
+use crate::systems::GestureState;
 
 pub use identity::UiHandleRefusal;
 pub use values::{MountedSelection, UiSelectionKey};
@@ -274,6 +275,8 @@ pub struct MountedUiInstance {
     /// What each text input can be stepped back through, keyed by node index.
     /// Bounded per control, so a long session cannot grow it without end.
     pub(crate) text_history: HashMap<u32, acacia_ui_controls::TextEditHistory>,
+    /// Direct pointers being followed, and the pan or pinch they are driving.
+    pub(crate) gestures: GestureState,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What this mount currently means, derived from the nodes above. Refreshed
@@ -334,6 +337,7 @@ impl MountedUiInstance {
             text_composition: None,
             pending_paste: None,
             text_history: HashMap::new(),
+            gestures: GestureState::default(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         }

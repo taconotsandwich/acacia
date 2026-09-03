@@ -8,7 +8,9 @@ pub use declaration::CssProperty;
 use acacia_ui_api::UiPropertyId;
 
 mod text;
+mod touch;
 pub use text::*;
+pub use touch::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LengthPercentageAuto {

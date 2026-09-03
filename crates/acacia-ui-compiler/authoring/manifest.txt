@@ -134,6 +134,7 @@ entry a841565d-bbf7-516b-ac4c-d4b31ba215c5 property text-overflow acacia-ui-styl
 entry ab8b61e0-a46e-5ea4-ae57-63e790597eb6 element style acacia-ui-core.element.style coverage=ui_document_structure
 entry ae3f3743-806b-53b8-b88a-97f93a6e6a69 property border-image-slice acacia-ui-style.property.border-image-slice coverage=ui_style_cascade
 entry b0119b46-9ac4-542f-9f38-affb12bac21b property flex-basis acacia-ui-style.property.flex-basis coverage=ui_style_cascade
+entry b0e4ffc4-c25e-5a8f-9a93-c9b09984c228 property touch-action acacia-ui-style.property.touch-action coverage=ui_style_cascade
 entry b1a011e7-235d-586a-915c-7291382639f4 attribute component acacia-ui-core.attribute.component coverage=ui_components
 entry b5535f7a-bcc1-5859-86a2-d6d4f3e3b073 shorthand padding acacia-ui-style.shorthand.padding coverage=ui_style_cascade
 entry b770c5a6-58a2-5bc1-b86b-faca0f0abae6 property order acacia-ui-style.property.order coverage=ui_style_cascade

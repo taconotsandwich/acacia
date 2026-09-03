@@ -4,6 +4,7 @@ include!("pointer.rs");
 include!("style.rs");
 include!("pointer_scale.rs");
 include!("pointer_identity.rs");
+include!("gestures.rs");
 include!("paint_and_css.rs");
 include!("mounted_style.rs");
 include!("native_controls.rs");

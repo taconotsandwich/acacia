@@ -140,6 +140,8 @@ fn damage_classes_match_documented_css_behavior() {
         ("cursor", UiDamage::NONE),
         ("pointer-events", UiDamage::NONE),
         ("container-name", UiDamage::NONE),
+        // Gesture arbitration reads this when a gesture starts.
+        ("touch-action", UiDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
         ("transition", UiDamage::NONE),
     ];
@@ -155,7 +157,13 @@ fn damage_classes_match_documented_css_behavior() {
         .collect();
     assert_eq!(
         free,
-        ["pointer-events", "cursor", "container-name", "transition"],
+        [
+            "pointer-events",
+            "cursor",
+            "container-name",
+            "touch-action",
+            "transition"
+        ],
         "a property that rebuilds nothing must be deliberate"
     );
 

@@ -89,6 +89,7 @@ pub use canvas_sync::{
 };
 #[cfg(test)]
 use input::canvas_pointer_position;
+pub(crate) use input::GestureState;
 pub use input::{
     canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
     ui_accessibility_action_system, ui_input_system,

@@ -7,8 +7,8 @@ use crate::property::{
     FlexWrap, FontStyle, GridAutoFlow, GridLine, JustifyContent, LengthPercentage,
     LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap, PointerEvents,
     Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TrackSize, Transition,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TouchAction, TrackSize,
+    Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -96,6 +96,10 @@ pub struct ComputedStyle {
     /// of a hidden ancestor reveals itself.
     pub visibility: Visibility,
     pub cursor: Cursor,
+    /// CSS `touch-action`. Not inherited: a gesture is permitted only where
+    /// this element and every ancestor above it permit it, and routing
+    /// intersects that chain when a gesture starts.
+    pub touch_action: TouchAction,
 
     pub grid_template_columns: Vec<TrackSize>,
     pub grid_template_rows: Vec<TrackSize>,
@@ -209,6 +213,7 @@ impl Default for ComputedStyle {
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Default,
+            touch_action: TouchAction::Auto,
 
             grid_template_columns: Vec::new(),
             grid_template_rows: Vec::new(),

@@ -107,6 +107,18 @@ macro_rules! rows_box_and_stacking {
             initial "none",
             kinds [Keyword, String], editor control::TEXT, damage NONE;
 
+        // Which gestures a pointer may drive here. Gesture arbitration reads
+        // this live when a gesture starts, so a change rebuilds nothing. The
+        // value is a closed set of spellings rather than one identifier, so
+        // the row states the set the grammar accepts.
+        12, "touch-action", TouchAction -> touch_action,
+            grammar grammar!(parse_touch_action => CssProperty::TouchAction,
+                values ["auto", "none", "manipulation", "pan-x", "pan-y", "pinch-zoom",
+                    "pan-x pan-y", "pan-x pinch-zoom", "pan-y pinch-zoom",
+                    "pan-x pan-y pinch-zoom"]),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
         }
     };
 }

@@ -103,6 +103,7 @@ pub enum CssProperty {
     PointerEvents(PointerEvents),
     Visibility(Visibility),
     Cursor(Cursor),
+    TouchAction(TouchAction),
 
     GridTemplateColumns(Vec<TrackSize>),
     GridTemplateRows(Vec<TrackSize>),

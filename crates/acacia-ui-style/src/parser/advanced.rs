@@ -113,6 +113,54 @@ pub(crate) fn parse_grid_auto_flow<'i, 't>(input: &mut Parser<'i, 't>) -> Result
     })
 }
 
+/// `touch-action`: `auto`, `none`, `manipulation`, or the single permissions
+/// `pan-x`, `pan-y` and `pinch-zoom` in that order. The order is what makes
+/// the accepted set exactly the ten spellings the row publishes: `pan-y pan-x`
+/// names the same permissions as `pan-x pan-y` and is refused rather than
+/// silently normalized into it.
+pub(crate) fn parse_touch_action<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TouchAction, ()> {
+    let mut next = {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        match ident.as_ref() {
+            "auto" => return Ok(TouchAction::Auto),
+            "none" => return Ok(TouchAction::None),
+            "manipulation" => return Ok(TouchAction::Manipulation),
+            other => Some(other.to_owned()),
+        }
+    };
+    let (mut pan_x, mut pan_y, mut pinch) = (false, false, false);
+    let mut previous: Option<u8> = None;
+    while let Some(name) = next {
+        let rank = match name.as_str() {
+            "pan-x" => 0,
+            "pan-y" => 1,
+            "pinch-zoom" => 2,
+            _ => return Err(()),
+        };
+        if previous.is_some_and(|seen| rank <= seen) {
+            return Err(());
+        }
+        previous = Some(rank);
+        match rank {
+            0 => pan_x = true,
+            1 => pan_y = true,
+            _ => pinch = true,
+        }
+        next = input
+            .try_parse(|input| input.expect_ident().map(|ident| ident.as_ref().to_owned()))
+            .ok();
+    }
+    Ok(match (pan_x, pan_y, pinch) {
+        (true, false, false) => TouchAction::PanX,
+        (false, true, false) => TouchAction::PanY,
+        (false, false, true) => TouchAction::PinchZoom,
+        (true, true, false) => TouchAction::PanXPanY,
+        (true, false, true) => TouchAction::PanXPinchZoom,
+        (false, true, true) => TouchAction::PanYPinchZoom,
+        _ => TouchAction::PanXPanYPinchZoom,
+    })
+}
+
 pub(crate) fn parse_timing_function<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<TimingFunction, ()> {

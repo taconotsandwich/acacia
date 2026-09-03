@@ -27,6 +27,7 @@ use super::{
 mod clipboard;
 mod dispatch;
 mod frame;
+mod gesture;
 mod history;
 mod hit_test;
 mod platform;
@@ -36,6 +37,7 @@ mod text_edit;
 
 use clipboard::{apply_clipboard_frame, ClipboardIntent};
 pub use dispatch::ui_input_system;
+pub(crate) use gesture::GestureState;
 use history::{apply_history_frame, seal_history, HistoryIntent};
 pub(super) use hit_test::canvas_pointer_position;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};

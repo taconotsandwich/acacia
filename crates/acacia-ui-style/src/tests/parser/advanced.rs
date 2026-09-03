@@ -295,6 +295,105 @@ fn a_grid_auto_flow_the_engine_does_not_implement_is_refused() {
     }
 }
 
+/// The gestures an element permits. Every spelling the row publishes parses,
+/// and each one names its own permissions.
+#[test]
+fn parses_every_touch_action_the_engine_implements() {
+    for (value, expected) in [
+        ("auto", TouchAction::Auto),
+        ("none", TouchAction::None),
+        ("manipulation", TouchAction::Manipulation),
+        ("pan-x", TouchAction::PanX),
+        ("pan-y", TouchAction::PanY),
+        ("pinch-zoom", TouchAction::PinchZoom),
+        ("pan-x pan-y", TouchAction::PanXPanY),
+        ("pan-x pinch-zoom", TouchAction::PanXPinchZoom),
+        ("pan-y pinch-zoom", TouchAction::PanYPinchZoom),
+        ("pan-x pan-y pinch-zoom", TouchAction::PanXPanYPinchZoom),
+    ] {
+        assert_eq!(
+            single_property(&format!(".x {{ touch-action: {value}; }}")),
+            CssProperty::TouchAction(expected),
+            "`touch-action: {value}`"
+        );
+    }
+}
+
+#[test]
+fn a_touch_action_the_engine_does_not_implement_is_refused() {
+    // The combinations are written in one order, so a rearranged or repeated
+    // spelling is refused with a diagnostic rather than normalized into the
+    // permissions it happens to name.
+    for value in [
+        "pan-y pan-x",
+        "pinch-zoom pan-x",
+        "pan-x pan-x",
+        "auto none",
+        "manipulation pinch-zoom",
+        "pan-left",
+        "1",
+    ] {
+        let css = format!(".x {{ touch-action: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`touch-action: {value}` must be refused"
+        );
+        assert!(
+            !diagnostics.is_empty(),
+            "`touch-action: {value}` must say why"
+        );
+    }
+}
+
+/// What a value permits is read off the value itself. `auto` and
+/// `manipulation` permit every gesture this engine recognizes.
+#[test]
+fn a_touch_action_states_the_gestures_it_permits() {
+    for (value, pan_x, pan_y, pinch) in [
+        (TouchAction::Auto, true, true, true),
+        (TouchAction::Manipulation, true, true, true),
+        (TouchAction::None, false, false, false),
+        (TouchAction::PanX, true, false, false),
+        (TouchAction::PanY, false, true, false),
+        (TouchAction::PinchZoom, false, false, true),
+        (TouchAction::PanXPanY, true, true, false),
+        (TouchAction::PanXPinchZoom, true, false, true),
+        (TouchAction::PanYPinchZoom, false, true, true),
+        (TouchAction::PanXPanYPinchZoom, true, true, true),
+    ] {
+        let permissions = value.permissions();
+        assert_eq!(permissions.pan_x(), pan_x, "{value:?} horizontal panning");
+        assert_eq!(permissions.pan_y(), pan_y, "{value:?} vertical panning");
+        assert_eq!(permissions.pinch(), pinch, "{value:?} pinching");
+    }
+}
+
+/// Nested policies compose by intersection: a gesture survives only where
+/// every value along the chain permits it.
+#[test]
+fn touch_action_permissions_intersect() {
+    let pan_x_only = TouchAction::PanX.permissions();
+    let pan_y_pinch = TouchAction::PanYPinchZoom.permissions();
+    assert_eq!(
+        pan_x_only.intersect(pan_y_pinch),
+        TouchActionPermissions::NONE,
+        "policies that share no gesture permit none"
+    );
+    assert_eq!(
+        TouchActionPermissions::ALL.intersect(pan_x_only),
+        pan_x_only,
+        "an unrestricted ancestor keeps what its descendant permits"
+    );
+    assert_eq!(
+        TouchAction::PanXPanY
+            .permissions()
+            .intersect(TouchAction::PanXPinchZoom.permissions()),
+        TouchAction::PanX.permissions(),
+        "only the gestures both permit survive"
+    );
+}
+
 /// A grid line is `auto` or a numbered line. Omitting the second line leaves
 /// the end edge automatic, which is CSS's one-track-from-the-start rule.
 #[test]
