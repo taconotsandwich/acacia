@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiViewProjection, UiViewSpace};
-use acacia_ui_style::{Display, Overflow, Visibility};
+use acacia_ui_style::{Display, Visibility};
 use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
 #[cfg(feature = "dimension-2d")]
 use glam::Quat;

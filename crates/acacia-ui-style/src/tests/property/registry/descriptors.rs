@@ -128,6 +128,10 @@ fn damage_classes_match_documented_css_behavior() {
         ("z-index", UiDamage::PAINT),
         // `order` moves a box in the one traversal layout and paint share.
         ("order", UiDamage::LAYOUT | UiDamage::PAINT),
+        // An overflow axis both makes the box a scroll container and cuts
+        // what its descendants paint.
+        ("overflow-x", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("overflow-y", UiDamage::LAYOUT | UiDamage::PAINT),
         ("opacity", UiDamage::PAINT | UiDamage::COMPOSITE),
         // Hit testing and the pointer read these live.
         ("cursor", UiDamage::NONE),

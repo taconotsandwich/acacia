@@ -384,7 +384,9 @@ pub fn ui_input_system(world: &mut World) {
             // and apply the mouse wheel delta.
             if let Some(hovered) = hovered_node {
                 if pointer.scroll[0] != 0.0 || pointer.scroll[1] != 0.0 {
-                    if let Some(target_idx) = find_scrollable_ancestor(state, hovered) {
+                    if let Some(target_idx) =
+                        find_scrollable_ancestor(state, hovered, pointer.scroll)
+                    {
                         apply_scroll(state, target_idx, pointer.scroll);
                         push_ui_action(
                             stream.as_deref_mut(),

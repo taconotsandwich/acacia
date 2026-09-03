@@ -89,7 +89,11 @@ pub enum CssProperty {
     Direction(Direction),
     TextTransform(TextTransform),
     FontStyle(FontStyle),
-    Overflow(Overflow),
+    /// `overflow-x` and `overflow-y`: what the box does with the content that
+    /// overflows it along each axis. The pair is read together, so an axis
+    /// written `visible` beside a contained one scrolls instead of spilling.
+    OverflowX(Overflow),
+    OverflowY(Overflow),
     PointerEvents(PointerEvents),
     Visibility(Visibility),
     Cursor(Cursor),

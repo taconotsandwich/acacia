@@ -1,7 +1,7 @@
 use acacia_ui_style::{
     AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap,
     GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow,
-    Position, Sides, TrackSize,
+    OverflowAxes, Position, Sides, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -127,13 +127,25 @@ fn convert_flex_wrap(wrap: &FlexWrap) -> taffy::FlexWrap {
     }
 }
 
-fn convert_overflow(overflow: &Overflow) -> taffy::Point<taffy::Overflow> {
-    let v = match overflow {
+/// The used overflow of both axes, as taffy states them.
+///
+/// `auto` reaches taffy as `scroll`: both make the box a scroll container
+/// whose automatic minimum size is zero, and the gutter taffy reserves for a
+/// scrollbar is `scrollbar_width`, which is zero until a scrollbar is drawn.
+fn convert_overflow(overflow: OverflowAxes) -> taffy::Point<taffy::Overflow> {
+    taffy::Point {
+        x: convert_overflow_axis(overflow.x),
+        y: convert_overflow_axis(overflow.y),
+    }
+}
+
+fn convert_overflow_axis(overflow: Overflow) -> taffy::Overflow {
+    match overflow {
         Overflow::Visible => taffy::Overflow::Visible,
+        Overflow::Clip => taffy::Overflow::Clip,
         Overflow::Hidden => taffy::Overflow::Hidden,
-        Overflow::Scroll => taffy::Overflow::Scroll,
-    };
-    taffy::Point { x: v, y: v }
+        Overflow::Scroll | Overflow::Auto => taffy::Overflow::Scroll,
+    }
 }
 
 /// The min and max sizing pair a single track resolves to. Explicit and
@@ -205,7 +217,7 @@ fn convert_grid_auto_flow(flow: &GridAutoFlow) -> taffy::GridAutoFlow {
 pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
     taffy::Style {
         display: convert_display(&style.display),
-        overflow: convert_overflow(&style.overflow),
+        overflow: convert_overflow(style.overflow()),
 
         flex_direction: convert_flex_direction(&style.flex_direction),
         flex_wrap: convert_flex_wrap(&style.flex_wrap),

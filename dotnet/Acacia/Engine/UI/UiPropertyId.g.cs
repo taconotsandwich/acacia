@@ -11,11 +11,12 @@ public enum UiPropertyId : uint
 {
     Display = 1,
     Position = 2,
-    Overflow = 3,
     Visibility = 4,
     PointerEvents = 5,
     Cursor = 6,
     ZIndex = 7,
+    OverflowX = 8,
+    OverflowY = 9,
 
     FlexDirection = 20,
     FlexWrap = 21,

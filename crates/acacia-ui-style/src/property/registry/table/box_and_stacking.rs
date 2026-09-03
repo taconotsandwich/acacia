@@ -25,14 +25,9 @@ macro_rules! rows_box_and_stacking {
             initial "static",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
-        3, "overflow", Overflow -> overflow,
-            grammar keywords!(CssProperty::Overflow {
-                "visible" => Overflow::Visible,
-                "hidden" => Overflow::Hidden,
-                "scroll" => Overflow::Scroll,
-            }),
-            initial "visible",
-            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+        // 3 named the single `overflow` longhand this table used to carry.
+        // `overflow` is now a shorthand over the two axis longhands below, so
+        // 3 stays retired.
 
         // Inherited: a hidden element still occupies layout space and paints
         // nothing, while a visible descendant of a hidden ancestor reveals itself.
@@ -74,6 +69,23 @@ macro_rules! rows_box_and_stacking {
             grammar grammar!(parse_z_index => CssProperty::ZIndex),
             initial "auto",
             kinds [Keyword, Integer], editor control::INTEGER, damage PAINT;
+
+        // What the box does with the content that overflows it, per axis. The
+        // two are read as a pair: `ComputedStyle::overflow` applies the CSS
+        // rule that turns a `visible` axis beside a contained one into `auto`,
+        // so clipping, scroll extents, wheel routing and hit testing all come
+        // from the same answer. `overflow` is the shorthand over both.
+        8, "overflow-x", OverflowX -> overflow_x,
+            grammar grammar!(parse_overflow => CssProperty::OverflowX,
+                values ["visible", "hidden", "clip", "scroll", "auto"]),
+            initial "visible",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
+        9, "overflow-y", OverflowY -> overflow_y,
+            grammar grammar!(parse_overflow => CssProperty::OverflowY,
+                values ["visible", "hidden", "clip", "scroll", "auto"]),
+            initial "visible",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         }
     };

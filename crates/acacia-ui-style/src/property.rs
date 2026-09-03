@@ -213,11 +213,109 @@ pub enum FlexWrap {
     WrapReverse,
 }
 
+/// What a box does with the content that overflows it along one axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Overflow {
+    /// The content spills out of the box and stays visible.
     Visible,
+    /// The content is cut at the box's edge and cannot be scrolled to.
     Hidden,
+    /// The content is cut at the box's edge, and the box is not a scroll
+    /// container: what is cut off is unreachable, and no ancestor scrolls to
+    /// it either.
+    Clip,
+    /// The content is cut at the box's edge and the box scrolls to it.
     Scroll,
+    /// The content is cut at the box's edge and the box scrolls to it when
+    /// there is anything to scroll to.
+    Auto,
+}
+
+impl Overflow {
+    /// Whether the box cuts what overflows it along this axis.
+    pub fn clips(self) -> bool {
+        !matches!(self, Overflow::Visible)
+    }
+
+    /// Whether the box can be scrolled along this axis.
+    pub fn scrolls(self) -> bool {
+        matches!(self, Overflow::Scroll | Overflow::Auto)
+    }
+}
+
+/// A span no canvas reaches. An axis that clips nothing spans it, so one
+/// rectangle carries both axes without infinities reaching scissor
+/// arithmetic.
+const UNBOUNDED: f32 = 1.0e7;
+
+/// The used `overflow` of a box on both axes, which is what clipping, scroll
+/// extents, wheel routing and hit testing are all derived from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OverflowAxes {
+    pub x: Overflow,
+    pub y: Overflow,
+}
+
+impl OverflowAxes {
+    /// The used values of an authored pair.
+    ///
+    /// CSS: an axis written `visible` beside an axis that is neither `visible`
+    /// nor `clip` is used as `auto`, and one written `clip` beside such an axis
+    /// is used as `hidden`. A box therefore never scrolls along one axis while
+    /// spilling out of the other; only `clip` beside `visible` cuts one axis
+    /// alone.
+    pub fn used(x: Overflow, y: Overflow) -> Self {
+        Self {
+            x: used_axis(x, y),
+            y: used_axis(y, x),
+        }
+    }
+
+    /// Whether the box cuts what overflows it along either axis.
+    pub fn clips(self) -> bool {
+        self.x.clips() || self.y.clips()
+    }
+
+    /// Whether the box can be scrolled along either axis.
+    pub fn scrolls(self) -> bool {
+        self.x.scrolls() || self.y.scrolls()
+    }
+
+    /// The rectangle this box confines its descendants to, as
+    /// `[x, y, width, height]`, given its border box in the same coordinates.
+    ///
+    /// `None` means the box confines them to nothing. An axis that clips keeps
+    /// the border box's edges; an axis that does not spans further than any
+    /// canvas, so the rectangle bounds only the axes that ask to be bounded.
+    pub fn clip_box(self, border_box: [f32; 4]) -> Option<[f32; 4]> {
+        if !self.clips() {
+            return None;
+        }
+        let [x, y, width, height] = border_box;
+        let (x, width) = if self.x.clips() {
+            (x, width)
+        } else {
+            (-UNBOUNDED, 2.0 * UNBOUNDED)
+        };
+        let (y, height) = if self.y.clips() {
+            (y, height)
+        } else {
+            (-UNBOUNDED, 2.0 * UNBOUNDED)
+        };
+        Some([x, y, width, height])
+    }
+}
+
+/// One axis's used value beside `other`.
+fn used_axis(axis: Overflow, other: Overflow) -> Overflow {
+    if matches!(other, Overflow::Visible | Overflow::Clip) {
+        return axis;
+    }
+    match axis {
+        Overflow::Visible => Overflow::Auto,
+        Overflow::Clip => Overflow::Hidden,
+        contained => contained,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

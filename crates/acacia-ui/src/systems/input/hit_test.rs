@@ -100,16 +100,32 @@ fn hit_test_node(
         (walk_state.origin, None)
     };
 
-    let descendant_clip = if style.overflow != Overflow::Visible {
-        node_rect.map_or(walk_state.ancestor_clip, |rect| {
+    // The clip a box confines its descendants to comes from the used overflow
+    // of both axes, the same rectangle paint scissors to, so a box that clips
+    // one axis alone still hits through the other.
+    let clip_box = node_rect.and_then(|rect| {
+        style.overflow().clip_box([
+            rect.left,
+            rect.top,
+            rect.right - rect.left,
+            rect.bottom - rect.top,
+        ])
+    });
+    let descendant_clip = match clip_box {
+        Some([x, y, width, height]) => {
+            let rect = HitTestRect {
+                left: x,
+                top: y,
+                right: x + width,
+                bottom: y + height,
+            };
             Some(
                 walk_state
                     .ancestor_clip
                     .map_or(rect, |clip| clip.intersect(rect)),
             )
-        })
-    } else {
-        walk_state.ancestor_clip
+        }
+        None => walk_state.ancestor_clip,
     };
 
     crate::systems::for_each_child_in_paint_order(context.tree, idx, |child_idx| {

@@ -177,6 +177,20 @@ pub(crate) fn parse_integer<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i32, (
     input.expect_integer().map_err(|_| ())
 }
 
+/// One axis of `overflow`. Both longhands and the shorthand parse through
+/// here, so the axes accept exactly the same keywords.
+pub(crate) fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overflow, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "visible" => Ok(Overflow::Visible),
+        "hidden" => Ok(Overflow::Hidden),
+        "clip" => Ok(Overflow::Clip),
+        "scroll" => Ok(Overflow::Scroll),
+        "auto" => Ok(Overflow::Auto),
+        _ => Err(()),
+    }
+}
+
 pub(crate) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ZIndex::Auto);

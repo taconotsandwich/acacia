@@ -5,7 +5,7 @@ use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, Corners, Cursor, Direction, Display, FlexDirection, FlexWrap,
     FontStyle, GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, Overflow, OverflowWrap, PointerEvents, Position, Sides, TextAlign,
+    LineHeight, Overflow, OverflowAxes, OverflowWrap, PointerEvents, Position, Sides, TextAlign,
     TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
     TextOverflow, TextSpacing, TextTransform, TrackSize, Transition, Visibility, WhiteSpace,
     WordBreak, ZIndex,
@@ -77,7 +77,11 @@ pub struct ComputedStyle {
     pub text_decoration_style: TextDecorationStyle,
     pub direction: Direction,
     pub text_transform: TextTransform,
-    pub overflow: Overflow,
+    /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
+    /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
+    /// pairs the two axes.
+    pub overflow_x: Overflow,
+    pub overflow_y: Overflow,
     pub pointer_events: PointerEvents,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
     /// but paints nothing and is not hit-testable, while a `Visible` descendant
@@ -190,7 +194,8 @@ impl Default for ComputedStyle {
             text_decoration_style: TextDecorationStyle::Solid,
             direction: Direction::Auto,
             text_transform: TextTransform::None,
-            overflow: Overflow::Visible,
+            overflow_x: Overflow::Visible,
+            overflow_y: Overflow::Visible,
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Default,
@@ -238,5 +243,14 @@ impl ComputedStyle {
     /// text inherits the surrounding element's text and interaction values.
     pub fn inherited_from(parent: &Self) -> Self {
         crate::property::registry::inherited_from(parent)
+    }
+
+    /// What this box does with the content that overflows it, on both axes.
+    ///
+    /// The authored axes pair up before anything reads them, so clipping,
+    /// scroll extents, wheel routing and hit testing all derive from this one
+    /// answer rather than from the two fields separately.
+    pub fn overflow(&self) -> OverflowAxes {
+        OverflowAxes::used(self.overflow_x, self.overflow_y)
     }
 }

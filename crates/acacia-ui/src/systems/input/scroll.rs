@@ -1,11 +1,20 @@
 use super::*;
 
-/// Walk from `start` up through ancestors to find the nearest node with
-/// `overflow: scroll`.
-pub(super) fn find_scrollable_ancestor(state: &MountedUiInstance, start: u32) -> Option<u32> {
+/// Walk from `start` up through ancestors to find the nearest box that scrolls
+/// along an axis this wheel actually moves.
+///
+/// A box that scrolls one axis only takes the wheel for that axis, so a
+/// horizontal wheel over a horizontally scrolling child reaches the child
+/// while a vertical one passes it by to whatever scrolls vertically.
+pub(super) fn find_scrollable_ancestor(
+    state: &MountedUiInstance,
+    start: u32,
+    delta: [f32; 2],
+) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if state.nodes[idx as usize].computed_style.overflow == Overflow::Scroll {
+        let overflow = state.nodes[idx as usize].computed_style.overflow();
+        if (delta[0] != 0.0 && overflow.x.scrolls()) || (delta[1] != 0.0 && overflow.y.scrolls()) {
             return Some(idx);
         }
         current = state.dom().nodes[idx as usize].parent;
@@ -41,8 +50,19 @@ pub(super) fn apply_scroll(state: &mut MountedUiInstance, node_idx: u32, delta: 
         }
     }
 
-    let max_scroll_x = (content_w - container_w).max(0.0);
-    let max_scroll_y = (content_h - container_h).max(0.0);
+    // An axis that does not scroll has no extent to scroll through, so the
+    // wheel moves the box only where its own overflow says it may.
+    let overflow = state.nodes[node_idx as usize].computed_style.overflow();
+    let max_scroll_x = if overflow.x.scrolls() {
+        (content_w - container_w).max(0.0)
+    } else {
+        0.0
+    };
+    let max_scroll_y = if overflow.y.scrolls() {
+        (content_h - container_h).max(0.0)
+    } else {
+        0.0
+    };
 
     let scroll_speed = 20.0;
     let old_offset = state.nodes[node_idx as usize].scroll_offset;

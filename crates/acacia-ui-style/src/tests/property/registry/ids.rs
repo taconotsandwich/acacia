@@ -13,11 +13,12 @@ use crate::units;
 pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (1, "display", "flex"),
     (2, "position", "absolute"),
-    (3, "overflow", "hidden"),
     (4, "visibility", "hidden"),
     (5, "pointer-events", "none"),
     (6, "cursor", "pointer"),
     (7, "z-index", "3"),
+    (8, "overflow-x", "hidden"),
+    (9, "overflow-y", "scroll"),
     (20, "flex-direction", "column"),
     (21, "flex-wrap", "wrap"),
     (22, "justify-content", "center"),
@@ -218,6 +219,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
     let sample = [
         ("flex", "1 1 auto"),
         ("gap", "4px 8px"),
+        ("overflow", "clip scroll"),
         ("margin", "1px"),
         ("padding", "2px"),
         ("border-width", "3px"),

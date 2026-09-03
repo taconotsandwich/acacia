@@ -142,15 +142,18 @@ pub(super) fn paint_node_cached(
     let absolute_layout = coordinates.border_box;
 
     // Clip management always runs regardless of dirty state so that the
-    // scissor stack remains correct for child nodes.
-    let clip_pushed = style.overflow != Overflow::Visible;
-    if clip_pushed {
-        painter.push_clip(
-            absolute_layout.x,
-            absolute_layout.y,
-            absolute_layout.width,
-            absolute_layout.height,
-        );
+    // scissor stack remains correct for child nodes. The rectangle comes from
+    // the used overflow of both axes, so a box that clips one axis alone
+    // leaves the other unbounded.
+    let clip = style.overflow().clip_box([
+        absolute_layout.x,
+        absolute_layout.y,
+        absolute_layout.width,
+        absolute_layout.height,
+    ]);
+    let clip_pushed = clip.is_some();
+    if let Some([x, y, width, height]) = clip {
+        painter.push_clip(x, y, width, height);
         builder.set_scissor(painter.current_scissor());
     }
 

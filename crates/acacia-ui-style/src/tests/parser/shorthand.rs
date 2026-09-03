@@ -397,3 +397,48 @@ fn a_text_decoration_shorthand_naming_two_styles_writes_nothing() {
     assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diags[0].property.as_deref(), Some("text-decoration"));
 }
+
+/// `overflow` writes both axes, so a stylesheet that names one value still
+/// says what the box does in either direction.
+#[test]
+fn parse_overflow_shorthand_one_value_sets_both_axes() {
+    assert_eq!(
+        properties(".x { overflow: hidden; }"),
+        vec![
+            CssProperty::OverflowX(Overflow::Hidden),
+            CssProperty::OverflowY(Overflow::Hidden),
+        ]
+    );
+}
+
+#[test]
+fn parse_overflow_shorthand_takes_the_x_axis_first() {
+    assert_eq!(
+        properties(".x { overflow: clip scroll; }"),
+        vec![
+            CssProperty::OverflowX(Overflow::Clip),
+            CssProperty::OverflowY(Overflow::Scroll),
+        ]
+    );
+}
+
+#[test]
+fn parse_overflow_axes_are_authored_separately() {
+    assert_eq!(
+        properties(".x { overflow-y: auto; overflow-x: visible; }"),
+        vec![
+            CssProperty::OverflowY(Overflow::Auto),
+            CssProperty::OverflowX(Overflow::Visible),
+        ]
+    );
+}
+
+#[test]
+fn parse_overflow_rejects_a_keyword_no_axis_accepts() {
+    assert!(parse_stylesheet(".x { overflow: sideways; }")
+        .unwrap()
+        .rules[0]
+        .declarations
+        .iter()
+        .all(|declaration| declaration.parsed().is_none()));
+}
