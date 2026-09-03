@@ -326,6 +326,9 @@ pub struct MountedUiInstance {
     pub(crate) drag: DragState,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
+    /// What each of the document's binding slots last committed, in slot order.
+    /// A slot nothing has written holds nothing.
+    pub(crate) bindings: Vec<Option<crate::presentation::UiBindingValue>>,
     /// What this mount currently means, derived from the nodes above. Refreshed
     /// by the semantics pass while any node carries `SEMANTICS_DIRTY`.
     semantics: UiSemanticTree,
@@ -338,6 +341,7 @@ impl MountedUiInstance {
         let (slot_base, slot_capacity) = identity::allocate(node_count);
         Self {
             nodes: vec![MountedNode::new(); node_count],
+            bindings: vec![None; document.binding_slots.len()],
             document,
             slot_base,
             slot_capacity,

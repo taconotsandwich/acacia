@@ -132,12 +132,21 @@ pub fn set_presentation_enabled(
     enabled: bool,
 ) -> Result<bool, UiCommandError> {
     let node = element_node(state, element, UiCommandError::PropertyNotWritable)?;
+    Ok(set_enabled_at(state, node, enabled))
+}
+
+/// Enable or disable the node at `node`, reporting whether it changed.
+///
+/// The identity a caller names has already been resolved here, so a binding
+/// driving the same facet writes it the one way this surface does rather than
+/// restating what disabling an element means.
+pub(crate) fn set_enabled_at(state: &mut MountedUiInstance, node: u32, enabled: bool) -> bool {
     if !state.is_disabled(node) == enabled {
-        return Ok(false);
+        return false;
     }
     state.set_value_at(node, "disabled", if enabled { "false" } else { "true" });
     state.mark_dirty(node, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
-    Ok(true)
+    true
 }
 
 /// Whether the runtime gate on an element is open.

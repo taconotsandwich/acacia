@@ -1,8 +1,10 @@
+use acacia_core::AssetId;
+use acacia_ui_layout::DirtyFlags;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
 use crate::action_stream::UiActionStream;
-use crate::{UiActionKind, UiFocusDirection, UiSelectionKey};
+use crate::{UiActionKind, UiBindingId, UiFocusDirection, UiSelectionKey};
 
 /// One document, mounted on a constant-pixel overlay canvas. Every test here
 /// addresses what it mounted by identity, so what the canvas is never varies.
@@ -382,3 +384,4 @@ fn semantic_actions_resolve_from_descendants() {
 include!("focus.rs");
 include!("value.rs");
 include!("selection.rs");
+include!("binding.rs");

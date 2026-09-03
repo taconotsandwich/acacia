@@ -951,6 +951,48 @@ public enum UiActionKind : uint
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+public enum UiBindingValueKind : byte
+{
+    None = 0,
+    Boolean = 1,
+    Integer = 2,
+    Number = 3,
+    Text = 4,
+    Asset = 5,
+    Keys = 6,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiUiBindingWrite
+{
+    public IntPtr NamePtr;
+    public int NameLen;
+    public byte Kind;
+    public byte Boolean;
+    public long Integer;
+    public double Number;
+    public IntPtr TextPtr;
+    public int TextLen;
+    public fixed byte Asset[16];
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiUiBindingValue
+{
+    public byte Kind;
+    public byte Boolean;
+    public long Integer;
+    public double Number;
+    public fixed byte Asset[16];
+    public int TextLen;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoEvent

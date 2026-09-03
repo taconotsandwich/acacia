@@ -46,6 +46,26 @@ fn compiled_document(markup: &str) -> Vec<u8> {
         .to_bytes()
 }
 
+/// The canvas a test document is built for: an overlay on the primary
+/// window, at the scale the editor's own default canvas uses.
+fn canvas_build_config() -> acacia_ui::systems::UICanvasBuildConfig {
+    acacia_ui::systems::UICanvasBuildConfig {
+        mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+        scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        reference_resolution: [960.0, 540.0],
+        screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: true,
+        face_camera: false,
+    }
+}
+
 fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui::UiElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
@@ -61,25 +81,8 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
         r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
-    let state = acacia_ui::systems::build_canvas_state_from_doc(
-        &document,
-        None,
-        acacia_ui::systems::UICanvasBuildConfig {
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-        },
-    );
+    let state =
+        acacia_ui::systems::build_canvas_state_from_doc(&document, None, canvas_build_config());
     let child = state.dom().query_selector("#child").unwrap();
     let source = state.identify(child);
     world
@@ -605,3 +608,5 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     );
     clear_world_ptr();
 }
+
+include!("binding.rs");

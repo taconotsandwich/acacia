@@ -772,6 +772,31 @@ pub struct FfiFfiUiCanvas {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiUiBindingWrite {
+    pub name_ptr: *const u8,
+    pub name_len: i32,
+    pub kind: u8,
+    pub boolean: u8,
+    pub integer: i64,
+    pub number: f64,
+    pub text_ptr: *const u8,
+    pub text_len: i32,
+    pub asset: [u8; 16],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiUiBindingValue {
+    pub kind: u8,
+    pub boolean: u8,
+    pub integer: i64,
+    pub number: f64,
+    pub asset: [u8; 16],
+    pub text_len: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiVideoEvent {
     pub entity: u64,
     pub dom_index: u32,

@@ -19929,6 +19929,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Apply binding updates to a mounted UICanvas as one transaction. Every update is checked before any is applied, so a batch one update refuses leaves the document untouched; naming one slot twice commits the last value written to it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_bindings_apply")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_bindings_apply_native(Entity canvas_entity, IntPtr updates, int count);
+
+    internal static StatusCode acacia_ui_bindings_apply(Entity canvas_entity, IntPtr updates, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_bindings_apply_native(canvas_entity, updates, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_bindings_apply_native(canvas_entity, updates, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_bindings_apply", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read what one binding slot of a mounted UICanvas holds. Always reports the whole text length in out_value, and copies the text when out_text_capacity is large enough to hold it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_bindings_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_bindings_read_native(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr out_value, IntPtr out_text, int out_text_capacity);
+
+    internal static StatusCode acacia_ui_bindings_read(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr out_value, IntPtr out_text, int out_text_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_bindings_read_native(canvas_entity, name_ptr, name_len, out_value, out_text, out_text_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_bindings_read_native(canvas_entity, name_ptr, name_len, out_value, out_text, out_text_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_bindings_read", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]

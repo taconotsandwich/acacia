@@ -8,6 +8,7 @@
 //! author did not write cannot be reached, created or deleted through this
 //! surface.
 
+mod binding;
 mod focus;
 mod geometry;
 mod selection;
@@ -18,6 +19,10 @@ use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiSta
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance};
 
+pub use binding::{
+    apply_presentation_bindings, presentation_binding, set_presentation_binding, UiBindingValue,
+    UiBindingWrite,
+};
 pub use focus::{clear_presentation_focus, move_presentation_focus, try_presentation_focus};
 pub use geometry::{presentation_element_rect, presentation_hit_test};
 pub use selection::{

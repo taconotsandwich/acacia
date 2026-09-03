@@ -17,6 +17,10 @@ use helpers::{
     validate_world_space_placement,
 };
 
+#[path = "ui/binding.rs"]
+mod binding;
+pub use binding::*;
+
 #[path = "ui/canvas.rs"]
 mod canvas;
 pub use canvas::*;

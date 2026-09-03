@@ -9,13 +9,17 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_ui_api::UiBindingId;
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
 use acacia_ui_style::{
     parse_container_condition, parse_media_condition, parse_style_rule, StyleParseError, StyleRule,
     Stylesheet,
 };
 
-use crate::compiled::{writable_text_slot, CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
+use crate::compiled::{
+    writable_text_slot, CompiledBindingKind, CompiledBindingTarget, CompiledNodeId,
+    CompiledNodeKind, CompiledUiDocument,
+};
 use crate::dom::{DomNode, DomTree};
 
 #[derive(Clone)]
@@ -30,6 +34,11 @@ pub struct UIDocument {
     /// Every element whose text a mounted instance may replace, in document
     /// order.
     pub text_slots: Vec<UiTextSlot>,
+    /// Every named binding slot the document declares, in the order first
+    /// bound.
+    pub binding_slots: Vec<UiBindingSlot>,
+    /// Every element one of those slots drives, in document order.
+    pub bindings: Vec<UiBinding>,
 }
 
 /// One element of a mounted document whose text may be replaced.
@@ -45,6 +54,33 @@ pub struct UiTextSlot {
     /// The authored text node the slot writes, or `None` when the element was
     /// authored empty.
     pub text: Option<u32>,
+}
+
+/// One named binding slot a mounted document declares.
+///
+/// The name is the slot: the identity is derived from it, so a consumer reaches
+/// a slot by the name the document was authored with rather than by asking a
+/// running engine what number it was given. The kind was decided at compile
+/// time, so applying a value is a check against one number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiBindingSlot {
+    /// The identity derived from the slot's name.
+    pub id: UiBindingId,
+    /// The authored binding name.
+    pub name: String,
+    /// The kind of value the slot carries.
+    pub kind: CompiledBindingKind,
+}
+
+/// One mounted element a binding slot drives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiBinding {
+    /// The mounted element carrying the binding.
+    pub element: u32,
+    /// The typed target the binding drives on it.
+    pub target: CompiledBindingTarget,
+    /// Which of the document's binding slots supplies the value.
+    pub slot: u32,
 }
 
 impl Resource for UIDocument {}
@@ -73,6 +109,10 @@ impl UIDocument {
             css_hrefs: Vec::new(),
             packages: Vec::new(),
             text_slots,
+            // A document the runtime built itself was never authored against a
+            // binding name, so nothing declares one.
+            binding_slots: Vec::new(),
+            bindings: Vec::new(),
         }
     }
 
@@ -91,6 +131,26 @@ impl UIDocument {
                             Some(text) => Some(mounted_index(text)??),
                             None => None,
                         },
+                    })
+                })
+                .collect(),
+            binding_slots: compiled
+                .binding_slots()
+                .iter()
+                .map(|slot| UiBindingSlot {
+                    id: slot.id,
+                    name: compiled.string(slot.name).to_owned(),
+                    kind: slot.kind,
+                })
+                .collect(),
+            bindings: compiled
+                .bindings()
+                .iter()
+                .filter_map(|binding| {
+                    Some(UiBinding {
+                        element: mounted_index(binding.element)??,
+                        target: binding.target,
+                        slot: binding.slot,
                     })
                 })
                 .collect(),
@@ -118,6 +178,24 @@ impl UIDocument {
             .iter()
             .find(|slot| slot.element == element)
             .copied()
+    }
+
+    /// The binding slot `id` names, and where it stands in the slot table.
+    pub fn binding_slot(&self, id: UiBindingId) -> Option<(u32, &UiBindingSlot)> {
+        self.binding_slots
+            .iter()
+            .position(|slot| slot.id == id)
+            .map(|index| (index as u32, &self.binding_slots[index]))
+    }
+
+    /// Every element the slot at `slot` drives, in document order.
+    ///
+    /// A name bound by several elements is one slot: one write drives every
+    /// element that carries it.
+    pub fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UiBinding> {
+        self.bindings
+            .iter()
+            .filter(move |binding| binding.slot == slot)
     }
 }
 

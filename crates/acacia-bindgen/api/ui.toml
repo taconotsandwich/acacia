@@ -58,6 +58,51 @@ variants = ["Mounted", "Unmounted", "PointerEnter", "PointerExit", "PointerMove"
     "DragStart", "Drag", "DragEnter", "DragLeave", "DragEnd", "DragCancel", "Drop",
     "PopupOpened", "PopupClosed"]
 
+[[types]]
+name = "UiBindingValueKind"
+kind = "enum"
+repr = "u8"
+public = true
+doc = """What one binding slot value carries. None is a slot nothing has committed into, and \
+Keys is a slot carrying collection keys, which this surface names but does not carry."""
+variants = ["None", "Boolean", "Integer", "Number", "Text", "Asset", "Keys"]
+
+[[types]]
+name = "UiBindingWrite"
+kind = "struct"
+csharp_name = "FfiUiBindingWrite"
+generate_ffi = true
+fields = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "kind", type = "u8" },
+    { name = "boolean", type = "u8" },
+    { name = "integer", type = "i64" },
+    { name = "number", type = "f64" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+    { name = "asset", type = "[u8; 16]" },
+]
+doc = """One value written into one binding slot. The record carries a place for every kind and \
+says with kind which one it means; only that payload is read. Names and text are UTF-8 bytes, \
+and an asset is sixteen UUID bytes."""
+
+[[types]]
+name = "UiBindingValue"
+kind = "struct"
+csharp_name = "FfiUiBindingValue"
+generate_ffi = true
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "boolean", type = "u8" },
+    { name = "integer", type = "i64" },
+    { name = "number", type = "f64" },
+    { name = "asset", type = "[u8; 16]" },
+    { name = "text_len", type = "i32" },
+]
+doc = """What one binding slot holds. text_len always reports the whole length of a text value, \
+whether or not the read buffer was large enough to receive it."""
+
 [[functions]]
 name = "acacia_ui_canvas_get"
 returns = "StatusCode"
@@ -340,3 +385,29 @@ params = [
 ]
 doc = """Read the box a stable authored UI element id occupies on its window, in logical window \
 coordinates. An element no pass has placed is refused."""
+
+[[functions]]
+name = "acacia_ui_bindings_apply"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "updates", type = "*const UiBindingWrite" },
+    { name = "count", type = "i32" },
+]
+doc = """Apply binding updates to a mounted UICanvas as one transaction. Every update is checked \
+before any is applied, so a batch one update refuses leaves the document untouched; naming one \
+slot twice commits the last value written to it."""
+
+[[functions]]
+name = "acacia_ui_bindings_read"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_value", type = "*mut UiBindingValue" },
+    { name = "out_text", type = "*mut u8" },
+    { name = "out_text_capacity", type = "i32" },
+]
+doc = """Read what one binding slot of a mounted UICanvas holds. Always reports the whole text \
+length in out_value, and copies the text when out_text_capacity is large enough to hold it."""

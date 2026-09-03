@@ -1,16 +1,19 @@
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest};
+use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest, UiBindingId};
 use acacia_ui_style::{
     parse_inline_style, parse_stylesheet, CssProperty, MediaEnvironment, Viewport,
 };
 use serde::Serialize;
 
-use super::{UIDocument, UIDocumentLoader, UiDocumentPackage, UiTextSlot};
+use super::{
+    UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot, UiDocumentPackage, UiTextSlot,
+};
 use crate::authoring::core_authoring_fragment;
 use crate::compiled::{
-    CompiledAttribute, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
+    CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
+    CompiledBindingTarget, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
     CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
     CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
     CompiledUiDocumentParts,
@@ -60,6 +63,8 @@ struct Fixture {
     condition: CompiledStringId,
     /// A container condition, in that same form.
     container: CompiledStringId,
+    /// A binding name, interned in the document's own string table.
+    binding: CompiledStringId,
 }
 
 fn fixture() -> Fixture {
@@ -79,6 +84,7 @@ fn fixture() -> Fixture {
     let extension = strings.intern("acacia-video.ui");
     let condition = strings.intern(CONDITION);
     let container = strings.intern(CONTAINER);
+    let binding = strings.intern("tone");
 
     let parts = CompiledUiDocumentParts {
         nodes: vec![
@@ -148,6 +154,7 @@ fn fixture() -> Fixture {
         extension,
         condition,
         container,
+        binding,
     }
 }
 
@@ -371,6 +378,52 @@ fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
         None,
         "an element the compiler wrote no slot for has none here either"
     );
+}
+
+/// A binding reaches the element it drives the same way: the slot table is
+/// carried over as it was compiled, and each binding names the node the
+/// projection put the compiled element at.
+#[test]
+fn the_projection_carries_the_binding_slots_and_what_they_drive() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.binding_slots = vec![CompiledBindingSlot {
+        id: UiBindingId::from_name("tone"),
+        name: fixture.binding,
+        kind: CompiledBindingKind::Text,
+    }];
+    parts.bindings = vec![CompiledBinding {
+        element: PANEL,
+        target: CompiledBindingTarget::Class,
+        slot: 0,
+    }];
+    let projected = UIDocument::from_compiled(&document(parts));
+
+    let slot = UiBindingSlot {
+        id: UiBindingId::from_name("tone"),
+        name: "tone".to_owned(),
+        kind: CompiledBindingKind::Text,
+    };
+    assert_eq!(projected.binding_slots, vec![slot.clone()]);
+    assert_eq!(
+        projected.binding_slot(UiBindingId::from_name("tone")),
+        Some((0, &slot)),
+        "a consumer reaches the slot by the name the document was authored with"
+    );
+    assert_eq!(
+        projected.binding_slot(UiBindingId::from_name("other")),
+        None
+    );
+    assert_eq!(
+        projected.bindings_of(0).collect::<Vec<_>>(),
+        [&UiBinding {
+            element: PANEL.index(),
+            target: CompiledBindingTarget::Class,
+            slot: 0,
+        }],
+        "the binding names the node the projection put the element at"
+    );
+    assert_eq!(projected.bindings_of(1).count(), 0);
 }
 
 /// A document the runtime built itself answers the slot question with the same

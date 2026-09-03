@@ -405,6 +405,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
         "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
         "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "UiActionKind" => Some("acacia-ui"),
+        "UiBindingValueKind" | "FfiUiBindingWrite" | "FfiUiBindingValue" => Some("acacia-ui"),
         "FfiVideoEvent" => Some("acacia-video"),
         "HandleState"
         | "Entity"

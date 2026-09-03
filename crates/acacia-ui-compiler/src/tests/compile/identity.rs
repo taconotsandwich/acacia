@@ -17,7 +17,7 @@ const CAPTION: &str = "<ui-component name=\"caption\">\
      </ui-component>";
 
 /// The text one element's writable slot holds.
-fn slot_text<'a>(compiled: &'a CompiledUiDocument, element: CompiledNodeId) -> Option<&'a str> {
+fn slot_text(compiled: &CompiledUiDocument, element: CompiledNodeId) -> Option<&str> {
     let slot = compiled.text_slot(element)?;
     compiled.text(slot.text?)
 }

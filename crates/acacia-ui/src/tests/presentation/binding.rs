@@ -1,0 +1,273 @@
+// -----------------------------------------------------------------------
+// Binding slots: one name, one kind, one transaction
+// -----------------------------------------------------------------------
+
+/// A document that binds one slot of every kind the compiler types, with one
+/// name bound by two elements and one element bound through two names.
+fn bound_state() -> MountedUiInstance {
+    mounted(concat!(
+        r#"<html><body>"#,
+        r#"<label id="score" data-bind-text="score">0</label>"#,
+        r#"<label id="mirror" data-bind-text="score">0</label>"#,
+        r#"<toggle id="mute" data-bind-checked="muted" data-bind-enabled="ready"></toggle>"#,
+        r#"<slider id="volume" min="0" max="10" value="4" data-bind-value="level"></slider>"#,
+        r#"<div id="panel" data-bind-visible="shown" data-bind-class="tone"></div>"#,
+        r#"<div id="menu" selection-mode="single" data-bind-selected-index="choice"></div>"#,
+        r#"<img id="hero" data-bind-image="picture">"#,
+        r#"<input id="who" data-bind-value="name">"#,
+        r#"</body></html>"#,
+    ))
+}
+
+/// The identity of an authored binding name.
+fn binding(name: &str) -> UiBindingId {
+    UiBindingId::from_name(name)
+}
+
+/// Write one value into the slot `name` names.
+fn write(
+    state: &mut MountedUiInstance,
+    name: &str,
+    value: UiBindingValue,
+) -> Result<bool, UiCommandError> {
+    set_presentation_binding(state, binding(name), value)
+}
+
+/// What the slot `name` names holds.
+fn read(state: &MountedUiInstance, name: &str) -> Option<UiBindingValue> {
+    presentation_binding(state, binding(name)).expect("the document declares this slot")
+}
+
+/// The classes an element matches with, as the strings they are compared to.
+fn classes(state: &MountedUiInstance, element: u32) -> Vec<&str> {
+    state
+        .classes_at(element)
+        .iter()
+        .map(String::as_str)
+        .collect()
+}
+
+/// One staged update.
+fn update(name: &str, value: UiBindingValue) -> UiBindingWrite {
+    UiBindingWrite {
+        binding: binding(name),
+        value,
+    }
+}
+
+#[test]
+fn one_write_drives_every_element_that_bound_the_name() {
+    let mut state = bound_state();
+    let score = node(&state, "score");
+    let mirror = node(&state, "mirror");
+
+    assert_eq!(
+        write(&mut state, "score", UiBindingValue::Text("9".to_owned())),
+        Ok(true)
+    );
+
+    assert_eq!(state.direct_text_content(score).as_deref(), Some("9"));
+    assert_eq!(
+        state.direct_text_content(mirror).as_deref(),
+        Some("9"),
+        "the name is the slot, and both labels bound it"
+    );
+    assert_eq!(
+        read(&state, "score"),
+        Some(UiBindingValue::Text("9".into()))
+    );
+    assert_eq!(
+        state.dom().direct_text_content(score).as_deref(),
+        Some("0"),
+        "the authored document is never rewritten"
+    );
+}
+
+#[test]
+fn every_typed_target_drives_the_facet_it_was_compiled_for() {
+    let mut state = bound_state();
+    let picture = AssetId::from_uuid(uuid::Uuid::from_u128(0x5eed));
+
+    assert_eq!(
+        write(&mut state, "muted", UiBindingValue::Boolean(true)),
+        Ok(true)
+    );
+    assert_eq!(
+        write(&mut state, "level", UiBindingValue::Number(7.0)),
+        Ok(true)
+    );
+    assert_eq!(
+        write(&mut state, "shown", UiBindingValue::Boolean(false)),
+        Ok(true)
+    );
+    assert_eq!(
+        write(&mut state, "choice", UiBindingValue::Integer(2)),
+        Ok(true)
+    );
+    assert_eq!(
+        write(&mut state, "picture", UiBindingValue::Asset(picture)),
+        Ok(true)
+    );
+    assert_eq!(
+        write(&mut state, "name", UiBindingValue::Text("ada".to_owned())),
+        Ok(true)
+    );
+    assert_eq!(
+        write(&mut state, "ready", UiBindingValue::Boolean(false)),
+        Ok(true)
+    );
+
+    assert!(state.is_checked(node(&state, "mute")));
+    assert_eq!(
+        presentation_enabled(&state, handle(&state, "mute")),
+        Ok(false),
+        "one element carries two slots, and each drives its own facet"
+    );
+    assert_eq!(
+        presentation_number(&state, handle(&state, "volume")),
+        Ok(7.0)
+    );
+    assert!(!state.is_visible_at(node(&state, "panel")));
+    assert_eq!(state.selection_at(node(&state, "menu")).index, Some(2));
+    let source = picture.to_string();
+    assert_eq!(
+        state.value_at(node(&state, "hero"), "src"),
+        Some(source.as_str()),
+        "an image slot names the asset the element shows"
+    );
+    assert_eq!(
+        state.direct_text_content(node(&state, "who")).as_deref(),
+        Some("ada"),
+        "a text input's value is the text it holds"
+    );
+}
+
+#[test]
+fn a_write_is_refused_with_the_reason_it_was_refused() {
+    let mut state = bound_state();
+
+    assert_eq!(
+        write(&mut state, "nothing", UiBindingValue::Text("x".to_owned())),
+        Err(UiCommandError::UnknownElement),
+        "a name no element bound reaches no slot"
+    );
+    assert_eq!(
+        write(&mut state, "score", UiBindingValue::Integer(1)),
+        Err(UiCommandError::WrongValueKind),
+        "the slot carries text, and nothing converts into it"
+    );
+    assert_eq!(
+        write(&mut state, "level", UiBindingValue::Number(f64::NAN)),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        write(&mut state, "choice", UiBindingValue::Integer(-1)),
+        Err(UiCommandError::WrongValueKind),
+        "a position before the first record is no position"
+    );
+    assert_eq!(
+        read(&state, "score"),
+        None,
+        "a refused write commits nothing"
+    );
+}
+
+#[test]
+fn a_batch_lands_whole_or_changes_nothing() {
+    let mut state = bound_state();
+    let score = node(&state, "score");
+    state.refresh_semantics();
+
+    assert_eq!(
+        apply_presentation_bindings(
+            &mut state,
+            &[
+                update("score", UiBindingValue::Text("9".to_owned())),
+                update("level", UiBindingValue::Number(f64::INFINITY)),
+            ],
+        ),
+        Err(UiCommandError::TransactionRejected),
+        "a batch is refused as a whole, whichever update cannot be applied"
+    );
+
+    assert_eq!(read(&state, "score"), None);
+    assert_eq!(state.direct_text_content(score).as_deref(), Some("0"));
+    assert_eq!(
+        presentation_number(&state, handle(&state, "volume")),
+        Ok(4.0)
+    );
+    assert!(
+        !state.any_dirty(DirtyFlags::SEMANTICS_DIRTY),
+        "a rejected batch damages nothing, so nothing is published"
+    );
+
+    assert_eq!(
+        apply_presentation_bindings(
+            &mut state,
+            &[
+                update("score", UiBindingValue::Text("9".to_owned())),
+                update("level", UiBindingValue::Number(7.0)),
+            ],
+        ),
+        Ok(true)
+    );
+    assert_eq!(state.direct_text_content(score).as_deref(), Some("9"));
+    assert_eq!(
+        presentation_number(&state, handle(&state, "volume")),
+        Ok(7.0)
+    );
+    assert!(state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
+}
+
+#[test]
+fn a_batch_commits_the_last_value_written_to_one_slot() {
+    let mut state = bound_state();
+    let panel = node(&state, "panel");
+
+    assert_eq!(
+        apply_presentation_bindings(
+            &mut state,
+            &[
+                update("tone", UiBindingValue::Text("warm".to_owned())),
+                update("tone", UiBindingValue::Text("cold".to_owned())),
+            ],
+        ),
+        Ok(true)
+    );
+
+    assert_eq!(classes(&state, panel), ["cold"]);
+    assert_eq!(
+        read(&state, "tone"),
+        Some(UiBindingValue::Text("cold".into()))
+    );
+
+    assert_eq!(
+        write(&mut state, "tone", UiBindingValue::Text("warm".to_owned())),
+        Ok(true)
+    );
+    assert_eq!(
+        classes(&state, panel),
+        ["warm"],
+        "the class a slot put on is the one it takes off again"
+    );
+}
+
+#[test]
+fn committing_what_a_slot_already_holds_damages_nothing() {
+    let mut state = bound_state();
+    let updates = [
+        update("score", UiBindingValue::Text("9".to_owned())),
+        update("muted", UiBindingValue::Boolean(true)),
+    ];
+
+    assert_eq!(apply_presentation_bindings(&mut state, &updates), Ok(true));
+    state.refresh_semantics();
+
+    assert_eq!(
+        apply_presentation_bindings(&mut state, &updates),
+        Ok(false),
+        "every element already holds what the batch says"
+    );
+    assert!(!state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
+    assert_eq!(read(&state, "muted"), Some(UiBindingValue::Boolean(true)));
+}

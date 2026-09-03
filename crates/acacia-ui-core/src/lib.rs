@@ -10,11 +10,13 @@ pub use acacia_ui_style::PseudoState;
 pub use animation::{ActiveAnimations, AnimationState};
 pub use authoring::{core_authoring_fragment, CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION};
 pub use compiled::{
-    CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentParts,
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentError,
+    CompiledUiDocumentParts, COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
-pub use document::{UIDocument, UIDocumentLoader, UiDocumentPackage, UiTextSlot};
+pub use document::{
+    UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot, UiDocumentPackage, UiTextSlot,
+};
 pub use dom::{DomNode, DomNodeKind, DomTree};
 
 #[cfg(test)]
