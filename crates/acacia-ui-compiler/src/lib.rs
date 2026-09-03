@@ -17,10 +17,14 @@ pub mod diagnostic;
 pub mod manifest;
 pub mod source;
 
-// What an element is to the engine is stated once, beside the lists that
-// declare the engine's elements. It is re-exported here because a reader of a
-// description reads the role off it, and the compiler is the only thing such a
+// What an element is to the engine, and what a binding drives on one, are
+// stated once beside the lists that declare the engine's elements and the
+// slots a runtime applies. They are re-exported here because a reader of a
+// description reads both off it, and the compiler is the only thing such a
 // reader depends on.
+pub use acacia_ui_core::compiled::{
+    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
+};
 pub use acacia_ui_core::{authored_element_role, UiAuthoredElementRole};
 pub use compile::{
     compile_ui_document, compile_ui_source, is_authoring_identity, LOCAL_ID_ATTRIBUTE,

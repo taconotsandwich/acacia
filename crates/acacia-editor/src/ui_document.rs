@@ -29,13 +29,18 @@ pub struct UiDocumentOutlineRow {
 
 mod authoring;
 mod authoring_ids;
+mod controls;
 pub mod html_spans;
 mod outline;
 mod style;
 mod templates;
 
-pub use authoring::{authoring_manifest, check, ui_source};
+pub use authoring::{authoring_manifest, check, describe, ui_source};
 pub use authoring_ids::add_missing_authoring_ids;
+pub use controls::{
+    ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
+    UiAuthoringControl, UiControlSubject, UiElementControl, UiPackageElementControl, UiSlotControl,
+};
 pub use outline::outline_rows;
 pub use style::{
     css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,

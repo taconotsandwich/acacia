@@ -10,7 +10,10 @@
 use std::sync::OnceLock;
 
 use acacia_ui_api::UiAuthoringManifest;
-use acacia_ui_compiler::{compile_ui_document, parse_ui_source, UiSourceDocument};
+use acacia_ui_compiler::{
+    compile_ui_document, describe_ui_document, parse_ui_source, UiDocumentDescription,
+    UiSourceDocument,
+};
 
 use super::UiDocumentError;
 
@@ -27,6 +30,19 @@ pub fn ui_source(markup: &str) -> UiSourceDocument {
 /// edits one open document at a time and reports against the author's lines,
 /// so the name is the kind, not a path.
 const EDITED_DOCUMENT: &str = "ui document";
+
+/// Everything the compiler knows about `markup`: what it holds, what each
+/// piece is, and what is wrong with it.
+///
+/// A document that does not compile is still described, so an inspector shows
+/// the author what they wrote while the diagnostics say what to fix.
+pub fn describe(markup: &str) -> Result<UiDocumentDescription, UiDocumentError> {
+    Ok(describe_ui_document(
+        EDITED_DOCUMENT,
+        markup,
+        authoring_manifest()?,
+    ))
+}
 
 /// Accept `markup` only if the importer would compile it.
 ///

@@ -41,7 +41,7 @@ pub fn describe_ui_document(
         .map(|errors| errors.errors().to_vec())
         .unwrap_or_default();
     let elements = describe_elements(&source, manifest);
-    let bindings = describe_bindings(&source, &elements);
+    let bindings = describe_bindings(&elements);
     let packages = describe_packages(manifest, &elements);
     let components = collect_definitions(&source, &mut Vec::new())
         .all()
@@ -165,6 +165,32 @@ impl UiElementDescription {
         self.attributes
             .iter()
             .find(|attribute| attribute.name == name)
+    }
+
+    /// What this element offers a binding: its tag, and the selection its
+    /// authored `selection-mode` declares.
+    pub fn binding_surface(&self) -> CompiledBindingSurface<'_> {
+        CompiledBindingSurface {
+            tag: &self.tag,
+            selection_mode: UiSelectionMode::from_authored(
+                self.attribute(SELECTION_MODE_ATTRIBUTE)
+                    .map(|attribute| attribute.value.as_str()),
+            ),
+        }
+    }
+
+    /// Every binding this element can carry, with the kind of value each one
+    /// drives, in declaration order.
+    ///
+    /// The engine decides this from the tag and the selection mode, so an
+    /// editor that offers exactly these offers nothing the compiler would
+    /// reject and hides nothing it would accept.
+    pub fn bindable(&self) -> Vec<(CompiledBindingTarget, CompiledBindingKind)> {
+        let surface = self.binding_surface();
+        CompiledBindingTarget::ALL
+            .into_iter()
+            .filter_map(|target| Some((target, target.kind_on(&surface)?)))
+            .collect()
     }
 }
 
@@ -338,21 +364,10 @@ fn describe_attributes(
 }
 
 /// Describe every binding the described elements author.
-fn describe_bindings(
-    source: &UiSourceDocument,
-    elements: &[UiElementDescription],
-) -> Vec<UiBindingDescription> {
+fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescription> {
     let mut described = Vec::new();
     for element in elements {
-        let Some(authored) = source.node(element.source).and_then(|node| node.element()) else {
-            continue;
-        };
-        let surface = CompiledBindingSurface {
-            tag: &element.tag,
-            selection_mode: UiSelectionMode::from_authored(
-                authored.attribute(SELECTION_MODE_ATTRIBUTE),
-            ),
-        };
+        let surface = element.binding_surface();
         for attribute in &element.attributes {
             let UiAttributeRole::Binding(target) = attribute.role else {
                 continue;

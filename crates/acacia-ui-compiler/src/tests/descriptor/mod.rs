@@ -434,3 +434,56 @@ fn a_document_that_does_not_compile_is_described_all_the_same() {
         ["div", "gizmo"]
     );
 }
+
+#[test]
+fn an_element_answers_what_a_binding_can_drive_on_it() {
+    let description = describe(concat!(
+        "<html><body>",
+        "<slider></slider><label>hi</label>",
+        "<panel selection-mode=\"multiple\"></panel>",
+        "</body></html>"
+    ));
+
+    let bindable = |tag: &str| {
+        element(&description, tag)
+            .bindable()
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    let carries = |tag: &str, target: CompiledBindingTarget| {
+        bindable(tag)
+            .into_iter()
+            .find(|(offered, _)| *offered == target)
+            .map(|(_, kind)| kind)
+    };
+
+    assert_eq!(
+        carries("slider", CompiledBindingTarget::Value),
+        Some(CompiledBindingKind::Number),
+        "a slider's value is the number it holds"
+    );
+    assert_eq!(
+        carries("label", CompiledBindingTarget::Value),
+        None,
+        "a label has no value, so nothing offers to drive one"
+    );
+    assert_eq!(
+        carries("panel", CompiledBindingTarget::SelectedKeys),
+        Some(CompiledBindingKind::CollectionKeys),
+        "the authored selection mode decides which keyed binding is offered"
+    );
+    assert_eq!(carries("panel", CompiledBindingTarget::SelectedKey), None);
+    assert_eq!(
+        bindable("label")
+            .into_iter()
+            .map(|(target, _)| target)
+            .collect::<Vec<_>>(),
+        [
+            CompiledBindingTarget::Text,
+            CompiledBindingTarget::Visible,
+            CompiledBindingTarget::Enabled,
+            CompiledBindingTarget::Class,
+        ],
+        "what an element offers is answered in declaration order"
+    );
+}
