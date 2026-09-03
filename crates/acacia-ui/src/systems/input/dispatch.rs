@@ -8,7 +8,7 @@ use super::publish::{
 };
 use super::reduce;
 use super::*;
-use super::{drag, gesture};
+use super::{drag, gesture, window};
 
 pub fn ui_input_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
@@ -59,6 +59,9 @@ pub fn ui_input_system(world: &mut World) {
     // Where that field paints its caret, which is where the platform stands the
     // candidate window an input method composes in.
     let mut candidate_area: Option<acacia_window::WindowCandidateArea> = None;
+    // The shape the primary window's pointer takes, from the element the
+    // pointer is bound to on the last canvas that had it.
+    let mut cursor = acacia_window::WindowCursorIcon::default();
 
     {
         let resources = world.resources();
@@ -462,10 +465,24 @@ pub fn ui_input_system(world: &mut World) {
                     });
                 }
             }
+
+            // The element the pointer is bound to states the window's cursor:
+            // the one it pressed while a button is held, so a shape survives a
+            // drag off its own element, and the one it is over otherwise.
+            // Canvases are visited in entity order and a later one overwrites
+            // an earlier one, the way a deeper hit overwrites a shallower one.
+            if let Some(bound) = state
+                .pressed_node
+                .filter(|_| pointer.any_held)
+                .or(hovered_node)
+            {
+                cursor = window::cursor_icon(state, bound);
+            }
         }
     }
 
     drop(frame_context);
 
     text_edit::sync_window_text_input(world, any_focused_input, candidate_area);
+    window::sync_window_cursor(world, PRIMARY_WINDOW_ID, cursor);
 }

@@ -50,18 +50,33 @@ macro_rules! rows_box_and_stacking {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
-        // The pointer reads this live, so a change rebuilds nothing.
+        // The pointer reads this live, so a change rebuilds nothing. `auto` is
+        // the initial value because an element that says nothing about the
+        // pointer states no preference; `default` is the deliberate arrow, and
+        // says so inside an ancestor that asked for another shape.
         6, "cursor", Cursor -> cursor,
             grammar keywords!(CssProperty::Cursor {
+                "auto" => Cursor::Auto,
                 "default" => Cursor::Default,
                 "pointer" => Cursor::Pointer,
                 "text" => Cursor::Text,
+                "crosshair" => Cursor::Crosshair,
+                "move" => Cursor::Move,
                 "grab" => Cursor::Grab,
                 "grabbing" => Cursor::Grabbing,
                 "not-allowed" => Cursor::NotAllowed,
+                "wait" => Cursor::Wait,
+                "progress" => Cursor::Progress,
+                "help" => Cursor::Help,
+                "ew-resize" => Cursor::EwResize,
+                "ns-resize" => Cursor::NsResize,
+                "nesw-resize" => Cursor::NeswResize,
+                "nwse-resize" => Cursor::NwseResize,
+                "col-resize" => Cursor::ColResize,
+                "row-resize" => Cursor::RowResize,
                 "none" => Cursor::CursorNone,
             }),
-            initial "default",
+            initial "auto",
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 

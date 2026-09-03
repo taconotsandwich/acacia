@@ -5,6 +5,7 @@ use acacia_ecs::Resource;
 
 mod accessibility;
 mod clipboard;
+mod cursor;
 mod input;
 mod text;
 
@@ -15,6 +16,7 @@ pub use accessibility::{
     WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
+pub use cursor::WindowCursorIcon;
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
     WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
@@ -240,6 +242,9 @@ pub struct WindowState {
     pub vsync: bool,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
+    /// The shape the pointer takes over this window, last asked for by
+    /// [`WindowCommand::SetCursorIcon`].
+    pub cursor_icon: WindowCursorIcon,
     pub text_input_enabled: bool,
     /// Where this window's platform candidate window currently stands, in
     /// physical pixels, or `None` while it has been told nothing. The backend
@@ -276,6 +281,7 @@ impl Default for WindowState {
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
+            cursor_icon: WindowCursorIcon::Default,
             text_input_enabled: false,
             ime_candidate_area: None,
             safe_area: WindowSafeArea::NONE,
@@ -309,6 +315,7 @@ impl WindowState {
             vsync: descriptor.vsync,
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: descriptor.cursor_grab,
+            cursor_icon: WindowCursorIcon::Default,
             text_input_enabled: false,
             ime_candidate_area: None,
             safe_area: WindowSafeArea::NONE,
@@ -461,6 +468,12 @@ pub enum WindowCommand {
         id: WindowId,
         mode: CursorLockMode,
     },
+    /// Draw this window's pointer as `icon`. Queued by whoever resolves what
+    /// the pointer is over, and only when the answer changes.
+    SetCursorIcon {
+        id: WindowId,
+        icon: WindowCursorIcon,
+    },
     SetTextInputEnabled {
         id: WindowId,
         enabled: bool,
@@ -563,6 +576,14 @@ impl WindowCommands {
 
     pub fn set_cursor_grab_for(&mut self, id: WindowId, mode: CursorLockMode) {
         self.queue.push(WindowCommand::SetCursorGrab { id, mode });
+    }
+
+    pub fn set_cursor_icon(&mut self, icon: WindowCursorIcon) {
+        self.set_cursor_icon_for(PRIMARY_WINDOW_ID, icon);
+    }
+
+    pub fn set_cursor_icon_for(&mut self, id: WindowId, icon: WindowCursorIcon) {
+        self.queue.push(WindowCommand::SetCursorIcon { id, icon });
     }
 
     pub fn set_text_input_enabled(&mut self, enabled: bool) {

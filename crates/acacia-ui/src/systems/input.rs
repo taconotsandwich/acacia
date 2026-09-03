@@ -36,6 +36,7 @@ mod publish;
 mod reduce;
 mod scroll;
 mod text_edit;
+mod window;
 
 use clipboard::{apply_clipboard_frame, ClipboardIntent};
 pub use dispatch::ui_input_system;

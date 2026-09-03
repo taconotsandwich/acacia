@@ -418,3 +418,48 @@ fn an_unparsable_value_is_refused() {
         );
     }
 }
+
+/// The shapes a pointer may be told to take are a closed list, and the row is
+/// where that list is written down. A spelling missing here is a cursor an
+/// author can ask for and never get; a spelling that means the same as another
+/// is a shape the window can never be told apart from it.
+#[test]
+fn the_cursor_row_offers_every_shape_and_no_two_alike() {
+    let row = descriptor_by_name("cursor").expect("`cursor` has a descriptor");
+    assert_eq!(
+        row.keywords(),
+        [
+            "auto",
+            "default",
+            "pointer",
+            "text",
+            "crosshair",
+            "move",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "wait",
+            "progress",
+            "help",
+            "ew-resize",
+            "ns-resize",
+            "nesw-resize",
+            "nwse-resize",
+            "col-resize",
+            "row-resize",
+            "none",
+        ]
+    );
+    let mut shapes = std::collections::BTreeSet::new();
+    for keyword in row.keywords() {
+        let parsed = row
+            .parse_value(keyword)
+            .unwrap_or_else(|()| panic!("`cursor: {keyword}` must parse"));
+        let mut style = ComputedStyle::default();
+        row.apply(&mut style, &parsed);
+        assert!(
+            shapes.insert(format!("{:?}", style.cursor)),
+            "`cursor: {keyword}` means what another spelling already means"
+        );
+    }
+}

@@ -33,7 +33,7 @@ use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
     CurrentRenderWindow, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
-    WindowClipboardResult, WindowCommand, WindowCommands, WindowDescriptor,
+    WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
     WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
     WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState,
     WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
@@ -52,7 +52,9 @@ use winit::keyboard::PhysicalKey;
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel};
+use winit::window::{
+    CursorGrabMode, CursorIcon, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {

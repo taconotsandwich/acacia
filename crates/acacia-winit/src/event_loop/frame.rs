@@ -270,6 +270,32 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.cursor_grab = mode);
                 }
+                // Only a change into or out of `Hidden` touches visibility, so
+                // asking for a shape never reveals a pointer something else
+                // hid, and a UI that hid it is the one that brings it back.
+                WindowCommand::SetCursorIcon { id, icon } => {
+                    let mut reveal = false;
+                    self.update_window_state(id, |state| {
+                        reveal = state.cursor_icon == WindowCursorIcon::Hidden
+                            && icon != WindowCursorIcon::Hidden;
+                        state.cursor_icon = icon;
+                        if icon == WindowCursorIcon::Hidden {
+                            state.cursor_visible = false;
+                        } else if reveal {
+                            state.cursor_visible = true;
+                        }
+                    });
+                    if let Some(window) = self.windows.get(&id) {
+                        if icon == WindowCursorIcon::Hidden {
+                            window.set_cursor_visible(false);
+                        } else {
+                            if reveal {
+                                window.set_cursor_visible(true);
+                            }
+                            window.set_cursor(winit_cursor_icon(icon));
+                        }
+                    }
+                }
                 WindowCommand::SetTextInputEnabled { id, enabled } => {
                     self.update_window_state(id, |state| state.text_input_enabled = enabled);
                     self.apply_text_capture(id);
@@ -418,4 +444,30 @@ fn secondary_window_clear_color(id: AcaciaWindowId) -> Color {
     ];
     let index = id.0.saturating_sub(1) as usize % COLORS.len();
     COLORS[index]
+}
+
+/// The platform shape winit draws for one of the engine's cursor icons.
+///
+/// `Hidden` never reaches here: hiding the pointer is a visibility call, not a
+/// shape, so the caller handles it before asking for one.
+fn winit_cursor_icon(icon: WindowCursorIcon) -> CursorIcon {
+    match icon {
+        WindowCursorIcon::Default | WindowCursorIcon::Hidden => CursorIcon::Default,
+        WindowCursorIcon::Pointer => CursorIcon::Pointer,
+        WindowCursorIcon::Text => CursorIcon::Text,
+        WindowCursorIcon::Crosshair => CursorIcon::Crosshair,
+        WindowCursorIcon::Move => CursorIcon::Move,
+        WindowCursorIcon::Grab => CursorIcon::Grab,
+        WindowCursorIcon::Grabbing => CursorIcon::Grabbing,
+        WindowCursorIcon::NotAllowed => CursorIcon::NotAllowed,
+        WindowCursorIcon::Wait => CursorIcon::Wait,
+        WindowCursorIcon::Progress => CursorIcon::Progress,
+        WindowCursorIcon::Help => CursorIcon::Help,
+        WindowCursorIcon::EwResize => CursorIcon::EwResize,
+        WindowCursorIcon::NsResize => CursorIcon::NsResize,
+        WindowCursorIcon::NeswResize => CursorIcon::NeswResize,
+        WindowCursorIcon::NwseResize => CursorIcon::NwseResize,
+        WindowCursorIcon::ColResize => CursorIcon::ColResize,
+        WindowCursorIcon::RowResize => CursorIcon::RowResize,
+    }
 }

@@ -97,6 +97,8 @@ pub struct ComputedStyle {
     /// but paints nothing and is not hit-testable, while a `Visible` descendant
     /// of a hidden ancestor reveals itself.
     pub visibility: Visibility,
+    /// CSS `cursor`. Inherited, so a shape an element asks for covers what it
+    /// contains, and the element the pointer is over states the whole answer.
     pub cursor: Cursor,
     /// CSS `touch-action`. Not inherited: a gesture is permitted only where
     /// this element and every ancestor above it permit it, and routing
@@ -265,7 +267,7 @@ impl Default for ComputedStyle {
             container_name: None,
             pointer_events: PointerEvents::Auto,
             visibility: Visibility::Visible,
-            cursor: Cursor::Default,
+            cursor: Cursor::Auto,
             touch_action: TouchAction::Auto,
 
             grid_template_columns: Vec::new(),

@@ -393,14 +393,31 @@ pub enum Visibility {
     Hidden,
 }
 
+/// CSS `cursor`: the shape the pointer takes over an element.
+///
+/// `Auto` is the absence of a preference rather than a shape: an element that
+/// states it leaves the pointer as the platform draws it. `CursorNone` spells
+/// CSS's `none`, which hides the pointer, and is a decision like any other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cursor {
+    Auto,
     Default,
     Pointer,
     Text,
+    Crosshair,
+    Move,
     Grab,
     Grabbing,
     NotAllowed,
+    Wait,
+    Progress,
+    Help,
+    EwResize,
+    NsResize,
+    NeswResize,
+    NwseResize,
+    ColResize,
+    RowResize,
     CursorNone,
 }
 

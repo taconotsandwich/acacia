@@ -6,6 +6,7 @@ include!("pointer_scale.rs");
 include!("pointer_identity.rs");
 include!("gestures.rs");
 include!("drag.rs");
+include!("cursor.rs");
 include!("paint_and_css.rs");
 include!("mounted_style.rs");
 include!("presentation_states.rs");
