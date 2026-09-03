@@ -170,6 +170,21 @@ macro_rules! rows_box_and_stacking {
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
+        // When a box that scrolls draws a scrollbar for an axis. The bars are
+        // drawn over the box's own edge rather than given room of their own,
+        // so a change repaints and lays nothing out again. Inherited, like the
+        // `scrollbar-*` properties CSS already has, so one answer at the top
+        // of a screen covers every list beneath it.
+        16, "scrollbar-visibility", ScrollbarVisibility -> scrollbar_visibility,
+            grammar keywords!(CssProperty::ScrollbarVisibility {
+                "auto" => ScrollbarVisibility::Auto,
+                "always" => ScrollbarVisibility::Always,
+                "hidden" => ScrollbarVisibility::Hidden,
+            }),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

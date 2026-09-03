@@ -82,7 +82,8 @@ fn project_element(
         .collect();
     let bindings = element_bindings(state, node, out);
     let [scroll_x, scroll_y] = state.nodes[node as usize].scroll_offset;
-    let [extent_x, extent_y] = scroll::area(state, node).map_or([0.0, 0.0], |area| area.limit());
+    let [extent_x, extent_y] =
+        scroll::area(state.scroll_view(), node).map_or([0.0, 0.0], |area| area.limit());
     UiElementSnapshot {
         element,
         mounted_generation: state.generation(),

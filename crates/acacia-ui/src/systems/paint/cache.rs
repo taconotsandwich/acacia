@@ -390,6 +390,21 @@ pub(super) fn paint_node_cached(
         builder,
     );
 
+    // A box's scrollbars are drawn over everything it holds, because what they
+    // say about is the whole of it. They sit inside the border box, which is
+    // the rectangle the box clips to, so they are drawn inside its own clip.
+    let layout = coordinates.border_box;
+    crate::systems::scroll::bar::for_each_rect(
+        crate::systems::scroll::ScrollView {
+            dom: view,
+            layout_tree,
+            inline_layout,
+        },
+        idx,
+        [layout.x, layout.y, layout.width, layout.height],
+        |rect| builder.push_rect(rect),
+    );
+
     if clip_pushed {
         builder.pop_clip();
     }

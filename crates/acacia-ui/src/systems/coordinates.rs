@@ -135,6 +135,22 @@ pub(crate) fn absolute_layout_rect(
     inline_layout: &InlineLayoutState,
     idx: u32,
 ) -> Option<LayoutResult> {
+    let [x, y, width, height] =
+        absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
+    Some(LayoutResult {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
+pub(super) fn absolute_node_coordinates(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    idx: u32,
+) -> Option<NodeCoordinates> {
     if idx as usize >= view.len() {
         return None;
     }
@@ -152,11 +168,5 @@ pub(crate) fn absolute_layout_rect(
         space = coordinates.into();
         result = Some(coordinates);
     }
-    let [x, y, width, height] = result?.canvas_border_box();
-    Some(LayoutResult {
-        x,
-        y,
-        width,
-        height,
-    })
+    result
 }

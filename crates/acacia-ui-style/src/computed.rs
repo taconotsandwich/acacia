@@ -9,9 +9,9 @@ use crate::property::{
     FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
     JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit,
     OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
-    PointerEvents, Position, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
+    TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -93,6 +93,10 @@ pub struct ComputedStyle {
     /// that does not scroll is never asked.
     pub overscroll_behavior_x: Overscroll,
     pub overscroll_behavior_y: Overscroll,
+    /// CSS `scrollbar-visibility`: when this box draws a scrollbar for an axis
+    /// it scrolls. Inherited, so one answer at the top of a screen covers
+    /// every list beneath it, and read only where the bars are derived.
+    pub scrollbar_visibility: ScrollbarVisibility,
     /// CSS `container-type`: what a `@container` rule may ask this box about.
     /// A box that answers nothing is not a query container, and the queries
     /// written under it read the nearest box above it that is one.
@@ -331,6 +335,7 @@ impl Default for ComputedStyle {
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,
             overscroll_behavior_y: Overscroll::Auto,
+            scrollbar_visibility: ScrollbarVisibility::Auto,
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,

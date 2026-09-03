@@ -13,6 +13,7 @@ public enum UiKeywordId : uint
     Absolute = 3459582363,
     All = 1359906513,
     Alpha = 2350230200,
+    Always = 2757983195,
     Anywhere = 2393269698,
     Auto = 4029829137,
     Baseline = 370053818,

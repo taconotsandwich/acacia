@@ -34,6 +34,7 @@ use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
 use crate::semantics::UiSemanticTree;
+use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
 
 pub use identity::UiHandleRefusal;
@@ -335,6 +336,10 @@ pub struct MountedUiInstance {
     pub(crate) gestures: GestureState,
     /// The drag this canvas is following: what it carries, and what it is over.
     pub(crate) drag: DragState,
+    /// The scrollbar thumb a pointer is holding, if one is held. A bar is no
+    /// node, so the pointer that took one is remembered here rather than in
+    /// the capture book, which binds pointers to elements.
+    pub(crate) scrollbar_grab: Option<ScrollbarGrab>,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What each of the document's binding slots last committed, in slot order.
@@ -405,6 +410,7 @@ impl MountedUiInstance {
             text_history: HashMap::new(),
             gestures: GestureState::default(),
             drag: DragState::default(),
+            scrollbar_grab: None,
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         }

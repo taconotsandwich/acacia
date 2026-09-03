@@ -33,3 +33,23 @@ impl Overscroll {
         matches!(self, Overscroll::Auto)
     }
 }
+
+/// When a scroll container shows a scrollbar for an axis it scrolls.
+///
+/// The engine's scrollbars are drawn over the box's own edge rather than given
+/// room of their own, so this decides what is drawn and never what is laid
+/// out: a value changing repaints and lays nothing out again.
+///
+/// Inherited, like the `scrollbar-*` properties CSS already has: an author who
+/// wants one answer for a whole screen writes it once at the top rather than
+/// on every list beneath it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollbarVisibility {
+    /// Shown while the axis has somewhere to scroll to, and not otherwise.
+    Auto,
+    /// Shown wherever the axis is a scroll container, even with nowhere to go.
+    Always,
+    /// Never shown. The axis still scrolls -- a wheel, a pan and a scroll into
+    /// view all reach it -- with nothing drawn to say so.
+    Hidden,
+}

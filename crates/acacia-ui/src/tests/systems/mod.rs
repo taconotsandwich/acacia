@@ -29,6 +29,7 @@ include!("text_input_clipboard.rs");
 include!("text_input_undo.rs");
 include!("text_input_ime.rs");
 include!("scrolling.rs");
+include!("scrollbars.rs");
 include!("overflow.rs");
 include!("clip_tree.rs");
 include!("clip_path.rs");

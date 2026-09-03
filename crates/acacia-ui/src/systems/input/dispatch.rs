@@ -1,6 +1,4 @@
-use acacia_ui_api::{
-    UiActionPayloadData, UiActionScroll, UiPointerButton, UiPointerId, UiPointerType,
-};
+use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerId, UiPointerType};
 
 use super::frame::{
     read_keyboard_frame, read_pointer_frames, window_holds_keyboard_focus, KeyboardFrame,
@@ -10,6 +8,7 @@ use super::publish::{
     invoke, pointer_facts, push_focus_change, push_number_changed, push_text_changed,
 };
 use super::reduce;
+use super::scrolling::Scrolling;
 use super::*;
 use super::{capture, drag, focus, frame, gesture, navigate, shortcut, window};
 
@@ -193,16 +192,26 @@ fn route_window(
             // A pointer another canvas has captured is over nothing here: it
             // belongs to the element holding it until it lifts, and a canvas
             // it merely travels across may not take it away.
+            // A pointer a scrollbar has taken is over nothing here either: a
+            // bar is drawn over the box's content and is no part of the
+            // document, so its pointer presses nothing, focuses nothing,
+            // clicks nothing and drags nothing.
+            let mut scrolling = Scrolling::read(state, &canvas_positions);
             let targets: Vec<Option<u32>> = canvas_positions
                 .iter()
                 .zip(pointers.all())
-                .map(|(position, frame)| {
+                .enumerate()
+                .map(|(index, (position, frame))| {
                     if captures.is_bound_elsewhere(window, frame.pointer, entity) {
+                        return None;
+                    }
+                    if scrolling.takes(state, index, frame.pointer) {
                         return None;
                     }
                     position.and_then(|position| hit_test_canvas_at(state, position))
                 })
                 .collect();
+
             // What every pointer on this canvas is over, in the shape the
             // readings of pointer travel -- drag routing and gesture
             // recognition -- both consume.
@@ -221,6 +230,12 @@ fn route_window(
             let disabled_target = hovered_node
                 .map(|target| is_within_disabled_control(state.view(), target))
                 .unwrap_or(false);
+
+            // What the primary pointer does to a bar. A wheel, a pan, a
+            // scrollbar and a stepping key all move a box through the one
+            // seam, so all four are collected in `scrolling` and published
+            // once, below, in the same terms.
+            scrolling.bar(state, &pointer, pointers.primary_index(), canvas_position);
 
             // A press binds the pointer to the element it landed on, and from
             // here until it lifts the pointer is that element's wherever it
@@ -530,6 +545,10 @@ fn route_window(
                 }
             }
 
+            // Native scrolling by key: the stepping keys a slider did not take
+            // reach the box the focused element sits in.
+            scrolling.keys(state, keyboard.slider_step.filter(|_| takes_keys));
+
             // Keyboard focus navigation. A canvas that navigated has taken the
             // window's focus exactly as a press would.
             if let Some((step, _)) = navigating.filter(|&(_, canvas)| canvas == entity) {
@@ -564,33 +583,10 @@ fn route_window(
                 pressed_node.filter(|_| pointer.any_held),
             );
 
-            // A wheel and a pan are one movement in two units, so both are
-            // routed through the one scroll seam. What is published is what
-            // each box actually took, in the logical pixels the payload is
-            // documented in, so nothing downstream re-derives a scroll.
-            let mut scrolled = match hovered_node {
-                Some(hovered) if pointer.scroll != [0.0, 0.0] => {
-                    scroll::wheel(state, hovered, pointer.scroll)
-                }
-                _ => Vec::new(),
-            };
-            if let Some((node, travel)) = panned {
-                scrolled.extend(scroll::pan(state, node, travel));
-            }
-            for (node, delta) in scrolled {
-                push_ui_action(
-                    stream.as_deref_mut(),
-                    entity,
-                    UiActionSource::new(state, node),
-                    window,
-                    UiActionKind::Scroll,
-                    modifiers,
-                    UiActionPayloadData::Scroll(UiActionScroll {
-                        delta_x: delta[0],
-                        delta_y: delta[1],
-                    }),
-                );
-            }
+            // The wheel and the pan, last, and then the frame's whole answer
+            // about what moved.
+            scrolling.travel(state, hovered_node, pointer.scroll, panned);
+            scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
 
             // Only a focused text input drives the window IME; a focused slider
             // takes keyboard steps without opening text input. The topmost such

@@ -157,6 +157,9 @@ fn damage_classes_match_documented_css_behavior() {
         // Scroll routing reads these when a wheel or a pan is routed.
         ("overscroll-behavior-x", UiDamage::NONE),
         ("overscroll-behavior-y", UiDamage::NONE),
+        // A scrollbar is drawn over the box's own edge, so showing or hiding
+        // one repaints and lays nothing out again.
+        ("scrollbar-visibility", UiDamage::PAINT),
         // Declaring a transition changes nothing on screen by itself.
         ("transition-property", UiDamage::NONE),
         ("transition-duration", UiDamage::NONE),
@@ -229,6 +232,10 @@ fn damage_classes_match_documented_css_behavior() {
 /// `pointer-events` is the deliberate exception: its value answers for a box
 /// and for what the box contains at once, so hit testing carries the answer
 /// down the tree instead of the cascade handing each descendant a copy.
+///
+/// `scrollbar-visibility` inherits for the reason the `scrollbar-*` properties
+/// CSS already has do: an author decides once, at the top of a screen, how
+/// every list under it shows what it can scroll to.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -242,6 +249,7 @@ fn inheritance_matches_documented_css_behavior() {
             "visibility",
             "cursor",
             "user-select",
+            "scrollbar-visibility",
             "color",
             "font-family",
             "font-size",

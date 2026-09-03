@@ -8,8 +8,8 @@
 //! decides which of them a frame means.
 
 use acacia_ui_api::{
-    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiOptionElementId, UiOptionValue,
-    UiPointerButton, UiPointerFacts, UiValue, UiValueData,
+    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiActionScroll, UiOptionElementId,
+    UiOptionValue, UiPointerButton, UiPointerFacts, UiValue, UiValueData,
 };
 
 use super::frame::PointerFrame;
@@ -124,6 +124,34 @@ pub(crate) fn push_focus_change(
             UiActionPayloadData::Focus(related(previous)),
         );
     }
+}
+
+/// Publish what one box took from a scroll.
+///
+/// A wheel, a pan, a scrollbar, a stepping key and a scroll into view all end
+/// up here, so what reaches a consumer is the pixels a box moved by rather than
+/// the movement something asked of it -- and a programmatic scroll is reported
+/// the way a person's is, as every other programmatic move already is.
+pub(crate) fn push_scroll(
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    source: UiActionSource,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    delta: [f32; 2],
+) {
+    push_ui_action(
+        stream,
+        canvas,
+        source,
+        window,
+        UiActionKind::Scroll,
+        modifiers,
+        UiActionPayloadData::Scroll(UiActionScroll {
+            delta_x: delta[0],
+            delta_y: delta[1],
+        }),
+    );
 }
 
 /// Publish a control's new numeric value.
