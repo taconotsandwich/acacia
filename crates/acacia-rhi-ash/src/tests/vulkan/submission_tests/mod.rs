@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use acacia_rhi::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages,
@@ -11,8 +9,7 @@ use acacia_rhi::{
 };
 
 use super::{
-    device::VulkanDevice,
-    instance::VulkanInstance,
+    live_device::live_adapter,
     recording::{barrier_recording_position, PositionStream, StreamEvent},
     shaders::test_storage_compute_shader_descriptor,
     submission::{validate_supported, SubmissionIdCounter},
@@ -186,24 +183,11 @@ fn render_occlusion_query_commands_are_refused_by_name() {
     }
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_buffer_copy_submits_and_waits() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
     let source = device
         .create_buffer(&BufferDescriptor {
             label: Some("live transfer source".to_string()),
@@ -254,24 +238,11 @@ fn live_buffer_copy_submits_and_waits() {
     device.destroy(ObjectHandle::Buffer(destination)).unwrap();
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_compute_dispatch_writes_a_storage_buffer_and_waits() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
     let buffer = device
         .create_buffer(&BufferDescriptor {
             label: Some("live compute storage".into()),

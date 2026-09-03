@@ -1,6 +1,5 @@
 use std::{
     future::Future,
-    sync::Arc,
     task::{Context, Poll, Waker},
 };
 
@@ -11,7 +10,7 @@ use acacia_rhi::{
 };
 
 use super::{readback_span, validate_submitted_after, ReadbackSpan};
-use crate::vulkan::{device::VulkanDevice, instance::VulkanInstance};
+use crate::vulkan::live_device::live_adapter;
 
 #[test]
 fn readback_ranges_preserve_the_requested_offset_and_length() {
@@ -40,24 +39,11 @@ fn a_readback_rejects_a_submission_that_was_never_submitted() {
     ));
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_written_buffer_reads_back_the_submitted_bytes() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
     let buffer = device
         .create_buffer(&BufferDescriptor {
             label: Some("live readback buffer".to_string()),

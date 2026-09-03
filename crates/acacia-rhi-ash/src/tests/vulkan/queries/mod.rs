@@ -1,6 +1,5 @@
 use std::{
     future::Future,
-    sync::Arc,
     task::{Context, Poll, Waker},
 };
 
@@ -12,7 +11,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{native_query_type, query_result_flags, written_query_slots};
-use crate::vulkan::{device::VulkanDevice, instance::VulkanInstance};
+use crate::vulkan::live_device::live_adapter;
 
 #[test]
 fn only_written_query_slots_are_reset_and_each_is_named_once() {
@@ -65,25 +64,20 @@ fn resolved_results_wait_for_64_bit_values() {
     );
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_timestamp_query_resolves_into_a_buffer() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(live) = live_adapter() else {
         return;
     };
     let required =
         GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
-    if !adapter.capabilities.features.contains(required) {
+    if !live.adapter.capabilities.features.contains(required) {
         return;
     }
     // Query set creation is validated against the selected features, so they must be selected.
-    let device = VulkanDevice::new(Arc::clone(&instance), physical_device, adapter, required)
-        .expect("the Vulkan logical device is created");
+    let Some(device) = live.open(required) else {
+        return;
+    };
     let query_set = device
         .create_query_set(&QuerySetDescriptor {
             label: Some("live timestamp query".to_string()),

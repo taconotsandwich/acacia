@@ -1,13 +1,11 @@
-use std::sync::Arc;
-
 use acacia_rhi::{
     BufferDescriptor, BufferUsages, Extent3d, GraphicsFeatures, MemoryIntent, ObjectHandle,
     ObjectKind, RhiDevice, RhiError, SamplerDescriptor, TextureDescriptor, TextureDimension,
     TextureFormat, TextureUsages, TextureViewDescriptor,
 };
 
-use super::super::{device::VulkanDevice, instance::VulkanInstance};
 use super::should_retry_transient;
+use crate::vulkan::live_device::live_adapter;
 
 #[test]
 fn transient_retry_preserves_device_loss() {
@@ -19,32 +17,28 @@ fn transient_retry_preserves_device_loss() {
     }));
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_resources_create_destroy_and_cascade_views() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(live) = live_adapter() else {
         return;
     };
-    if !adapter.capabilities.formats.iter().any(|capabilities| {
-        capabilities.format == TextureFormat::Rgba8Unorm
-            && capabilities
-                .allowed_usages
-                .contains(TextureUsages::TEXTURE_BINDING)
-    }) {
+    if !live
+        .adapter
+        .capabilities
+        .formats
+        .iter()
+        .any(|capabilities| {
+            capabilities.format == TextureFormat::Rgba8Unorm
+                && capabilities
+                    .allowed_usages
+                    .contains(TextureUsages::TEXTURE_BINDING)
+        })
+    {
         return;
     }
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
+    let Some(device) = live.open(GraphicsFeatures::empty()) else {
+        return;
+    };
     let buffer = device
         .create_buffer(&BufferDescriptor {
             label: Some("live buffer".into()),

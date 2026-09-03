@@ -1,13 +1,9 @@
-use std::sync::{
-    atomic::{AtomicU32, Ordering},
-    Arc,
-};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_rhi::{BackendId, GraphicsFeatures, RhiDevice};
 
-use super::{
-    try_release_memory_allocation, try_reserve_memory_allocation, VulkanDevice, VulkanInstance,
-};
+use super::{try_release_memory_allocation, try_reserve_memory_allocation, VulkanDevice};
+use crate::vulkan::live_device::live_adapter;
 
 #[test]
 fn device_wrapper_is_send_and_sync() {
@@ -31,24 +27,11 @@ fn memory_allocation_reservations_stop_at_the_native_limit() {
     assert!(!try_release_memory_allocation(&live));
 }
 
-// The default suite runs on machines where a Vulkan loader or physical device is absent.
 #[test]
-#[ignore]
 fn live_device_creation_uses_advertised_adapter() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
 
     assert_eq!(RhiDevice::adapter_info(&device).backend, BackendId::VULKAN);
 }

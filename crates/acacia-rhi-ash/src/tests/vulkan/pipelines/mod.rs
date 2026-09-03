@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use acacia_rhi::{
     validation::{ShaderBindingRequirement, ValidationResolver},
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
@@ -8,6 +6,7 @@ use acacia_rhi::{
     ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages,
 };
 
+use crate::vulkan::live_device::live_adapter;
 use crate::{VulkanBindingMap, VulkanEntryPointExtension};
 
 use super::super::pipeline_validation::{
@@ -15,8 +14,6 @@ use super::super::pipeline_validation::{
     validate_vulkan_descriptor_limits,
 };
 use super::super::{
-    device::VulkanDevice,
-    instance::VulkanInstance,
     shader_interfaces::ShaderEntryInterface,
     shader_reflection::{
         NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType,
@@ -243,24 +240,11 @@ fn standalone_samplers_do_not_count_as_native_stage_resources() {
         .expect("standalone samplers are excluded from maxPerStageResources");
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_compute_pipeline_creates_and_resolves() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
     let shader = device
         .create_shader(&test_compute_shader_descriptor())
         .expect("the validated shader module is created");

@@ -1,7 +1,7 @@
 use acacia_rhi::{GraphicsFeatures, ObjectHandle, RhiDevice};
 
-use super::super::instance::VulkanInstance;
 use super::*;
+use crate::vulkan::live_device::live_adapter;
 
 #[test]
 fn shader_preparation_holds_payload_target_and_identity_together() {
@@ -137,24 +137,11 @@ fn spirv_capability_declarations_follow_the_enabled_device() {
     ));
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_validated_spirv_creates_a_shader_module() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
     let shader = device
         .create_shader(&test_compute_shader_descriptor())
         .unwrap();

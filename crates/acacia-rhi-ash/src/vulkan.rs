@@ -12,6 +12,9 @@ mod formats;
 mod image;
 mod instance;
 mod limits;
+#[cfg(test)]
+#[path = "tests/vulkan/live_device/mod.rs"]
+mod live_device;
 mod mappings;
 mod memory;
 mod pass_state;

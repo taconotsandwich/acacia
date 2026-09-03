@@ -5,11 +5,9 @@ use acacia_rhi::{
     ObjectHandle, ObjectKind, RhiDevice,
 };
 
-use super::super::{
-    device::{lock, VulkanDevice},
-    instance::VulkanInstance,
-};
+use super::super::device::lock;
 use super::*;
+use crate::vulkan::live_device::live_adapter;
 
 #[test]
 fn descriptor_types_and_pool_sizes_follow_logical_bindings() {
@@ -61,24 +59,11 @@ fn descriptor_types_and_pool_sizes_follow_logical_bindings() {
     );
 }
 
-// The default suite runs on machines without a Vulkan loader or physical device.
 #[test]
-#[ignore]
 fn live_bind_group_retains_a_destroyed_buffer() {
-    let instance = Arc::new(VulkanInstance::new().expect("a Vulkan loader is available"));
-    let Some((physical_device, adapter)) = instance
-        .advertised_adapter(0)
-        .expect("the Vulkan adapter query succeeds")
-    else {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let device = VulkanDevice::new(
-        Arc::clone(&instance),
-        physical_device,
-        adapter,
-        GraphicsFeatures::empty(),
-    )
-    .expect("the Vulkan logical device is created");
     let buffer = device
         .create_buffer(&BufferDescriptor {
             label: Some("binding buffer".into()),
