@@ -21,6 +21,7 @@ public enum UiPropertyId : uint
     ContainerType = 10,
     ContainerName = 11,
     TouchAction = 12,
+    UserSelect = 13,
 
     FlexDirection = 20,
     FlexWrap = 21,

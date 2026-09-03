@@ -54,7 +54,7 @@ pub use property::{
     OverflowAxes, OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides,
     StepPosition, Steps, TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
     TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TouchActionPermissions, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TouchActionPermissions, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{

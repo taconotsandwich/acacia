@@ -22,6 +22,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (10, "container-type", "inline-size"),
     (11, "container-name", "card"),
     (12, "touch-action", "pan-x pinch-zoom"),
+    (13, "user-select", "none"),
     (20, "flex-direction", "column"),
     (21, "flex-wrap", "wrap"),
     (22, "justify-content", "center"),

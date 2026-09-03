@@ -37,6 +37,10 @@ struct HitTestContext<'a> {
 struct HitTestWalkState {
     origin: [f32; 2],
     ancestor_clip: Option<HitTestRect>,
+    /// Whether anything at this depth may be hit at all, which is what every
+    /// box above decided about what it contains. `pointer-events` does not
+    /// inherit, so this is how a box's answer reaches its descendants.
+    reachable: bool,
 }
 
 fn hit_test_node(
@@ -86,7 +90,8 @@ fn hit_test_node(
         // value) still tests as a hit -- so this gates the node itself while
         // recursion below keeps evaluating children.
         if node.is_element()
-            && style.pointer_events != acacia_ui_style::PointerEvents::None
+            && walk_state.reachable
+            && style.pointer_events.hits_box()
             && style.visibility != Visibility::Hidden
             && contains_point
             && walk_state
@@ -128,6 +133,10 @@ fn hit_test_node(
         None => walk_state.ancestor_clip,
     };
 
+    // What this box says about what it contains, narrowed by what the boxes
+    // above it already said: a subtree nothing may reach stays unreachable
+    // however its own boxes are authored.
+    let reachable = walk_state.reachable && style.pointer_events.hits_children();
     crate::systems::for_each_child_in_paint_order(context.tree, idx, |child_idx| {
         hit_test_node(
             context,
@@ -135,6 +144,7 @@ fn hit_test_node(
             HitTestWalkState {
                 origin: node_origin,
                 ancestor_clip: descendant_clip,
+                reachable,
             },
             hovered_node,
         );
@@ -155,6 +165,7 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
         HitTestWalkState {
             origin: [0.0, 0.0],
             ancestor_clip: None,
+            reachable: true,
         },
         &mut hovered_node,
     );

@@ -97,11 +97,17 @@ pub(super) fn candidate_area(
 /// Seat `control`'s caret at the source position the pointer is over, in that
 /// canvas's coordinates. `extend` keeps the selection's anchor, so a drag grows
 /// the range the press that started it collapsed.
+///
+/// `select` is the authored `user-select` policy where the press landed, and it
+/// decides what a pointer may do to the selection at all: `none` seats the
+/// caret and never grows a range out of it, `all` takes the whole value on the
+/// press, and the rest select by pointer as written.
 pub(super) fn place_caret(
     state: &mut MountedUiInstance,
     control: u32,
     position: [f32; 2],
     extend: bool,
+    select: UserSelect,
 ) {
     // While an IME composition is open the field displays preedit that is not
     // in its committed text, so a position in what is displayed names nothing
@@ -109,11 +115,37 @@ pub(super) fn place_caret(
     if state.text_composition.is_some() {
         return;
     }
+    match select {
+        // Refusing selection is not refusing editing: the press still seats a
+        // caret, and nothing after it grows a range.
+        UserSelect::None if extend => return,
+        // The whole value at once, and holding the button does not whittle it
+        // back down.
+        UserSelect::All => {
+            if !extend {
+                select_whole_value(state, control);
+            }
+            return;
+        }
+        _ => {}
+    }
     let Some(hit) = controls::text_input_hit(state, control, position) else {
         return;
     };
     let mut selection = state.selection;
     selection.place(hit.offset, hit.affinity, extend);
+    if selection == state.selection {
+        return;
+    }
+    state.selection = selection;
+    state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+}
+
+/// Select everything `control` holds, which is what one press means where the
+/// author asked for `user-select: all`.
+fn select_whole_value(state: &mut MountedUiInstance, control: u32) {
+    let end = state.direct_text_content(control).unwrap_or_default().len();
+    let selection = TextSelection::new(0, end, acacia_ui_text::TextAffinity::Downstream);
     if selection == state.selection {
         return;
     }

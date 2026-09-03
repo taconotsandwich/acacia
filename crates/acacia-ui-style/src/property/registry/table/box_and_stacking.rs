@@ -40,14 +40,19 @@ macro_rules! rows_box_and_stacking {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
-        // Hit testing reads this live, so a change rebuilds nothing.
+        // Hit testing reads this live, so a change rebuilds nothing. Not
+        // inherited: the value answers for the box and for what it contains at
+        // once, and hit testing carries that answer down, so `none` puts a
+        // whole subtree out of reach and `box-none` is the overlay that lets
+        // its children be reached through it.
         5, "pointer-events", PointerEvents -> pointer_events,
             grammar keywords!(CssProperty::PointerEvents {
                 "auto" => PointerEvents::Auto,
                 "none" => PointerEvents::None,
+                "box-only" => PointerEvents::BoxOnly,
+                "box-none" => PointerEvents::BoxNone,
             }),
             initial "auto",
-            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
         // The pointer reads this live, so a change rebuilds nothing. `auto` is
@@ -132,6 +137,20 @@ macro_rules! rows_box_and_stacking {
                     "pan-x pan-y", "pan-x pinch-zoom", "pan-y pinch-zoom",
                     "pan-x pan-y pinch-zoom"]),
             initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
+        // What a pointer may select here. Routing reads this live when a press
+        // lands, so a change rebuilds nothing. Inherited, so refusing selection
+        // over a panel refuses it over everything the panel holds.
+        13, "user-select", UserSelect -> user_select,
+            grammar keywords!(CssProperty::UserSelect {
+                "auto" => UserSelect::Auto,
+                "none" => UserSelect::None,
+                "text" => UserSelect::Text,
+                "all" => UserSelect::All,
+            }),
+            initial "auto",
+            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
         }

@@ -273,7 +273,8 @@ pub fn ui_input_system(world: &mut World) {
             // that drags a selection out from there. Both read the geometry the
             // caret paints from, so the caret lands where the click looked. A
             // shifted press extends instead of collapsing, from the caret the
-            // field already had.
+            // field already had, and the authored `user-select` where the press
+            // landed says what the pointer may do to the selection at all.
             if pointer.any_held {
                 if let (Some(pressed), Some(position)) = (state.pressed_node, canvas_position) {
                     if !is_within_disabled_control(state.view(), pressed) {
@@ -285,7 +286,8 @@ pub fn ui_input_system(world: &mut World) {
                             // Held shift, the same modifier that turns keyboard
                             // navigation into selection.
                             let extend = pointer.down.is_none() || keyboard.edit_keys.extend;
-                            text_edit::place_caret(state, input, position, extend);
+                            let select = state.style(pressed).user_select;
+                            text_edit::place_caret(state, input, position, extend, select);
                         }
                     }
                 }

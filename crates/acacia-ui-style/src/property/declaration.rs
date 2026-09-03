@@ -102,6 +102,7 @@ pub enum CssProperty {
     /// that name no container at all.
     ContainerName(Option<String>),
     PointerEvents(PointerEvents),
+    UserSelect(UserSelect),
     Visibility(Visibility),
     Cursor(Cursor),
     TouchAction(TouchAction),

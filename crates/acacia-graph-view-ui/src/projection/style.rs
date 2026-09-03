@@ -88,8 +88,8 @@ body { background-color: #050505; color: #eeeeee; font-family: "JetBrains Mono";
 .graph-view-readonly { margin-left: auto; margin-right: 22px; padding: 3px 7px; border-width: 1px; border-color: #343434; border-radius: 2px; color: #9a9a9a; font-size: 9px; }
 .graph-board { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background-color: #050505; }
 .graph-group { position: absolute; padding: 8px; border-width: 1px; border-color: #343434; border-radius: 2px; background-color: #080808; color: #9a9a9a; font-size: 10px; }
-.graph-edge { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.graph-wire-segment { position: absolute; display: block; pointer-events: auto; border-radius: 2px; background-color: #777777; }
+.graph-edge { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
+.graph-wire-segment { position: absolute; display: block; border-radius: 2px; background-color: #777777; }
 .graph-wire-segment.horizontal { height: 2px; }
 .graph-wire-segment.vertical { width: 2px; }
 .graph-note { position: absolute; padding: 8px; overflow: hidden; border-width: 1px; border-color: #505050; border-radius: 2px; background-color: #111111; color: #eeeeee; }

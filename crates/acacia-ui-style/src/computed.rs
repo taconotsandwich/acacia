@@ -9,7 +9,7 @@ use crate::property::{
     LineHeight, ObjectFit, Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection,
     PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
     TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
@@ -92,7 +92,15 @@ pub struct ComputedStyle {
     /// by. `None` is `none`; a named box still answers the queries that name
     /// no container.
     pub container_name: Option<String>,
+    /// CSS `pointer-events`. Not inherited: the value states what happens to
+    /// this box and to what it contains, and hit testing carries that answer
+    /// down the tree, so a box inside one that lets nothing through is out of
+    /// reach whatever it says for itself.
     pub pointer_events: PointerEvents,
+    /// CSS `user-select`. Inherited, so refusing selection over a panel
+    /// refuses it over everything the panel holds, and the element the pointer
+    /// pressed states the whole answer.
+    pub user_select: UserSelect,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
     /// but paints nothing and is not hit-testable, while a `Visible` descendant
     /// of a hidden ancestor reveals itself.
@@ -266,6 +274,7 @@ impl Default for ComputedStyle {
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,
+            user_select: UserSelect::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Auto,
             touch_action: TouchAction::Auto,

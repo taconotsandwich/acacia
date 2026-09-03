@@ -139,6 +139,7 @@ fn damage_classes_match_documented_css_behavior() {
         // Hit testing and the pointer read these live.
         ("cursor", UiDamage::NONE),
         ("pointer-events", UiDamage::NONE),
+        ("user-select", UiDamage::NONE),
         ("container-name", UiDamage::NONE),
         // Gesture arbitration reads this when a gesture starts.
         ("touch-action", UiDamage::NONE),
@@ -174,6 +175,7 @@ fn damage_classes_match_documented_css_behavior() {
             "cursor",
             "container-name",
             "touch-action",
+            "user-select",
             "transition-property",
             "transition-duration",
             "transition-delay",
@@ -200,6 +202,10 @@ fn damage_classes_match_documented_css_behavior() {
 }
 
 /// CSS inherits text and interaction properties and nothing else.
+///
+/// `pointer-events` is the deliberate exception: its value answers for a box
+/// and for what the box contains at once, so hit testing carries the answer
+/// down the tree instead of the cascade handing each descendant a copy.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -211,8 +217,8 @@ fn inheritance_matches_documented_css_behavior() {
         inherited,
         [
             "visibility",
-            "pointer-events",
             "cursor",
+            "user-select",
             "color",
             "font-family",
             "font-size",
@@ -462,4 +468,55 @@ fn the_cursor_row_offers_every_shape_and_no_two_alike() {
             "`cursor: {keyword}` means what another spelling already means"
         );
     }
+}
+
+/// The two interaction policies a document authors: each row offers exactly
+/// the closed set, and every spelling in it means something no other spelling
+/// means.
+#[test]
+fn the_interaction_policy_rows_offer_exactly_their_closed_sets() {
+    let events = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
+    assert_eq!(events.keywords(), ["auto", "none", "box-only", "box-none"]);
+    let select = descriptor_by_name("user-select").expect("`user-select` has a descriptor");
+    assert_eq!(select.keywords(), ["auto", "none", "text", "all"]);
+
+    let mut policies = std::collections::BTreeSet::new();
+    for keyword in select.keywords() {
+        let parsed = select
+            .parse_value(keyword)
+            .unwrap_or_else(|()| panic!("`user-select: {keyword}` must parse"));
+        let mut style = ComputedStyle::default();
+        select.apply(&mut style, &parsed);
+        assert!(
+            policies.insert(format!("{:?}", style.user_select)),
+            "`user-select: {keyword}` means what another spelling already means"
+        );
+    }
+}
+
+/// `pointer-events` answers two questions at once -- may the box be hit, and
+/// may what it contains be hit -- and the four values are the four answers, so
+/// no combination is left unauthorable and none is spelled twice.
+#[test]
+fn every_pointer_events_value_answers_for_the_box_and_for_its_children() {
+    let row = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
+    let answers: Vec<(bool, bool)> = row
+        .keywords()
+        .iter()
+        .map(|keyword| {
+            let parsed = row
+                .parse_value(keyword)
+                .unwrap_or_else(|()| panic!("`pointer-events: {keyword}` must parse"));
+            let mut style = ComputedStyle::default();
+            row.apply(&mut style, &parsed);
+            (
+                style.pointer_events.hits_box(),
+                style.pointer_events.hits_children(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        answers,
+        [(true, true), (false, false), (true, false), (false, true)]
+    );
 }
