@@ -91,6 +91,9 @@ fn codec_to_u32(codec: AudioCodec) -> u32 {
     match codec {
         AudioCodec::Wav => 0,
         AudioCodec::Vorbis => 1,
+        AudioCodec::Opus => 2,
+        AudioCodec::Flac => 3,
+        AudioCodec::Qoa => 4,
     }
 }
 
@@ -98,6 +101,9 @@ fn codec_from_u32(value: u32) -> Result<AudioCodec, AudioError> {
     match value {
         0 => Ok(AudioCodec::Wav),
         1 => Ok(AudioCodec::Vorbis),
+        2 => Ok(AudioCodec::Opus),
+        3 => Ok(AudioCodec::Flac),
+        4 => Ok(AudioCodec::Qoa),
         _ => Err(AudioError::Decode(format!(
             "unsupported imported audio codec {value}"
         ))),

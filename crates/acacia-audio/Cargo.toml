@@ -8,8 +8,8 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
-# The two sample decoders, each opt-in. On, `stream::wav` / `stream::vorbis`
-# exist, the plugin registers their `AssetLoader`s, and the FFI streaming path
+# The sample decoders, each opt-in. On, the matching `stream` module
+# exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
 # arm returns an error naming the feature to rebuild with. `AudioCodec` itself
 # is unconditional either way -- it is the format tag an imported clip carries,
@@ -25,6 +25,10 @@ default = []
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
 convolution = ["dep:rustfft"]
+flac = ["dep:claxon"]
+opus = ["dep:ropus", "dep:ogg"]
+# In-house decoder; the format is small enough that no crate is needed.
+qoa = []
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",
@@ -72,6 +76,9 @@ thiserror.workspace         = true
 serde.workspace             = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
+claxon                      = { workspace = true, optional = true }
+ogg                         = { workspace = true, optional = true }
+ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
 rustfft                     = { workspace = true, optional = true }
 

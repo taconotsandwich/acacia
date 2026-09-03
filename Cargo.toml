@@ -201,6 +201,11 @@ plist = "=1.10.0"
 cpal = "=0.18.1"
 lewton = "=0.10.2"
 hound = "=3.5.1"
+claxon = "=0.4.3"
+# The Ogg reader lewton already resolves; the standalone Opus decoder demuxes
+# with the same version so the graph carries one copy of the crate.
+ogg = "=0.8.0"
+ropus = "=0.12.18"
 rtrb = "=0.3.5"
 crossbeam-channel = "=0.5.16"
 ctrlc = { version = "=3.5.2", features = ["termination"] }

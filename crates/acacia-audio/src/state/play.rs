@@ -486,6 +486,9 @@ fn decode_streaming_clip(
             "Vorbis streaming clip '{}' requires the `vorbis` feature",
             path.display()
         ))),
+        AudioCodec::Opus | AudioCodec::Flac | AudioCodec::Qoa => Err(
+            AudioError::UnsupportedFormat("this codec requires the stream worker".into()),
+        ),
     }
 }
 

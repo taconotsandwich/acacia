@@ -31,6 +31,12 @@ use crate::node_descriptors::{
 };
 use crate::output::AudioOutputStream;
 use crate::state::{AudioClock, AudioRuntimeControl, AudioState, RuntimeAudioCommand};
+#[cfg(feature = "flac")]
+use crate::stream::flac::FlacLoader;
+#[cfg(feature = "opus")]
+use crate::stream::opus::OpusLoader;
+#[cfg(feature = "qoa")]
+use crate::stream::qoa::QoaLoader;
 #[cfg(feature = "vorbis")]
 use crate::stream::vorbis::VorbisLoader;
 #[cfg(feature = "wav")]
@@ -162,7 +168,19 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         server.register_loader(WavLoader);
         #[cfg(feature = "vorbis")]
         server.register_loader(VorbisLoader);
-        #[cfg(not(any(feature = "wav", feature = "vorbis")))]
+        #[cfg(feature = "flac")]
+        server.register_loader(FlacLoader);
+        #[cfg(feature = "opus")]
+        server.register_loader(OpusLoader);
+        #[cfg(feature = "qoa")]
+        server.register_loader(QoaLoader);
+        #[cfg(not(any(
+            feature = "wav",
+            feature = "vorbis",
+            feature = "flac",
+            feature = "opus",
+            feature = "qoa"
+        )))]
         let _ = server;
         app.add_resource(AudioAssetLoadersRegistered);
     }
