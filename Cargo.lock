@@ -716,6 +716,7 @@ dependencies = [
  "acacia-world-hydrate",
  "glam 0.33.5",
  "image",
+ "insta",
  "pollster 1.0.1",
  "serde",
  "serde_json",

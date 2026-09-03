@@ -1,0 +1,18 @@
+---
+source: crates/acacia-editor-host/src/tests/managed_editor/contract_snapshot/mod.rs
+expression: document
+---
+{
+  "windows": [],
+  "commands": [],
+  "menuItems": [],
+  "shortcuts": [],
+  "nodeCreations": [],
+  "tools": [],
+  "assetActions": [],
+  "assetPreviewProviders": [],
+  "overlays": [],
+  "inspectorEditors": [],
+  "buildProcessors": [],
+  "loadedPluginAssemblies": []
+}

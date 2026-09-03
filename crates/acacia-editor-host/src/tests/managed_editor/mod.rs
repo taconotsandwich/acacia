@@ -1,6 +1,8 @@
 use super::*;
 use declarations::{parse_declarations, validate_declarations};
 
+mod contract_snapshot;
+
 #[test]
 fn parses_managed_node_declarations() {
     let json = r#"{
