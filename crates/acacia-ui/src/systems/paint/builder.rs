@@ -127,17 +127,18 @@ impl DrawListBuilder {
     /// Isolate everything pushed from here until the matching
     /// [`Self::pop_layer`] into a layer of its own.
     ///
-    /// `reach` is how far outside the subtree's own boxes whatever composites
-    /// the layer reads. Nothing about a batch changes on the way in: it keeps
-    /// the clip it was under, the transform it is drawn through and the image
-    /// identity it samples, which is what carries all three across the
-    /// boundary.
-    pub(super) fn push_layer(&mut self, reach: f32) -> UiLayerId {
+    /// `effect` is what composites the layer, and `reach` is how far outside
+    /// the subtree's own boxes that effect reads. Nothing about a batch
+    /// changes on the way in: it keeps the clip it was under, the transform it
+    /// is drawn through and the image identity it samples, which is what
+    /// carries all three across the boundary.
+    pub(super) fn push_layer(&mut self, reach: f32, effect: UiLayerEffect) -> UiLayerId {
         // A batch is drawn wholly inside a layer or wholly outside it, so the
         // one being built ends where the boundary is.
         self.flush_active();
         let start = self.draw_list.batches.len();
         let layer = self.draw_list.layers.open(self.current_layer, start, reach);
+        self.draw_list.layers.set_effect(layer, effect);
         self.open_layers.push(layer);
         self.current_layer = layer;
         layer

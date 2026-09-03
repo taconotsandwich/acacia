@@ -131,6 +131,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (242, "outline-style", "dashed"),
     (243, "outline-offset", "-1px"),
     (250, "clip-path", "circle(40% at 25% 75%)"),
+    (260, "mask-image", "url(\"mask.png\")"),
+    (261, "mask-mode", "luminance"),
 ];
 
 #[test]

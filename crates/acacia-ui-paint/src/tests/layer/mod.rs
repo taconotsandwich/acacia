@@ -172,6 +172,60 @@ fn a_layer_that_drew_no_batches_is_composited_by_nobody() {
     );
 }
 
+/// A layer is isolated because something is applied to the subtree as a whole,
+/// and that something is the layer's own property rather than anything the
+/// batches inside it carry.
+#[test]
+fn a_layer_says_what_composites_it() {
+    let mut tree = UiLayerTree::new();
+    let masked = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let effect = UiLayerEffect::Mask {
+        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
+        mode: UiMaskMode::Luminance,
+    };
+    tree.set_effect(masked, effect.clone());
+
+    assert_eq!(tree.effect(masked), &effect);
+    assert_eq!(tree.effect(UiLayerId::ROOT), &UiLayerEffect::None);
+}
+
+/// Nothing composites the root, and a layer opened for a reason that needs no
+/// compositing pass of its own carries no effect. Both are skipped, so
+/// everything that walks the effects walks only the layers that have one.
+#[test]
+fn only_the_layers_something_composites_are_listed() {
+    let mut tree = UiLayerTree::new();
+    let plain = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let masked = tree.open(UiLayerId::ROOT, 2, 0.0);
+    tree.set_effect(
+        masked,
+        UiLayerEffect::Mask {
+            source: crate::instance::UiImageSource::Asset("cutout".to_string()),
+            mode: UiMaskMode::Alpha,
+        },
+    );
+
+    let listed: Vec<UiLayerId> = tree.effects().map(|(layer, _)| layer).collect();
+    assert_eq!(listed, vec![masked]);
+    assert_eq!(tree.effect(plain), &UiLayerEffect::None);
+}
+
+/// A mask names its image the way every other image is named, so whatever
+/// resolves images for the frame needs to know nothing about masking to
+/// resolve one.
+#[test]
+fn a_masks_image_is_named_the_way_every_image_is() {
+    let effect = UiLayerEffect::Mask {
+        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
+        mode: UiMaskMode::Alpha,
+    };
+    assert_eq!(
+        effect.image_source().and_then(|s| s.asset_key()),
+        Some("cutout")
+    );
+    assert_eq!(UiLayerEffect::None.image_source(), None);
+}
+
 // -----------------------------------------------------------------------
 // The pool
 // -----------------------------------------------------------------------

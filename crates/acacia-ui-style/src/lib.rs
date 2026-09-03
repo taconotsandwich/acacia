@@ -53,7 +53,7 @@ pub use property::{
     ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier, Cursor, Direction, Display,
     FillMode, FillRule, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow,
     GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
     OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, ShapeRadius, Sides,
     StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
     TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,

@@ -130,6 +130,9 @@ fn damage_classes_match_documented_css_behavior() {
         // A clip path cuts ink and decides what the pointer can reach; it takes
         // no room from anything, so it never costs layout.
         ("clip-path", UiDamage::PAINT),
+        // A mask scales what a subtree already drew: the boxes keep the room
+        // and the positions they were given, so it costs no layout either.
+        ("mask-image", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),

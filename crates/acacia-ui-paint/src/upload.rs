@@ -251,6 +251,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 /// instances are built: a catalog key is asked of the asset server, while a
 /// dynamic source is measured from the texture its owner's frames land in. The
 /// two are told apart by the resolvers that read this list, not here.
+///
+/// A batch is not the only thing that names an image. A layer effect names one
+/// too -- a mask is an image the compositor reads rather than one a quad draws
+/// -- and it is gathered here beside them, so a mask arrives resolved by the
+/// same asset server and measured by the same code as any other image, and a
+/// dynamic source used as a mask needs no path of its own.
 fn ui_image_sources_into(
     draw_list: &UiDrawList,
     sources: &mut Vec<UiImageSource>,
@@ -263,6 +269,14 @@ fn ui_image_sources_into(
             continue;
         }
         let Some(source) = batch.image_source.as_ref() else {
+            continue;
+        };
+        if seen.insert(source.clone()) {
+            sources.push(source.clone());
+        }
+    }
+    for (_, effect) in draw_list.layers.effects() {
+        let Some(source) = effect.image_source() else {
             continue;
         };
         if seen.insert(source.clone()) {

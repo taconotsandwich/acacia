@@ -12,6 +12,7 @@ public enum UiKeywordId : uint
 {
     Absolute = 3459582363,
     All = 1359906513,
+    Alpha = 2350230200,
     Anywhere = 2393269698,
     Auto = 4029829137,
     Baseline = 370053818,
@@ -58,7 +59,9 @@ public enum UiKeywordId : uint
     LineThrough = 2143688674,
     Lowercase = 3316487102,
     Ltr = 577968014,
+    Luminance = 208361973,
     Manipulation = 3682967792,
+    MatchSource = 2400203828,
     Move = 4195090234,
     NeswResize = 439719564,
     None = 2219827981,

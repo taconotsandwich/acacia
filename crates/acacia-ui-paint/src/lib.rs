@@ -43,7 +43,8 @@ pub use instance::{
     UiObjectImageLayout, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 pub use layer::{
-    padded_surface_size, UiLayerId, UiLayerStep, UiLayerSurfaceId, UiLayerSurfaces, UiLayerTree,
+    padded_surface_size, UiLayerEffect, UiLayerId, UiLayerStep, UiLayerSurfaceId, UiLayerSurfaces,
+    UiLayerTree, UiMaskMode,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

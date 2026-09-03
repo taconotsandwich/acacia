@@ -151,4 +151,7 @@ public enum UiPropertyId : uint
     OutlineOffset = 243,
 
     ClipPath = 250,
+
+    MaskImage = 260,
+    MaskMode = 261,
 }

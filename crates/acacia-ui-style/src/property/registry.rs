@@ -30,6 +30,7 @@
 //! |           |                    | 230-239   | transform            |
 //! |           |                    | 240-249   | outline              |
 //! |           |                    | 250-259   | clip                 |
+//! |           |                    | 260-269   | mask                 |
 //!
 //! Shorthands are absent on purpose. A shorthand is expanded into longhands
 //! before the cascade sees it, so it has no identifier and can never be a

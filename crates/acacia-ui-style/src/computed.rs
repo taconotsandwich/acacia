@@ -7,7 +7,7 @@ use crate::property::{
     BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners,
     Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
     GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
     OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides, TextAlign,
     TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
     TextTransform, TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace,
@@ -232,6 +232,14 @@ pub struct ComputedStyle {
     /// have taken uncut.
     pub clip_path: ClipPath,
 
+    /// CSS `mask-image`: the image whose channel says how much of this box and
+    /// everything inside it reaches the screen, empty when it is unmasked.
+    /// Layout never reads it, so a masked box takes exactly the room it would
+    /// have taken unmasked.
+    pub mask_image: String,
+    /// CSS `mask-mode`: which channel of that image is read.
+    pub mask_mode: MaskMode,
+
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
     /// whole environment, and share the very same one until an element
@@ -369,6 +377,8 @@ impl Default for ComputedStyle {
             scale: Scale::default(),
             rotate: Angle::ZERO,
             clip_path: ClipPath::None,
+            mask_image: String::new(),
+            mask_mode: MaskMode::default(),
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

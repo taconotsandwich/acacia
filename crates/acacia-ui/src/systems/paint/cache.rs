@@ -20,6 +20,27 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
     }
 }
 
+/// What masks the subtree of a box carrying `style`, when one was authored.
+///
+/// `match-source` is answered here rather than in the cascade because it is a
+/// question about the source rather than about the declaration: every mask
+/// this engine can name is a raster image, and CSS reads a raster image's
+/// alpha. The key names the image exactly as a background image's does, so one
+/// image used as both is resolved and uploaded once.
+fn mask_effect(style: &ComputedStyle) -> Option<UiLayerEffect> {
+    if style.mask_image.is_empty() {
+        return None;
+    }
+    let mode = match style.mask_mode {
+        MaskMode::Luminance => UiMaskMode::Luminance,
+        MaskMode::Alpha | MaskMode::MatchSource => UiMaskMode::Alpha,
+    };
+    Some(UiLayerEffect::Mask {
+        source: UiImageSource::Asset(style.mask_image.clone()),
+        mode,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
@@ -221,12 +242,15 @@ pub(super) fn paint_node_cached(
     let painted = if hidden { None } else { cache.get(idx) };
     let opacity = promoted.unwrap_or(1.0);
 
-    // A promoted node is a node that wants a layer. What the compositor is
-    // carrying belongs to the subtree as a whole rather than to each box in
-    // it, so isolating it records where the subtree drew and what composites
-    // it -- which is what something applying the value once, instead of once
-    // per instance as the replay below still does, has to be handed.
-    let layer = promoted.map(|_| builder.push_layer(0.0));
+    // A node wants a layer when something belongs to its subtree as a whole
+    // rather than to each box in it: a mask, or the value a promoted node's
+    // compositor is carrying. Isolating it records where the subtree drew and
+    // what composites it -- which is what something applying the value once,
+    // instead of once per instance as the replay below still does, has to be
+    // handed.
+    let mask = mask_effect(style);
+    let layer = (promoted.is_some() || mask.is_some())
+        .then(|| builder.push_layer(0.0, mask.unwrap_or_default()));
 
     // Everything this node draws -- its outline, its own geometry and both
     // derived boxes -- is emitted in the space the node was laid out in, so

@@ -153,6 +153,48 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
     assert_eq!(sources[0].asset_key(), None);
 }
 
+/// A mask is an image the compositor reads rather than one a quad draws, so
+/// nothing in the batches names it. It still has to be resolved before the
+/// frame is drawn -- asked of the catalog, and measured -- so it is gathered
+/// here with the rest.
+#[test]
+fn a_mask_names_an_image_the_frame_still_has_to_resolve() {
+    let mut draw_list = UiDrawList::new();
+    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 0, 0.0);
+    draw_list.layers.set_effect(
+        layer,
+        crate::UiLayerEffect::Mask {
+            source: UiImageSource::Asset("cutout".to_string()),
+            mode: crate::UiMaskMode::Alpha,
+        },
+    );
+    let mut sources = Vec::new();
+    let mut seen = HashSet::new();
+    ui_image_sources_into(&draw_list, &mut sources, &mut seen);
+    assert_eq!(sources, vec![UiImageSource::Asset("cutout".to_string())]);
+}
+
+/// One key is one image however it is used. A mask that names what a batch
+/// already draws is resolved once and uploaded once, so masking an element
+/// with its own artwork costs no second copy of it.
+#[test]
+fn an_image_used_as_both_a_mask_and_a_picture_is_collected_once() {
+    let mut draw_list = UiDrawList::new();
+    draw_list.batches = vec![image_batch("hero", 0, 1)];
+    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 1, 0.0);
+    draw_list.layers.set_effect(
+        layer,
+        crate::UiLayerEffect::Mask {
+            source: UiImageSource::Asset("hero".to_string()),
+            mode: crate::UiMaskMode::Luminance,
+        },
+    );
+    let mut sources = Vec::new();
+    let mut seen = HashSet::new();
+    ui_image_sources_into(&draw_list, &mut sources, &mut seen);
+    assert_eq!(sources, vec![UiImageSource::Asset("hero".to_string())]);
+}
+
 #[test]
 fn the_view_matrix_count_covers_the_highest_index_any_list_uses() {
     let mut world = World::new();

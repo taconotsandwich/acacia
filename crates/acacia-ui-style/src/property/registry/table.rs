@@ -59,6 +59,8 @@ mod transform;
 mod outline;
 #[macro_use]
 mod clip;
+#[macro_use]
+mod mask;
 
 properties! {
     [
@@ -81,5 +83,6 @@ properties! {
         rows_transform,
         rows_outline,
         rows_clip,
+        rows_mask,
     ]
 }
