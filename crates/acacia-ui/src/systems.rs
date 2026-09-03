@@ -18,6 +18,7 @@ mod inline_layout;
 mod input;
 mod layout;
 mod paint;
+mod popup;
 pub(crate) mod scroll;
 mod semantics;
 pub(crate) mod style;
@@ -114,6 +115,7 @@ use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucke
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};
+pub use popup::ui_popup_placement_system;
 pub use semantics::ui_semantics_system;
 #[cfg(test)]
 use style::resolve_styles_for_canvas;

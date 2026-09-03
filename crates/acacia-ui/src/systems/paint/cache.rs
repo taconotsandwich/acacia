@@ -360,8 +360,14 @@ pub(super) fn paint_node_cached(
         builder,
     );
 
-    // Recurse into children.
+    // Recurse into children. A child the layer is projecting is skipped here
+    // and drawn once the whole document has been: a popup is over the boxes it
+    // was written among, and outside the clips they impose, so drawing it in
+    // its author's place would put it under and inside both.
     crate::systems::for_each_child_in_paint_order(view, idx, |child_idx| {
+        if view.is_open_popup(child_idx) {
+            return;
+        }
         paint_node_cached(
             view,
             layout_tree,

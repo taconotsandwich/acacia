@@ -33,6 +33,7 @@ use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
+use crate::popup::UiPopupLayer;
 use crate::semantics::UiSemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
@@ -162,6 +163,9 @@ pub struct MountedDom<'a> {
     /// field is showing -- the cascade included, for `:placeholder-shown` --
     /// cannot answer from the document alone.
     pub(crate) composition: Option<&'a UiTextComposition>,
+    /// The popups this instance is projecting. A walk that draws or points at
+    /// the document reads it to know which of its boxes are somewhere else.
+    pub(crate) popups: &'a UiPopupLayer,
 }
 
 impl<'a> MountedDom<'a> {
@@ -172,6 +176,7 @@ impl<'a> MountedDom<'a> {
             nodes: &instance.nodes,
             visual_order: &instance.visual_order,
             composition: instance.text_composition.as_ref(),
+            popups: &instance.popups,
         }
     }
 
@@ -295,6 +300,9 @@ pub struct MountedUiInstance {
     pub animations: crate::animation::ActiveAnimations,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
+    /// The popups this instance is projecting: the authored subgraphs it is
+    /// showing somewhere other than where they were written.
+    pub(crate) popups: UiPopupLayer,
     /// The boxes the runtime derived for `::before` and `::after`. They are
     /// not nodes: nothing in `nodes`, no identity, no query and no binding
     /// reaches one, and only their owner addresses them.
@@ -398,6 +406,7 @@ impl MountedUiInstance {
             transitions: HashMap::new(),
             animations: HashMap::new(),
             geometry_cache: GeometryCache::new(),
+            popups: UiPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),
             hovered_node: None,
             focused_node: None,

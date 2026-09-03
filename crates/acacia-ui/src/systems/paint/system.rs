@@ -58,6 +58,7 @@ pub fn ui_paint_system(world: &mut World) {
                 nodes: &state.nodes,
                 visual_order: &state.visual_order,
                 composition: state.text_composition.as_ref(),
+                popups: &state.popups,
             },
             &state.layout_tree,
             &state.inline_layout,
@@ -73,6 +74,39 @@ pub fn ui_paint_system(world: &mut World) {
             ChildSpace::root(),
             &mut overlay_builder,
         );
+        // The open popups, over the document and over each other in the order
+        // they opened. Each is drawn from a clean clip and a canvas-space
+        // origin: the layer decided where the box is, and a popup is not
+        // confined by the boxes it was written among.
+        for popup in state.popups.iter() {
+            let view = MountedDom {
+                dom: &state.document.dom,
+                nodes: &state.nodes,
+                visual_order: &state.visual_order,
+                composition: state.text_composition.as_ref(),
+                popups: &state.popups,
+            };
+            if !view.is_displayed(popup.node) {
+                continue;
+            }
+            overlay_builder.clip_to_root();
+            paint_node_cached(
+                view,
+                &state.layout_tree,
+                &state.inline_layout,
+                &state.shaped_text,
+                &state.shaped_text_keys,
+                &mut state.geometry_cache,
+                &state.compositor_opacity,
+                state.text_composition.as_ref(),
+                focused_node,
+                selection,
+                &state.generated,
+                popup.node,
+                ChildSpace::root(),
+                &mut overlay_builder,
+            );
+        }
         overlay_builder.flush();
         // Editor-only: append the selection outline into this canvas's batch
         // range so the GPU renderer replays it under the same per-mode transform

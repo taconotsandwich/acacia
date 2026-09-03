@@ -6,7 +6,7 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::{
     any_rule_targets, damage_between, ComputedStyle, Display, HoverKind, MediaEnvironment,
-    PointerKind, PseudoElement, StyleContext, StyleResolver, Viewport,
+    PointerKind, Position, PseudoElement, StyleContext, StyleResolver, Viewport,
 };
 
 use restyle::{
@@ -293,6 +293,16 @@ pub(crate) fn resolve_styles_for_canvas(
         // it is what the damage below costs the frame.
         if !state.nodes[i].visible {
             computed.display = Display::None;
+        }
+
+        // A popup is shown out of the flow it was written in, so while it is
+        // open its box is positioned rather than laid out among its siblings:
+        // it takes no space where it stands, it is sized by what it holds, and
+        // the layer states where it goes. Saying it as `position: absolute` is
+        // what keeps one answer enough, the same way the gate above says a
+        // closed element as `display: none`.
+        if state.popups.is_open(idx) {
+            computed.position = Position::Absolute;
         }
 
         // Detect transitions before overwriting the style. A style that

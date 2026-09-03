@@ -10,6 +10,7 @@ pub mod geometry_cache;
 pub mod mounted;
 pub mod packages;
 pub mod plugin;
+pub mod popup;
 pub mod presentation;
 pub mod script;
 pub mod semantics;
@@ -50,6 +51,7 @@ pub use mounted::{
 };
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
+pub use popup::{place_popup, OpenPopup, PlacedPopup, UiPopupAnchor, UiPopupLayer};
 pub use presentation::{
     action_id_for_node, apply_presentation_bindings, clear_presentation_focus,
     clear_presentation_style, move_presentation_focus, presentation_binding, presentation_checked,

@@ -83,9 +83,20 @@ pub(super) fn node_coordinates(
     let layout = inline_layout
         .node_box(idx)
         .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
+    // A popup's box is placed by the layer rather than by the flow it was
+    // written in, so this is where the projection replaces it -- once, for
+    // every pass that asks where a box is. Drawing, hit-testing and the rect a
+    // caller reads back therefore agree by construction: none of them knows a
+    // popup from any other box, and none can be told a different answer.
+    let placed = view.popups.origin(idx);
+    let parent = if placed.is_some() {
+        ChildSpace::root()
+    } else {
+        parent
+    };
     let border_box = LayoutResult {
-        x: parent.origin[0] + layout.x,
-        y: parent.origin[1] + layout.y,
+        x: placed.map_or(parent.origin[0] + layout.x, |origin| origin[0]),
+        y: placed.map_or(parent.origin[1] + layout.y, |origin| origin[1]),
         width: layout.width,
         height: layout.height,
     };

@@ -151,6 +151,12 @@ fn hit_test_node(
     // however its own boxes are authored.
     let reachable = walk_state.reachable && style.pointer_events.hits_children();
     crate::systems::for_each_child_in_paint_order(context.tree, idx, |child_idx| {
+        // A projected child is tested after the document is, for the same
+        // reason it is drawn after it: it is over everything here, so the last
+        // answer has to be able to be its.
+        if context.tree.is_open_popup(child_idx) {
+            return;
+        }
         hit_test_node(
             context,
             child_idx,
@@ -185,6 +191,28 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
         &mut clips,
         &mut hovered_node,
     );
+    // The open popups, over the document and over each other in the order they
+    // opened. Each starts a walk of its own: a popup is placed in canvas
+    // coordinates rather than in its parent's, and it is outside every clip its
+    // ancestors impose, so neither an origin nor a clip carries into it. The
+    // walk overwrites what it hits, so the last popup to be reached wins, which
+    // is the topmost one.
+    for popup in state.popups.iter() {
+        if !context.tree.is_displayed(popup.node) {
+            continue;
+        }
+        hit_test_node(
+            &context,
+            popup.node,
+            HitTestWalkState {
+                space: crate::systems::coordinates::ChildSpace::root(),
+                clip: ClipId::ROOT,
+                reachable: true,
+            },
+            &mut clips,
+            &mut hovered_node,
+        );
+    }
     hovered_node
 }
 
