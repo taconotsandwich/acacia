@@ -3,12 +3,14 @@
 //
 // The ABI path is exactly what the build does today - dlopen the artifact,
 // resolve `_acacia_scripts`, register the manifest into host tables. The
-// in-graph path is a binary that statically links the very same script source
-// and renders its own linkme record slices, with no dynamic loading anywhere.
-// Both ends run the one renderer in `acacia_script_rs::manifest_json`, so a
-// byte difference between the two canonical documents means the two ways of
-// learning a plugin's scripts have diverged - which is the only thing that
-// could make a consumer reading the JSON wrong where dlopening was right.
+// in-graph path is the play child: a binary that statically links the very same
+// script source and writes the document with the child's own
+// `--emit-script-manifests`, off its own linkme record slices, with no dynamic
+// loading anywhere. Both ends run the one renderer in
+// `acacia_script_rs::manifest_json`, so a byte difference between the two
+// canonical documents means the two ways of learning a plugin's scripts have
+// diverged - which is the only thing that could make a consumer reading the
+// JSON wrong where dlopening was right.
 //
 // The two targets are built from a single `cargo build` of a generated package
 // whose lib and bin share one `CARGO_CRATE_NAME`, because the derive stamps
@@ -171,28 +173,45 @@ include!("scripts.rs");
 export_scripts!();
 "##;
 
-/// The in-graph root: the same scripts, rendered from this binary's own record
-/// slices and printed as the canonical document.
+/// The in-graph root: the same scripts, linked into an image whose command line
+/// is the play child's own, so what the differential reads back is what the
+/// child writes for a project.
+///
+/// It links the child's manifest half only - `default-features = false`, no
+/// engine - because emitting a manifest needs the registry the scripts
+/// registered into, not a running world. A served session is therefore the one
+/// thing this image refuses.
 const MANIFEST_FIXTURE_MAIN: &str = r##"#![allow(dead_code)]
+
+use acacia_play_child::{emit_script_manifests, Command};
 
 include!("scripts.rs");
 
-fn main() {
-    let document = acacia_script_rs::ScriptManifestJson::from_registry()
-        .expect("the linked-in script records must register");
-    let text = document
-        .to_canonical_json()
-        .expect("the canonical document must render");
-    println!("{text}");
+fn main() -> std::process::ExitCode {
+    match Command::parse(std::env::args_os().skip(1)) {
+        Ok(Command::EmitScriptManifests(path)) => match emit_script_manifests(&path) {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => fail(error.to_string()),
+        },
+        Ok(Command::Serve) => fail("this image emits manifests and serves nothing".to_string()),
+        Err(error) => fail(error.to_string()),
+    }
+}
+
+fn fail(message: String) -> std::process::ExitCode {
+    eprintln!("manifest-fixture: {message}");
+    std::process::ExitCode::FAILURE
 }
 "##;
 
 /// The fixture plugin's manifest, rendered from a compiled artifact over the ABI
-/// and from the identical scripts linked into a live process, must be the same
-/// canonical document byte for byte.
+/// and emitted by a child image that statically links the identical scripts,
+/// must be the same canonical document byte for byte.
+///
+/// The nested build is a small graph at opt-level 0 in its own target
+/// directory - the scripts, the manifest model, and the child's manifest half -
+/// so this runs with the rest of the suite rather than behind `--ignored`.
 #[test]
-#[ignore = "compiles a fixture Rust-script plugin in a nested cargo build (a cold \
-            dependency graph, minutes); run with -- --ignored manifest_differential"]
 fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
     // Only a desktop host both builds and loads a native plugin dylib; `None`
     // means there is nothing to compare here, so skip rather than fail.
@@ -229,7 +248,12 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
     .to_canonical_json()
     .expect("the ABI-side document must render");
 
+    // The child writes the document rather than printing it, so what is
+    // compared is the artifact a consumer reads, not a rendering of it.
+    let emitted = dir.path().join("manifests/scripts.json");
     let output = std::process::Command::new(&binary)
+        .arg("--emit-script-manifests")
+        .arg(&emitted)
         .output()
         .unwrap_or_else(|error| panic!("running {}: {error}", binary.display()));
     assert!(
@@ -239,10 +263,12 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
         output.status,
         String::from_utf8_lossy(&output.stderr)
     );
-    let from_registry = String::from_utf8(output.stdout)
-        .expect("the fixture binary prints UTF-8")
-        .trim_end()
-        .to_string();
+    let from_registry = std::fs::read_to_string(&emitted).unwrap_or_else(|error| {
+        panic!(
+            "reading the document the child emitted at {}: {error}",
+            emitted.display()
+        )
+    });
 
     // Two empty documents would compare equal and prove nothing.
     for expected in [
@@ -264,8 +290,8 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
         canonical_json_diff(&from_dylib, &from_registry)
     );
     eprintln!(
-        "manifest_differential: {} identical bytes from both paths; fixture build {:.1}s, \
-         test {:.1}s",
+        "manifest_differential: {} identical bytes from the dylib and the child; fixture build \
+         {:.1}s, test {:.1}s",
         from_dylib.len(),
         built.as_secs_f64(),
         started.elapsed().as_secs_f64()
@@ -273,7 +299,7 @@ fn manifest_differential_agrees_between_the_dylib_and_registry_paths() {
 }
 
 /// Generate the fixture package: one lib target (the plugin artifact) and one
-/// bin target (the in-graph renderer) over one shared source file.
+/// bin target (a stand-in child image) over one shared source file.
 fn write_manifest_fixture(dir: &Path) {
     let crates = workspace_root().join("crates");
     let src = dir.join("src");
@@ -289,9 +315,11 @@ fn write_manifest_fixture(dir: &Path) {
              [profile.dev]\ndebug = false\nincremental = false\n\n\
              [dependencies]\n\
              acacia-core = {{ path = \"{core}\", default-features = false }}\n\
+             acacia-play-child = {{ path = \"{play_child}\", default-features = false }}\n\
              acacia-script-rs = {{ path = \"{script_rs}\" }}\n\
              acacia-scripting-core = {{ path = \"{scripting_core}\", default-features = false }}\n",
             core = crates.join("acacia-core").display(),
+            play_child = crates.join("acacia-play-child").display(),
             script_rs = crates.join("acacia-script-rs").display(),
             scripting_core = crates.join("acacia-scripting-core").display(),
         ),

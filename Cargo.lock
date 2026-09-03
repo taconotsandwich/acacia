@@ -1697,6 +1697,9 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-runtime",
  "acacia-node",
+ "acacia-script-rs",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -237,6 +237,7 @@ const EDITOR_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor/editor-package-acacia-ui",
     "acacia-editor/import-worker-fixtures",
+    "acacia-play-child/play-backend",
 ];
 
 pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {
