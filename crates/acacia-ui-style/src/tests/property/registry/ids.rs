@@ -130,6 +130,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (241, "outline-color", "#00ff00"),
     (242, "outline-style", "dashed"),
     (243, "outline-offset", "-1px"),
+    (250, "clip-path", "circle(40% at 25% 75%)"),
 ];
 
 #[test]

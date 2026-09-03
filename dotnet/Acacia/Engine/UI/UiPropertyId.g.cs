@@ -149,4 +149,6 @@ public enum UiPropertyId : uint
     OutlineColor = 241,
     OutlineStyle = 242,
     OutlineOffset = 243,
+
+    ClipPath = 250,
 }

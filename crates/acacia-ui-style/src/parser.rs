@@ -18,6 +18,7 @@ use crate::specified::{self, Declaration, SpecifiedOrigin};
 pub(crate) mod advanced;
 pub(crate) mod animation;
 mod at_rule;
+pub(crate) mod clip_path;
 mod keyframes;
 pub(crate) mod shorthand;
 pub(crate) mod transform;

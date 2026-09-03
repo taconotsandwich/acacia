@@ -98,7 +98,14 @@ impl DrawListBuilder {
     /// Clip everything pushed from here until the matching [`Self::pop_clip`]
     /// to `rect`, inside whatever already clipped it.
     pub(super) fn push_clip(&mut self, rect: [f32; 4]) {
-        let clip = self.draw_list.clips.push_rect(self.current_clip, rect);
+        self.push_clip_shape(ClipShape::Rect(rect));
+    }
+
+    /// The same, for a clip a scissor rectangle cannot state. The walk pushes
+    /// and pops it exactly as it does a rectangle; what a shaped clip costs to
+    /// draw is settled where the batch is drawn, not here.
+    pub(super) fn push_clip_shape(&mut self, shape: ClipShape) {
+        let clip = self.draw_list.clips.push_shape(self.current_clip, shape);
         self.open_clips.push(clip);
         self.enter_clip(clip);
     }

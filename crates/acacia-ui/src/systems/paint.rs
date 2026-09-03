@@ -4,17 +4,19 @@ use acacia_ecs::World;
 use acacia_ui_controls::TextSelection;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
-    BatchKind, ClipId, NineSliceSource, UiBackgroundImageLayout, UiBackgroundPositionAxis,
-    UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBatch, UiCanvasDrawEntry,
-    UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength, UiImagePlacement,
-    UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiOverlayDrawList,
-    UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
+    UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
+    UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiImageInstance, UiImageLength,
+    UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
+    UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
+    UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
-    BackgroundBox, BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize,
-    BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color,
-    ComputedStyle, Display, ImageRendering, LengthPercentage, ObjectFit, OutlineStyle,
-    PseudoElement, Sides, TextAlign, TextDecorationStyle, Visibility,
+    BackgroundBox, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeatStyle,
+    BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
+    ClipPath, Color, ComputedStyle, Corners, Display, FillRule, ImageRendering, LengthPercentage,
+    ObjectFit, OutlineStyle, PseudoElement, ShapeRadius, Sides, TextAlign, TextDecorationStyle,
+    Visibility,
 };
 use acacia_ui_text::ShapedText;
 
@@ -32,6 +34,7 @@ use super::{
 mod boxes;
 mod builder;
 mod cache;
+mod clip_path;
 mod decoration;
 mod generated_text;
 mod geometry;
@@ -44,6 +47,7 @@ mod system;
 use boxes::{background_paint_box, sides_px};
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
+pub(crate) use clip_path::clip_path_shape;
 use generated_text::emit_own_text_geometry;
 #[cfg(test)]
 pub(super) use geometry::line_text_offset_x;

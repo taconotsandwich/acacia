@@ -12,7 +12,13 @@ impl ClipId {
 }
 
 /// What one clip node cuts to, in canvas pixels.
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// Every shape answers the same two questions: the rectangle it fits inside,
+/// and whether it holds a point. The tree asks nothing else, so a shape a
+/// scissor cannot express nests exactly like one it can, and the pointer is
+/// answered from the shape itself rather than from whatever triangles were fed
+/// to the hardware.
+#[derive(Debug, Clone, PartialEq)]
 pub enum ClipShape {
     /// Nothing is cut away. Only the root carries this.
     Everything,
@@ -20,6 +26,20 @@ pub enum ClipShape {
     /// scissor rectangle expresses exactly, which is what keeps it on the
     /// hardware fast path.
     Rect([f32; 4]),
+    /// A rectangle whose corners are rounded by `[top_left, top_right,
+    /// bottom_right, bottom_left]`, in pixels. CSS's corner overlap rule is
+    /// applied before a shape is built, so the radii here already fit.
+    RoundedRect { rect: [f32; 4], radii: [f32; 4] },
+    /// An axis-aligned ellipse. A circle is the case where the two radii agree,
+    /// so `circle()` and `ellipse()` are one shape with one containment rule
+    /// rather than two spellings of it.
+    Ellipse { center: [f32; 2], radii: [f32; 2] },
+    /// A closed polygon, and the rule that decides which side of its edges is
+    /// inside. Fewer than three points enclose nothing.
+    Polygon {
+        points: Vec<[f32; 2]>,
+        even_odd: bool,
+    },
 }
 
 /// Everything a clip and its ancestors together let through.
@@ -35,11 +55,14 @@ enum ClipBounds {
 
 /// One node: a shape, the clip it nests inside, and what the two together let
 /// through.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct ClipNode {
     parent: ClipId,
     shape: ClipShape,
     bounds: ClipBounds,
+    /// Whether this node and everything above it are rectangles, so a scissor
+    /// cuts them exactly.
+    rectangular: bool,
 }
 
 /// The clips of one painted frame, held once and referred to by [`ClipId`].
@@ -53,6 +76,9 @@ struct ClipNode {
 ///
 /// An axis-aligned rectangle stays exactly a rectangle all the way down, which
 /// is what lets a batch under it be drawn with a scissor rather than a mask.
+/// A shaped clip keeps its bounding rectangle for the scissor and its own
+/// shape for coverage, so the scissor is only ever too generous, never too
+/// tight, and [`ClipTree::is_rectangular`] says which of the two a batch needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClipTree {
     nodes: Vec<ClipNode>,
@@ -65,6 +91,7 @@ impl ClipTree {
                 parent: ClipId::ROOT,
                 shape: ClipShape::Everything,
                 bounds: ClipBounds::Unbounded,
+                rectangular: true,
             }],
         }
     }
@@ -89,10 +116,11 @@ impl ClipTree {
     /// The same rectangle under the same parent is the same clip, so this
     /// returns the node that already says it when there is one.
     pub fn push_rect(&mut self, parent: ClipId, rect: [f32; 4]) -> ClipId {
-        self.push(parent, ClipShape::Rect(rect))
+        self.push_shape(parent, ClipShape::Rect(rect))
     }
 
-    fn push(&mut self, parent: ClipId, shape: ClipShape) -> ClipId {
+    /// The clip `shape` states inside `parent`, deduplicated the same way.
+    pub fn push_shape(&mut self, parent: ClipId, shape: ClipShape) -> ClipId {
         if let Some(index) = self
             .nodes
             .iter()
@@ -101,10 +129,12 @@ impl ClipTree {
             return ClipId(index as u32);
         }
         let bounds = self.bounds_of(parent).intersect(shape.bounds());
+        let rectangular = self.node(parent).rectangular && shape.is_rectangular();
         self.nodes.push(ClipNode {
             parent,
             shape,
             bounds,
+            rectangular,
         });
         ClipId(self.nodes.len() as u32 - 1)
     }
@@ -115,15 +145,26 @@ impl ClipTree {
     }
 
     /// What `id` itself cuts to, ignoring everything it nests inside.
-    pub fn shape(&self, id: ClipId) -> ClipShape {
-        self.node(id).shape
+    pub fn shape(&self, id: ClipId) -> &ClipShape {
+        &self.node(id).shape
+    }
+
+    /// Whether a scissor rectangle cuts `id` exactly.
+    ///
+    /// Rectangles intersect to a rectangle however deep they nest, and the
+    /// hardware scissor states that for free. One shaped clip anywhere in the
+    /// chain and it no longer does: what lies between the shape and its
+    /// bounding rectangle has to be masked per fragment instead.
+    pub fn is_rectangular(&self, id: ClipId) -> bool {
+        self.node(id).rectangular
     }
 
     /// The rectangle `id` and its ancestors together let through, or `None`
     /// when they cut nothing away.
     ///
     /// A clip that lets nothing through reports an empty rectangle rather than
-    /// `None`, so a caller that draws what it is given draws nothing.
+    /// `None`, so a caller that draws what it is given draws nothing. A shaped
+    /// clip reports the rectangle its shape fits inside.
     pub fn rect(&self, id: ClipId) -> Option<[f32; 4]> {
         match self.bounds_of(id) {
             ClipBounds::Unbounded => None,
@@ -149,17 +190,23 @@ impl ClipTree {
     ///
     /// This is the question hit testing asks, and it is answered from the same
     /// shapes the scissor comes from, so what the pointer reaches is what the
-    /// screen shows.
+    /// screen shows. The bounding rectangle settles it for a chain that closed
+    /// to nothing; every shape along the chain then settles the pixels the
+    /// bounding rectangle was too generous about.
     pub fn contains(&self, id: ClipId, point: [f32; 2]) -> bool {
-        match self.bounds_of(id) {
-            ClipBounds::Unbounded => true,
-            ClipBounds::Rect(rect) => {
-                point[0] >= rect[0]
-                    && point[0] <= rect[0] + rect[2]
-                    && point[1] >= rect[1]
-                    && point[1] <= rect[1] + rect[3]
+        if !self.bounds_of(id).contains(point) {
+            return false;
+        }
+        let mut current = id;
+        loop {
+            let node = self.node(current);
+            if !node.shape.contains(point) {
+                return false;
             }
-            ClipBounds::Empty => false,
+            if current == ClipId::ROOT {
+                return true;
+            }
+            current = node.parent;
         }
     }
 
@@ -179,21 +226,61 @@ impl Default for ClipTree {
 }
 
 impl ClipShape {
-    fn bounds(self) -> ClipBounds {
+    /// A rounded rectangle, or the plain rectangle it is when no corner is
+    /// rounded. Naming the square case keeps it on the scissor fast path
+    /// however it was written.
+    pub fn rounded_rect(rect: [f32; 4], radii: [f32; 4]) -> Self {
+        if radii.iter().all(|radius| *radius <= 0.0) {
+            Self::Rect(rect)
+        } else {
+            Self::RoundedRect { rect, radii }
+        }
+    }
+
+    /// Whether a scissor rectangle expresses this shape exactly.
+    pub fn is_rectangular(&self) -> bool {
+        matches!(self, Self::Everything | Self::Rect(_))
+    }
+
+    /// Whether this shape holds `point`. The boundary counts as inside, so a
+    /// pointer on the last row of pixels a shape keeps reaches what it is
+    /// over.
+    pub fn contains(&self, point: [f32; 2]) -> bool {
+        match self {
+            Self::Everything => true,
+            Self::Rect(rect) => rect_contains(*rect, point),
+            Self::RoundedRect { rect, radii } => rounded_rect_contains(*rect, *radii, point),
+            Self::Ellipse { center, radii } => ellipse_contains(*center, *radii, point),
+            Self::Polygon { points, even_odd } => polygon_contains(points, *even_odd, point),
+        }
+    }
+
+    fn bounds(&self) -> ClipBounds {
         match self {
             Self::Everything => ClipBounds::Unbounded,
-            Self::Rect(rect) => {
-                if rect[2] > 0.0 && rect[3] > 0.0 {
-                    ClipBounds::Rect(rect)
-                } else {
-                    ClipBounds::Empty
-                }
-            }
+            Self::Rect(rect) | Self::RoundedRect { rect, .. } => ClipBounds::of_rect(*rect),
+            Self::Ellipse { center, radii } => ClipBounds::of_rect([
+                center[0] - radii[0],
+                center[1] - radii[1],
+                radii[0] * 2.0,
+                radii[1] * 2.0,
+            ]),
+            Self::Polygon { points, .. } => polygon_bounds(points),
         }
     }
 }
 
 impl ClipBounds {
+    /// The bounds a rectangle states. One with no area cuts everything away,
+    /// which is a rectangle no pixel is inside rather than a hairline one.
+    fn of_rect(rect: [f32; 4]) -> Self {
+        if rect[2] > 0.0 && rect[3] > 0.0 {
+            Self::Rect(rect)
+        } else {
+            Self::Empty
+        }
+    }
+
     /// What survives both. Nesting is repeated intersection, so this is the one
     /// place the nesting rule is written.
     fn intersect(self, inner: Self) -> Self {
@@ -213,6 +300,141 @@ impl ClipBounds {
             }
         }
     }
+
+    fn contains(self, point: [f32; 2]) -> bool {
+        match self {
+            Self::Unbounded => true,
+            Self::Rect(rect) => rect_contains(rect, point),
+            Self::Empty => false,
+        }
+    }
+}
+
+fn rect_contains([x, y, width, height]: [f32; 4], [px, py]: [f32; 2]) -> bool {
+    width > 0.0 && height > 0.0 && px >= x && px <= x + width && py >= y && py <= y + height
+}
+
+/// Inside the rectangle, and inside the arc of whichever corner claims the
+/// point. A corner only claims points inside its own square, so the straight
+/// stretches of every edge never consult an arc at all.
+fn rounded_rect_contains(rect: [f32; 4], radii: [f32; 4], [px, py]: [f32; 2]) -> bool {
+    if !rect_contains(rect, [px, py]) {
+        return false;
+    }
+    let [x, y, width, height] = rect;
+    let limit = (width * 0.5).min(height * 0.5);
+    let [top_left, top_right, bottom_right, bottom_left] =
+        radii.map(|radius| radius.clamp(0.0, limit));
+    let right = x + width;
+    let bottom = y + height;
+    if px < x + top_left && py < y + top_left {
+        return within(px, py, x + top_left, y + top_left, top_left);
+    }
+    if px > right - top_right && py < y + top_right {
+        return within(px, py, right - top_right, y + top_right, top_right);
+    }
+    if px > right - bottom_right && py > bottom - bottom_right {
+        return within(
+            px,
+            py,
+            right - bottom_right,
+            bottom - bottom_right,
+            bottom_right,
+        );
+    }
+    if px < x + bottom_left && py > bottom - bottom_left {
+        return within(px, py, x + bottom_left, bottom - bottom_left, bottom_left);
+    }
+    true
+}
+
+fn within(px: f32, py: f32, cx: f32, cy: f32, radius: f32) -> bool {
+    let dx = px - cx;
+    let dy = py - cy;
+    dx * dx + dy * dy <= radius * radius
+}
+
+fn ellipse_contains([cx, cy]: [f32; 2], [rx, ry]: [f32; 2], [px, py]: [f32; 2]) -> bool {
+    if rx <= 0.0 || ry <= 0.0 {
+        return false;
+    }
+    let dx = (px - cx) / rx;
+    let dy = (py - cy) / ry;
+    dx * dx + dy * dy <= 1.0
+}
+
+/// Cast a ray to the right and count the edges it crosses. Counting them is the
+/// even-odd rule; adding up which way each was crossed is the nonzero rule, so
+/// both answers come out of the one walk around the outline.
+fn polygon_contains(points: &[[f32; 2]], even_odd: bool, [px, py]: [f32; 2]) -> bool {
+    if points.len() < 3 {
+        return false;
+    }
+    // A point on an edge is inside, as it is on a rectangle's edge. The
+    // crossing rule alone would answer that one by which way the edge happens
+    // to run, and a polygon written around the whole box would then lose the
+    // edge a rectangular clip keeps.
+    if edges(points).any(|(start, end)| on_segment(start, end, [px, py])) {
+        return true;
+    }
+    let mut crossings = 0u32;
+    let mut winding = 0i32;
+    for ([x0, y0], [x1, y1]) in edges(points) {
+        // Each edge is half open in y, so a vertex is counted by exactly one of
+        // the two edges that meet there.
+        if (y0 <= py) == (y1 <= py) {
+            continue;
+        }
+        if x0 + (py - y0) / (y1 - y0) * (x1 - x0) > px {
+            crossings += 1;
+            winding += if y1 > y0 { 1 } else { -1 };
+        }
+    }
+    if even_odd {
+        crossings % 2 == 1
+    } else {
+        winding != 0
+    }
+}
+
+/// The closed outline: every point paired with the one after it, the last with
+/// the first.
+fn edges(points: &[[f32; 2]]) -> impl Iterator<Item = ([f32; 2], [f32; 2])> + '_ {
+    points
+        .iter()
+        .enumerate()
+        .map(|(index, &start)| (start, points[(index + 1) % points.len()]))
+}
+
+/// Whether `point` lies on the segment from `start` to `end`.
+///
+/// Collinearity is asked for exactly rather than within a tolerance: an
+/// authored edge that runs along an axis answers it exactly, and a diagonal one
+/// is left to the crossing rule instead of to a guess about how close is close
+/// enough.
+fn on_segment([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [px, py]: [f32; 2]) -> bool {
+    (bx - ax) * (py - ay) == (by - ay) * (px - ax)
+        && px >= ax.min(bx)
+        && px <= ax.max(bx)
+        && py >= ay.min(by)
+        && py <= ay.max(by)
+}
+
+fn polygon_bounds(points: &[[f32; 2]]) -> ClipBounds {
+    if points.len() < 3 {
+        return ClipBounds::Empty;
+    }
+    let mut left = f32::INFINITY;
+    let mut top = f32::INFINITY;
+    let mut right = f32::NEG_INFINITY;
+    let mut bottom = f32::NEG_INFINITY;
+    for &[x, y] in points {
+        left = left.min(x);
+        top = top.min(y);
+        right = right.max(x);
+        bottom = bottom.max(y);
+    }
+    ClipBounds::of_rect([left, top, right - left, bottom - top])
 }
 
 #[cfg(test)]

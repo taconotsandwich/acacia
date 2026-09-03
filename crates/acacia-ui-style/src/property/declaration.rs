@@ -212,4 +212,7 @@ pub enum CssProperty {
     OutlineStyle(OutlineStyle),
     /// `outline-offset`: how far outside the border box it sits, in pixels.
     OutlineOffset(f32),
+
+    /// `clip-path`: the shape the box and its descendants are cut to.
+    ClipPath(ClipPath),
 }

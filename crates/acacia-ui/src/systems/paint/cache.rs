@@ -226,6 +226,20 @@ pub(super) fn paint_node_cached(
     let node_transform = coordinates.batch_transform();
     builder.set_transform(node_transform);
 
+    // A clip path cuts the box itself and not only what is inside it, so it is
+    // stated before the box paints anything -- its outline included.
+    let border_box = [
+        absolute_layout.x,
+        absolute_layout.y,
+        absolute_layout.width,
+        absolute_layout.height,
+    ];
+    let shape = clip_path_shape(style, border_box);
+    let shape_pushed = shape.is_some();
+    if let Some(shape) = shape {
+        builder.push_clip_shape(shape);
+    }
+
     // An outline is drawn outside the box, so the box's own overflow never cuts
     // it: it is batched against whatever clipped the box itself, before the box
     // states the clip its content and its descendants paint under.
@@ -241,12 +255,7 @@ pub(super) fn paint_node_cached(
     // however the boxes that asked for them are transformed.
     let clip = style
         .overflow()
-        .clip_box([
-            absolute_layout.x,
-            absolute_layout.y,
-            absolute_layout.width,
-            absolute_layout.height,
-        ])
+        .clip_box(border_box)
         .map(|local| coordinates.transform.map_rect(local));
     let clip_pushed = clip.is_some();
     if let Some(rect) = clip {
@@ -300,6 +309,9 @@ pub(super) fn paint_node_cached(
     );
 
     if clip_pushed {
+        builder.pop_clip();
+    }
+    if shape_pushed {
         builder.pop_clip();
     }
 }

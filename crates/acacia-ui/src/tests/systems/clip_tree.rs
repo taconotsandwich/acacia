@@ -53,7 +53,7 @@ fn a_nested_clip_is_a_child_of_the_one_it_sits_in() {
     assert_eq!(draw_list.clips.parent(outer), ClipId::ROOT);
     assert_eq!(
         draw_list.clips.shape(inner),
-        acacia_ui_paint::ClipShape::Rect([50.0, 50.0, 100.0, 100.0]),
+        &acacia_ui_paint::ClipShape::Rect([50.0, 50.0, 100.0, 100.0]),
         "the node states the box's own rectangle, not the chain's"
     );
 
@@ -202,7 +202,7 @@ fn deep_rectangular_nesting_stays_on_the_scissor_path() {
 
     assert_eq!(
         draw_list.clips.shape(batch.clip),
-        acacia_ui_paint::ClipShape::Rect([40.0, 40.0, 120.0, 120.0])
+        &acacia_ui_paint::ClipShape::Rect([40.0, 40.0, 120.0, 120.0])
     );
     assert_eq!(
         draw_list.scissor(batch),

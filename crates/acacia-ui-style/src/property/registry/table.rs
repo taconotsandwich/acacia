@@ -15,6 +15,7 @@ use super::{control, UiGrammar, UiPropertyDescriptor};
 use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;
+use crate::parser::clip_path::*;
 use crate::parser::shorthand::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;
@@ -56,6 +57,8 @@ mod generated;
 mod transform;
 #[macro_use]
 mod outline;
+#[macro_use]
+mod clip;
 
 properties! {
     [
@@ -77,5 +80,6 @@ properties! {
         rows_generated,
         rows_transform,
         rows_outline,
+        rows_clip,
     ]
 }

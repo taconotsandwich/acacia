@@ -271,6 +271,7 @@ entry ce3ea65f-9de9-555d-9a3e-711961aa575f pseudo-class placeholder-shown acacia
 entry cf572d3c-90a4-5b51-9602-299754410a99 element span acacia-ui-core.element.span coverage=ui_document_structure
 entry cff071ec-4fe0-5070-aead-a06003f05df0 keyword nwse-resize acacia-ui-style.keyword.nwse-resize coverage=ui_style_cascade
 entry d093c3c9-ced4-5c86-817d-da53aa1c1cc3 attribute value acacia-ui-core.attribute.value coverage=ui_controls
+entry d097b45c-d168-534a-a0d3-aa46d5582024 property clip-path acacia-ui-style.property.clip-path coverage=ui_style_cascade
 entry d4e8a28c-0429-5846-b4e5-f2a907698a73 pseudo-element after acacia-ui-style.pseudo-element.after coverage=ui_style_selectors
 entry d50732d3-f47c-5cde-a06c-f39cfcbeb45b property border-top-color acacia-ui-style.property.border-top-color coverage=ui_style_cascade
 entry d5a483be-f303-5cfb-aff9-b64ee89f650e keyword visible acacia-ui-style.keyword.visible coverage=ui_style_cascade

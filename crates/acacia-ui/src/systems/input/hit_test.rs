@@ -64,7 +64,7 @@ fn hit_test_node(
         return;
     }
 
-    let (child_space, placement) = if let Some(coordinates) =
+    let (child_space, placement, node_clip) = if let Some(coordinates) =
         crate::systems::coordinates::node_coordinates(
             context.tree,
             context.layout_tree,
@@ -81,6 +81,15 @@ fn hit_test_node(
         };
         let point = inverse.apply(context.point);
         let layout = coordinates.border_box;
+        // A clip path cuts the box itself, so the box is only reached inside
+        // the shape it states -- the same shape paint pushed before drawing it.
+        let node_clip = match crate::systems::paint::clip_path_shape(
+            style,
+            [layout.x, layout.y, layout.width, layout.height],
+        ) {
+            Some(shape) => clips.push_shape(walk_state.clip, shape),
+            None => walk_state.clip,
+        };
         let rect = HitTestRect::of([layout.x, layout.y, layout.width, layout.height]);
         let fragments = context.inline_layout.fragments(idx);
         let contains_point = if fragments.is_empty() {
@@ -106,16 +115,17 @@ fn hit_test_node(
             && style.pointer_events.hits_box()
             && style.visibility != Visibility::Hidden
             && contains_point
-            && clips.contains(walk_state.clip, context.point)
+            && clips.contains(node_clip, context.point)
         {
             *hovered_node = Some(idx);
         }
         (
             crate::systems::coordinates::ChildSpace::from(coordinates),
             Some(coordinates),
+            node_clip,
         )
     } else {
-        (walk_state.space, None)
+        (walk_state.space, None, walk_state.clip)
     };
 
     // The clip a box confines its descendants to comes from the used overflow
@@ -131,8 +141,8 @@ fn hit_test_node(
         Some(coordinates.transform.map_rect(local))
     });
     let descendant_clip = match clip_box {
-        Some(rect) => clips.push_rect(walk_state.clip, rect),
-        None => walk_state.clip,
+        Some(rect) => clips.push_rect(node_clip, rect),
+        None => node_clip,
     };
 
     // What this box says about what it contains, narrowed by what the boxes

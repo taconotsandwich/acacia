@@ -127,6 +127,9 @@ fn damage_classes_match_documented_css_behavior() {
         ("outline-width", UiDamage::PAINT),
         ("outline-offset", UiDamage::PAINT),
         ("outline-style", UiDamage::PAINT),
+        // A clip path cuts ink and decides what the pointer can reach; it takes
+        // no room from anything, so it never costs layout.
+        ("clip-path", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),

@@ -49,15 +49,15 @@ pub use property::registry::{
 pub use property::{
     AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundPositionAxis,
     BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage,
-    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, BoxSizing, Color, ColorOrCurrent,
-    ContainerType, Corners, CssProperty, CubicBezier, Cursor, Direction, Display, FillMode,
-    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ObjectFit,
-    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection,
-    PointerEvents, Position, Sides, StepPosition, Steps, TextAlign, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TouchActionPermissions, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, BoxSizing, ClipPath, Color,
+    ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier, Cursor, Direction, Display,
+    FillMode, FillRule, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow,
+    GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, ShapeRadius, Sides,
+    StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TouchActionPermissions, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{

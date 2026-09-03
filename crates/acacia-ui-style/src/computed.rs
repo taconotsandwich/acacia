@@ -4,8 +4,8 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundRepeat, BackgroundSize,
-    BorderImage, BoxShadow, BoxSizing, Color, ColorOrCurrent, ContainerType, Corners, Cursor,
-    Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
+    BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners,
+    Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
     GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
     LengthPercentageAuto, LineHeight, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
     OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides, TextAlign,
@@ -227,6 +227,11 @@ pub struct ComputedStyle {
     pub scale: Scale,
     pub rotate: Angle,
 
+    /// CSS `clip-path`: the shape this box and everything inside it is cut to.
+    /// Layout never reads it, so a clipped box takes exactly the room it would
+    /// have taken uncut.
+    pub clip_path: ClipPath,
+
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
     /// whole environment, and share the very same one until an element
@@ -363,6 +368,7 @@ impl Default for ComputedStyle {
             translate: Translate::default(),
             scale: Scale::default(),
             rotate: Angle::ZERO,
+            clip_path: ClipPath::None,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,
