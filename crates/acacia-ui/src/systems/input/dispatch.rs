@@ -68,6 +68,7 @@ pub fn ui_input_system(world: &mut World) {
                 if is_within_disabled_control(state.view(), focused) {
                     let source = UiActionSource::new(state, focused);
                     text_edit::clear_text_composition(state);
+                    seal_history(state, focused);
                     state.focused_node = None;
                     state.selection = TextSelection::default();
                     state.pending_paste = None;
@@ -324,6 +325,13 @@ pub fn ui_input_system(world: &mut World) {
                     );
                     let source = UiActionSource::new(state, focused);
                     if let (Some(text), Some(stream)) = (pasted, stream.as_deref_mut()) {
+                        push_text_changed(stream, entity, source, window, modifiers, &text);
+                    }
+                    // Undo and redo: one transaction per press, taken from the
+                    // control's own bounded history.
+                    let stepped = apply_history_frame(state, focused, keyboard.history);
+                    let source = UiActionSource::new(state, focused);
+                    if let (Some(text), Some(stream)) = (stepped, stream.as_deref_mut()) {
                         push_text_changed(stream, entity, source, window, modifiers, &text);
                     }
                 }

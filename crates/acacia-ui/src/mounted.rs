@@ -254,6 +254,9 @@ pub struct MountedUiInstance {
     pub(crate) text_composition: Option<UiTextComposition>,
     /// The clipboard read the focused text input is waiting for, if any.
     pub(crate) pending_paste: Option<crate::canvas_state::UiPendingPaste>,
+    /// What each text input can be stepped back through, keyed by node index.
+    /// Bounded per control, so a long session cannot grow it without end.
+    pub(crate) text_history: HashMap<u32, acacia_ui_controls::TextEditHistory>,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What this mount currently means, derived from the nodes above. Refreshed
@@ -312,6 +315,7 @@ impl MountedUiInstance {
             selection: TextSelection::default(),
             text_composition: None,
             pending_paste: None,
+            text_history: HashMap::new(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         }

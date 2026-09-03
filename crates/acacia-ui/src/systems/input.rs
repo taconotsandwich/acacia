@@ -14,7 +14,7 @@ use crate::action_stream::UiActionStream;
 use crate::canvas_state::UiTextComposition;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
-use acacia_ui_controls::{StepOp, TextEditKeys, TextFieldPolicy, TextSelection};
+use acacia_ui_controls::{StepOp, TextEditKeys, TextEditKind, TextFieldPolicy, TextSelection};
 
 use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,
@@ -27,6 +27,7 @@ use super::{
 mod clipboard;
 mod dispatch;
 mod frame;
+mod history;
 mod hit_test;
 mod platform;
 mod reduce;
@@ -35,6 +36,7 @@ mod text_edit;
 
 use clipboard::{apply_clipboard_frame, ClipboardIntent};
 pub use dispatch::ui_input_system;
+use history::{apply_history_frame, seal_history, HistoryIntent};
 pub(super) use hit_test::canvas_pointer_position;
 use hit_test::world_space_canvas_position;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};

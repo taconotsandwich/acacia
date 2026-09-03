@@ -127,7 +127,8 @@ fn hand_over(
     let copied = outcome.copied?;
     frames.write_clipboard_text(window, commands, copied);
     let (text, selection) = outcome.edited?;
-    text_edit::commit_text_edit(state, control, text, selection)
+    // A cut removes a whole range at once, so it steps back at once too.
+    text_edit::commit_text_edit(state, control, text, selection, TextEditKind::Atomic)
         .then(|| state.direct_text_content(control).unwrap_or_default())
 }
 
@@ -141,6 +142,7 @@ fn edit(
     let value = state.direct_text_content(control).unwrap_or_default();
     let (text, selection) =
         apply_clipboard_action(&value, state.selection, policy, action).edited?;
-    text_edit::commit_text_edit(state, control, text, selection)
+    // What arrives from the clipboard arrives whole and steps back whole.
+    text_edit::commit_text_edit(state, control, text, selection, TextEditKind::Atomic)
         .then(|| state.direct_text_content(control).unwrap_or_default())
 }

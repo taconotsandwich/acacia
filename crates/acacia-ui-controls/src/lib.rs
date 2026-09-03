@@ -19,6 +19,6 @@ pub use slider::{
 };
 pub use text::{
     accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary,
-    placeholder_display, ClipboardAction, ClipboardEdit, TextEditKeys, TextFieldPolicy,
-    TextSelection,
+    placeholder_display, ClipboardAction, ClipboardEdit, TextEditHistory, TextEditKeys,
+    TextEditKind, TextEditSnapshot, TextFieldPolicy, TextSelection, TEXT_UNDO_DEPTH,
 };

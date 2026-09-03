@@ -57,14 +57,24 @@ pub(super) fn apply_text_input_frame(
     let before = state.direct_text_content(focused);
     let composing = state.text_composition.is_some() || !composition.preedit.is_empty();
     if keys.any() && !composing {
-        apply_edit(state, focused, "", keys, policy);
+        // Removing a range is one edit however it was selected; removing what
+        // nothing selected is a keystroke, and joins the keystrokes around it.
+        let kind = atomic_unless_collapsed(state, TextEditKind::Deleting);
+        apply_edit(state, focused, "", keys, policy, kind);
     }
 
     for event in events {
         match event {
             TextInputEvent::Commit(text) => {
+                // Text that ends a composition is the IME's word rather than a
+                // keystroke: one edit, however many characters it carries.
+                let kind = if state.text_composition.is_some() {
+                    TextEditKind::Atomic
+                } else {
+                    atomic_unless_collapsed(state, TextEditKind::Typing)
+                };
                 clear_text_composition(state);
-                apply_edit(state, focused, text, TextEditKeys::default(), policy);
+                apply_edit(state, focused, text, TextEditKeys::default(), policy, kind);
             }
             TextInputEvent::CompositionDisabled => clear_text_composition(state),
             TextInputEvent::CompositionEnabled | TextInputEvent::Preedit { .. } => {}
@@ -80,26 +90,39 @@ pub(super) fn apply_text_input_frame(
     Some(after.unwrap_or_default())
 }
 
+/// `kind` when the field has nothing selected, and one atomic edit when it has:
+/// replacing a range is a single act whatever key asked for it.
+fn atomic_unless_collapsed(state: &MountedUiInstance, kind: TextEditKind) -> TextEditKind {
+    if state.selection.is_empty() {
+        kind
+    } else {
+        TextEditKind::Atomic
+    }
+}
+
 fn apply_edit(
     state: &mut MountedUiInstance,
     focused: u32,
     committed: &str,
     keys: TextEditKeys,
     policy: TextFieldPolicy,
+    kind: TextEditKind,
 ) {
     let text = state.direct_text_content(focused).unwrap_or_default();
     let (new_text, new_selection) =
         acacia_ui_controls::apply_text_edit(&text, state.selection, committed, keys, policy);
-    commit_text_edit(state, focused, new_text, new_selection);
+    commit_text_edit(state, focused, new_text, new_selection, kind);
 }
 
 /// Store an edit's result on the control, reporting whether its committed text
-/// changed.
+/// changed. A change is recorded in the control's history first, so the state
+/// it replaced is one a step back can return to.
 pub(super) fn commit_text_edit(
     state: &mut MountedUiInstance,
     focused: u32,
     new_text: String,
     new_selection: TextSelection,
+    kind: TextEditKind,
 ) -> bool {
     let text = state.direct_text_content(focused).unwrap_or_default();
     if new_text != text {
@@ -109,6 +132,12 @@ pub(super) fn commit_text_edit(
         if state.write_text_at(focused, &new_text).is_err() {
             return false;
         }
+        let before = acacia_ui_controls::TextEditSnapshot::new(text, state.selection);
+        state
+            .text_history
+            .entry(focused)
+            .or_default()
+            .record(&before, new_selection.caret(), kind);
         state.selection = new_selection;
         return true;
     }

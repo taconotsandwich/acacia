@@ -2,12 +2,14 @@ use acacia_ui_text::TextAffinity;
 use unicode_segmentation::UnicodeSegmentation;
 
 mod clipboard;
+mod history;
 mod selection;
 mod words;
 
 pub use clipboard::{
     accepted_paste, apply_clipboard_action, ClipboardAction, ClipboardEdit, TextFieldPolicy,
 };
+pub use history::{TextEditHistory, TextEditKind, TextEditSnapshot, TEXT_UNDO_DEPTH};
 pub use selection::TextSelection;
 
 use words::{next_word_end, previous_word_start};

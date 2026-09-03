@@ -35,6 +35,9 @@ pub(crate) fn seat_focus(
     }
     text_edit::clear_text_composition(state);
     if let Some(previous) = state.focused_node {
+        // Whatever was being typed there is finished; coming back to it later
+        // starts a transaction of its own.
+        seal_history(state, previous);
         state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
     }
     // A control that gains focus starts with nothing selected and waiting for

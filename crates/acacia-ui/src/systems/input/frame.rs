@@ -40,6 +40,8 @@ pub(super) struct KeyboardFrame {
     pub(super) edit_keys: TextEditKeys,
     /// Clipboard exchange asked for this frame.
     pub(super) clipboard: Option<ClipboardIntent>,
+    /// Step through the edit history asked for this frame.
+    pub(super) history: Option<HistoryIntent>,
     /// Slider step requested this frame.
     pub(super) slider_step: Option<StepOp>,
 }
@@ -139,6 +141,17 @@ pub(super) fn read_input_frame(
             _ if key_down("Keyboard/X") => Some(ClipboardIntent::Cut),
             _ if key_down("Keyboard/V") => Some(ClipboardIntent::Paste),
             _ => None,
+        },
+        // Shifted Z and Y both step forward, because both are what people who
+        // learned this on different platforms reach for.
+        history: match () {
+            _ if !accelerator => None,
+            _ if key_down("Keyboard/Y") => Some(HistoryIntent::Forward),
+            _ if !key_down("Keyboard/Z") => None,
+            _ if key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift") => {
+                Some(HistoryIntent::Forward)
+            }
+            _ => Some(HistoryIntent::Back),
         },
         // Slider stepping shares the arrow/home/end keys with text editing;
         // they route by focused control kind, so at most one consumer acts per

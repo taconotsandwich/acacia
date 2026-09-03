@@ -1,6 +1,7 @@
 use super::*;
 
 mod clipboard;
+mod history;
 mod words;
 
 /// A caret at `offset` with nothing selected.
