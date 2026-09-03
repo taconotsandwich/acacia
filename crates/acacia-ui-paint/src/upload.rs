@@ -141,7 +141,6 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     if draw_list.batches.is_empty() {
         return;
     }
-    let [vp_w, vp_h] = draw_list.primary_window_size;
     let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
         return;
     };
@@ -227,7 +226,6 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &mut upload_scratch.resolved_image_instances,
         );
         let image_instances = &upload_scratch.resolved_image_instances;
-        gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
         }
@@ -296,6 +294,12 @@ fn max_view_index(entries: &[UiCanvasDrawEntry]) -> u32 {
         .unwrap_or(0)
 }
 
+/// The orthographic view each screen-space canvas is drawn through, by index.
+///
+/// A canvas is measured against its own window -- or against the camera
+/// viewport or preview rect standing in for one -- and drawn through a view of
+/// exactly that size, so two windows of different sizes project their canvases
+/// through different matrices without either knowing the other exists.
 fn ui_screen_view_matrices_into(world: &World, matrices: &mut Vec<(usize, [f32; 2])>) {
     matrices.clear();
     if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
@@ -308,9 +312,6 @@ fn ui_screen_view_matrices_into(world: &World, matrices: &mut Vec<(usize, [f32; 
 
 fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UiCanvasDrawEntry]) {
     for entry in entries {
-        if entry.view_index == 0 {
-            continue;
-        }
         matrices.push((entry.view_index as usize, entry.layout_size));
     }
 }

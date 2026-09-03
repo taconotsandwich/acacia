@@ -158,16 +158,38 @@ fn the_view_matrix_count_covers_the_highest_index_any_list_uses() {
 }
 
 #[test]
-fn only_dedicated_screen_views_get_their_own_orthographic_matrix() {
+fn every_screen_canvas_is_drawn_through_a_view_of_its_own_size() {
     let mut world = World::new();
     let mut overlay = UiOverlayDrawList::new();
     overlay.entries.push(entry_with_view(0));
-    overlay.entries.push(entry_with_view(2));
+    overlay.entries.push(UiCanvasDrawEntry {
+        layout_size: [1024.0, 640.0],
+        ..entry_with_view(2)
+    });
     world.insert_resource(overlay);
 
     let mut matrices = Vec::new();
     ui_screen_view_matrices_into(&world, &mut matrices);
-    assert_eq!(matrices, vec![(2usize, [640.0, 480.0])]);
+    assert_eq!(
+        matrices,
+        vec![(0usize, [640.0, 480.0]), (2usize, [1024.0, 640.0])],
+        "no canvas shares a view with another, so a canvas measured against a \
+         second window is projected through that window and not the first"
+    );
+}
+
+/// A world-space canvas is projected by the camera looking at it, not by a
+/// window, so it asks for no orthographic view of its own.
+#[test]
+fn a_world_space_canvas_asks_for_no_screen_view() {
+    let mut world = World::new();
+    let mut world_space = UiWorldSpaceDrawList::new();
+    world_space.entries.push(entry_with_view(1));
+    world.insert_resource(world_space);
+
+    let mut matrices = Vec::new();
+    ui_screen_view_matrices_into(&world, &mut matrices);
+    assert!(matrices.is_empty());
 }
 
 fn entry_with_view(view_index: u32) -> UiCanvasDrawEntry {

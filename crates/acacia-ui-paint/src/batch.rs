@@ -7,10 +7,6 @@ use crate::instance::{
     UiShadowInstance, UiTextInstance,
 };
 
-/// What a draw list reports for the primary window before anything has told it
-/// otherwise.
-pub const DEFAULT_PRIMARY_WINDOW_SIZE: [f32; 2] = [1920.0, 1080.0];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
     Rect,
@@ -70,10 +66,6 @@ pub struct UiDrawList {
     /// batches (a single full-image quad) are absent and use the resolved atlas
     /// rect directly.
     pub nine_slice: HashMap<usize, NineSliceSource>,
-    /// The primary window's logical size as the frame that built this list saw
-    /// it. The screen view matrix every overlay batch samples is built from it,
-    /// so it travels with the list rather than being read back out of the UI.
-    pub primary_window_size: [f32; 2],
 }
 
 #[derive(Debug, Clone)]
@@ -83,6 +75,10 @@ pub struct UiCanvasDrawEntry {
     pub sort_order: i32,
     pub target_camera: Option<acacia_core::Entity>,
     pub world_placement: Option<acacia_core::Entity>,
+    /// The view matrix this canvas is drawn through. Every canvas owns one,
+    /// built from `layout_size` -- the size of the window, camera viewport or
+    /// world quad it was measured against -- so a canvas is projected through
+    /// the surface it belongs to and never through another window's.
     pub view_index: u32,
     pub layout_size: [f32; 2],
     pub screen_rect: Option<[i32; 4]>,
@@ -166,7 +162,6 @@ impl UiDrawList {
             image_instances: Vec::new(),
             gradient_instances: Vec::new(),
             nine_slice: HashMap::new(),
-            primary_window_size: DEFAULT_PRIMARY_WINDOW_SIZE,
         }
     }
 
@@ -178,7 +173,6 @@ impl UiDrawList {
         self.image_instances.clear();
         self.gradient_instances.clear();
         self.nine_slice.clear();
-        self.primary_window_size = DEFAULT_PRIMARY_WINDOW_SIZE;
     }
 }
 

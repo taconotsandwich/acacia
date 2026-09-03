@@ -17,7 +17,7 @@ pub mod upload;
 pub use authored_features::register_authored_feature_constructors;
 pub use batch::{
     BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList, DEFAULT_PRIMARY_WINDOW_SIZE,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
 pub use dynamic_source::{

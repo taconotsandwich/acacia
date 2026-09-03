@@ -28,16 +28,6 @@ impl UiGpuBuffers {
         Ok(())
     }
 
-    pub fn upload_view_matrix(
-        &self,
-        gpu: &acacia_gpu::GpuDevice,
-        width: f32,
-        height: f32,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        let mat = orthographic_2d(width, height);
-        self.upload_view_matrix_at(gpu, 0, &mat)
-    }
-
     pub fn upload_orthographic_view_matrix_at(
         &self,
         gpu: &acacia_gpu::GpuDevice,

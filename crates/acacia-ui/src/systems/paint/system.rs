@@ -33,7 +33,10 @@ pub fn ui_paint_system(world: &mut World) {
     };
 
     let mut overlay_builder = DrawListBuilder::new();
-    let mut next_view_index = 1u32;
+    // Every canvas is drawn through a view of its own, built from the size it
+    // was measured against. Canvases on different windows are measured against
+    // different surfaces, so none of them can share one.
+    let mut next_view_index = 0u32;
 
     for (entity, state) in store.iter_mut() {
         overlay_builder.flush();
@@ -87,15 +90,8 @@ pub fn ui_paint_system(world: &mut World) {
                 crate::canvas::RenderMode::ScreenSpaceOverlay
                 | crate::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
             });
-        let needs_dedicated_view = state.render_mode == crate::canvas::RenderMode::WorldSpace
-            || state.scale_mode == CanvasScaleMode::ScaleWithScreenSize;
-        let view_index = if needs_dedicated_view {
-            let index = next_view_index;
-            next_view_index = next_view_index.saturating_add(1);
-            index
-        } else {
-            0
-        };
+        let view_index = next_view_index;
+        next_view_index = next_view_index.saturating_add(1);
 
         let entry = UiCanvasDrawEntry {
             entity: *entity,
@@ -160,16 +156,7 @@ pub fn ui_paint_system(world: &mut World) {
         }
     }
 
-    let mut draw_list = overlay_builder.finish();
-    // The window screen-space UI is measured against. Upload sees only the
-    // draw list, so the size it builds the default view matrix from travels
-    // on the list rather than being read from the window resources again.
-    draw_list.primary_window_size = frame_context
-        .window_sizes
-        .get(&PRIMARY_WINDOW_ID)
-        .map(|&(width, height)| [width, height])
-        .unwrap_or(DEFAULT_PRIMARY_WINDOW_SIZE);
-
+    let draw_list = overlay_builder.finish();
     if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
         *existing = draw_list;
     }
