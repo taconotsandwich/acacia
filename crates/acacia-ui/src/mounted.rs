@@ -290,6 +290,8 @@ pub struct MountedUiInstance {
     pub face_camera: bool,
     /// Active CSS transitions, keyed by DOM node index.
     pub transitions: crate::transition::ActiveTransitions,
+    /// Active CSS animations, keyed by DOM node index.
+    pub animations: crate::animation::ActiveAnimations,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
     /// The boxes the runtime derived for `::before` and `::after`. They are
@@ -372,6 +374,7 @@ impl MountedUiInstance {
             depth_test: true,
             face_camera: false,
             transitions: HashMap::new(),
+            animations: HashMap::new(),
             geometry_cache: GeometryCache::new(),
             generated: generated::GeneratedBoxes::default(),
             hovered_node: None,

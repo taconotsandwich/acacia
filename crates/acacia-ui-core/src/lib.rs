@@ -1,3 +1,4 @@
+pub mod animation;
 pub mod authoring;
 pub mod compiled;
 pub mod css_loader;
@@ -6,6 +7,7 @@ pub mod dom;
 pub mod transition;
 
 pub use acacia_ui_style::PseudoState;
+pub use animation::{ActiveAnimations, AnimationState};
 pub use authoring::{core_authoring_fragment, CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION};
 pub use compiled::{
     CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentParts,

@@ -22,7 +22,7 @@ pub use acacia_ui_api::{
     UiPointerId, UiPointerType, UiPropertyId, UiSelectionMode, UiStateId, UiUnitScalar, UiValue,
     UiValueData,
 };
-pub use acacia_ui_core::{css_loader, document, dom, transition};
+pub use acacia_ui_core::{animation, css_loader, document, dom, transition};
 pub use acacia_ui_core::{
     CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIDocument,
     UIDocumentLoader, UiDocumentPackage, UiTextSlot,

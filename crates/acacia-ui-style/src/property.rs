@@ -5,8 +5,10 @@ pub mod registry;
 
 pub use declaration::CssProperty;
 
+mod animation;
 mod text;
 mod touch;
+pub use animation::*;
 pub use text::*;
 pub use touch::*;
 

@@ -8,6 +8,8 @@
 //! value only through [`sample`], so there is one interpolator and one damage
 //! path for every animated property.
 
+pub mod timeline;
+
 use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;

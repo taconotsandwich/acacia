@@ -46,12 +46,13 @@ pub use property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, ContainerType, Corners, CssProperty,
-    CubicBezier, Cursor, Direction, Display, FlexDirection, FlexWrap, FontStyle, GeneratedContent,
-    GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    Overflow, OverflowAxes, OverflowWrap, PointerEvents, Position, Sides, StepPosition, Steps,
-    TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TouchActionPermissions, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
+    CubicBezier, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle,
+    GeneratedContent, GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap, PlayState,
+    PlaybackDirection, PointerEvents, Position, Sides, StepPosition, Steps, TextAlign,
+    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TouchActionPermissions,
+    TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{
