@@ -8,6 +8,8 @@
 //! author did not write cannot be reached, created or deleted through this
 //! surface.
 
+mod focus;
+mod geometry;
 mod selection;
 mod value;
 
@@ -16,6 +18,8 @@ use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiSta
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance};
 
+pub use focus::{clear_presentation_focus, move_presentation_focus, try_presentation_focus};
+pub use geometry::{presentation_element_rect, presentation_hit_test};
 pub use selection::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys,
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,

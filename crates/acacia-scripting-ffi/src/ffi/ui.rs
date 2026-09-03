@@ -25,6 +25,10 @@ pub use canvas::*;
 mod presentation;
 pub use presentation::*;
 
+#[path = "ui/focus.rs"]
+mod focus;
+pub use focus::*;
+
 #[path = "ui/value.rs"]
 mod value;
 pub use value::*;

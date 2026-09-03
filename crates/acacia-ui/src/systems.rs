@@ -99,6 +99,7 @@ pub use input::{
     canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
     ui_accessibility_action_system, ui_input_system,
 };
+pub(crate) use input::{focus_target, push_focus_change, seat_focus, FocusSeat};
 pub use layout::ui_layout_system;
 use layout::{
     authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
@@ -209,6 +210,40 @@ pub(super) fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameCont
         Some(context) => UiFrameContextRead::Guard(context),
         None => UiFrameContextRead::Owned(Box::new(UiFrameContext::from_world(world))),
     }
+}
+
+/// Where one node's border box sits on its window, in logical window pixels.
+///
+/// The pointer path maps a window position onto a canvas through a canvas'
+/// placement and the size its layout was measured against; this is the way
+/// back out for a box the layout already placed. A world-space canvas is not a
+/// rectangle on any window and answers nothing, which is the same answer the
+/// pointer path gives it, and so does a node the layout has not placed.
+pub(crate) fn node_window_rect(
+    world: &World,
+    state: &crate::mounted::MountedUiInstance,
+    node: u32,
+) -> Option<[f32; 4]> {
+    let layout = state.layout_rect(node)?;
+    let frame_context = ui_frame_context(world);
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
+    if layout_width <= 0.0 || layout_height <= 0.0 {
+        return None;
+    }
+    let horizontal = placement[2] / layout_width;
+    let vertical = placement[3] / layout_height;
+    Some([
+        placement[0] + layout.x * horizontal,
+        placement[1] + layout.y * vertical,
+        layout.width * horizontal,
+        layout.height * vertical,
+    ])
 }
 
 // ---------------------------------------------------------------------------

@@ -1,9 +1,11 @@
 use super::*;
 
-pub(super) fn mounted_state(
+/// The checks every entry point makes before it looks at a document: the
+/// entity is alive, and it is a canvas.
+pub(super) fn validate_canvas(
     world: &acacia_ecs::World,
     canvas: acacia_core::Entity,
-) -> Result<acacia_ecs::Borrow<'_, acacia_ui::MountedUiInstance>, StatusCode> {
+) -> Result<(), StatusCode> {
     if !world.is_alive(canvas) {
         set_last_error("canvas entity is not alive");
         return Err(StatusCode::EntityDead);
@@ -12,15 +14,25 @@ pub(super) fn mounted_state(
         set_last_error("entity has no UICanvas");
         return Err(StatusCode::ComponentNotFound);
     }
+    Ok(())
+}
+
+/// Report a canvas that carries no mounted document.
+pub(super) fn unmounted() -> StatusCode {
+    set_last_error("UICanvas document is not mounted");
+    StatusCode::ComponentNotFound
+}
+
+pub(super) fn mounted_state(
+    world: &acacia_ecs::World,
+    canvas: acacia_core::Entity,
+) -> Result<acacia_ecs::Borrow<'_, acacia_ui::MountedUiInstance>, StatusCode> {
+    validate_canvas(world, canvas)?;
     let store = world
         .get_resource::<acacia_ui::UiDocumentStore>()
-        .ok_or_else(|| {
-            set_last_error("UICanvas document is not mounted");
-            StatusCode::ComponentNotFound
-        })?;
+        .ok_or_else(unmounted)?;
     if store.get(canvas).is_none() {
-        set_last_error("UICanvas document is not mounted");
-        return Err(StatusCode::ComponentNotFound);
+        return Err(unmounted());
     }
     Ok(acacia_ecs::Borrow::map(store, |store| {
         store.get(canvas).expect("canvas presence checked above")
@@ -31,21 +43,11 @@ pub(super) fn mounted_state_mut(
     world: &mut acacia_ecs::World,
     canvas: acacia_core::Entity,
 ) -> Result<&mut acacia_ui::MountedUiInstance, StatusCode> {
-    if !world.is_alive(canvas) {
-        set_last_error("canvas entity is not alive");
-        return Err(StatusCode::EntityDead);
-    }
-    if world.get_component::<acacia_ui::UICanvas>(canvas).is_none() {
-        set_last_error("entity has no UICanvas");
-        return Err(StatusCode::ComponentNotFound);
-    }
+    validate_canvas(world, canvas)?;
     world
         .get_resource_mut::<acacia_ui::UiDocumentStore>()
         .and_then(|store| store.get_mut(canvas))
-        .ok_or_else(|| {
-            set_last_error("UICanvas document is not mounted");
-            StatusCode::ComponentNotFound
-        })
+        .ok_or_else(unmounted)
 }
 
 pub(super) fn read_element_id(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
@@ -329,6 +331,15 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
     })
 }
 
+/// Report what a logical window point is over.
+///
+/// The answer is the canonical hit-test record, read out through the pieces a
+/// name-keyed consumer can act on: whether anything was hit, the semantic
+/// action id of what was, and the point measured from that element's own box so
+/// a drag can be offset by it without converting anything. A point over nothing
+/// is an answer, not a failure, and carries the origin for the box that is not
+/// there.
+///
 /// # Safety
 ///
 /// Output pointers must be valid and writable.
@@ -339,8 +350,16 @@ pub unsafe extern "C" fn acacia_ui_presentation_hit_test_window(
     y: f32,
     out_hit: *mut u8,
     out_action_id: *mut u32,
+    out_local_x: *mut f32,
+    out_local_y: *mut f32,
 ) -> StatusCode {
-    if out_hit.is_null() || out_action_id.is_null() || !x.is_finite() || !y.is_finite() {
+    if out_hit.is_null()
+        || out_action_id.is_null()
+        || out_local_x.is_null()
+        || out_local_y.is_null()
+        || !x.is_finite()
+        || !y.is_finite()
+    {
         set_last_error("invalid UI hit-test arguments");
         return StatusCode::InvalidArgument;
     }
@@ -350,13 +369,19 @@ pub unsafe extern "C" fn acacia_ui_presentation_hit_test_window(
             Ok(state) => state,
             Err(status) => return status,
         };
-        let hit = acacia_ui::hit_test_canvas_from_window(world, &state, [x, y]);
-        let action_id = hit
+        let hit = acacia_ui::presentation_hit_test(world, &state, [x, y]);
+        let node = hit
+            .element
+            .get()
+            .and_then(|element| state.resolve(element).ok());
+        let action_id = node
             .and_then(|node| acacia_ui::action_id_for_node(state.dom(), node))
             .map_or(0, |action| action.get());
         unsafe {
-            *out_hit = u8::from(hit.is_some());
+            *out_hit = u8::from(node.is_some());
             *out_action_id = action_id;
+            *out_local_x = hit.local_x;
+            *out_local_y = hit.local_y;
         }
         StatusCode::Ok
     })

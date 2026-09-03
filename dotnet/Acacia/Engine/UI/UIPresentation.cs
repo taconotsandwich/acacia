@@ -24,7 +24,13 @@ public readonly record struct UiActionId(uint Value)
     public bool IsNone => Value == 0;
 }
 
-public readonly record struct UiPresentationHit(bool Hit, UiActionId Action);
+/// <summary>
+/// What a logical window point is over: whether anything was hit, the semantic
+/// action id of what was, and the point measured from that element's own box.
+/// A point over nothing carries no action and the origin, since there is no box
+/// to measure from.
+/// </summary>
+public readonly record struct UiPresentationHit(bool Hit, UiActionId Action, Vector2 Local);
 
 /// <summary>
 /// Runtime presentation state for one authored UI document. This surface can
@@ -171,17 +177,22 @@ public sealed partial class UiPresentation
         EntityGuards.EnsureAlive(_canvas.Inner);
         byte hit;
         uint actionId;
+        float localX;
+        float localY;
         StatusCode status = NativeMethods.acacia_ui_presentation_hit_test_window(
             _canvas.Inner,
             logicalWindowPosition.X,
             logicalWindowPosition.Y,
             (nint)(&hit),
-            (nint)(&actionId));
+            (nint)(&actionId),
+            (nint)(&localX),
+            (nint)(&localY));
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Failed to hit-test UI presentation", status));
-        if (hit > 1)
-            throw new InvalidOperationException("Native UI hit-test returned an invalid boolean value.");
-        return new UiPresentationHit(hit != 0, new UiActionId(actionId));
+        return new UiPresentationHit(
+            ReadFlag(hit, "Failed to hit-test UI presentation"),
+            new UiActionId(actionId),
+            new Vector2(localX, localY));
     }
 
     private static byte[] EncodeRequired(string value, string parameterName)

@@ -1,12 +1,13 @@
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::UiSelectionKey;
+use crate::action_stream::UiActionStream;
+use crate::{UiActionKind, UiFocusDirection, UiSelectionKey};
 
-fn state() -> MountedUiInstance {
-    let document = crate::tests::document(
-        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
-    );
+/// One document, mounted on a constant-pixel overlay canvas. Every test here
+/// addresses what it mounted by identity, so what the canvas is never varies.
+fn mounted(html: &str) -> MountedUiInstance {
+    let document = crate::tests::document(html);
     crate::systems::build_canvas_state_from_doc(
         &document,
         None,
@@ -28,30 +29,17 @@ fn state() -> MountedUiInstance {
     )
 }
 
+fn state() -> MountedUiInstance {
+    mounted(
+        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+    )
+}
+
 /// A document of the controls the runtime drives, one of each, plus the two
 /// selection modes an element can declare.
 fn controls_state() -> MountedUiInstance {
-    let document = crate::tests::document(
+    mounted(
         r#"<html><body><toggle id="switch"></toggle><slider id="volume" min="0" max="10" value="4"></slider><button id="go" disabled="true">Go</button><div id="menu" selection-mode="single"></div><div id="tags" selection-mode="multiple"></div><div id="plain"></div></body></html>"#,
-    );
-    crate::systems::build_canvas_state_from_doc(
-        &document,
-        None,
-        crate::systems::UICanvasBuildConfig {
-            mode: crate::RenderMode::ScreenSpaceOverlay,
-            scale_mode: crate::CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: crate::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-        },
     )
 }
 
@@ -391,5 +379,6 @@ fn semantic_actions_resolve_from_descendants() {
     assert!(UiActionId::from_name("").is_zero());
 }
 
+include!("focus.rs");
 include!("value.rs");
 include!("selection.rs");

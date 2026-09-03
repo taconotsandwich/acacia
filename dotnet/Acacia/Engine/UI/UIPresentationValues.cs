@@ -244,10 +244,19 @@ public sealed partial class UiPresentation
         value = false;
         if (!HandleFacetStatus(status, operation))
             return false;
-        if (flag > 1)
-            throw new InvalidOperationException($"{operation}: the runtime returned an invalid boolean value.");
-        value = flag != 0;
+        value = ReadFlag(flag, operation);
         return true;
+    }
+
+    /// <summary>
+    /// Read one boolean the runtime answered with. A byte outside zero and one
+    /// is a broken runtime rather than an answer.
+    /// </summary>
+    private static bool ReadFlag(byte value, string operation)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{operation}: the runtime returned an invalid boolean value.");
+        return value != 0;
     }
 
     /// <summary>Write one boolean facet.</summary>

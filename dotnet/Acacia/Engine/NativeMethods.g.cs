@@ -19810,25 +19810,121 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Hit-test a mounted UICanvas in logical window coordinates and return its semantic action id.</summary>
+    /// <summary>Hit-test a mounted UICanvas in logical window coordinates and return its semantic action id, with the tested point measured from the hit element's own box.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_hit_test_window")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_presentation_hit_test_window_native(Entity canvas_entity, float x, float y, IntPtr out_hit, IntPtr out_action_id);
+    private static partial StatusCode acacia_ui_presentation_hit_test_window_native(Entity canvas_entity, float x, float y, IntPtr out_hit, IntPtr out_action_id, IntPtr out_local_x, IntPtr out_local_y);
 
-    internal static StatusCode acacia_ui_presentation_hit_test_window(Entity canvas_entity, float x, float y, IntPtr out_hit, IntPtr out_action_id)
+    internal static StatusCode acacia_ui_presentation_hit_test_window(Entity canvas_entity, float x, float y, IntPtr out_hit, IntPtr out_action_id, IntPtr out_local_x, IntPtr out_local_y)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_presentation_hit_test_window_native(canvas_entity, x, y, out_hit, out_action_id);
+            return acacia_ui_presentation_hit_test_window_native(canvas_entity, x, y, out_hit, out_action_id, out_local_x, out_local_y);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_presentation_hit_test_window_native(canvas_entity, x, y, out_hit, out_action_id);
+            return acacia_ui_presentation_hit_test_window_native(canvas_entity, x, y, out_hit, out_action_id, out_local_x, out_local_y);
         }
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_hit_test_window", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Seat keyboard focus on a stable authored UI element id, reporting whether focus moved. An element that holds no keyboard focus is refused and focus stays where it was.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_try_focus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_try_focus_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr out_moved);
+
+    internal static StatusCode acacia_ui_presentation_try_focus(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr out_moved)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_try_focus_native(canvas_entity, element_id_ptr, element_id_len, out_moved);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_try_focus_native(canvas_entity, element_id_ptr, element_id_len, out_moved);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_try_focus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Take keyboard focus off whatever holds it, reporting whether focus moved.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_clear_focus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_clear_focus_native(Entity canvas_entity, IntPtr out_moved);
+
+    internal static StatusCode acacia_ui_presentation_clear_focus(Entity canvas_entity, IntPtr out_moved)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_clear_focus_native(canvas_entity, out_moved);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_clear_focus_native(canvas_entity, out_moved);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_clear_focus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Move keyboard focus one step in a UiFocusDirection, reporting whether focus moved. Sequential directions walk the authored order and wrap; spatial ones do not move focus yet.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_move_focus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_move_focus_native(Entity canvas_entity, uint direction, IntPtr out_moved);
+
+    internal static StatusCode acacia_ui_presentation_move_focus(Entity canvas_entity, uint direction, IntPtr out_moved)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_move_focus_native(canvas_entity, direction, out_moved);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_move_focus_native(canvas_entity, direction, out_moved);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_move_focus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read the box a stable authored UI element id occupies on its window, in logical window coordinates. An element no pass has placed is refused.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_get_element_rect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_presentation_get_element_rect_native(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr out_window, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_ui_presentation_get_element_rect(Entity canvas_entity, IntPtr element_id_ptr, int element_id_len, IntPtr out_window, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_get_element_rect_native(canvas_entity, element_id_ptr, element_id_len, out_window, out_x, out_y, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_get_element_rect_native(canvas_entity, element_id_ptr, element_id_len, out_window, out_x, out_y, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_get_element_rect", __ffiStart);
         }
     }
 

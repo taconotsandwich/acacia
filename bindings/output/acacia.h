@@ -1747,7 +1747,11 @@ acacia_status_code acacia_ui_presentation_set_visible(acacia_entity canvas_entit
 acacia_status_code acacia_ui_presentation_get_selected_index(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t* out_present, int64_t* out_index);
 acacia_status_code acacia_ui_presentation_set_selected_index(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t present, int64_t index);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
-acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint32_t* out_action_id);
+acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint32_t* out_action_id, float* out_local_x, float* out_local_y);
+acacia_status_code acacia_ui_presentation_try_focus(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t* out_moved);
+acacia_status_code acacia_ui_presentation_clear_focus(acacia_entity canvas_entity, uint8_t* out_moved);
+acacia_status_code acacia_ui_presentation_move_focus(acacia_entity canvas_entity, uint32_t direction, uint8_t* out_moved);
+acacia_status_code acacia_ui_presentation_get_element_rect(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint64_t* out_window, float* out_x, float* out_y, float* out_width, float* out_height);
 int32_t acacia_video_events_read(acacia_video_event* out_events, int32_t out_capacity);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);

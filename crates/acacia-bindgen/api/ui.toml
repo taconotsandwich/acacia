@@ -287,5 +287,56 @@ params = [
     { name = "y", type = "f32" },
     { name = "out_hit", type = "*mut u8", web_single_value = true },
     { name = "out_action_id", type = "*mut u32", web_single_value = true },
+    { name = "out_local_x", type = "*mut f32", web_single_value = true },
+    { name = "out_local_y", type = "*mut f32", web_single_value = true },
 ]
-doc = "Hit-test a mounted UICanvas in logical window coordinates and return its semantic action id."
+doc = """Hit-test a mounted UICanvas in logical window coordinates and return its semantic action \
+id, with the tested point measured from the hit element's own box."""
+
+[[functions]]
+name = "acacia_ui_presentation_try_focus"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_moved", type = "*mut u8", web_single_value = true },
+]
+doc = """Seat keyboard focus on a stable authored UI element id, reporting whether focus moved. \
+An element that holds no keyboard focus is refused and focus stays where it was."""
+
+[[functions]]
+name = "acacia_ui_presentation_clear_focus"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "out_moved", type = "*mut u8", web_single_value = true },
+]
+doc = "Take keyboard focus off whatever holds it, reporting whether focus moved."
+
+[[functions]]
+name = "acacia_ui_presentation_move_focus"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "direction", type = "u32" },
+    { name = "out_moved", type = "*mut u8", web_single_value = true },
+]
+doc = """Move keyboard focus one step in a UiFocusDirection, reporting whether focus moved. \
+Sequential directions walk the authored order and wrap; spatial ones do not move focus yet."""
+
+[[functions]]
+name = "acacia_ui_presentation_get_element_rect"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_window", type = "*mut u64", web_single_value = true },
+    { name = "out_x", type = "*mut f32", web_single_value = true },
+    { name = "out_y", type = "*mut f32", web_single_value = true },
+    { name = "out_width", type = "*mut f32", web_single_value = true },
+    { name = "out_height", type = "*mut f32", web_single_value = true },
+]
+doc = """Read the box a stable authored UI element id occupies on its window, in logical window \
+coordinates. An element no pass has placed is refused."""

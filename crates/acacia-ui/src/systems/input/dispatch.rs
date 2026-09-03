@@ -534,7 +534,7 @@ pub(super) fn invoke(
 
 /// Publish the blur/focus pair one focus move produces. Each side names the
 /// other, so a consumer sees where focus went without correlating two frames.
-pub(super) fn push_focus_change(
+pub(crate) fn push_focus_change(
     mut stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
