@@ -35,7 +35,7 @@ public class UIPresentationApiValidationTests
         Assert.Equal(67u, (uint)UiPropertyId.AspectRatio);
         Assert.Equal(93u, (uint)UiPropertyId.MarginLeft);
         Assert.Equal(150u, (uint)UiPropertyId.BackgroundColor);
-        Assert.Equal(192u, (uint)UiPropertyId.Transition);
+        Assert.Equal(193u, (uint)UiPropertyId.TransitionProperty);
     }
 
     [Fact]
@@ -47,6 +47,7 @@ public class UIPresentationApiValidationTests
 
         // A retired identifier is never handed to another longhand.
         Assert.DoesNotContain(28u, ids);
+        Assert.DoesNotContain(192u, ids);
     }
 
     [Theory]
