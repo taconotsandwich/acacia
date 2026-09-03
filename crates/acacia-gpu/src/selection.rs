@@ -82,9 +82,18 @@ impl BackendProvider {
         })
     }
 
-    /// Construct the backend named by the `metal` and `wgpu` features, falling
-    /// back to the target default when neither or both are enabled. Metal is an
-    /// Apple-only API, so `metal` is inert away from macOS.
+    /// Construct the backend the target links.
+    ///
+    /// Each target has one native backend -- Metal on macOS, Vulkan on Linux
+    /// and Windows -- and `wgpu` swaps the portable wrapper in for it. The
+    /// remaining targets (web, Android, iOS) have no native backend here, so
+    /// they get wgpu whether or not the feature is on. `metal` is the older
+    /// spelling of "keep the native backend even though `wgpu` is enabled" and
+    /// is inert away from macOS.
+    ///
+    /// The three arms below are disjoint and exhaustive over every combination
+    /// of target and feature; a missing arm shows up as a "mismatched types"
+    /// error on this function rather than as a link failure.
     pub(crate) fn linked() -> Result<Self, GpuError> {
         #[cfg(all(target_os = "macos", any(not(feature = "wgpu"), feature = "metal")))]
         {
@@ -93,9 +102,14 @@ impl BackendProvider {
                 Arc::new(acacia_rhi_metal::MetalBackendFactory::new()),
             )
         }
+        #[cfg(all(any(target_os = "linux", target_os = "windows"), not(feature = "wgpu")))]
+        {
+            Self::new("ash", Arc::new(acacia_rhi_ash::AshBackendFactory::new()))
+        }
         #[cfg(any(
-            not(target_os = "macos"),
-            all(feature = "wgpu", not(feature = "metal"))
+            all(target_os = "macos", feature = "wgpu", not(feature = "metal")),
+            all(any(target_os = "linux", target_os = "windows"), feature = "wgpu"),
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
         ))]
         {
             Self::new("wgpu", Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()))

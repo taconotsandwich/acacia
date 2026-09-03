@@ -147,12 +147,20 @@ pub(super) fn assert_dependency_slices(
         "server runtime build receipt lacks the server feature: {server_input:?}"
     );
 
+    // `acacia-gpu` rather than the backend crate under it: which RHI a client
+    // links is now a property of the target and the `wgpu` feature -- Metal on
+    // macOS, Vulkan on Linux and Windows, wgpu elsewhere -- so naming any one
+    // of them here would assert the backend choice rather than the thing this
+    // test is about, which is that presentation is in the client slice and out
+    // of the server one.
+    const PRESENTATION: [&str; 4] = ["winit", "acacia-gpu", "acacia-render", "acacia-window"];
+
     let client = cargo_tree(workspace, &client_input, cargo_lock);
     assert!(
         !tree_has_package(&client, "hyper"),
         "client tree contains Hyper"
     );
-    for package in ["winit", "wgpu", "acacia-render", "acacia-window"] {
+    for package in PRESENTATION {
         assert!(
             tree_has_package(&client, package),
             "client tree lacks presentation package {package}"
@@ -164,7 +172,7 @@ pub(super) fn assert_dependency_slices(
         tree_has_package(&server, "hyper"),
         "server tree lacks Hyper"
     );
-    for package in ["winit", "wgpu", "acacia-render", "acacia-window"] {
+    for package in PRESENTATION {
         assert!(
             !tree_has_package(&server, package),
             "server tree contains presentation package {package}"

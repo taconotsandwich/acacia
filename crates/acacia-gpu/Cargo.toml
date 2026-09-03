@@ -11,8 +11,12 @@ editor-backend = []
 metal = []
 submit-validation = [
     "acacia-rhi-metal/submit-validation",
+    "acacia-rhi-ash/submit-validation",
     "acacia-rhi-wgpu?/submit-validation",
 ]
+# Swap the portable wrapper in for the target's native backend. Inert on
+# targets that have no native backend of their own -- wgpu is the only choice
+# there and is linked unconditionally.
 wgpu = ["dep:acacia-rhi-wgpu"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
@@ -30,7 +34,17 @@ pollster.workspace = true
 acacia-rhi-metal = { path = "../acacia-rhi-metal", default-features = false }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, optional = true }
 
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+# Vulkan is a first-class API on both of these, so the native backend is the
+# default and wgpu is opt-in. Keeping wgpu optional here is the whole point:
+# linked unconditionally it pulls wgpu-core, wgpu-hal and naga's WGSL front end
+# in alongside the Vulkan loader that is already there.
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+acacia-rhi-ash = { path = "../acacia-rhi-ash", default-features = false }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, optional = true }
+
+# Web, Android and iOS have no native backend in this workspace. wgpu is not a
+# choice there, so it is not behind a feature.
+[target.'cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))'.dependencies]
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

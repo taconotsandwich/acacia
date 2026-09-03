@@ -984,6 +984,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-ecs",
  "acacia-rhi",
+ "acacia-rhi-ash",
  "acacia-rhi-metal",
  "acacia-rhi-wgpu",
  "bytemuck",
