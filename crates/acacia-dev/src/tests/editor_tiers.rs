@@ -132,6 +132,52 @@ fn fast_tier_executes_feature_gated_editor_contracts() {
     }
 }
 
+/// The MCP step is the only thing that executes `acacia-editor-mcp`, and the
+/// crate is bin-only: the SDK handshake, the generated tool schemas, the shell
+/// proxy and the world-authoring scenario over both transports all live in that
+/// one bin target. Pin the package, the target and the host class so moving the
+/// suites into a lib or an integration test cannot re-point the step at a
+/// smaller surface without failing here first.
+#[test]
+fn fast_and_platform_tiers_pin_the_mcp_bin_target_and_host() {
+    for steps in [fast_steps(), mac_steps(), linux_steps()] {
+        let mcp = steps
+            .iter()
+            .find(|step| step.id.as_str() == "fast.editor-mcp-tests")
+            .expect("every tier extending the fast steps must run the MCP tests");
+        assert_eq!(mcp.program, "cargo");
+        assert_eq!(mcp.args, vec!["test", "-p", "acacia-editor-mcp"]);
+        // The stdio suites drive a Unix domain socket and the HTTP suite binds a
+        // loopback listener, so this step needs a host class, not a toolchain.
+        assert_eq!(mcp.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+        let EvidencePolicy::LibtestTarget(target) = &mcp.evidence_policy else {
+            panic!("the MCP step must carry libtest evidence: {mcp:?}");
+        };
+        assert_eq!(target.packages, vec!["acacia-editor-mcp"]);
+        assert_eq!(
+            target.required_suites,
+            vec![LibtestSuite::new(
+                "acacia-editor-mcp",
+                CargoTestTarget::Bin("acacia-editor-mcp")
+            )
+            .unix_only()]
+        );
+        // Package-wide with the bin as the only claimed suite makes Cargo's own
+        // target selection the oracle: a lib or an integration test added to the
+        // crate becomes a selected target no suite claims, and the target
+        // inventory fails the step instead of measuring less in silence.
+        assert!(target.selection.package_wide);
+        assert_eq!(target.selection.filter, None);
+        assert_eq!(
+            mcp.workspace_env,
+            vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)]
+        );
+        assert_eq!(mcp.required_artifacts.len(), 1);
+        assert_eq!(mcp.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+        assert_eq!(mcp.required_artifacts[0].kind, ArtifactKind::Executable);
+    }
+}
+
 #[test]
 fn fast_tier_executes_nonfatal_runtime_diagnostic_contract() {
     let runtime = fast_steps()

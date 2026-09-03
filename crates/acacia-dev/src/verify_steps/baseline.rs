@@ -301,22 +301,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // both costs land on this one step.
         .with_timeout(Duration::from_secs(1_800)),
         editor_cli_test_step(),
-        libtest_step(
-            "fast.editor-mcp-tests",
-            "MCP protocol tests",
-            vec!["test", "-p", "acacia-editor-mcp"],
-            LibtestSelection::new(None, false, false).with_package_wide(true),
-            vec![LibtestSuite::new(
-                "acacia-editor-mcp",
-                CargoTestTarget::Bin("acacia-editor-mcp"))
-            ],
-        )
-        .requiring_host(HostPlatform::UnixDesktop)
-        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
-        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
-        // Covers queueing on cargo's artifact-directory lock while
-        // concurrent steps hold it; the protocol tests finish in seconds.
-        .with_timeout(Duration::from_secs(900)),
+        editor_mcp_package_test_step(),
         managed_native_ffi_step(),
         dotnet_engine_test_step(),
         dotnet_browser_network_test_step(),
