@@ -30,22 +30,23 @@ use super::EditorHost;
 impl EditorHost {
     /// Answer `route` from `snapshot` with no access to an editor session.
     ///
-    /// `None` means the route is one this host cannot serve from a snapshot yet
-    /// and the caller must fall back to the session dispatch path. The absence
-    /// of a session parameter is the contract the dispatch tests pin: nothing
-    /// reachable from here can read or mutate live session state.
+    /// Every `Query` route in the registry is answered here, so the dispatch
+    /// path has no session fallback left to take: the return type is a response,
+    /// not an option. A route that is not a query has no arm at all and is
+    /// reported as missing, which is what makes the snapshot path structurally
+    /// unable to reach a mutating handler. The absence of a session parameter is
+    /// the other half of that contract: nothing reachable from here can read or
+    /// mutate live session state.
     pub fn answer_query(
         &self,
         snapshot: &EditorPanelSnapshot,
         route: HostRoute,
         request: &EditorHostRequest,
-    ) -> Option<EditorHostResponse> {
+    ) -> EditorHostResponse {
         if snapshot.package_refresh_recovery_pending && !allowed_during_package_recovery(&route) {
-            return Some(package_recovery_response(
-                &snapshot.package_refresh_recovery_message,
-            ));
+            return package_recovery_response(&snapshot.package_refresh_recovery_message);
         }
-        match route {
+        let answered = match route {
             HostRoute::Headless(route) => session::answer_headless(snapshot, route, request),
             HostRoute::Application(route) => session::answer_application(snapshot, route),
             HostRoute::Build(route) => session::answer_build(snapshot, route),
@@ -62,7 +63,8 @@ impl EditorHost {
             HostRoute::Packages(route) => packages::answer(snapshot, route),
             HostRoute::World(route) => world::answer(snapshot, route, request),
             HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
-        }
+        };
+        answered.unwrap_or_else(|| Self::missing_route(&request.api))
     }
 }
 

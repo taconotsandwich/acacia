@@ -22,9 +22,11 @@ impl EditorHost {
     /// Dispatch a validated route.
     ///
     /// A `Query` route is answered from the session's published snapshot and
-    /// never reaches [`routes::dispatch`]; the session is only asked to
-    /// publish. Every other route runs against the session and then publishes,
-    /// so a query issued after a command observes that command's effect.
+    /// never reaches [`routes::dispatch`]: the session is only asked to
+    /// publish, and [`EditorHost::answer_query`] returns a response rather than
+    /// an option, so there is no fallback left to take. Every other route runs
+    /// against the session and then publishes, so a query issued after a
+    /// command observes that command's effect.
     pub fn dispatch_spec(
         &self,
         session: &mut EditorSession,
@@ -43,10 +45,7 @@ impl EditorHost {
             if matches!(route, HostRoute::Packages(_)) {
                 session.recover_package_refresh_before_query();
             }
-            if let Some(response) = self.answer_query(&session.publish_snapshot(), route, request) {
-                return response;
-            }
-            return routes::dispatch(session, route, request);
+            return self.answer_query(&session.publish_snapshot(), route, request);
         }
         let response = routes::dispatch(session, route, request);
         session.publish_snapshot();

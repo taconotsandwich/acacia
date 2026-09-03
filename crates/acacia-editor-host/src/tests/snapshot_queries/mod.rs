@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use acacia_editor::recent::LauncherService;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::routes::{api, RouteSpec, ROUTE_GROUPS};
@@ -58,9 +56,12 @@ fn locked_flag(response: &EditorHostResponse) -> Option<bool> {
 ///
 /// The mutating half is checked twice. `SnapshotQueryRouter::dispatch` refuses
 /// them on their declared `RouteKind`, and `EditorHost::answer_query` -- the
-/// session-free fan-out behind it -- has no arm for them either. The second
-/// check is the load-bearing one: it proves the snapshot path cannot reach a
-/// mutating handler even when the kind guard is bypassed.
+/// session-free fan-out behind it -- falls through to
+/// [`EditorHost::missing_route`] rather than running a handler. The second check
+/// is the load-bearing one: it proves the snapshot path cannot reach a mutating
+/// handler even when the kind guard is bypassed. A query route fails it if the
+/// fan-out has no arm for it; an engine package this build excludes answers with
+/// its own message, which is a handler, not the fall-through.
 #[test]
 fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
     let temp = tempfile::tempdir().expect("tempdir");
@@ -69,26 +70,26 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
     let published = router.snapshots().read();
 
     let mut answered_from_snapshot = 0;
-    let mut left_to_the_session = BTreeSet::new();
     let mut mutating = 0;
     for spec in host_bound_specs() {
         let route = spec.binding.host().expect("host-bound route");
         let request = request_for(spec);
         let routed = router.dispatch(&request).is_some();
-        let fanned_out = EditorHost
-            .answer_query(&published.snapshot, route, &request)
-            .is_some();
+        let fanned_out = EditorHost.answer_query(&published.snapshot, route, &request);
+        let unhandled = fanned_out == EditorHost::missing_route(spec.api);
         match spec.kind {
-            RouteKind::Query if routed => {
+            RouteKind::Query => {
                 assert!(
-                    fanned_out,
-                    "query route '{}' is routed to the snapshot but has no snapshot answer",
+                    routed,
+                    "query route '{}' is not answered from the snapshot",
+                    spec.api
+                );
+                assert!(
+                    !unhandled,
+                    "query route '{}' has no snapshot answer",
                     spec.api
                 );
                 answered_from_snapshot += 1;
-            }
-            RouteKind::Query => {
-                left_to_the_session.insert(spec.api);
             }
             RouteKind::Command | RouteKind::CommandValue => {
                 assert!(
@@ -97,7 +98,7 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
                     spec.api
                 );
                 assert!(
-                    !fanned_out,
+                    unhandled,
                     "mutating route '{}' has a snapshot answer",
                     spec.api
                 );
@@ -106,10 +107,6 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
         }
     }
 
-    assert!(
-        left_to_the_session.is_empty(),
-        "these query routes are no longer served from the snapshot: {left_to_the_session:?}"
-    );
     assert_eq!(
         answered_from_snapshot, HOST_QUERY_ROUTES,
         "host-bound query route count moved"
@@ -165,7 +162,7 @@ fn every_snapshot_answer_matches_the_session_answer() {
 
     assert_eq!(
         compared, HOST_QUERY_ROUTES,
-        "the differential did not cover every snapshot-answered query"
+        "the differential did not cover every query route"
     );
 }
 

@@ -9,9 +9,9 @@
 //! cannot observe or disturb live session state, and a caller holding only a
 //! handle can serve queries while the session is busy elsewhere.
 //!
-//! [`SnapshotQueryRouter::dispatch`] returns `None` for everything it will not
-//! serve: mutating routes, unknown APIs, and the query routes that still need a
-//! live service. The caller runs those against the session as before.
+//! [`SnapshotQueryRouter::dispatch`] returns `None` only for what it will not
+//! serve at all: mutating routes and unknown APIs. Every `Query` route in the
+//! registry is answered from the handle, so a query never reaches the session.
 //!
 //! [`EditorSession`]: acacia_editor::session::EditorSession
 
@@ -51,11 +51,11 @@ impl SnapshotQueryRouter {
 
     /// Answer `request` from the published snapshot.
     ///
-    /// `None` means the caller has to run `request` against the editor session:
-    /// the API is unknown, the route mutates, or it is a query that still reads
-    /// a live service. Argument-shape errors are answered here, exactly as the
-    /// session dispatch answers them, so a malformed query never reaches the
-    /// session either.
+    /// `None` means the caller has to run `request` against the editor session,
+    /// and only two things produce it: an unknown API, or a route that is not a
+    /// query. Every registered `Query` route is answered here. Argument-shape
+    /// errors are answered here too, exactly as the session dispatch answers
+    /// them, so a malformed query never reaches the session either.
     pub fn dispatch(&self, request: &EditorHostRequest) -> Option<EditorHostResponse> {
         let spec = route_spec(&request.api)?;
         if spec.kind != RouteKind::Query {
@@ -66,7 +66,7 @@ impl SnapshotQueryRouter {
             Err(response) => return Some(response),
         };
         let published = self.snapshots.read();
-        self.host.answer_query(&published.snapshot, route, request)
+        Some(self.host.answer_query(&published.snapshot, route, request))
     }
 }
 
