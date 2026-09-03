@@ -23,6 +23,11 @@ pub struct UiPipelineRes {
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub sampler: acacia_gpu::api::Sampler,
+    /// The nearest-texel sampler `image-rendering: pixelated` binds. It shares
+    /// `text_bg_layout` with the linear one -- a filtering sampler binding
+    /// accepts a nearest sampler -- so choosing between them costs a bind
+    /// group, never a pipeline or a layout.
+    pub sampler_pixelated: acacia_gpu::api::Sampler,
 }
 
 impl Resource for UiPipelineRes {}
@@ -328,6 +333,12 @@ impl UiPipelineRes {
             min_filter: acacia_gpu::api::FilterMode::Linear,
             ..Default::default()
         })?;
+        let sampler_pixelated = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+            label: Some("ui_pixelated_sampler"),
+            mag_filter: acacia_gpu::api::FilterMode::Nearest,
+            min_filter: acacia_gpu::api::FilterMode::Nearest,
+            ..Default::default()
+        })?;
 
         Ok(Self {
             target_format,
@@ -348,6 +359,7 @@ impl UiPipelineRes {
             view_bg_layout,
             text_bg_layout,
             sampler,
+            sampler_pixelated,
         })
     }
 }

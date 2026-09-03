@@ -138,7 +138,8 @@ pub(super) fn render_ui_batches(
                 let Some(image_source) = batch.image_source.as_ref() else {
                     continue;
                 };
-                let Some(bg1) = gpu_buffers.image_bind_group(image_source) else {
+                let Some(bg1) = gpu_buffers.image_bind_group(image_source, batch.image_sampler)
+                else {
                     continue;
                 };
                 let pipeline = if depth_test {

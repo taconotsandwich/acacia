@@ -102,24 +102,19 @@ impl UiGpuBuffers {
             view_formats: &[],
         })?;
         let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
-        let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_dynamic_source_bg"),
-            layout: &pipeline_res.text_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::TextureView(&view),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
-                },
-            ],
-        })?;
+        // A dynamic source is bound exactly like a catalog image, sampler
+        // policies included: the two kinds keep separate storage lifecycles,
+        // not separate sampling rules.
+        let bind_groups = super::images::image_source_bind_groups(
+            gpu,
+            pipeline_res,
+            &view,
+            "ui_dynamic_source_bg",
+        )?;
         Ok(ImageTextureEntry {
             texture,
             view,
-            bind_group,
+            bind_groups,
             revision: 0,
         })
     }

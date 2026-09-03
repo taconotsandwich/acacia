@@ -1,0 +1,241 @@
+// -----------------------------------------------------------------------
+// Background clipping and sampler policies: which of an element's three
+// boxes its background paints inside, and how every image it paints is
+// filtered.
+// -----------------------------------------------------------------------
+
+/// The fill an element's background colour paints, as
+/// `[x, y, width, height]` plus its corner radii.
+///
+/// A fill is a rect with no border widths, which is what separates the
+/// background from the ring the border paints as a second instance.
+fn background_fill(world: &World, color: [f32; 4]) -> ([f32; 4], [f32; 4]) {
+    let list = world.resource::<UiDrawList>();
+    let fill = list
+        .rect_instances
+        .iter()
+        .find(|rect| rect.border_widths == [0.0; 4] && rect.color == color)
+        .unwrap_or_else(|| panic!("the background colour is painted: {:?}", list.rect_instances));
+    (
+        [
+            fill.position[0],
+            fill.position[1],
+            fill.size[0],
+            fill.size[1],
+        ],
+        fill.corner_radii,
+    )
+}
+
+/// The quad every image batch drew, with the sampler its batch is bound to.
+fn painted_image_quads(world: &World) -> Vec<([f32; 4], acacia_ui_paint::UiImageSampler)> {
+    let list = world.resource::<UiDrawList>();
+    let mut painted = Vec::new();
+    for batch in &list.batches {
+        if batch.kind != BatchKind::Image {
+            continue;
+        }
+        let start = batch.instance_start as usize;
+        let end = start + batch.instance_count as usize;
+        for quad in &list.image_instances[start..end] {
+            painted.push((
+                [
+                    quad.instance.position[0],
+                    quad.instance.position[1],
+                    quad.instance.size[0],
+                    quad.instance.size[1],
+                ],
+                batch.image_sampler,
+            ));
+        }
+    }
+    painted
+}
+
+/// A 100x60 border box with a 10px border, 5px padding and a 12px radius, so
+/// each of the three clip boxes is a different rectangle with a different
+/// contour: `[0, 0, 100, 60]`, `[10, 10, 80, 40]` and `[15, 15, 70, 30]`.
+fn clipped_doc(clip: &str, extra: &str) -> String {
+    format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
+#panel {{
+  display: flex;
+  box-sizing: border-box;
+  width: 100px;
+  height: 60px;
+  border-width: 10px;
+  border-color: rgba(0, 0, 255, 1);
+  padding: 5px;
+  border-radius: 12px;
+  background-color: rgba(255, 0, 0, 1);
+  background-clip: {clip};
+  {extra}
+}}
+</style></head><body><div id="panel"></div></body></html>"#
+    )
+}
+
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+
+/// The initial value paints the whole border box, which is what every
+/// background did before clipping existed.
+#[test]
+fn a_border_box_background_covers_the_element() {
+    let (mut world, _entity) = input_canvas(&clipped_doc("border-box", ""), 200, 200);
+    ui_paint_system(&mut world);
+
+    let (rect, radii) = background_fill(&world, RED);
+    assert_eq!(rect, [0.0, 0.0, 100.0, 60.0]);
+    assert_eq!(radii, [12.0; 4], "an unclipped background keeps its contour");
+}
+
+/// `padding-box` stops the background at the inside of the border, and reduces
+/// the radii by the border it no longer reaches so the fill sits flush against
+/// the ring painted over it rather than poking out of it.
+#[test]
+fn a_padding_box_background_stops_at_the_inside_of_the_border() {
+    let (mut world, _entity) = input_canvas(&clipped_doc("padding-box", ""), 200, 200);
+    ui_paint_system(&mut world);
+
+    let (rect, radii) = background_fill(&world, RED);
+    assert_eq!(rect, [10.0, 10.0, 80.0, 40.0]);
+    assert_eq!(radii, [2.0; 4], "12px radius less a 10px border");
+}
+
+/// `content-box` stops it at the inside of the padding as well, and a corner
+/// whose inset outruns its radius simply squares off rather than going
+/// negative.
+#[test]
+fn a_content_box_background_stops_at_the_inside_of_the_padding() {
+    let (mut world, _entity) = input_canvas(&clipped_doc("content-box", ""), 200, 200);
+    ui_paint_system(&mut world);
+
+    let (rect, radii) = background_fill(&world, RED);
+    assert_eq!(rect, [15.0, 15.0, 70.0, 30.0]);
+    assert_eq!(radii, [0.0; 4], "a 15px inset outruns a 12px radius");
+}
+
+/// The image is clipped with the colour, and is fitted to the clip: a
+/// background sized against the border box it no longer reaches would cover
+/// the wrong rectangle.
+#[test]
+fn a_clipped_background_image_is_painted_inside_the_same_box() {
+    let doc = clipped_doc("content-box", r#"background-image: url("frames/mat.png");"#);
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_image_quads(&world);
+    assert_eq!(painted.len(), 1, "one backdrop: {painted:?}");
+    assert_eq!(painted[0].0, [15.0, 15.0, 70.0, 30.0]);
+}
+
+/// An element whose clip has collapsed one axis paints no background at all --
+/// neither an empty colour fill nor a zero-sized image quad.
+#[test]
+fn a_background_clipped_away_to_nothing_paints_nothing() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#panel {
+  display: flex;
+  box-sizing: border-box;
+  width: 20px;
+  height: 60px;
+  border-width: 10px;
+  border-color: rgba(0, 0, 255, 1);
+  background-color: rgba(255, 0, 0, 1);
+  background-image: url("frames/mat.png");
+  background-clip: padding-box;
+}
+</style></head><body><div id="panel"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert!(
+        !list
+            .rect_instances
+            .iter()
+            .any(|rect| rect.color == RED && rect.border_widths == [0.0; 4]),
+        "a background with no room paints nothing: {:?}",
+        list.rect_instances
+    );
+    assert!(
+        painted_image_quads(&world).is_empty(),
+        "nor does its image: {:?}",
+        painted_image_quads(&world)
+    );
+}
+
+/// `image-rendering` is a sampler policy, so it reaches the batch rather than
+/// the instance: nothing about the pixels changes, only how they are read.
+#[test]
+fn image_rendering_pixelated_binds_the_nearest_sampler() {
+    let doc = clipped_doc(
+        "border-box",
+        r#"background-image: url("frames/mat.png"); image-rendering: pixelated;"#,
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_image_quads(&world);
+    assert_eq!(painted.len(), 1, "one backdrop: {painted:?}");
+    assert_eq!(painted[0].1, acacia_ui_paint::UiImageSampler::Pixelated);
+}
+
+/// The initial value is the linear filtering every image had before the
+/// property existed, and `auto` spells the same thing.
+#[test]
+fn an_undeclared_image_rendering_keeps_smooth_filtering() {
+    for declared in ["", "image-rendering: auto;"] {
+        let doc = clipped_doc(
+            "border-box",
+            &format!(r#"background-image: url("frames/mat.png"); {declared}"#),
+        );
+        let (mut world, _entity) = input_canvas(&doc, 200, 200);
+        ui_paint_system(&mut world);
+
+        let painted = painted_image_quads(&world);
+        assert_eq!(painted.len(), 1, "one backdrop: {painted:?}");
+        assert_eq!(
+            painted[0].1,
+            acacia_ui_paint::UiImageSampler::Smooth,
+            "`{declared}` filters smoothly"
+        );
+    }
+}
+
+/// One image sampled two ways is two batches over one upload: the sampler is
+/// part of what a batch binds, so a shared source cannot coalesce across a
+/// change of policy.
+#[test]
+fn one_source_sampled_two_ways_does_not_coalesce() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+div {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  background-image: url("frames/mat.png");
+}
+#crisp { image-rendering: pixelated; }
+</style></head><body><div id="soft"></div><div id="crisp"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_image_quads(&world);
+    assert_eq!(
+        painted.iter().map(|(_, s)| *s).collect::<Vec<_>>(),
+        vec![
+            acacia_ui_paint::UiImageSampler::Smooth,
+            acacia_ui_paint::UiImageSampler::Pixelated,
+        ],
+    );
+    let batches = world
+        .resource::<UiDrawList>()
+        .batches
+        .iter()
+        .filter(|batch| batch.kind == BatchKind::Image)
+        .count();
+    assert_eq!(batches, 2, "one source, two policies, two batches");
+}

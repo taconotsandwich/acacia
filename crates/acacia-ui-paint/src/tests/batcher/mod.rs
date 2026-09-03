@@ -66,6 +66,7 @@ fn images_split_batches_by_key() {
             color: [1.0; 4],
         },
         placement: UiImagePlacement::Authored,
+        sampler: UiImageSampler::default(),
     });
     list.images.push(UiImageInstance {
         source: UiImageSource::Asset("ui/b.png".to_string()),
@@ -77,6 +78,7 @@ fn images_split_batches_by_key() {
             color: [1.0; 4],
         },
         placement: UiImagePlacement::Authored,
+        sampler: UiImageSampler::default(),
     });
 
     let painter = UiPainter::new();
@@ -101,6 +103,52 @@ fn images_split_batches_by_key() {
         Some("ui/b.png")
     );
     assert_eq!(draw_list.image_instances.len(), 2);
+}
+
+/// A batch binds a source *and* a sampler policy, so one image drawn smooth
+/// and then pixelated cannot coalesce: the two draws read the same texture
+/// through different samplers, which is a different bind group.
+#[test]
+fn images_split_batches_by_sampler() {
+    let mut list = PaintList::new();
+    for (x, sampler) in [
+        (0.0, UiImageSampler::Smooth),
+        (8.0, UiImageSampler::Pixelated),
+        (16.0, UiImageSampler::Pixelated),
+    ] {
+        list.images.push(UiImageInstance {
+            source: UiImageSource::Asset("ui/a.png".to_string()),
+            instance: UiTextInstance {
+                position: [x, 0.0],
+                size: [8.0, 8.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0; 4],
+            },
+            placement: UiImagePlacement::Authored,
+            sampler,
+        });
+    }
+
+    let painter = UiPainter::new();
+    let draw_list = build_draw_list(&list, &painter);
+    assert_eq!(
+        draw_list
+            .batches
+            .iter()
+            .map(|batch| (batch.image_sampler, batch.instance_count))
+            .collect::<Vec<_>>(),
+        vec![(UiImageSampler::Smooth, 1), (UiImageSampler::Pixelated, 2)],
+        "the policy splits the batch, and a run of one policy still coalesces"
+    );
+    assert!(
+        draw_list
+            .batches
+            .iter()
+            .all(|batch| batch.image_source.as_ref().unwrap().asset_key() == Some("ui/a.png")),
+        "over one source: {:?}",
+        draw_list.batches
+    );
 }
 
 #[test]

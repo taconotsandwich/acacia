@@ -2,14 +2,14 @@ use std::sync::Arc;
 
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::property::{
-    AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
-    BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display, FillMode,
-    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ObjectFit, Overflow,
-    OverflowAxes, OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides,
-    TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundRepeat, BackgroundSize,
+    BorderImage, BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display,
+    FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
+    ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    LineHeight, ObjectFit, Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection,
+    PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
+    TimingFunction, TouchAction, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
@@ -163,11 +163,17 @@ pub struct ComputedStyle {
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
     pub background_repeat: BackgroundRepeat,
+    /// Which box the background colour and background image paint inside.
+    pub background_clip: BackgroundBox,
     /// How a replaced element's own image is sized inside its box, and where
     /// the sized image sits. Meaningless on an element that presents no image
     /// of its own, exactly as in CSS.
     pub object_fit: ObjectFit,
     pub object_position: BackgroundPosition,
+    /// How every image this element paints -- background, replaced content and
+    /// border image alike -- is filtered when it is not drawn at its own pixel
+    /// size.
+    pub image_rendering: ImageRendering,
     pub box_shadow: Vec<BoxShadow>,
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
@@ -296,8 +302,10 @@ impl Default for ComputedStyle {
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),
             background_repeat: BackgroundRepeat::default(),
+            background_clip: BackgroundBox::default(),
             object_fit: ObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
+            image_rendering: ImageRendering::default(),
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 

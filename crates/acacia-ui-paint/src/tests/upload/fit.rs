@@ -190,6 +190,7 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
         instance_count: 1,
         scissor: None,
         image_source: Some(source.clone()),
+        image_sampler: UiImageSampler::default(),
     }];
     let mut resolved = HashMap::new();
     resolved.insert(

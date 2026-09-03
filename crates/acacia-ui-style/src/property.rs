@@ -89,6 +89,27 @@ impl Default for BackgroundPosition {
     }
 }
 
+/// One of the three boxes CSS gives every element, named by `background-clip`
+/// as the area the element's background paints inside.
+///
+/// The background is painted, not scissored, into this box: the colour is one
+/// rounded rect and the image is one quad, so the box *is* the clip and the
+/// rounded corners survive it. A scissor is axis-aligned and would square them
+/// off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum BackgroundBox {
+    /// Out to the outer edge of the border: the CSS initial value, and the
+    /// whole box every background painted before clipping existed.
+    #[default]
+    BorderBox,
+    /// Inside the border, so a translucent border shows what is behind the
+    /// element rather than the element's own background.
+    PaddingBox,
+    /// Inside the padding as well, so the background reaches only as far as the
+    /// content does.
+    ContentBox,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackgroundRepeatStyle {
     Repeat,

@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use acacia_ecs::Resource;
 
 use crate::instance::{
-    UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 
 /// What a draw list reports for the primary window before anything has told it
@@ -45,6 +46,11 @@ pub struct UiBatch {
     /// Where an `Image` batch's pixels come from: a catalog key, or the
     /// dynamic source one mounted element owns. `None` for non-image batches.
     pub image_source: Option<UiImageSource>,
+    /// How an `Image` batch filters those pixels. The sampler is bound with the
+    /// texture, so two elements sampling one source differently are two
+    /// batches; every other batch kind leaves this at its default and ignores
+    /// it.
+    pub image_sampler: UiImageSampler,
 }
 
 #[derive(Clone)]

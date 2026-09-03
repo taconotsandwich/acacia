@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_ui_paint::{
-    NineSliceSource, UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance,
+    NineSliceSource, UiImageInstance, UiImageSampler, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -12,6 +13,9 @@ use acacia_ui_paint::{
 pub struct NineSliceGeometry {
     pub key: String,
     pub source: NineSliceSource,
+    /// How the source's texels are filtered, cached alongside the quads so a
+    /// replayed border image is sampled the way its element asked for.
+    pub sampler: UiImageSampler,
     pub quads: [UiTextInstance; 9],
 }
 

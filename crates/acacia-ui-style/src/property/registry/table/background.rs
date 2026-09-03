@@ -35,6 +35,18 @@ macro_rules! rows_background {
             initial "repeat",
             kinds [], editor control::TEXT, damage PAINT;
 
+        // Clipping is geometry, not a scissor: the colour rect and the image
+        // quad are both emitted at the named box, so the rounded corners the
+        // border already follows clip the background too.
+        155, "background-clip", BackgroundClip -> background_clip,
+            grammar keywords!(CssProperty::BackgroundClip {
+                "border-box" => BackgroundBox::BorderBox,
+                "padding-box" => BackgroundBox::PaddingBox,
+                "content-box" => BackgroundBox::ContentBox,
+            }),
+            initial "border-box",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

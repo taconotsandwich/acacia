@@ -33,3 +33,22 @@ pub enum ObjectFit {
     /// as fitting requires.
     ScaleDown,
 }
+
+/// CSS `image-rendering`: how an image's texels are filtered when the box it
+/// paints into is not the image's own pixel size.
+///
+/// The two variants are a sampler policy, nothing more. Neither one touches the
+/// pixels a source uploaded: an asset scaled smoothly on one element and
+/// pixelated on another is one upload sampled two ways, so the policy can never
+/// cost a second copy of an image or disturb a dynamic source's frame cadence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ImageRendering {
+    /// Filter linearly: the initial value, and what every image did before this
+    /// property existed. `auto` spells it too, since this engine's automatic
+    /// choice is exactly linear filtering.
+    #[default]
+    Smooth,
+    /// Take the nearest texel, so an enlarged image shows its pixels as
+    /// squares. What pixel art asks for.
+    Pixelated,
+}

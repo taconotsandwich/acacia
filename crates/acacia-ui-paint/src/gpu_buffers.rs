@@ -6,7 +6,8 @@ use acacia_image::{ImageFormat, Texture};
 
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiImageGpuInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
@@ -115,14 +116,19 @@ fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
     true
 }
 
-/// One image's GPU residency: the texture its pixels live in, the bind group
-/// that samples it, and -- for a dynamic source -- the frame revision that was
+/// One image's GPU residency: the texture its pixels live in, the bind groups
+/// that sample it, and -- for a dynamic source -- the frame revision that was
 /// last uploaded into it. A catalog image has no revisions and leaves that at
 /// zero.
+///
+/// There is one bind group per sampler policy over the *same* texture and view,
+/// indexed by [`UiImageSampler::index`]. Two elements that sample one image
+/// differently therefore share its single upload; nothing about the pixels, the
+/// residency or a dynamic source's revision depends on how they are filtered.
 pub struct ImageTextureEntry {
     pub texture: acacia_gpu::api::Texture,
     pub view: acacia_gpu::api::TextureView,
-    pub bind_group: acacia_gpu::api::BindGroup,
+    pub bind_groups: [acacia_gpu::api::BindGroup; 2],
     pub revision: u64,
 }
 

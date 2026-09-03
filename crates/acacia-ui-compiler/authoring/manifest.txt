@@ -51,6 +51,7 @@ entry 2a59a451-7c3a-5009-a4f0-6d482de331e3 attribute class acacia-ui-core.attrib
 entry 2b6087a3-5784-5170-a9c1-53585ae8f40e property margin-left acacia-ui-style.property.margin-left coverage=ui_style_cascade
 entry 2c78f32f-3f67-55ed-92db-48f13b56a350 attribute src acacia-ui-core.attribute.src coverage=ui_document_images
 entry 2dff8dab-dbdf-5c4a-8a54-91eda5fad992 property object-position acacia-ui-style.property.object-position coverage=ui_style_cascade
+entry 2e439d1a-6b05-5113-b8a0-257f911d6d09 property image-rendering acacia-ui-style.property.image-rendering coverage=ui_style_cascade
 entry 2f36bd7a-8712-53f2-8f48-04671e768b8b attribute href acacia-ui-core.attribute.href coverage=ui_document_structure
 entry 2f4e260a-6f35-521a-a5bc-ed3e686175be property border-bottom-color acacia-ui-style.property.border-bottom-color coverage=ui_style_cascade
 entry 2f770e97-3135-5fba-8bc2-8521ec0ece39 shorthand border-radius acacia-ui-style.shorthand.border-radius coverage=ui_style_cascade
@@ -86,6 +87,7 @@ entry 5e4a7848-bc5a-5da7-b983-60b555742b98 pseudo-class active acacia-ui-style.p
 entry 5eca452a-1255-5762-981b-0e74ff98fa1d property max-height acacia-ui-style.property.max-height coverage=ui_style_cascade
 entry 60bd5c60-2e27-587e-bdef-d863d8158c39 property border-right-color acacia-ui-style.property.border-right-color coverage=ui_style_cascade
 entry 61e53919-2478-563d-a0c3-c4e515080746 shorthand overflow acacia-ui-style.shorthand.overflow coverage=ui_style_cascade
+entry 621a965e-ca7a-5686-9cb9-2b53178d9c04 property background-clip acacia-ui-style.property.background-clip coverage=ui_style_cascade
 entry 677db5ee-784c-552b-84c7-1d38416f58d3 pseudo-class first-child acacia-ui-style.pseudo-class.first-child coverage=ui_style_selectors
 entry 67c4ec60-11a9-56e5-9a40-a6ff9df0491f property word-break acacia-ui-style.property.word-break coverage=ui_style_cascade
 entry 67ea98da-76ee-5f6b-9f45-e2ad65f09365 element section acacia-ui-core.element.section coverage=ui_document_structure

@@ -82,6 +82,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (152, "background-size", "cover"),
     (153, "background-position", "center"),
     (154, "background-repeat", "no-repeat"),
+    (155, "background-clip", "padding-box"),
     (170, "color", "red"),
     (171, "font-family", "\"Roboto\""),
     (172, "font-size", "12px"),
@@ -117,6 +118,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (204, "animation-timing-function", "steps(4, jump-none)"),
     (210, "object-fit", "contain"),
     (211, "object-position", "left 25%"),
+    (212, "image-rendering", "pixelated"),
 ];
 
 #[test]

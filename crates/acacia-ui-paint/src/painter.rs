@@ -1,6 +1,6 @@
 use crate::instance::{
-    UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    UiImageInstance, UiImagePlacement, UiImageSampler, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 use crate::paint_list::PaintList;
 
@@ -159,6 +159,9 @@ impl UiPainter {
                 color,
             },
             placement: UiImagePlacement::Authored,
+            // An immediate-mode caller hands paint a quad and its UVs, not a
+            // style, so it gets the initial policy.
+            sampler: UiImageSampler::default(),
         });
     }
 

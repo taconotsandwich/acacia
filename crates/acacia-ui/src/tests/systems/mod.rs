@@ -43,3 +43,4 @@ include!("generated_boxes.rs");
 include!("animation.rs");
 include!("presentation_geometry.rs");
 include!("replaced_images.rs");
+include!("background_clip.rs");

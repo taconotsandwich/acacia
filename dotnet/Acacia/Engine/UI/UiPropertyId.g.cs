@@ -93,6 +93,7 @@ public enum UiPropertyId : uint
     BackgroundSize = 152,
     BackgroundPosition = 153,
     BackgroundRepeat = 154,
+    BackgroundClip = 155,
 
     Color = 170,
     FontFamily = 171,
@@ -133,4 +134,5 @@ public enum UiPropertyId : uint
 
     ObjectFit = 210,
     ObjectPosition = 211,
+    ImageRendering = 212,
 }

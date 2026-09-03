@@ -161,6 +161,36 @@ pub enum UiImagePlacement {
     Authored,
 }
 
+/// How an image batch filters the texels it samples.
+///
+/// This is a policy over one upload, never a second copy of it: the same
+/// texture and the same view answer both variants, and only the sampler bound
+/// beside them differs. So an asset drawn smoothly on one element and pixelated
+/// on another is uploaded once, and a dynamic source keeps whatever
+/// upload and storage lifecycle it already had.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UiImageSampler {
+    /// Linear filtering, which is what every image did before the policy
+    /// existed.
+    #[default]
+    Smooth,
+    /// Nearest-texel filtering, so an enlarged image shows square pixels.
+    Pixelated,
+}
+
+impl UiImageSampler {
+    /// The two policies in the order the per-source bind groups are stored in.
+    pub const ALL: [Self; 2] = [Self::Smooth, Self::Pixelated];
+
+    /// This policy's index into a source's bind groups.
+    pub fn index(self) -> usize {
+        match self {
+            Self::Smooth => 0,
+            Self::Pixelated => 1,
+        }
+    }
+}
+
 /// Where an image batch's pixels come from.
 ///
 /// A catalog key names an image the asset server loads once and paint keeps.
@@ -192,6 +222,9 @@ pub struct UiImageInstance {
     /// Which vocabulary sizes and places these pixels inside the quad, once the
     /// source's natural size is known.
     pub placement: UiImagePlacement,
+    /// How those pixels are filtered. Part of what a batch is, because the
+    /// sampler is bound with the texture.
+    pub sampler: UiImageSampler,
 }
 
 #[derive(Clone, Copy, Debug)]

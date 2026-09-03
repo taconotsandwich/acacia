@@ -91,27 +91,37 @@ pub(super) fn emit_node_geometry_with_opacity(
         });
     }
 
-    // Background
+    // Background. `background-clip` names the box the colour and the image are
+    // both painted inside, so both are emitted at that box rather than at the
+    // border box; the reduced radii keep a clipped background flush against the
+    // inside of the border painted over it.
+    let background = background_paint_box(style, layout, corner_radii);
+    let background_paints = background.rect.width > 0.0 && background.rect.height > 0.0;
     let bg = style.background_color;
-    if bg.a > 0.0 && layout.width > 0.0 && layout.height > 0.0 {
+    if bg.a > 0.0 && background_paints {
         geo.rects.push(UiRectInstance::fill(
-            [layout.x, layout.y],
-            [layout.width, layout.height],
+            [background.rect.x, background.rect.y],
+            [background.rect.width, background.rect.height],
             [bg.r, bg.g, bg.b, bg.a * opacity],
-            corner_radii,
+            background.corner_radii,
         ));
     }
 
     // Background image: a backdrop behind the element's own content, sized and
-    // tiled by the background longhands.
-    let paints = layout.width > 0.0 && layout.height > 0.0;
-    if paints && !style.background_image.is_empty() {
+    // tiled by the background longhands inside the same clipped box, which is
+    // what makes `background-size: cover` cover the clip rather than the border
+    // box it no longer reaches.
+    let sampler = ui_image_sampler(style.image_rendering);
+    if background_paints && !style.background_image.is_empty() {
         geo.images.push(UiImageInstance {
             source: UiImageSource::Asset(style.background_image.clone()),
-            instance: image_quad(layout, opacity),
+            instance: image_quad(&background.rect, opacity),
             placement: UiImagePlacement::Background(ui_background_image_layout(style)),
+            sampler,
         });
     }
+
+    let paints = layout.width > 0.0 && layout.height > 0.0;
 
     // The element's own pixels, over that backdrop. A package's attached
     // surface and an `<img>`'s catalog image are the same kind of content and
@@ -127,6 +137,7 @@ pub(super) fn emit_node_geometry_with_opacity(
             source,
             instance: image_quad(layout, opacity),
             placement: UiImagePlacement::Object(ui_object_image_layout(style)),
+            sampler,
         });
     }
 
@@ -374,6 +385,14 @@ fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
 
 /// The quad an image fills: the element's box, whole and unflipped. What the
 /// image does inside it is the placement's business, not the quad's.
+/// The sampler policy an element's images are filtered with.
+pub(super) fn ui_image_sampler(value: ImageRendering) -> UiImageSampler {
+    match value {
+        ImageRendering::Smooth => UiImageSampler::Smooth,
+        ImageRendering::Pixelated => UiImageSampler::Pixelated,
+    }
+}
+
 fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) -> UiTextInstance {
     UiTextInstance {
         position: [layout.x, layout.y],
@@ -445,9 +464,9 @@ pub(super) fn replay_geometry_with_opacity(
             for q in &mut quads {
                 q.color[3] *= opacity;
             }
-            builder.push_nine_slice(&ns.key, ns.source, &quads);
+            builder.push_nine_slice(&ns.key, ns.source, ns.sampler, &quads);
         } else {
-            builder.push_nine_slice(&ns.key, ns.source, &ns.quads);
+            builder.push_nine_slice(&ns.key, ns.source, ns.sampler, &ns.quads);
         }
     }
     for r in &geo.control_rects {
@@ -526,10 +545,7 @@ pub(super) fn emit_borders_to_geo(
     corner_radii: [f32; 4],
     rects: &mut Vec<UiRectInstance>,
 ) {
-    let top = resolve_lp(&style.border_width.top, h).max(0.0);
-    let right = resolve_lp(&style.border_width.right, w).max(0.0);
-    let bottom = resolve_lp(&style.border_width.bottom, h).max(0.0);
-    let left = resolve_lp(&style.border_width.left, w).max(0.0);
+    let [top, right, bottom, left] = sides_px(&style.border_width, w, h);
     if top <= 0.0 && right <= 0.0 && bottom <= 0.0 && left <= 0.0 {
         return;
     }

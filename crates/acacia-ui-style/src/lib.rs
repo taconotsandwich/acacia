@@ -45,16 +45,16 @@ pub use property::registry::{
     UiInterpolation, UiPropertyDescriptor,
 };
 pub use property::{
-    AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
-    BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, BoxShadow, BoxSizing, Color, ContainerType, Corners, CssProperty,
-    CubicBezier, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle,
-    GeneratedContent, GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, ObjectFit, Overflow, OverflowAxes, OverflowWrap, PlayState,
-    PlaybackDirection, PointerEvents, Position, Sides, StepPosition, Steps, TextAlign,
-    TextDecorationColor, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TouchActionPermissions,
-    TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundPositionAxis,
+    BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage,
+    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, BoxSizing, Color, ContainerType,
+    Corners, CssProperty, CubicBezier, Cursor, Direction, Display, FillMode, FlexDirection,
+    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ObjectFit, Overflow,
+    OverflowAxes, OverflowWrap, PlayState, PlaybackDirection, PointerEvents, Position, Sides,
+    StepPosition, Steps, TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TouchActionPermissions, TrackSize, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{

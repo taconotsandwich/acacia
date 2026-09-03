@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::batch::UiBatch;
-use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiTextInstance};
+use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiImageSampler, UiTextInstance};
 
 mod background;
 mod fit;
@@ -14,6 +14,7 @@ fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatc
         instance_count,
         scissor: None,
         image_source: Some(UiImageSource::Asset(source.to_string())),
+        image_sampler: UiImageSampler::default(),
     }
 }
 
@@ -69,6 +70,7 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
             acacia_window::WindowId(1),
             acacia_ui_api::UiElementId::new(4, 1),
         ))),
+        image_sampler: UiImageSampler::default(),
     }];
 
     let mut instances = Vec::new();
@@ -90,6 +92,7 @@ fn ui_image_sources_reuses_seen_scratch() {
             instance_count: 1,
             scissor: None,
             image_source: Some(UiImageSource::Asset("not-image".to_string())),
+            image_sampler: UiImageSampler::default(),
         },
         image_batch("background", 3, 1),
     ];
@@ -130,6 +133,7 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
             acacia_window::WindowId(1),
             acacia_ui_api::UiElementId::new(4, 1),
         ))),
+        image_sampler: UiImageSampler::default(),
     }];
     let mut sources = Vec::new();
     let mut seen = HashSet::new();

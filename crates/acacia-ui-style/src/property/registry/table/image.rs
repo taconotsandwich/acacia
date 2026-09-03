@@ -1,4 +1,4 @@
-//! Replaced-image rows: identifiers 210-229.
+//! Image presentation rows: identifiers 210-229.
 //!
 //! The rows expand at the table root, so they read the names it imports.
 
@@ -25,6 +25,18 @@ macro_rules! rows_image {
             grammar grammar!(parse_background_position => CssProperty::ObjectPosition),
             initial "50% 50%",
             kinds [Position2], editor control::TEXT, damage PAINT;
+
+        // Sampling, not sizing, and it answers for every image the element
+        // paints rather than only its replaced content -- which is why it sits
+        // beside the fitting rows instead of among the background ones.
+        212, "image-rendering", ImageRendering -> image_rendering,
+            grammar keywords!(CssProperty::ImageRendering {
+                "auto" => ImageRendering::Smooth,
+                "smooth" => ImageRendering::Smooth,
+                "pixelated" => ImageRendering::Pixelated,
+            }),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         }
     };

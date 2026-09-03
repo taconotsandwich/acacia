@@ -31,8 +31,8 @@ pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
     UiBackgroundSizeValue, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
-    UiImagePlacement, UiImageSource, UiObjectFit, UiObjectImageLayout, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
+    UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

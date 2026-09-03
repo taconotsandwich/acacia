@@ -61,14 +61,15 @@ impl UiGpuBuffers {
         }
 
         let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
-        let bind_group = image_texture_bind_group(gpu, pipeline_res, &view)?;
+        let bind_groups =
+            image_source_bind_groups(gpu, pipeline_res, &view, "ui_image_texture_bg")?;
 
         self.sources.insert(
             source.clone(),
             ImageTextureEntry {
                 texture,
                 view,
-                bind_group,
+                bind_groups,
                 revision: 0,
             },
         );
@@ -95,24 +96,31 @@ impl UiGpuBuffers {
         Ok(self.sources.contains_key(source))
     }
 
-    /// Recreate every catalog image's bind group from `pipeline_res`'s current
-    /// layout. The textures and their views are untouched, so no image is
-    /// decoded or uploaded again.
+    /// Recreate every image's bind groups from `pipeline_res`'s current layout.
+    /// The textures and their views are untouched, so no image is decoded or
+    /// uploaded again.
     pub(super) fn rebuild_image_texture_bind_groups(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         for entry in self.sources.values_mut() {
-            entry.bind_group = image_texture_bind_group(gpu, pipeline_res, &entry.view)?;
+            entry.bind_groups =
+                image_source_bind_groups(gpu, pipeline_res, &entry.view, "ui_image_texture_bg")?;
         }
         Ok(())
     }
 
-    /// The bind group an image batch samples from, whichever kind of source it
-    /// names.
-    pub fn image_bind_group(&self, source: &UiImageSource) -> Option<&acacia_gpu::api::BindGroup> {
-        self.sources.get(source).map(|entry| &entry.bind_group)
+    /// The bind group an image batch samples from: whichever kind of source it
+    /// names, filtered however the batch asks.
+    pub fn image_bind_group(
+        &self,
+        source: &UiImageSource,
+        sampler: UiImageSampler,
+    ) -> Option<&acacia_gpu::api::BindGroup> {
+        self.sources
+            .get(source)
+            .map(|entry| &entry.bind_groups[sampler.index()])
     }
 
     /// The pixel size of the texture `source`'s pixels live in, when they are
@@ -130,13 +138,39 @@ impl UiGpuBuffers {
     }
 }
 
-fn image_texture_bind_group(
+/// One bind group per sampler policy over the same view, in
+/// [`UiImageSampler::index`] order.
+///
+/// Both are built up front rather than on demand: a bind group is a descriptor
+/// over a texture that already exists, so the second one costs nothing worth
+/// deferring, and building it here keeps every read of a source's bind group an
+/// immutable lookup.
+pub(super) fn image_source_bind_groups(
     gpu: &acacia_gpu::GpuDevice,
     pipeline_res: &UiPipelineRes,
     view: &acacia_gpu::api::TextureView,
+    label: &'static str,
+) -> Result<[acacia_gpu::api::BindGroup; 2], acacia_gpu::GpuError> {
+    let smooth = image_source_bind_group(gpu, pipeline_res, view, label, &pipeline_res.sampler)?;
+    let pixelated = image_source_bind_group(
+        gpu,
+        pipeline_res,
+        view,
+        label,
+        &pipeline_res.sampler_pixelated,
+    )?;
+    Ok([smooth, pixelated])
+}
+
+fn image_source_bind_group(
+    gpu: &acacia_gpu::GpuDevice,
+    pipeline_res: &UiPipelineRes,
+    view: &acacia_gpu::api::TextureView,
+    label: &'static str,
+    sampler: &acacia_gpu::api::Sampler,
 ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-        label: Some("ui_image_texture_bg"),
+        label: Some(label),
         layout: &pipeline_res.text_bg_layout,
         entries: &[
             acacia_gpu::api::BindGroupEntry {
@@ -145,7 +179,7 @@ fn image_texture_bind_group(
             },
             acacia_gpu::api::BindGroupEntry {
                 binding: 1,
-                resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
+                resource: acacia_gpu::api::BindingResource::Sampler(sampler),
             },
         ],
     })
