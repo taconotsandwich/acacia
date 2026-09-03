@@ -13,6 +13,7 @@ use crate::pipeline::UiPipelineRes;
 
 mod allocation;
 mod dynamic;
+mod gradients;
 mod images;
 mod uploads;
 

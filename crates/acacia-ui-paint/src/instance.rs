@@ -195,22 +195,28 @@ impl UiImageSampler {
 ///
 /// A catalog key names an image the asset server loads once and paint keeps.
 /// A dynamic source has no key at all: its owner hands paint new pixels as it
-/// produces them (see [`crate::dynamic_source`]). Both draw through the same
-/// image pipeline; only the bind group they resolve to differs.
+/// produces them (see [`crate::dynamic_source`]). The gradient ramps are one
+/// texture the UI rasterizes for itself (see [`crate::gradient`]). All three
+/// draw through the same image pipeline; only the bind group they resolve to
+/// differs, which is why they are one keyspace rather than three tables.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum UiImageSource {
     /// A catalog key: an image path, or a sprite key a resolver understands.
     Asset(String),
     /// A per-frame source one mounted element owns.
     Dynamic(crate::dynamic_source::UiDynamicSourceId),
+    /// Every gradient ramp the UI has rasterized, stacked in one texture. There
+    /// is at most one, so it names itself.
+    GradientRamps,
 }
 
 impl UiImageSource {
-    /// The catalog key this source names, or `None` for a dynamic one.
+    /// The catalog key this source names, or `None` when its pixels do not come
+    /// from the catalog at all.
     pub fn asset_key(&self) -> Option<&str> {
         match self {
             Self::Asset(key) => Some(key.as_str()),
-            Self::Dynamic(_) => None,
+            Self::Dynamic(_) | Self::GradientRamps => None,
         }
     }
 }
@@ -231,6 +237,28 @@ pub struct UiImageInstance {
 pub struct UiImageDrawInstance {
     pub instance: UiTextInstance,
     pub placement: UiImagePlacement,
+}
+
+/// One gradient quad, as a draw list carries it.
+///
+/// A gradient states its box the way every other primitive does and names the
+/// ramp it samples by row, so the whole frame's gradients share one texture and
+/// one bind group. What is left is the part a ramp deliberately does not
+/// record: where the colour line runs inside this particular box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UiGradientDrawInstance {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    /// Per-corner radii, so a gradient background is bounded by the same
+    /// rounded box a flat one is.
+    pub corner_radii: [f32; 4],
+    /// Multiplied into every texel the ramp yields, which is where opacity
+    /// arrives.
+    pub color: [f32; 4],
+    /// Where the colour line runs inside the quad.
+    pub geometry: crate::gradient::GradientGeometry,
+    /// The row of the ramp texture this gradient was rasterized into.
+    pub ramp_row: u32,
 }
 
 /// GPU-ready image instance. Background fitting is resolved on the CPU once

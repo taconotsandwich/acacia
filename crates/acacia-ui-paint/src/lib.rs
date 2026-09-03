@@ -4,6 +4,7 @@ pub mod batcher;
 pub mod dynamic_source;
 pub mod feature;
 pub mod gpu_buffers;
+pub mod gradient;
 pub mod instance;
 pub mod paint_list;
 pub mod painter;
@@ -28,11 +29,15 @@ pub use feature::{
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
+pub use gradient::{
+    GradientGeometry, GradientRampKey, GradientStop, NormalizedGradient, NormalizedStop,
+    UiGradientRamps, RAMP_WIDTH,
+};
 pub use instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
-    UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
-    UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiBackgroundSizeValue, UiGradientDrawInstance, UiImageDrawInstance, UiImageGpuInstance,
+    UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit,
+    UiObjectImageLayout, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

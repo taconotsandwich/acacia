@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use acacia_ecs::Resource;
 
 use crate::instance::{
-    UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 
 /// What a draw list reports for the primary window before anything has told it
@@ -60,6 +60,11 @@ pub struct UiDrawList {
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
+    /// Gradient quads, each naming the ramp row it samples and the colour line
+    /// it samples along. They are their own list because a gradient carries
+    /// geometry no other primitive has and samples a texture the UI rasterized
+    /// for itself rather than one the catalog loaded.
+    pub gradient_instances: Vec<UiGradientDrawInstance>,
     /// Nine-slice source descriptors, keyed by the index into `batches` of the
     /// owning `Image` batch. Only nine-slice batches appear here; plain image
     /// batches (a single full-image quad) are absent and use the resolved atlas
@@ -159,6 +164,7 @@ impl UiDrawList {
             text_instances: Vec::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
+            gradient_instances: Vec::new(),
             nine_slice: HashMap::new(),
             primary_window_size: DEFAULT_PRIMARY_WINDOW_SIZE,
         }
@@ -170,6 +176,7 @@ impl UiDrawList {
         self.text_instances.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();
+        self.gradient_instances.clear();
         self.nine_slice.clear();
         self.primary_window_size = DEFAULT_PRIMARY_WINDOW_SIZE;
     }
