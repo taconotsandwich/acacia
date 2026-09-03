@@ -1,5 +1,5 @@
-//! What the selected element's component takes, where it holds content, and
-//! which elements this build offers to insert under it.
+//! What the selected element's component takes, where it holds content, what
+//! it may bind, and which elements this build offers to insert under it.
 //!
 //! Every row here presents what the compiler said about the document and what
 //! the assembled authoring manifest declares. The shell owns the order and the
@@ -8,17 +8,20 @@
 //! component, a slot renamed, or a package selected into the build reaches the
 //! inspector without the shell being told.
 //!
-//! A parameter row edits the use site's own attribute through the same
-//! source-splicing path every other element field takes, so applying one is a
-//! source edit followed by a reimport and never a change to a mounted
-//! document. Writing a new element is not offered here: insertion lives on the
-//! Asset Structure context menu, and this states what a build declares so an
-//! author can see what that menu is choosing among.
+//! A parameter or binding row edits the element's own attribute through the
+//! same source-splicing path every other element field takes, so applying one
+//! is a source edit followed by a reimport and never a change to a mounted
+//! document. A binding's value is the name it reads rather than the value that
+//! name carries, so every binding edits as that name and the row says which
+//! kind of value the engine expects behind it -- a boolean, an asset, one
+//! collection key or several. Writing a new element is not offered here:
+//! insertion lives on the Asset Structure context menu, and this states what a
+//! build declares so an author can see what that menu is choosing among.
 
 use acacia_editor::state::AssetEntry;
 use acacia_editor::ui_document::{
-    UiControlSubject, UiDocumentOutlineRow, UiElementControl, UiElementTemplateRegistry,
-    UiSlotControl,
+    UiAuthoringControl, UiControlSubject, UiDocumentOutlineRow, UiElementControl,
+    UiElementTemplateRegistry, UiSlotControl,
 };
 use slint::SharedString;
 
@@ -41,10 +44,10 @@ pub(super) fn ui_document_authoring_rows(
     let mut rows = Vec::new();
 
     if let Some(element) = described.map(|element| element.source) {
-        let parameters = acacia_editor::ui_document::ui_element_controls(&description, element)
+        let controls = acacia_editor::ui_document::ui_element_controls(&description, element);
+        let (parameters, bindings): (Vec<_>, Vec<_>) = controls
             .into_iter()
-            .filter(|control| control.subject == UiControlSubject::Parameter)
-            .collect::<Vec<_>>();
+            .partition(|control| control.subject == UiControlSubject::Parameter);
         let slots = acacia_editor::ui_document::ui_element_slots(&description, element);
         if !parameters.is_empty() || !slots.is_empty() {
             rows.push(ui_authoring_section_row(
@@ -56,6 +59,15 @@ pub(super) fn ui_document_authoring_rows(
             }
             for slot in &slots {
                 rows.push(ui_component_slot_row(asset, selected, slot));
+            }
+        }
+        if !bindings.is_empty() {
+            rows.push(ui_authoring_section_row(
+                "Bindings",
+                &format!("{} bindable", bindings.len()),
+            ));
+            for control in &bindings {
+                rows.push(ui_element_binding_row(asset, selected, control));
             }
         }
     }
@@ -139,6 +151,46 @@ fn ui_component_parameter_row(
     row.component = SharedString::from(selected.id.as_str());
     row.raw_value = SharedString::from(asset.id.as_str());
     row
+}
+
+/// One facet of the selected element a binding may drive.
+///
+/// The value is the name the binding reads, so the row edits a name and the
+/// label carries the kind the engine expects that name to supply. An element
+/// offers exactly the facets the compiler accepts for its tag and selection
+/// mode, so a tag that gained a slot offers it here without a list being
+/// edited.
+fn ui_element_binding_row(
+    asset: &AssetEntry,
+    selected: &UiDocumentOutlineRow,
+    control: &UiElementControl,
+) -> InspectorRow {
+    let name = format!("{} ({})", control.label, binding_kind(&control.control));
+    let mut row = blank_inspector_row("ui-element-field");
+    row.group = SharedString::from("UI Authoring");
+    row.name = SharedString::from(name.as_str());
+    row.value = SharedString::from(control.value.as_str());
+    row.editable = true;
+    row.field_key = SharedString::from(control.field.as_str());
+    row.component = SharedString::from(selected.id.as_str());
+    row.raw_value = SharedString::from(asset.id.as_str());
+    row
+}
+
+/// What a control says the value behind a name has to be.
+fn binding_kind(control: &UiAuthoringControl) -> &'static str {
+    match control {
+        UiAuthoringControl::Text => "text",
+        UiAuthoringControl::Keyword(_) => "keyword",
+        UiAuthoringControl::Length => "length",
+        UiAuthoringControl::Integer => "integer",
+        UiAuthoringControl::Number { .. } => "number",
+        UiAuthoringControl::Color => "color",
+        UiAuthoringControl::Boolean => "boolean",
+        UiAuthoringControl::Asset => "asset",
+        UiAuthoringControl::CollectionKey => "collection key",
+        UiAuthoringControl::CollectionKeys => "collection keys",
+    }
 }
 
 /// One place the component holds content, and what supplies it here.

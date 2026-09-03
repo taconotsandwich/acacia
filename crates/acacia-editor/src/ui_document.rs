@@ -46,8 +46,9 @@ pub use outline::outline_rows;
 pub use style::{
     css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
     insert_embedded_style_block, resolve_element_style_properties, set_inline_style_property,
-    set_stylesheet_property, stylesheet_rules, UiEmbeddedStyleBlock, UiResolvedStyleProperty,
-    UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
+    set_stylesheet_property, stylesheet_rules, ui_style_facts, UiEmbeddedStyleBlock,
+    UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind,
+    UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
 };
 pub use templates::{
     insert_ui_element_template, insert_ui_element_template_with_registry,

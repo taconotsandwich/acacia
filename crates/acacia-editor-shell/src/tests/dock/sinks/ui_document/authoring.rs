@@ -184,3 +184,102 @@ fn an_element_that_uses_no_component_offers_no_parameters() {
         "the elements a build declares do not depend on the selection: {pairs:?}"
     );
 }
+
+/// A document whose panel declares it holds several selected records, which is
+/// what makes the multiple-keyed selection binding available on it.
+const SELECTION_DOCUMENT: &str = concat!(
+    "<html><body>",
+    "<panel data-acacia-id=\"records\" selection-mode=\"multiple\">",
+    "<label data-acacia-id=\"row\">row</label>",
+    "</panel>",
+    "</body></html>"
+);
+
+/// The bindings offered are the ones the compiler says the element can carry,
+/// each labelled with the kind of value the engine expects behind the name --
+/// so an author is offered nothing the compiler would reject and is shown
+/// nothing it would accept.
+#[test]
+fn an_element_offers_every_binding_the_compiler_says_it_can_carry() {
+    let names = authoring_pairs(&authoring_rows(COMPONENT_DOCUMENT, "foot"))
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
+
+    let description = acacia_editor::ui_document::describe(COMPONENT_DOCUMENT)
+        .expect("the document compiles against this build");
+    let element = description
+        .element_by_identity("foot")
+        .expect("the label is described");
+    assert!(
+        !element.bindable().is_empty(),
+        "a label carries bindings for this test to be about anything"
+    );
+
+    assert!(
+        names.contains(&"Bindings".to_string()),
+        "an element that can carry a binding has a binding section: {names:?}"
+    );
+    for expected in ["Text (text)", "Visible (boolean)", "Enabled (boolean)"] {
+        assert!(
+            names.contains(&expected.to_string()),
+            "`{expected}` is one of the bindings a label carries: {names:?}"
+        );
+    }
+    let offered = names
+        .iter()
+        .filter(|name| name.ends_with(')') && name.contains(" ("))
+        .count();
+    assert!(
+        offered >= element.bindable().len(),
+        "every bindable facet has a row: {names:?}"
+    );
+}
+
+/// A selection binding carries collection keys, and the row says so, so an
+/// author writing the name behind it knows what the name has to supply.
+#[test]
+fn a_selection_binding_reads_as_the_collection_keys_it_drives() {
+    let names = authoring_pairs(&authoring_rows(SELECTION_DOCUMENT, "records"))
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
+
+    assert!(
+        names.contains(&"Selected Keys (collection keys)".to_string()),
+        "declaring a multiple selection is what offers the keyed binding: {names:?}"
+    );
+    assert!(
+        !names.contains(&"Selected Key (collection key)".to_string()),
+        "the single-keyed binding belongs to a single selection: {names:?}"
+    );
+}
+
+/// A binding row applies through the same source-splicing field every other
+/// element field takes, and what it writes is the name the binding reads.
+#[test]
+fn a_binding_row_edits_the_elements_own_binding_attribute() {
+    let rows = authoring_rows(COMPONENT_DOCUMENT, "foot");
+    let visible = rows
+        .iter()
+        .find(|row| row.name.as_str() == "Visible (boolean)")
+        .expect("a label may bind its visibility");
+
+    assert_eq!(visible.editor_kind.as_str(), "ui-element-field");
+    assert_eq!(visible.field_key.as_str(), "attr:data-bind-visible");
+    assert_eq!(visible.component.as_str(), "foot");
+    assert_eq!(visible.raw_value.as_str(), "ui-asset");
+    assert!(visible.editable);
+
+    let edited = acacia_editor::ui_document::edit_ui_element_field(
+        COMPONENT_DOCUMENT,
+        visible.component.as_str(),
+        visible.field_key.as_str(),
+        "hud.ready",
+    )
+    .expect("the generated field is one the editor applies");
+    assert!(
+        edited.contains("data-bind-visible=\"hud.ready\""),
+        "the edit writes the name the binding reads: {edited}"
+    );
+}

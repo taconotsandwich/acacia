@@ -42,6 +42,8 @@ pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[
             "flex-shrink",
             "flex-basis",
             "gap",
+            "container-type",
+            "container-name",
         ],
     },
     UiStyleGroupSpec {
@@ -73,5 +75,28 @@ pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[
         title: "Interaction",
         summary: "Input",
         properties: &["pointer-events", "cursor"],
+    },
+    UiStyleGroupSpec {
+        title: "Content",
+        summary: "Generated",
+        properties: &["content"],
+    },
+    UiStyleGroupSpec {
+        title: "Motion",
+        summary: "Animate",
+        properties: &[
+            "transition-property",
+            "transition-duration",
+            "transition-timing-function",
+            "transition-delay",
+            "animation-name",
+            "animation-duration",
+            "animation-timing-function",
+            "animation-delay",
+            "animation-iteration-count",
+            "animation-direction",
+            "animation-fill-mode",
+            "animation-play-state",
+        ],
     },
 ];

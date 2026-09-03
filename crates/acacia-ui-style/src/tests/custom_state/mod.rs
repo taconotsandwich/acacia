@@ -175,3 +175,37 @@ fn a_rule_with_a_malformed_state_selector_is_dropped_with_a_diagnostic() {
         .count();
     assert_eq!(refusals, 1, "the author is told which selector was dropped");
 }
+
+#[test]
+fn a_rule_reports_every_state_its_selectors_ask_about() {
+    let sheet = parse_stylesheet(
+        ".panel:state(open) .row:state(busy), .panel:state(open):not(:state(closing)) { opacity: 0.5; }",
+    )
+    .expect("the selectors are ones the engine parses");
+    let rule = sheet.rules.first().expect("the sheet holds one rule");
+
+    let mut names = rule
+        .custom_states()
+        .into_iter()
+        .map(|state| custom_state_name(state).expect("a parsed state was interned"))
+        .collect::<Vec<_>>();
+    names.sort();
+
+    assert_eq!(
+        names,
+        ["busy", "closing", "open"],
+        "every state the rule reads is reported once, including one inside `:not()`"
+    );
+}
+
+#[test]
+fn a_rule_that_asks_about_no_state_reports_none() {
+    let sheet =
+        parse_stylesheet(".panel:hover::before { content: \"x\"; }").expect("supported selector");
+    let rule = sheet.rules.first().expect("the sheet holds one rule");
+
+    assert!(
+        rule.custom_states().is_empty(),
+        "an interaction pseudo-class is not a custom state"
+    );
+}

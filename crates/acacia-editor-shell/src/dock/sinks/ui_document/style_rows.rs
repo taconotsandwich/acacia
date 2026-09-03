@@ -42,17 +42,11 @@ pub(super) fn ui_document_style_sources(
 }
 
 pub(super) fn ui_document_style_property_rows(
-    snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
-    source_file: &Path,
-    markup: &str,
     source: &acacia_editor::ui_document::UiSourceDocument,
     selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
+    sources: &[UiDocumentStyleSource],
 ) -> Vec<InspectorRow> {
-    let sources = match ui_document_style_sources(snapshot, source_file, markup, source) {
-        Ok(sources) => sources,
-        Err(message) => return vec![ui_style_error_row(asset, selected, &message)],
-    };
     let source_refs = sources
         .iter()
         .map(|source| acacia_editor::ui_document::UiStylesheetSource {

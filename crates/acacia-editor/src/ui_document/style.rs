@@ -6,8 +6,14 @@ use super::{element_children, element_with_local_id, html_spans, local_id, UiDoc
 
 #[path = "style/css_spans.rs"]
 mod css_spans;
+#[path = "style/facts.rs"]
+mod facts;
 #[path = "style/selectors.rs"]
 mod selectors;
+
+pub use facts::{
+    ui_style_facts, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts,
+};
 
 use css_spans::{css_rule_spans, find_matching_css_close_brace};
 use selectors::{escape_css_identifier, StyleMatchTree};

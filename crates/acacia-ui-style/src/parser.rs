@@ -1,10 +1,11 @@
+use acacia_ui_api::UiStateId;
 use cssparser::ToCss;
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind,
     Parser, ParserInput, QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser,
     Token,
 };
-use selectors::parser::ParseRelative;
+use selectors::parser::{Component, ParseRelative, Selector};
 use selectors::SelectorList;
 
 use crate::keyframes::KeyframesRule;
@@ -12,7 +13,7 @@ use crate::media::container::{ContainerCondition, QueryContainers};
 use crate::media::parse::{container_condition, media_condition};
 use crate::media::{MediaCondition, MediaEnvironment};
 use crate::property::*;
-use crate::selector::{AcaciaSelector, SelectorParser};
+use crate::selector::{AcaciaSelector, PseudoClass, SelectorParser};
 use crate::specified::{self, Declaration, SpecifiedOrigin};
 
 pub(crate) mod advanced;
@@ -168,6 +169,43 @@ impl StyleRule {
                 specificity: selector.specificity(),
             })
             .collect()
+    }
+
+    /// The custom states this rule's selectors ask about, each named once.
+    ///
+    /// A `:state(name)` carries the identifier the name was interned under
+    /// rather than the name, so a reader that wants names asks the store for
+    /// them. Authoring is the caller: an inspector saying which states a
+    /// document's rules key off reads them from the rules the engine parsed,
+    /// so a state exists exactly when a rule asks about it and no second
+    /// spelling of `:state()` is kept anywhere.
+    pub fn custom_states(&self) -> Vec<UiStateId> {
+        let mut states = Vec::new();
+        for selector in self.selectors.slice() {
+            collect_custom_states(selector, &mut states);
+        }
+        states
+    }
+}
+
+/// Append every custom state `selector` asks about that is not already listed.
+fn collect_custom_states(selector: &Selector<AcaciaSelector>, states: &mut Vec<UiStateId>) {
+    for component in selector.iter_raw_match_order() {
+        match component {
+            Component::NonTSPseudoClass(PseudoClass::State(state)) => {
+                if !states.contains(state) {
+                    states.push(*state);
+                }
+            }
+            // `:not()` is the one selector list this parser builds, and a
+            // state written inside one is still a state the rule reads.
+            Component::Negation(nested) => {
+                for selector in nested.slice() {
+                    collect_custom_states(selector, states);
+                }
+            }
+            _ => {}
+        }
     }
 }
 

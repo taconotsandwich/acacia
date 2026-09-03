@@ -11,6 +11,8 @@ mod authoring;
 mod linked_stylesheet;
 #[path = "ui_document/outline.rs"]
 mod outline;
+#[path = "ui_document/style_facts.rs"]
+mod style_facts;
 #[path = "ui_document/style_rows.rs"]
 mod style_rows;
 
@@ -28,7 +30,8 @@ use outline::{
     read_ui_document_source, selected_ui_element, ui_document_element_row, ui_document_header_row,
     MISSING_AUTHORING_IDS,
 };
-use style_rows::ui_document_style_property_rows;
+use style_facts::ui_document_style_fact_rows;
+use style_rows::{ui_document_style_property_rows, ui_document_style_sources};
 
 #[derive(Debug)]
 pub(super) struct UiDocumentRows {
@@ -105,14 +108,17 @@ pub(super) fn ui_document_inspector_rows(
                         && selected.id == requested_element_id;
                     let detail_rows = ui_document_element_detail_rows(asset, selected);
                     let authoring_rows = ui_document_authoring_rows(asset, selected, &markup);
-                    let style_rows = ui_document_style_property_rows(
-                        snapshot,
-                        asset,
-                        &source_file,
-                        &markup,
-                        &source,
-                        selected,
-                    );
+                    // The style sources are read once and shown twice: as the
+                    // values that resolve onto this element, and as what the
+                    // sheets themselves declare.
+                    let (style_rows, style_fact_rows) =
+                        match ui_document_style_sources(snapshot, &source_file, &markup, &source) {
+                            Ok(sources) => (
+                                ui_document_style_property_rows(asset, &source, selected, &sources),
+                                ui_document_style_fact_rows(asset, selected, &sources),
+                            ),
+                            Err(message) => (vec![ui_document_error_row(&message)], Vec::new()),
+                        };
                     let outline_rows = outline
                         .iter()
                         .map(|row| ui_document_element_row(asset, row, selected.id.as_str()))
@@ -121,12 +127,14 @@ pub(super) fn ui_document_inspector_rows(
                         rows.extend(detail_rows);
                         rows.extend(authoring_rows);
                         rows.extend(style_rows);
+                        rows.extend(style_fact_rows);
                         rows.extend(outline_rows);
                     } else {
                         rows.extend(outline_rows);
                         rows.extend(detail_rows);
                         rows.extend(authoring_rows);
                         rows.extend(style_rows);
+                        rows.extend(style_fact_rows);
                     }
                 } else if outline.is_empty() {
                     rows.push(ui_document_error_row(

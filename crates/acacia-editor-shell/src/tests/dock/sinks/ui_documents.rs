@@ -138,6 +138,8 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
             "Visual",
             "Typography",
             "Interaction",
+            "Content",
+            "Motion",
             "CSS Source"
         ]
     );
