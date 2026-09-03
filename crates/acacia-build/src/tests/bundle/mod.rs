@@ -184,7 +184,9 @@ fn test_bundle_ios() {
     assert!(pbxproj.contains("\"-lobjc\","));
     assert!(pbxproj.contains("\"-liconv\","));
     assert!(!pbxproj.contains("-force_load"));
-    assert!(pbxproj.contains("\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\","));
+    assert!(pbxproj.contains(
+        "\"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)\","
+    ));
 }
 
 #[test]

@@ -411,7 +411,7 @@ pub(super) fn ios_pbxproj(
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
                 LIBRARY_SEARCH_PATHS = (
                     "$(PROJECT_DIR)/Libraries",
-                    "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
+                    "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
                 );
                 OTHER_LDFLAGS = (
 {other_ldflags}
@@ -432,7 +432,7 @@ pub(super) fn ios_pbxproj(
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
                 LIBRARY_SEARCH_PATHS = (
                     "$(PROJECT_DIR)/Libraries",
-                    "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
+                    "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
                 );
                 OTHER_LDFLAGS = (
 {other_ldflags}
