@@ -46,23 +46,27 @@ fn transition_system_reuses_empty_node_scratch() {
     state.transitions.insert(
         0,
         vec![transition::TransitionState {
-            property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
-            start_value: transition::AnimatableValue::Float(0.0),
-            end_value: transition::AnimatableValue::Float(1.0),
+            segment: transition::Segment {
+                property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
+                start: transition::AnimatableValue::Float(0.0),
+                end: transition::AnimatableValue::Float(1.0),
+                duration_secs: 0.1,
+                timing: acacia_ui_style::property::TimingFunction::Linear,
+            },
             start_time_secs: -1.0,
-            duration_secs: 0.1,
-            timing_function: acacia_ui_style::property::TimingFunction::Linear,
         }],
     );
     state.transitions.insert(
         99,
         vec![transition::TransitionState {
-            property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
-            start_value: transition::AnimatableValue::Float(0.0),
-            end_value: transition::AnimatableValue::Float(1.0),
+            segment: transition::Segment {
+                property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
+                start: transition::AnimatableValue::Float(0.0),
+                end: transition::AnimatableValue::Float(1.0),
+                duration_secs: 0.1,
+                timing: acacia_ui_style::property::TimingFunction::Linear,
+            },
             start_time_secs: -1.0,
-            duration_secs: 0.1,
-            timing_function: acacia_ui_style::property::TimingFunction::Linear,
         }],
     );
     let mut store = UiDocumentStore::new();

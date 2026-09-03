@@ -1,4 +1,5 @@
-use acacia_ui_style::{Color, CssProperty, LengthPercentageAuto, Sides, Transition};
+use acacia_ui_style::property::TimingFunction;
+use acacia_ui_style::{Color, CssProperty, LengthPercentageAuto, Sides, Transition, UiPropertyId};
 
 use super::*;
 
@@ -38,104 +39,6 @@ fn red() -> Color {
     }
 }
 
-// -- Easing tests -------------------------------------------------------
-
-#[test]
-fn linear_easing_identity() {
-    assert!((apply_easing(TimingFunction::Linear, 0.0)).abs() < 1e-6);
-    assert!((apply_easing(TimingFunction::Linear, 0.5) - 0.5).abs() < 1e-6);
-    assert!((apply_easing(TimingFunction::Linear, 1.0) - 1.0).abs() < 1e-6);
-}
-
-#[test]
-fn ease_endpoints() {
-    assert!((apply_easing(TimingFunction::Ease, 0.0)).abs() < 1e-6);
-    assert!((apply_easing(TimingFunction::Ease, 1.0) - 1.0).abs() < 1e-6);
-}
-
-#[test]
-fn ease_in_endpoints() {
-    assert!((apply_easing(TimingFunction::EaseIn, 0.0)).abs() < 1e-6);
-    assert!((apply_easing(TimingFunction::EaseIn, 1.0) - 1.0).abs() < 1e-6);
-}
-
-#[test]
-fn ease_out_endpoints() {
-    assert!((apply_easing(TimingFunction::EaseOut, 0.0)).abs() < 1e-6);
-    assert!((apply_easing(TimingFunction::EaseOut, 1.0) - 1.0).abs() < 1e-6);
-}
-
-#[test]
-fn ease_in_out_endpoints() {
-    assert!((apply_easing(TimingFunction::EaseInOut, 0.0)).abs() < 1e-6);
-    assert!((apply_easing(TimingFunction::EaseInOut, 1.0) - 1.0).abs() < 1e-6);
-}
-
-#[test]
-fn ease_in_out_midpoint_near_half() {
-    // EaseInOut is symmetric, so at t=0.5 the output should be ~0.5
-    let mid = apply_easing(TimingFunction::EaseInOut, 0.5);
-    assert!((mid - 0.5).abs() < 0.05, "EaseInOut(0.5) = {mid}");
-}
-
-#[test]
-fn ease_monotonically_increasing() {
-    let mut prev = 0.0;
-    for i in 1..=100 {
-        let t = i as f32 / 100.0;
-        let v = apply_easing(TimingFunction::Ease, t);
-        assert!(v >= prev - 1e-6, "Ease not monotone at t={t}: {v} < {prev}");
-        prev = v;
-    }
-}
-
-// -- Float interpolation ------------------------------------------------
-
-#[test]
-fn interpolate_float() {
-    let a = AnimatableValue::Float(0.0);
-    let b = AnimatableValue::Float(10.0);
-    match interpolate(&a, &b, 0.0) {
-        AnimatableValue::Float(v) => assert!((v).abs() < 1e-6),
-        _ => panic!("expected Float"),
-    }
-    match interpolate(&a, &b, 0.5) {
-        AnimatableValue::Float(v) => assert!((v - 5.0).abs() < 1e-6),
-        _ => panic!("expected Float"),
-    }
-    match interpolate(&a, &b, 1.0) {
-        AnimatableValue::Float(v) => assert!((v - 10.0).abs() < 1e-6),
-        _ => panic!("expected Float"),
-    }
-}
-
-// -- Color interpolation ------------------------------------------------
-
-#[test]
-fn interpolate_color() {
-    let a = AnimatableValue::Color(Color {
-        r: 0.0,
-        g: 0.0,
-        b: 0.0,
-        a: 1.0,
-    });
-    let b = AnimatableValue::Color(Color {
-        r: 1.0,
-        g: 1.0,
-        b: 1.0,
-        a: 1.0,
-    });
-    match interpolate(&a, &b, 0.5) {
-        AnimatableValue::Color(c) => {
-            assert!((c.r - 0.5).abs() < 1e-6);
-            assert!((c.g - 0.5).abs() < 1e-6);
-            assert!((c.b - 0.5).abs() < 1e-6);
-            assert!((c.a - 1.0).abs() < 1e-6);
-        }
-        _ => panic!("expected Color"),
-    }
-}
-
 // -- Starting transitions -----------------------------------------------
 
 #[test]
@@ -150,10 +53,10 @@ fn a_declared_transition_starts_when_its_own_property_changes() {
     detect_transitions(&old, &new, &mut active, 1.0);
 
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].property, longhand("opacity"));
-    assert_eq!(active[0].start_value, AnimatableValue::Float(1.0));
-    assert_eq!(active[0].end_value, AnimatableValue::Float(0.5));
-    assert_eq!(active[0].duration_secs, 0.2);
+    assert_eq!(active[0].segment.property, longhand("opacity"));
+    assert_eq!(active[0].segment.start, AnimatableValue::Float(1.0));
+    assert_eq!(active[0].segment.end, AnimatableValue::Float(0.5));
+    assert_eq!(active[0].segment.duration_secs, 0.2);
     assert_eq!(active[0].start_time_secs, 1.0);
 }
 
@@ -199,7 +102,10 @@ fn a_shorthand_transitions_every_longhand_it_writes() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0);
 
-    let animated: Vec<UiPropertyId> = active.iter().map(|ts| ts.property).collect();
+    let animated: Vec<UiPropertyId> = active
+        .iter()
+        .map(|active| active.segment.property)
+        .collect();
     assert_eq!(
         animated,
         acacia_ui_style::shorthand_longhands("border-color")
@@ -218,7 +124,10 @@ fn all_transitions_every_interpolating_property_that_changed() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0);
 
-    let animated: Vec<UiPropertyId> = active.iter().map(|ts| ts.property).collect();
+    let animated: Vec<UiPropertyId> = active
+        .iter()
+        .map(|active| active.segment.property)
+        .collect();
     assert_eq!(animated, [longhand("color"), longhand("opacity")]);
 }
 
@@ -241,19 +150,21 @@ fn a_value_with_no_pixel_form_starts_no_transition() {
     };
     detect_transitions(&sized, &new, &mut active, 0.0);
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].start_value, AnimatableValue::Float(50.0));
-    assert_eq!(active[0].end_value, AnimatableValue::Float(100.0));
+    assert_eq!(active[0].segment.start, AnimatableValue::Float(50.0));
+    assert_eq!(active[0].segment.end, AnimatableValue::Float(100.0));
 }
 
 #[test]
 fn reversing_a_transition_starts_from_the_value_on_screen() {
     let mut active = vec![TransitionState {
-        property: longhand("opacity"),
-        start_value: AnimatableValue::Float(0.0),
-        end_value: AnimatableValue::Float(1.0),
+        segment: Segment {
+            property: longhand("opacity"),
+            start: AnimatableValue::Float(0.0),
+            end: AnimatableValue::Float(1.0),
+            duration_secs: 1.0,
+            timing: TimingFunction::Linear,
+        },
         start_time_secs: 0.0,
-        duration_secs: 1.0,
-        timing_function: TimingFunction::Linear,
     }];
     let old = ComputedStyle::default();
     let new = ComputedStyle {
@@ -266,7 +177,7 @@ fn reversing_a_transition_starts_from_the_value_on_screen() {
     detect_transitions(&old, &new, &mut active, 0.5);
 
     assert_eq!(active.len(), 1, "the reversed transition replaces the old");
-    assert_eq!(active[0].start_value, AnimatableValue::Float(0.5));
-    assert_eq!(active[0].end_value, AnimatableValue::Float(0.0));
+    assert_eq!(active[0].segment.start, AnimatableValue::Float(0.5));
+    assert_eq!(active[0].segment.end, AnimatableValue::Float(0.0));
     assert_eq!(active[0].start_time_secs, 0.5);
 }

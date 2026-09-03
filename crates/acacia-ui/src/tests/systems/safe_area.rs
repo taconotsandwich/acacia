@@ -200,7 +200,7 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
     let on_primary = world.spawn();
     let on_second = world.spawn();
     {
-        let mut store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UiDocumentStore>();
         store.insert(on_primary, canvas_on_window(&doc, PRIMARY_WINDOW_ID));
         store.insert(on_second, canvas_on_window(&doc, second));
     }
@@ -213,7 +213,7 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
         element(store.get(on_primary).unwrap(), "#top")
     };
     {
-        let mut store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UiDocumentStore>();
         poison(store.get_mut(on_primary).unwrap(), &[top]);
         poison(store.get_mut(on_second).unwrap(), &[top]);
     }

@@ -34,3 +34,4 @@ include!("accessibility.rs");
 include!("media_queries.rs");
 include!("container_queries.rs");
 include!("safe_area.rs");
+include!("interpolation.rs");

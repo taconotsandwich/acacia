@@ -4,9 +4,10 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
+use acacia_ui_style::animation::{self, Composited};
 use acacia_ui_style::{
-    condition_flip_readers, damage_between, descriptor, Display, HoverKind, MediaEnvironment,
-    PointerKind, SafeArea, StyleContext, StyleResolver, UiDamage, Viewport,
+    condition_flip_readers, damage_between, Display, HoverKind, MediaEnvironment, PointerKind,
+    SafeArea, StyleContext, StyleResolver, UiDamage, Viewport,
 };
 
 use crate::containers::Containers;
@@ -575,56 +576,30 @@ pub(super) fn tick_transitions_for_canvas(
 
         let mut any_layout = false;
         let mut any_paint = false;
-        // Track whether a compositor-promoted opacity transition completed
-        // this frame so we can bake the final value back into the cache.
-        let mut compositor_opacity_completed = false;
 
-        transitions.retain(|ts| {
-            let Some(row) = descriptor(ts.property) else {
-                return false;
-            };
-            let elapsed = (time_secs - ts.start_time_secs) as f32;
-            let raw_t = (elapsed / ts.duration_secs).clamp(0.0, 1.0);
-            let eased_t = transition::apply_easing(ts.timing_function, raw_t);
-            let value = transition::interpolate(&ts.start_value, &ts.end_value, eased_t);
+        transitions.retain(|active| {
+            let sample = animation::sample(
+                &mut node.computed_style,
+                &active.segment,
+                active.elapsed(time_secs),
+            );
 
-            // Compositor layer promotion: a promoted property updates a
-            // separate multiplier instead of dirtying the paint cache.
-            if row.damage().contains(UiDamage::COMPOSITE) {
-                if let transition::AnimatableValue::Float(v) = &value {
-                    if raw_t < 1.0 {
-                        // Mid-transition: store the interpolated opacity
-                        // without marking the node dirty.
-                        compositor_opacity.insert(node_idx, *v);
-                        // Still apply to computed_style so reads reflect
-                        // the current value, but do NOT mark paint dirty.
-                        row.set_animatable_value(&mut node.computed_style, &value);
-                        return true; // keep transition alive
-                    }
-                    // Transition complete: apply final value and schedule
-                    // a repaint so the geometry cache bakes the final
-                    // opacity into the instances.
-                    row.set_animatable_value(&mut node.computed_style, &value);
-                    compositor_opacity_completed = true;
-                    return false; // remove transition
+            // A promoted property is carried by the compositor as a separate
+            // multiplier while it moves, and handed back when it stops.
+            match sample.composited {
+                Composited::No => {}
+                Composited::Multiply(value) => {
+                    compositor_opacity.insert(node_idx, value);
+                }
+                Composited::Done => {
+                    compositor_opacity.remove(&node_idx);
                 }
             }
 
-            row.set_animatable_value(&mut node.computed_style, &value);
-
-            // An interpolated value costs exactly what its own row declares;
-            // a layout rebuild repaints on its own.
-            any_layout |= row.damage().contains(UiDamage::LAYOUT);
-            any_paint |= row.damage().contains(UiDamage::PAINT);
-
-            // Keep the transition if not yet complete.
-            raw_t < 1.0
+            any_layout |= sample.damage.contains(UiDamage::LAYOUT);
+            any_paint |= sample.damage.contains(UiDamage::PAINT);
+            sample.running
         });
-
-        if compositor_opacity_completed {
-            compositor_opacity.remove(&node_idx);
-            any_paint = true;
-        }
 
         if any_paint {
             node.mark(DirtyFlags::PAINT_DIRTY);

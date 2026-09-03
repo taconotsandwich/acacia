@@ -15,7 +15,7 @@ pub mod specified;
 pub mod units;
 
 pub use acacia_ui_api::UiPropertyId;
-pub use animation::{interpolate, AnimatableValue};
+pub use animation::{AnimatableValue, Composited, Sample, Segment};
 pub use authoring::{
     style_authoring_fragment, STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION,
 };
