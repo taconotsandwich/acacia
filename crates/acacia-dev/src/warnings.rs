@@ -76,7 +76,6 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-physics3d",
     "acacia-physics3d-rapier",
     "acacia-pkg",
-    "acacia-play-child",
     "acacia-post",
     "acacia-process-supervisor",
     "acacia-profiler",
@@ -135,6 +134,7 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
     "acacia-editor-shell",
     "acacia-editor-theme",
     "acacia-launcher",
+    "acacia-play-child",
 ];
 
 /// The package-qualified features that a `required-features` Cargo target needs
