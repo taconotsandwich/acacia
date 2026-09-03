@@ -1,12 +1,12 @@
 //! Guard-carrying borrows of one entity's component row, by component id.
 //!
 //! These are the by-id counterparts of [`WorldAccess::get_component`]: where
-//! the pointer accessors compute an address through a *momentary* column guard
-//! and hand the address to a caller that dereferences it under no lock at all,
-//! a [`ComponentRow`] / [`ComponentRowMut`] *keeps* the guard. The borrow and
-//! the projection taken out of it therefore have one lifetime and cannot come
-//! apart: an overlapping borrow of the same column raises the cell's designed
-//! panic instead of aliasing the row.
+//! [`WorldAccess::get_component_ptr_by_id`] computes an address and hands it to
+//! a caller that dereferences it under no lock at all, a [`ComponentRow`] /
+//! [`ComponentRowMut`] *keeps* the column guard. The borrow and the projection
+//! taken out of it therefore have one lifetime and cannot come apart: an
+//! overlapping borrow of the same column raises the cell's designed panic
+//! instead of aliasing the row.
 //!
 //! The id-keyed shape exists for the boundaries that resolve components by
 //! name rather than by `TypeId` - a plugin's script context, an FFI adapter -
@@ -16,6 +16,7 @@
 //! is that the caller can keep the guard alive while it does so.
 //!
 //! [`WorldAccess::get_component`]: super::WorldAccess::get_component
+//! [`WorldAccess::get_component_ptr_by_id`]: super::WorldAccess::get_component_ptr_by_id
 
 use acacia_core::{ComponentTypeId, Entity};
 
@@ -58,9 +59,9 @@ impl<'w> ComponentRow<'w> {
 /// write guard for as long as the value lives.
 ///
 /// The row is marked changed once, when the borrow is taken, exactly as
-/// [`WorldAccess::component_ptr_mut_by_id`] marks it.
+/// [`WorldAccess::with_component_mut_by_id`] marks it.
 ///
-/// [`WorldAccess::component_ptr_mut_by_id`]: super::WorldAccess::component_ptr_mut_by_id
+/// [`WorldAccess::with_component_mut_by_id`]: super::WorldAccess::with_component_mut_by_id
 pub struct ComponentRowMut<'w> {
     column: BorrowMut<'w, OwnedColumn>,
     row: usize,
@@ -104,7 +105,7 @@ impl<'w> WorldAccess<'w> {
     /// lives raises the cell's designed panic.
     ///
     /// The row is marked changed through the same `&self` change-tracker path
-    /// [`component_ptr_mut_by_id`](Self::component_ptr_mut_by_id) uses, after
+    /// [`with_component_mut_by_id`](Self::with_component_mut_by_id) uses, after
     /// the guard is taken so a refused borrow marks nothing.
     ///
     /// The caller must have declared write access to `type_id`.

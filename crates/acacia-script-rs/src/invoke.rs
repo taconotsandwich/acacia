@@ -73,7 +73,9 @@ impl FrameTiming {
 /// the world for the whole call - and is used for nothing else: both pointers
 /// the thunk receives derive from one shared [`WorldAccess`] formed from it
 /// first, so no unique reborrow of the world sits between the instance
-/// pointer's creation and the thunk's write through it.
+/// pointer's creation and the thunk's write through it. The instance's own
+/// column stays exclusively borrowed for the whole call, so the address the
+/// thunk writes through is backed by a live guard rather than by a promise.
 ///
 /// Returns `true` if the callback ran to completion, `false` if the instance was
 /// absent or the callback panicked (in which case it was logged and skipped).
@@ -92,11 +94,13 @@ pub(crate) fn invoke_callback(
     // reference makes it unreachable for the rest of the dispatch.
     let world = WorldAccess::from_shared(&*world);
     // `cid`'s column stores the script type; `entity` is alive here, and `None`
-    // (dead or absent) just skips. The momentary column guard the projection
-    // takes marks the row changed and is released before the thunk runs.
-    let Some(instance) = world.component_ptr_mut_by_id_unasserted(entity, cid) else {
+    // (dead or absent) just skips. The projection marks the row changed and
+    // keeps the column's exclusive guard: `instance` holds it until this
+    // function returns, which is what keeps the address below unaliased.
+    let Some(mut instance) = world.component_row_mut_by_id_unasserted(entity, cid) else {
         return false;
     };
+    let instance_ptr = instance.as_mut_ptr();
     let mut ctx = ScriptCtx::new(
         entity,
         timing.delta_time,
@@ -107,12 +111,16 @@ pub(crate) fn invoke_callback(
     )
     .for_instance(cid);
 
-    // SAFETY: `instance` is a live instance of the script type and `ctx` a live
-    // `ScriptCtx` over the same world, both derived from the shared `world`
-    // above; the dispatcher's `&mut World` keeps every other reader and writer
-    // out for the whole call, and structural commands are deferred. The thunk
-    // catches user panics before returning across the plugin boundary.
-    let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
+    // SAFETY: `instance_ptr` addresses a live instance of the script type and
+    // `ctx` is a live `ScriptCtx` over the same world, both derived from the
+    // shared `world` above. `instance` holds `cid`'s column write guard for the
+    // whole statement, so the address stays backed by that borrow and any
+    // overlapping reach through `ctx` raises the cell's panic rather than
+    // aliasing the row; the context refuses the instance's own row outright.
+    // The dispatcher's `&mut World` keeps every other reader and writer out for
+    // the whole call, and structural commands are deferred. The thunk catches
+    // user panics before returning across the plugin boundary.
+    let status = unsafe { thunk(instance_ptr.cast(), &mut ctx as *mut ScriptCtx) };
     if status.is_ok() {
         true
     } else {
@@ -153,10 +161,12 @@ pub(crate) unsafe fn invoke_callback_declared(
     // `cid` is the script's own column - a declared write via the
     // implicit self-access - and `entity` is a live instance in it, so the cell
     // is the unique writer of this row for the dispatch. `None` (dead/absent)
-    // just skips.
-    let Some(instance) = cell.component_ptr_mut_by_id(entity, cid) else {
+    // just skips. `instance` keeps that column's write guard for the whole
+    // dispatch, so no second borrow of it can be taken while the thunk runs.
+    let Some(mut instance) = cell.component_row_mut_by_id(entity, cid) else {
         return false;
     };
+    let instance_ptr = instance.as_mut_ptr();
     // The caller's contract makes `cell`/`access`/`seams` live and
     // correctly-scoped for the context's whole life.
     let mut ctx = ScriptCtx::new_declared(
@@ -172,10 +182,13 @@ pub(crate) unsafe fn invoke_callback_declared(
     )
     .for_instance(cid);
 
-    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
-    // declared `ScriptCtx` over the same world; structural commands are
-    // deferred, and the thunk catches user panics inside the plugin image.
-    let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
+    // SAFETY: `instance_ptr` addresses a live instance of the script type, kept
+    // exclusively borrowed by `instance` for the whole statement; `ctx` is a
+    // live declared `ScriptCtx` over the same world, which refuses the
+    // instance's own row and raises the cell's panic on any other overlapping
+    // borrow of that column; structural commands are deferred, and the thunk
+    // catches user panics inside the plugin image.
+    let status = unsafe { thunk(instance_ptr.cast(), &mut ctx as *mut ScriptCtx) };
     if status.is_ok() {
         true
     } else {

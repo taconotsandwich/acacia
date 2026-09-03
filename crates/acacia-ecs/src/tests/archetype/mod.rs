@@ -390,17 +390,15 @@ fn scoped_slot_projects_typed_row_and_returns_closure_result() {
 }
 
 #[test]
-fn scoped_slot_address_matches_pointer_path() {
+fn scoped_slot_address_matches_the_row_address() {
     let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
 
-    let pointer_path = table
-        .column_ptr_at_mut_shared(u32_tid, 1)
-        .expect("u32 column");
+    let shared_path = table.column_ptr_at(u32_tid, 1).expect("u32 column");
     let scoped = table
         .with_column_slot_mut(u32_tid, 1, |mut slot| slot.as_mut_ptr())
         .expect("u32 column");
 
-    assert_eq!(scoped, pointer_path);
+    assert_eq!(scoped.cast_const(), shared_path);
 }
 
 #[test]
@@ -452,7 +450,7 @@ fn nested_exclusive_borrow_inside_scoped_slot_panics() {
     let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5)]);
 
     table.with_column_slot_mut(u32_tid, 0, |_slot| {
-        let _ = table.column_ptr_at_mut_shared(u32_tid, 0);
+        let _ = table.get_owned_column_mut(u32_tid);
     });
 }
 

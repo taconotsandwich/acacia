@@ -260,22 +260,6 @@ impl ArchetypeTable {
             .map(|column| column.ptr_at_mut(row))
     }
 
-    /// Compute the address of row `row` of `type_id`'s column through a momentary
-    /// exclusive borrow of the column cell. Panics (with the cell's name) if any
-    /// guard on that column is live. The returned pointer is a value: it is valid
-    /// only while no structural mutation runs, and dereferencing it is the
-    /// caller's boundary contract.
-    #[inline]
-    pub(crate) fn column_ptr_at_mut_shared(
-        &self,
-        type_id: ComponentTypeId,
-        row: usize,
-    ) -> Option<*mut u8> {
-        let column = self.columns.get(&type_id)?;
-        let mut column = column.borrow_mut();
-        Some(column.ptr_at_mut(row))
-    }
-
     /// Run `f` on row `row` of `type_id`'s column while holding that column's
     /// exclusive guard. The guard is taken before `f` starts and released only
     /// after it returns, so every projection of the slot is backed by a live

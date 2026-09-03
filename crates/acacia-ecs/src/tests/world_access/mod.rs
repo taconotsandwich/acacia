@@ -97,7 +97,7 @@ fn get_component_projects_typed_storage() {
 }
 
 #[test]
-fn get_component_ptr_mut_projects_mutable_storage() {
+fn component_row_mut_projects_mutable_storage() {
     #[derive(Debug, PartialEq)]
     struct Position(i32);
     impl crate::Component for Position {
@@ -118,10 +118,11 @@ fn get_component_ptr_mut_projects_mutable_storage() {
     let _debug_scope = debug_access_scope(&access);
 
     let cell = WorldAccess::from_world(&mut world);
-    let ptr = cell
-        .component_ptr_mut_by_id(entity, ComponentTypeId::of::<Position>())
+    let mut row = cell
+        .component_row_mut_by_id(entity, ComponentTypeId::of::<Position>())
         .expect("position must exist");
-    assert!(!ptr.is_null());
+    assert!(!row.as_mut_ptr().is_null());
+    drop(row);
     world
         .get_mut::<Position>(entity)
         .expect("position must exist")
@@ -266,7 +267,7 @@ fn nested_exclusive_borrow_inside_with_component_mut_panics() {
 
     let cell = WorldAccess::from_world(&mut world);
     cell.with_component_mut_by_id(entity, id, |_slot| {
-        let _ = cell.component_ptr_mut_by_id(entity, id);
+        let _ = cell.component_row_mut_by_id(entity, id);
     });
 }
 

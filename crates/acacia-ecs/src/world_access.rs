@@ -356,43 +356,15 @@ impl<'w> WorldAccess<'w> {
             .column_ptr_at(type_id, row)
     }
 
-    /// Exclusive raw pointer to `entity`'s `type_id` component, or `None` if the
-    /// entity is dead or lacks the column. Marks the row changed through the
-    /// column's atomic change trackers (the same `&self` mark path a concurrent
-    /// `Query<&mut T>` fetch uses), so two disjoint declared writers never race
-    /// on the trackers or alias each other's rows.
-    ///
-    /// The caller must have declared write access to `type_id`. The returned
-    /// pointer is valid only while no structural mutation runs; dereferencing
-    /// it is the boundary caller's contract.
-    pub fn component_ptr_mut_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<*mut u8> {
-        #[cfg(debug_assertions)]
-        assert_component_write(type_id);
-        let (archetype_id, row) = self.world.entity_location(entity)?;
-        let table = self.world.archetypes().get(archetype_id);
-        if !table.has_component(type_id) {
-            return None;
-        }
-        // Mark changed through the atomic trackers with a freshly-bumped cursor,
-        // mirroring the exclusive `World::component_ptr_mut_by_id` path but
-        // via the shared-`&self` `mark_changed`, which is safe under concurrent
-        // disjoint writers.
-        let cursor = self.next_change_cursor();
-        table.mark_changed(type_id, row, cursor);
-        table.column_ptr_at_mut_shared(type_id, row)
-    }
-
     /// Run `f` on `entity`'s `type_id` component while that component's column
     /// is exclusively borrowed. The entity is resolved and the row marked
-    /// changed with a fresh cursor under the same debug access assertion as
-    /// `component_ptr_mut_by_id`; the column guard is then held across the
-    /// whole of `f`, so a nested borrow of the same column from inside `f`
-    /// panics naming the cell instead of aliasing the row. `None` when the
-    /// entity is dead or lacks the column; `f` does not run in that case.
+    /// changed with a fresh cursor through the column's atomic change trackers
+    /// (the same `&self` mark path a concurrent `Query<&mut T>` fetch uses), so
+    /// two disjoint declared writers never race on the trackers. The column
+    /// guard is then held across the whole of `f`, so a nested borrow of the
+    /// same column from inside `f` panics naming the cell instead of aliasing
+    /// the row. `None` when the entity is dead or lacks the column; `f` does
+    /// not run in that case.
     ///
     /// The caller must have declared write access to `type_id`.
     pub fn with_component_mut_by_id<R>(
@@ -471,24 +443,6 @@ impl<'w> WorldAccess<'w> {
         }
 
         None
-    }
-
-    /// Mark and project a mutable component without debug access validation.
-    /// The returned pointer is valid only while no structural mutation runs;
-    /// dereferencing it is the boundary caller's contract.
-    pub fn component_ptr_mut_by_id_unasserted(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<*mut u8> {
-        let (archetype_id, row) = self.world.entity_location(entity)?;
-        let table = self.world.archetypes().get(archetype_id);
-        if !table.has_component(type_id) {
-            return None;
-        }
-        let cursor = self.next_change_cursor();
-        table.mark_changed(type_id, row, cursor);
-        table.column_ptr_at_mut_shared(type_id, row)
     }
 }
 

@@ -215,7 +215,7 @@ fn nested_exclusive_borrow_of_a_held_write_column_panics() {
 
     let cell = WorldAccess::from_world(&mut world);
     cell.with_split_borrow(entity, &access, |_view| {
-        let _ = cell.component_ptr_mut_by_id(entity, armor_id);
+        let _ = cell.component_row_mut_by_id(entity, armor_id);
     });
 }
 
@@ -243,7 +243,7 @@ fn nested_exclusive_borrow_of_a_held_read_column_panics() {
 
     let cell = WorldAccess::from_world(&mut world);
     cell.with_split_borrow(entity, &access, |_view| {
-        let _ = cell.component_ptr_mut_by_id_unasserted(entity, armor_id);
+        let _ = cell.component_row_mut_by_id_unasserted(entity, armor_id);
     });
 }
 
