@@ -37,18 +37,11 @@ pub(crate) fn seat_focus(
     if let Some(previous) = state.focused_node {
         state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
     }
+    // A control that gains focus starts with nothing selected; whatever seats
+    // the caret afterwards -- the press that focused it, or a caret write --
+    // places it.
+    state.selection = TextSelection::default();
     if let Some(next) = target {
-        // Only a text input carries an editable caret; a slider seats it at the
-        // origin.
-        state.caret = if control_kind(state.view(), next) == Some(ControlKind::TextInput) {
-            state
-                .direct_text_content(next)
-                .as_deref()
-                .map(str::len)
-                .unwrap_or(0)
-        } else {
-            0
-        };
         state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
     }
     let previous = state.focused_node;
@@ -74,6 +67,6 @@ pub(crate) fn replace_text(
     if state.write_text_at(control, text).is_err() {
         return None;
     }
-    state.caret = text.len();
+    state.selection = TextSelection::collapsed(text.len());
     Some(text.to_owned())
 }

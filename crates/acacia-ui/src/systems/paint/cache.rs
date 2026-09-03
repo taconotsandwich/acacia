@@ -67,7 +67,7 @@ pub(super) fn paint_node_cached(
     compositor_opacity: &HashMap<u32, f32>,
     composition: Option<&UiTextComposition>,
     focused_node: Option<u32>,
-    caret: usize,
+    selection: TextSelection,
     idx: u32,
     origin_x: f32,
     origin_y: f32,
@@ -101,13 +101,22 @@ pub(super) fn paint_node_cached(
     let control_text = control_shape_node
         .and_then(|text_node| shaped_text_keys.get(&text_node))
         .map_or("", |key| key.text.as_str());
-    let control_caret = active_composition.map_or(caret, UiTextComposition::display_caret);
+    let control_caret =
+        active_composition.map_or_else(|| selection.caret(), UiTextComposition::display_caret);
+    // The preedit a composition displays is not in the committed text the
+    // selection addresses, so a composing field highlights nothing and paints
+    // the composition's own caret instead.
+    let control_selection = match active_composition {
+        Some(_) => control_caret..control_caret,
+        None => selection.range(),
+    };
     let composition_range = active_composition.map(UiTextComposition::display_range);
     let text_input_paint = crate::systems::controls::TextInputPaintState {
         shaped: control_shaped,
         text: control_text,
         focused: focused_node == Some(idx),
         caret: control_caret,
+        selection: control_selection,
         composition_range,
     };
 
@@ -224,7 +233,7 @@ pub(super) fn paint_node_cached(
             compositor_opacity,
             composition,
             focused_node,
-            caret,
+            selection,
             child_idx,
             coordinates.child_origin[0],
             coordinates.child_origin[1],

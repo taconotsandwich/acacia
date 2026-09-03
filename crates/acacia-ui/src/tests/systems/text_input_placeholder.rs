@@ -94,7 +94,7 @@ fn empty_input_paints_its_placeholder_without_entering_the_document() {
             None,
             "the hint must not become the control's value"
         );
-        assert_eq!(state.caret, 0);
+        assert_eq!(state.selection.caret(), 0);
     }
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
 
@@ -138,7 +138,7 @@ fn focusing_an_empty_field_keeps_the_hint_and_leaves_the_caret_alone() {
     {
         let state = canvas(&world, entity);
         assert_eq!(state.focused_node, Some(input));
-        assert_eq!(state.caret, 0);
+        assert_eq!(state.selection.caret(), 0);
         assert_eq!(state.direct_text_content(input), None);
     }
     let glyphs = node_glyphs(&world, entity, input);
@@ -221,7 +221,7 @@ fn clearing_a_value_brings_the_placeholder_back() {
                 .is_empty(),
             "backspacing the last character empties the committed value"
         );
-        assert_eq!(state.caret, 0);
+        assert_eq!(state.selection.caret(), 0);
     }
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
     let glyphs = node_glyphs(&world, entity, input);

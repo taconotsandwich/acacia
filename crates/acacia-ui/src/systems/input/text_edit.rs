@@ -16,6 +16,33 @@ pub(super) fn clear_text_composition(state: &mut MountedUiInstance) {
     );
 }
 
+/// Seat `control`'s caret at the source position the pointer is over, in that
+/// canvas's coordinates. `extend` keeps the selection's anchor, so a drag grows
+/// the range the press that started it collapsed.
+pub(super) fn place_caret(
+    state: &mut MountedUiInstance,
+    control: u32,
+    position: [f32; 2],
+    extend: bool,
+) {
+    // While an IME composition is open the field displays preedit that is not
+    // in its committed text, so a position in what is displayed names nothing
+    // the selection can hold. The composition owns the caret until it ends.
+    if state.text_composition.is_some() {
+        return;
+    }
+    let Some(hit) = controls::text_input_hit(state, control, position) else {
+        return;
+    };
+    let mut selection = state.selection;
+    selection.place(hit.offset, hit.affinity, extend);
+    if selection == state.selection {
+        return;
+    }
+    state.selection = selection;
+    state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+}
+
 /// Reports the control's new committed text when this frame changed it. An
 /// uncommitted IME preedit never enters the document, so it never reports a
 /// change; the text a consumer reads is the text the control holds.
@@ -54,17 +81,19 @@ pub(super) fn apply_text_input_frame(
 
 fn apply_edit(state: &mut MountedUiInstance, focused: u32, committed: &str, keys: TextEditKeys) {
     let text = state.direct_text_content(focused).unwrap_or_default();
-    let (new_text, new_caret) =
-        acacia_ui_controls::apply_text_edit(&text, state.caret, committed, keys);
+    let (new_text, new_selection) =
+        acacia_ui_controls::apply_text_edit(&text, state.selection, committed, keys);
     if new_text != text {
         // The write goes to the control's own text slot and marks what it
         // costs; a control with mixed content has no slot and keeps what was
         // authored, so the caret does not move either.
         if state.write_text_at(focused, &new_text).is_ok() {
-            state.caret = new_caret;
+            state.selection = new_selection;
         }
-    } else if new_caret != state.caret {
-        state.caret = new_caret;
+    } else if new_selection != state.selection {
+        // Moving the caret or growing the selection repaints the control's own
+        // chrome; the text it stands in is untouched.
+        state.selection = new_selection;
         state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
     }
 }
@@ -87,7 +116,7 @@ fn sync_text_composition(
         .map(|active| active.anchor);
     let anchor = acacia_ui_controls::clamp_grapheme_boundary(
         &committed,
-        existing_anchor.unwrap_or(state.caret),
+        existing_anchor.unwrap_or_else(|| state.selection.caret()),
     );
     let selection = composition.selection.map(|(start, end)| {
         (

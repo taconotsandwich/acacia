@@ -14,7 +14,7 @@ use crate::action_stream::UiActionStream;
 use crate::canvas_state::UiTextComposition;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
-use acacia_ui_controls::{StepOp, TextEditKeys};
+use acacia_ui_controls::{StepOp, TextEditKeys, TextSelection};
 
 use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,

@@ -84,6 +84,20 @@ pub(super) fn read_input_frame(
             })
             .unwrap_or(false)
     };
+    // A modifier is a state, not an edge: shift is still shift on the frame the
+    // key it modifies fires, which is never the frame shift itself went down.
+    let key_held = |path: &str| {
+        input
+            .interner
+            .lookup(path)
+            .map(|id| {
+                input
+                    .raw_state
+                    .keyboard
+                    .is_held(acacia_input::ControlId(id))
+            })
+            .unwrap_or(false)
+    };
     let either = |left: &str, right: &str| key_down(left) || key_down(right);
     let mut modifiers = UiActionModifiers::EMPTY;
     if either("Keyboard/LeftShift", "Keyboard/RightShift") {
@@ -109,6 +123,9 @@ pub(super) fn read_input_frame(
             right: key_down("Keyboard/ArrowRight"),
             home: key_down("Keyboard/Home"),
             end: key_down("Keyboard/End"),
+            // Held shift turns navigation into selection rather than firing an
+            // edit of its own.
+            extend: key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift"),
         },
         // Slider stepping shares the arrow/home/end keys with text editing;
         // they route by focused control kind, so at most one consumer acts per

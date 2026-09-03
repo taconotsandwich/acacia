@@ -20,6 +20,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
+use acacia_ui_controls::TextSelection;
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree};
 use acacia_ui_paint::{PaintList, UiDynamicSourceId};
 use acacia_ui_style::{ComputedStyle, Declaration, PseudoState, Stylesheet};
@@ -244,8 +245,10 @@ pub struct MountedUiInstance {
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     pub focused_node: Option<u32>,
-    /// Caret position within the focused input's text as a UTF-8 byte position.
-    pub caret: usize,
+    /// What the focused input has selected, and where its caret is, as UTF-8
+    /// byte positions in that control's committed text. A collapsed selection
+    /// is a plain caret.
+    pub selection: TextSelection,
     /// Uncommitted IME display state for the focused text input. Kept out of the
     /// document so preedit text never becomes the input's value.
     pub(crate) text_composition: Option<UiTextComposition>,
@@ -304,7 +307,7 @@ impl MountedUiInstance {
             hovered_node: None,
             pressed_node: None,
             focused_node: None,
-            caret: 0,
+            selection: TextSelection::default(),
             text_composition: None,
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),

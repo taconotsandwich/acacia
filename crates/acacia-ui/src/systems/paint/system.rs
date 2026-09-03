@@ -42,7 +42,7 @@ pub fn ui_paint_system(world: &mut World) {
         let mut painter = UiPainter::new();
         let root = state.root();
         let focused_node = state.focused_node;
-        let caret = state.caret;
+        let selection = state.selection;
         paint_node_cached(
             MountedDom {
                 dom: &state.document.dom,
@@ -56,7 +56,7 @@ pub fn ui_paint_system(world: &mut World) {
             &state.compositor_opacity,
             state.text_composition.as_ref(),
             focused_node,
-            caret,
+            selection,
             root,
             0.0,
             0.0,

@@ -119,23 +119,10 @@ impl ShapedLine {
         let caret = caret.min(source.len());
 
         for glyph in &self.glyphs {
-            if caret == glyph.source_start {
-                return glyph_caret_x(glyph, 0.0);
-            }
-            if caret > glyph.source_start && caret < glyph.source_end {
-                let Some(cluster) = source.get(glyph.source_start..glyph.source_end) else {
-                    continue;
-                };
-                let mut before = 0;
-                let mut total = 0;
-                for (offset, _) in cluster.grapheme_indices(true) {
-                    if glyph.source_start + offset < caret {
-                        before += 1;
-                    }
-                    total += 1;
-                }
-                let offset = glyph.advance_width * before as f32 / total.max(1) as f32;
-                return glyph_caret_x(glyph, offset);
+            if caret == glyph.source_start
+                || (caret > glyph.source_start && caret < glyph.source_end)
+            {
+                return cluster_edge_x(glyph, source, caret);
             }
         }
 
@@ -143,12 +130,59 @@ impl ShapedLine {
         // last glyph in visual order, so resolve trailing edges separately.
         for glyph in &self.glyphs {
             if caret == glyph.source_end {
-                return glyph_caret_x(glyph, glyph.advance_width);
+                return cluster_edge_x(glyph, source, caret);
             }
         }
 
         0.0
     }
+}
+
+/// The visual x of one cluster edge: where a caret at source offset `caret`
+/// sits inside `glyph`. Offsets before the cluster answer its leading edge and
+/// offsets past it its trailing edge, so a caller that already knows which
+/// cluster owns an offset never has to clamp first.
+pub(crate) fn cluster_edge_x(glyph: &ShapedGlyph, source: &str, caret: usize) -> f32 {
+    if caret <= glyph.source_start {
+        return glyph_caret_x(glyph, 0.0);
+    }
+    if caret >= glyph.source_end {
+        return glyph_caret_x(glyph, glyph.advance_width);
+    }
+    let Some(cluster) = source.get(glyph.source_start..glyph.source_end) else {
+        return glyph_caret_x(glyph, 0.0);
+    };
+    let mut before = 0;
+    let mut total = 0;
+    for (offset, _) in cluster.grapheme_indices(true) {
+        if glyph.source_start + offset < caret {
+            before += 1;
+        }
+        total += 1;
+    }
+    glyph_caret_x(
+        glyph,
+        glyph.advance_width * before as f32 / total.max(1) as f32,
+    )
+}
+
+/// Every source offset a caret can occupy inside one cluster: its leading edge,
+/// each grapheme boundary preparation left inside it, and its trailing edge.
+pub(crate) fn cluster_edges<'a>(
+    glyph: &'a ShapedGlyph,
+    source: &'a str,
+) -> impl Iterator<Item = usize> + 'a {
+    let interior = source
+        .get(glyph.source_start..glyph.source_end)
+        .unwrap_or_default();
+    std::iter::once(glyph.source_start)
+        .chain(
+            interior
+                .grapheme_indices(true)
+                .skip(1)
+                .map(move |(offset, _)| glyph.source_start + offset),
+        )
+        .chain(std::iter::once(glyph.source_end))
 }
 
 fn glyph_caret_x(glyph: &ShapedGlyph, offset: f32) -> f32 {

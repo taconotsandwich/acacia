@@ -19,7 +19,7 @@
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Color, ComputedStyle, TextAlign};
-use acacia_ui_text::{ShapedLine, ShapedText};
+use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 
 use crate::canvas_state::UiTextComposition;
 use crate::geometry_cache::NodeGeometry;
@@ -32,6 +32,9 @@ const CONTROL_ACCENT: [f32; 4] = [0.184, 0.435, 0.929, 1.0];
 const CONTROL_KNOB: [f32; 4] = [0.95, 0.95, 0.97, 1.0];
 /// Rendered caret thickness in layout pixels.
 const CARET_WIDTH: f32 = 1.5;
+/// Fill behind selected text: the control accent, translucent enough that the
+/// glyphs it covers keep their own colour.
+const SELECTION_FILL: [f32; 4] = [0.184, 0.435, 0.929, 0.35];
 /// Alpha multiplier applied to a text input's own colour when it paints a
 /// derived placeholder, so the hint reads as muted next to committed text.
 const PLACEHOLDER_ALPHA: f32 = 0.5;
@@ -42,6 +45,8 @@ pub(super) struct TextInputPaintState<'a> {
     pub(super) text: &'a str,
     pub(super) focused: bool,
     pub(super) caret: usize,
+    /// Selected bytes of the displayed text, empty for a plain caret.
+    pub(super) selection: std::ops::Range<usize>,
     pub(super) composition_range: Option<std::ops::Range<usize>>,
 }
 
@@ -226,6 +231,51 @@ pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usi
     line.caret_offset_x(text, caret)
 }
 
+/// The caret a pointer at `position` names inside `control`, in that canvas's
+/// coordinates.
+///
+/// The point is moved into the shape's own coordinates first -- past the
+/// control's box and the alignment offset it painted the line at -- so the
+/// caret lands on the cluster edge the click looked like it landed on. A field
+/// with nothing shaped, empty or showing only its placeholder, has exactly one
+/// caret position.
+pub(super) fn text_input_hit(
+    state: &MountedUiInstance,
+    control: u32,
+    position: [f32; 2],
+) -> Option<TextHit> {
+    let layout = state.layout_rect(control)?;
+    let Some((shaped, text)) = text_input_shape(state, control) else {
+        return Some(TextHit {
+            offset: 0,
+            affinity: TextAffinity::Downstream,
+        });
+    };
+    let line_width = shaped.lines.first().map(shaped_line_width).unwrap_or(0.0);
+    let origin_x =
+        layout.x + text_align_offset_x(state.style(control).text_align, layout.width, line_width);
+    Some(shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]))
+}
+
+/// The shape a text input's caret addresses and the source text it was shaped
+/// from: the display text derived under the control's own node index, or `None`
+/// while the field holds nothing the caret can address.
+///
+/// A placeholder is displayed rather than held, so a field showing one is shaped
+/// but has no text to place a caret in.
+fn text_input_shape<'a>(
+    state: &'a MountedUiInstance,
+    control: u32,
+) -> Option<(&'a ShapedText, &'a str)> {
+    let composition = state.text_composition.as_ref();
+    if placeholder_display_text(state.view(), composition, control).is_some() {
+        return None;
+    }
+    let shaped = state.shaped_text.get(&control)?;
+    let key = state.shaped_text_keys.get(&control)?;
+    Some((shaped, key.text.as_str()))
+}
+
 // ---------------------------------------------------------------------------
 // Derived control display text
 // ---------------------------------------------------------------------------
@@ -400,6 +450,20 @@ pub(super) fn append_control_parts(
             };
             let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
+            // Selected text reads through a translucent fill drawn before the
+            // glyphs. It shares the caret's line box rather than the shape's own
+            // line tops, so highlight and caret stand in one place.
+            if let Some(shaped) = shaped {
+                for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
+                    geo.control_rects.push(fill_rect(
+                        layout.x + offset + rect.x,
+                        caret_y,
+                        rect.width,
+                        caret_h,
+                        scale_alpha(SELECTION_FILL, opacity),
+                    ));
+                }
+            }
             if let (Some(line), Some(range)) = (
                 shaped.and_then(|shaped| shaped.lines.first()),
                 text_input.composition_range,

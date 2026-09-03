@@ -301,5 +301,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         node_count,
         "and typing adds no node to it"
     );
-    assert_eq!(state.caret, "typed".len(), "the caret is the mount's own");
+    assert_eq!(
+        state.selection.caret(),
+        "typed".len(),
+        "the caret is the mount's own"
+    );
 }

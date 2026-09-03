@@ -1,4 +1,9 @@
+use acacia_ui_text::TextAffinity;
 use unicode_segmentation::UnicodeSegmentation;
+
+mod selection;
+
+pub use selection::TextSelection;
 
 /// Which editing keys fired this frame. Printable characters arrive separately
 /// as committed text, never through these flags.
@@ -10,59 +15,95 @@ pub struct TextEditKeys {
     pub right: bool,
     pub home: bool,
     pub end: bool,
+    /// Whether the navigation keys extend the selection instead of collapsing
+    /// it. Held shift, and never an edit of its own.
+    pub extend: bool,
 }
 
 impl TextEditKeys {
-    /// Whether any edit key fired this frame.
+    /// Whether any edit key fired this frame. `extend` is a modifier on the
+    /// others, so holding shift alone edits nothing.
     pub fn any(&self) -> bool {
         self.backspace || self.delete || self.left || self.right || self.home || self.end
     }
 }
 
 /// Apply this frame's caret navigation, deletions, and inserted text to
-/// `(text, caret)`, returning the new `(text, caret)`. Navigation and deletion
-/// are applied first, then printable characters are inserted at the caret.
-/// `caret` is a UTF-8 byte position. Navigation and deletion stop at extended
+/// `(text, selection)`, returning the new `(text, selection)`. Navigation and
+/// deletion are applied first, then printable characters replace whatever is
+/// still selected.
+///
+/// Offsets are UTF-8 byte positions. Navigation and deletion stop at extended
 /// grapheme-cluster boundaries, so combining marks and emoji sequences remain
 /// intact. Control characters in `typed` are ignored.
 pub fn apply_text_edit(
     text: &str,
-    caret: usize,
+    selection: TextSelection,
     typed: &str,
     keys: TextEditKeys,
-) -> (String, usize) {
+) -> (String, TextSelection) {
     let mut text = text.to_owned();
-    let mut caret = clamp_grapheme_boundary(&text, caret);
+    let mut selection = selection.clamped(&text);
 
     if keys.home {
-        caret = 0;
+        selection.place(0, TextAffinity::Downstream, keys.extend);
     }
     if keys.end {
-        caret = text.len();
+        selection.place(text.len(), TextAffinity::Downstream, keys.extend);
     }
     if keys.left {
-        caret = previous_grapheme_boundary(&text, caret);
+        // A range collapses to the edge the key points at rather than moving a
+        // cluster past it; extending keeps growing from the focus.
+        let offset = if selection.is_empty() || keys.extend {
+            previous_grapheme_boundary(&text, selection.caret())
+        } else {
+            selection.range().start
+        };
+        selection.place(offset, TextAffinity::Downstream, keys.extend);
     }
     if keys.right {
-        caret = next_grapheme_boundary(&text, caret);
+        let offset = if selection.is_empty() || keys.extend {
+            next_grapheme_boundary(&text, selection.caret())
+        } else {
+            selection.range().end
+        };
+        selection.place(offset, TextAffinity::Downstream, keys.extend);
     }
-    if keys.backspace && caret > 0 {
-        let previous = previous_grapheme_boundary(&text, caret);
-        text.replace_range(previous..caret, "");
-        caret = previous;
+    if keys.backspace {
+        let range = if selection.is_empty() {
+            previous_grapheme_boundary(&text, selection.caret())..selection.caret()
+        } else {
+            selection.range()
+        };
+        selection = delete_range(&mut text, range);
     }
-    if keys.delete && caret < text.len() {
-        let next = next_grapheme_boundary(&text, caret);
-        text.replace_range(caret..next, "");
+    if keys.delete {
+        let range = if selection.is_empty() {
+            selection.caret()..next_grapheme_boundary(&text, selection.caret())
+        } else {
+            selection.range()
+        };
+        selection = delete_range(&mut text, range);
     }
 
     let committed: String = typed.chars().filter(|ch| !ch.is_control()).collect();
     if !committed.is_empty() {
-        text.insert_str(caret, &committed);
-        caret += committed.len();
+        let range = selection.range();
+        text.replace_range(range.clone(), &committed);
+        selection = TextSelection::collapsed(range.start + committed.len());
     }
 
-    (text, caret)
+    (text, selection)
+}
+
+/// Cut `range` out of `text` and leave a caret where it was, or leave both
+/// untouched when the range is empty.
+fn delete_range(text: &mut String, range: std::ops::Range<usize>) -> TextSelection {
+    if range.is_empty() {
+        return TextSelection::collapsed(range.start);
+    }
+    text.replace_range(range.clone(), "");
+    TextSelection::collapsed(range.start)
 }
 
 /// The hint a field displays in place of content it does not have yet.

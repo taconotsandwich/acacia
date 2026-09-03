@@ -27,12 +27,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let initial = canvas(&world, entity).direct_text_content(input)
         .expect("committed input text");
 
-    assert_eq!(canvas(&world, entity).caret, initial.len());
+    assert_eq!(canvas(&world, entity).selection.caret(), initial.len());
 
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     let state = canvas(&world, entity);
     assert_eq!(state.direct_text_content(input).as_deref(), Some("é"));
-    assert_eq!(state.caret, "é".len());
+    assert_eq!(state.selection.caret(), "é".len());
 }
 
 #[test]
@@ -67,7 +67,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .as_ref()
             .expect("preedit should be retained outside the DOM");
         assert_eq!(composition.display_caret(), 2);
-        assert_eq!(state.caret, 0);
+        assert_eq!(state.selection.caret(), 0);
     }
 
     ui_layout_system(&mut world);
@@ -100,7 +100,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     {
         let state = canvas(&world, entity);
         assert_eq!(state.direct_text_content(input).as_deref(), Some("你"));
-        assert_eq!(state.caret, "你".len());
+        assert_eq!(state.selection.caret(), "你".len());
         assert!(state.text_composition.is_none());
     }
 

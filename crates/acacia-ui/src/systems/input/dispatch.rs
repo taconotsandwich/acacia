@@ -65,7 +65,7 @@ pub fn ui_input_system(world: &mut World) {
                     let source = UiActionSource::new(state, focused);
                     text_edit::clear_text_composition(state);
                     state.focused_node = None;
-                    state.caret = 0;
+                    state.selection = TextSelection::default();
                     state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
                     push_ui_action(
                         stream.as_deref_mut(),
@@ -214,6 +214,29 @@ pub fn ui_input_system(world: &mut World) {
                                     );
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Native text caret placement: the press that lands on a field seats
+            // its caret at the cluster edge it hit, and holding the button after
+            // that drags a selection out from there. Both read the geometry the
+            // caret paints from, so the caret lands where the click looked. A
+            // shifted press extends instead of collapsing, from the caret the
+            // field already had.
+            if pointer.any_held {
+                if let (Some(pressed), Some(position)) = (state.pressed_node, canvas_position) {
+                    if !is_within_disabled_control(state.view(), pressed) {
+                        if let Some(input) = nearest_interactive_control(state.view(), pressed)
+                            .filter(|&idx| {
+                                control_kind(state.view(), idx) == Some(ControlKind::TextInput)
+                            })
+                        {
+                            // Held shift, the same modifier that turns keyboard
+                            // navigation into selection.
+                            let extend = pointer.down.is_none() || keyboard.edit_keys.extend;
+                            text_edit::place_caret(state, input, position, extend);
                         }
                     }
                 }
