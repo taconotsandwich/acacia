@@ -1,0 +1,133 @@
+//! A feedback delay on rings preallocated for two seconds per channel.
+
+use super::{
+    clamp_param, defaults, flush_non_finite, frames_for_ms, input_samples, DspEffect,
+    DspEffectKind, DspParam, MAX_CHANNELS,
+};
+
+pub const MAX_DELAY_MS: f32 = 2000.0;
+
+pub struct Delay {
+    values: [f32; 3],
+    sample_rate: u32,
+    /// Frames per channel ring.
+    capacity: usize,
+    /// `channels` rings of `capacity` frames, back to back.
+    lines: Box<[f32]>,
+    write: usize,
+    delay_frames: usize,
+}
+
+impl Delay {
+    pub const TIME_MS: usize = 0;
+    pub const FEEDBACK: usize = 1;
+    pub const MIX: usize = 2;
+    pub const PARAMS: &'static [DspParam] = &[
+        DspParam::new("time_ms", 0.0, MAX_DELAY_MS, 250.0),
+        // Below unity so the repeats stay bounded whatever comes in.
+        DspParam::new("feedback", 0.0, 0.95, 0.4),
+        DspParam::new("mix", 0.0, 1.0, 0.5),
+    ];
+
+    pub fn new(channels: usize, sample_rate: u32) -> Self {
+        let channels = channels.clamp(1, MAX_CHANNELS);
+        let capacity = frames_for_ms(MAX_DELAY_MS, sample_rate).max(1) + 1;
+        let mut delay = Self {
+            values: defaults(Self::PARAMS),
+            sample_rate,
+            capacity,
+            lines: vec![0.0; channels * capacity].into_boxed_slice(),
+            write: 0,
+            delay_frames: 1,
+        };
+        delay.recompute();
+        delay
+    }
+
+    /// A rate above the construction rate clamps to the preallocated ring.
+    fn recompute(&mut self) {
+        self.delay_frames =
+            frames_for_ms(self.values[Self::TIME_MS], self.sample_rate).min(self.capacity - 1);
+    }
+}
+
+impl DspEffect for Delay {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+        let Some(samples) = input_samples(buffer, frames, channels) else {
+            return;
+        };
+        if sample_rate != self.sample_rate {
+            self.sample_rate = sample_rate;
+            self.recompute();
+        }
+        let feedback = self.values[Self::FEEDBACK];
+        let mix = self.values[Self::MIX];
+        let capacity = self.capacity;
+        if self.delay_frames == 0 {
+            return;
+        }
+        for frame in samples.chunks_exact_mut(channels) {
+            let read = (self.write + capacity - self.delay_frames) % capacity;
+            let write = self.write;
+            for (line, sample) in self.lines.chunks_exact_mut(capacity).zip(frame.iter_mut()) {
+                let delayed = line[read];
+                let next = *sample + delayed * feedback;
+                line[write] = if next.is_finite() { next } else { 0.0 };
+                *sample = *sample * (1.0 - mix) + delayed * mix;
+            }
+            self.write = (write + 1) % capacity;
+        }
+        flush_non_finite(samples);
+    }
+
+    fn reset(&mut self) {
+        self.lines.fill(0.0);
+        self.write = 0;
+    }
+
+    /// Frames until the repeats fall 60 dB below the first echo.
+    fn tail_samples(&self) -> usize {
+        if self.values[Self::MIX] <= 0.0 {
+            return 0;
+        }
+        if self.delay_frames == 0 {
+            return 0;
+        }
+        let feedback = self.values[Self::FEEDBACK];
+        let echoes = if feedback <= 0.0 {
+            1.0
+        } else {
+            (-3.0 / feedback.log10()).ceil()
+        };
+        self.delay_frames * echoes as usize
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        let Some(value) = clamp_param(Self::PARAMS, index, value) else {
+            return false;
+        };
+        self.values[index] = value;
+        self.recompute();
+        true
+    }
+
+    fn param(&self, index: usize) -> Option<f32> {
+        self.values.get(index).copied()
+    }
+
+    fn params(&self) -> &'static [DspParam] {
+        Self::PARAMS
+    }
+
+    fn name(&self) -> &'static str {
+        DspEffectKind::Delay.name()
+    }
+
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::Delay
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/dsp/delay/mod.rs"]
+mod tests;

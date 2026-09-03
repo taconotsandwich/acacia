@@ -3,6 +3,7 @@ pub mod clock;
 pub mod command;
 pub mod components;
 pub mod config;
+pub mod dsp;
 pub mod error;
 #[cfg(feature = "ffi")]
 pub mod ffi;
@@ -49,6 +50,7 @@ pub use components::{
     AudioSourceSettings,
 };
 pub use config::{AudioConfig, BusConfig};
+pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
 pub use mixer::{
     ActiveVoice, AudioDiagnosticsSnapshot, AudioMixerState, Bus, RenderLimits, VoiceSampleSource,
