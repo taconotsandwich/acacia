@@ -5,6 +5,76 @@ impl UiGpuBuffers {
         (index as u64 * u64::from(self.view_stride)) as u32
     }
 
+    /// Where composite `index` sits in the composite buffer.
+    ///
+    /// The binding is not a dynamic one -- a composite builds a bind group of
+    /// its own anyway, because the surface it samples belongs to the render
+    /// graph -- so the offset is baked into that group and still has to respect
+    /// the device's uniform alignment, which is what the stride is.
+    pub fn composite_offset(&self, index: usize) -> u64 {
+        index as u64 * u64::from(self.composite_stride)
+    }
+
+    /// Write one composite's uniform ahead of the pass that draws it.
+    pub fn record_composite_at(
+        &self,
+        pass: &mut acacia_gpu::api::RenderPass<'_>,
+        index: usize,
+        uniform: &UiCompositeUniform,
+    ) {
+        let Some(buffer) = &self.composite_buffer else {
+            return;
+        };
+        pass.write_buffer_before(
+            buffer,
+            self.composite_offset(index),
+            bytemuck::bytes_of(uniform),
+        );
+    }
+
+    /// The group one composite draws through: its own slice of the uniform
+    /// buffer, the surface it puts back, and the sampler that reads it.
+    ///
+    /// Built per composite rather than cached, because the surface belongs to
+    /// the render graph and is handed out fresh on every frame it is used.
+    pub fn composite_bind_group(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UiPipelineRes,
+        index: usize,
+        view: &acacia_gpu::api::TextureView,
+    ) -> Option<acacia_gpu::api::BindGroup> {
+        let buffer = self.composite_buffer.as_ref()?;
+        if index >= self.composite_capacity {
+            return None;
+        }
+        gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_composite_bg"),
+            layout: &pipeline_res.composite_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(
+                        acacia_gpu::api::BufferBinding {
+                            buffer,
+                            offset: self.composite_offset(index),
+                            size: acacia_gpu::api::BufferSize::new(COMPOSITE_UNIFORM_SIZE),
+                        },
+                    ),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: acacia_gpu::api::BindingResource::TextureView(view),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 2,
+                    resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
+                },
+            ],
+        })
+        .ok()
+    }
+
     pub fn upload_view_matrix_at(
         &self,
         gpu: &acacia_gpu::GpuDevice,

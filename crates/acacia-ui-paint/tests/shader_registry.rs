@@ -16,9 +16,8 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // Rect, text, shadow, image, and gradient each ship linear and
-    // sRGB-target variants.
-    assert_eq!(total, 10);
+    // Five primitive shaders have linear and sRGB variants; compositing has one.
+    assert_eq!(total, 11);
 }
 
 #[test]

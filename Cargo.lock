@@ -2420,6 +2420,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-image",
  "acacia-loader",
  "acacia-render",

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::GlobalTransform2D;
@@ -21,8 +22,13 @@ use crate::batch::{
     UiWorldSpaceDrawList,
 };
 use crate::gpu_buffers::{orthographic_2d, screen_rect_orthographic_2d, UiGpuBuffers};
+use crate::instance::UiCompositeUniform;
 use crate::instance::{UiImageSampler, UiImageSource};
+use crate::layer::{
+    ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiLayerId, UiLayerPlan, UiLayerStep,
+};
 use crate::pipeline::UiPipelineRes;
+use crate::upload::ui_overlay_layer_plans;
 
 /// Editor authoring mode for screen-space UI.
 ///
@@ -94,8 +100,10 @@ impl UiScreenCameraAuthoringPreview {
 
 impl Resource for UiScreenCameraAuthoringPreview {}
 
+mod layer;
 mod render;
 
+use layer::{add_ui_layer_passes, composite_ui_layer};
 use render::{
     current_render_window, entry_targets_render_window, projected_canvas_is_stable,
     record_transform_views, render_ui_batches, render_ui_entries,
@@ -187,10 +195,24 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
             .ldr_format
     };
 
+    // Worked out before the passes are added, and shared by all of them, so a
+    // surface is written by the pass that owns it and read by the pass that
+    // composites it -- never one without the other.
+    let plans = Arc::new(ui_overlay_layer_plans(world));
+    add_ui_layer_passes(target, format, graph, &plans);
+    let top_level: Vec<String> = plans
+        .iter()
+        .filter(|plan| plan.parent == UiLayerId::ROOT)
+        .map(|plan| layer::ui_layer_surface_name(target, plan.layer))
+        .collect();
+
     graph.add_pass("ui_overlay", |b| {
         b.read(target);
+        for surface in top_level {
+            b.read(&surface);
+        }
         b.write_color(target, format);
-        b.set_execute_with_world(move |ctx, world, _res| {
+        b.set_execute_with_world(move |ctx, world, res| {
             let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
                 return;
             };
@@ -217,9 +239,22 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                     gpu_buffers: &gpu_buffers,
                     target_size,
                     depth_attachment: false,
+                    plans: &plans,
                 },
                 |entry| entry_targets_render_window(entry, render_window),
                 |_| false,
+                |pass, layer, base| {
+                    composite_ui_layer(
+                        pass,
+                        res,
+                        &pipeline_res,
+                        &gpu_buffers,
+                        target,
+                        &plans,
+                        layer,
+                        base,
+                    );
+                },
             );
         });
     });
@@ -298,6 +333,9 @@ impl RenderFeature for UiScreenCameraFeature {
                         gpu_buffers: &gpu_buffers,
                         target_size,
                         depth_attachment: true,
+                        // A camera canvas draws its layers in place: the
+                        // surfaces belong to the overlay graph.
+                        plans: &[],
                     },
                     |entry| {
                         entry_targets_render_window(entry, render_window)
@@ -309,6 +347,7 @@ impl RenderFeature for UiScreenCameraFeature {
                             )
                     },
                     |entry| entry.depth_test,
+                    |_, _, _| {},
                 );
             });
         });
@@ -425,6 +464,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                             ]),
                             render_target: Some([0, 0, screen.width.max(1), screen.height.max(1)]),
                             layout_size: entry.layout_size,
+                            clip_origin: [0.0, 0.0],
                         },
                     );
                 }

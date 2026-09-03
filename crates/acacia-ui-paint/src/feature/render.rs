@@ -14,6 +14,10 @@ pub(super) struct UiBatchRenderInput<'a> {
     pub(super) target_rect: Option<[i32; 4]>,
     pub(super) render_target: Option<[u32; 4]>,
     pub(super) layout_size: [f32; 2],
+    /// Where the space these batches scissor in starts. A clip is stated in
+    /// canvas pixels, and an isolated layer's surface starts at the layer's own
+    /// origin rather than the canvas's, so its scissors are moved by that much.
+    pub(super) clip_origin: [f32; 2],
 }
 
 pub(super) struct UiEntryRenderInput<'a> {
@@ -22,6 +26,10 @@ pub(super) struct UiEntryRenderInput<'a> {
     pub(super) gpu_buffers: &'a UiGpuBuffers,
     pub(super) target_size: Option<(u32, u32)>,
     pub(super) depth_attachment: bool,
+    /// The isolated layers that were given a surface of their own. A layer
+    /// listed here is composited where its batches sat; one that is not is
+    /// drawn in place.
+    pub(super) plans: &'a [UiLayerPlan],
 }
 
 /// Render all UI batches into the current render pass.
@@ -40,6 +48,7 @@ pub(super) fn render_ui_batches(
         target_rect,
         render_target,
         layout_size,
+        clip_origin,
     } = input;
     for batch in batches {
         if batch.instance_count == 0 {
@@ -71,7 +80,8 @@ pub(super) fn render_ui_batches(
         } else {
             match scissor {
                 Some(scissor) => {
-                    let Some([x, y, w, h]) = clamp_scissor_to_render_target(scissor, render_target)
+                    let Some([x, y, w, h]) =
+                        clamp_scissor_to_render_target(scissor, clip_origin, render_target)
                     else {
                         continue;
                     };
@@ -223,15 +233,29 @@ fn clamp_screen_rect_to_render_target(
     clamp_float_rect_to_render_target(x as f32, y as f32, w as f32, h as f32, render_target)
 }
 
+/// The rectangle a clip scissors to, in the pixels of the pass drawing it.
+///
+/// An isolated layer draws its own batches into a surface that begins at the
+/// layer's bounds, and the clips those batches name are still stated in canvas
+/// pixels, so the scissor is the clip moved back by that origin. `origin` is
+/// zero for anything drawn straight onto a canvas, which is the case the fast
+/// path below is for.
 pub(super) fn clamp_scissor_to_render_target(
     [x, y, w, h]: [u32; 4],
+    origin: [f32; 2],
     render_target: Option<[u32; 4]>,
 ) -> Option<[u32; 4]> {
-    if render_target.is_none() {
+    if render_target.is_none() && origin == [0.0, 0.0] {
         return (w > 0 && h > 0).then_some([x, y, w, h]);
     }
 
-    clamp_float_rect_to_render_target(x as f32, y as f32, w as f32, h as f32, render_target)
+    clamp_float_rect_to_render_target(
+        x as f32 - origin[0],
+        y as f32 - origin[1],
+        w as f32,
+        h as f32,
+        render_target,
+    )
 }
 
 fn clamp_float_rect_to_render_target(
@@ -288,6 +312,7 @@ pub(super) fn render_ui_entries(
     input: UiEntryRenderInput<'_>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
+    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UiLayerId, &[f32; 16]),
 ) {
     let UiEntryRenderInput {
         draw_list,
@@ -295,6 +320,7 @@ pub(super) fn render_ui_entries(
         gpu_buffers,
         target_size,
         depth_attachment,
+        plans,
     } = input;
     let render_target = target_size.map(|(width, height)| [0, 0, width, height]);
     for entry in entries {
@@ -320,28 +346,46 @@ pub(super) fn render_ui_entries(
         let end = start
             .saturating_add(entry.batch_count)
             .min(draw_list.batches.len());
+        let base = entry_base_view_matrix(entry, target_size);
         record_transform_views(
             pass,
             gpu_buffers,
             &draw_list.batches[start..end],
             view_index,
-            &entry_base_view_matrix(entry, target_size),
+            &base,
         );
-        render_ui_batches(
-            pass,
-            &draw_list.batches[start..end],
-            UiBatchRenderInput {
-                clips: &draw_list.clips,
-                pipeline_res,
-                gpu_buffers,
-                view_base: view_index,
-                depth_test: depth_test(entry),
-                depth_attachment,
-                target_rect: entry.screen_rect,
-                render_target,
-                layout_size: entry.layout_size,
-            },
-        );
+        for step in ui_canvas_steps(&draw_list.layers, plans, start..end) {
+            match step {
+                UiLayerStep::Batches(range) => render_ui_batches(
+                    pass,
+                    &draw_list.batches[range],
+                    UiBatchRenderInput {
+                        clips: &draw_list.clips,
+                        pipeline_res,
+                        gpu_buffers,
+                        view_base: view_index,
+                        depth_test: depth_test(entry),
+                        depth_attachment,
+                        target_rect: entry.screen_rect,
+                        render_target,
+                        layout_size: entry.layout_size,
+                        clip_origin: [0.0, 0.0],
+                    },
+                ),
+                UiLayerStep::Composite(layer) => {
+                    // A composite covers the whole canvas: what it puts back
+                    // was already clipped on the way into its surface.
+                    let canvas = match entry.screen_rect {
+                        Some(rect) => clamp_screen_rect_to_render_target(rect, render_target),
+                        None => full_render_target_scissor(render_target),
+                    };
+                    if let Some([x, y, w, h]) = canvas {
+                        pass.set_scissor_rect(x, y, w, h);
+                    }
+                    composite(pass, layer, &base);
+                }
+            }
+        }
         if let Some((target_width, target_height)) = target_size {
             pass.set_scissor_rect(0, 0, target_width, target_height);
         }

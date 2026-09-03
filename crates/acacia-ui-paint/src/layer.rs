@@ -17,9 +17,12 @@
 
 use std::ops::Range;
 
-mod surface;
+mod plan;
 
-pub use surface::{padded_surface_size, UiLayerSurfaceId, UiLayerSurfaces};
+pub use plan::{
+    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
+    ui_layer_view_end, UiLayerPlan,
+};
 
 /// Names one node of a frame's layer graph.
 ///

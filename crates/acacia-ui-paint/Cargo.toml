@@ -32,6 +32,9 @@ glam = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+# The render graph an isolated layer builds is only a graph until a device
+# accepts it, so the layer tests run it on one.
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 
 [build-dependencies]

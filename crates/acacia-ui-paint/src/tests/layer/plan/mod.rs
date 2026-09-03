@@ -1,0 +1,238 @@
+// The planner is what everything else about an isolated layer agrees through:
+// the buffer its view matrices come out of, the pass it is drawn in, and the
+// composite that puts it back. These pin what it decides -- which layers get a
+// surface, how large, out of which slots -- and what happens to the ones it
+// turns down.
+
+use super::*;
+
+use crate::batch::{BatchKind, UiBatch};
+use crate::clip::ClipId;
+use crate::instance::{UiCompositeUniform, UiImageSampler};
+use crate::layer::UiLayerEffect;
+
+fn batch(view_slot: u32) -> UiBatch {
+    UiBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: 1,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot,
+    }
+}
+
+fn canvas(batch_start: usize, batch_count: usize) -> UiCanvasDrawEntry {
+    UiCanvasDrawEntry {
+        entity: acacia_core::Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        view_index: 0,
+        view_count: 1,
+        layout_size: [800.0, 600.0],
+        screen_rect: None,
+        pixels_per_unit: 1.0,
+        world_size: [0.0, 0.0],
+        depth_test: false,
+        face_camera: false,
+        batch_start,
+        batch_count,
+    }
+}
+
+/// A draw list of `count` plain batches, with the tree left to the caller.
+fn draw_list(count: usize) -> UiDrawList {
+    let mut list = UiDrawList::new();
+    list.batches = (0..count).map(|_| batch(0)).collect();
+    list
+}
+
+#[test]
+fn a_layer_is_planned_at_the_size_its_effect_asks_for() {
+    let mut list = draw_list(6);
+    let layer = list.layers.open(UiLayerId::ROOT, 1, 4.0);
+    list.layers
+        .set_effect(layer, UiLayerEffect::Filter(Vec::new()));
+    list.layers.grow(layer, [100.0, 50.0, 30.0, 20.0]);
+    list.layers.close(layer, 4);
+
+    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 3);
+    assert_eq!(plans.len(), 1);
+    assert_eq!(plans[0].layer, layer);
+    assert_eq!(plans[0].parent, UiLayerId::ROOT);
+    assert_eq!(
+        plans[0].bounds,
+        [96.0, 46.0, 38.0, 28.0],
+        "the reach the effect declared is already in the bounds"
+    );
+    assert_eq!(plans[0].content, (38, 28));
+    assert_eq!(plans[0].surface, (64, 64));
+    assert_eq!(
+        (plans[0].view_base, plans[0].view_count),
+        (3, 1),
+        "the layer's slots start after every slot the canvases named"
+    );
+    assert_eq!(ui_layer_view_end(&plans, 3), 4);
+}
+
+#[test]
+fn a_layer_owns_a_slot_for_every_view_its_batches_name() {
+    let mut list = draw_list(6);
+    list.batches[2].view_slot = 1;
+    list.batches[3].view_slot = 3;
+    let layer = list.layers.open(UiLayerId::ROOT, 1, 0.0);
+    list.layers.grow(layer, [0.0, 0.0, 10.0, 10.0]);
+    list.layers.close(layer, 5);
+
+    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 4);
+    assert_eq!(
+        (plans[0].view_base, plans[0].view_count),
+        (4, 4),
+        "slot zero is the layer's own projection and the transforms follow it"
+    );
+}
+
+#[test]
+fn two_layers_are_given_slots_of_their_own() {
+    let mut list = draw_list(8);
+    let first = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    list.layers.grow(first, [0.0, 0.0, 10.0, 10.0]);
+    list.layers.close(first, 2);
+    let second = list.layers.open(UiLayerId::ROOT, 4, 0.0);
+    list.layers.grow(second, [0.0, 0.0, 10.0, 10.0]);
+    list.layers.close(second, 6);
+
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 2);
+    assert_eq!(plans.len(), 2);
+    assert_eq!(plans[0].view_base, 2);
+    assert_eq!(plans[1].view_base, 3);
+    assert_eq!(ui_layer_view_end(&plans, 2), 4);
+}
+
+#[test]
+fn a_layer_that_drew_nothing_is_not_planned() {
+    let mut list = draw_list(4);
+    let empty = list.layers.open(UiLayerId::ROOT, 2, 0.0);
+    list.layers.close(empty, 2);
+    let unbounded = list.layers.open(UiLayerId::ROOT, 2, 0.0);
+    list.layers.close(unbounded, 3);
+
+    assert!(ui_layer_plans(&list, &[canvas(0, 4)], 0).is_empty());
+}
+
+#[test]
+fn a_layer_no_canvas_in_the_list_holds_is_not_planned() {
+    let mut list = draw_list(8);
+    let layer = list.layers.open(UiLayerId::ROOT, 5, 0.0);
+    list.layers.grow(layer, [0.0, 0.0, 10.0, 10.0]);
+    list.layers.close(layer, 7);
+
+    assert!(
+        ui_layer_plans(&list, &[canvas(0, 4)], 0).is_empty(),
+        "the canvas that holds it is drawn by some other feature"
+    );
+}
+
+#[test]
+fn a_nested_layer_is_planned_after_the_one_that_composites_it() {
+    let mut list = draw_list(8);
+    let outer = list.layers.open(UiLayerId::ROOT, 1, 0.0);
+    let inner = list.layers.open(outer, 3, 0.0);
+    list.layers.grow(inner, [10.0, 10.0, 20.0, 20.0]);
+    list.layers.close(inner, 5);
+    list.layers.close(outer, 7);
+
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0);
+    assert_eq!(plans.len(), 2);
+    assert_eq!(plans[0].layer, outer);
+    assert_eq!(plans[1].layer, inner);
+    assert_eq!(plans[1].parent, outer);
+    assert!(
+        plans[1].view_base > plans[0].view_base,
+        "a layer's slots never overlap the one that composites it"
+    );
+}
+
+#[test]
+fn a_canvas_composites_what_was_planned_and_draws_what_was_not() {
+    let mut list = draw_list(8);
+    let planned = list.layers.open(UiLayerId::ROOT, 1, 0.0);
+    list.layers.grow(planned, [0.0, 0.0, 10.0, 10.0]);
+    list.layers.close(planned, 3);
+    let skipped = list.layers.open(UiLayerId::ROOT, 4, 0.0);
+    list.layers.close(skipped, 6);
+
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0);
+    assert_eq!(plans.len(), 1);
+    assert_eq!(
+        ui_canvas_steps(&list.layers, &plans, 0..8),
+        vec![
+            UiLayerStep::Batches(0..1),
+            UiLayerStep::Composite(planned),
+            UiLayerStep::Batches(3..8),
+        ],
+        "the unplanned layer's batches are drawn in the run they were cut out of"
+    );
+}
+
+#[test]
+fn an_unplanned_layer_inside_a_planned_one_is_drawn_in_place() {
+    let mut list = draw_list(8);
+    let outer = list.layers.open(UiLayerId::ROOT, 1, 0.0);
+    let inner = list.layers.open(outer, 3, 0.0);
+    list.layers.close(inner, 5);
+    list.layers.grow(outer, [0.0, 0.0, 10.0, 10.0]);
+    list.layers.close(outer, 7);
+
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0);
+    assert_eq!(plans.len(), 1, "the inner layer covered nothing");
+    assert_eq!(
+        ui_layer_steps(&list.layers, &plans, outer),
+        vec![UiLayerStep::Batches(1..7)],
+        "what the inner layer held is drawn where it sat, in one run"
+    );
+    assert_eq!(ui_layer_plan(&plans, inner), None);
+    assert_eq!(ui_layer_plan(&plans, outer).map(|(slot, _)| slot), Some(0));
+}
+
+#[test]
+fn a_layers_projection_puts_its_bounds_in_the_corner_of_its_surface() {
+    let mut list = draw_list(4);
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    list.layers.grow(layer, [100.0, 50.0, 40.0, 30.0]);
+    list.layers.close(layer, 4);
+    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
+    let view = plans[0].view_matrix();
+
+    let project = |x: f32, y: f32| {
+        (
+            view[0] * x + view[4] * y + view[12],
+            view[1] * x + view[5] * y + view[13],
+        )
+    };
+    let (left, top) = project(100.0, 50.0);
+    assert!(
+        (left + 1.0).abs() < 1e-5 && (top - 1.0).abs() < 1e-5,
+        "the layer's own origin is the top left of the surface, got {left} {top}"
+    );
+    let (right, bottom) = project(100.0 + 64.0, 50.0 + 64.0);
+    assert!(
+        (right - 1.0).abs() < 1e-5 && (bottom + 1.0).abs() < 1e-5,
+        "one surface across is the far corner, got {right} {bottom}"
+    );
+    assert_eq!(plans[0].surface_rect(), [0, 0, 64, 64]);
+}
+
+#[test]
+fn a_composite_samples_only_the_corner_the_layer_drew_into() {
+    let uniform = UiCompositeUniform::new([0.0; 16], [10.0, 20.0, 40.0, 30.0], (40, 30), (64, 64));
+    assert_eq!(uniform.dest, [10.0, 20.0, 40.0, 30.0]);
+    assert_eq!(uniform.uv, [0.0, 0.0, 40.0 / 64.0, 30.0 / 64.0]);
+
+    let full = UiCompositeUniform::new([0.0; 16], [0.0; 4], (64, 64), (64, 64));
+    assert_eq!(full.uv, [0.0, 0.0, 1.0, 1.0]);
+}

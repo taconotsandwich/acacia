@@ -6,8 +6,8 @@ use acacia_image::{ImageFormat, Texture};
 
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource,
+    UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
@@ -26,6 +26,7 @@ const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>
 /// are wider than the shared 48-byte text/shadow/image instance stride.
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
+const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
 
 fn block_aligned_copy_extent(
     format: ImageFormat,
@@ -143,6 +144,10 @@ pub struct UiGpuBuffers {
     pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
     pub image_buffer: Option<acacia_gpu::api::Buffer>,
     pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
+    /// One [`UiCompositeUniform`] per isolated layer the frame composites,
+    /// spaced by the device's uniform offset alignment. A composite binds a
+    /// slice of this, not the whole of it.
+    pub composite_buffer: Option<acacia_gpu::api::Buffer>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
@@ -162,6 +167,8 @@ pub struct UiGpuBuffers {
     pub gradient_capacity: usize,
     pub view_capacity: usize,
     pub view_stride: u32,
+    pub composite_capacity: usize,
+    pub composite_stride: u32,
 
     /// Every image the UI samples, under the one identity a batch names it by:
     /// a catalog key, or the dynamic source a mounted element owns. Each entry

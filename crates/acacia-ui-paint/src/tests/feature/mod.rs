@@ -45,20 +45,41 @@ fn missing_current_render_window_defaults_to_primary() {
 #[test]
 fn scissor_rects_are_clamped_to_the_render_target() {
     assert_eq!(
-        clamp_scissor_to_render_target([0, 2, 392, 30], Some([0, 0, 390, 844])),
+        clamp_scissor_to_render_target([0, 2, 392, 30], [0.0, 0.0], Some([0, 0, 390, 844])),
         Some([0, 2, 390, 30])
     );
     assert_eq!(
-        clamp_scissor_to_render_target([400, 0, 10, 10], Some([0, 0, 320, 180])),
+        clamp_scissor_to_render_target([400, 0, 10, 10], [0.0, 0.0], Some([0, 0, 320, 180])),
         None
     );
     assert_eq!(
-        clamp_scissor_to_render_target([0, 200, 10, 10], Some([0, 0, 320, 180])),
+        clamp_scissor_to_render_target([0, 200, 10, 10], [0.0, 0.0], Some([0, 0, 320, 180])),
         None
     );
     assert_eq!(
-        clamp_scissor_to_render_target([4, 8, 16, 32], None),
+        clamp_scissor_to_render_target([4, 8, 16, 32], [0.0, 0.0], None),
         Some([4, 8, 16, 32])
+    );
+}
+
+/// A layer's batches still name canvas-space clips, and the surface they land
+/// in starts at the layer's own origin, so the scissor is the clip moved back
+/// by that much and then cut to the surface.
+#[test]
+fn a_layers_scissor_is_its_clip_moved_into_the_surface() {
+    assert_eq!(
+        clamp_scissor_to_render_target([100, 60, 40, 30], [90.0, 50.0], Some([0, 0, 64, 64])),
+        Some([10, 10, 40, 30])
+    );
+    assert_eq!(
+        clamp_scissor_to_render_target([100, 60, 40, 30], [90.0, 50.0], Some([0, 0, 32, 32])),
+        Some([10, 10, 22, 22]),
+        "a clip reaching past the surface is cut to it"
+    );
+    assert_eq!(
+        clamp_scissor_to_render_target([10, 10, 20, 20], [90.0, 50.0], Some([0, 0, 64, 64])),
+        None,
+        "a clip entirely above and left of the layer cuts everything away"
     );
 }
 

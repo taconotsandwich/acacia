@@ -19,6 +19,7 @@ use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicIm
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::gradient::UiGradientRamps;
 use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource};
+use crate::layer::ui_layer_view_end;
 use crate::pipeline::UiPipelineRes;
 
 mod assets;
@@ -135,7 +136,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         world.insert_resource(UiGpuUploadScratch::default());
     }
 
-    let view_matrix_count = ui_view_matrix_count(world);
+    // The layer plan is worked out here and again when the render graph is
+    // built, from the same draw list, so the slots a layer is given and the
+    // buffer they are written into are sized from one calculation.
+    let layer_plans = ui_overlay_layer_plans(world);
+    let view_matrix_count = ui_layer_view_end(&layer_plans, ui_canvas_view_matrix_count(world));
+    let composite_count = layer_plans.len();
 
     let world: &World = world;
     let resources = world.resources();
@@ -200,6 +206,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         gpu_buffers.ensure_buffers(
             gpu,
             view_matrix_count,
+            composite_count,
             draw_list.rect_instances.len(),
             draw_list.text_instances.len(),
             draw_list.shadow_instances.len(),
@@ -303,7 +310,9 @@ fn ui_image_sources_into(
     seen.clear();
 }
 
-fn ui_view_matrix_count(world: &World) -> usize {
+/// The view matrix slots the frame's canvases name, before any isolated layer
+/// asks for one of its own.
+pub(crate) fn ui_canvas_view_matrix_count(world: &World) -> usize {
     let mut count = 1u32;
     if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
         count = count.max(view_matrix_end(&list.entries));
@@ -315,6 +324,22 @@ fn ui_view_matrix_count(world: &World) -> usize {
         count = count.max(view_matrix_end(&list.entries));
     }
     count as usize
+}
+
+/// Every isolated layer the overlay feature gives a surface to.
+///
+/// This is the one place the plan is made. The upload system sizes buffers from
+/// it and the render graph builds passes from it, and both call this rather
+/// than deciding for themselves which layers are isolated.
+pub(crate) fn ui_overlay_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPlan> {
+    let first_view_slot = ui_canvas_view_matrix_count(world);
+    let (Some(draw_list), Some(overlay)) = (
+        world.get_resource::<UiDrawList>(),
+        world.get_resource::<UiOverlayDrawList>(),
+    ) else {
+        return Vec::new();
+    };
+    crate::layer::ui_layer_plans(&draw_list, &overlay.entries, first_view_slot)
 }
 
 /// One past the last view matrix any of `entries` owns.

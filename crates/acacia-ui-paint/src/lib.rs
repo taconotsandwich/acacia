@@ -38,14 +38,15 @@ pub use gradient::{
 };
 pub use instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad,
-    UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength, UiImagePlacement,
-    UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiRectInstance,
-    UiShadowInstance, UiTextInstance, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL,
+    UiBackgroundSizeValue, UiCompositeUniform, UiGradientDrawInstance, UiGradientGpuInstance,
+    UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
+    UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
+    UiRectInstance, UiShadowInstance, UiTextInstance, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL,
 };
 pub use layer::{
-    padded_surface_size, UiFilterOp, UiLayerEffect, UiLayerId, UiLayerStep, UiLayerSurfaceId,
-    UiLayerSurfaces, UiLayerTree, UiMaskMode,
+    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
+    ui_layer_view_end, UiFilterOp, UiLayerEffect, UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree,
+    UiMaskMode,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

@@ -9,6 +9,7 @@ impl UiGpuBuffers {
             shadow_buffer: None,
             image_buffer: None,
             gradient_buffer: None,
+            composite_buffer: None,
             atlas_texture: None,
             atlas_view: None,
             atlas_size: (0, 0),
@@ -25,6 +26,8 @@ impl UiGpuBuffers {
             gradient_capacity: 0,
             view_capacity: 0,
             view_stride: 0,
+            composite_capacity: 0,
+            composite_stride: 0,
             sources: HashMap::new(),
             bound_view_layout: None,
             bound_text_layout: None,
@@ -72,6 +75,7 @@ impl UiGpuBuffers {
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         view_matrix_count: usize,
+        composite_count: usize,
         rect_count: usize,
         text_count: usize,
         shadow_count: usize,
@@ -96,6 +100,25 @@ impl UiGpuBuffers {
             })?);
             self.view_capacity = capacity;
             self.view_stride = pipeline_res.view_matrix_stride;
+            changed = true;
+        }
+
+        let needed_composite = composite_count.max(1);
+        if self.composite_buffer.is_none()
+            || self.composite_stride != pipeline_res.composite_stride
+            || needed_composite > self.composite_capacity
+        {
+            let capacity = needed_composite.next_power_of_two();
+            let size = capacity as u64 * u64::from(pipeline_res.composite_stride);
+            self.composite_buffer =
+                Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+                    label: Some("ui_composite_buffer"),
+                    size: size.max(COMPOSITE_UNIFORM_SIZE),
+                    usage: acacia_gpu::api::BufferUsages::UNIFORM
+                        | acacia_gpu::api::BufferUsages::COPY_DST,
+                })?);
+            self.composite_capacity = capacity;
+            self.composite_stride = pipeline_res.composite_stride;
             changed = true;
         }
 

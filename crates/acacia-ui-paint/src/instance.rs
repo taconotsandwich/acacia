@@ -363,3 +363,44 @@ pub struct UiShadowInstance {
 #[cfg(test)]
 #[path = "tests/instance/mod.rs"]
 mod tests;
+
+/// What one composite of an isolated layer needs: where the surface goes, and
+/// which corner of it holds the layer.
+///
+/// A layer's surface is drawn back into whatever the layer sits in, so `view`
+/// is that parent's own view matrix and `dest` is the layer's bounds in the
+/// parent's space. The two together are why a nested layer needs nothing a top
+/// level one does not: the parent's matrix carries the parent's own origin, and
+/// the bounds are stated against it either way.
+///
+/// `uv` exists because a surface is padded up to a block and the layer only
+/// drew into the corner of it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiCompositeUniform {
+    /// Column-major, the way every UI view matrix is.
+    pub view: [f32; 16],
+    /// `[x, y, width, height]` in the parent's space.
+    pub dest: [f32; 4],
+    /// `[u_min, v_min, u_max, v_max]` of the surface.
+    pub uv: [f32; 4],
+}
+
+impl UiCompositeUniform {
+    /// The composite of a layer that drew `content` pixels into a `surface`
+    /// sized texture, landing at `dest` under `view`.
+    pub fn new(view: [f32; 16], dest: [f32; 4], content: (u32, u32), surface: (u32, u32)) -> Self {
+        let width = surface.0.max(1) as f32;
+        let height = surface.1.max(1) as f32;
+        Self {
+            view,
+            dest,
+            uv: [
+                0.0,
+                0.0,
+                (content.0 as f32 / width).clamp(0.0, 1.0),
+                (content.1 as f32 / height).clamp(0.0, 1.0),
+            ],
+        }
+    }
+}

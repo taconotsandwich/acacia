@@ -4,6 +4,8 @@ use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
+use crate::instance::UiCompositeUniform;
+
 pub struct UiPipelineRes {
     pub target_format: acacia_gpu::api::TextureFormat,
     pub depth_format: acacia_gpu::api::TextureFormat,
@@ -27,8 +29,21 @@ pub struct UiPipelineRes {
     pub shadow_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub image_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub gradient_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    /// Puts an isolated layer's surface back where the layer sat. The one
+    /// pipeline that reads a graph resource rather than a UI buffer.
+    pub composite_pipeline: acacia_gpu::api::RenderPipeline,
+    /// Writes transparent black over a layer surface before the layer draws
+    /// into it, which is the clear a graph attachment does not give it.
+    pub layer_clear_pipeline: acacia_gpu::api::RenderPipeline,
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
+    /// The uniform, the surface and its sampler, in one group: a composite
+    /// binds a texture the render graph owns, so its group is built per draw
+    /// and there is nothing to gain from splitting it.
+    pub composite_bg_layout: acacia_gpu::api::BindGroupLayout,
+    /// The spacing between two composites in the uniform buffer, which is the
+    /// device's uniform offset alignment rather than the struct's own size.
+    pub composite_stride: u32,
     pub sampler: acacia_gpu::api::Sampler,
     /// The nearest-texel sampler `image-rendering: pixelated` binds. It shares
     /// `text_bg_layout` with the linear one -- a filtering sampler binding
@@ -38,6 +53,10 @@ pub struct UiPipelineRes {
 }
 
 impl Resource for UiPipelineRes {}
+
+/// The size of one [`UiCompositeUniform`], which the composite bind group
+/// layout states as its minimum binding size.
+const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
 
 fn align_to(value: u64, alignment: u64) -> u64 {
     if alignment <= 1 {
@@ -58,6 +77,51 @@ fn depth_state(
         stencil: acacia_gpu::api::StencilState::default(),
         bias: acacia_gpu::api::DepthBiasState::default(),
     }
+}
+
+/// The full-quad pipelines: a composite and the clear that precedes it.
+///
+/// They differ from the instanced UI pipelines in the two ways that matter
+/// here -- they name their own entry points, and they choose their own blend --
+/// so they are built from their own descriptor rather than through
+/// [`create_ui_pipeline`].
+fn create_composite_pipeline(
+    gpu: &GpuDevice,
+    label: &'static str,
+    layout: &acacia_gpu::api::PipelineLayout,
+    module: &acacia_gpu::api::ShaderModule,
+    (vertex_entry, fragment_entry): (&'static str, &'static str),
+    target_format: acacia_gpu::api::TextureFormat,
+    blend: Option<acacia_gpu::api::BlendState>,
+) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        vertex: acacia_gpu::api::VertexState {
+            module,
+            entry_point: Some(vertex_entry),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(acacia_gpu::api::FragmentState {
+            module,
+            entry_point: Some(fragment_entry),
+            targets: &[Some(acacia_gpu::api::ColorTargetState {
+                format: target_format,
+                blend,
+                write_mask: acacia_gpu::api::ColorWrites::ALL,
+            })],
+            compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
+        }),
+        primitive: acacia_gpu::api::PrimitiveState {
+            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            ..Default::default()
+        },
+        depth_stencil: None,
+        multisample: acacia_gpu::api::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 fn create_ui_pipeline(
@@ -377,6 +441,85 @@ impl UiPipelineRes {
                 acacia_gpu::api::CompareFunction::Always,
             )),
         )?;
+        let composite_bg_layout =
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("ui_composite_bg"),
+                entries: &[
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: acacia_gpu::api::BufferSize::new(
+                                COMPOSITE_UNIFORM_SIZE,
+                            ),
+                        },
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
+                        count: None,
+                    },
+                ],
+            })?;
+
+        let composite_package = plain_package(shaders, "ui_composite")?;
+        let composite_module =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("ui_composite_shader"),
+                package: &composite_package,
+            })?;
+        let composite_pipeline_layout =
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_composite_pipeline"),
+                bind_group_layouts: &[Some(&composite_bg_layout)],
+                immediate_size: 0,
+            })?;
+        let layer_clear_pipeline_layout =
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_layer_clear_pipeline"),
+                bind_group_layouts: &[],
+                immediate_size: 0,
+            })?;
+        // A layer's batches blend onto a transparent surface, which leaves
+        // colour already multiplied through by its own alpha, so the composite
+        // is a premultiplied OVER rather than the straight-alpha blend every
+        // other UI pipeline uses.
+        let composite_pipeline = create_composite_pipeline(
+            gpu,
+            "ui_composite",
+            &composite_pipeline_layout,
+            &composite_module,
+            ("vs_main", "fs_main"),
+            target_format,
+            Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        )?;
+        let layer_clear_pipeline = create_composite_pipeline(
+            gpu,
+            "ui_layer_clear",
+            &layer_clear_pipeline_layout,
+            &composite_module,
+            ("vs_clear", "fs_clear"),
+            target_format,
+            None,
+        )?;
 
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("ui_atlas_sampler"),
@@ -410,12 +553,29 @@ impl UiPipelineRes {
             shadow_depth_always_pipeline,
             image_depth_always_pipeline,
             gradient_depth_always_pipeline,
+            composite_pipeline,
+            layer_clear_pipeline,
             view_bg_layout,
             text_bg_layout,
+            composite_bg_layout,
+            composite_stride: align_to(
+                COMPOSITE_UNIFORM_SIZE,
+                u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
+            ) as u32,
             sampler,
             sampler_pixelated,
         })
     }
+}
+
+/// A variant set with one member: nothing about it depends on the target.
+fn plain_package(
+    shaders: &ShaderLibrary,
+    name: &str,
+) -> Result<acacia_gpu::ShaderArtifactPackage, ShaderError> {
+    shaders
+        .package(&VariantKey::new(name, BTreeSet::new()))
+        .cloned()
 }
 
 fn fixed_package(

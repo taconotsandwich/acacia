@@ -2,9 +2,8 @@
 //!
 //! Declares the WGSL modules this crate feeds to `wgpu` so they are
 //! statically enumerable for AOT composition and validation via
-//! [`acacia_shader::validate_variant_set`]. All five modules are fed as
-//! plain static sources by `pipeline.rs` (rect, text, shadow, image, and
-//! gradient pipelines) with no imports or defines.
+//! [`acacia_shader::validate_variant_set`]. All six modules are fed as
+//! plain static sources by `pipeline.rs` for primitives and layer compositing.
 //!
 //! Sources are the minified `OUT_DIR` copies — byte-identical to what the
 //! feed sites hand to `wgpu` — and canonical paths follow the workspace
@@ -17,6 +16,7 @@ const UI_TEXT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_text
 const UI_SHADOW: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_shadow.wgsl"));
 const UI_IMAGE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_image.wgsl"));
 const UI_GRADIENT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_gradient.wgsl"));
+const UI_COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_composite.wgsl"));
 
 /// Every shader variant set acacia-ui-paint can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
@@ -54,5 +54,15 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_source: UI_GRADIENT,
         includes: &[],
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+    },
+    // A layer surface is allocated in the target's own format, so putting one
+    // back is a copy of bytes that are already encoded the way the target wants
+    // them. There is nothing for an sRGB variant to encode.
+    ShaderVariantSet {
+        name: "ui_composite",
+        root_path: "shaders/ui/ui_composite.wgsl",
+        root_source: UI_COMPOSITE,
+        includes: &[],
+        define_sets: &[&[]],
     },
 ];

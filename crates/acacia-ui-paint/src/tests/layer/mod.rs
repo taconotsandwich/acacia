@@ -1,13 +1,9 @@
 // A layer is a batch range plus the surface it resolves into. These pin the
-// two halves of that: the tree, which says what a layer holds and where its
-// surface goes back, and the pool, which says where the surface comes from and
-// when it stops existing.
+// tree half of that: what a layer holds, how large a surface it needs, and
+// where that surface goes back. The plan half -- which layers get one, and out
+// of which slots -- is pinned next to the planner.
 
 use super::*;
-use crate::instance::UiImageSampler;
-
-const RGBA: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Rgba8UnormSrgb;
-const BGRA: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Bgra8UnormSrgb;
 
 /// Every walk over the tree counts on a layer's id sitting above its parent's,
 /// because that is what makes counting down an order in which a child is
@@ -284,10 +280,6 @@ fn an_effect_answers_only_for_what_it_is() {
     assert_ne!(filter, mask);
 }
 
-// -----------------------------------------------------------------------
-// The pool
-// -----------------------------------------------------------------------
-
 #[test]
 fn a_surface_is_allocated_in_whole_blocks() {
     assert_eq!(padded_surface_size(1, 1), (64, 64));
@@ -298,129 +290,4 @@ fn a_surface_is_allocated_in_whole_blocks() {
         (64, 64),
         "a layer with no extent still asks for something a texture can be"
     );
-}
-
-/// Two layers in one frame are two surfaces: a slot a layer is holding is not
-/// handed out again until the frame that took it has ended.
-#[test]
-fn two_layers_of_one_frame_never_share_a_surface() {
-    let mut pool = UiLayerSurfaces::new();
-    let first = pool.acquire(100, 100, RGBA);
-    let second = pool.acquire(100, 100, RGBA);
-
-    assert_ne!(first, second);
-    assert_eq!(pool.len(), 2);
-    assert_eq!(pool.taken_count(), 2);
-    assert!(pool.is_taken(first) && pool.is_taken(second));
-    assert_eq!(pool.size(first), Some((128, 128)));
-}
-
-/// A layer whose bounds move by a pixel keeps the surface it had, which is the
-/// whole point of rounding the size up to a block.
-#[test]
-fn a_spare_surface_goes_to_the_next_layer_that_fits_it() {
-    let mut pool = UiLayerSurfaces::new();
-    let first = pool.acquire(100, 100, RGBA);
-
-    pool.begin_frame(1);
-    assert!(!pool.is_taken(first), "a frame starts holding nothing");
-
-    let again = pool.acquire(103, 97, RGBA);
-    assert_eq!(again, first, "the same block, so the same surface");
-    assert_eq!(pool.len(), 1, "nothing was allocated for it");
-
-    let larger = pool.acquire(200, 100, RGBA);
-    assert_ne!(
-        larger, first,
-        "a block it does not fit in is another surface"
-    );
-    assert_eq!(pool.len(), 2);
-}
-
-#[test]
-fn a_surface_is_never_reused_for_another_format() {
-    let mut pool = UiLayerSurfaces::new();
-    let srgb = pool.acquire(100, 100, RGBA);
-    pool.begin_frame(1);
-
-    let other = pool.acquire(100, 100, BGRA);
-    assert_ne!(other, srgb);
-    assert_eq!(pool.format(other), Some(BGRA));
-    assert_eq!(pool.format(srgb), Some(RGBA));
-    assert_eq!(pool.len(), 2);
-}
-
-/// A surface no frame takes for long enough stops existing, and everything it
-/// owned -- the texture, the view, the bind groups that name the view -- stops
-/// existing with it, because they are one value.
-#[test]
-fn a_surface_no_frame_takes_is_retired() {
-    let mut pool = UiLayerSurfaces::new();
-    let surface = pool.acquire(100, 100, RGBA);
-    assert!(!pool.is_realized(surface), "nothing is on the device yet");
-
-    pool.begin_frame(1);
-    assert_eq!(pool.len(), 1, "it was taken in the frame that just ended");
-
-    pool.begin_frame(1);
-    assert_eq!(pool.len(), 1, "one idle frame is within what was asked for");
-
-    pool.begin_frame(1);
-    assert_eq!(pool.len(), 0, "two are not");
-    assert_eq!(pool.size(surface), None);
-    assert!(pool.view(surface).is_none());
-    assert!(pool.bind_group(surface, UiImageSampler::Smooth).is_none());
-    assert!(pool.is_empty());
-}
-
-/// Taking a surface again resets what retires it, so a layer that draws every
-/// frame keeps its surface however long it lives.
-#[test]
-fn taking_a_surface_again_starts_its_idle_count_over() {
-    let mut pool = UiLayerSurfaces::new();
-    let surface = pool.acquire(100, 100, RGBA);
-
-    for _ in 0..8 {
-        pool.begin_frame(0);
-        assert_eq!(pool.acquire(100, 100, RGBA), surface);
-    }
-    assert_eq!(pool.len(), 1);
-
-    pool.begin_frame(0);
-    pool.begin_frame(0);
-    assert_eq!(pool.len(), 0, "the frame that skipped it retired it");
-}
-
-/// A retired slot leaves its index behind, so the surfaces around it keep the
-/// ids their layers are holding.
-#[test]
-fn retiring_one_surface_does_not_renumber_the_others() {
-    let mut pool = UiLayerSurfaces::new();
-    let small = pool.acquire(100, 100, RGBA);
-    let large = pool.acquire(300, 300, RGBA);
-
-    // Only the large one is taken from here on.
-    pool.begin_frame(0);
-    assert_eq!(pool.acquire(300, 300, RGBA), large);
-    pool.begin_frame(0);
-    assert_eq!(pool.acquire(300, 300, RGBA), large);
-
-    assert_eq!(pool.len(), 1);
-    assert_eq!(pool.size(small), None, "the idle one is gone");
-    assert_eq!(pool.size(large), Some((320, 320)));
-}
-
-/// A bind group is only valid for the layout it was created from, so a
-/// pipeline swap ends every surface rather than leaving groups behind that name
-/// a layout that is gone.
-#[test]
-fn clearing_the_pool_ends_every_surface_taken_or_not() {
-    let mut pool = UiLayerSurfaces::new();
-    let held = pool.acquire(100, 100, RGBA);
-
-    pool.clear();
-
-    assert!(pool.is_empty());
-    assert_eq!(pool.size(held), None);
-    assert_eq!(pool.taken_count(), 0);
 }

@@ -206,7 +206,41 @@ fn the_view_matrix_count_covers_the_highest_index_any_list_uses() {
     world.insert_resource(overlay);
     world.insert_resource(world_space);
 
-    assert_eq!(ui_view_matrix_count(&world), 4);
+    assert_eq!(ui_canvas_view_matrix_count(&world), 4);
+}
+
+/// The view slots an isolated layer needs sit above every slot the frame's
+/// canvases named, so the buffer the upload sizes and the slots the render
+/// graph writes into are the same slots.
+#[test]
+fn an_isolated_layer_is_given_slots_above_every_canvas() {
+    let mut world = World::new();
+    let mut overlay = UiOverlayDrawList::new();
+    let mut entry = entry_with_view(0);
+    entry.batch_count = 4;
+    entry.view_count = 2;
+    overlay.entries.push(entry);
+    let mut world_space = UiWorldSpaceDrawList::new();
+    world_space.entries.push(entry_with_view(3));
+
+    let mut draw_list = UiDrawList::new();
+    draw_list.batches = (0..4).map(|_| image_batch("hero", 0, 1)).collect();
+    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 1, 0.0);
+    draw_list.layers.grow(layer, [0.0, 0.0, 20.0, 20.0]);
+    draw_list.layers.close(layer, 3);
+
+    world.insert_resource(overlay);
+    world.insert_resource(world_space);
+    world.insert_resource(draw_list);
+
+    let plans = ui_overlay_layer_plans(&world);
+    assert_eq!(plans.len(), 1);
+    assert_eq!(
+        plans[0].view_base,
+        ui_canvas_view_matrix_count(&world),
+        "the layer starts where the canvases stopped"
+    );
+    assert_eq!(ui_layer_view_end(&plans, plans[0].view_base), 5);
 }
 
 #[test]
