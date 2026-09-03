@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
-use acacia_loader::{AssetEvent, AssetServer};
+use acacia_loader::{AssetEvent, AssetServer, HandleState};
 use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionMount, UiActionPayloadData};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_window::WindowId;
@@ -19,6 +19,11 @@ use super::{push_ui_action, UiActionSource};
 pub(super) struct UiCanvasSyncScratch {
     pub(super) active_entities: HashSet<acacia_core::Entity>,
     pub(super) stale_entities: Vec<acacia_core::Entity>,
+    /// Which canvases have already been told about a document that will not
+    /// arrive. Unlike the two above this is not cleared each frame: a canvas
+    /// is visited every frame, and the same refusal sixty times a second is
+    /// noise rather than diagnosis.
+    reported_failures: HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
 }
 
 impl Resource for UiCanvasSyncScratch {}
@@ -81,6 +86,43 @@ impl UICanvasBuildConfig {
 // Canvas sync: bridges UICanvas entities -> UiDocumentStore
 // ---------------------------------------------------------------------------
 
+/// Says once that a canvas is waiting for a document that will not arrive.
+///
+/// A handle that failed leaves its canvas unmounted, and an unmounted canvas
+/// draws nothing: the symptom is a blank window, and the frame that produced
+/// it has nothing to say. The loader wrote why; this writes who, and the path
+/// that names what to go and fix.
+///
+/// Once per canvas and document, not once per frame -- a canvas is visited
+/// every frame, so the record of what has been said is what keeps a single
+/// broken document from filling a log. A canvas re-pointed at a second broken
+/// document is a second pair and gets its own line; this runs before the
+/// mounted canvases return, so a document deleted out from under one that has
+/// already mounted is reported too.
+fn report_unloadable_document(
+    reported: &mut HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
+    server: Option<&AssetServer>,
+    entity: acacia_core::Entity,
+    canvas: &UICanvas,
+) {
+    let refusal = match canvas.document.state() {
+        HandleState::Failed => "failed to load",
+        HandleState::Missing => "is missing",
+        _ => return,
+    };
+    let id = canvas.document.id();
+    if !reported.insert((entity, id)) {
+        return;
+    }
+    let path = server
+        .and_then(|server| server.id_to_path(id))
+        .unwrap_or_else(|| id.to_string());
+    tracing::error!(
+        target: "acacia_ui::mount",
+        "UI canvas {entity:?} stays unmounted: its document `{path}` {refusal}"
+    );
+}
+
 pub fn ui_canvas_sync_system(world: &mut World) {
     // Snapshot the asset ids that reloaded this frame. A mounted canvas whose
     // bound document asset appears here rebuilds its state from the reloaded
@@ -109,6 +151,12 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
     world.query_each::<(acacia_core::Entity, &UICanvas), ()>(|(entity, canvas)| {
         scratch.active_entities.insert(entity);
+        report_unloadable_document(
+            &mut scratch.reported_failures,
+            server.as_deref(),
+            entity,
+            canvas,
+        );
 
         if let Some(state) = store.get_mut(entity) {
             let old_mode = state.render_mode;
@@ -229,6 +277,14 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             store.insert(entity, state);
         }
     });
+
+    // A canvas that is gone is owed nothing more. Dropping its record bounds
+    // the set by the number of live canvases rather than by how many a long
+    // session has spawned.
+    let active = &scratch.active_entities;
+    scratch
+        .reported_failures
+        .retain(|(entity, _)| active.contains(entity));
 
     scratch
         .stale_entities

@@ -2348,6 +2348,7 @@ dependencies = [
  "glam 0.33.5",
  "taffy 0.14.0",
  "tracing",
+ "tracing-subscriber",
  "uuid",
 ]
 
@@ -2399,6 +2400,7 @@ dependencies = [
  "taffy 0.14.0",
  "thiserror 2.0.20",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

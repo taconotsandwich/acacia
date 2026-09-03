@@ -60,3 +60,6 @@ acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+# The diagnostic a canvas gets when its document will not load is asserted
+# through a capture layer, not read off a log by eye.
+tracing-subscriber.workspace = true

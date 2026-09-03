@@ -6,6 +6,12 @@ use acacia_ui_style::{
     parse_inline_style, parse_stylesheet, CssProperty, MediaEnvironment, Viewport,
 };
 use serde::Serialize;
+use std::sync::{Arc, Mutex};
+use tracing::field::Field;
+use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::{Event, Subscriber};
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::Layer;
 
 use super::{
     UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot, UiDocumentPackage, UiTextSlot,
@@ -174,8 +180,59 @@ fn document(parts: CompiledUiDocumentParts) -> CompiledUiDocument {
 }
 
 fn load(bytes: &[u8]) -> Result<UIDocument, acacia_loader::error::AssetError> {
-    let mut ctx = LoadContext::new(AssetId::new());
+    load_as(AssetId::new(), bytes)
+}
+
+fn load_as(id: AssetId, bytes: &[u8]) -> Result<UIDocument, acacia_loader::error::AssetError> {
+    let mut ctx = LoadContext::new(id);
     UIDocumentLoader.load(bytes, &mut ctx)
+}
+
+/// Every `ERROR` event written on this thread, with its target, so a
+/// diagnostic is asserted on rather than eyeballed.
+#[derive(Clone, Default)]
+struct ErrorCapture {
+    events: Arc<Mutex<Vec<String>>>,
+}
+
+impl ErrorCapture {
+    fn lines(&self) -> Vec<String> {
+        self.events
+            .lock()
+            .expect("no test panicked holding it")
+            .clone()
+    }
+}
+
+impl<S: Subscriber> Layer<S> for ErrorCapture {
+    fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
+        if *event.metadata().level() != tracing::Level::ERROR {
+            return;
+        }
+        struct Visit(String);
+        impl tracing::field::Visit for Visit {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                use std::fmt::Write as _;
+                let _ = write!(self.0, "{}={:?} ", field.name(), value);
+            }
+        }
+        let mut visit = Visit(String::new());
+        event.record(&mut visit);
+        let line = format!("{} {}", event.metadata().target(), visit.0);
+        self.events
+            .lock()
+            .expect("no test panicked holding it")
+            .push(line);
+    }
+}
+
+/// Captures errors for as long as the returned guard lives. The default is
+/// per-thread, so tests running beside this one are unaffected.
+fn capture_errors() -> (ErrorCapture, DefaultGuard) {
+    let capture = ErrorCapture::default();
+    let subscriber = tracing_subscriber::registry().with(capture.clone());
+    let guard = set_default(subscriber);
+    (capture, guard)
 }
 
 #[test]
@@ -334,6 +391,52 @@ fn bytes_from_another_schema_version_do_not_load() {
         error.to_string().contains("schema version"),
         "the refusal names the schema version: {error}"
     );
+}
+
+/// Bytes that will not read are the end of the road for the canvas that asked
+/// for them: it never mounts, and a canvas that never mounts draws nothing.
+/// Nothing further down has anything to report, so the refusal has to be
+/// written here, where the reason is known.
+#[test]
+fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
+    let id = AssetId::new();
+    let (errors, _guard) = capture_errors();
+
+    let Err(error) = load_as(id, b"<html><body><div>hi</div></body></html>") else {
+        panic!("the runtime reads compiled bytes, not markup");
+    };
+
+    let lines = errors.lines();
+    assert_eq!(lines.len(), 1, "the refusal is written once: {lines:?}");
+    let line = &lines[0];
+    assert!(
+        line.starts_with("acacia_ui::document"),
+        "the line is filed under the documents it is about: {line}"
+    );
+    assert!(
+        line.contains(&id.to_string()),
+        "the line names which document: {line}"
+    );
+    let acacia_loader::error::AssetError::Deserialize(reason) = &error else {
+        panic!("unreadable bytes are a deserialize failure, not {error}");
+    };
+    assert!(
+        line.contains(reason.as_str()),
+        "the line carries the same reason the caller was handed ({reason}): {line}"
+    );
+}
+
+/// The line above is a diagnostic, not a trace: a document that reads is not
+/// worth a word, so a log with one in it names a document that is actually
+/// broken.
+#[test]
+fn bytes_an_import_wrote_are_read_without_a_word() {
+    let bytes = document(parts()).to_bytes();
+    let (errors, _guard) = capture_errors();
+
+    load(&bytes).expect("the bytes an import wrote are a document");
+
+    assert!(errors.lines().is_empty(), "{:?}", errors.lines());
 }
 
 #[test]
