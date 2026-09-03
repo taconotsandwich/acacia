@@ -11,6 +11,7 @@ use super::{
 #[cfg(feature = "editor-package-acacia-graph")]
 use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
 use crate::play::PlaySessionState;
+use crate::recent::RecentProjectEntry;
 use crate::session::InspectorEditorDescriptor;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +120,8 @@ pub struct EditorPanelSnapshot {
     pub package_refresh_recovery_message: String,
     /// The live play session's world, or the reason there is none. Session-owned.
     pub play_state_snapshot: Result<NodeFile, String>,
+    /// The launcher's recent projects, newest first. Session-owned.
+    pub recent_projects: Vec<RecentProjectEntry>,
     /// The open Graph authoring session, or `None` when no Graph is open.
     /// Session-owned.
     #[cfg(feature = "editor-package-acacia-graph")]

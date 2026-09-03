@@ -90,10 +90,7 @@ impl LauncherService {
     }
 
     pub fn validate_project_path(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
-        let Ok(project_dir) = launcher_project_dir(path.as_ref()) else {
-            return RecentProjectStatus::DirectoryMissing;
-        };
-        validate_recent_project_at_path(&project_dir)
+        validate_project_path(path)
     }
 
     pub fn open_project(
@@ -285,3 +282,15 @@ fn launcher_project_dir(path: &Path) -> Result<PathBuf, LauncherServiceError> {
 #[cfg(test)]
 #[path = "../tests/recent/launcher_service/mod.rs"]
 mod tests;
+
+/// Classify a candidate project directory without a launcher service.
+///
+/// The check reads only `path` and the disk, so the snapshot query path can run
+/// it with no editor session behind it. [`LauncherService::validate_project_path`]
+/// is the same call.
+pub fn validate_project_path(path: impl AsRef<Path>) -> RecentProjectStatus {
+    let Ok(project_dir) = launcher_project_dir(path.as_ref()) else {
+        return RecentProjectStatus::DirectoryMissing;
+    };
+    validate_recent_project_at_path(&project_dir)
+}

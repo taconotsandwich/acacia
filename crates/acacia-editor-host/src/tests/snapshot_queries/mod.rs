@@ -15,21 +15,19 @@ const HOST_QUERY_ROUTES: usize = 51;
 const HOST_MUTATING_ROUTES: usize = 102;
 
 /// The query routes that still run against the editor session because they read
-/// a live service no snapshot carries yet: the launcher's on-disk recents, the
-/// project import catalog, package refresh recovery, a bake or a compile, or
-/// the expanded node graph behind a component reference field.
+/// a live service no snapshot carries yet: the project import catalog, package
+/// refresh recovery, a bake or a compile, or the expanded node graph behind a
+/// component reference field.
 ///
 /// Shrinking this list is the point of the refactor; growing it is a
 /// regression. Either way the set is asserted whole, so it cannot drift
 /// silently.
-const SESSION_BOUND_QUERIES: [&str; 8] = [
+const SESSION_BOUND_QUERIES: [&str; 6] = [
     api::ASSETS_ASSET_IMPORTER_REGISTRY_GET_IMPORTERS,
     api::AUTHORING_LIGHTING_BAKE_PROBES,
     api::AUTHORING_NAVIGATION_BAKE,
     api::AUTHORING_SHADER_GRAPH_COMPILE,
     api::INSPECTION_INSPECTOR_GET_VALUE,
-    api::LAUNCHER_LAUNCHER_RECENT_PROJECTS,
-    api::LAUNCHER_LAUNCHER_VALIDATE_PROJECT_PATH,
     api::PACKAGES_ENGINE_PACKAGES_GET_PACKAGES,
 ];
 
@@ -79,7 +77,7 @@ fn locked_flag(response: &EditorHostResponse) -> Option<bool> {
 }
 
 /// The routing table itself: walking `ROUTE_GROUPS`, every host-bound query
-/// route but the eight listed above is answered from the snapshot, and no
+/// route but the six listed above is answered from the snapshot, and no
 /// mutating route is.
 ///
 /// The mutating half is checked twice. `SnapshotQueryRouter::dispatch` refuses

@@ -47,7 +47,7 @@ impl EditorHost {
             HostRoute::Build(route) => session::answer_build(snapshot, route),
             HostRoute::Diagnostics(route) => session::answer_diagnostics(snapshot, route, request),
             HostRoute::Jobs(route) => session::answer_jobs(snapshot, route),
-            HostRoute::Launcher(route) => session::answer_launcher(route),
+            HostRoute::Launcher(route) => session::answer_launcher(snapshot, route, request),
             HostRoute::Undo(route) => session::answer_undo(snapshot, route),
             HostRoute::Assets(route) => assets::answer(snapshot, route, request),
             HostRoute::Graph(route) => graph::answer(snapshot, route),
