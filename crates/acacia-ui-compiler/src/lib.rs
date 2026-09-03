@@ -40,3 +40,10 @@ pub use source::{
     parse_ui_source, UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind,
     UiSourceRange,
 };
+
+// The crate's two entry points answer for one document: what the editor
+// previews and what the import ships are the same compile. That claim is about
+// the crate rather than any one module, so it is tested from the root.
+#[cfg(test)]
+#[path = "tests/parity/mod.rs"]
+mod parity;
