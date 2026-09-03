@@ -22,6 +22,8 @@ public enum UiPropertyId : uint
     ContainerName = 11,
     TouchAction = 12,
     UserSelect = 13,
+    OverscrollBehaviorX = 14,
+    OverscrollBehaviorY = 15,
 
     FlexDirection = 20,
     FlexWrap = 21,

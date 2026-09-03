@@ -457,7 +457,7 @@ fn route_window(
             // What the direct pointers on this canvas are doing: a tap, a pan,
             // or a pinch. The single-pointer route above reports where each
             // pointer is; this decides what its travel means.
-            gesture::recognize(state, stream.as_deref_mut(), &routed);
+            let panned = gesture::recognize(state, stream.as_deref_mut(), &routed);
 
             // Native text editing: apply committed text exactly once, keep IME
             // preedit outside the DOM value, and edit by grapheme boundaries.
@@ -564,28 +564,32 @@ fn route_window(
                 pressed_node.filter(|_| pointer.any_held),
             );
 
-            // Scroll handling: find the scrollable ancestor of the hovered node
-            // and apply the mouse wheel delta.
-            if let Some(hovered) = hovered_node {
-                if pointer.scroll[0] != 0.0 || pointer.scroll[1] != 0.0 {
-                    if let Some(target_idx) =
-                        find_scrollable_ancestor(state, hovered, pointer.scroll)
-                    {
-                        apply_scroll(state, target_idx, pointer.scroll);
-                        push_ui_action(
-                            stream.as_deref_mut(),
-                            entity,
-                            UiActionSource::new(state, target_idx),
-                            window,
-                            UiActionKind::Scroll,
-                            modifiers,
-                            UiActionPayloadData::Scroll(UiActionScroll {
-                                delta_x: pointer.scroll[0],
-                                delta_y: pointer.scroll[1],
-                            }),
-                        );
-                    }
+            // A wheel and a pan are one movement in two units, so both are
+            // routed through the one scroll seam. What is published is what
+            // each box actually took, in the logical pixels the payload is
+            // documented in, so nothing downstream re-derives a scroll.
+            let mut scrolled = match hovered_node {
+                Some(hovered) if pointer.scroll != [0.0, 0.0] => {
+                    scroll::wheel(state, hovered, pointer.scroll)
                 }
+                _ => Vec::new(),
+            };
+            if let Some((node, travel)) = panned {
+                scrolled.extend(scroll::pan(state, node, travel));
+            }
+            for (node, delta) in scrolled {
+                push_ui_action(
+                    stream.as_deref_mut(),
+                    entity,
+                    UiActionSource::new(state, node),
+                    window,
+                    UiActionKind::Scroll,
+                    modifiers,
+                    UiActionPayloadData::Scroll(UiActionScroll {
+                        delta_x: delta[0],
+                        delta_y: delta[1],
+                    }),
+                );
             }
 
             // Only a focused text input drives the window IME; a focused slider

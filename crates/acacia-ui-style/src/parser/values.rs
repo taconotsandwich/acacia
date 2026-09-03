@@ -191,6 +191,18 @@ pub(crate) fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overf
     }
 }
 
+/// One axis of `overscroll-behavior`. Both longhands and the shorthand parse
+/// through here, so the axes accept exactly the same keywords.
+pub(crate) fn parse_overscroll<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overscroll, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "auto" => Ok(Overscroll::Auto),
+        "contain" => Ok(Overscroll::Contain),
+        "none" => Ok(Overscroll::None),
+        _ => Err(()),
+    }
+}
+
 /// `container-name: none | <custom-ident>`.
 ///
 /// The name is kept with the letters the author wrote, because a `@container`

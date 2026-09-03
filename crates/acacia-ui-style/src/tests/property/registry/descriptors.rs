@@ -154,6 +154,9 @@ fn damage_classes_match_documented_css_behavior() {
         ("container-name", UiDamage::NONE),
         // Gesture arbitration reads this when a gesture starts.
         ("touch-action", UiDamage::NONE),
+        // Scroll routing reads these when a wheel or a pan is routed.
+        ("overscroll-behavior-x", UiDamage::NONE),
+        ("overscroll-behavior-y", UiDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
         ("transition-property", UiDamage::NONE),
         ("transition-duration", UiDamage::NONE),
@@ -194,6 +197,8 @@ fn damage_classes_match_documented_css_behavior() {
             "container-name",
             "touch-action",
             "user-select",
+            "overscroll-behavior-x",
+            "overscroll-behavior-y",
             "transition-property",
             "transition-duration",
             "transition-delay",

@@ -22,7 +22,7 @@ use crate::presentation::{
     presentation_number, presentation_selected_index, presentation_selected_keys,
     presentation_text, presentation_visible,
 };
-use crate::systems::scroll_extent;
+use crate::systems::scroll;
 
 /// One entry per mounted instance, each carrying the declared elements it owns.
 ///
@@ -82,7 +82,7 @@ fn project_element(
         .collect();
     let bindings = element_bindings(state, node, out);
     let [scroll_x, scroll_y] = state.nodes[node as usize].scroll_offset;
-    let [extent_x, extent_y] = scroll_extent(state, node);
+    let [extent_x, extent_y] = scroll::area(state, node).map_or([0.0, 0.0], |area| area.limit());
     UiElementSnapshot {
         element,
         mounted_generation: state.generation(),

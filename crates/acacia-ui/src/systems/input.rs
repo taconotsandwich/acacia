@@ -21,6 +21,7 @@ use acacia_ui_controls::{StepOp, TextEditKeys, TextEditKind, TextFieldPolicy, Te
 use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,
 };
+use super::scroll;
 use super::{
     authoring_screen_camera_target, canvas_layout_size, push_ui_action,
     screen_camera_viewport_for_state, ui_frame_context, UiActionSource, UiFrameContext,
@@ -39,7 +40,6 @@ mod navigate;
 mod platform;
 mod publish;
 mod reduce;
-mod scroll;
 mod shortcut;
 mod text_edit;
 mod window;
@@ -57,5 +57,3 @@ use hit_test::{node_accepts_input, window_position_from_canvas, world_space_poin
 pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::push_focus_change;
 pub(crate) use reduce::{focus_target, seat_focus};
-pub(crate) use scroll::scroll_extent;
-use scroll::{apply_scroll, find_scrollable_ancestor};

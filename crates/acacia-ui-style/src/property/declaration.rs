@@ -97,6 +97,11 @@ pub enum CssProperty {
     /// written `visible` beside a contained one scrolls instead of spilling.
     OverflowX(Overflow),
     OverflowY(Overflow),
+    /// `overscroll-behavior-x` and `overscroll-behavior-y`: what a scroll does
+    /// once the box has no more room along each axis. Read only where a scroll
+    /// is routed, and only on a box that scrolls at all.
+    OverscrollBehaviorX(Overscroll),
+    OverscrollBehaviorY(Overscroll),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.

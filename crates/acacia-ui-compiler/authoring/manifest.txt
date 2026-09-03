@@ -21,6 +21,7 @@ entry 0e08ea91-9dd7-5e44-8f50-ea6acc9844a3 element ui-param acacia-ui-core.eleme
 entry 0e32905e-213f-54c4-917a-e804dd47c443 keyword break-word acacia-ui-style.keyword.break-word coverage=ui_style_cascade
 entry 0e8684cc-9a5b-597f-aa67-e334109f9839 property min-width acacia-ui-style.property.min-width coverage=ui_style_cascade
 entry 0ebfd9f5-b61d-5cab-b5ee-ce7e040f9c11 property grid-template-rows acacia-ui-style.property.grid-template-rows coverage=ui_style_cascade
+entry 0edf5884-cc81-5c24-a5b7-412d5eee127d property overscroll-behavior-y acacia-ui-style.property.overscroll-behavior-y coverage=ui_style_cascade
 entry 0f12235e-9d11-5932-9ac0-73c083b32c55 pseudo-element before acacia-ui-style.pseudo-element.before coverage=ui_style_selectors
 entry 1044c876-2d30-5f43-843b-91bbad29a127 attribute disabled acacia-ui-core.attribute.disabled coverage=ui_controls
 entry 10562633-2be4-5bf9-b795-8719ba8ddb39 element div acacia-ui-core.element.div coverage=ui_document_structure
@@ -122,6 +123,7 @@ entry 537c137e-b981-5cfc-81aa-7a4b863014c3 attribute data-bind-image acacia-ui-c
 entry 53eefb0f-79c3-5920-ae55-6afd51952d3c keyword column-reverse acacia-ui-style.keyword.column-reverse coverage=ui_style_cascade
 entry 5478f8c8-fb10-517d-8342-08c80427f8e3 keyword help acacia-ui-style.keyword.help coverage=ui_style_cascade
 entry 54d22dba-977c-54cb-9d65-47b40ef5ee37 pseudo-class selected acacia-ui-style.pseudo-class.selected coverage=ui_style_selectors
+entry 55606a2b-03f3-5d4c-b8df-d2668a956f4e property overscroll-behavior-x acacia-ui-style.property.overscroll-behavior-x coverage=ui_style_cascade
 entry 55ee57c0-d6ba-57aa-80a4-f5a3de1e045c selector universal acacia-ui-style.selector.universal coverage=ui_style_selectors
 entry 56fe7492-9af8-5f10-a258-9c68cb44a4d8 property justify-content acacia-ui-style.property.justify-content coverage=ui_style_cascade
 entry 596eadab-9c0d-52ca-9632-c702e0e6b286 pseudo-class hover acacia-ui-style.pseudo-class.hover coverage=ui_style_selectors
@@ -186,6 +188,7 @@ entry 8106261c-8a44-5693-94eb-8a8cb994876d selector child acacia-ui-style.select
 entry 81d64383-a248-5f06-9920-25b1b1e2aa01 property background-image acacia-ui-style.property.background-image coverage=ui_style_cascade
 entry 82cc36a1-70ee-5389-84b6-c8cb995fa061 attribute data-bind-selected-index acacia-ui-core.attribute.data-bind-selected-index coverage=ui_bindings
 entry 83452fb9-7351-56ba-ae26-fe147673f83b keyword wait acacia-ui-style.keyword.wait coverage=ui_style_cascade
+entry 83e245a0-4e4b-5810-9b5a-1cf5ed11a4c3 shorthand overscroll-behavior acacia-ui-style.shorthand.overscroll-behavior coverage=ui_style_cascade
 entry 842edb31-8b0f-5f2f-ade6-888bb0de2e75 property grid-column acacia-ui-style.property.grid-column coverage=ui_style_cascade
 entry 844fe30d-e1a0-5306-8d5d-1c60e83d07dd keyword none acacia-ui-style.keyword.none coverage=ui_style_cascade
 entry 853fe2dd-9cc4-5ded-ac57-301010958554 property transform-origin acacia-ui-style.property.transform-origin coverage=ui_style_cascade

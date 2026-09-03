@@ -8,7 +8,7 @@ use crate::property::{
     ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
     FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
     JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit,
-    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, PlayState, PlaybackDirection,
+    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
     PointerEvents, Position, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
     TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
     TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
@@ -87,6 +87,12 @@ pub struct ComputedStyle {
     /// pairs the two axes.
     pub overflow_x: Overflow,
     pub overflow_y: Overflow,
+    /// CSS `overscroll-behavior-x` and `overscroll-behavior-y`: whether a
+    /// scroll this box has no more room for carries on to the boxes that hold
+    /// it. Not inherited, and read only where a scroll is routed, so a box
+    /// that does not scroll is never asked.
+    pub overscroll_behavior_x: Overscroll,
+    pub overscroll_behavior_y: Overscroll,
     /// CSS `container-type`: what a `@container` rule may ask this box about.
     /// A box that answers nothing is not a query container, and the queries
     /// written under it read the nearest box above it that is one.
@@ -323,6 +329,8 @@ impl Default for ComputedStyle {
             text_transform: TextTransform::None,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
+            overscroll_behavior_x: Overscroll::Auto,
+            overscroll_behavior_y: Overscroll::Auto,
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,

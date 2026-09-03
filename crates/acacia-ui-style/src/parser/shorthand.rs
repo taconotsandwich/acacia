@@ -38,6 +38,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["overflow-x", "overflow-y"],
     },
     Shorthand {
+        name: "overscroll-behavior",
+        expand: expand_overscroll_behavior,
+        longhands: &["overscroll-behavior-x", "overscroll-behavior-y"],
+    },
+    Shorthand {
         name: "margin",
         expand: expand_margin,
         longhands: &["margin-top", "margin-right", "margin-bottom", "margin-left"],
@@ -197,6 +202,15 @@ fn expand_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty
     let x = parse_overflow(input)?;
     let y = input.try_parse(parse_overflow).unwrap_or(x);
     Ok(vec![CssProperty::OverflowX(x), CssProperty::OverflowY(y)])
+}
+
+fn expand_overscroll_behavior<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+    let x = parse_overscroll(input)?;
+    let y = input.try_parse(parse_overscroll).unwrap_or(x);
+    Ok(vec![
+        CssProperty::OverscrollBehaviorX(x),
+        CssProperty::OverscrollBehaviorY(y),
+    ])
 }
 
 fn expand_margin<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {

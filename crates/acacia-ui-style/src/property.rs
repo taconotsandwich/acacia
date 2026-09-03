@@ -16,6 +16,7 @@ mod image;
 mod interaction;
 mod mask;
 mod outline;
+mod scroll;
 mod text;
 mod touch;
 pub use animation::*;
@@ -28,6 +29,7 @@ pub use image::*;
 pub use interaction::*;
 pub use mask::*;
 pub use outline::*;
+pub use scroll::*;
 pub use text::*;
 pub use touch::*;
 

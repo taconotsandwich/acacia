@@ -176,11 +176,15 @@ pub(super) fn release_to_drag(state: &mut MountedUiInstance, pointer: UiPointerI
 }
 
 /// Recognize this frame's gestures on one canvas, publishing what they mean.
+///
+/// The pan's element and the pixels it travelled come back, because a pan over
+/// a box that scrolls is what scrolls it, and scrolling writes the state this
+/// pass is holding.
 pub(super) fn recognize(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
-) {
+) -> Option<(u32, [f32; 2])> {
     // The pass reads the tree that owns the state while it writes the state, so
     // the state moves out for the pass and back at the end.
     let mut gestures = std::mem::take(&mut state.gestures);
@@ -191,9 +195,10 @@ pub(super) fn recognize(
         }
     }
     update_pinch(state, stream.as_deref_mut(), frame, &mut gestures);
-    update_pan(state, stream.as_deref_mut(), frame, &mut gestures);
+    let panned = update_pan(state, stream.as_deref_mut(), frame, &mut gestures);
     close_contacts(state, stream, frame, &mut gestures);
     state.gestures = gestures;
+    panned
 }
 
 /// Start following every direct pointer that landed on the canvas this frame.
@@ -372,30 +377,33 @@ fn finish_pinch(
 }
 
 /// Advance the pan: recognize one, report its movement, or end it.
+///
+/// A pan that moved reports its element and the pixels it travelled, so the
+/// caller can scroll the box the movement belongs to.
 fn update_pan(
     state: &MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
-) {
+) -> Option<(u32, [f32; 2])> {
     let Some(pan) = gestures.pan else {
         start_pan(state, stream, frame, gestures);
-        return;
+        return None;
     };
     if !node_accepts_input(state, pan.node) {
         finish_pan(state, stream, frame, gestures, UiActionKind::PanCancel);
-        return;
+        return None;
     }
     let held = gestures
         .contact(pan.pointer)
         .filter(|_| frame.is_held(pan.pointer));
     let (Some(contact), Some(pointer)) = (held, frame.pointer(pan.pointer)) else {
         finish_pan(state, stream, frame, gestures, UiActionKind::PanEnd);
-        return;
+        return None;
     };
     let delta = contact.permitted(pointer.delta);
     if delta == [0.0, 0.0] {
-        return;
+        return None;
     }
     publish(
         stream.as_deref_mut(),
@@ -405,6 +413,7 @@ fn update_pan(
         UiActionKind::Pan,
         UiActionPayloadData::Pan(pointer_facts(&pointer, UiPointerButton::None, delta)),
     );
+    Some((pan.node, delta))
 }
 
 /// Recognize a pan out of the first contact that has travelled past the slop

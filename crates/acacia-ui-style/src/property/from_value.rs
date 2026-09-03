@@ -290,6 +290,17 @@ impl FromStyleValue for Overflow {
     }
 }
 
+impl FromStyleValue for Overscroll {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("contain") => Some(Self::Contain),
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+
 impl FromStyleValue for GridAutoFlow {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         match value {

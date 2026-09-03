@@ -153,6 +153,23 @@ macro_rules! rows_box_and_stacking {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
+        // Whether a scroll this box has no more room for carries on to the
+        // boxes that hold it. Routing reads this live when a wheel or a pan is
+        // routed, so a change rebuilds nothing. Not inherited: the value is
+        // asked of the scroll container the scroll reached, and every box in
+        // the chain is asked for itself.
+        14, "overscroll-behavior-x", OverscrollBehaviorX -> overscroll_behavior_x,
+            grammar grammar!(parse_overscroll => CssProperty::OverscrollBehaviorX,
+                values ["auto", "contain", "none"]),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
+        15, "overscroll-behavior-y", OverscrollBehaviorY -> overscroll_behavior_y,
+            grammar grammar!(parse_overscroll => CssProperty::OverscrollBehaviorY,
+                values ["auto", "contain", "none"]),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
         }
     };
 }

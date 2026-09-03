@@ -9,7 +9,7 @@ use acacia_ui_paint::{
     UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiFilterOp, UiGradientDrawInstance,
     UiGradientQuad, UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement,
     UiImageSampler, UiImageSource, UiLayerEffect, UiLayerId, UiMaskMode, UiObjectFit,
-    UiObjectImageLayout, UiOverlayDrawList, UiPainter, UiRectInstance, UiScreenCameraDrawList,
+    UiObjectImageLayout, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
     UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
