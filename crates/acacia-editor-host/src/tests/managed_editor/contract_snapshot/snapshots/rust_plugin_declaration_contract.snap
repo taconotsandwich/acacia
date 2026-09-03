@@ -51,13 +51,13 @@ expression: document
   ],
   "tools": [
     {
-      "id": "fixture.tool.measure",
-      "displayName": "Measure",
-      "tool": "measure",
+      "id": "fixture.tool.move",
+      "displayName": "Fixture Move",
+      "tool": "Move",
       "dimensions": [
         "2d"
       ],
-      "iconId": "ruler",
+      "iconId": "move",
       "order": 30
     }
   ],
@@ -67,9 +67,9 @@ expression: document
       "menuPath": "Fixture/Reimport",
       "displayName": "Reimport",
       "extensions": [
-        "png"
+        ".png"
       ],
-      "iconId": "arrow.clockwise",
+      "iconId": "reimport",
       "order": 40
     }
   ],
@@ -78,7 +78,7 @@ expression: document
       "id": "fixture.preview.png",
       "displayName": "Fixture Preview",
       "extensions": [
-        "png"
+        ".png"
       ],
       "order": 50
     }
@@ -87,7 +87,7 @@ expression: document
     {
       "id": "fixture.overlay.stats",
       "title": "Fixture Stats",
-      "mode": "scene",
+      "mode": "World",
       "order": 60
     }
   ],

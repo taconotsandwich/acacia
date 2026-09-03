@@ -6,6 +6,14 @@ use super::*;
 /// linkme attributes are the pair the `#[script]` expansion emits: the second
 /// points linkme's generated code at this crate's re-export, so a plugin needs
 /// no dependency on linkme itself.
+///
+/// Every literal here is one the managed producer can declare too: icon ids come
+/// from the editor's Heroicons set, asset extensions carry the leading dot the
+/// managed registries require, and the tool and overlay mode are the names of
+/// the C# enum members those fields are rendered from. That is what lets
+/// `super::declaration_differential` declare the same plugin in C# and compare
+/// the two documents byte for byte; a value only one producer can express would
+/// make that comparison impossible rather than merely different.
 const FIXTURE_PLUGIN: &str = "acacia_editor_host_fixture";
 
 #[::acacia_script_rs::editor::linkme::distributed_slice(
@@ -89,11 +97,11 @@ static FIXTURE_NODE_CREATION: EditorDeclaration = EditorDeclaration {
 static FIXTURE_TOOL: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Tool(EditorTool {
-        id: "fixture.tool.measure",
-        display_name: "Measure",
-        tool: "measure",
+        id: "fixture.tool.move",
+        display_name: "Fixture Move",
+        tool: "Move",
         dimensions: &["2d"],
-        icon_id: "ruler",
+        icon_id: "move",
         order: 30,
     }),
 };
@@ -108,8 +116,8 @@ static FIXTURE_ASSET_ACTION: EditorDeclaration = EditorDeclaration {
         id: "fixture.asset.reimport",
         menu_path: "Fixture/Reimport",
         display_name: "Reimport",
-        extensions: &["png"],
-        icon_id: "arrow.clockwise",
+        extensions: &[".png"],
+        icon_id: "reimport",
         order: 40,
     }),
 };
@@ -123,7 +131,7 @@ static FIXTURE_ASSET_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::AssetPreviewProvider(EditorAssetPreviewProvider {
         id: "fixture.preview.png",
         display_name: "Fixture Preview",
-        extensions: &["png"],
+        extensions: &[".png"],
         order: 50,
     }),
 };
@@ -137,7 +145,7 @@ static FIXTURE_OVERLAY: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::Overlay(EditorOverlay {
         id: "fixture.overlay.stats",
         title: "Fixture Stats",
-        mode: "scene",
+        mode: "World",
         order: 60,
     }),
 };
@@ -229,17 +237,17 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(creation.component_names(), vec!["FixtureSprite"]);
 
     let tool = document.tools.first().unwrap();
-    assert_eq!(tool.tool, "measure");
+    assert_eq!(tool.tool, "Move");
     assert_eq!(tool.dimensions, vec!["2d".to_string()]);
 
     let action = document.asset_actions.first().unwrap();
-    assert_eq!(action.extensions, vec!["png".to_string()]);
+    assert_eq!(action.extensions, vec![".png".to_string()]);
 
     let provider = document.asset_preview_providers.first().unwrap();
     assert_eq!(provider.id, "fixture.preview.png");
 
     let overlay = document.overlays.first().unwrap();
-    assert_eq!(overlay.mode, "scene");
+    assert_eq!(overlay.mode, "World");
 
     let inspector = document.inspector_editors.first().unwrap();
     assert_eq!(inspector.component_type.stable_id, "FixtureSprite");
