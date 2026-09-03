@@ -7,6 +7,12 @@
 //! Keyboard facts come from the gameplay input state, whose modifiers and edit
 //! keys are resolved through the control-path interner, so the semantic action
 //! a UI publishes never carries a device-specific control number.
+//!
+//! Which canvases a window holds, and the order the pointer meets them in, is
+//! read here too: it is a fact about this frame's world rather than a decision
+//! routing makes.
+
+use std::collections::BTreeMap;
 
 use acacia_input::raw::{TextComposition, TextInputEvent};
 use acacia_ui_api::{
@@ -384,4 +390,32 @@ fn pointer_button_bit(button: UiPointerButton) -> Option<UiPointerButtons> {
         UiPointerButton::Back => Some(UiPointerButtons::BACK),
         UiPointerButton::Forward => Some(UiPointerButtons::FORWARD),
     }
+}
+
+/// Which canvases each window holds, in the order routing visits them.
+///
+/// `sort_order` ascending is the order a window draws its canvases in, and
+/// canvases stating the same order are drawn in the order they were mounted.
+/// Reversing both is the order the pointer meets them in: topmost first, so
+/// the canvas drawn over another answers for the window before it does.
+pub(super) fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
+    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        return Vec::new();
+    };
+    let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
+    for (&entity, state) in store.iter() {
+        windows
+            .entry(state.target_window)
+            .or_default()
+            .push((state.sort_order, entity));
+    }
+    drop(store);
+    windows
+        .into_iter()
+        .map(|(window, mut canvases)| {
+            canvases.sort_by(|left, right| right.cmp(left));
+            let order = canvases.into_iter().map(|(_, entity)| entity).collect();
+            (window, order)
+        })
+        .collect()
 }

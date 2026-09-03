@@ -26,6 +26,7 @@ use super::{
     screen_camera_viewport_for_state, ui_frame_context, UiActionSource, UiFrameContext,
 };
 
+mod capture;
 mod clipboard;
 mod dispatch;
 mod drag;
@@ -40,6 +41,7 @@ mod scroll;
 mod text_edit;
 mod window;
 
+pub use capture::UiPointerCapture;
 use clipboard::{apply_clipboard_frame, ClipboardIntent};
 pub use dispatch::ui_input_system;
 pub(crate) use drag::DragState;

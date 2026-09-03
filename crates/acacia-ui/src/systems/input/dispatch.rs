@@ -1,7 +1,6 @@
-use std::collections::BTreeMap;
-
 use acacia_ui_api::{
-    UiActionPayloadData, UiActionScroll, UiOptionElementId, UiPointerButton, UiPointerType,
+    UiActionPayloadData, UiActionScroll, UiOptionElementId, UiPointerButton, UiPointerId,
+    UiPointerType,
 };
 
 use super::frame::{
@@ -13,7 +12,7 @@ use super::publish::{
 };
 use super::reduce;
 use super::*;
-use super::{drag, gesture, window};
+use super::{capture, drag, frame, gesture, window};
 
 /// Route this frame's input into the canvases it belongs to.
 ///
@@ -23,19 +22,32 @@ use super::{drag, gesture, window};
 /// bounded by the window it arrived on rather than by a check each canvas
 /// remembers to make.
 pub fn ui_input_system(world: &mut World) {
+    // A host assembled without the UI plugin -- a test world, an adapter that
+    // mounts a store by hand -- still routes pointers, and a pointer routed is
+    // a pointer that can be captured, so the book it is captured in is the
+    // router's to open.
+    if world.get_resource::<UiPointerCapture>().is_none() {
+        world.insert_resource(UiPointerCapture::new());
+    }
     let frame_context = ui_frame_context(world);
     let Some(keyboard) = read_keyboard_frame(world) else {
         return;
     };
 
     let mut answers: Vec<WindowAnswer> = Vec::new();
-    for (window, canvases) in routing_order(world) {
+    for (window, canvases) in frame::routing_order(world) {
         if let Some(answer) = route_window(world, &frame_context, &keyboard, window, &canvases) {
             answers.push(answer);
         }
     }
 
     drop(frame_context);
+
+    let still_held: Vec<(WindowId, &[UiPointerId])> = answers
+        .iter()
+        .map(|answer| (answer.window, answer.held.as_slice()))
+        .collect();
+    capture::release_spent(world, &still_held);
 
     for answer in answers {
         text_edit::sync_window_text_input(
@@ -52,6 +64,9 @@ pub fn ui_input_system(world: &mut World) {
 struct WindowAnswer {
     /// The window this answers for.
     window: WindowId,
+    /// The pointers the window still reports holding a button, which are the
+    /// only ones whose captures outlive this frame.
+    held: Vec<UiPointerId>,
     /// Whether any canvas on it ends the frame with a focused text input.
     /// Drives the window's text-input (IME) enable state.
     any_focused_input: bool,
@@ -61,34 +76,6 @@ struct WindowAnswer {
     /// The shape the window's pointer takes, from the element the pointer is
     /// bound to on the topmost canvas that had it.
     cursor: acacia_window::WindowCursorIcon,
-}
-
-/// Which canvases each window holds, in the order routing visits them.
-///
-/// `sort_order` ascending is the order a window draws its canvases in, and
-/// canvases stating the same order are drawn in the order they were mounted.
-/// Reversing both is the order the pointer meets them in: topmost first, so
-/// the canvas drawn over another answers for the window before it does.
-fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
-    let Some(store) = world.get_resource::<UiDocumentStore>() else {
-        return Vec::new();
-    };
-    let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
-    for (&entity, state) in store.iter() {
-        windows
-            .entry(state.target_window)
-            .or_default()
-            .push((state.sort_order, entity));
-    }
-    drop(store);
-    windows
-        .into_iter()
-        .map(|(window, mut canvases)| {
-            canvases.sort_by(|left, right| right.cmp(left));
-            let order = canvases.into_iter().map(|(_, entity)| entity).collect();
-            (window, order)
-        })
-        .collect()
 }
 
 /// Route one frame of `window`'s own input through the canvases mounted on it,
@@ -143,6 +130,12 @@ fn route_window(
 
     let mut answer = WindowAnswer {
         window,
+        held: pointers
+            .all()
+            .iter()
+            .filter(|frame| frame.any_held)
+            .map(|frame| frame.pointer)
+            .collect(),
         any_focused_input: false,
         candidate_area: None,
         cursor: acacia_window::WindowCursorIcon::default(),
@@ -158,6 +151,7 @@ fn route_window(
         let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
         let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
         let mut store = resources.borrow_mut::<UiDocumentStore>()?;
+        let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
 
         for &entity in canvases {
             let Some(state) = store.get_mut(entity) else {
@@ -207,10 +201,20 @@ fn route_window(
                         })
                         .collect()
                 };
-            // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
+            // What every pointer on this canvas is over. Depth-first order
+            // means the deepest node under a pointer is the one it is over.
+            // A pointer another canvas has captured is over nothing here: it
+            // belongs to the element holding it until it lifts, and a canvas
+            // it merely travels across may not take it away.
             let targets: Vec<Option<u32>> = canvas_positions
                 .iter()
-                .map(|position| position.and_then(|position| hit_test_canvas_at(state, position)))
+                .zip(pointers.all())
+                .map(|(position, frame)| {
+                    if captures.is_bound_elsewhere(window, frame.pointer, entity) {
+                        return None;
+                    }
+                    position.and_then(|position| hit_test_canvas_at(state, position))
+                })
                 .collect();
             // What every pointer on this canvas is over, in the shape the
             // readings of pointer travel -- drag routing and gesture
@@ -230,6 +234,26 @@ fn route_window(
             let disabled_target = hovered_node
                 .map(|target| is_within_disabled_control(state.view(), target))
                 .unwrap_or(false);
+
+            // A press binds the pointer to the element it landed on, and from
+            // here until it lifts the pointer is that element's wherever it
+            // travels. Every pointer binds, not only the one the
+            // single-pointer route follows, so a second contact holds its own
+            // element rather than borrowing the first one's.
+            for (frame, target) in pointers.all().iter().zip(&targets) {
+                let (Some(_), Some(target)) = (frame.down, *target) else {
+                    continue;
+                };
+                if !is_within_disabled_control(state.view(), target) {
+                    captures.take(window, frame.pointer, entity, target);
+                }
+            }
+            // The element the primary pointer is bound to on this canvas.
+            let pressed_node = captures.node_on(window, pointer.pointer, entity);
+            // Where that pointer's movement is addressed: the element holding
+            // it while a button is down, wherever the pointer has travelled
+            // to, and the element it is over once it has let go.
+            let bound_node = pressed_node.filter(|_| pointer.any_held).or(hovered_node);
             if state.hovered_node != hovered_node {
                 if let Some(previous) = state.hovered_node {
                     push_ui_action(
@@ -264,9 +288,11 @@ fn route_window(
                 state.hovered_node = hovered_node;
             }
 
-            // Motion over the element the pointer is on. The hover pair above
-            // reports crossing a boundary; this reports movement within one.
-            if let Some(current) = hovered_node {
+            // Motion the pointer reports, addressed to the element it is
+            // bound to: the hover pair above reports crossing a boundary, this
+            // reports movement a held element is entitled to hear about even
+            // once the pointer has left it.
+            if let Some(current) = bound_node {
                 if pointer.delta != [0.0, 0.0] {
                     push_ui_action(
                         stream.as_deref_mut(),
@@ -286,7 +312,6 @@ fn route_window(
 
             if !disabled_target {
                 if let (Some(button), Some(target)) = (pointer.down, hovered_node) {
-                    state.pressed_node = Some(target);
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
@@ -324,7 +349,7 @@ fn route_window(
             // within) a slider, track the pointer across the rail. Because a press
             // frame is also a held frame, this covers click-on-track too.
             if pointer.any_held {
-                if let Some(pressed) = state.pressed_node {
+                if let Some(pressed) = pressed_node {
                     if !is_within_disabled_control(state.view(), pressed) {
                         if let Some(slider) = nearest_interactive_control(state.view(), pressed)
                             .filter(|&idx| {
@@ -360,7 +385,7 @@ fn route_window(
             // field already had, and the authored `user-select` where the press
             // landed says what the pointer may do to the selection at all.
             if pointer.any_held {
-                if let (Some(pressed), Some(position)) = (state.pressed_node, canvas_position) {
+                if let (Some(pressed), Some(position)) = (pressed_node, canvas_position) {
                     if !is_within_disabled_control(state.view(), pressed) {
                         if let Some(input) = nearest_interactive_control(state.view(), pressed)
                             .filter(|&idx| {
@@ -383,7 +408,7 @@ fn route_window(
             let dragged = drag::recognize(state, stream.as_deref_mut(), &routed);
 
             if let Some(button) = pointer.up {
-                if let Some(target) = state.pressed_node {
+                if let Some(target) = pressed_node {
                     if !is_within_disabled_control(state.view(), target) {
                         push_ui_action(
                             stream.as_deref_mut(),
@@ -430,7 +455,6 @@ fn route_window(
                         }
                     }
                 }
-                state.pressed_node = None;
             }
 
             // What the direct pointers on this canvas are doing: a tap, a pan,
@@ -509,7 +533,11 @@ fn route_window(
                 }
             }
 
-            reduce::refresh_pseudo_states(state, hovered_node, pointer.any_held);
+            reduce::refresh_pseudo_states(
+                state,
+                hovered_node,
+                pressed_node.filter(|_| pointer.any_held),
+            );
 
             // Scroll handling: find the scrollable ancestor of the hovered node
             // and apply the mouse wheel delta.
@@ -564,11 +592,7 @@ fn route_window(
             // Canvases are visited topmost first and the first one holding the
             // pointer answers, the way a deeper hit answers over a shallower.
             if !cursor_stated {
-                if let Some(bound) = state
-                    .pressed_node
-                    .filter(|_| pointer.any_held)
-                    .or(hovered_node)
-                {
+                if let Some(bound) = bound_node {
                     answer.cursor = window::cursor_icon(state, bound);
                     cursor_stated = true;
                 }

@@ -79,10 +79,14 @@ pub(crate) fn seat_focus(
 /// whichever event happened to move them. Only a node whose state actually
 /// changed is marked, which is what keeps a pointer crossing a document from
 /// restyling all of it.
+///
+/// `pressed` is the node this window's pointer is holding on this canvas, or
+/// `None` where it holds nothing here: a press binds a pointer rather than a
+/// canvas, so the canvas has no pressed node of its own to ask.
 pub(crate) fn refresh_pseudo_states(
     state: &mut MountedUiInstance,
     hovered: Option<u32>,
-    any_held: bool,
+    pressed: Option<u32>,
 ) {
     // `:focus-within` holds on the focused node and on everything it sits
     // inside, so the ancestors are walked once here rather than asked about
@@ -101,7 +105,7 @@ pub(crate) fn refresh_pseudo_states(
         if hovered == Some(idx) {
             new_state |= PseudoState::HOVER;
         }
-        if any_held && state.pressed_node == Some(idx) {
+        if pressed == Some(idx) {
             new_state |= PseudoState::ACTIVE;
         }
         if state.focused_node == Some(idx) {

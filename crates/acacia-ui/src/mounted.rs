@@ -298,8 +298,10 @@ pub struct MountedUiInstance {
     /// not nodes: nothing in `nodes`, no identity, no query and no binding
     /// reaches one, and only their owner addresses them.
     pub(crate) generated: generated::GeneratedBoxes,
+    /// DOM node index of the node the pointer is over, or `None`. What the
+    /// pointer is holding is not here: a press binds a pointer rather than a
+    /// canvas, so `UiPointerCapture` keys it by the pointer that took it.
     pub hovered_node: Option<u32>,
-    pub pressed_node: Option<u32>,
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     pub focused_node: Option<u32>,
@@ -384,7 +386,6 @@ impl MountedUiInstance {
             geometry_cache: GeometryCache::new(),
             generated: generated::GeneratedBoxes::default(),
             hovered_node: None,
-            pressed_node: None,
             focused_node: None,
             focus_visible: false,
             selection: TextSelection::default(),
