@@ -8,6 +8,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::*;
+use crate::dimension::Angle;
+use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -179,6 +181,21 @@ pub enum CssProperty {
     /// [`GeneratedContent::Attr`] and is read against the owner as the style
     /// is stored.
     Content(GeneratedContent),
+
+    /// `transform`: the operations this box's whole subtree is mapped by.
+    /// They never move the box in the layout tree; the subtree is mapped after
+    /// it has been laid out where its ancestors put it.
+    Transform(TransformList),
+    /// `transform-origin`: the point every one of this box's transforms
+    /// happens about, as a fraction of the box's own border box.
+    TransformOrigin(TransformOrigin),
+    /// `translate`, `scale` and `rotate`: the same three operations
+    /// [`CssProperty::Transform`] writes as a list, each as a property of its
+    /// own so a rule can set one without restating the others. They compose
+    /// ahead of the list, in this order.
+    Translate(Translate),
+    Scale(Scale),
+    Rotate(Angle),
 
     BorderImageSource(String),
     /// Sides plus the `fill` keyword.

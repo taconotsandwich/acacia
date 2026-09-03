@@ -20,6 +20,8 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             scissor,
             image_source: None,
             image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         });
         draw_list
             .shadow_instances
@@ -34,6 +36,8 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             scissor,
             image_source: None,
             image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         });
         draw_list
             .rect_instances
@@ -48,6 +52,8 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             scissor,
             image_source: None,
             image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         });
         draw_list.text_instances.extend_from_slice(&paint_list.text);
     }
@@ -70,6 +76,8 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
                     scissor,
                     image_source: Some(source.clone()),
                     image_sampler: sampler,
+                    transform: None,
+                    view_slot: 0,
                 });
                 image_start = image_end;
                 binding = Some(this);
@@ -90,6 +98,8 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             scissor,
             image_source: Some(source.clone()),
             image_sampler: sampler,
+            transform: None,
+            view_slot: 0,
         });
     }
 

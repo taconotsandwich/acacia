@@ -19,6 +19,7 @@ fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
         face_camera: false,
         batch_start: 0,
         batch_count: 1,
+        view_count: 1,
     }
 }
 

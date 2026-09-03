@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::custom::{CustomDependencies, CustomProperties};
+use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, BackgroundBox, BackgroundPosition, BackgroundRepeat, BackgroundSize,
     BorderImage, BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display,
@@ -11,7 +12,7 @@ use crate::property::{
     TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
     TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
-use crate::transform::TransformOrigin;
+use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -195,10 +196,23 @@ pub struct ComputedStyle {
     /// `None`.
     pub content: GeneratedContent,
 
+    /// CSS `transform`: the operations this box's whole subtree is mapped by,
+    /// in the order they were written. A transform never moves a box in the
+    /// layout tree, so nothing here is laid out; the subtree is mapped once it
+    /// has been.
+    pub transform: TransformList,
+
     /// CSS `transform-origin`: the point this box's transform turns, scales
     /// and skews about. Percentages are of the box's own border box, so the
     /// point is only known once the box has been laid out.
     pub transform_origin: TransformOrigin,
+
+    /// CSS `translate`, `scale` and `rotate`: the three operations
+    /// [`Self::transform`] writes as a list, each as a property of its own.
+    /// They compose ahead of the list, in the order CSS states them.
+    pub translate: Translate,
+    pub scale: Scale,
+    pub rotate: Angle,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -327,7 +341,11 @@ impl Default for ComputedStyle {
             border_image: BorderImage::default(),
 
             content: GeneratedContent::None,
+            transform: TransformList::NONE,
             transform_origin: TransformOrigin::default(),
+            translate: Translate::default(),
+            scale: Scale::default(),
+            rotate: Angle::ZERO,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

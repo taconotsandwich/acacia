@@ -20,7 +20,7 @@ use crate::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
     UiWorldSpaceDrawList,
 };
-use crate::gpu_buffers::UiGpuBuffers;
+use crate::gpu_buffers::{orthographic_2d, screen_rect_orthographic_2d, UiGpuBuffers};
 use crate::pipeline::UiPipelineRes;
 
 /// Editor authoring mode for screen-space UI.
@@ -97,8 +97,9 @@ mod render;
 
 use render::{
     current_render_window, entry_targets_render_window, projected_canvas_is_stable,
-    render_ui_batches, render_ui_entries, screen_camera_entry_targets_current_camera,
-    screen_target_size, world_canvas_matrix, UiBatchRenderInput, UiEntryRenderInput,
+    record_transform_views, render_ui_batches, render_ui_entries,
+    screen_camera_entry_targets_current_camera, screen_target_size, world_canvas_matrix,
+    UiBatchRenderInput, UiEntryRenderInput,
 };
 
 pub struct UiOverlayFeature;
@@ -398,13 +399,20 @@ impl RenderFeature for UiWorldSpaceFeature {
                     let end = start
                         .saturating_add(entry.batch_count)
                         .min(draw_list.batches.len());
+                    record_transform_views(
+                        pass,
+                        &gpu_buffers,
+                        &draw_list.batches[start..end],
+                        view_index,
+                        &matrix_cols,
+                    );
                     render_ui_batches(
                         pass,
                         &draw_list.batches[start..end],
                         UiBatchRenderInput {
                             pipeline_res: &pipeline_res,
                             gpu_buffers: &gpu_buffers,
-                            view_offset: gpu_buffers.view_dynamic_offset(view_index),
+                            view_base: view_index,
                             depth_test: entry.depth_test,
                             depth_attachment: true,
                             target_rect: Some([

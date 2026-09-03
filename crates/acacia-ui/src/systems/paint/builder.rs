@@ -14,6 +14,13 @@ pub(super) struct DrawListBuilder {
     image_batch_start: u32,
     current_image_source: Option<UiImageSource>,
     current_image_sampler: UiImageSampler,
+    current_transform: Option<[f32; 6]>,
+    current_view_slot: u32,
+    /// The distinct transforms the canvas being built has asked for, in the
+    /// order it first asked for each. A batch's view slot is its transform's
+    /// place here, counted from one, so slot zero is always the canvas's own
+    /// untransformed view.
+    canvas_transforms: Vec<[f32; 6]>,
 }
 
 impl DrawListBuilder {
@@ -28,7 +35,60 @@ impl DrawListBuilder {
             image_batch_start: 0,
             current_image_source: None,
             current_image_sampler: UiImageSampler::default(),
+            current_transform: None,
+            current_view_slot: 0,
+            canvas_transforms: Vec::new(),
         }
+    }
+
+    /// Begin the batches of one canvas, whose view slots are numbered from its
+    /// own first view matrix.
+    ///
+    /// One builder collects every canvas of a frame into one draw list, but
+    /// each canvas is drawn under a view matrix of its own, so the numbering
+    /// starts again here rather than running across the whole list.
+    pub(super) fn begin_canvas(&mut self) {
+        self.flush_active();
+        self.current_transform = None;
+        self.current_view_slot = 0;
+        self.canvas_transforms.clear();
+    }
+
+    /// How many view matrices the canvas being built needs: its own, and one
+    /// for each distinct transform its batches are drawn through.
+    pub(super) fn canvas_view_count(&self) -> u32 {
+        self.canvas_transforms.len() as u32 + 1
+    }
+
+    /// Draw what follows through `transform`, or where it was built when there
+    /// is none.
+    ///
+    /// A transform breaks the batch exactly as a scissor does, because both
+    /// are state the whole batch shares. What it does not do is touch the
+    /// instances: they stay in the space they were tessellated in, and the
+    /// transform reaches the GPU as the view matrix the batch samples.
+    pub(super) fn set_transform(&mut self, transform: Option<[f32; 6]>) {
+        if transform == self.current_transform {
+            return;
+        }
+        self.flush_active();
+        self.current_transform = transform;
+        self.current_view_slot = match transform {
+            None => 0,
+            Some(matrix) => {
+                match self
+                    .canvas_transforms
+                    .iter()
+                    .position(|known| *known == matrix)
+                {
+                    Some(index) => index as u32 + 1,
+                    None => {
+                        self.canvas_transforms.push(matrix);
+                        self.canvas_transforms.len() as u32
+                    }
+                }
+            }
+        };
     }
 
     pub(super) fn set_scissor(&mut self, scissor: Option<[u32; 4]>) {
@@ -182,6 +242,8 @@ impl DrawListBuilder {
                 scissor: self.current_scissor,
                 image_source,
                 image_sampler,
+                transform: self.current_transform,
+                view_slot: self.current_view_slot,
             });
         }
     }

@@ -6,8 +6,10 @@
 //! transform that moves nothing is recognisably identity so consumers can take
 //! their cheap path.
 
+use crate::computed::ComputedStyle;
+use crate::property::registry::descriptor_by_name;
 use crate::property::LengthPercentage;
-use crate::transform::{Transform, TransformOrigin};
+use crate::transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
 
 /// Two points are the same place, to within the error a few float multiplies
 /// leave behind.
@@ -143,4 +145,156 @@ fn an_origin_resolves_against_the_border_box_and_defaults_to_its_centre() {
         y: LengthPercentage::Percent(100.0),
     };
     assert_eq!(corner.resolve([80.0, 40.0]), [0.0, 40.0]);
+}
+
+/// A computed style with the named longhands set from the CSS an author would
+/// have written, so these tests exercise the grammar and the cascade rather
+/// than a hand-built matrix.
+fn styled(declarations: &[(&str, &str)]) -> ComputedStyle {
+    let mut style = ComputedStyle::default();
+    for (name, value) in declarations {
+        let row = descriptor_by_name(name).unwrap_or_else(|| panic!("`{name}` is a longhand"));
+        let parsed = row
+            .parse_value(value)
+            .unwrap_or_else(|()| panic!("`{name}: {value}` must parse"));
+        row.apply(&mut style, &parsed);
+    }
+    style
+}
+
+/// The origin one authored `transform-origin` computes to.
+fn origin(value: &str) -> TransformOrigin {
+    styled(&[("transform-origin", value)]).transform_origin
+}
+
+#[test]
+fn a_transform_list_applies_its_functions_in_the_order_they_are_written() {
+    let style = styled(&[("transform", "translate(10px) scale(2)")]);
+
+    assert_eq!(
+        style.transform.ops(),
+        [
+            TransformOp::Translate(LengthPercentage::Px(10.0), LengthPercentage::Px(0.0)),
+            TransformOp::Scale(2.0, 2.0),
+        ],
+        "an omitted argument takes the value CSS gives it"
+    );
+    // The rightmost function is the one a point meets first, so the point is
+    // scaled about the origin and the whole result is then moved.
+    assert_at(
+        style.resolved_transform([100.0, 100.0]).apply([5.0, 0.0]),
+        [20.0, 0.0],
+        "scaled, then moved",
+    );
+}
+
+#[test]
+fn a_percentage_inside_a_transform_resolves_against_the_border_box() {
+    let style = styled(&[("transform", "translate(50%, 100%)")]);
+
+    assert_at(
+        style.resolved_transform([200.0, 50.0]).apply([0.0, 0.0]),
+        [100.0, 50.0],
+        "a percentage translation is of the box's own size",
+    );
+}
+
+#[test]
+fn the_individual_properties_apply_outside_the_transform_list() {
+    let style = styled(&[("transform", "translate(10px)"), ("scale", "2")]);
+
+    assert_eq!(
+        style.scale,
+        Scale { x: 2.0, y: 2.0 },
+        "one number scales both"
+    );
+    // CSS composes `translate * rotate * scale * transform`, so the list moves
+    // the point first and the individual scale grows what the list produced.
+    assert_at(
+        style.resolved_transform([100.0, 100.0]).apply([0.0, 0.0]),
+        [20.0, 0.0],
+        "the list runs before the individual properties",
+    );
+}
+
+#[test]
+fn a_rotation_never_turns_the_translation_that_follows_it() {
+    let style = styled(&[("rotate", "90deg"), ("translate", "10px 0")]);
+
+    assert_eq!(
+        style.translate,
+        Translate {
+            x: LengthPercentage::Px(10.0),
+            y: LengthPercentage::Px(0.0)
+        }
+    );
+    assert_at(
+        style.resolved_transform([100.0, 100.0]).apply([10.0, 0.0]),
+        [10.0, 10.0],
+        "rotated about the origin, then moved along the unrotated axes",
+    );
+}
+
+#[test]
+fn a_style_that_authors_no_transform_resolves_to_the_identity() {
+    let style = ComputedStyle::default();
+
+    assert_eq!(style.transform, TransformList::NONE);
+    assert!(style.resolved_transform([100.0, 40.0]).is_identity());
+    assert!(
+        styled(&[("transform", "none"), ("scale", "none"), ("rotate", "none")])
+            .resolved_transform([100.0, 40.0])
+            .is_identity(),
+        "`none` says the same thing the initial value does"
+    );
+}
+
+#[test]
+fn an_origin_is_written_as_keywords_or_lengths_and_only_keywords_may_be_reversed() {
+    let top_left = TransformOrigin {
+        x: LengthPercentage::Percent(0.0),
+        y: LengthPercentage::Percent(0.0),
+    };
+
+    assert_eq!(origin("left top"), top_left);
+    assert_eq!(origin("top left"), top_left, "two keywords may be reversed");
+    assert_at(
+        origin("30% top").resolve([200.0, 50.0]),
+        [60.0, 0.0],
+        "a length names the horizontal axis a keyword left free",
+    );
+    assert_eq!(
+        origin("right"),
+        TransformOrigin {
+            x: LengthPercentage::Percent(100.0),
+            y: LengthPercentage::Percent(50.0)
+        },
+        "one value leaves the other axis centred"
+    );
+    assert!(
+        descriptor_by_name("transform-origin")
+            .expect("`transform-origin` is a longhand")
+            .parse_value("top 30%")
+            .is_err(),
+        "a length may not follow a vertical keyword"
+    );
+}
+
+#[test]
+fn a_transform_function_the_engine_does_not_implement_is_refused() {
+    let row = descriptor_by_name("transform").expect("`transform` is a longhand");
+
+    for refused in [
+        "matrix(1, 0, 0, 1, 0, 0)",
+        "translate(10px, 20px) skew(4deg)",
+        "scale()",
+        "rotate(4)",
+        "translate(10px 20px)",
+        "",
+    ] {
+        assert!(
+            row.parse_value(refused).is_err(),
+            "`transform: {refused}` is not a transform this engine draws"
+        );
+    }
 }

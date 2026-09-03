@@ -16,6 +16,7 @@ use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;
 use crate::parser::shorthand::*;
+use crate::parser::transform::*;
 use crate::parser::values::*;
 use crate::property::*;
 
@@ -51,6 +52,8 @@ mod effects_and_animation;
 mod image;
 #[macro_use]
 mod generated;
+#[macro_use]
+mod transform;
 
 properties! {
     [
@@ -70,5 +73,6 @@ properties! {
         rows_effects_and_animation,
         rows_image,
         rows_generated,
+        rows_transform,
     ]
 }

@@ -197,6 +197,13 @@ pub(super) fn paint_node_cached(
         builder.set_scissor(painter.current_scissor());
     }
 
+    // Everything this node draws -- its own geometry and both derived boxes --
+    // is emitted in the space the node was laid out in, so what maps that
+    // space into the canvas travels with the batch. Children set their own
+    // before they draw, which is why it is set again below.
+    let node_transform = coordinates.batch_transform();
+    builder.set_transform(node_transform);
+
     if style.visibility == Visibility::Hidden {
         // `visibility: hidden` keeps the box in the layout tree (unlike
         // `display: none`) but paints nothing. Emit empty geometry when dirty
@@ -306,6 +313,7 @@ pub(super) fn paint_node_cached(
         );
     });
 
+    builder.set_transform(node_transform);
     paint_generated_box(
         generated,
         layout_tree,

@@ -24,6 +24,16 @@ pub(super) struct NodeCoordinates {
 }
 
 impl NodeCoordinates {
+    /// What a batch drawn in this node's own space must be mapped through,
+    /// or `None` when it is drawn exactly where it was built.
+    ///
+    /// Every primitive a node emits is in the space the node was laid out in,
+    /// so this is batch state rather than something baked into an instance:
+    /// a box that only turns is never tessellated again.
+    pub(super) fn batch_transform(&self) -> Option<[f32; 6]> {
+        (!self.transform.is_identity()).then(|| self.transform.matrix())
+    }
+
     /// The canvas-space bounds of this node's border box.
     pub(super) fn canvas_border_box(&self) -> [f32; 4] {
         self.transform.map_rect([
@@ -79,18 +89,25 @@ pub(super) fn node_coordinates(
         width: layout.width,
         height: layout.height,
     };
+    // The matrix is worked out here rather than stored on the node because it
+    // needs the box: `transform: translate(50%)` and the point the box turns
+    // about are both fractions of a border box that has to have been measured
+    // first. Resolving it where the box is already in hand is also what keeps
+    // it from ever going stale -- a restyle that only repaints never has to
+    // remember to resolve anything.
+    let style = view.style(idx);
+    let local = style.resolved_transform([border_box.width, border_box.height]);
     // A box turns about a point of its own, stated as a fraction of the box it
     // has just been measured into. Conjugating by that point is what lets the
     // subtree below keep accumulating untransformed positions: the whole
     // chain stays one matrix instead of one coordinate space per transform.
-    let transform = if node.transform.is_identity() {
+    let transform = if local.is_identity() {
         parent.transform
     } else {
-        let origin = view
-            .style(idx)
+        let origin = style
             .transform_origin
             .resolve([border_box.width, border_box.height]);
-        node.transform
+        local
             .about([border_box.x + origin[0], border_box.y + origin[1]])
             .then(parent.transform)
     };

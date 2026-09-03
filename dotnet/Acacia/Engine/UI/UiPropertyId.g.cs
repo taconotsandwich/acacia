@@ -138,4 +138,10 @@ public enum UiPropertyId : uint
     ImageRendering = 212,
 
     Content = 220,
+
+    Transform = 230,
+    TransformOrigin = 231,
+    Translate = 232,
+    Scale = 233,
+    Rotate = 234,
 }

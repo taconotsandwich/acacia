@@ -3,7 +3,9 @@ use super::*;
 pub(super) struct UiBatchRenderInput<'a> {
     pub(super) pipeline_res: &'a UiPipelineRes,
     pub(super) gpu_buffers: &'a UiGpuBuffers,
-    pub(super) view_offset: u32,
+    /// The first view matrix of the canvas these batches belong to. A batch
+    /// samples the one its own view slot names, counted from here.
+    pub(super) view_base: usize,
     pub(super) depth_test: bool,
     pub(super) depth_attachment: bool,
     pub(super) target_rect: Option<[i32; 4]>,
@@ -28,7 +30,7 @@ pub(super) fn render_ui_batches(
     let UiBatchRenderInput {
         pipeline_res,
         gpu_buffers,
-        view_offset,
+        view_base,
         depth_test,
         depth_attachment,
         target_rect,
@@ -80,6 +82,11 @@ pub(super) fn render_ui_batches(
 
         let first_vertex = batch.instance_start * 6;
         let vertex_count = batch.instance_count * 6;
+        // A transformed batch samples a view matrix of its own, which is the
+        // canvas's view with the batch's transform already folded in. That is
+        // the whole of how a transform reaches the GPU: the instances are the
+        // same untransformed quads either way.
+        let view_offset = gpu_buffers.view_dynamic_offset(view_base + batch.view_slot as usize);
 
         match batch.kind {
             BatchKind::Shadow => {
@@ -278,18 +285,24 @@ pub(super) fn render_ui_entries(
                 entry.layout_size,
             );
         }
-        let view_offset = gpu_buffers.view_dynamic_offset(view_index);
         let start = entry.batch_start.min(draw_list.batches.len());
         let end = start
             .saturating_add(entry.batch_count)
             .min(draw_list.batches.len());
+        record_transform_views(
+            pass,
+            gpu_buffers,
+            &draw_list.batches[start..end],
+            view_index,
+            &entry_base_view_matrix(entry, target_size),
+        );
         render_ui_batches(
             pass,
             &draw_list.batches[start..end],
             UiBatchRenderInput {
                 pipeline_res,
                 gpu_buffers,
-                view_offset,
+                view_base: view_index,
                 depth_test: depth_test(entry),
                 depth_attachment,
                 target_rect: entry.screen_rect,
@@ -300,6 +313,64 @@ pub(super) fn render_ui_entries(
         if let Some((target_width, target_height)) = target_size {
             pass.set_scissor_rect(0, 0, target_width, target_height);
         }
+    }
+}
+
+/// The view matrix `entry`'s own batches are drawn under, before any batch
+/// transform is folded into it.
+///
+/// This is the matrix the upload pass already put in the entry's view slot,
+/// worked out again rather than read back, because a transformed batch has to
+/// be composed on top of exactly the same one.
+fn entry_base_view_matrix(entry: &UiCanvasDrawEntry, target_size: Option<(u32, u32)>) -> [f32; 16] {
+    match (entry.screen_rect, target_size) {
+        (Some(rect), Some((width, height))) => {
+            screen_rect_orthographic_2d(rect, width, height, entry.layout_size)
+        }
+        _ => orthographic_2d(entry.layout_size[0].max(1.0), entry.layout_size[1].max(1.0)),
+    }
+}
+
+/// One canvas's view matrix with a batch's transform folded in ahead of it, so
+/// the batch's untransformed instances land where the transform says.
+fn view_matrix_through(base: &[f32; 16], transform: [f32; 6]) -> [f32; 16] {
+    let [a, b, c, d, tx, ty] = transform;
+    let local = Mat4::from_cols_array(&[
+        a, b, 0.0, 0.0, //
+        c, d, 0.0, 0.0, //
+        0.0, 0.0, 1.0, 0.0, //
+        tx, ty, 0.0, 1.0,
+    ]);
+    (Mat4::from_cols_array(base) * local).to_cols_array()
+}
+
+/// Write the view matrix of every transform `batches` asks to be drawn
+/// through, into the slots that follow `view_base`.
+///
+/// Each slot is written once. Batches appear in the order their slots were
+/// numbered, so a slot above every slot seen so far is one nothing has written
+/// yet -- and writing the same slot twice in one pass is what that avoids.
+pub(super) fn record_transform_views(
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    gpu_buffers: &UiGpuBuffers,
+    batches: &[UiBatch],
+    view_base: usize,
+    base: &[f32; 16],
+) {
+    let mut recorded = 0u32;
+    for batch in batches {
+        let Some(transform) = batch.transform else {
+            continue;
+        };
+        if batch.view_slot <= recorded {
+            continue;
+        }
+        recorded = batch.view_slot;
+        gpu_buffers.record_view_matrix_at(
+            pass,
+            view_base + batch.view_slot as usize,
+            &view_matrix_through(base, transform),
+        );
     }
 }
 

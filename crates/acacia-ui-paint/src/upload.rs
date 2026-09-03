@@ -273,25 +273,29 @@ fn ui_image_sources_into(
 }
 
 fn ui_view_matrix_count(world: &World) -> usize {
-    let mut max_index = 0u32;
+    let mut count = 1u32;
     if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
-        max_index = max_index.max(max_view_index(&list.entries));
+        count = count.max(view_matrix_end(&list.entries));
     }
     if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
-        max_index = max_index.max(max_view_index(&list.entries));
+        count = count.max(view_matrix_end(&list.entries));
     }
     if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
-        max_index = max_index.max(max_view_index(&list.entries));
+        count = count.max(view_matrix_end(&list.entries));
     }
-    max_index as usize + 1
+    count as usize
 }
 
-fn max_view_index(entries: &[UiCanvasDrawEntry]) -> u32 {
+/// One past the last view matrix any of `entries` owns.
+///
+/// A canvas owns a block rather than a single matrix: one view of its own, and
+/// one more for each transform its batches are drawn through.
+fn view_matrix_end(entries: &[UiCanvasDrawEntry]) -> u32 {
     entries
         .iter()
-        .map(|entry| entry.view_index)
+        .map(|entry| entry.view_index.saturating_add(entry.view_count.max(1)))
         .max()
-        .unwrap_or(0)
+        .unwrap_or(1)
 }
 
 /// The orthographic view each screen-space canvas is drawn through, by index.

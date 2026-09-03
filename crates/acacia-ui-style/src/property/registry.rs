@@ -27,6 +27,7 @@
 //! | 100-109   | padding            | 190-209   | effects and animation|
 //! |           |                    | 210-219   | image presentation   |
 //! |           |                    | 220-229   | generated content    |
+//! |           |                    | 230-239   | transform            |
 //!
 //! Shorthands are absent on purpose. A shorthand is expanded into longhands
 //! before the cascade sees it, so it has no identifier and can never be a

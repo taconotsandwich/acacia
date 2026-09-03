@@ -47,6 +47,18 @@ pub struct UiBatch {
     /// batches; every other batch kind leaves this at its default and ignores
     /// it.
     pub image_sampler: UiImageSampler,
+    /// What maps this batch's instances out of the space they were built in,
+    /// as the column-major `[a, b, c, d, tx, ty]` of a 2x3 affine matrix, or
+    /// `None` when the batch draws exactly where it was built.
+    ///
+    /// The instances stay axis aligned and untransformed, so a box that only
+    /// turns is never tessellated again; the turn is folded into the view
+    /// matrix the batch samples instead, which is what `view_slot` names.
+    pub transform: Option<[f32; 6]>,
+    /// Which of its canvas's view matrices this batch samples, counted from
+    /// the canvas's own first one. Slot zero is the canvas's untransformed
+    /// view and is what every batch carrying no transform samples.
+    pub view_slot: u32,
 }
 
 #[derive(Clone)]
@@ -80,6 +92,10 @@ pub struct UiCanvasDrawEntry {
     /// world quad it was measured against -- so a canvas is projected through
     /// the surface it belongs to and never through another window's.
     pub view_index: u32,
+    /// How many view matrices this canvas owns, starting at `view_index`: one
+    /// for the canvas itself, and one more for each distinct transform its
+    /// batches ask to be drawn through.
+    pub view_count: u32,
     pub layout_size: [f32; 2],
     pub screen_rect: Option<[i32; 4]>,
     pub pixels_per_unit: f32,

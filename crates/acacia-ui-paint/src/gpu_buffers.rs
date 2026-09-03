@@ -49,7 +49,7 @@ fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
     }
 }
 
-fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
+pub(crate) fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     [
         2.0 / width,
         0.0,
@@ -70,7 +70,7 @@ fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     ]
 }
 
-fn screen_rect_orthographic_2d(
+pub(crate) fn screen_rect_orthographic_2d(
     [x, y, width, height]: [i32; 4],
     target_width: u32,
     target_height: u32,

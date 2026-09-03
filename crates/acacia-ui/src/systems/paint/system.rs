@@ -39,7 +39,7 @@ pub fn ui_paint_system(world: &mut World) {
     let mut next_view_index = 0u32;
 
     for (entity, state) in store.iter_mut() {
-        overlay_builder.flush();
+        overlay_builder.begin_canvas();
         let batch_start = overlay_builder.batch_len();
 
         let mut painter = UiPainter::new();
@@ -75,6 +75,7 @@ pub fn ui_paint_system(world: &mut World) {
         // shipped games never carry the resource, so this stays a no-op for them.
         if let Some((rect, color, thickness)) = selection_highlight {
             overlay_builder.set_scissor(None);
+            overlay_builder.set_transform(None);
             push_selection_highlight(&mut overlay_builder, rect, color, thickness);
             overlay_builder.flush();
         }
@@ -89,8 +90,12 @@ pub fn ui_paint_system(world: &mut World) {
                 crate::canvas::RenderMode::ScreenSpaceOverlay
                 | crate::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
             });
+        // A canvas whose batches ask to be drawn through a transform needs a
+        // view matrix per transform, so a canvas owns a block of views rather
+        // than one: its own, then one for each distinct transform it asked for.
+        let view_count = overlay_builder.canvas_view_count();
         let view_index = next_view_index;
-        next_view_index = next_view_index.saturating_add(1);
+        next_view_index = next_view_index.saturating_add(view_count);
 
         let entry = UiCanvasDrawEntry {
             entity: *entity,
@@ -99,6 +104,7 @@ pub fn ui_paint_system(world: &mut World) {
             target_camera: state.target_camera,
             world_placement: state.world_placement,
             view_index,
+            view_count,
             layout_size,
             screen_rect: frame_context
                 .window_sizes

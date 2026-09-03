@@ -67,7 +67,7 @@ pub use specified::{
     DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
     StyleRefusal,
 };
-pub use transform::{Transform, TransformOrigin};
+pub use transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
 pub use transition::{
     declares_movement, transition_for, transitions, Transition, TransitionTarget,
 };

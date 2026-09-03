@@ -21,6 +21,8 @@ fn clear_resets_draw_list() {
         scissor: None,
         image_source: None,
         image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
     });
     list.rect_instances
         .push(UiRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));

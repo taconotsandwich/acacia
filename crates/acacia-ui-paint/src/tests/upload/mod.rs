@@ -15,6 +15,8 @@ fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatc
         scissor: None,
         image_source: Some(UiImageSource::Asset(source.to_string())),
         image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
     }
 }
 
@@ -71,6 +73,8 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
             acacia_ui_api::UiElementId::new(4, 1),
         ))),
         image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
     }];
 
     let mut instances = Vec::new();
@@ -93,6 +97,8 @@ fn ui_image_sources_reuses_seen_scratch() {
             scissor: None,
             image_source: Some(UiImageSource::Asset("not-image".to_string())),
             image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         },
         image_batch("background", 3, 1),
     ];
@@ -134,6 +140,8 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
             acacia_ui_api::UiElementId::new(4, 1),
         ))),
         image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
     }];
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
@@ -208,5 +216,6 @@ fn entry_with_view(view_index: u32) -> UiCanvasDrawEntry {
         face_camera: false,
         batch_start: 0,
         batch_count: 0,
+        view_count: 1,
     }
 }

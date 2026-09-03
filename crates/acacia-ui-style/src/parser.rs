@@ -20,6 +20,7 @@ pub(crate) mod animation;
 mod at_rule;
 mod keyframes;
 pub(crate) mod shorthand;
+pub(crate) mod transform;
 pub(crate) mod values;
 
 use advanced::*;

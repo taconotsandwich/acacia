@@ -22,6 +22,7 @@ use acacia_ui_api::{
 };
 
 use super::*;
+use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 
 /// A canonical typed value with its arena references resolved.
 ///
@@ -163,6 +164,10 @@ pub(crate) trait FromStyleValue: Sized {
 /// `animation-timing-function` do declare a kind, so a `TimingFunctionList`
 /// passes the kind gate and is refused here instead, because reading a curve
 /// list out of the arena is animation work this surface does not do yet.
+///
+/// The list ends with the payloads [`TypedValue::resolve`] has no form for at
+/// all -- a transform list, an angle -- because reading one out of the arena is
+/// work this surface does not do yet either.
 macro_rules! no_typed_form {
     ($($ty:ty),+ $(,)?) => {
         $(
@@ -189,6 +194,8 @@ no_typed_form!(
     Vec<PlaybackDirection>,
     Vec<FillMode>,
     Vec<PlayState>,
+    TransformList,
+    crate::dimension::Angle,
 );
 
 impl FromStyleValue for LengthPercentage {
@@ -402,6 +409,42 @@ impl FromStyleValue for GeneratedContent {
         // value the resolver reads as it stores the style, so no stored
         // `content` is one and nothing here writes one.
         Some(Self::Text(value.text()?.to_owned()))
+    }
+}
+
+impl FromStyleValue for TransformOrigin {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        let TypedValue::Position(position) = value else {
+            return None;
+        };
+        Some(Self {
+            x: axis(position.x)?,
+            y: axis(position.y)?,
+        })
+    }
+}
+
+impl FromStyleValue for Translate {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        let TypedValue::Position(position) = value else {
+            return None;
+        };
+        Some(Self {
+            x: axis(position.x)?,
+            y: axis(position.y)?,
+        })
+    }
+}
+
+impl FromStyleValue for Scale {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        // One number scales both axes, which is what the authored form does
+        // with a single value.
+        let factor = value.number()?;
+        Some(Self {
+            x: factor,
+            y: factor,
+        })
     }
 }
 

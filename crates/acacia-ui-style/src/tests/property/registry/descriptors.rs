@@ -157,6 +157,13 @@ fn damage_classes_match_documented_css_behavior() {
         ("animation-fill-mode", UiDamage::NONE),
         ("animation-play-state", UiDamage::NONE),
         ("animation-timing-function", UiDamage::NONE),
+        // A transform maps a subtree that has already been laid out, so it
+        // costs the ink and never the boxes.
+        ("transform", UiDamage::PAINT),
+        ("transform-origin", UiDamage::PAINT),
+        ("translate", UiDamage::PAINT),
+        ("scale", UiDamage::PAINT),
+        ("rotate", UiDamage::PAINT),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");

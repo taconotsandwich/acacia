@@ -121,6 +121,11 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (211, "object-position", "left 25%"),
     (212, "image-rendering", "pixelated"),
     (220, "content", "\"mark\""),
+    (230, "transform", "translate(10px, 20px) rotate(90deg)"),
+    (231, "transform-origin", "left top"),
+    (232, "translate", "10px 20px"),
+    (233, "scale", "2"),
+    (234, "rotate", "45deg"),
 ];
 
 #[test]

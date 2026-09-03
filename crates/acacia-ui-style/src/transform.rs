@@ -16,6 +16,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::computed::ComputedStyle;
+use crate::dimension::Angle;
 use crate::property::LengthPercentage;
 
 /// The scale below which a matrix is treated as having collapsed: a subtree
@@ -180,6 +182,141 @@ impl Transform {
             max[1] = max[1].max(corner[1]);
         }
         [min[0], min[1], max[0] - min[0], max[1] - min[1]]
+    }
+}
+
+/// One operation of an authored `transform` list.
+///
+/// The three CSS writes and this engine reads are the three an affine map in
+/// the plane is built from. A skew is deliberately absent: nothing downstream
+/// would refuse it, but no grammar produces one, so there is no operation here
+/// that no author can write.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum TransformOp {
+    /// `translate()`. Percentages are of the box's own border box, the axis
+    /// each is written on.
+    Translate(LengthPercentage, LengthPercentage),
+    /// `scale()`.
+    Scale(f32, f32),
+    /// `rotate()`.
+    Rotate(Angle),
+}
+
+impl TransformOp {
+    /// This operation as a matrix about the coordinate origin, for a box of
+    /// `size`.
+    pub fn matrix(self, size: [f32; 2]) -> Transform {
+        match self {
+            Self::Translate(x, y) => {
+                Transform::translation(resolve(x, size[0]), resolve(y, size[1]))
+            }
+            Self::Scale(x, y) => Transform::scaling(x, y),
+            Self::Rotate(angle) => Transform::rotation(angle.radians()),
+        }
+    }
+}
+
+/// An authored `transform`: its operations in the order they were written.
+///
+/// CSS applies a list right to left -- the last operation written is the one a
+/// point goes through first -- and the empty list is `none`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TransformList(Vec<TransformOp>);
+
+impl TransformList {
+    /// The list that transforms nothing, which is what `none` computes to.
+    pub const NONE: Self = Self(Vec::new());
+
+    /// The list of `ops`, in the order they were written.
+    pub fn new(ops: Vec<TransformOp>) -> Self {
+        Self(ops)
+    }
+
+    /// Whether this list transforms nothing.
+    pub fn is_none(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The operations, in the order they were written.
+    pub fn ops(&self) -> &[TransformOp] {
+        &self.0
+    }
+
+    /// The one matrix this whole list works out to for a box of `size`, about
+    /// the coordinate origin.
+    pub fn matrix(&self, size: [f32; 2]) -> Transform {
+        let mut matrix = Transform::IDENTITY;
+        for op in &self.0 {
+            matrix = op.matrix(size).then(matrix);
+        }
+        matrix
+    }
+}
+
+/// An authored `translate`.
+///
+/// It is the same movement `transform: translate()` writes, kept as its own
+/// property so a rule can move a box without restating the rest of its
+/// transform.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Translate {
+    pub x: LengthPercentage,
+    pub y: LengthPercentage,
+}
+
+impl Default for Translate {
+    /// `none`: the box stays where it was laid out.
+    fn default() -> Self {
+        Self {
+            x: LengthPercentage::Px(0.0),
+            y: LengthPercentage::Px(0.0),
+        }
+    }
+}
+
+/// An authored `scale`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Scale {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Default for Scale {
+    /// `none`: the box keeps the size it was laid out at.
+    fn default() -> Self {
+        Self { x: 1.0, y: 1.0 }
+    }
+}
+
+impl ComputedStyle {
+    /// The one matrix this box's transform properties work out to for a border
+    /// box of `size`, about that box's own top-left corner.
+    ///
+    /// The individual properties compose ahead of the list, in the order CSS
+    /// states them: `translate`, then `rotate`, then `scale`, then `transform`.
+    /// A point therefore goes through the list first and the translation last,
+    /// whichever order the rules that set them were written in.
+    ///
+    /// The point the whole thing turns about is not applied here. `transform-origin`
+    /// is a fraction of a box whose position only an ancestor walk knows, so
+    /// the conjugation happens where that position is accumulated and this
+    /// answers about the origin.
+    pub fn resolved_transform(&self, size: [f32; 2]) -> Transform {
+        if self.transform.is_none()
+            && self.translate == Translate::default()
+            && self.scale == Scale::default()
+            && self.rotate == Angle::ZERO
+        {
+            return Transform::IDENTITY;
+        }
+        self.transform
+            .matrix(size)
+            .then(Transform::scaling(self.scale.x, self.scale.y))
+            .then(Transform::rotation(self.rotate.radians()))
+            .then(Transform::translation(
+                resolve(self.translate.x, size[0]),
+                resolve(self.translate.y, size[1]),
+            ))
     }
 }
 
