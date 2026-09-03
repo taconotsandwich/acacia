@@ -196,13 +196,13 @@ fn local_from_canvas_pixels_state(state: &MountedUiInstance) -> Mat4 {
 fn world_canvas_transform_for_hit(
     world: &World,
     state: &MountedUiInstance,
-    view: &acacia_render::CurrentRenderView,
+    view: &UiViewProjection,
 ) -> Option<Mat4> {
     let placement = state.world_placement?;
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     let _ = (world, placement);
     match view.space {
-        acacia_render::RenderViewSpace::World3D => {
+        UiViewSpace::World3D => {
             #[cfg(feature = "dimension-3d")]
             {
                 let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
@@ -222,7 +222,7 @@ fn world_canvas_transform_for_hit(
                 None
             }
         }
-        acacia_render::RenderViewSpace::World2D => {
+        UiViewSpace::World2D => {
             #[cfg(feature = "dimension-2d")]
             {
                 let transform =
@@ -252,7 +252,7 @@ pub(super) fn world_space_canvas_position(
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
 ) -> Option<[f32; 2]> {
-    let view = world.get_resource::<acacia_render::CurrentRenderView>()?;
+    let view = acacia_ui_paint::current_ui_view_projection(world)?;
     let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
     if viewport_width <= 0.0 || viewport_height <= 0.0 {
         return None;
@@ -265,12 +265,12 @@ pub(super) fn world_space_canvas_position(
     let world_to_canvas = canvas_to_world.inverse();
 
     let world_point = match view.space {
-        acacia_render::RenderViewSpace::World2D => {
+        UiViewSpace::World2D => {
             let inv = view.view_projection.inverse();
             let p = inv * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
             Vec3::new(p.x / p.w, p.y / p.w, 0.0)
         }
-        acacia_render::RenderViewSpace::World3D => {
+        UiViewSpace::World3D => {
             let inv = view.view_projection.inverse();
             let near = inv * Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
             let far = inv * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);

@@ -4,8 +4,6 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
 use acacia_loader::Handle;
-use acacia_render::feature::RenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_ui_api::{
     UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionKind, UiActionPayloadData,
     UiMessage, UiOptionValue,
@@ -15,22 +13,6 @@ use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use crate::action_stream::UiActionStream;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::document::UIDocument;
-
-struct TestFeature {
-    id: &'static str,
-}
-
-impl RenderFeature for TestFeature {
-    fn id(&self) -> &'static str {
-        self.id
-    }
-
-    fn name(&self) -> &str {
-        self.id
-    }
-
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
-}
 
 #[test]
 fn plugin_installs_the_image_seam_paint_owns() {
@@ -46,56 +28,6 @@ fn plugin_installs_the_image_seam_paint_owns() {
         .get_resource::<UiDynamicFramePumps>()
         .expect("the plugin installs the frame-pump registry");
     assert!(pumps.is_empty(), "no package has registered a pump here");
-}
-
-#[test]
-fn ldr_overlay_inserts_before_composite() {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::tonemap",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::composite",
-    }));
-
-    insert_ui_overlay_feature(&mut pipeline, "ldr");
-
-    let ids = pipeline
-        .feature_info()
-        .iter()
-        .map(|feature| feature.id)
-        .collect::<Vec<_>>();
-    assert_eq!(
-        ids,
-        vec!["acacia::tonemap", "acacia::ui_overlay", "acacia::composite"]
-    );
-}
-
-#[test]
-fn graph_output_overlay_inserts_after_composite() {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::render2d",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::composite",
-    }));
-
-    insert_ui_overlay_feature(&mut pipeline, acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
-
-    let ids = pipeline
-        .feature_info()
-        .iter()
-        .map(|feature| feature.id)
-        .collect::<Vec<_>>();
-    assert_eq!(
-        ids,
-        vec![
-            "acacia::render2d",
-            "acacia::composite",
-            "acacia::ui_overlay"
-        ]
-    );
 }
 
 // -----------------------------------------------------------------------

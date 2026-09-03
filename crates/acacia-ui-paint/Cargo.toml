@@ -8,6 +8,7 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+authoring = ["acacia-render/authoring"]
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
 server = []

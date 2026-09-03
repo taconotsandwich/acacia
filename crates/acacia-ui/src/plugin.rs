@@ -1,12 +1,11 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
-use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{CameraViewportProviders, RenderPipeline};
 use acacia_ui_paint::{
+    ensure_ui_camera_viewports, insert_ui_overlay_feature, install_authored_feature_constructors,
     register_ui_image_loader, ui_gpu_upload_system, UiDrawList, UiDynamicFramePumps,
     UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
-    UiOverlayTargetFeature, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 
@@ -73,13 +72,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiWorldSpaceDrawList::new());
     app.add_resource(UiFrameContext::default());
     app.add_resource(UiTransitionScratch::default());
-    if app
-        .world
-        .get_resource::<CameraViewportProviders>()
-        .is_none()
-    {
-        app.add_resource(CameraViewportProviders::new());
-    }
+    ensure_ui_camera_viewports(&mut app.world);
     if app.world.get_resource::<UiImageResolvers>().is_none() {
         app.add_resource(UiImageResolvers::new());
     }
@@ -170,36 +163,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Register the three UI overlay constructors this package owns. Hosted in
     // acacia-ui-paint (which owns the concrete feature types) and called from the
     // shared build path so both UiPlugin variants register the same set.
-    acacia_ui_paint::register_authored_feature_constructors(
-        RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
-    );
+    install_authored_feature_constructors(&mut app.world);
 
-    if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-        insert_ui_overlay_feature(pipeline, overlay_target);
-    }
-}
-
-fn insert_ui_overlay_feature(pipeline: &mut RenderPipeline, overlay_target: &'static str) {
-    if pipeline.has_feature("acacia::ui_overlay") {
-        return;
-    }
-
-    let idx = pipeline
-        .feature_index("acacia::composite")
-        .map(|index| {
-            if overlay_target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-                index + 1
-            } else {
-                index
-            }
-        })
-        .or_else(|| {
-            pipeline
-                .feature_index("acacia::tonemap")
-                .map(|index| index + 1)
-        })
-        .unwrap_or(pipeline.feature_count());
-    pipeline.insert_feature(idx, Box::new(UiOverlayTargetFeature::new(overlay_target)));
+    insert_ui_overlay_feature(&mut app.world, overlay_target);
 }
 
 #[cfg(test)]

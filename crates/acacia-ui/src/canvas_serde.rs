@@ -78,7 +78,7 @@ fn validate_target_camera_component(
     world: &acacia_ecs::World,
     target_camera: acacia_core::Entity,
 ) -> Result<(), NodeError> {
-    if acacia_render::is_camera_target(world, target_camera) {
+    if acacia_ui_paint::is_ui_camera_target(world, target_camera) {
         return Ok(());
     }
     Err(ui_canvas_deserialize_error(

@@ -13,7 +13,7 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-input/authoring",
     "acacia-node/authoring",
-    "acacia-render/authoring",
+    "acacia-ui-paint/authoring",
 ]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
@@ -34,7 +34,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-render = { path = "../acacia-render" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }

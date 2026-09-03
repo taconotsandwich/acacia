@@ -119,7 +119,7 @@ pub fn ui_action_stream_begin_frame_system(world: &mut World) {
 pub struct UiFrameContext {
     window_sizes: HashMap<WindowId, (f32, f32)>,
     window_scales: HashMap<WindowId, f32>,
-    camera_viewports: HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
+    camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UiCameraViewport>,
     authoring_preview: Option<UiScreenCameraAuthoringPreview>,
 }
 

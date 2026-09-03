@@ -8,7 +8,9 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
-use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
+use acacia_ui_paint::{
+    UiCameraViewport, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
+};
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
@@ -71,19 +73,14 @@ pub(crate) fn authoring_screen_camera_target(
 
 pub(crate) fn screen_camera_viewports_into(
     world: &World,
-    viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
+    viewports: &mut HashMap<acacia_core::Entity, UiCameraViewport>,
 ) {
-    acacia_render::collect_camera_viewports(world, viewports);
-}
-
-fn camera_viewport_to_array(viewport: acacia_render::CameraViewport) -> [f32; 4] {
-    let viewport = viewport.sanitized();
-    [viewport.x, viewport.y, viewport.width, viewport.height]
+    acacia_ui_paint::collect_ui_camera_viewports(world, viewports);
 }
 
 pub(crate) fn screen_camera_viewport_for_state(
     state: &MountedUiInstance,
-    viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
+    viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
 ) -> Option<[f32; 4]> {
     if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
         return None;
@@ -92,7 +89,7 @@ pub(crate) fn screen_camera_viewport_for_state(
         viewports
             .get(&target)
             .copied()
-            .map(camera_viewport_to_array)
+            .map(UiCameraViewport::as_array)
     })
 }
 
@@ -100,7 +97,7 @@ pub(crate) fn canvas_viewport_size(
     state: &MountedUiInstance,
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
-    camera_viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
+    camera_viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
 ) -> Option<(f32, f32)> {
     if let Some(target) = authoring_screen_camera_target(state, preview) {
         return Some(target.logical_target_size());
