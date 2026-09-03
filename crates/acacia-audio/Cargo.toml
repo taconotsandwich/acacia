@@ -60,6 +60,17 @@ ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
+# cpal's AudioWorklet host for the web target: 128-frame quanta on the
+# browser's real-time audio thread instead of the default `webaudio` host,
+# which renders on the main JS thread inside `setTimeout`. cpal compiles the
+# worklet only under `cfg(all(feature = "audioworklet", target_feature =
+# "atomics"))`, so the hosting side must build wasm with
+# `-C target-feature=+atomics,+bulk-memory,+mutable-globals` and
+# `-Zbuild-std=std,panic_abort`, and serve the page cross-origin isolated
+# (COOP `same-origin`, COEP `require-corp`) so `SharedArrayBuffer` exists for
+# the wasm memory the worklet shares. Without the feature, or without
+# atomics, `webaudio` stays selected; native targets ignore it entirely.
+web-worklet = ["cpal/audioworklet"]
 server = []
 
 [dependencies]

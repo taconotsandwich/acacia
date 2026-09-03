@@ -327,6 +327,21 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
 }
 
 #[test]
+fn native_output_reports_autoplay_resumed_from_open() {
+    // Native streams start inside `open`, so the flag the web gesture
+    // listener sets is already true when the handle is constructed.
+    assert!(autoplay_resumed_at_open());
+
+    // E5 reads the flag through the accessor; it is a bare `AtomicBool` on
+    // the handle so the FFI can expose it without a web-specific type.
+    fn flag(stream: &AudioOutputStream) -> &AtomicBool {
+        &stream.web_autoplay_resumed
+    }
+    let read: fn(&AudioOutputStream) -> bool = AudioOutputStream::web_autoplay_resumed;
+    let _ = (flag, read);
+}
+
+#[test]
 #[ignore = "requires a real default audio output device"]
 fn audio_output_device_smoke_opens_default_stream() {
     probe_default_audio_output_device().expect("default audio output device should be usable");

@@ -144,6 +144,12 @@ concurrent-registry = ["acacia-loader/concurrent-registry"]
 # so importing and packing that codec is unaffected either way.
 audio-vorbis = ["acacia-audio?/vorbis"]
 audio-wav = ["acacia-audio?/wav"]
+# cpal's AudioWorklet host for web builds. Weak forward on the same grounds
+# as `audio-vorbis`, but not in `default`: the worklet only exists in a wasm
+# build with the `atomics` target feature served cross-origin isolated, so
+# the `audio_web_worklet` build knob turns it on per project. Native targets
+# and wasm builds without atomics keep the main-thread `webaudio` host.
+audio-web-worklet = ["acacia-audio?/web-worklet"]
 # Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
 # acacia-render's render-graph recording (weak forward, acacia-render is only
 # in render-capable package graphs). Neither leaf carries `parallel` in its

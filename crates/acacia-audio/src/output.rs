@@ -5,7 +5,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use crossbeam_channel::Receiver;
@@ -42,6 +42,13 @@ pub fn audio_has_error() -> bool {
 /// handle so output cannot stop when the setup thread exits.
 pub struct AudioOutputStream {
     _stream: cpal::Stream,
+    web_autoplay_resumed: AtomicBool,
+}
+
+/// Native streams start inside `open`; the web stream only starts once a user
+/// gesture resumes the browser `AudioContext`, so its flag starts false.
+fn autoplay_resumed_at_open() -> bool {
+    !cfg!(all(target_arch = "wasm32", target_os = "unknown"))
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -243,6 +250,8 @@ impl AudioOutputStream {
         runtime_control: AudioRuntimeControl,
     ) -> Result<(Self, std::sync::Arc<crate::clock::DspClock>), String> {
         let host = cpal::default_host();
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+        let host = web_output_host(host);
         let device = host
             .default_output_device()
             .ok_or_else(|| "no default audio output device found".to_string())?;
@@ -342,7 +351,30 @@ impl AudioOutputStream {
             .play()
             .map_err(|e| format!("failed to start audio stream: {e}"))?;
 
-        Ok((Self { _stream: stream }, clock))
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+        web_sys::console::info_1(
+            &format!(
+                "audio output host {} at {sample_rate} Hz; waiting for user activation",
+                host.id()
+            )
+            .into(),
+        );
+
+        Ok((
+            Self {
+                _stream: stream,
+                web_autoplay_resumed: AtomicBool::new(autoplay_resumed_at_open()),
+            },
+            clock,
+        ))
+    }
+
+    /// Whether output is running past the browser autoplay gate.
+    ///
+    /// Native streams start inside `open`, so this is true from construction;
+    /// on the web it turns true once a user gesture has resumed the stream.
+    pub fn web_autoplay_resumed(&self) -> bool {
+        self.web_autoplay_resumed.load(Ordering::Acquire)
     }
 
     /// Keep this stream alive for the rest of the process.
@@ -428,21 +460,51 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
     Err("default audio output device probe requires native stream startup; Web Audio requires user activation".to_string())
 }
 
+/// Prefer cpal's AudioWorklet host when this build carries it.
+///
+/// cpal compiles that host only with its `audioworklet` feature (our
+/// `web-worklet`) under the `atomics` target feature, and `cpal::default_host`
+/// stays `webaudio` either way, so the worklet has to be asked for by id. Its
+/// `Host::new` fails when the page is not cross-origin isolated, because the
+/// worklet shares the wasm memory through a `SharedArrayBuffer`; the
+/// main-thread `webaudio` host then keeps output alive with a warning.
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+fn web_output_host(default: cpal::Host) -> cpal::Host {
+    #[cfg(all(feature = "web-worklet", target_feature = "atomics"))]
+    match cpal::host_from_id(cpal::HostId::AudioWorklet) {
+        Ok(host) => return host,
+        Err(err) => web_sys::console::warn_1(
+            &format!("audio worklet host unavailable, using the webaudio host: {err}").into(),
+        ),
+    }
+    default
+}
+
+/// Keep the web output stream alive on the main thread and resume it on the
+/// first user gesture.
+///
+/// The gesture listeners hold `Rc<AudioOutputStream>` and `wasm_bindgen`
+/// `Closure`s, neither `Send`; they are registered on `window` and only run on
+/// the main thread. None of it reaches the audio callback: the closure cpal
+/// hands to the worklet thread is built in `build_output_attempt` and captures
+/// only the mixer, the command receiver and two scalars, which cpal's
+/// `Send + 'static` bound on `build_output_stream` proves on every target.
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 fn install_web_process_lifetime(output: AudioOutputStream) {
     let output = Rc::new(output);
-    let resumed = Rc::new(Cell::new(false));
     let mut activation_listeners = Vec::new();
 
     if let Some(window) = web_sys::window() {
         for event_name in ["pointerdown", "keydown"] {
             let output_for_event = Rc::clone(&output);
-            let resumed_for_event = Rc::clone(&resumed);
             let listener =
                 Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
                     match output_for_event._stream.play() {
                         Ok(()) => {
-                            if !resumed_for_event.replace(true) {
+                            if !output_for_event
+                                .web_autoplay_resumed
+                                .swap(true, Ordering::AcqRel)
+                            {
                                 web_sys::console::info_1(
                                     &"web audio output activated by user input".into(),
                                 );
