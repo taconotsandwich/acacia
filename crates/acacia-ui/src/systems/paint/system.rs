@@ -58,6 +58,7 @@ pub fn ui_paint_system(world: &mut World) {
             state.text_composition.as_ref(),
             focused_node,
             selection,
+            &state.generated,
             root,
             0.0,
             0.0,

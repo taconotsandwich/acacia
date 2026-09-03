@@ -323,7 +323,10 @@ fn a_custom_state_is_written_by_name_and_read_back_by_the_same_name() {
         Ok(false),
         "setting a state that is already set is not a change"
     );
-    assert_eq!(presentation_state(&state, panel_handle, "expanded"), Ok(true));
+    assert_eq!(
+        presentation_state(&state, panel_handle, "expanded"),
+        Ok(true)
+    );
     assert_eq!(
         presentation_state(&state, panel_handle, "collapsed"),
         Ok(false),

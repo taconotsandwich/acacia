@@ -554,3 +554,30 @@ impl Default for BorderImage {
         }
     }
 }
+
+/// What a derived box's `content` says it holds.
+///
+/// A box exists because its `content` is not `None`: that is the whole
+/// condition, so the value decides both whether the runtime keeps a derived
+/// box and what the box shows. The computed value is already resolved text --
+/// an authored `attr(name)` is read while the style is computed, so nothing
+/// downstream re-reads the document.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub enum GeneratedContent {
+    /// No box. The initial value, and what every element that no rule names a
+    /// pseudo-element on computes.
+    #[default]
+    None,
+    /// One box holding this text.
+    Text(String),
+}
+
+impl GeneratedContent {
+    /// The text a box holds, or `None` when there is no box.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            GeneratedContent::None => Option::None,
+            GeneratedContent::Text(text) => Some(text),
+        }
+    }
+}

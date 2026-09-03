@@ -6,8 +6,8 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::animation::{self, Composited};
 use acacia_ui_style::{
-    condition_flip_readers, damage_between, Display, HoverKind, MediaEnvironment, PointerKind,
-    SafeArea, StyleContext, StyleResolver, UiDamage, Viewport,
+    condition_flip_readers, damage_between, ComputedStyle, Display, HoverKind, MediaEnvironment,
+    PointerKind, PseudoElement, SafeArea, StyleContext, StyleResolver, UiDamage, Viewport,
 };
 
 use crate::containers::Containers;
@@ -346,7 +346,29 @@ pub(crate) fn resolve_styles_for_canvas(
         if let Some(taffy_id) = state.nodes[i].taffy_node {
             state.layout_tree.set_style(taffy_id, taffy_style);
         }
+
+        // An element's derived boxes inherit from the style just stored, so
+        // they are resolved exactly when it is and never on their own.
+        for slot in PseudoElement::ALL {
+            let generated = generated_style(state, idx, slot);
+            state.reconcile_generated_box(idx, slot, generated);
+        }
     }
+}
+
+/// The computed style of one derived box of `node`, or `None` when no rule
+/// derives a box there.
+///
+/// Nothing derives one yet: no selector parses a pseudo element, so no rule
+/// can declare the `content` a box exists because of. This is the seam the
+/// commit that makes pseudo elements authorable resolves them at, and until
+/// then every element answers the way it did before derived boxes existed.
+fn generated_style(
+    _state: &MountedUiInstance,
+    _node: u32,
+    _slot: PseudoElement,
+) -> Option<ComputedStyle> {
+    None
 }
 
 /// Mark every descendant of `node` whose own winning declarations read one of

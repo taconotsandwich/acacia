@@ -43,15 +43,17 @@ pub use property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
     BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
     BorderImageWidthValue, BoxShadow, BoxSizing, Color, ContainerType, Corners, CssProperty,
-    Cursor, Direction, Display, FlexDirection, FlexWrap, FontStyle, GridAutoFlow, GridLine,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes,
-    OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
+    Cursor, Direction, Display, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow,
+    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow,
+    OverflowAxes, OverflowWrap, PointerEvents, Position, Sides, TextAlign, TextDecorationColor,
     TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
     TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackSize, Transition,
     TransitionProperty, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
-pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
+pub use selector::{
+    match_selector_text, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError,
+};
 pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,
     DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,

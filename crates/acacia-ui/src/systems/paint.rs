@@ -13,7 +13,7 @@ use acacia_ui_paint::{
 use acacia_ui_style::{
     BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue,
     BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color, ComputedStyle, Display,
-    LengthPercentage, TextAlign, TextDecorationStyle, Visibility,
+    LengthPercentage, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -21,6 +21,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 use crate::canvas::CanvasScaleMode;
 use crate::canvas_state::{TextMeasureKey, UiDebugHighlight, UiTextComposition};
 use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};
+use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, UiDocumentStore};
 
 use super::{

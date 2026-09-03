@@ -68,6 +68,7 @@ pub(super) fn paint_node_cached(
     composition: Option<&UiTextComposition>,
     focused_node: Option<u32>,
     selection: TextSelection,
+    generated: &GeneratedBoxes,
     idx: u32,
     origin_x: f32,
     origin_y: f32,
@@ -231,6 +232,18 @@ pub(super) fn paint_node_cached(
         replay_geometry(geo, builder);
     }
 
+    // A derived box is drawn where a child of its owner is drawn, in its
+    // owner's clip and its owner's child space: `::before` ahead of the owner's
+    // own children and `::after` behind them.
+    paint_generated_box(
+        generated,
+        layout_tree,
+        idx,
+        PseudoElement::Before,
+        coordinates.child_origin,
+        builder,
+    );
+
     // Recurse into children.
     crate::systems::for_each_child_in_paint_order(view, idx, |child_idx| {
         paint_node_cached(
@@ -244,6 +257,7 @@ pub(super) fn paint_node_cached(
             composition,
             focused_node,
             selection,
+            generated,
             child_idx,
             coordinates.child_origin[0],
             coordinates.child_origin[1],
@@ -252,8 +266,56 @@ pub(super) fn paint_node_cached(
         );
     });
 
+    paint_generated_box(
+        generated,
+        layout_tree,
+        idx,
+        PseudoElement::After,
+        coordinates.child_origin,
+        builder,
+    );
+
     if clip_pushed {
         painter.pop_clip();
         builder.set_scissor(painter.current_scissor());
     }
+}
+
+/// Draw one derived box of `owner`, when the document derives one there.
+///
+/// Nothing about a derived box is cached: the geometry cache is keyed by node
+/// index and a derived box has none, so it is emitted every time its owner is
+/// drawn. It draws only itself -- a derived box holds no children.
+fn paint_generated_box(
+    generated: &GeneratedBoxes,
+    layout_tree: &LayoutTree,
+    owner: u32,
+    slot: PseudoElement,
+    child_origin: [f32; 2],
+    builder: &mut DrawListBuilder,
+) {
+    let Some(generated_box) = generated.get(owner, slot) else {
+        return;
+    };
+    let style = &generated_box.computed_style;
+    if style.display == Display::None || style.visibility == Visibility::Hidden {
+        return;
+    }
+    let layout = layout_tree.layout(generated_box.taffy_node);
+    let absolute = acacia_ui_layout::LayoutResult {
+        x: child_origin[0] + layout.x,
+        y: child_origin[1] + layout.y,
+        width: layout.width,
+        height: layout.height,
+    };
+    let geometry = emit_node_geometry_with_opacity(
+        style,
+        &absolute,
+        None,
+        style.opacity,
+        TextPositioning::Flow,
+        None,
+        None,
+    );
+    replay_geometry(&geometry, builder);
 }

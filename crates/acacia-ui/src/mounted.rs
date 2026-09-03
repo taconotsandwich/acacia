@@ -10,6 +10,7 @@
 //! Per-node mounted state is a column of [`MountedNode`] parallel to the
 //! document's nodes: index `i` of `nodes` is index `i` of `document.dom.nodes`.
 
+pub(crate) mod generated;
 mod identity;
 mod select;
 mod values;
@@ -264,6 +265,10 @@ pub struct MountedUiInstance {
     pub transitions: crate::transition::ActiveTransitions,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
+    /// The boxes the runtime derived for `::before` and `::after`. They are
+    /// not nodes: nothing in `nodes`, no identity, no query and no binding
+    /// reaches one, and only their owner addresses them.
+    pub(crate) generated: generated::GeneratedBoxes,
     pub hovered_node: Option<u32>,
     pub pressed_node: Option<u32>,
     /// DOM node index of the control that currently holds keyboard focus, or
@@ -336,6 +341,7 @@ impl MountedUiInstance {
             face_camera: false,
             transitions: HashMap::new(),
             geometry_cache: GeometryCache::new(),
+            generated: generated::GeneratedBoxes::default(),
             hovered_node: None,
             pressed_node: None,
             focused_node: None,

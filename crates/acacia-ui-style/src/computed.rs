@@ -4,11 +4,11 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::property::{
     AlignContent, AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage,
     BoxShadow, BoxSizing, Color, ContainerType, Corners, Cursor, Direction, Display, FlexDirection,
-    FlexWrap, FontStyle, GridAutoFlow, GridLine, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap, PointerEvents,
-    Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TouchAction, TrackSize,
-    Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
+    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, OverflowAxes, OverflowWrap,
+    PointerEvents, Position, Sides, TextAlign, TextDecorationColor, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
+    TouchAction, TrackSize, Transition, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -131,6 +131,12 @@ pub struct ComputedStyle {
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
 
+    /// What this style's box holds, when the style is a derived box's. An
+    /// element's own style always computes `None`: `content` is a pseudo
+    /// element's property, and a derived box exists exactly while it is not
+    /// `None`.
+    pub content: GeneratedContent,
+
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
     /// whole environment, and share the very same one until an element
@@ -241,6 +247,7 @@ impl Default for ComputedStyle {
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 
+            content: GeneratedContent::None,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

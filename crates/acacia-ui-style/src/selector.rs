@@ -228,12 +228,37 @@ impl NonTSPseudoClass for PseudoClass {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PseudoElement {}
+/// A box a rule asks the runtime to derive for an element, rather than a node
+/// the document holds.
+///
+/// The two are the ends of the element's own box: `::before` is the first box
+/// inside it and `::after` the last. Nothing authors one -- no selector parses
+/// a pseudo element yet -- but the runtime already owns what a derived box is,
+/// where it sits and when it paints, and this names the two of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum PseudoElement {
+    /// The derived box before the element's own content.
+    Before,
+    /// The derived box after it.
+    After,
+}
+
+impl PseudoElement {
+    /// Both pseudo elements, in the order their boxes paint.
+    pub const ALL: [PseudoElement; 2] = [PseudoElement::Before, PseudoElement::After];
+
+    /// The name an author writes for this box.
+    pub fn css_name(self) -> &'static str {
+        match self {
+            PseudoElement::Before => "::before",
+            PseudoElement::After => "::after",
+        }
+    }
+}
 
 impl ToCss for PseudoElement {
-    fn to_css<W: fmt::Write>(&self, _dest: &mut W) -> fmt::Result {
-        match *self {}
+    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
+        dest.write_str(self.css_name())
     }
 }
 

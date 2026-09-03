@@ -1,3 +1,5 @@
+use taffy::TraversePartialTree as _;
+
 use crate::dirty::DirtyFlags;
 
 #[derive(Debug, Clone, Copy)]
@@ -87,6 +89,27 @@ impl LayoutTree {
             .expect("set_children should not fail");
     }
 
+    /// Put `child` at `index` among `parent`'s children, moving the ones at or
+    /// after it along.
+    ///
+    /// This is what a box that is not a document node needs: a derived box
+    /// belongs at one end of its owner's children, and the owner's own
+    /// children keep the order the document gave them. An index past the end
+    /// appends.
+    pub fn insert_child_at(&mut self, parent: taffy::NodeId, index: usize, child: taffy::NodeId) {
+        let count = self.inner.child_count(parent);
+        self.inner
+            .insert_child_at_index(parent, index.min(count), child)
+            .expect("insert_child_at_index should not fail");
+    }
+
+    /// Take `child` out of `parent`'s children, leaving the node itself alive.
+    pub fn remove_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
+        self.inner
+            .remove_child(parent, child)
+            .expect("remove_child should not fail");
+    }
+
     pub fn remove_node(&mut self, node: taffy::NodeId) {
         if self.root == Some(node) {
             self.root = None;
@@ -173,6 +196,11 @@ impl LayoutTree {
                 )
                 .expect("compute_layout should not fail");
         }
+    }
+
+    /// The children of `node`, in layout order.
+    pub fn children(&self, node: taffy::NodeId) -> Vec<taffy::NodeId> {
+        self.inner.children(node).unwrap_or_default()
     }
 
     pub fn layout(&self, node: taffy::NodeId) -> LayoutResult {
