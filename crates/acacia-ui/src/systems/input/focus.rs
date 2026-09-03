@@ -16,7 +16,7 @@
 //! ring belongs to focus a person navigated to rather than to focus a pointer
 //! put somewhere, so the two are never the same field.
 
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiOptionElementId};
 
 use super::publish::push_focus_change;
 use super::*;
@@ -193,6 +193,43 @@ pub(super) fn settle(world: &mut World, modifiers: UiActionModifiers) {
             next.map(|node| UiActionSource::new(state, node)),
         );
     }
+}
+
+/// Let go of focus a control has since been disabled under, before the frame
+/// asks that control for anything.
+///
+/// Nothing inside a disabled control takes input, so nothing inside one keeps
+/// focus either. It is a blur with nowhere to go rather than a focus move, so
+/// it is published as one.
+pub(super) fn drop_disabled(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: UiActionModifiers,
+) {
+    let Some(focused) = state
+        .focused_node
+        .filter(|&node| is_within_disabled_control(state.view(), node))
+    else {
+        return;
+    };
+    let source = UiActionSource::new(state, focused);
+    text_edit::clear_text_composition(state);
+    seal_history(state, focused);
+    state.focused_node = None;
+    state.selection = TextSelection::default();
+    state.pending_paste = None;
+    state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+    push_ui_action(
+        stream,
+        canvas,
+        source,
+        window,
+        UiActionKind::Blur,
+        modifiers,
+        UiActionPayloadData::Focus(UiOptionElementId::none()),
+    );
 }
 
 /// Leave every window's focus on one canvas, blurring the others mounted on it.

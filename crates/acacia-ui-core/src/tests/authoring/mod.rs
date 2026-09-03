@@ -70,7 +70,16 @@ fn every_accessibility_attribute_the_semantic_tree_reads_is_authorable() {
 fn every_focus_attribute_the_focus_model_reads_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
-    for stated in ["focusable", "tab-index", "default-focus", "focus-scope"] {
+    for stated in [
+        "focusable",
+        "tab-index",
+        "default-focus",
+        "focus-scope",
+        "navigation-left",
+        "navigation-right",
+        "navigation-up",
+        "navigation-down",
+    ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
 }

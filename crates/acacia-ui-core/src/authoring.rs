@@ -125,8 +125,18 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
 /// Attributes the focus model reads: whether an element takes focus at all,
 /// where it sits in the authored order, which element a scope starts focus on,
 /// and which subtrees are scopes of their own. A scope written `modal` keeps
-/// focus inside itself until it goes away.
-const FOCUS_ATTRIBUTES: &[&str] = &["focusable", "tab-index", "default-focus", "focus-scope"];
+/// focus inside itself until it goes away. The four directions name where an
+/// arrow key goes from an element, replacing what the geometry would answer.
+const FOCUS_ATTRIBUTES: &[&str] = &[
+    "focusable",
+    "tab-index",
+    "default-focus",
+    "focus-scope",
+    "navigation-left",
+    "navigation-right",
+    "navigation-up",
+    "navigation-down",
+];
 
 /// Attributes the component surface reads.
 const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];

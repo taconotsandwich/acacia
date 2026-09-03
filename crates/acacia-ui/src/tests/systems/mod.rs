@@ -13,6 +13,7 @@ include!("window_views.rs");
 include!("window_routing.rs");
 include!("pointer_capture.rs");
 include!("focus_scopes.rs");
+include!("focus_navigation.rs");
 include!("paint_and_css.rs");
 include!("mounted_style.rs");
 include!("presentation_states.rs");

@@ -35,6 +35,7 @@ mod frame;
 mod gesture;
 mod history;
 mod hit_test;
+mod navigate;
 mod platform;
 mod publish;
 mod reduce;

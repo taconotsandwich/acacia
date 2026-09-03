@@ -1,6 +1,5 @@
 use acacia_ui_api::{
-    UiActionPayloadData, UiActionScroll, UiOptionElementId, UiPointerButton, UiPointerId,
-    UiPointerType,
+    UiActionPayloadData, UiActionScroll, UiPointerButton, UiPointerId, UiPointerType,
 };
 
 use super::frame::{
@@ -12,7 +11,7 @@ use super::publish::{
 };
 use super::reduce;
 use super::*;
-use super::{capture, drag, focus, frame, gesture, window};
+use super::{capture, drag, focus, frame, gesture, navigate, window};
 
 /// Route this frame's input into the canvases it belongs to.
 ///
@@ -148,31 +147,19 @@ fn route_window(
         let mut store = resources.borrow_mut::<UiDocumentStore>()?;
         let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
 
+        // Focus navigation is the window's, not a canvas's, so exactly one
+        // canvas answers for it however many are mounted.
+        let navigating = keyboard
+            .navigation
+            .filter(|_| takes_keys)
+            .zip(navigate::answering_canvas(&store, canvases));
+
         for &entity in canvases {
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
             let modifiers = keyboard.modifiers;
-            if let Some(focused) = state.focused_node {
-                if is_within_disabled_control(state.view(), focused) {
-                    let source = UiActionSource::new(state, focused);
-                    text_edit::clear_text_composition(state);
-                    seal_history(state, focused);
-                    state.focused_node = None;
-                    state.selection = TextSelection::default();
-                    state.pending_paste = None;
-                    state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
-                    push_ui_action(
-                        stream.as_deref_mut(),
-                        entity,
-                        source,
-                        window,
-                        UiActionKind::Blur,
-                        modifiers,
-                        UiActionPayloadData::Focus(UiOptionElementId::none()),
-                    );
-                }
-            }
+            focus::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
             let canvas_positions: Vec<Option<[f32; 2]>> =
                 if state.render_mode == crate::canvas::RenderMode::WorldSpace {
                     world_space_pointer_positions
@@ -535,6 +522,21 @@ fn route_window(
                             value,
                         );
                     }
+                }
+            }
+
+            // Keyboard focus navigation. A canvas that navigated has taken the
+            // window's focus exactly as a press would.
+            if let Some((step, _)) = navigating.filter(|&(_, canvas)| canvas == entity) {
+                if navigate::apply(
+                    state,
+                    stream.as_deref_mut(),
+                    entity,
+                    window,
+                    modifiers,
+                    step,
+                ) {
+                    focus_holder = Some(entity);
                 }
             }
 

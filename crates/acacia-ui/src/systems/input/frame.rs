@@ -16,7 +16,8 @@ use std::collections::BTreeMap;
 
 use acacia_input::raw::{TextComposition, TextInputEvent};
 use acacia_ui_api::{
-    UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionModifiers, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPointerId,
+    UiPointerType, UiUnitScalar,
 };
 use acacia_window::{
     WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId, WindowPointerKind,
@@ -84,6 +85,8 @@ pub(super) struct KeyboardFrame {
     pub(super) history: Option<HistoryIntent>,
     /// Slider step requested this frame.
     pub(super) slider_step: Option<StepOp>,
+    /// Where the keys asked focus to move this frame.
+    pub(super) navigation: Option<UiFocusDirection>,
 }
 
 /// This frame's pointers on one window, and which of them a single-pointer
@@ -373,6 +376,28 @@ pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardF
             Some(StepOp::Home)
         } else if key_down("Keyboard/End") {
             Some(StepOp::End)
+        } else {
+            None
+        },
+        // Tab is nobody else's key, so it always asks focus to move. The
+        // arrows are shared with text editing and slider stepping, so they ask
+        // here and the router decides -- at most one consumer acts per frame.
+        navigation: if key_down("Keyboard/Tab") {
+            Some(
+                if key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift") {
+                    UiFocusDirection::Previous
+                } else {
+                    UiFocusDirection::Next
+                },
+            )
+        } else if key_down("Keyboard/ArrowLeft") {
+            Some(UiFocusDirection::Left)
+        } else if key_down("Keyboard/ArrowRight") {
+            Some(UiFocusDirection::Right)
+        } else if key_down("Keyboard/ArrowUp") {
+            Some(UiFocusDirection::Up)
+        } else if key_down("Keyboard/ArrowDown") {
+            Some(UiFocusDirection::Down)
         } else {
             None
         },
