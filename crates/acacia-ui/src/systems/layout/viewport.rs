@@ -11,6 +11,7 @@ use acacia_ecs::World;
 use acacia_ui_paint::{
     UiCameraViewport, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
 };
+use acacia_ui_style::SafeArea;
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
@@ -39,6 +40,38 @@ pub(crate) fn window_logical_sizes_into(world: &World, sizes: &mut HashMap<Windo
     }
     if sizes.is_empty() {
         sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));
+    }
+}
+
+/// What the platform draws over a window, in the layout pixels a document is
+/// measured in. The backend reports the insets in physical pixels, like every
+/// other measurement on a window, so they are divided by the same scale its
+/// size is.
+fn logical_safe_area_from_window_state(ws: &WindowState) -> SafeArea {
+    let scale = (ws.scale_factor as f32).max(0.0001);
+    let inset = |value: f32| (value / scale).max(0.0);
+    SafeArea {
+        top: inset(ws.safe_area.top),
+        right: inset(ws.safe_area.right),
+        bottom: inset(ws.safe_area.bottom),
+        left: inset(ws.safe_area.left),
+    }
+}
+
+/// The safe area of every window, for the canvases drawn on them. A canvas
+/// framed by a camera rather than by the window is still read on that window's
+/// surface, so it is answered with that window's insets.
+pub(crate) fn window_safe_areas_into(world: &World, insets: &mut HashMap<WindowId, SafeArea>) {
+    insets.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                insets.insert(id, logical_safe_area_from_window_state(state));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        insets.insert(PRIMARY_WINDOW_ID, logical_safe_area_from_window_state(&ws));
     }
 }
 

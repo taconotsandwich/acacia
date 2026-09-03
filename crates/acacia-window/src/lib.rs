@@ -185,6 +185,35 @@ impl Default for WindowDescriptor {
     }
 }
 
+/// The edges of a window that the platform draws its own furniture over.
+///
+/// A notch, a rounded corner, a home indicator or a system bar covers part of
+/// the surface the application is given, and the platform reports how far in
+/// from each edge the part it is free to use starts. A window with nothing
+/// over it reports zero on all four sides, which is every desktop window and
+/// every window a platform says nothing about.
+///
+/// The insets are physical pixels, the space every other measurement on
+/// [`WindowState`] is stated in; a reader that works in layout pixels divides
+/// them by the window's scale factor, exactly as it does its size.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct WindowSafeArea {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+}
+
+impl WindowSafeArea {
+    /// A window nothing is drawn over.
+    pub const NONE: Self = Self {
+        top: 0.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    };
+}
+
 /// Runtime window state, updated by the backend each frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowState {
@@ -213,6 +242,10 @@ pub struct WindowState {
     /// writes back what it applied, so a consumer that positions the candidate
     /// window knows whether it has anything new to say.
     pub ime_candidate_area: Option<WindowCandidateArea>,
+    /// How far in from each edge the platform leaves this window free to
+    /// draw. Reported by the backend; zero on every surface that covers
+    /// nothing.
+    pub safe_area: WindowSafeArea,
 }
 
 impl Resource for WindowState {}
@@ -241,6 +274,7 @@ impl Default for WindowState {
             cursor_grab: CursorLockMode::None,
             text_input_enabled: false,
             ime_candidate_area: None,
+            safe_area: WindowSafeArea::NONE,
         }
     }
 }
@@ -273,6 +307,7 @@ impl WindowState {
             cursor_grab: descriptor.cursor_grab,
             text_input_enabled: false,
             ime_candidate_area: None,
+            safe_area: WindowSafeArea::NONE,
         }
     }
 }

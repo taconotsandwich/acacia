@@ -2,8 +2,9 @@
 //! on, and what the answers are right now.
 //!
 //! A condition is read once, where it is written, into the questions it asks:
-//! how wide the document is laid out, how dense the display's pixels are, what
-//! the reader points and hovers with, and whether they asked for less motion.
+//! how wide the document is laid out, how much of it the surface covers, how
+//! dense the display's pixels are, what the reader points and hovers with, and
+//! whether they asked for less motion.
 //! Answering one is then a handful of comparisons, and the rules under it
 //! apply exactly while the answer is yes.
 //!
@@ -18,7 +19,7 @@
 
 use std::fmt;
 
-use crate::units::Viewport;
+use crate::units::{SafeArea, Side, Viewport};
 
 pub mod container;
 pub(crate) mod parse;
@@ -107,6 +108,10 @@ pub struct MediaEnvironment {
     /// The box the document is laid out in, which the width, height, aspect
     /// ratio and orientation conditions measure.
     pub viewport: Viewport,
+    /// How far in from each edge of that box the surface leaves the document
+    /// free to be read, which the safe-area conditions measure and which
+    /// `env(safe-area-inset-*)` is worth.
+    pub safe_area: SafeArea,
     /// The display's density in physical pixels per layout pixel.
     pub resolution: f32,
     /// What the reader points with.
@@ -120,10 +125,11 @@ pub struct MediaEnvironment {
 impl Default for MediaEnvironment {
     /// An ordinary desktop surface that has no window yet: a mouse that
     /// hovers, pixels that are worth one apiece, no request for less motion,
-    /// and nothing to lay a document out in.
+    /// nothing drawn over the document, and nothing to lay it out in.
     fn default() -> Self {
         Self {
             viewport: Viewport::ZERO,
+            safe_area: SafeArea::ZERO,
             resolution: 1.0,
             pointer: PointerKind::default(),
             hover: HoverKind::default(),
@@ -155,6 +161,9 @@ impl MediaEnvironment {
             MediaFacts::REDUCED_MOTION,
             self.reduced_motion != other.reduced_motion,
         );
+        // The four insets are one report from the surface, so they are one
+        // fact: a platform that moves the notch moves them together.
+        facts.set(MediaFacts::SAFE_AREA, self.safe_area != other.safe_area);
         facts
     }
 }
@@ -179,6 +188,8 @@ bitflags::bitflags! {
         const HOVER = 1 << 4;
         /// Whether the reader asked for less motion.
         const REDUCED_MOTION = 1 << 5;
+        /// The strips of the box the surface draws over, all four at once.
+        const SAFE_AREA = 1 << 6;
     }
 }
 
@@ -413,6 +424,8 @@ enum Feature {
     AspectRatio(Bound),
     /// `resolution`, in physical pixels per layout pixel.
     Resolution(Bound),
+    /// `safe-area-inset-top` and its three siblings, in layout pixels.
+    SafeAreaInset(Side, Bound),
     /// `orientation`, or whether the viewport is worth anything when written
     /// without one.
     Orientation(Option<Orientation>),
@@ -433,6 +446,7 @@ impl Feature {
             Feature::Height(bound) => bound.holds(viewport.height),
             Feature::AspectRatio(bound) => bound.holds(aspect_ratio(viewport)),
             Feature::Resolution(bound) => bound.holds(environment.resolution),
+            Feature::SafeAreaInset(side, bound) => bound.holds(environment.safe_area.inset(side)),
             // Written without a value, `orientation` asks whether the document
             // is laid out in anything: every box that covers pixels stands one
             // way or the other.
@@ -456,6 +470,7 @@ impl Feature {
                 MediaFacts::VIEWPORT_WIDTH | MediaFacts::VIEWPORT_HEIGHT
             }
             Feature::Resolution(_) => MediaFacts::RESOLUTION,
+            Feature::SafeAreaInset(..) => MediaFacts::SAFE_AREA,
             Feature::Pointer(_) => MediaFacts::POINTER,
             Feature::Hover(_) => MediaFacts::HOVER,
             Feature::ReducedMotion(_) => MediaFacts::REDUCED_MOTION,
@@ -479,6 +494,12 @@ impl fmt::Display for Feature {
             Feature::Height(bound) => write_bound(f, "height", bound, "px"),
             Feature::AspectRatio(bound) => write_bound(f, "aspect-ratio", bound, ""),
             Feature::Resolution(bound) => write_bound(f, "resolution", bound, "dppx"),
+            Feature::SafeAreaInset(side, bound) => write_bound(
+                f,
+                &format!("safe-area-inset-{}", side.keyword()),
+                bound,
+                "px",
+            ),
             Feature::Orientation(value) => {
                 write_keyword(f, "orientation", value.map(Orientation::keyword))
             }

@@ -6,7 +6,7 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::{
     condition_flip_readers, damage_between, descriptor, Display, HoverKind, MediaEnvironment,
-    PointerKind, StyleContext, StyleResolver, UiDamage, Viewport,
+    PointerKind, SafeArea, StyleContext, StyleResolver, UiDamage, Viewport,
 };
 
 use crate::containers::Containers;
@@ -212,6 +212,9 @@ pub(crate) fn media_for_canvas(
     let (width, height) = super::layout::canvas_size(state, frame_context).unwrap_or((0.0, 0.0));
     MediaEnvironment {
         viewport: Viewport { width, height },
+        // What the platform draws over is a fact about the window, so a canvas
+        // is answered with the insets of the one it is drawn on.
+        safe_area: frame_context.window_safe_area(state.target_window),
         // A window's scale factor is how many physical pixels it draws per
         // layout pixel, which is what `resolution` asks for.
         resolution: frame_context.window_scale(state.target_window),
@@ -401,11 +404,13 @@ fn restyle_inherited_font_size(dom: &DomTree, nodes: &mut [MountedNode], node: u
 
 /// Mark everything a change of surface reaches for restyling.
 ///
-/// Two things are written against the surface rather than against an element:
-/// a viewport-relative length, which is a hundredth of a dimension that may
-/// have moved, and a media condition, which decides whether a rule reaches the
-/// elements it matches at all. Each is asked separately, because a surface
-/// rarely moves in both ways at once.
+/// Three things are written against the surface rather than against an
+/// element: a viewport-relative length, which is a hundredth of a dimension
+/// that may have moved, a safe-area environment value, which is a strip the
+/// platform may have started or stopped drawing over, and a media condition,
+/// which decides whether a rule reaches the elements it matches at all. Each
+/// is asked separately, because a surface rarely moves in more than one way at
+/// once.
 fn restyle_surface_readers(
     state: &mut MountedUiInstance,
     previous: Option<MediaEnvironment>,
@@ -415,6 +420,11 @@ fn restyle_surface_readers(
         &mut state.nodes,
         previous.map(|previous| previous.viewport),
         media.viewport,
+    );
+    restyle_safe_area_readers(
+        &mut state.nodes,
+        previous.map(|previous| previous.safe_area),
+        media.safe_area,
     );
     // A canvas that was never resolved against any surface is being read in
     // full already, so which conditions flipped is not a question yet.
@@ -464,6 +474,28 @@ fn restyle_viewport_readers(
             || (height_changed && dependencies.viewport_height())
         {
             node.mark(DirtyFlags::STYLE_DIRTY);
+        }
+    }
+}
+
+/// Mark every element that read a safe-area inset for restyling when the
+/// surface reports different ones.
+///
+/// The four insets arrive in one report from the platform, so they are asked
+/// about together: an element that read any of them is read again when any of
+/// them moves, which is a single pass over the document rather than a walk down
+/// it, because an `env()` says nothing about where its element sits.
+fn restyle_safe_area_readers(
+    nodes: &mut [MountedNode],
+    previous: Option<SafeArea>,
+    safe_area: SafeArea,
+) {
+    if previous == Some(safe_area) {
+        return;
+    }
+    for node in nodes.iter_mut() {
+        if node.computed_style.unit_dependencies.safe_area() {
+            node.dirty |= DirtyFlags::STYLE_DIRTY;
         }
     }
 }

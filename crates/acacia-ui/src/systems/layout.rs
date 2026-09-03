@@ -24,7 +24,7 @@ mod visual_order;
 pub(super) use viewport::{
     authoring_screen_camera_target, canvas_layout_size, canvas_size, canvas_window_placement,
     screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
-    window_logical_sizes_into, window_scale_factors_into,
+    window_logical_sizes_into, window_safe_areas_into, window_scale_factors_into,
 };
 // The layout size is what this crate asks for; the viewport the canvas sits in
 // is a step on the way to it, and only the tests read that step on its own.

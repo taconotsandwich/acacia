@@ -4,8 +4,8 @@ use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
 use acacia_window::{
-    WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowState, Windows,
-    PRIMARY_WINDOW_ID,
+    WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowSafeArea, WindowState,
+    Windows, PRIMARY_WINDOW_ID,
 };
 
 fn setup_world() -> World {
@@ -32,6 +32,7 @@ fn setup_world() -> World {
         cursor_grab: CursorLockMode::None,
         text_input_enabled: false,
         ime_candidate_area: None,
+        safe_area: WindowSafeArea::NONE,
     });
     world.insert_resource(WindowCommands::default());
     world

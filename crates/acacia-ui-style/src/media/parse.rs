@@ -11,7 +11,7 @@ use cssparser::{ParseError, Parser, Token};
 
 use super::container::{is_reserved_container_name, ContainerCondition};
 use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerKind};
-use crate::units::INITIAL_FONT_SIZE;
+use crate::units::{Side, INITIAL_FONT_SIZE};
 
 /// Physical pixels per inch that one layout pixel is worth, which is what a
 /// resolution written in `dpi` is read against.
@@ -228,7 +228,11 @@ fn feature<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Featu
         return boolean_feature(&name, nesting);
     }
     let (compare, base) = comparison(&name);
-    match feature_name(base, nesting).ok_or(())? {
+    let base = feature_name(base, nesting).ok_or(())?;
+    if let Some(side) = Side::inset_named(base) {
+        return Ok(Feature::SafeAreaInset(side, compare.of(length(input)?)));
+    }
+    match base {
         "width" => Ok(Feature::Width(compare.of(length(input)?))),
         "height" => Ok(Feature::Height(compare.of(length(input)?))),
         "aspect-ratio" => Ok(Feature::AspectRatio(compare.of(ratio(input)?))),
@@ -252,8 +256,9 @@ fn feature<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Featu
 /// A container is asked about its own axes, which CSS also names `inline-size`
 /// and `block-size`; every box here is laid out with its inline axis
 /// horizontal, so those name the same two facts `width` and `height` do. What
-/// a reader points with, and how dense the display is, are facts about the
-/// surface: a box inside the document answers for neither.
+/// a reader points with, how dense the display is, and what the surface draws
+/// over are facts about the surface: a box inside the document answers for
+/// none of them.
 fn feature_name(base: &str, nesting: Nesting) -> Option<&str> {
     if nesting != Nesting::Container {
         return (!matches!(base, "inline-size" | "block-size")).then_some(base);
@@ -269,7 +274,11 @@ fn feature_name(base: &str, nesting: Nesting) -> Option<&str> {
 /// A feature written without a value, which asks whether the fact it names is
 /// worth anything at all.
 fn boolean_feature(name: &str, nesting: Nesting) -> Result<Feature, ()> {
-    match feature_name(name, nesting).ok_or(())? {
+    let name = feature_name(name, nesting).ok_or(())?;
+    if let Some(side) = Side::inset_named(name) {
+        return Ok(Feature::SafeAreaInset(side, Bound::Any));
+    }
+    match name {
         "width" => Ok(Feature::Width(Bound::Any)),
         "height" => Ok(Feature::Height(Bound::Any)),
         "aspect-ratio" => Ok(Feature::AspectRatio(Bound::Any)),

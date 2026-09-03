@@ -20,6 +20,7 @@ use acacia_ui_api::UiPropertyId;
 use serde::{Deserialize, Serialize};
 
 use crate::custom::{self, CustomProperties, SubstitutionError};
+use crate::env::{self, EnvError};
 use crate::parser::{parse_property_value, split_important, CssLocation, PropertyError};
 use crate::property::registry;
 use crate::property::CssProperty;
@@ -232,9 +233,15 @@ impl SpecifiedValue {
     ///
     /// A value already read where it was written costs nothing here. A
     /// deferred value has its `var()` references substituted from
-    /// `environment`, its element-dependent units resolved against `context`,
-    /// and is then read with the grammar of the name it was written under; a
-    /// grammar that refuses the result says so.
+    /// `environment`, its `env()` values answered and its element-dependent
+    /// units resolved against `context`, and is then read with the grammar of
+    /// the name it was written under; a grammar that refuses the result says
+    /// so.
+    ///
+    /// The order is the one the author can rely on: a custom property may
+    /// stand for an `env()`, and an `env()` may answer with a font-relative or
+    /// viewport-relative length, so each step reads what the one before it
+    /// wrote.
     pub fn compute(
         &self,
         environment: &CustomProperties,
@@ -247,12 +254,19 @@ impl SpecifiedValue {
             }),
             Reading::Deferred => {
                 let substituted = self.substituted(environment)?;
-                let (css, dependencies) = units::resolve(&substituted, context)
+                let (answered, read_safe_area) = env::substitute(&substituted, context.safe_area)
+                    .map_err(|error| match error {
+                    EnvError::Unknown(name) => {
+                        self.refused(StyleRefusal::UnknownEnvironmentValue(name))
+                    }
+                    EnvError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
+                })?;
+                let (css, dependencies) = units::resolve(&answered, context)
                     .map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
                 self.read(&css)
                     .map(|value| ComputedValue {
                         value: Cow::Owned(value),
-                        dependencies,
+                        dependencies: dependencies.with_safe_area(read_safe_area),
                     })
                     .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))
             }
@@ -307,18 +321,20 @@ pub(crate) fn declarations(
     important: bool,
 ) -> Result<Vec<Declaration>, PropertyError> {
     let references = custom::references(css).map_err(|_| PropertyError::UnsupportedValue)?;
+    let asks_the_surface = env::uses(css).map_err(|_| PropertyError::UnsupportedValue)?;
     if name.starts_with("--") {
         let target = DeclarationTarget::Custom(name.to_owned());
         let value = SpecifiedValue::deferred(target, css, origin, None, references);
         return Ok(vec![Declaration { value, important }]);
     }
     let shorthand = registry::is_shorthand(name).then_some(name);
-    // Component values that read no custom property and use no element-dependent
-    // unit say the same thing for every element, so they are read where they are
-    // written. Where they were written does not change that: a runtime override
-    // is refused at the surface that wrote it for exactly the values an author
-    // would have been refused for at compile time.
-    if references.is_empty() && !units::dependencies(css).any() {
+    // Component values that read no custom property, ask the surface nothing
+    // and use no element-dependent unit say the same thing for every element,
+    // so they are read where they are written. Where they were written does not
+    // change that: a runtime override is refused at the surface that wrote it
+    // for exactly the values an author would have been refused for at compile
+    // time.
+    if references.is_empty() && !asks_the_surface && !units::dependencies(css).any() {
         return Ok(parse_property_value(name, css)?
             .into_iter()
             .map(|parsed| Declaration {
@@ -385,6 +401,9 @@ pub enum StyleRefusal {
     /// A `var()` names a custom property that stands for nothing, and gives no
     /// fallback to use instead.
     UnresolvedReference(String),
+    /// An `env()` names a value this runtime does not report, and gives no
+    /// fallback to use instead.
+    UnknownEnvironmentValue(String),
 }
 
 /// The declaration a runtime surface writes for a value it already holds in
@@ -432,6 +451,11 @@ impl fmt::Display for StyleDiagnostic {
             StyleRefusal::UnresolvedReference(name) => write!(
                 f,
                 "unresolved `var({name})` for `{}`: `{}`",
+                self.written_as, self.value
+            )?,
+            StyleRefusal::UnknownEnvironmentValue(name) => write!(
+                f,
+                "unreported `env({name})` for `{}`: `{}`",
                 self.written_as, self.value
             )?,
         }

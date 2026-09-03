@@ -5,6 +5,7 @@ pub mod cascade;
 pub mod computed;
 pub mod custom;
 pub mod dimension;
+pub mod env;
 pub mod media;
 pub mod parser;
 pub mod property;
@@ -22,6 +23,7 @@ pub use cascade::{condition_flip_readers, container_flip_readers, StyleContext, 
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
 pub use dimension::{parse_angle, parse_time, Angle};
+pub use env::EnvError;
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{
@@ -53,7 +55,7 @@ pub use specified::{
     DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
     StyleRefusal,
 };
-pub use units::{Dependencies as UnitDependencies, Viewport, INITIAL_FONT_SIZE};
+pub use units::{Dependencies as UnitDependencies, SafeArea, Side, Viewport, INITIAL_FONT_SIZE};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

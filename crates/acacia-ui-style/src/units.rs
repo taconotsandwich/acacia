@@ -50,6 +50,79 @@ impl Viewport {
     }
 }
 
+/// How far in from each edge of the surface the document is free to be read.
+///
+/// A notch, a rounded corner or a system bar covers part of the box a document
+/// is laid out in without taking it away, so the box keeps its size and the
+/// covered strips are reported separately. `env(safe-area-inset-top)` and its
+/// three siblings are those strips, in layout pixels; a surface that covers
+/// nothing reports zero on all four sides, which is what every desktop window
+/// does.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SafeArea {
+    /// The strip along the top edge.
+    pub top: f32,
+    /// The strip along the right edge.
+    pub right: f32,
+    /// The strip along the bottom edge.
+    pub bottom: f32,
+    /// The strip along the left edge.
+    pub left: f32,
+}
+
+impl SafeArea {
+    /// The insets of a surface that covers nothing.
+    pub const ZERO: Self = Self {
+        top: 0.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    };
+
+    /// The strip along `side`.
+    pub fn inset(self, side: Side) -> f32 {
+        match side {
+            Side::Top => self.top,
+            Side::Right => self.right,
+            Side::Bottom => self.bottom,
+            Side::Left => self.left,
+        }
+    }
+}
+
+/// One edge of the surface, which one safe-area inset is measured in from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl Side {
+    /// The word this side is written as.
+    pub fn keyword(self) -> &'static str {
+        match self {
+            Side::Top => "top",
+            Side::Right => "right",
+            Side::Bottom => "bottom",
+            Side::Left => "left",
+        }
+    }
+
+    /// The side `name` asks about when it names a safe-area inset, in the one
+    /// spelling both an `env()` and a media feature use.
+    pub fn inset_named(name: &str) -> Option<Self> {
+        match name.strip_prefix("safe-area-inset-")? {
+            "top" => Some(Side::Top),
+            "right" => Some(Side::Right),
+            "bottom" => Some(Side::Bottom),
+            "left" => Some(Side::Left),
+            _ => None,
+        }
+    }
+}
+
 /// What the element-dependent units are worth on one element.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Context {
@@ -60,6 +133,9 @@ pub struct Context {
     /// The box the document is laid out in, which the viewport units are
     /// hundredths of.
     pub viewport: Viewport,
+    /// The strips of that box the surface covers, which the safe-area
+    /// environment values are worth.
+    pub safe_area: SafeArea,
 }
 
 impl Default for Context {
@@ -70,6 +146,7 @@ impl Default for Context {
             font_size: INITIAL_FONT_SIZE,
             root_font_size: INITIAL_FONT_SIZE,
             viewport: Viewport::ZERO,
+            safe_area: SafeArea::ZERO,
         }
     }
 }
@@ -84,12 +161,13 @@ pub struct Dependencies {
     root_font: bool,
     viewport_width: bool,
     viewport_height: bool,
+    safe_area: bool,
 }
 
 impl Dependencies {
     /// Whether the value depends on anything outside itself at all.
     pub fn any(self) -> bool {
-        self.font || self.root_font || self.viewport_width || self.viewport_height
+        self.font || self.root_font || self.viewport_width || self.viewport_height || self.safe_area
     }
 
     /// Whether it used `em`, which the element's own font size decides.
@@ -112,6 +190,20 @@ impl Dependencies {
         self.viewport_height
     }
 
+    /// Whether it read a safe-area inset, which the surface decides.
+    pub fn safe_area(self) -> bool {
+        self.safe_area
+    }
+
+    /// These dependencies, with the safe area added when `read` says one of
+    /// its insets was read.
+    pub(crate) fn with_safe_area(self, read: bool) -> Self {
+        Self {
+            safe_area: self.safe_area || read,
+            ..self
+        }
+    }
+
     /// Everything either side depends on.
     pub fn union(self, other: Self) -> Self {
         Self {
@@ -119,6 +211,7 @@ impl Dependencies {
             root_font: self.root_font || other.root_font,
             viewport_width: self.viewport_width || other.viewport_width,
             viewport_height: self.viewport_height || other.viewport_height,
+            safe_area: self.safe_area || other.safe_area,
         }
     }
 

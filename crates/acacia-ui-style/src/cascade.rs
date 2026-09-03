@@ -210,6 +210,7 @@ impl StyleResolver {
                 None => units::INITIAL_FONT_SIZE,
             },
             viewport: scope.media.viewport,
+            safe_area: scope.media.safe_area,
         };
         let mut dependencies = units::Dependencies::default();
         let font_size = winners

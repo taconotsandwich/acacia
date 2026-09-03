@@ -281,3 +281,4 @@ fn a_condition_the_grammar_cannot_read_is_refused() {
 }
 
 include!("container.rs");
+include!("safe_area.rs");

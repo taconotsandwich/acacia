@@ -97,7 +97,7 @@ pub use layout::ui_layout_system;
 use layout::{
     authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
     screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
-    window_logical_sizes_into, window_scale_factors_into,
+    window_logical_sizes_into, window_safe_areas_into, window_scale_factors_into,
 };
 #[cfg(test)]
 use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};
@@ -130,6 +130,7 @@ pub fn ui_action_stream_begin_frame_system(world: &mut World) {
 pub struct UiFrameContext {
     window_sizes: HashMap<WindowId, (f32, f32)>,
     window_scales: HashMap<WindowId, f32>,
+    window_safe_areas: HashMap<WindowId, acacia_ui_style::SafeArea>,
     camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UiCameraViewport>,
     authoring_preview: Option<UiScreenCameraAuthoringPreview>,
 }
@@ -140,6 +141,7 @@ impl UiFrameContext {
     fn rebuild(&mut self, world: &World) {
         window_logical_sizes_into(world, &mut self.window_sizes);
         window_scale_factors_into(world, &mut self.window_scales);
+        window_safe_areas_into(world, &mut self.window_safe_areas);
         screen_camera_viewports_into(world, &mut self.camera_viewports);
         self.authoring_preview = world
             .get_resource::<UiScreenCameraAuthoringPreview>()
@@ -157,6 +159,16 @@ impl UiFrameContext {
     /// and physical pixels coincide.
     pub(super) fn window_scale(&self, window: WindowId) -> f32 {
         self.window_scales.get(&window).copied().unwrap_or(1.0)
+    }
+
+    /// How far in from each edge of `window` the platform leaves a document
+    /// free to be read. Windows this frame context does not know report
+    /// nothing drawn over them, which is what every desktop window reports.
+    pub(super) fn window_safe_area(&self, window: WindowId) -> acacia_ui_style::SafeArea {
+        self.window_safe_areas
+            .get(&window)
+            .copied()
+            .unwrap_or(acacia_ui_style::SafeArea::ZERO)
     }
 }
 
