@@ -64,8 +64,7 @@ pub fn ui_paint_system(world: &mut World) {
             selection,
             &state.generated,
             root,
-            0.0,
-            0.0,
+            ChildSpace::root(),
             &mut painter,
             &mut overlay_builder,
         );

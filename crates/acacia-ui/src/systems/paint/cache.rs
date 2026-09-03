@@ -93,8 +93,7 @@ pub(super) fn paint_node_cached(
     selection: TextSelection,
     generated: &GeneratedBoxes,
     idx: u32,
-    origin_x: f32,
-    origin_y: f32,
+    space: ChildSpace,
     painter: &mut UiPainter,
     builder: &mut DrawListBuilder,
 ) {
@@ -170,13 +169,9 @@ pub(super) fn paint_node_cached(
     if style.display == Display::None {
         return;
     }
-    let Some(coordinates) = crate::systems::coordinates::node_coordinates(
-        view,
-        layout_tree,
-        inline_layout,
-        idx,
-        [origin_x, origin_y],
-    ) else {
+    let Some(coordinates) =
+        crate::systems::coordinates::node_coordinates(view, layout_tree, inline_layout, idx, space)
+    else {
         return;
     };
     let absolute_layout = coordinates.border_box;
@@ -184,13 +179,18 @@ pub(super) fn paint_node_cached(
     // Clip management always runs regardless of dirty state so that the
     // scissor stack remains correct for child nodes. The rectangle comes from
     // the used overflow of both axes, so a box that clips one axis alone
-    // leaves the other unbounded.
-    let clip = style.overflow().clip_box([
-        absolute_layout.x,
-        absolute_layout.y,
-        absolute_layout.width,
-        absolute_layout.height,
-    ]);
+    // leaves the other unbounded. It is stated in the box's own space and
+    // then mapped into the canvas, because a scissor is a rectangle of the
+    // render target however the box that asked for it is transformed.
+    let clip = style
+        .overflow()
+        .clip_box([
+            absolute_layout.x,
+            absolute_layout.y,
+            absolute_layout.width,
+            absolute_layout.height,
+        ])
+        .map(|local| coordinates.transform.map_rect(local));
     let clip_pushed = clip.is_some();
     if let Some([x, y, width, height]) = clip {
         painter.push_clip(x, y, width, height);
@@ -300,8 +300,7 @@ pub(super) fn paint_node_cached(
             selection,
             generated,
             child_idx,
-            coordinates.child_origin[0],
-            coordinates.child_origin[1],
+            ChildSpace::from(coordinates),
             painter,
             builder,
         );

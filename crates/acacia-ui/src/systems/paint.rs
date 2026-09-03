@@ -23,6 +23,7 @@ use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};
 use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, UiDocumentStore};
 
+use super::coordinates::ChildSpace;
 use super::{
     authoring_screen_camera_target, screen_camera_viewport_for_state, screen_space_rect,
     ui_frame_context,

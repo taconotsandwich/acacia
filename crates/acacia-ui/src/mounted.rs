@@ -25,7 +25,7 @@ use acacia_ui_api::UiStateId;
 use acacia_ui_controls::TextSelection;
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::{PaintList, UiDynamicSourceId};
-use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState, Stylesheet};
+use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState, Stylesheet, Transform};
 use acacia_ui_text::ShapedText;
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey, UiTextComposition};
@@ -55,6 +55,20 @@ pub struct MountedNode {
     pub computed_style: ComputedStyle,
     /// The layout node this node owns in the canvas's layout tree.
     pub taffy_node: Option<taffy::NodeId>,
+    /// The map from the space this node and its whole subtree are laid out in
+    /// into the space its parent is drawn in.
+    ///
+    /// A transform never moves a box in the layout tree: the box is laid out
+    /// where its ancestors put it and the subtree is mapped afterwards, which
+    /// is why this is resolved beside the layout rather than cascaded with the
+    /// style -- the point it turns about is a fraction of a box that has to
+    /// have been measured first.
+    ///
+    /// Clipping, hit testing and every canvas-space rect this instance
+    /// answers with map through it. The draw primitives are still axis
+    /// aligned and do not, which is why no rule can yet ask for a transform
+    /// that is not the identity.
+    pub transform: Transform,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
     /// The box a `@container` rule written under this node reads, as the last
@@ -130,6 +144,7 @@ impl MountedNode {
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),
             taffy_node: None,
+            transform: Transform::IDENTITY,
             scroll_offset: [0.0, 0.0],
             container: None,
             values: Vec::new(),

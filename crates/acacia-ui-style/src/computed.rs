@@ -11,6 +11,7 @@ use crate::property::{
     TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
     TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
+use crate::transform::TransformOrigin;
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -194,6 +195,11 @@ pub struct ComputedStyle {
     /// `None`.
     pub content: GeneratedContent,
 
+    /// CSS `transform-origin`: the point this box's transform turns, scales
+    /// and skews about. Percentages are of the box's own border box, so the
+    /// point is only known once the box has been laid out.
+    pub transform_origin: TransformOrigin,
+
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
     /// whole environment, and share the very same one until an element
@@ -321,6 +327,7 @@ impl Default for ComputedStyle {
             border_image: BorderImage::default(),
 
             content: GeneratedContent::None,
+            transform_origin: TransformOrigin::default(),
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

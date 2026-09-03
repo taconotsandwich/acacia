@@ -14,6 +14,7 @@ pub mod property;
 pub mod pseudo;
 pub mod selector;
 pub mod specified;
+pub mod transform;
 pub mod transition;
 pub mod units;
 
@@ -66,6 +67,7 @@ pub use specified::{
     DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
     StyleRefusal,
 };
+pub use transform::{Transform, TransformOrigin};
 pub use transition::{
     declares_movement, transition_for, transitions, Transition, TransitionTarget,
 };

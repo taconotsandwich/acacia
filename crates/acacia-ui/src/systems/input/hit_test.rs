@@ -9,6 +9,16 @@ struct HitTestRect {
 }
 
 impl HitTestRect {
+    /// The rectangle `[x, y, width, height]` names.
+    fn of([x, y, width, height]: [f32; 4]) -> Self {
+        Self {
+            left: x,
+            top: y,
+            right: x + width,
+            bottom: y + height,
+        }
+    }
+
     fn contains(self, point: [f32; 2]) -> bool {
         point[0] >= self.left
             && point[0] <= self.right
@@ -35,7 +45,12 @@ struct HitTestContext<'a> {
 
 #[derive(Clone, Copy)]
 struct HitTestWalkState {
-    origin: [f32; 2],
+    /// The space this node's box is measured in, and how that space reaches
+    /// the canvas the pointer was reported in.
+    space: crate::systems::coordinates::ChildSpace,
+    /// What ancestors confine this node to, in canvas space. Clips of
+    /// differently transformed ancestors have no common space other than that
+    /// one, which is why they are intersected there.
     ancestor_clip: Option<HitTestRect>,
     /// Whether anything at this depth may be hit at all, which is what every
     /// box above decided about what it contains. `pointer-events` does not
@@ -55,33 +70,36 @@ fn hit_test_node(
         return;
     }
 
-    let (node_origin, node_rect) = if let Some(coordinates) =
+    let (child_space, placement) = if let Some(coordinates) =
         crate::systems::coordinates::node_coordinates(
             context.tree,
             context.layout_tree,
             context.inline_layout,
             idx,
-            walk_state.origin,
+            walk_state.space,
         ) {
-        let layout = coordinates.border_box;
-        let rect = HitTestRect {
-            left: layout.x,
-            top: layout.y,
-            right: layout.x + layout.width,
-            bottom: layout.y + layout.height,
+        // The pointer is one point and the boxes are many, so the point is
+        // mapped back into the space they are measured in rather than every
+        // box being mapped forward into the canvas. A subtree whose transform
+        // has flattened it onto a line covers nothing and is not pointed at.
+        let Some(inverse) = coordinates.transform.inverse() else {
+            return;
         };
+        let point = inverse.apply(context.point);
+        let layout = coordinates.border_box;
+        let rect = HitTestRect::of([layout.x, layout.y, layout.width, layout.height]);
         let fragments = context.inline_layout.fragments(idx);
         let contains_point = if fragments.is_empty() {
-            rect.contains(context.point)
+            rect.contains(point)
         } else {
             fragments.iter().any(|fragment| {
-                HitTestRect {
-                    left: layout.x + fragment.x,
-                    top: layout.y + fragment.y,
-                    right: layout.x + fragment.x + fragment.width,
-                    bottom: layout.y + fragment.y + fragment.height,
-                }
-                .contains(context.point)
+                HitTestRect::of([
+                    layout.x + fragment.x,
+                    layout.y + fragment.y,
+                    fragment.width,
+                    fragment.height,
+                ])
+                .contains(point)
             })
         };
         // `visibility: hidden` elements are not hit-testable, matching CSS.
@@ -100,30 +118,29 @@ fn hit_test_node(
         {
             *hovered_node = Some(idx);
         }
-        (coordinates.child_origin, Some(rect))
+        (
+            crate::systems::coordinates::ChildSpace::from(coordinates),
+            Some(coordinates),
+        )
     } else {
-        (walk_state.origin, None)
+        (walk_state.space, None)
     };
 
     // The clip a box confines its descendants to comes from the used overflow
     // of both axes, the same rectangle paint scissors to, so a box that clips
-    // one axis alone still hits through the other.
-    let clip_box = node_rect.and_then(|rect| {
-        style.overflow().clip_box([
-            rect.left,
-            rect.top,
-            rect.right - rect.left,
-            rect.bottom - rect.top,
-        ])
+    // one axis alone still hits through the other. It is stated in the box's
+    // own space and then mapped, so a transformed box clips where it is drawn
+    // -- to the bounds of that clip, which is exactly what the scissor cuts.
+    let clip_box = placement.and_then(|coordinates| {
+        let layout = coordinates.border_box;
+        let local = style
+            .overflow()
+            .clip_box([layout.x, layout.y, layout.width, layout.height])?;
+        Some(coordinates.transform.map_rect(local))
     });
     let descendant_clip = match clip_box {
-        Some([x, y, width, height]) => {
-            let rect = HitTestRect {
-                left: x,
-                top: y,
-                right: x + width,
-                bottom: y + height,
-            };
+        Some(canvas_clip) => {
+            let rect = HitTestRect::of(canvas_clip);
             Some(
                 walk_state
                     .ancestor_clip
@@ -142,7 +159,7 @@ fn hit_test_node(
             context,
             child_idx,
             HitTestWalkState {
-                origin: node_origin,
+                space: child_space,
                 ancestor_clip: descendant_clip,
                 reachable,
             },
@@ -163,7 +180,7 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
         &context,
         state.root(),
         HitTestWalkState {
-            origin: [0.0, 0.0],
+            space: crate::systems::coordinates::ChildSpace::root(),
             ancestor_clip: None,
             reachable: true,
         },

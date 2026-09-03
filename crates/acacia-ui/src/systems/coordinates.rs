@@ -1,17 +1,65 @@
 use acacia_ui_layout::{LayoutResult, LayoutTree};
+use acacia_ui_style::Transform;
 
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedDom;
 
-/// Canvas-space geometry for one laid-out DOM node.
+/// Where one laid-out DOM node is, and how its subtree reaches canvas space.
 ///
 /// A node's own border box is positioned in its parent's child-content space.
 /// Its scroll offset applies only to the coordinate space handed to children,
 /// so the node and its overflow clip remain stationary while descendants move.
+///
+/// `border_box` and `child_origin` are in the space the node is laid out in,
+/// and `transform` maps that space into canvas space. The two are kept apart
+/// because layout knows nothing about transforms: a box is laid out where its
+/// ancestors put it whether or not anything above it is transformed, and only
+/// what needs a canvas-space answer -- a scissor, a pointer, a focus ring, the
+/// bounds a screen reader reads out -- maps at the end.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NodeCoordinates {
     pub(super) border_box: LayoutResult,
     pub(super) child_origin: [f32; 2],
+    pub(super) transform: Transform,
+}
+
+impl NodeCoordinates {
+    /// The canvas-space bounds of this node's border box.
+    pub(super) fn canvas_border_box(&self) -> [f32; 4] {
+        self.transform.map_rect([
+            self.border_box.x,
+            self.border_box.y,
+            self.border_box.width,
+            self.border_box.height,
+        ])
+    }
+}
+
+/// What a parent hands its children: where their boxes are measured from, and
+/// how the space those boxes live in reaches the canvas.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ChildSpace {
+    pub(super) origin: [f32; 2],
+    pub(super) transform: Transform,
+}
+
+impl ChildSpace {
+    /// The space the canvas root's own children are laid out in.
+    pub(super) fn root() -> Self {
+        Self {
+            origin: [0.0, 0.0],
+            transform: Transform::IDENTITY,
+        }
+    }
+}
+
+impl From<NodeCoordinates> for ChildSpace {
+    fn from(coordinates: NodeCoordinates) -> Self {
+        Self {
+            origin: coordinates.child_origin,
+            transform: coordinates.transform,
+        }
+    }
 }
 
 pub(super) fn node_coordinates(
@@ -19,17 +67,32 @@ pub(super) fn node_coordinates(
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
     idx: u32,
-    parent_child_origin: [f32; 2],
+    parent: ChildSpace,
 ) -> Option<NodeCoordinates> {
     let node = &view.nodes[idx as usize];
     let layout = inline_layout
         .node_box(idx)
         .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
     let border_box = LayoutResult {
-        x: parent_child_origin[0] + layout.x,
-        y: parent_child_origin[1] + layout.y,
+        x: parent.origin[0] + layout.x,
+        y: parent.origin[1] + layout.y,
         width: layout.width,
         height: layout.height,
+    };
+    // A box turns about a point of its own, stated as a fraction of the box it
+    // has just been measured into. Conjugating by that point is what lets the
+    // subtree below keep accumulating untransformed positions: the whole
+    // chain stays one matrix instead of one coordinate space per transform.
+    let transform = if node.transform.is_identity() {
+        parent.transform
+    } else {
+        let origin = view
+            .style(idx)
+            .transform_origin
+            .resolve([border_box.width, border_box.height]);
+        node.transform
+            .about([border_box.x + origin[0], border_box.y + origin[1]])
+            .then(parent.transform)
     };
     Some(NodeCoordinates {
         child_origin: [
@@ -37,9 +100,18 @@ pub(super) fn node_coordinates(
             border_box.y - node.scroll_offset[1],
         ],
         border_box,
+        transform,
     })
 }
 
+/// One node's border box in canvas space, through every ancestor's scroll
+/// offset and every ancestor's transform.
+///
+/// A transformed box is not a rectangle, and this reports the smallest
+/// rectangle holding it. That is what the axis-aligned readers of this answer
+/// -- focus rings, scroll-into-view, accessibility bounds and the rect a
+/// binding asks an element for -- can carry, and it is the same rectangle the
+/// scissor clips a transformed subtree to.
 pub(crate) fn absolute_layout_rect(
     view: MountedDom<'_>,
     layout_tree: &LayoutTree,
@@ -56,18 +128,18 @@ pub(crate) fn absolute_layout_rect(
         current = view.parent(node_idx);
     }
 
-    let mut parent_child_origin = [0.0, 0.0];
+    let mut space = ChildSpace::root();
     let mut result = None;
     for node_idx in chain.into_iter().rev() {
-        let coordinates = node_coordinates(
-            view,
-            layout_tree,
-            inline_layout,
-            node_idx,
-            parent_child_origin,
-        )?;
-        parent_child_origin = coordinates.child_origin;
-        result = Some(coordinates.border_box);
+        let coordinates = node_coordinates(view, layout_tree, inline_layout, node_idx, space)?;
+        space = coordinates.into();
+        result = Some(coordinates);
     }
-    result
+    let [x, y, width, height] = result?.canvas_border_box();
+    Some(LayoutResult {
+        x,
+        y,
+        width,
+        height,
+    })
 }
