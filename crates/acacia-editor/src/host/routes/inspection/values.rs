@@ -26,10 +26,11 @@ impl EditorSession {
             Err(response) => return response,
         };
         let snapshot = self.snapshot();
-        let Some(manifest) = self.component_manifest() else {
+        if !snapshot.component_manifest_available {
             return missing_component_manifest_response();
-        };
-        let Some(descriptor) = component_descriptor(manifest, &component) else {
+        }
+        let Some(descriptor) = component_descriptor(&snapshot.component_descriptors, &component)
+        else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Component '{component}' is not in the descriptor manifest."),
@@ -167,10 +168,12 @@ impl EditorSession {
         };
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
-            let Some(manifest) = self.component_manifest() else {
+            if !snapshot.component_manifest_available {
                 return missing_component_manifest_response();
-            };
-            let Some(descriptor) = component_descriptor(manifest, &component) else {
+            }
+            let Some(descriptor) =
+                component_descriptor(&snapshot.component_descriptors, &component)
+            else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Component '{component}' is not in the descriptor manifest."),

@@ -10,7 +10,7 @@ use acacia_project::manifest::ProjectManifest;
 use crate::{
     host::{
         launcher_error_response, launcher_project_info_value, launcher_project_status_value,
-        launcher_settings_value, string_arg, LauncherProjectCommand,
+        queries::session as snapshot_queries, string_arg, LauncherProjectCommand,
     },
     session::EditorSession,
 };
@@ -30,9 +30,7 @@ pub(in crate::host) fn dispatch(
                     .collect(),
             )))
         }
-        LauncherRoute::LauncherLauncherSettings => {
-            EditorHostResponse::success(Some(launcher_settings_value()))
-        }
+        LauncherRoute::LauncherLauncherSettings => snapshot_queries::launcher_settings(),
         LauncherRoute::LauncherLauncherValidateProjectPath => {
             session.validate_project_path_route(request)
         }

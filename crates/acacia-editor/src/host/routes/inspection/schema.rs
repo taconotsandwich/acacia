@@ -1,5 +1,4 @@
 use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
-use acacia_api_manifest::DescriptorManifest;
 
 use crate::{
     host::object,
@@ -14,11 +13,13 @@ pub(super) use value::{
     property_value_to_reference_type,
 };
 
+/// Resolve a component by any of the names the wire accepts, against the
+/// descriptor list a panel snapshot carries.
 pub(super) fn component_descriptor<'a>(
-    manifest: &'a DescriptorManifest,
+    descriptors: &'a [ComponentDescriptor],
     component: &str,
 ) -> Option<&'a ComponentDescriptor> {
-    manifest.components.iter().find(|descriptor| {
+    descriptors.iter().find(|descriptor| {
         descriptor.name == component
             || descriptor.key.as_str() == component
             || descriptor.id.to_string() == component
@@ -35,17 +36,16 @@ pub(super) fn missing_component_manifest_response() -> EditorHostResponse {
 
 pub(super) fn attached_component_descriptors<'a>(
     node: &Node,
-    manifest: &'a DescriptorManifest,
+    descriptors: &'a [ComponentDescriptor],
 ) -> Vec<&'a ComponentDescriptor> {
     node.components
         .keys()
-        .filter_map(|component| component_descriptor(manifest, component))
+        .filter_map(|component| component_descriptor(descriptors, component))
         .collect()
 }
 
 pub(super) fn inspector_context_value(
     snapshot: &EditorPanelSnapshot,
-    manifest: &DescriptorManifest,
     targets: &[String],
 ) -> EditorHostValue {
     let target_values = EditorHostValue::List(
@@ -68,10 +68,11 @@ pub(super) fn inspector_context_value(
         ]);
     };
 
-    let component_states = attached_component_descriptors(first_node, manifest)
-        .into_iter()
-        .map(|descriptor| inspector_component_state_value(snapshot, manifest, targets, descriptor))
-        .collect();
+    let component_states =
+        attached_component_descriptors(first_node, &snapshot.component_descriptors)
+            .into_iter()
+            .map(|descriptor| inspector_component_state_value(snapshot, targets, descriptor))
+            .collect();
     object([
         ("nodes", target_values),
         ("components", EditorHostValue::List(component_states)),
@@ -80,7 +81,6 @@ pub(super) fn inspector_context_value(
 
 fn inspector_component_state_value(
     snapshot: &EditorPanelSnapshot,
-    _manifest: &DescriptorManifest,
     targets: &[String],
     descriptor: &ComponentDescriptor,
 ) -> EditorHostValue {

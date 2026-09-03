@@ -9,6 +9,8 @@ pub mod graph_projection;
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod snapshot_queries;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"

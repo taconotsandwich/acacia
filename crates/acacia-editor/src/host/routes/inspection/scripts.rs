@@ -18,27 +18,13 @@ pub(super) fn script_name_arg(request: &EditorHostRequest) -> Result<String, Edi
 }
 
 impl EditorSession {
+    /// Delegates to the snapshot answer so the session surface and the
+    /// snapshot-handle surface cannot return different script lists.
     pub(super) fn inspector_attachable_scripts_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        if !snapshot.nodes.iter().any(|node| node.id == entity) {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        }
-        let scripts = self
-            .attachable_scripts(&entity)
-            .into_iter()
-            .map(EditorHostValue::String)
-            .collect();
-        EditorHostResponse::success(Some(EditorHostValue::List(scripts)))
+        super::queries::attachable_scripts(&self.snapshot(), request)
     }
 
     pub(super) fn inspector_attach_script_route(

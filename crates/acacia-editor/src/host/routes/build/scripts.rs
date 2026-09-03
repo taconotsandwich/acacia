@@ -184,18 +184,10 @@ impl EditorSession {
         });
     }
 
+    /// Delegates to the snapshot answer so the session surface and the
+    /// snapshot-handle surface cannot report different reload states.
     pub(super) fn scripting_reload_state_route(&self) -> EditorHostResponse {
-        EditorHostResponse::success(Some(object([
-            (
-                "state",
-                script_reload_state_label(self.script_reload_state()).into(),
-            ),
-            (
-                "policy",
-                script_change_policy_label(self.script_change_policy()).into(),
-            ),
-            ("locked", self.script_reload_locked().into()),
-        ])))
+        crate::host::queries::session::script_reload_state(&self.snapshot())
     }
 
     pub(super) fn set_script_change_policy_route(

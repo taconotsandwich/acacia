@@ -1,10 +1,11 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{
-    routes::JobsRoute, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{routes::JobsRoute, EditorHostRequest, EditorHostResponse};
 
 use crate::{
-    host::{command_response, job_value, optional_string_arg, string_arg, u64_arg},
+    host::{
+        command_response, optional_string_arg, queries::session as snapshot_queries, string_arg,
+        u64_arg,
+    },
     session::{EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest},
 };
 
@@ -17,9 +18,7 @@ pub(in crate::host) fn dispatch(
         JobsRoute::SessionJobsEnqueueImportAsset => host.enqueue_import_asset_job_route(request),
         JobsRoute::SessionJobsRunNext => command_response(host.run_next_job(), None),
         JobsRoute::SessionJobsRun => host.run_job_route(request),
-        JobsRoute::SessionJobsList => EditorHostResponse::success(Some(EditorHostValue::List(
-            host.jobs().into_iter().map(job_value).collect(),
-        ))),
+        JobsRoute::SessionJobsList => snapshot_queries::session_jobs(&host.snapshot()),
     }
 }
 

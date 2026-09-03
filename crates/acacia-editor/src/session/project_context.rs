@@ -469,7 +469,13 @@ impl EditorSession {
 
     /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone
     /// it to read the snapshot and its version from another thread.
+    ///
+    /// Handing out the handle publishes first. The handle is seeded at
+    /// construction with the panel state alone, so without this a reader that
+    /// only ever reads the handle would answer from a snapshot missing every
+    /// session-owned field until the session happened to publish.
     pub fn snapshot_handle(&self) -> SnapshotHandle {
+        self.publish_snapshot();
         self.snapshots.clone()
     }
 
@@ -487,6 +493,18 @@ impl EditorSession {
         snapshot.jobs = self.jobs();
         snapshot.script_reload_state = self.script_reload_state();
         snapshot.script_change_policy = self.script_change_policy();
+        // Query routes are answered from the published snapshot alone, so every
+        // session-owned fact a query reads has to travel with it.
+        snapshot.play_session_state = self.play_session_state();
+        snapshot.script_reload_locked = self.script_reload_locked();
+        snapshot.console_collapse_enabled = self.console_collapse_enabled();
+        snapshot.inspector_editors = self.inspector_editors();
+        snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();
+        snapshot.package_refresh_recovery_message = if snapshot.package_refresh_recovery_pending {
+            self.package_refresh_recovery_message()
+        } else {
+            String::new()
+        };
         // The Timeline and Animation panels bind against different selected
         // `.acaciadata` types. Parse them here (the session can reach project
         // source files) so the panel sinks read strict context data straight off

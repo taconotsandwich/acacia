@@ -15,7 +15,7 @@ mod transforms;
 use crate::{
     host::{
         bool_arg, command_response, i32_arg, object_field, object_string_field,
-        optional_string_arg, quat_arg, string_arg, vec3_arg, world_node_value_with_children,
+        optional_string_arg, quat_arg, queries::world as snapshot_queries, string_arg, vec3_arg,
     },
     session::EditorCommandStatus,
     state::{NewNodeParent, NodeDimension},
@@ -31,17 +31,7 @@ pub(in crate::host) fn dispatch(
         WorldRoute::WorldSelectionActive => host.selection_active_route(),
         WorldRoute::WorldSelectionSet => host.set_selection_route(request),
         WorldRoute::WorldSelectionClear => host.clear_selection_route(),
-        WorldRoute::WorldWorldNodesGetRootNodes => {
-            let snapshot = host.snapshot();
-            let roots = snapshot
-                .nodes
-                .iter()
-                .filter(|node| node.parent_id.is_none())
-                .cloned()
-                .map(|node| world_node_value_with_children(&snapshot, node))
-                .collect::<Vec<_>>();
-            EditorHostResponse::success(Some(EditorHostValue::List(roots)))
-        }
+        WorldRoute::WorldWorldNodesGetRootNodes => snapshot_queries::root_nodes(&host.snapshot()),
         WorldRoute::WorldWorldNodesGetChildren => host.world_children_route(request),
         WorldRoute::WorldWorldNodesGetNode => host.world_node_route(request),
         WorldRoute::WorldWorldNodesRename => host.rename_world_node_route(request),
@@ -60,18 +50,7 @@ pub(in crate::host) fn dispatch(
         WorldRoute::WorldWorldNodesGetTransform3D => host.node_transform_3d_route(request),
         WorldRoute::WorldWorldNodesSetTransform3D => host.set_node_transform_3d_route(request),
         WorldRoute::WorldWorldNodesFindByName => {
-            let name = match string_arg(request, "name") {
-                Ok(name) => name,
-                Err(response) => return response,
-            };
-            let value = host
-                .snapshot()
-                .nodes
-                .into_iter()
-                .find(|node| node.name == name)
-                .map(|node| node.id.into())
-                .unwrap_or(EditorHostValue::Null);
-            EditorHostResponse::success(Some(value))
+            snapshot_queries::find_node_by_name(&host.snapshot(), request)
         }
         WorldRoute::WorldNodeAssetsInstantiate => host.node_asset_instantiate_route(request),
         WorldRoute::WorldNodeAssetsCreateNodeAsset => host.node_asset_create_route(request),
@@ -218,45 +197,11 @@ impl EditorSession {
     }
 
     fn world_children_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        if !snapshot.nodes.iter().any(|node| node.id == node_id) {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{node_id}' was not found."),
-            );
-        }
-        let children = snapshot
-            .nodes
-            .iter()
-            .filter(|node| node.parent_id.as_deref() == Some(node_id.as_str()))
-            .cloned()
-            .map(|node| world_node_value_with_children(&snapshot, node))
-            .collect();
-        EditorHostResponse::success(Some(EditorHostValue::List(children)))
+        snapshot_queries::node_children(&self.snapshot(), request)
     }
 
     fn world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        let Some(node) = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == node_id)
-            .cloned()
-        else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{node_id}' was not found."),
-            );
-        };
-        EditorHostResponse::success(Some(world_node_value_with_children(&snapshot, node)))
+        snapshot_queries::world_node(&self.snapshot(), request)
     }
 
     fn set_node_active_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

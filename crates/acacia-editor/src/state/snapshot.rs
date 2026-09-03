@@ -7,6 +7,8 @@ use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
 };
+use crate::play::PlaySessionState;
+use crate::session::InspectorEditorDescriptor;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
@@ -91,6 +93,27 @@ pub struct EditorPanelSnapshot {
     /// unless the active asset selection is an `AnimationClip2D` or
     /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
+    /// Project-relative path of the open world document, or `None` when none is
+    /// open. Doubles as the document id on the wire.
+    pub world_document_path: Option<String>,
+    /// Display name of the open world document, or `None` when none is open.
+    pub world_document_name: Option<String>,
+    /// Play-mode lifecycle. Empty authoring snapshots default this to `Stopped`;
+    /// the session snapshot overrides it with the live play session's state.
+    pub play_session_state: PlaySessionState,
+    /// Whether script reload is currently held by a lock. Session-owned.
+    pub script_reload_locked: bool,
+    /// Whether the console collapses repeated entries. Session-owned.
+    pub console_collapse_enabled: bool,
+    /// Custom inspector editors registered through the extension registry.
+    /// Session-owned.
+    pub inspector_editors: Vec<InspectorEditorDescriptor>,
+    /// Whether an interrupted package refresh still needs recovery. While this
+    /// is set, every route outside the recovery set is refused. Session-owned.
+    pub package_refresh_recovery_pending: bool,
+    /// Why package refresh recovery is pending; empty when it is not.
+    /// Session-owned.
+    pub package_refresh_recovery_message: String,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
