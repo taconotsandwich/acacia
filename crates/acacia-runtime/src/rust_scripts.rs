@@ -131,11 +131,47 @@ mod wiring {
         register_linked_native(&mut registry, &mut data_registry, Some(&foreign))
             .map_err(|err| format!("invalid native Rust-script registration: {err}"))?;
 
+        // Boot's one statement about what the record slices actually carried
+        // into this binary, before the empty graph returns. A release host
+        // embeds its plugin with no symbol left to probe from outside, so this
+        // is the only channel that separates "the plugin's scripts are linked
+        // in" from "the linker dropped them": both boot fine and both return
+        // `Ok`, and only the count tells them apart.
+        report_wired_native_types(&registry, &data_registry);
+
         if registry.is_empty() && data_registry.is_empty() {
             return Ok(()); // this graph declares no Rust scripts or data types
         }
 
         install_registries(app, registry, data_registry)
+    }
+
+    /// Log what the linked-in record slices registered: one line per kind,
+    /// naming every type, so an outside observer reads the wired set rather
+    /// than inferring it from later behaviour.
+    fn report_wired_native_types(scripts: &NativeScriptRegistry, data: &NativeDataRegistry) {
+        tracing::info!(
+            "wired {} native Rust script(s){}",
+            scripts.len(),
+            type_name_suffix(scripts.iter().map(|entry| entry.name().as_str()))
+        );
+        tracing::info!(
+            "wired {} native Rust data type(s){}",
+            data.len(),
+            type_name_suffix(data.iter().map(|entry| entry.name().as_str()))
+        );
+    }
+
+    /// `": a::B, a::C"` for a non-empty set of names and `""` for none, so a
+    /// zero line never trails a bare colon. Sorted, because both registries are
+    /// keyed by hash id and iterate in unspecified order.
+    fn type_name_suffix<'a>(names: impl Iterator<Item = &'a str>) -> String {
+        let mut names: Vec<&str> = names.collect();
+        if names.is_empty() {
+            return String::new();
+        }
+        names.sort_unstable();
+        format!(": {}", names.join(", "))
     }
 
     /// Install the two already-registered registries into `app`.

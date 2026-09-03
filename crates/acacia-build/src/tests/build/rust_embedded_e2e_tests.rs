@@ -1,13 +1,13 @@
 // Gated end-to-end coverage for the C#-free Rust-script embedded-host pipeline.
 //
 // This drives a real desktop `--profile release` build (a nested cargo runtime
-// build that embeds the single native plugin), so it is `#[ignore]`d and
-// additionally gated on `ACACIA_RUST_EMBEDDED_PROJECT_DIR`.
-// `cargo test -p acacia-build` therefore stays fast by default; run it
-// explicitly against a scaffolded project:
+// build that embeds the single native plugin) and then boots what it linked, so
+// it is `#[ignore]`d and additionally gated on
+// `ACACIA_RUST_EMBEDDED_PROJECT_DIR`. `cargo test -p acacia-build` therefore
+// stays fast by default; run it explicitly against a scaffolded project:
 //
 //   ACACIA_RUST_EMBEDDED_PROJECT_DIR=/path/to/project \
-//     cargo test -p acacia-build -- --ignored rust_embedded_scripts
+//     cargo test -p acacia-build --lib rust_embedded -- --ignored --nocapture
 //
 // `ACACIA_RUST_EMBEDDED_PROJECT_DIR` must point at a C#-free project: no `.csproj`,
 // and `[engine.packages]` that include `acacia-platform-build`, the host platform
@@ -20,22 +20,32 @@
 // against regression:
 //   - pure-Rust node files pack with no `field_map.bin` (build/assets.rs),
 //   - native scripts expand without the C# field map (acacia-node),
-//   - the sole plugin ships with no dylib staged, its `_acacia_scripts`
-//     manifest getter surviving the release strip in the host executable's export
-//     trie (acacia-runtime's boot-time `dlsym` probe), and
-//   - no managed metadata is produced anywhere for a C#-free project.
+//   - no managed metadata is produced anywhere for a C#-free project,
+//   - the sole plugin ships with no dylib staged, and
+//   - the host, booted headless, wires that plugin's `#[script]` types in.
+//
+// The last one is the load-bearing assertion. The host reaches its embedded
+// plugin through `extern crate` and the plugin's `#[used]` record slices alone:
+// no symbol is rooted, exported or probed by name any more. A fat-LTO link that
+// dropped those records would still boot, still return `Ok`, and simply
+// register zero scripts, so a build-artifact assertion (which symbols the
+// executable exports) cannot tell the two apart. Only the running product can,
+// which is why this observes its boot log rather than its symbol table.
+//
+// That log line is a `tracing::info!`, so the project's
+// `[build.features] tracing_level` has to leave `info` compiled in. The default
+// (`trace`) does; the test asserts it rather than quietly proving nothing.
 
-/// End-to-end: a C#-free `--profile release` build of a single-plugin project stages
-/// ZERO managed script artifacts, ships NO dynamically loaded plugin dylib (the
-/// plugin is embedded into the host exe), and leaves the plugin's
-/// `_acacia_scripts` manifest getter in the host executable's export trie for
-/// the boot-time probe. Booting the product is deliberately out of scope -- a
-/// headed run does not belong in CI -- so the assertions stop at build artifacts.
+/// End-to-end: a C#-free `--profile release` build of a single-plugin project
+/// stages ZERO managed script artifacts, ships NO dynamically loaded plugin
+/// dylib (the plugin is embedded into the host exe), and the executable it
+/// links boots headless and wires at least one native Rust script from every
+/// plugin it embeds.
 #[test]
-#[ignore = "builds a C#-free Rust-script release product end-to-end (nested cargo + \
+#[ignore = "builds and boots a C#-free Rust-script release product end-to-end (nested cargo + \
             embedded host); set ACACIA_RUST_EMBEDDED_PROJECT_DIR to a C#-free \
             single-native-plugin scaffold and run with --ignored"]
-fn rust_embedded_scripts_pack_and_link_without_managed_artifacts() {
+fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
     // Embedded release plugins only exercise the host desktop
     // target; `detect_native_host` returns `Some` only for a desktop platform
     // matching the build host. `None` means there is nothing to link here, so
@@ -64,7 +74,8 @@ fn rust_embedded_scripts_pack_and_link_without_managed_artifacts() {
     // project compiles no `field_map.bin`/`behavior_manifest.json`; their
     // presence would mean a managed compile crept back into the pipeline, whereas
     // the pack step no longer requires them for native scripts.
-    let build_files = walk_files(&ctx.build_dir, WalkOptions::default()).expect("walk the build output tree");
+    let build_files =
+        walk_files(&ctx.build_dir, WalkOptions::default()).expect("walk the build output tree");
     for artifact in managed_metadata::RUNTIME_METADATA_ARTIFACTS {
         let offenders: Vec<&PathBuf> = build_files
             .iter()
@@ -91,10 +102,7 @@ fn rust_embedded_scripts_pack_and_link_without_managed_artifacts() {
         staged_plugin_dylibs
     );
 
-    // (3) The linked host executable exists and carries the plugin's
-    // `_acacia_scripts` manifest getter in its export trie. The release strip
-    // removes the symbol table (`nm` finds nothing) but not the export trie, and
-    // the boot-time probe resolves the getter through the trie via `dlsym`.
+    // (3) The linked host exists, boots, and reports what it wired.
     let exe = ctx
         .linked_executable_path()
         .expect("desktop host has a linked executable path");
@@ -103,65 +111,135 @@ fn rust_embedded_scripts_pack_and_link_without_managed_artifacts() {
         "linked executable was not staged at {}",
         exe.display()
     );
-    match executable_exports_scripts_symbol(&exe, host) {
-        Some(true) => eprintln!(
-            "Rust-embedded E2E OK: {} exports {}, no managed metadata, no staged \
-             plugin dylib",
-            exe.display(),
-            acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR
+    let data_dir = ctx.build_dir.join("data");
+    assert!(
+        data_dir.is_dir(),
+        "the build staged no data directory at {}",
+        data_dir.display()
+    );
+    assert!(
+        matches!(
+            ctx.manifest.build.features.tracing_level,
+            acacia_project::manifest::TracingLevel::Info
+                | acacia_project::manifest::TracingLevel::Debug
+                | acacia_project::manifest::TracingLevel::Trace
         ),
-        Some(false) => panic!(
-            "linked executable {} does not export {} in its trie; the embedded \
-             plugin's script manifest getter was not retained for the boot probe",
-            exe.display(),
-            acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR
-        ),
-        None => eprintln!(
-            "Rust-embedded E2E: no export-trie inspection tool (dyld_info/nm/readelf/dumpbin) on \
-             PATH; skipped the symbol assertion (metadata + dylib assertions still enforced)"
-        ),
+        "the scaffold compiles `info!` out ([build.features] tracing_level = \"{}\"), so the boot \
+         line this test reads would never be emitted; raise it to at least \"info\"",
+        ctx.manifest.build.features.tracing_level.as_str()
+    );
+
+    let (status, output) =
+        boot_headless_host_once(&exe, &data_dir, std::time::Duration::from_secs(300));
+    assert!(
+        status.success(),
+        "the linked host exited with {status}\n{output}"
+    );
+    let wired = output
+        .lines()
+        .find(|line| line.contains("native Rust script(s)"))
+        .unwrap_or_else(|| {
+            panic!(
+                "{} booted without reporting any wired native Rust scripts\n{output}",
+                exe.display()
+            )
+        });
+    eprintln!("Rust-embedded E2E boot line: {wired}");
+
+    // Every plugin the host embeds wired at least one script. The build records
+    // the embedded set in the runtime manifest it ships, and each script's name
+    // is `<library ident>::<Type>`, so the boot line attributes scripts to
+    // plugins on its own. This route embeds exactly one plugin today - an
+    // embedded host takes exactly one native plugin, and a Rust-scripting
+    // product exactly one script-bearing plugin - but asserting per plugin
+    // costs nothing and scales if that ever changes.
+    let manifest_bytes =
+        std::fs::read(data_dir.join("runtime.bin")).expect("read the staged runtime manifest");
+    let runtime_manifest = acacia_loader::binary_manifest::from_bytes(&manifest_bytes)
+        .expect("decode the staged runtime manifest");
+    assert!(
+        !runtime_manifest.embedded_native_plugins.is_empty(),
+        "the release build embedded no native plugin, so this test proved nothing"
+    );
+    let plugins =
+        acacia_project::native_plugins::resolve_native_plugins(&project_dir, &ctx.manifest)
+            .expect("resolve the project's declared native plugins");
+    for key in &runtime_manifest.embedded_native_plugins {
+        let plugin = plugins
+            .iter()
+            .find(|plugin| &plugin.key == key)
+            .unwrap_or_else(|| {
+                panic!(
+                    "the runtime manifest names an embedded plugin '{key}' the project does not \
+                     declare"
+                )
+            });
+        let prefix = format!("{}::", plugin.library_name);
+        let wired_here = wired.matches(&prefix).count();
+        assert!(
+            wired_here > 0,
+            "embedded plugin '{key}' wired no native Rust script into the booted host: {wired}"
+        );
+        eprintln!(
+            "Rust-embedded E2E: embedded plugin '{key}' wired {wired_here} native Rust script(s) \
+             named `{prefix}*`"
+        );
     }
 }
 
-/// Best-effort export-trie inspection. Returns `Some(true)` when the host image
-/// exports the `acacia_scripts_v1` symbol, `Some(false)` when a tool ran and it
-/// is absent, and `None` when no inspection tool is available (graceful degrade:
-/// the caller then skips the symbol assertion rather than failing). The symbol is
-/// matched as a substring so Mach-O's leading-underscore mangling is irrelevant.
-fn executable_exports_scripts_symbol(exe: &std::path::Path, host: TargetPlatform) -> Option<bool> {
-    // Per-host inspectors, most specific first. Mach-O's `release` strip drops the
-    // symbol table but keeps the export trie, so macOS must read the trie
-    // (`dyld_info -exports`), not `nm`.
-    let attempts: &[(&str, &[&str])] = match host {
-        TargetPlatform::MacOS => &[
-            ("xcrun", &["dyld_info", "-exports"]),
-            ("dyld_info", &["-exports"]),
-        ],
-        TargetPlatform::Windows => &[("dumpbin", &["/exports"])],
-        // Linux desktop family: dynamic-symbol readers.
-        _ => &[
-            ("nm", &["-D"]),
-            ("readelf", &["--dyn-syms"]),
-            ("objdump", &["-T"]),
-        ],
-    };
-    for (tool, args) in attempts {
-        let output = std::process::Command::new(tool)
-            .args(*args)
-            .arg(exe)
-            .output();
-        match output {
-            Ok(output) if output.status.success() => {
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                return Some(stdout.contains(
-                    acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR.trim_start_matches('_'),
-                ));
-            }
-            // Tool present but errored (wrong format, bad flag): try the next one.
-            Ok(_) => continue,
-            // Tool absent on PATH: try the next one.
-            Err(_) => continue,
-        }
+/// Run the linked host once and return its exit status with everything it wrote
+/// to stdout and stderr.
+///
+/// `ACACIA_DATA_DIR` points the runtime at the built data directory, which does
+/// not sit beside the linked executable, and `RUST_LOG` pins the level so an
+/// inherited environment cannot filter the boot line away. Both pipes are
+/// drained by their own thread, so a chatty boot cannot deadlock on a full pipe.
+/// A headless product runs a single frame and exits, so outliving `timeout` is a
+/// failure rather than a slow pass: the child is killed and the captured output
+/// reported.
+fn boot_headless_host_once(
+    exe: &Path,
+    data_dir: &Path,
+    timeout: std::time::Duration,
+) -> (std::process::ExitStatus, String) {
+    fn drain<R: std::io::Read + Send + 'static>(mut stream: R) -> std::thread::JoinHandle<String> {
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = std::io::Read::read_to_string(&mut stream, &mut text);
+            text
+        })
     }
-    None
+
+    let mut child = std::process::Command::new(exe)
+        .env("ACACIA_DATA_DIR", data_dir)
+        .env("RUST_LOG", "info")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|error| panic!("failed to run {}: {error}", exe.display()));
+    let stdout = drain(child.stdout.take().expect("the child's stdout is piped"));
+    let stderr = drain(child.stderr.take().expect("the child's stderr is piped"));
+
+    let deadline = std::time::Instant::now() + timeout;
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait().expect("poll the booted host") {
+            Some(status) => break status,
+            None if std::time::Instant::now() >= deadline => {
+                timed_out = true;
+                let _ = child.kill();
+                break child.wait().expect("reap the timed-out host");
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(50)),
+        }
+    };
+
+    let mut output = stdout.join().unwrap_or_default();
+    output.push_str(&stderr.join().unwrap_or_default());
+    assert!(
+        !timed_out,
+        "{} did not exit within {timeout:?}\n{output}",
+        exe.display()
+    );
+    (status, output)
 }

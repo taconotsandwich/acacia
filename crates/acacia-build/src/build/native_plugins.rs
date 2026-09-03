@@ -107,17 +107,17 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         if embedded {
             let plugin_crate_dir =
                 std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
-            embedded_plugin = Some(super::embedded_host::EmbeddedNativePlugin {
+            let host_plugin = super::embedded_host::EmbeddedNativePlugin {
                 key: key.clone(),
                 package_name: package_name.to_string(),
                 library_name: library_name.to_string(),
                 crate_dir: plugin_crate_dir,
                 carries_rust_scripts,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
-            });
+            };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
-            if carries_rust_scripts {
+            if host_plugin.carries_rust_scripts {
                 let (inspect_target, inspect_triple) = inspection_host(ctx, &target_triple)?;
                 let artifact_lock =
                     acquire_native_plugin_build_lock(crate_dir, &inspect_triple, profile_subdir)?;
@@ -139,6 +139,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                     "  inspected native plugin '{key}' through the script manifest its own image published"
                 );
             }
+            embedded_plugin = Some(host_plugin);
             continue;
         }
 

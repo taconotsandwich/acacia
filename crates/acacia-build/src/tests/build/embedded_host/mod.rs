@@ -56,7 +56,7 @@ fn windowed_main_calls_run_native() {
     assert!(rs.contains("extern crate ticker_runtime;"));
     assert!(rs.contains("run_native()"));
     assert!(!rs.contains("run_headless_once()"));
-    assert!(rs.contains("static _ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
+    assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
 }
 
 #[test]
@@ -166,11 +166,20 @@ fn server_plugin_dependency_is_exact() {
     ));
 }
 
+/// The rendered host no longer roots any plugin symbol, so it no longer varies
+/// with the plugin's script payload: a script-bearing plugin and a plain one
+/// render byte-identical `main.rs`, and neither declares a plugin ABI entry
+/// point (the `extern "C"` block the anchors needed is gone with them).
 #[test]
-fn non_script_plugin_has_only_the_manifest_anchor() {
-    let mut plugin = plugin();
-    plugin.carries_rust_scripts = false;
-    let rs = render_host_main_rs(&plugin, &["acacia-core".to_string()], false);
-    assert!(rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
-    assert!(!rs.contains(acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR));
+fn script_and_plain_plugins_render_the_same_host_main() {
+    let features = ["acacia-core".to_string()];
+    let with_scripts = render_host_main_rs(&plugin(), &features, false);
+    let mut plain = plugin();
+    plain.carries_rust_scripts = false;
+    let without_scripts = render_host_main_rs(&plain, &features, false);
+
+    assert_eq!(with_scripts, without_scripts);
+    assert!(with_scripts.contains("extern crate ticker_runtime;"));
+    assert!(!with_scripts.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
+    assert!(!with_scripts.contains("extern \"C\""));
 }
