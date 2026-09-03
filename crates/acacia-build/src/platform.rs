@@ -69,6 +69,7 @@ pub enum TargetPlatform {
 pub(crate) enum GraphicsBackend {
     Wgpu,
     Metal,
+    Ash,
 }
 
 impl FromStr for TargetPlatform {
@@ -96,16 +97,15 @@ impl TargetPlatform {
     pub(crate) const fn graphics_backend(self) -> GraphicsBackend {
         match self {
             Self::MacOS => GraphicsBackend::Metal,
-            Self::Windows
-            | Self::Linux
-            | Self::SteamOS
-            | Self::Fedora
-            | Self::Ubuntu
-            | Self::Android
-            | Self::Ios
-            | Self::IosSimulator
-            | Self::Web
-            | Self::Bare => GraphicsBackend::Wgpu,
+            // Native Vulkan is the player default on desktop Linux and Windows;
+            // `acacia-gpu` only links wgpu there behind an opt-in feature, so the
+            // AOT shader packer must bake SPIR-V (not WGSL) for these targets.
+            Self::Windows | Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => {
+                GraphicsBackend::Ash
+            }
+            Self::Android | Self::Ios | Self::IosSimulator | Self::Web | Self::Bare => {
+                GraphicsBackend::Wgpu
+            }
         }
     }
 

@@ -186,6 +186,10 @@ fn player_backend_is_fixed_by_target_platform() {
         TargetPlatform::SteamOS,
         TargetPlatform::Fedora,
         TargetPlatform::Ubuntu,
+    ] {
+        assert_eq!(target.graphics_backend(), GraphicsBackend::Ash);
+    }
+    for target in [
         TargetPlatform::Android,
         TargetPlatform::Ios,
         TargetPlatform::IosSimulator,

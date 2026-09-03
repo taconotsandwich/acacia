@@ -96,6 +96,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     let backend = match ctx.target.graphics_backend() {
         GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
         GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
+        GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
     };
     let backends = [backend];
     let engine_registries =
