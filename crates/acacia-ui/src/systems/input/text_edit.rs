@@ -16,6 +16,82 @@ pub(super) fn clear_text_composition(state: &mut MountedUiInstance) {
     );
 }
 
+/// Tell the window what its text input is doing: whether an input method
+/// should be capturing keys at all, and where it composes when it is.
+///
+/// This is what makes committed characters flow to a focused input in a
+/// shipped build; it is a no-op in headless tests that inject text directly.
+/// Only a command that changes something is queued, so a window that is
+/// already in the state asked for is not told again every frame.
+pub(super) fn sync_window_text_input(
+    world: &mut acacia_ecs::World,
+    any_focused_input: bool,
+    candidate_area: Option<acacia_window::WindowCandidateArea>,
+) {
+    let current_text_state = {
+        let windows = world.get_resource::<acacia_window::Windows>();
+        let current = windows.as_deref().and_then(|windows| {
+            windows
+                .get(PRIMARY_WINDOW_ID)
+                .map(|state| (state.text_input_enabled, state.ime_candidate_area))
+        });
+        drop(windows);
+        current
+    };
+    let fallback_text_state = {
+        let state = world.get_resource::<acacia_window::WindowState>();
+        let current = state
+            .as_deref()
+            .map(|state| (state.text_input_enabled, state.ime_candidate_area));
+        drop(state);
+        current
+    };
+    let (current_text_input, current_candidate_area) = current_text_state
+        .or(fallback_text_state)
+        .unwrap_or((false, None));
+    if current_text_input != any_focused_input || current_candidate_area != candidate_area {
+        if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
+            if current_text_input != any_focused_input {
+                commands.set_text_input_enabled_for(PRIMARY_WINDOW_ID, any_focused_input);
+            }
+            // A field that is gone hands back no area: the platform forgets
+            // where it was composing rather than keeping a stale caret.
+            if current_candidate_area != candidate_area {
+                commands.set_ime_candidate_area_for(PRIMARY_WINDOW_ID, candidate_area);
+            }
+        }
+    }
+}
+
+/// Where the platform stands its candidate window for `control`: the caret the
+/// field paints, in that window's physical pixels.
+///
+/// An input method puts its candidates against the text being composed rather
+/// than against the field, so the area it is handed is the caret itself. The
+/// geometry is the one the last paint used, which is the caret the person
+/// composing is looking at.
+pub(super) fn candidate_area(
+    state: &MountedUiInstance,
+    control: u32,
+    scale: f32,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    runtime_viewport: Option<[f32; 4]>,
+) -> Option<acacia_window::WindowCandidateArea> {
+    let caret = controls::text_input_caret_rect(state, control)?;
+    let corner = |x: f32, y: f32| {
+        window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport)
+    };
+    let top_left = corner(caret.x, caret.y)?;
+    let bottom_right = corner(caret.x + caret.width, caret.y + caret.height)?;
+    Some(acacia_window::WindowCandidateArea {
+        x: top_left[0] * scale,
+        y: top_left[1] * scale,
+        width: (bottom_right[0] - top_left[0]) * scale,
+        height: (bottom_right[1] - top_left[1]) * scale,
+    })
+}
+
 /// Seat `control`'s caret at the source position the pointer is over, in that
 /// canvas's coordinates. `extend` keeps the selection's anchor, so a drag grows
 /// the range the press that started it collapsed.
@@ -160,16 +236,6 @@ fn sync_text_composition(
         return;
     }
 
-    let committed = state.direct_text_content(focused).unwrap_or_default();
-    let existing_anchor = state
-        .text_composition
-        .as_ref()
-        .filter(|active| active.control == focused)
-        .map(|active| active.anchor);
-    let anchor = acacia_ui_controls::clamp_grapheme_boundary(
-        &committed,
-        existing_anchor.unwrap_or_else(|| state.selection.caret()),
-    );
     let selection = composition.selection.map(|(start, end)| {
         (
             acacia_ui_controls::clamp_grapheme_boundary(&composition.preedit, start),
@@ -178,7 +244,6 @@ fn sync_text_composition(
     });
     let next = UiTextComposition {
         control: focused,
-        anchor,
         preedit: composition.preedit.clone(),
         selection,
     };

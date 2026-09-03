@@ -66,7 +66,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .text_composition
             .as_ref()
             .expect("preedit should be retained outside the DOM");
-        assert_eq!(composition.display_caret(), 2);
+        assert_eq!(composition.display_caret(state.selection.range().start), 2);
         assert_eq!(state.selection.caret(), 0);
     }
 

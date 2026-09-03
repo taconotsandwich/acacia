@@ -208,6 +208,11 @@ pub struct WindowState {
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     pub text_input_enabled: bool,
+    /// Where this window's platform candidate window currently stands, in
+    /// physical pixels, or `None` while it has been told nothing. The backend
+    /// writes back what it applied, so a consumer that positions the candidate
+    /// window knows whether it has anything new to say.
+    pub ime_candidate_area: Option<WindowCandidateArea>,
 }
 
 impl Resource for WindowState {}
@@ -235,6 +240,7 @@ impl Default for WindowState {
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             text_input_enabled: false,
+            ime_candidate_area: None,
         }
     }
 }
@@ -266,6 +272,7 @@ impl WindowState {
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: descriptor.cursor_grab,
             text_input_enabled: false,
+            ime_candidate_area: None,
         }
     }
 }

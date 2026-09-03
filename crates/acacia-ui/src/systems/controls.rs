@@ -290,6 +290,92 @@ fn text_input_shape<'a>(
     Some((shaped, key.text.as_str()))
 }
 
+/// The line box a text input paints its text in, in the coordinates its own box
+/// is laid out in.
+struct TextInputLine {
+    /// Where the shaped line starts: past the control's box and the offset its
+    /// alignment painted the line at.
+    origin_x: f32,
+    /// Top of the line box. The caret and the selection highlight stand in the
+    /// box, not on the baseline the glyphs sit on.
+    top: f32,
+    height: f32,
+}
+
+fn text_input_line(
+    layout: &LayoutResult,
+    align: TextAlign,
+    font_size: f32,
+    shaped: Option<&ShapedText>,
+) -> TextInputLine {
+    let first = shaped.and_then(|shaped| shaped.lines.first());
+    let line_width = first.map(shaped_line_width).unwrap_or(0.0);
+    let origin_x = layout.x + text_align_offset_x(align, layout.width, line_width);
+    match first {
+        Some(line) => TextInputLine {
+            origin_x,
+            top: layout.y + line.top,
+            height: line.line_height.max(1.0),
+        },
+        // Nothing shaped: an empty field still carries a caret, and it stands
+        // centred where one line of its own text would have.
+        None => {
+            let height = font_size.max(1.0);
+            TextInputLine {
+                origin_x,
+                top: layout.y + ((layout.height - height) * 0.5).max(0.0),
+                height,
+            }
+        }
+    }
+}
+
+fn text_input_caret(
+    line: &TextInputLine,
+    shaped: Option<&ShapedText>,
+    text: &str,
+    caret: usize,
+) -> LayoutResult {
+    LayoutResult {
+        x: line.origin_x + caret_offset_x(shaped, text, caret),
+        y: line.top,
+        width: CARET_WIDTH,
+        height: line.height,
+    }
+}
+
+/// The caret `control` paints right now, in that canvas's coordinates, or
+/// `None` when it is not a laid out text input.
+///
+/// This is the same rectangle the field draws, so whatever is placed against it
+/// -- the platform's candidate window among them -- stands where the caret the
+/// user sees does. While an input method is composing, the caret it reports
+/// inside its preedit is the one that counts.
+pub(super) fn text_input_caret_rect(
+    state: &MountedUiInstance,
+    control: u32,
+) -> Option<LayoutResult> {
+    if !is_text_input(state.view(), control) {
+        return None;
+    }
+    let layout = state.layout_rect(control)?;
+    let style = state.style(control);
+    let (shaped, text) = match text_input_shape(state, control) {
+        Some((shaped, text)) => (Some(shaped), text),
+        None => (None, ""),
+    };
+    let line = text_input_line(&layout, style.text_align, style.font_size, shaped);
+    let caret = state
+        .text_composition
+        .as_ref()
+        .filter(|active| active.control == control)
+        .map_or_else(
+            || state.selection.caret(),
+            |active| active.display_caret(state.selection.range().start),
+        );
+    Some(text_input_caret(&line, shaped, text, caret))
+}
+
 // ---------------------------------------------------------------------------
 // Derived control display text
 // ---------------------------------------------------------------------------
@@ -345,7 +431,9 @@ pub(super) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
         .as_ref()
         .filter(|active| active.control == idx)
     {
-        return Some(composition.display_text(&committed));
+        // The preedit displays over what the field has selected, which is the
+        // text the composition replaces when it commits.
+        return Some(composition.display_text(&committed, state.selection.range()));
     }
     if !committed.is_empty() {
         return Some(committed);
@@ -448,59 +536,44 @@ pub(super) fn append_control_parts(
         }
         Some(ControlKind::TextInput) if text_input.focused => {
             let shaped = text_input.shaped;
-            let line_width = shaped
-                .and_then(|shaped| shaped.lines.first())
-                .map(shaped_line_width)
-                .unwrap_or(0.0);
-            let offset = text_align_offset_x(style.text_align, layout.width, line_width);
-            let caret_x =
-                layout.x + offset + caret_offset_x(shaped, text_input.text, text_input.caret);
-            // The line box, not the baseline: `ShapedLine::y` is where the
-            // glyphs sit on, and a caret drawn from there would hang below the
-            // text it stands in by the line's whole ascent.
-            let (caret_y, caret_h) = match shaped.and_then(|shaped| shaped.lines.first()) {
-                Some(line) => (layout.y + line.top, line.line_height.max(1.0)),
-                None => {
-                    let height = style.font_size.max(1.0);
-                    (layout.y + ((layout.height - height) * 0.5).max(0.0), height)
-                }
-            };
+            let line = text_input_line(layout, style.text_align, style.font_size, shaped);
             let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
             // Selected text reads through a translucent fill drawn before the
             // glyphs. It shares the caret's line box rather than the shape's own
-            // line tops, so highlight and caret stand in one place.
+            // line tops, so highlight and caret stand in one place. While an
+            // input method is composing, what is highlighted is the clause it
+            // has selected inside its own preedit.
             if let Some(shaped) = shaped {
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
                     geo.control_rects.push(fill_rect(
-                        layout.x + offset + rect.x,
-                        caret_y,
+                        line.origin_x + rect.x,
+                        line.top,
                         rect.width,
-                        caret_h,
+                        line.height,
                         scale_alpha(SELECTION_FILL, opacity),
                     ));
                 }
             }
-            if let (Some(line), Some(range)) = (
-                shaped.and_then(|shaped| shaped.lines.first()),
-                text_input.composition_range,
-            ) {
+            // Uncommitted text is underlined for its whole length, which is how
+            // a preedit reads as text the input method still holds.
+            if let Some(range) = text_input.composition_range {
                 let start = caret_offset_x(shaped, text_input.text, range.start);
                 let end = caret_offset_x(shaped, text_input.text, range.end);
-                let underline_y = layout.y + line.top + line.line_height.max(1.0) - 2.0;
                 geo.control_rects.push(fill_rect(
-                    layout.x + offset + start.min(end),
-                    underline_y,
+                    line.origin_x + start.min(end),
+                    line.top + line.height - 2.0,
                     (end - start).abs().max(CARET_WIDTH),
                     1.0,
                     scale_alpha([color.r, color.g, color.b, alpha * 0.65], opacity),
                 ));
             }
+            let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
             geo.control_rects.push(fill_rect(
-                caret_x,
-                caret_y,
-                CARET_WIDTH,
-                caret_h,
+                caret.x,
+                caret.y,
+                caret.width,
+                caret.height,
                 scale_alpha([color.r, color.g, color.b, alpha], opacity),
             ));
         }

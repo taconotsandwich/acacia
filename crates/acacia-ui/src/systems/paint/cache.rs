@@ -101,16 +101,23 @@ pub(super) fn paint_node_cached(
     let control_text = control_shape_node
         .and_then(|text_node| shaped_text_keys.get(&text_node))
         .map_or("", |key| key.text.as_str());
-    let control_caret =
-        active_composition.map_or_else(|| selection.caret(), UiTextComposition::display_caret);
-    // The preedit a composition displays is not in the committed text the
-    // selection addresses, so a composing field highlights nothing and paints
-    // the composition's own caret instead.
+    // A preedit displays in place of the range the field has selected, so the
+    // offsets an input method reports inside it start where that range does.
+    let composed_from = selection.range().start;
+    let control_caret = active_composition.map_or_else(
+        || selection.caret(),
+        |active| active.display_caret(composed_from),
+    );
+    // The committed text a preedit stands over is not displayed at all, so a
+    // composing field highlights the clause the input method has selected
+    // inside its own preedit instead, and paints the composition's caret.
     let control_selection = match active_composition {
-        Some(_) => control_caret..control_caret,
+        Some(active) => active
+            .display_clause(composed_from)
+            .unwrap_or(control_caret..control_caret),
         None => selection.range(),
     };
-    let composition_range = active_composition.map(UiTextComposition::display_range);
+    let composition_range = active_composition.map(|active| active.display_range(composed_from));
     let text_input_paint = crate::systems::controls::TextInputPaintState {
         shaped: control_shaped,
         text: control_text,

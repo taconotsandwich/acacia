@@ -128,27 +128,57 @@ pub(crate) struct UiPendingPaste {
     pub(crate) request: acacia_window::WindowClipboardRequestId,
 }
 
+/// The uncommitted preedit a control is showing, and the range the input method
+/// has selected inside it.
+///
+/// Where the preedit stands is not kept here. It stands in place of what the
+/// field has selected, and that is the field's own selection: composing is one
+/// act of typing into a range, so it displays over exactly the text it will
+/// replace when it commits. Nothing here is in the control's value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct UiTextComposition {
     pub(crate) control: u32,
-    pub(crate) anchor: usize,
     pub(crate) preedit: String,
     pub(crate) selection: Option<(usize, usize)>,
 }
 
 impl UiTextComposition {
-    pub(crate) fn display_text(&self, committed: &str) -> String {
-        let mut display = committed.to_owned();
-        display.insert_str(self.anchor, &self.preedit);
+    /// The control's committed text with the preedit standing in for
+    /// `replaced`, which is the range the field has selected.
+    pub(crate) fn display_text(&self, committed: &str, replaced: std::ops::Range<usize>) -> String {
+        let (start, end) = Self::bounds(committed, replaced);
+        let mut display = String::with_capacity(committed.len() + self.preedit.len());
+        display.push_str(&committed[..start]);
+        display.push_str(&self.preedit);
+        display.push_str(&committed[end..]);
         display
     }
 
-    pub(crate) fn display_caret(&self) -> usize {
-        self.anchor + self.selection.map_or(self.preedit.len(), |(_, end)| end)
+    /// Where the caret stands in the displayed text: inside the preedit where
+    /// the input method put it, and at its end while it has put it nowhere.
+    pub(crate) fn display_caret(&self, start: usize) -> usize {
+        start + self.selection.map_or(self.preedit.len(), |(_, end)| end)
     }
 
-    pub(crate) fn display_range(&self) -> std::ops::Range<usize> {
-        self.anchor..self.anchor + self.preedit.len()
+    /// The preedit's own bytes in the displayed text, which is what the field
+    /// underlines to show that they are not committed.
+    pub(crate) fn display_range(&self, start: usize) -> std::ops::Range<usize> {
+        start..start + self.preedit.len()
+    }
+
+    /// The clause the input method has selected inside its preedit, in the
+    /// displayed text's coordinates, or `None` while it has selected nothing.
+    pub(crate) fn display_clause(&self, start: usize) -> Option<std::ops::Range<usize>> {
+        let (from, to) = self.selection?;
+        (from < to).then(|| start + from..start + to)
+    }
+
+    /// `replaced` moved onto grapheme boundaries of the text it indexes, so a
+    /// value that changed under an open composition cannot split a character.
+    fn bounds(committed: &str, replaced: std::ops::Range<usize>) -> (usize, usize) {
+        let start = acacia_ui_controls::clamp_grapheme_boundary(committed, replaced.start);
+        let end = acacia_ui_controls::clamp_grapheme_boundary(committed, replaced.end.max(start));
+        (start, end)
     }
 }
 

@@ -279,6 +279,7 @@ impl AcaciaApp {
                         Some(area) => self.candidate_areas.insert(id, area),
                         None => self.candidate_areas.remove(&id),
                     };
+                    self.update_window_state(id, |state| state.ime_candidate_area = area);
                     self.apply_text_capture(id);
                 }
                 // No platform clipboard is wired to the window backend yet.

@@ -304,6 +304,75 @@ pub fn hit_test_canvas_from_window(
         .and_then(|canvas_position| hit_test_canvas_at(state, canvas_position))
 }
 
+/// Where a canvas position is presented in its window, in logical window units:
+/// the inverse of [`canvas_pointer_position`], without its bounds checks, so a
+/// caret just off the viewport still reports where it would be.
+///
+/// A world-space canvas has no such position -- it is presented wherever the
+/// camera happens to look -- and reports `None`.
+pub(in crate::systems) fn window_position_from_canvas(
+    state: &MountedUiInstance,
+    canvas_position: [f32; 2],
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    runtime_viewport: Option<[f32; 4]>,
+) -> Option<[f32; 2]> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return None;
+    }
+
+    let target = authoring_screen_camera_target(state, preview);
+    // `viewport` is the surface the canvas lays out against; `rect` is where
+    // that surface is presented in the window. They differ only when a camera
+    // or an authoring preview scales the one into the other.
+    let (viewport_width, viewport_height, rect) = if let Some(target) = target {
+        let [rect_x, rect_y, rect_width, rect_height] = target.rect;
+        if rect_width <= 0 || rect_height <= 0 {
+            return None;
+        }
+        let (target_width, target_height) = target.logical_target_size();
+        (
+            target_width,
+            target_height,
+            [
+                rect_x as f32,
+                rect_y as f32,
+                rect_width as f32,
+                rect_height as f32,
+            ],
+        )
+    } else if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        let [x, y, width, height] = runtime_viewport?;
+        let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+        let rect = [
+            x * window_width,
+            y * window_height,
+            width * window_width,
+            height * window_height,
+        ];
+        (rect[2], rect[3], rect)
+    } else {
+        let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
+        (
+            viewport_width,
+            viewport_height,
+            [0.0, 0.0, viewport_width, viewport_height],
+        )
+    };
+
+    if viewport_width <= 0.0 || viewport_height <= 0.0 {
+        return None;
+    }
+    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
+    if layout_width <= 0.0 || layout_height <= 0.0 {
+        return None;
+    }
+    Some([
+        rect[0] + canvas_position[0] * rect[2] / layout_width,
+        rect[1] + canvas_position[1] * rect[3] / layout_height,
+    ])
+}
+
 pub(in crate::systems) fn canvas_pointer_position(
     state: &MountedUiInstance,
     window_position: [f32; 2],
