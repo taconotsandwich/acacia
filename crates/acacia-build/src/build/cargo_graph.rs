@@ -285,23 +285,34 @@ fn validate_release_graph(
         }
     }
 
-    let has_gpu = graph.packages.contains_key("acacia-gpu");
-    let has_metal = graph.packages.contains_key("acacia-rhi-metal");
-    let has_wgpu = graph.packages.contains_key("acacia-rhi-wgpu");
-    let metal_target = target.graphics_backend() == GraphicsBackend::Metal;
-    if metal_target && has_wgpu {
-        return release_graph_error("non-Metal GPU backend 'acacia-rhi-wgpu'");
+    let expected_backend = rhi_backend_package(target.graphics_backend());
+    for package in RHI_BACKEND_PACKAGES {
+        if package != expected_backend && graph.packages.contains_key(package) {
+            return release_graph_error(&format!(
+                "GPU backend '{package}' on a target that links '{expected_backend}'"
+            ));
+        }
     }
-    if !metal_target && has_metal {
-        return release_graph_error("non-wgpu GPU backend 'acacia-rhi-metal'");
-    }
-    if has_gpu && metal_target && !has_metal {
-        return release_graph_error("GPU graph without the target Metal backend");
-    }
-    if has_gpu && !metal_target && !has_wgpu {
-        return release_graph_error("GPU graph without the target wgpu backend");
+    if graph.packages.contains_key("acacia-gpu") && !graph.packages.contains_key(expected_backend) {
+        return release_graph_error(&format!(
+            "GPU graph without the target backend '{expected_backend}'"
+        ));
     }
     Ok(())
+}
+
+/// Every RHI backend crate, so the guard proves the two the target does not
+/// link are absent instead of only checking the one pair it happens to know.
+const RHI_BACKEND_PACKAGES: [&str; 3] = ["acacia-rhi-metal", "acacia-rhi-wgpu", "acacia-rhi-ash"];
+
+fn rhi_backend_package(backend: GraphicsBackend) -> &'static str {
+    // A release player links exactly one backend, and matching here makes a
+    // fourth `GraphicsBackend` a compile error rather than an unguarded graph.
+    match backend {
+        GraphicsBackend::Metal => "acacia-rhi-metal",
+        GraphicsBackend::Wgpu => "acacia-rhi-wgpu",
+        GraphicsBackend::Ash => "acacia-rhi-ash",
+    }
 }
 
 fn validate_no_std_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result<(), CliError> {

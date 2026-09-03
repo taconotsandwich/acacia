@@ -66,6 +66,18 @@ fn graph_from_metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> Rel
     }
 }
 
+fn graph_with_packages(packages: &[&str]) -> ReleaseGraph {
+    ReleaseGraph {
+        packages: packages
+            .iter()
+            .copied()
+            .chain(["acacia-runtime-host"])
+            .map(|name| (name.to_string(), BTreeSet::new()))
+            .collect(),
+        ..ReleaseGraph::default()
+    }
+}
+
 fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
     let error = validate_release_graph(graph, target, BuildHostKind::NoStd).unwrap_err();
     assert!(matches!(
@@ -203,17 +215,71 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
 
 #[test]
 fn release_graph_requires_the_platform_backend_for_gpu() {
-    let graph = ReleaseGraph {
-        packages: BTreeMap::from([
-            ("acacia-gpu".to_string(), BTreeSet::new()),
-            ("acacia-rhi-wgpu".to_string(), BTreeSet::new()),
-            ("acacia-runtime-host".to_string(), BTreeSet::new()),
-        ]),
-        ..ReleaseGraph::default()
-    };
-    assert!(validate_release_graph(&graph, TargetPlatform::MacOS, BuildHostKind::Std).is_err());
-    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).unwrap();
-    validate_release_graph(&graph, TargetPlatform::Ios, BuildHostKind::Std).unwrap();
+    // One target per backend, so a backend that stops being linked anywhere
+    // still has to keep its guard.
+    const TARGET_BACKENDS: [(TargetPlatform, &str); 3] = [
+        (TargetPlatform::MacOS, "acacia-rhi-metal"),
+        (TargetPlatform::Linux, "acacia-rhi-ash"),
+        (TargetPlatform::Ios, "acacia-rhi-wgpu"),
+    ];
+
+    for (target, expected) in TARGET_BACKENDS {
+        validate_release_graph(
+            &graph_with_packages(&["acacia-gpu", expected]),
+            target,
+            BuildHostKind::Std,
+        )
+        .unwrap();
+
+        for (_, other) in TARGET_BACKENDS.iter().filter(|(_, name)| *name != expected) {
+            assert!(
+                validate_release_graph(
+                    &graph_with_packages(&["acacia-gpu", other]),
+                    target,
+                    BuildHostKind::Std,
+                )
+                .is_err(),
+                "{target:?} must reject the '{other}' backend"
+            );
+            assert!(
+                validate_release_graph(
+                    &graph_with_packages(&["acacia-gpu", expected, other]),
+                    target,
+                    BuildHostKind::Std,
+                )
+                .is_err(),
+                "{target:?} must reject '{other}' alongside '{expected}'"
+            );
+        }
+
+        assert!(
+            validate_release_graph(
+                &graph_with_packages(&["acacia-gpu"]),
+                target,
+                BuildHostKind::Std,
+            )
+            .is_err(),
+            "{target:?} must reject a GPU graph missing '{expected}'"
+        );
+    }
+}
+
+#[test]
+fn release_graph_allows_a_headless_graph_without_any_backend() {
+    validate_release_graph(
+        &graph_with_packages(&[]),
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+    )
+    .unwrap();
+
+    // A stray backend is rejected even with no `acacia-gpu` to justify it.
+    assert!(validate_release_graph(
+        &graph_with_packages(&["acacia-rhi-metal"]),
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+    )
+    .is_err());
 }
 
 #[test]
