@@ -66,7 +66,7 @@ fn stopping_play_leaves_no_play_child_behind() {
     let entered = match session.enter_play_mode() {
         Ok(_) => true,
         Err(refusal) => {
-            assert_engine_refusal(&refusal, pid);
+            assert_engine_refusal(&refusal.to_string(), pid);
             false
         }
     };
@@ -125,7 +125,7 @@ fn shutting_the_editor_down_mid_play_leaves_no_play_child_behind() {
         .expect("the session must accept an out-of-process backend");
 
     if let Err(refusal) = session.enter_play_mode() {
-        assert_engine_refusal(&refusal, pid);
+        assert_engine_refusal(&refusal.to_string(), pid);
     }
     assert!(
         process_exists(pid),

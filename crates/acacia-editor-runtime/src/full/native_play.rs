@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_app::{app::DylibRegistry, App};
+use acacia_editor_play::PlayError;
 use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_runtime::NativeScriptHost;
 use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry};
@@ -9,10 +10,10 @@ pub(super) fn setup(
     app: &mut App,
     plugins: &[ResolvedNativePlugin],
     scripts_dir: &Path,
-) -> Result<(), String> {
+) -> Result<(), PlayError> {
     load_and_wire(app, plugins)?;
-    NativeScriptHost::attach_authored(app)?;
-    write_manifest(app, scripts_dir)
+    NativeScriptHost::attach_authored(app).map_err(PlayError::backend)?;
+    write_manifest(app, scripts_dir).map_err(PlayError::backend)
 }
 
 /// The dev dylib a resolved plugin's compiled artifact lives at.
@@ -26,32 +27,36 @@ pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
 /// The script-bearing libraries are retained for the life of the process: the
 /// wired registry holds pointers into their code, so unloading one would leave
 /// those pointers dangling.
-pub(super) fn load_and_wire(app: &mut App, plugins: &[ResolvedNativePlugin]) -> Result<(), String> {
+pub(super) fn load_and_wire(
+    app: &mut App,
+    plugins: &[ResolvedNativePlugin],
+) -> Result<(), PlayError> {
     let mut loaded = Vec::with_capacity(plugins.len());
     for plugin in plugins {
-        // Messages name the package (what the user typed into Cargo.toml), but
-        // the artifact on disk is named after the crate's `[lib].name` - which
-        // only defaults to the dash-replaced package name.
+        // The refusal names the package (what the user typed into Cargo.toml),
+        // but the artifact on disk is named after the crate's `[lib].name` -
+        // which only defaults to the dash-replaced package name.
         let name = &plugin.package_name;
-        let crate_dir = plugin.crate_dir.as_path();
         let dylib = dylib_path(plugin);
         if !dylib.exists() {
-            return Err(format!(
-                "native plugin '{name}' has no compiled dylib at {}; build it with `cargo build` in {} before entering play",
-                dylib.display(),
-                crate_dir.display()
-            ));
+            // Typed, not phrased: the editor shell answers this one refusal by
+            // offering to build the plugin, and it matches the variant.
+            return Err(PlayError::NativePluginNotBuilt {
+                plugin: name.clone(),
+                dylib,
+                crate_dir: plugin.crate_dir.clone(),
+            });
         }
         let loaded_name = app.load_dylib_plugin(&dylib).map_err(|error| {
-            format!(
+            PlayError::backend(format!(
                 "load native plugin '{name}' from {}: {error}",
                 dylib.display()
-            )
+            ))
         })?;
         loaded.push(loaded_name);
     }
 
-    NativeScriptHost::wire(app, &[])?;
+    NativeScriptHost::wire(app, &[]).map_err(PlayError::backend)?;
     retain_script_libraries(app, &loaded);
     Ok(())
 }

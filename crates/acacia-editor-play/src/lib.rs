@@ -4,7 +4,7 @@
 //! The trait deals only in editor-owned data contracts, so it is object-safe
 //! and adds no engine-package dependency to the editor session aggregate.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_node::{NodeData, NodeFile};
 use serde::{Deserialize, Serialize};
@@ -264,6 +264,25 @@ pub enum PlayError {
     NotActive,
     #[error("a play session is already active")]
     AlreadyActive,
+    /// A native plugin the project declares has no compiled dev dylib, so play
+    /// cannot start until that crate is built.
+    ///
+    /// This refusal is a variant rather than a phrase because a host recovers
+    /// from it: the editor shell offers the plugin build instead of a dead end,
+    /// and it decides that by matching this variant. It carries everything such
+    /// a host needs -- which plugin, which artifact was missing, which crate
+    /// builds it -- and it is serialized like every other variant, so it
+    /// survives the play child's wire unchanged.
+    #[error(
+        "native plugin '{plugin}' has no compiled dylib at {}; build it with `cargo build` in {} before entering play",
+        .dylib.display(),
+        .crate_dir.display()
+    )]
+    NativePluginNotBuilt {
+        plugin: String,
+        dylib: PathBuf,
+        crate_dir: PathBuf,
+    },
     #[error("{0}")]
     Backend(String),
 }

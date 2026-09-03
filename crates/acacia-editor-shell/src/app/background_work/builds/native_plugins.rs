@@ -167,7 +167,7 @@ impl BuildWork {
                         tick.window,
                         tick.session,
                         tick.floating_windows,
-                        error,
+                        error.to_string(),
                         "play",
                     );
                 }

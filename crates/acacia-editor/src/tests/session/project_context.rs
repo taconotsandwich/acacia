@@ -317,5 +317,6 @@ fn inactive_failed_play_state_does_not_block_project_replacement() {
     assert!(session
         .enter_play_mode()
         .unwrap_err()
+        .to_string()
         .contains("replacement enter failed"));
 }

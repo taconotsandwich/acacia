@@ -108,7 +108,7 @@ fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
     match result {
         Ok(_) => {}
         Err(err) => {
-            if play_error_requires_native_plugin_build(&err) {
+            if play_error_requires_native_plugin_build(err.play_error()) {
                 start_native_plugin_build_then_play(
                     window,
                     context,
@@ -120,7 +120,7 @@ fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
                     window,
                     context.session(),
                     context.ui().floating_windows(),
-                    err,
+                    err.to_string(),
                     "play",
                 );
             }
@@ -191,7 +191,7 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
                     &window,
                     context.session(),
                     context.ui().floating_windows(),
-                    err,
+                    err.to_string(),
                     "play",
                 );
             }

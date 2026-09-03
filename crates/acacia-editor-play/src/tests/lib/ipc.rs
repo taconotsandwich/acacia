@@ -3,6 +3,8 @@
 //! intact. The service loop that speaks these frames lives in the play child;
 //! what is pinned here is the format both sides compile against.
 
+use std::path::PathBuf;
+
 use acacia_node::NodeFile;
 
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
@@ -17,9 +19,14 @@ const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 3] = [
+const ERROR_CASES: [fn() -> PlayError; 4] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
+    || PlayError::NativePluginNotBuilt {
+        plugin: "ghost".to_owned(),
+        dylib: PathBuf::from("/game/plugins/ghost/target/debug/libghost.dylib"),
+        crate_dir: PathBuf::from("/game/plugins/ghost"),
+    },
     || PlayError::backend("the engine refused"),
 ];
 
@@ -82,6 +89,25 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
         | (PlayError::AlreadyActive, PlayError::AlreadyActive) => {}
         (PlayError::Backend(decoded), PlayError::Backend(expected)) => {
             assert_eq!(decoded, expected, "a backend message must survive framing");
+        }
+        (
+            PlayError::NativePluginNotBuilt {
+                plugin: decoded_plugin,
+                dylib: decoded_dylib,
+                crate_dir: decoded_crate_dir,
+            },
+            PlayError::NativePluginNotBuilt {
+                plugin,
+                dylib,
+                crate_dir,
+            },
+        ) => {
+            assert_eq!(
+                (decoded_plugin, decoded_dylib, decoded_crate_dir),
+                (plugin, dylib, crate_dir),
+                "an unbuilt-plugin refusal must survive framing whole: a host \
+                 routes on it and then names the crate the user must build"
+            );
         }
         _ => panic!("expected {expected:?} back from the wire, got {decoded:?}"),
     }

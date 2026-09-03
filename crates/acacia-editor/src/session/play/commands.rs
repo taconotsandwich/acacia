@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     play::{
-        NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend,
-        PlaySessionState, RenderedFrame, ScriptReloadResult,
+        NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel,
+        PlayModeBackend, PlaySessionState, RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel},
@@ -51,17 +51,23 @@ impl EditorSession {
         self.play.clears_console_on_enter()
     }
 
-    pub fn enter_play_mode(&mut self) -> Result<EditorCommandResult, String> {
-        let clear_console = self.play.validate_enter()?;
+    /// Enter play, reporting a refusal as the [`PlayError`] it was raised as.
+    /// A host that recovers from one kind of refusal - the editor shell offers
+    /// to build a native plugin that was never built - reads the variant, so
+    /// this path must not flatten it into a message on the way out.
+    pub fn enter_play_mode(&mut self) -> Result<EditorCommandResult, PlayError> {
+        let clear_console = self.play.validate_enter().map_err(PlayError::backend)?;
         if !self.has_world() {
-            return Err("No world document is loaded to play.".to_string());
+            return Err(PlayError::backend("No world document is loaded to play."));
         }
         if clear_console {
             let _ = self.clear_console();
         }
-        let world = self
-            .to_node_file()
-            .map_err(|error| format!("Failed to serialize world document for play: {error}"))?;
+        let world = self.to_node_file().map_err(|error| {
+            PlayError::backend(format!(
+                "Failed to serialize world document for play: {error}"
+            ))
+        })?;
         let project_root = PathBuf::from(self.project_path());
         let logs = self.play.enter(&world, &project_root)?;
         self.forward_play_logs(logs);

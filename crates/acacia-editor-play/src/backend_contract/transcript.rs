@@ -307,6 +307,7 @@ fn failure(error: &PlayError) -> String {
     let kind = match error {
         PlayError::NotActive => "not-active",
         PlayError::AlreadyActive => "already-active",
+        PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
         PlayError::Backend(_) => "backend",
     };
     format!("error {kind}: {error}")

@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use crate::play::{
-    NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend, PlaySessionState,
-    PlayStepResult, RenderedFrame, ScriptReloadResult,
+    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
+    PlaySessionState, PlayStepResult, RenderedFrame, ScriptReloadResult,
 };
 
 use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
@@ -86,11 +86,14 @@ impl PlayDomain {
         Ok(self.console_clear_on_play)
     }
 
+    /// Enter reports the backend's own error, unflattened: the editor shell
+    /// recovers from one of its variants (a native plugin that was never
+    /// built), and a message cannot be matched on without pinning its wording.
     pub(super) fn enter(
         &mut self,
         world: &acacia_node::NodeFile,
         project_root: &Path,
-    ) -> Result<Vec<PlayLog>, String> {
+    ) -> Result<Vec<PlayLog>, PlayError> {
         self.session_state = PlaySessionState::Starting;
         let outcome = self
             .backend
@@ -148,6 +151,7 @@ impl PlayDomain {
             .expect("backend checked above")
             .step(frames);
         self.finish_step(outcome, resume_state)
+            .map_err(|error| format!("Play failed: {error}"))
     }
 
     pub(super) fn exit(&mut self) -> Result<&'static str, String> {
@@ -326,9 +330,9 @@ impl PlayDomain {
 
     fn finish_step(
         &mut self,
-        outcome: Result<PlayStepResult, crate::play::PlayError>,
+        outcome: Result<PlayStepResult, PlayError>,
         success_state: PlaySessionState,
-    ) -> Result<Vec<PlayLog>, String> {
+    ) -> Result<Vec<PlayLog>, PlayError> {
         match outcome {
             Ok(result) => {
                 self.session_state = success_state;
@@ -340,7 +344,7 @@ impl PlayDomain {
                 } else {
                     PlaySessionState::Failed
                 };
-                Err(format!("Play failed: {error}"))
+                Err(error)
             }
         }
     }
