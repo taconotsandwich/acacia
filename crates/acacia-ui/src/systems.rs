@@ -101,7 +101,7 @@ pub use input::{
     UiFocusScopeKind, UiPointerCapture,
 };
 pub(crate) use input::{
-    focus_target, push_focus_change, push_scroll, seat_focus, DragState, GestureState,
+    focus_step, focus_target, push_focus_change, push_scroll, seat_focus, DragState, GestureState,
 };
 pub use layout::ui_layout_system;
 use layout::{

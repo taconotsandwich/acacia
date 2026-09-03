@@ -94,7 +94,7 @@ pub(super) fn apply(
     if !is_sequential(step) && answers_directions(state.view(), state.focused_node) {
         return false;
     }
-    let Some(target) = target(state, step) else {
+    let Some(target) = focus_step(state, step) else {
         return false;
     };
     let Some(previous) = reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard) else {
@@ -113,7 +113,13 @@ pub(super) fn apply(
 
 /// Where `step` moves focus from where it is now, or `None` where it moves
 /// nowhere.
-fn target(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u32> {
+///
+/// Both the keys and the presentation surface ask this, so a script that names
+/// a direction and a person who presses one are answered from the one order.
+/// What the two do not share is the key: an arrow belongs to a focused field
+/// before it belongs to focus navigation, and a command naming a direction is
+/// nobody else's. That is [`apply`]'s to refuse, not this.
+pub(crate) fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u32> {
     let view = state.view();
     let scope = focus::active_trap(view).unwrap_or(view.root());
     let from = state

@@ -154,33 +154,35 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 }
 
 #[test]
-fn spatial_movement_reports_no_move_and_leaves_focus_alone() {
-    let mut state = focus_state();
-    let canvas = focus_canvas();
-    let mut stream = UiActionStream::new();
-    let dial_handle = handle(&state, "dial");
-    assert_eq!(
-        try_presentation_focus(&mut state, None, canvas, dial_handle),
-        Ok(true)
+fn sequential_movement_takes_the_place_an_element_named() {
+    let mut state = mounted(
+        r#"<html><body><input id="first" type="text"></input><input id="skipped" type="text" tab-index="-1"></input><button id="last" tab-index="1">Press</button></body></html>"#,
     );
-    let dial = node(&state, "dial");
+    let canvas = focus_canvas();
+    let first = node(&state, "first");
+    let skipped = node(&state, "skipped");
+    let last = node(&state, "last");
+    let out_of_the_walk = handle(&state, "skipped");
 
-    for direction in [
-        UiFocusDirection::Left,
-        UiFocusDirection::Right,
-        UiFocusDirection::Up,
-        UiFocusDirection::Down,
-    ] {
-        assert_eq!(
-            move_presentation_focus(&mut state, Some(&mut stream), canvas, direction),
-            None,
-            "{direction:?} has no order to walk yet"
-        );
-        assert_eq!(state.focused_node, Some(dial));
-    }
+    let walked: Vec<Option<u32>> = (0..3)
+        .map(|_| {
+            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next);
+            state.focused_node
+        })
+        .collect();
+    assert_eq!(
+        walked,
+        vec![Some(last), Some(first), Some(last)],
+        "the element naming a place should come first however late it was written"
+    );
     assert!(
-        published(&stream).is_empty(),
-        "a move that did not happen publishes nothing"
+        !walked.contains(&Some(skipped)),
+        "an element written out of the walk should never be moved to"
+    );
+    assert_eq!(
+        try_presentation_focus(&mut state, None, canvas, out_of_the_walk),
+        Ok(true),
+        "an element out of the walk still holds focus when it is asked for by name"
     );
 }
 
