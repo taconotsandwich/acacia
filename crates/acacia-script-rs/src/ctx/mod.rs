@@ -52,14 +52,12 @@ mod violation;
 #[path = "../tests/ctx/mod.rs"]
 mod tests;
 
-use core::ffi::c_void;
-
 use acacia_ecs::{
-    Access, BorrowMut, Component, ComponentRegistry, ComponentTypeId, Entity, Resource, World,
-    WorldAccess,
+    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentTypeId, Entity, Resource,
+    World, WorldAccess,
 };
 
-use crate::access::resource_name;
+use crate::access::{read_resource, resource_name, write_resource};
 use crate::mask::Callback;
 
 use declared_view::DeclaredView;
@@ -67,6 +65,7 @@ use violation::INSTANTIATE_GUIDANCE;
 
 pub use assets::{AssetError, AssetHandle, AssetSeam, AssetState};
 pub use commands::CommandSeam;
+pub use events::EventStream;
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.
@@ -296,19 +295,6 @@ impl ScriptCtx {
         self.seams().components()
     }
 
-    /// The shared address of the world this context reaches, erased for the
-    /// host-instantiated resource accessors (see [`ResourceIds`]).
-    ///
-    /// Resource accessors form a scoped shared world view. Write capability
-    /// comes from the selected resource slot's `BorrowCell`, so the world
-    /// address itself carries no exclusive provenance.
-    fn world_addr(&self) -> *const c_void {
-        match self.world {
-            CtxWorld::Exclusive(world) => world.cast::<c_void>(),
-            CtxWorld::Declared(view) => view.world.cast::<c_void>(),
-        }
-    }
-
     /// The shared world capability this context reaches the world through,
     /// in either arm: the one place the stored world pointer is dereferenced.
     /// Every other world helper projects through it, and `WorldAccess`'s
@@ -419,43 +405,35 @@ impl ScriptCtx {
     /// Shared access to resource `T`, gated in the declared arm (an undeclared
     /// read raises the designed [`Violation`] naming `T`).
     ///
-    /// `T` is resolved through the host's resource seam - canonical name ->
-    /// [`ResourceAccessor`](crate::ResourceAccessor) -> host accessor - and never
-    /// through `world.get_resource::<T>()`, whose `TypeId::of::<T>()` would be
-    /// plugin-local and miss (see [`ResourceIds`]). `None` when the host has not
+    /// `T`'s name is checked against the host's resource seam - canonical name
+    /// -> [`ResourceAccessor`](crate::ResourceAccessor) - so only a resource the
+    /// host exposes to scripts resolves, and the declared gate compares the
+    /// *host* id the seam issued (see [`ResourceIds`]). The value itself comes
+    /// back from [`read_resource`], as a guard borrowed out of the world view
+    /// this context reaches: it holds `T`'s slot read-locked for as long as the
+    /// caller keeps it, and cannot outlive `&self`. `None` when the host has not
     /// exposed `T` at all, or when it is exposed but absent from the world.
-    fn resource_ref<T: Resource>(&self) -> Option<&T> {
+    fn resource_ref<T: Resource>(&self) -> Option<Borrow<'_, T>> {
         let accessor = self.seams().resources().resolve::<T>()?;
         if let CtxWorld::Declared(view) = self.world {
             // The gate compares the *host* id the seam issued against the
             // resolved `Access`, which is keyed by host ids too.
             view.require_resource_read(accessor.type_id(), resource_name::<T>());
         }
-        // SAFETY: the exclusive arm owns the world for `&self`; the declared arm
-        // has the read declared (checked above), so the scheduler serializes any
-        // writer of `T`. `world_addr` addresses the one live world either way,
-        // and the host accessor projects exactly `T`'s slot.
-        let ptr = unsafe { (accessor.read_fn())(self.world_addr()) }?;
-        // SAFETY: the accessor returns the address of a live `T` in the world's
-        // resource map; host and plugin build `T` from the same source, so the
-        // layout is identical (see `ResourceAccessor`).
-        Some(unsafe { &*ptr.as_ptr().cast::<T>() })
+        read_resource::<T>(self.world_access())
     }
 
     /// Exclusive access to resource `T`, gated in the declared arm (an undeclared
     /// write raises the designed [`Violation`] naming `T`). Resolved through the
-    /// same host seam as [`resource_ref`](Self::resource_ref).
-    fn resource_mut_ref<T: Resource>(&mut self) -> Option<&mut T> {
+    /// same host seam as [`resource_ref`](Self::resource_ref), and handed back as
+    /// [`write_resource`]'s exclusive guard, which holds `T`'s slot for the whole
+    /// write.
+    fn resource_mut_ref<T: Resource>(&mut self) -> Option<BorrowMut<'_, T>> {
         let accessor = self.seams().resources().resolve::<T>()?;
         if let CtxWorld::Declared(view) = self.world {
             view.require_resource_write(accessor.type_id(), resource_name::<T>());
         }
-        // SAFETY: `&mut self` grants the exclusive arm unique world access; the
-        // declared arm has the write declared (checked above), making this the
-        // unique accessor of `T` for the parallel window.
-        let ptr = unsafe { (accessor.write_fn())(self.world_addr()) }?;
-        // SAFETY: as in `resource_ref`, plus the uniqueness established above.
-        Some(unsafe { &mut *ptr.as_ptr().cast::<T>() })
+        write_resource::<T>(self.world_access())
     }
 
     /// Exclusive access to the lifecycle side table, handed back as the live

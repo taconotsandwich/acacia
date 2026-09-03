@@ -1,59 +1,38 @@
 //! The host's script-facing resource allowlist: canonical resource *names*
-//! mapped to real host [`TypeId`]s and host-instantiated accessors. See the
-//! parent module's docs for why resources resolve by name and why the registry
-//! carries accessors, not just ids.
+//! mapped to real host [`TypeId`]s, plus the two typed scoped accessors a
+//! script reaches a resource value through. See the parent module's docs for
+//! why resources resolve by name.
 
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 use core::any::TypeId;
-use core::ffi::c_void;
-use core::ptr::NonNull;
 
 use acacia_core::__private::collections::HashMap;
 
-use acacia_ecs::{Resource, World, WorldAccess};
+use acacia_ecs::{Borrow, BorrowMut, Resource, WorldAccess};
 
 use super::base_type_name;
 
-/// Reads the erased address of resource `R` out of a world, or `None` if it is
-/// absent. The world is passed as an erased `*const World` so the signature is
-/// pointer-only and identical on both sides of the plugin boundary.
+/// One exposed resource's host-side identity: the real host [`TypeId`] and the
+/// host's layout for the type.
 ///
-/// # Safety
+/// # Layout handshake
 ///
-/// The pointer must address one live [`World`], and the caller must hold no
-/// mutable reference to the same resource for the returned pointer's life.
-pub type ResourceReadFn = unsafe extern "C" fn(world: *const c_void) -> Option<NonNull<u8>>;
-
-/// Exclusive counterpart to [`ResourceReadFn`].
-///
-/// # Safety
-///
-/// The pointer must address one live [`World`], and the caller must hold no
-/// other reference to the same resource for the returned pointer's life.
-pub type ResourceWriteFn = unsafe extern "C" fn(world: *const c_void) -> Option<NonNull<u8>>;
-
-/// One exposed resource's host-side identity: the real host [`TypeId`], the
-/// host's layout for the type, and the two host-instantiated accessors a script
-/// reaches the value through.
-///
-/// # Layout trust
-///
-/// The accessors hand back an **erased** address that the caller casts to its own
-/// `&R` / `&mut R`. That is sound only because the host and a script plugin
-/// compile the *same* `R` from the same source tree with the same toolchain, so
-/// the struct layouts are identical. The registry carries the host's
-/// [`size`](Self::size)/[`align`](Self::align) so that assumption is *checked*
-/// where a declaration carries a layout claim (access resolution) and at first
-/// runtime touch ([`ResourceIds::resolve`](crate::ctx::ResourceIds)), instead of
-/// being silently trusted.
+/// This entry is what a declared `resource_read`/`resource_write` name and a
+/// script's `cx.resource::<R>()` both resolve to; the value itself comes back
+/// through [`read_resource`] / [`write_resource`], which borrow `R` out of the
+/// world under its own identity and hand the caller a guard rather than an
+/// address. The registry carries the host's
+/// [`size`](Self::size)/[`align`](Self::align) so a name that resolves to a
+/// *different* type than the caller's `R` is caught instead of quietly
+/// diverging: the layouts are compared where a declaration carries a layout
+/// claim (access resolution) and at first runtime touch
+/// ([`ResourceIds::resolve`](crate::ctx::ResourceIds)).
 #[derive(Clone, Copy, Debug)]
 pub struct ResourceAccessor {
     type_id: TypeId,
     size: usize,
     align: usize,
-    read: ResourceReadFn,
-    write: ResourceWriteFn,
 }
 
 impl ResourceAccessor {
@@ -72,58 +51,38 @@ impl ResourceAccessor {
     pub fn align(&self) -> usize {
         self.align
     }
-
-    /// The host-instantiated shared accessor.
-    pub fn read_fn(&self) -> ResourceReadFn {
-        self.read
-    }
-
-    /// The host-instantiated exclusive accessor.
-    pub fn write_fn(&self) -> ResourceWriteFn {
-        self.write
-    }
 }
 
-/// Read `R` through a shared world view and without a `&Resources` mutable
-/// borrow, so this is equally valid from an exclusive context and inside a
-/// declared parallel window. Monomorphized wherever
-/// [`ResourceAccessRegistry::register`] is called - the host - so `TypeId::of::<R>()`
-/// inside the resource map is the host's.
+/// Shared scoped access to resource `R` through the world view the caller
+/// already holds.
 ///
-/// # Safety
+/// The returned guard **is** the projection: it keeps the resource slot's
+/// borrow cell read-locked for as long as the caller holds it, and its lifetime
+/// is the world view's, so it can neither outlive the access it came from nor
+/// sit alongside an overlapping exclusive borrow - that raises the cell's
+/// designed `already borrowed` panic instead of aliasing. `None` when the world
+/// holds no `R`.
 ///
-/// See [`ResourceReadFn`].
-unsafe extern "C" fn read_resource<R: Resource>(world: *const c_void) -> Option<NonNull<u8>> {
-    // SAFETY: the caller guarantees `world` addresses one live `World`.
-    unsafe {
-        let world = &*world.cast::<World>();
-        WorldAccess::from_shared(world)
-            .resources()
-            .borrow::<R>()
-            .map(|resource| NonNull::from(&*resource))
-            .map(NonNull::cast)
-    }
+/// The view is *shared* on purpose, which is what makes this equally valid from
+/// an exclusive context and inside a declared parallel window: [`Resources`]
+/// hands out per-slot borrows through `&self`, so a concurrent worker holding a
+/// different resource is never aliased. The borrow goes through
+/// [`WorldAccess::resources`] rather than [`WorldAccess::get_resource`] because
+/// that one also asserts the *ecs* system-`Access` declaration; a script's
+/// declaration is gated one level up, by the context's own designed violation
+/// diagnostic.
+///
+/// [`Resources`]: acacia_ecs::Resources
+pub fn read_resource<'w, R: Resource>(world: WorldAccess<'w>) -> Option<Borrow<'w, R>> {
+    world.resources().borrow::<R>()
 }
 
-/// Exclusive counterpart to [`read_resource`].
-///
-/// # Safety
-///
-/// See [`ResourceWriteFn`].
-unsafe extern "C" fn write_resource<R: Resource>(world: *const c_void) -> Option<NonNull<u8>> {
-    // SAFETY: the caller guarantees `world` addresses one live `World`.
-    // SAFETY: the caller guarantees no other reference to `R` is live. The
-    // `&Resources` borrow is *shared* on purpose: `Resources` hands out per-slot
-    // exclusive references through `&self`, so a concurrent worker holding a
-    // different resource is not aliased.
-    unsafe {
-        let world = &*world.cast::<World>();
-        WorldAccess::from_shared(world)
-            .resources()
-            .borrow_mut::<R>()
-            .map(|mut resource| NonNull::from(&mut *resource))
-            .map(NonNull::cast)
-    }
+/// Exclusive counterpart to [`read_resource`]: the write guard holds the slot
+/// for the whole write, so any second projection of that resource - shared or
+/// exclusive - raises the cell's designed panic rather than aliasing the one in
+/// flight.
+pub fn write_resource<'w, R: Resource>(world: WorldAccess<'w>) -> Option<BorrowMut<'w, R>> {
+    world.resources().borrow_mut::<R>()
 }
 
 /// The canonical script-facing name of resource type `R` (see
@@ -133,7 +92,7 @@ pub fn resource_name<R: ?Sized>() -> &'static str {
 }
 
 /// A host-supplied allowlist mapping a resource's canonical *name* to its real
-/// host identity and accessors ([`ResourceAccessor`]), so both declared
+/// host identity ([`ResourceAccessor`]), so both declared
 /// `resource_read`/`resource_write` names *and* a script's `cx.resource::<R>()`
 /// resolve through one table.
 ///
@@ -142,8 +101,7 @@ pub fn resource_name<R: ?Sized>() -> &'static str {
 /// script access (a curated set that grows), registering each with
 /// [`register`](Self::register). Resolution rejects any resource name that is not
 /// present, which keeps resource access honest: only resources the host can
-/// actually name resolve, and to their *real* ids - from a plugin exactly as from
-/// the host image.
+/// actually name resolve, and to their *real* ids.
 #[derive(Default, Clone, Debug)]
 pub struct ResourceAccessRegistry {
     by_name: HashMap<String, ResourceAccessor>,
@@ -158,11 +116,9 @@ impl ResourceAccessRegistry {
     /// Expose resource type `R` under its canonical [`resource_name`].
     ///
     /// Everything stored is computed *here*, on the host: the id is
-    /// `TypeId::of::<R>()`, so it matches the id the world stores `R` under, the
-    /// layout is the host's `size_of`/`align_of`, and both accessors are
-    /// monomorphized in this crate's host copy, so they carry that same host id
-    /// inside. Calling either from a plugin is an ordinary in-process indirect
-    /// call.
+    /// `TypeId::of::<R>()`, so it matches the id the world stores `R` under, and
+    /// the layout is the host's `size_of`/`align_of`, which is the half of the
+    /// handshake a resolving caller checks its own layout against.
     pub fn register<R: Resource>(&mut self) {
         self.by_name.insert(
             resource_name::<R>().to_owned(),
@@ -170,14 +126,12 @@ impl ResourceAccessRegistry {
                 type_id: TypeId::of::<R>(),
                 size: core::mem::size_of::<R>(),
                 align: core::mem::align_of::<R>(),
-                read: read_resource::<R>,
-                write: write_resource::<R>,
             },
         );
     }
 
-    /// Resolve a resource `name` to its host identity and accessors, or `None` if
-    /// the name is not in the allowlist.
+    /// Resolve a resource `name` to its host identity, or `None` if the name is
+    /// not in the allowlist.
     pub fn resolve(&self, name: &str) -> Option<ResourceAccessor> {
         self.by_name.get(name).copied()
     }

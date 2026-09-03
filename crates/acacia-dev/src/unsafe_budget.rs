@@ -28,7 +28,7 @@ const KEYWORD: &str = "unsafe";
 
 // The `unsafe` line budget of each pinned crate, counted by `unsafe_lines` over
 // `crate_non_test_sources`. Lowerable only; keep sorted by package.
-const BUDGETS: &[(&str, usize)] = &[("acacia-ecs", 0), ("acacia-script-rs", 95)];
+const BUDGETS: &[(&str, usize)] = &[("acacia-ecs", 0), ("acacia-script-rs", 79)];
 
 #[derive(Debug, Eq, PartialEq)]
 enum Verdict {

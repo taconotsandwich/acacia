@@ -1,5 +1,5 @@
-//! The identity seams: host-issued component ids and host-instantiated resource
-//! accessors, both resolved by *name*.
+//! The identity seams: host-issued component ids and host-issued resource and
+//! event identities, all resolved by *name*.
 //!
 //! # Why not `ComponentTypeId::of::<T>()`
 //!
@@ -32,16 +32,19 @@
 //! `TypeId`-keyed resource map cannot be driven from a plugin either: a
 //! plugin-side `World::get_resource::<R>()` misses and every resource reads back
 //! absent. [`ResourceIds`] closes that hole the same way - resolve `R` to its
-//! canonical [`resource_name`](crate::access::resource_name), look that name up
-//! in the host's [`ResourceAccessRegistry`], and call the *host-instantiated*
-//! accessor it stores, which carries the host `TypeId` internally.
+//! canonical [`resource_name`](crate::access::resource_name) and look that name
+//! up in the host's [`ResourceAccessRegistry`], which answers with the host's own
+//! [`TypeId`] and layout for `R`. Only then is the value borrowed out of the
+//! world, by [`read_resource`](crate::access::read_resource) or
+//! [`write_resource`](crate::access::write_resource).
 //!
 //! # Events, third time
 //!
 //! Event queues are `TypeId`-keyed too - they are a *field* of the world rather
 //! than a resource, but the identity problem is identical, so [`EventIds`] is the
 //! same shape as [`ResourceIds`]: canonical [`event_name`](crate::access::event_name),
-//! host [`EventAccessRegistry`] lookup, host-instantiated reader.
+//! host [`EventAccessRegistry`] lookup, then
+//! [`read_event_stream`](crate::access::read_event_stream).
 //!
 //! [`ScriptSeams`] carries all three resolvers, and is what a
 //! [`ScriptCtx`](super::ScriptCtx) points at for a whole dispatch pass.
@@ -198,11 +201,12 @@ impl ResourceIds {
         self.lookups.set(self.lookups.get().saturating_add(1));
         let name = resource_name::<R>();
         let accessor = self.registry.resolve(name)?;
-        // The name matched, so the accessor's erased address is about to be
-        // cast to `&R`/`&mut R` on this side. A layout disagreement means this
-        // compilation graph was built from different engine sources than the
-        // host - fail loudly instead of corrupting memory (the dispatcher's
-        // unwind boundary catches this, logs it, and skips the script).
+        // The name matched, so this side is about to borrow the host's slot as
+        // `R`. A layout disagreement means this compilation graph was built from
+        // different engine sources than the host, and the name now points at a
+        // different type - fail loudly instead of reading the wrong one (the
+        // dispatcher's unwind boundary catches this, logs it, and skips the
+        // script).
         let (size, align) = (size_of::<R>(), align_of::<R>());
         assert!(
             accessor.size() == size && accessor.align() == align,
@@ -274,10 +278,11 @@ impl EventIds {
         self.lookups.set(self.lookups.get().saturating_add(1));
         let name = event_name::<E>();
         let accessor = self.registry.resolve(name)?;
-        // Same handshake as the component and resource seams: the reader's
-        // erased slice is about to be cast to `&[E]`, so a layout disagreement
-        // is memory corruption waiting - fail loudly (caught, logged, and the
-        // script skipped at the dispatcher's unwind boundary).
+        // Same handshake as the component and resource seams: this side is
+        // about to borrow the host's queue as `[E]`, so a layout disagreement
+        // means the name points at a different element type - fail loudly
+        // (caught, logged, and the script skipped at the dispatcher's unwind
+        // boundary).
         let (size, align) = (size_of::<E>(), align_of::<E>());
         assert!(
             accessor.size() == size && accessor.align() == align,

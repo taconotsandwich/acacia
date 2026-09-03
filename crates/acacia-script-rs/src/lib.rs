@@ -170,9 +170,9 @@ pub use abi::{
     SCRIPT_ABI_REVISION,
 };
 pub use access::{
-    event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,
-    EventAccessRegistry, EventAccessor, EventReadFn, ResourceAccessRegistry, ResourceAccessor,
-    ResourceReadFn, ResourceWriteFn,
+    event_name, read_event_stream, read_resource, resolve_script_access, resource_name,
+    write_resource, AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor,
+    ResourceAccessRegistry, ResourceAccessor,
 };
 pub use application::run_native_application_signal;
 pub use attach::{
@@ -184,7 +184,7 @@ pub use callbacks::{
 };
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
-    ResourceIds, ScriptCtx, ScriptSeams,
+    EventStream, ResourceIds, ScriptCtx, ScriptSeams,
 };
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;

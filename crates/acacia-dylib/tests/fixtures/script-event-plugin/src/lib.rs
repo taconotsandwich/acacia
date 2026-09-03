@@ -145,7 +145,7 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
     let me = cx.entity();
     let mut hits = 0usize;
     let mut contacts = 0usize;
-    for event in cx.events::<CollisionEvent3D>() {
+    for event in cx.events::<CollisionEvent3D>().iter() {
         if event.entity_a != me && event.entity_b != me {
             continue;
         }

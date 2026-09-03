@@ -19,7 +19,7 @@ use core::mem::{align_of, size_of};
 
 use acacia_core::__private::collections::HashSet;
 
-use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World};
+use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
@@ -49,6 +49,10 @@ struct TimeRes;
 impl Resource for TimeRes {}
 struct ScoreRes;
 impl Resource for ScoreRes {}
+/// Carries a value, so the accessor test can prove a write landed where the
+/// following read looks.
+struct Tally(u32);
+impl Resource for Tally {}
 
 // Events exposed to script access by canonical name.
 #[derive(PartialEq, Debug)]
@@ -560,22 +564,51 @@ fn resource_registry_keys_on_the_derived_canonical_name() {
     assert!(r.resolve(core::any::type_name::<TimeRes>()).is_none());
 }
 
-/// The accessors are instantiated where `register` is called - host side - so
-/// they read the world through *host* type ids, whoever calls them.
+/// The registry mints host [`TypeId`]s where `register` is called - host side -
+/// and the typed accessors borrow the world under exactly those ids, whoever
+/// calls them. Read and write are both covered, in both directions: the shared
+/// read sees what the exclusive write left behind.
 #[test]
 fn resource_accessors_reach_the_live_world() {
     let mut world = World::new();
-    world.insert_resource(ScoreRes);
+    world.insert_resource(Tally(3));
     let mut r = ResourceAccessRegistry::new();
     r.register::<TimeRes>();
-    r.register::<ScoreRes>();
+    r.register::<Tally>();
+    assert_eq!(
+        r.resolve("Tally").map(|a| a.type_id()),
+        Some(TypeId::of::<Tally>()),
+        "the allowlist answers with the host id the world is keyed by"
+    );
 
-    let addr = (&mut world as *mut World).cast::<core::ffi::c_void>();
-    let score = r.resolve("ScoreRes").expect("exposed");
-    assert!(unsafe { (score.read_fn())(addr) }.is_some());
-    assert!(unsafe { (score.write_fn())(addr) }.is_some());
+    let view = WorldAccess::from_shared(&world);
+    assert_eq!(read_resource::<Tally>(view).expect("inserted above").0, 3);
+    {
+        let mut exclusive = write_resource::<Tally>(view).expect("inserted above");
+        exclusive.0 = 9;
+    }
+    assert_eq!(
+        read_resource::<Tally>(view).expect("inserted above").0,
+        9,
+        "the shared read reaches the slot the exclusive guard wrote"
+    );
+
     // Exposed but never inserted: the accessor runs and reports absence.
-    let time = r.resolve("TimeRes").expect("exposed");
-    assert!(unsafe { (time.read_fn())(addr) }.is_none());
-    assert!(unsafe { (time.write_fn())(addr) }.is_none());
+    assert!(read_resource::<TimeRes>(view).is_none());
+    assert!(write_resource::<TimeRes>(view).is_none());
+}
+
+/// The guard *is* the access: while a shared read is outstanding an overlapping
+/// exclusive borrow of the same slot raises the borrow cell's designed
+/// diagnostic instead of minting a second projection on top of it.
+#[test]
+#[should_panic(expected = "already borrowed")]
+fn a_live_read_guard_refuses_an_overlapping_write() {
+    let mut world = World::new();
+    world.insert_resource(Tally(1));
+    let view = WorldAccess::from_shared(&world);
+
+    let outstanding = read_resource::<Tally>(view).expect("inserted above");
+    let _overlapping = write_resource::<Tally>(view);
+    drop(outstanding);
 }
