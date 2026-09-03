@@ -4,7 +4,7 @@ use ffmpeg_next as ff;
 
 use acacia_video::VideoError;
 
-use super::{fit, TranscodeOptions};
+use super::{fit, SerializedVideoEncoder, TranscodeOptions};
 
 /// AV1 encoders in the order they are tried.
 ///
@@ -44,7 +44,7 @@ pub(super) struct VideoPlan {
     output_index: usize,
     output_time_base: ff::Rational,
     encoder_time_base: ff::Rational,
-    encoder: ff::encoder::Video,
+    encoder: SerializedVideoEncoder,
     encoder_name: String,
     width: u32,
     height: u32,
@@ -319,7 +319,7 @@ struct Encoding {
 
 /// An encoder that opened, and which one it was.
 struct OpenedEncoder {
-    encoder: ff::encoder::Video,
+    encoder: SerializedVideoEncoder,
     codec: ff::Codec,
     name: String,
 }
@@ -348,9 +348,9 @@ fn open_encoder(encoding: Encoding, input_index: usize) -> Result<OpenedEncoder,
                 }
             };
             let opened = if tuned {
-                encoder.open_as_with(codec, tuning(name))
+                SerializedVideoEncoder::open(encoder, codec, Some(tuning(name)))
             } else {
-                encoder.open_as(codec)
+                SerializedVideoEncoder::open(encoder, codec, None)
             };
             match opened {
                 Ok(encoder) => {

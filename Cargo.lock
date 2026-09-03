@@ -2583,6 +2583,7 @@ name = "acacia-video-fixtures"
 version = "0.1.0"
 dependencies = [
  "acacia-video",
+ "acacia-video-ffmpeg",
  "ffmpeg-next",
  "serde_json",
 ]

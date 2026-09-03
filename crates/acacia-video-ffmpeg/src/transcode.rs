@@ -34,9 +34,11 @@ use acacia_video::{DecodeInterrupt, VideoError, VideoSource};
 use crate::decoder::FfmpegSource;
 
 mod audio;
+mod encoder_lifecycle;
 mod video;
 
 use audio::AudioLeg;
+pub use encoder_lifecycle::SerializedVideoEncoder;
 use video::VideoPlan;
 
 /// The container the engine's demuxer reads.

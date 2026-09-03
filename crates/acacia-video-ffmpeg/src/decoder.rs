@@ -36,7 +36,7 @@ mod source;
 
 use inspect::read_video_stream;
 pub(crate) use inspect::{inspect, inspect_profile};
-use source::init_ffmpeg;
+pub(crate) use source::init_ffmpeg;
 pub(crate) use source::FfmpegSource;
 
 // Its own group because it is the one item here the crate publishes: `lib.rs`

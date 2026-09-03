@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use acacia_video_ffmpeg::SerializedVideoEncoder;
 use ffmpeg_next as ff;
 
 use crate::spec::{
@@ -24,7 +25,7 @@ pub(super) struct VideoEncoderControls {
 
 /// An opened libsvtav1 encoder and the output stream it feeds.
 pub(super) struct VideoEncoder {
-    encoder: ff::encoder::Video,
+    encoder: SerializedVideoEncoder,
     stream_index: usize,
     encoder_time_base: ff::Rational,
     output_time_base: ff::Rational,
@@ -76,8 +77,7 @@ impl VideoEncoder {
         options.set("preset", &controls.preset.to_string());
         options.set("crf", &controls.crf.to_string());
         options.set("svtav1-params", &controls.svtav1_params);
-        let encoder = context
-            .open_as_with(codec, options)
+        let encoder = SerializedVideoEncoder::open(context, codec, Some(options))
             .map_err(|error| format!("open libsvtav1 encoder for {}: {error}", fixture.file))?;
 
         let mut stream = output

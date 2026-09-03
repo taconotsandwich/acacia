@@ -30,7 +30,8 @@ use decoder::FfmpegSource;
 mod transcode;
 
 pub use transcode::{
-    transcode, transcode_path, TranscodeOptions, TranscodeReport, PROFILE_VERSION,
+    transcode, transcode_path, SerializedVideoEncoder, TranscodeOptions, TranscodeReport,
+    PROFILE_VERSION,
 };
 
 pub(crate) fn check_deadline(
