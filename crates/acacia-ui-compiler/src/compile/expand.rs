@@ -34,24 +34,27 @@ impl DocumentBuilder<'_> {
             self.error(line, UiCompileErrorKind::RecursiveComponent { name });
             return;
         }
-        self.reject_instance_content(source, index, line);
         let Some(arguments) = self.bind_arguments(&definition, element, line) else {
+            return;
+        };
+        let Some(fills) = self.collect_fills(source, index, &definition, line) else {
             return;
         };
         let instance = self.push_instance(&name, line);
         let mut stack = self.expansion.stack.clone();
         stack.push(name);
-        let inner = Expansion {
+        self.open_frame(Expansion {
             instance: Some(instance),
             arguments,
             stack,
-        };
-        let outer = std::mem::replace(&mut self.expansion, inner);
+            fills,
+            fills_scope: self.enclosing.len(),
+        });
         let body = definition.body;
         for child in &body {
             self.compile_child(source, *child, parent, &body, out);
         }
-        self.expansion = outer;
+        self.close_frame();
     }
 
     /// Record the instance this expansion mounts under.
@@ -128,30 +131,16 @@ impl DocumentBuilder<'_> {
         (!rejected).then_some(arguments)
     }
 
-    /// A component instance holds no content of its own until it declares
-    /// somewhere to put it.
-    fn reject_instance_content(&mut self, source: &UiSourceDocument, index: u32, line: u32) {
-        let Some(node) = source.node(index) else {
-            return;
-        };
-        let has_content = node.children.iter().any(|child| {
-            source.node(*child).is_some_and(|child| match child.text() {
-                Some(text) => !text.trim().is_empty(),
-                None => true,
-            })
-        });
-        if has_content {
-            self.error(line, UiCompileErrorKind::ComponentInstanceContent);
-        }
-    }
-
     /// Replace every `$parameter` in `text` with the value this expansion
     /// bound it to.
     ///
     /// Outside a component body nothing is substituted: a `$` an author wrote
-    /// in ordinary content is ordinary content.
+    /// in ordinary content is ordinary content. The open component stack, not
+    /// the instance, decides that: content projected into a slot is compiled
+    /// under the component that holds it but reads the scope it was written
+    /// in, so a `$` written at document scope stays a `$` wherever it lands.
     pub(crate) fn substitute(&mut self, text: &str, line: u32) -> String {
-        if self.expansion.instance.is_none() || !text.contains('$') {
+        if self.expansion.stack.is_empty() || !text.contains('$') {
             return text.to_owned();
         }
         let mut out = String::with_capacity(text.len());

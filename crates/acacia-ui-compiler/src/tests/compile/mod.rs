@@ -1,8 +1,11 @@
 mod component;
+mod slot;
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};
-use acacia_ui_core::compiled::{CompiledBindingTarget, CompiledNodeKind, CompiledUiDocument};
+use acacia_ui_core::compiled::{
+    CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUiDocument,
+};
 use acacia_ui_style::{CssDropReason, CssProperty};
 
 use super::compile_ui_document;
@@ -38,6 +41,41 @@ pub(super) fn kinds(errors: &UiCompileErrors) -> Vec<UiCompileErrorKind> {
         .iter()
         .map(|error| error.kind.clone())
         .collect()
+}
+
+/// A document whose body holds `content`, with `definitions` above it.
+pub(super) fn document(definitions: &str, content: &str) -> String {
+    format!("<html><body>{definitions}{content}</body></html>")
+}
+
+/// The tag of every element under the root, in document order.
+pub(super) fn tags(document: &CompiledUiDocument) -> Vec<&str> {
+    document
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, _)| {
+            let id = CompiledNodeId::new(index as u32);
+            document
+                .element(id)
+                .map(|element| document.string(element.tag))
+        })
+        .collect()
+}
+
+/// The text of every text node, in document order.
+pub(super) fn texts(document: &CompiledUiDocument) -> Vec<&str> {
+    document
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, _)| document.text(CompiledNodeId::new(index as u32)))
+        .collect()
+}
+
+/// The elements under the body, in order.
+pub(super) fn body_children(document: &CompiledUiDocument) -> Vec<CompiledNodeId> {
+    document.element(document.root()).unwrap().children.clone()
 }
 
 #[test]

@@ -40,6 +40,9 @@ const ACCESSIBILITY_SCENARIO: &str = "ui_accessibility";
 /// Coverage owner of the component surface.
 const COMPONENT_SCENARIO: &str = "ui_components";
 
+/// Coverage owner of the slot surface.
+const SLOT_SCENARIO: &str = "ui_slots";
+
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 
@@ -59,6 +62,12 @@ const CONTROL_ELEMENTS: &[&str] = &["button", "input", "toggle", "slider"];
 /// None of these mount. A definition is expanded away at compile time, so a
 /// runtime never learns that a component was written.
 const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
+
+/// Elements the compiler reads as slot declarations and projected content.
+///
+/// Neither mounts. A slot is replaced by the content its use site supplied,
+/// compiled where the slot stands.
+const SLOT_ELEMENTS: &[&str] = &["ui-slot", "ui-fill"];
 
 /// Attributes every element accepts.
 const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "data-acacia-id"];
@@ -102,6 +111,9 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
 /// Attributes the component surface reads.
 const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
 
+/// Attributes the slot surface reads.
+const SLOT_ATTRIBUTES: &[&str] = &["slot"];
+
 /// Every element and attribute the engine itself implements.
 ///
 /// # Panics
@@ -118,6 +130,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (&["img"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
+        (SLOT_ELEMENTS, SLOT_SCENARIO),
     ];
     for (names, scenario) in elements {
         fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);
@@ -130,6 +143,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
         (COMPONENT_ATTRIBUTES, COMPONENT_SCENARIO),
+        (SLOT_ATTRIBUTES, SLOT_SCENARIO),
     ];
     for (names, scenario) in attributes {
         fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);

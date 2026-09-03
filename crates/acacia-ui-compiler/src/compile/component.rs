@@ -17,8 +17,17 @@ pub(crate) const PARAM_TAG: &str = "ui-param";
 /// The tag that instantiates a component.
 pub(crate) const USE_TAG: &str = "ui-use";
 
-/// The attribute naming a definition or a parameter.
-const NAME_ATTRIBUTE: &str = "name";
+/// The tag that declares where a component holds projected content.
+pub(crate) const SLOT_TAG: &str = "ui-slot";
+
+/// The tag that supplies one slot's content at a use site.
+pub(crate) const FILL_TAG: &str = "ui-fill";
+
+/// The attribute naming a definition, a parameter or a slot.
+pub(crate) const NAME_ATTRIBUTE: &str = "name";
+
+/// The attribute naming the slot a `<ui-fill>` supplies.
+pub(crate) const SLOT_ATTRIBUTE: &str = "slot";
 
 /// The attribute naming the component a `<ui-use>` instantiates.
 const COMPONENT_ATTRIBUTE: &str = "component";
@@ -111,6 +120,9 @@ pub(crate) struct ComponentDefinition {
     pub(crate) params: Vec<ComponentParam>,
     /// The source nodes its body is made of, in authored order.
     pub(crate) body: Vec<u32>,
+    /// The slots its body declares, in authored order; `None` is the default
+    /// slot, which holds whatever a use site writes without naming a slot.
+    pub(crate) slots: Vec<Option<String>>,
 }
 
 impl ComponentDefinition {
@@ -159,12 +171,97 @@ pub(crate) fn collect_definitions(
             continue;
         }
         let (params, body) = split_body(source, index, errors);
-        definitions
-            .definitions
-            .push(ComponentDefinition { name, params, body });
+        let slots = collect_slots(source, &body, &name, errors);
+        definitions.definitions.push(ComponentDefinition {
+            name,
+            params,
+            body,
+            slots,
+        });
     }
     report_stray_params(source, errors);
+    report_stray_slots(source, errors);
     definitions
+}
+
+/// Every slot one component body declares.
+///
+/// A slot stands anywhere under the body, including inside a `<ui-fill>` the
+/// body writes, which is how a component forwards its own content into
+/// another. A definition nested in the body keeps its own slots.
+fn collect_slots(
+    source: &UiSourceDocument,
+    body: &[u32],
+    component: &str,
+    errors: &mut Vec<(u32, UiCompileErrorKind)>,
+) -> Vec<Option<String>> {
+    let mut slots: Vec<Option<String>> = Vec::new();
+    let mut open: Vec<u32> = body.iter().rev().copied().collect();
+    while let Some(index) = open.pop() {
+        let Some(node) = source.node(index) else {
+            continue;
+        };
+        let Some(element) = node.element() else {
+            continue;
+        };
+        if element.tag == COMPONENT_TAG {
+            continue;
+        }
+        open.extend(node.children.iter().rev().copied());
+        if element.tag != SLOT_TAG {
+            continue;
+        }
+        let Some(name) = slot_identity(element, NAME_ATTRIBUTE, node.line, errors) else {
+            continue;
+        };
+        if slots.contains(&name) {
+            errors.push((
+                node.line,
+                UiCompileErrorKind::DuplicateSlot {
+                    component: component.to_owned(),
+                    name,
+                },
+            ));
+            continue;
+        }
+        slots.push(name);
+    }
+    slots
+}
+
+/// The slot `element` names on `attribute`: a name, the default slot when it
+/// names none, or `None` when what it names is no identity.
+///
+/// Silent: a definition's slots are read once, before anything is compiled, so
+/// reporting again while a body expands would repeat the same message at every
+/// use site.
+pub(crate) fn slot_named(element: &UiSourceElement, attribute: &str) -> Option<Option<String>> {
+    let value = element.attribute(attribute).unwrap_or_default();
+    if value.is_empty() {
+        return Some(None);
+    }
+    crate::compile::is_authoring_identity(value).then(|| Some(value.to_owned()))
+}
+
+/// The slot `element` names on `attribute`, reporting a name that is no
+/// identity.
+pub(crate) fn slot_identity(
+    element: &UiSourceElement,
+    attribute: &str,
+    line: u32,
+    errors: &mut Vec<(u32, UiCompileErrorKind)>,
+) -> Option<Option<String>> {
+    let named = slot_named(element, attribute);
+    if named.is_none() {
+        errors.push((
+            line,
+            UiCompileErrorKind::InvalidComponentName {
+                attribute: attribute.to_owned(),
+                value: element.attribute(attribute).unwrap_or_default().to_owned(),
+            },
+        ));
+    }
+    named
 }
 
 /// The declared identity of `element`, or the reason it has none.
@@ -316,6 +413,46 @@ fn report_stray_params(source: &UiSourceDocument, errors: &mut Vec<(u32, UiCompi
             errors.push((node.line, UiCompileErrorKind::ParamOutsideComponent));
         }
     }
+}
+
+/// Report every `<ui-slot>` and `<ui-fill>` written where nothing reads it.
+fn report_stray_slots(source: &UiSourceDocument, errors: &mut Vec<(u32, UiCompileErrorKind)>) {
+    for index in source.elements_by_tag(SLOT_TAG) {
+        let Some(node) = source.node(index) else {
+            continue;
+        };
+        if !stands_inside(source, node.parent, COMPONENT_TAG) {
+            errors.push((node.line, UiCompileErrorKind::SlotOutsideComponent));
+        }
+    }
+    for index in source.elements_by_tag(FILL_TAG) {
+        let Some(node) = source.node(index) else {
+            continue;
+        };
+        let held = node
+            .parent
+            .and_then(|parent| source.node(parent))
+            .and_then(|parent| parent.element())
+            .is_some_and(|parent| parent.tag == USE_TAG);
+        if !held {
+            errors.push((node.line, UiCompileErrorKind::FillOutsideInstance));
+        }
+    }
+}
+
+/// Whether `tag` stands at `index` or anywhere above it.
+fn stands_inside(source: &UiSourceDocument, index: Option<u32>, tag: &str) -> bool {
+    let mut next = index;
+    while let Some(index) = next {
+        let Some(node) = source.node(index) else {
+            return false;
+        };
+        if node.element().is_some_and(|element| element.tag == tag) {
+            return true;
+        }
+        next = node.parent;
+    }
+    false
 }
 
 /// The component a `<ui-use>` names, or the reason it names none.

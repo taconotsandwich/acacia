@@ -95,12 +95,34 @@ pub enum UiCompileErrorKind {
         expected: &'static str,
         value: String,
     },
-    #[error("a component instance holds no content of its own")]
-    ComponentInstanceContent,
+    #[error("{} is declared twice by the component '{component}'", slot(.name))]
+    DuplicateSlot {
+        component: String,
+        name: Option<String>,
+    },
+    #[error("<ui-slot> is only read inside a <ui-component>")]
+    SlotOutsideComponent,
+    #[error("<ui-fill> is only read directly inside a <ui-use>")]
+    FillOutsideInstance,
+    #[error("{} is filled twice", slot(.name))]
+    DuplicateFill { name: Option<String> },
+    #[error("the component '{component}' declares no {}", slot(.name))]
+    UnknownSlot {
+        component: String,
+        name: Option<String>,
+    },
     #[error("dropped CSS: {diagnostic}")]
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]
     InvalidDocument(CompiledUiDocumentError),
+}
+
+/// How a slot is named in a message.
+fn slot(name: &Option<String>) -> String {
+    match name {
+        Some(name) => format!("the slot '{name}'"),
+        None => "the default slot".to_owned(),
+    }
 }
 
 /// Everything wrong with one document.

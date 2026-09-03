@@ -7,7 +7,7 @@ use acacia_ui_core::compiled::{
     CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
 };
 
-use crate::compile::component::{COMPONENT_TAG, USE_TAG};
+use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind};
@@ -54,9 +54,12 @@ impl DocumentBuilder<'_> {
         };
         if let Some(element) = node.element() {
             match element.tag.as_str() {
-                COMPONENT_TAG => return,
+                COMPONENT_TAG | FILL_TAG => return,
                 USE_TAG => {
                     return self.expand_use(source, index, element, node.line, parent, out);
+                }
+                SLOT_TAG => {
+                    return self.expand_slot(source, index, element, parent, out);
                 }
                 _ => {}
             }

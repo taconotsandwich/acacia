@@ -3,6 +3,7 @@
 pub(crate) mod component;
 mod elements;
 mod expand;
+mod slot;
 mod styles;
 
 pub use elements::is_authoring_identity;
@@ -16,6 +17,7 @@ use acacia_ui_core::compiled::{
 };
 
 use crate::compile::component::{collect_definitions, ComponentDefinitions};
+use crate::compile::slot::SlotFill;
 
 use crate::diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 use crate::source::parse_ui_source;
@@ -53,6 +55,8 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) instances: Vec<CompiledComponentInstance>,
     pub(crate) components: ComponentDefinitions,
     pub(crate) expansion: Expansion,
+    /// The expansions open around the current one, outermost first.
+    pub(crate) enclosing: Vec<Expansion>,
     pub(crate) local_ids: Vec<CompiledLocalId>,
     pub(crate) text_slots: Vec<CompiledTextSlot>,
     pub(crate) bindings: Vec<CompiledBinding>,
@@ -69,8 +73,11 @@ pub(crate) struct DocumentBuilder<'a> {
 /// The component expansion whose body is being compiled.
 ///
 /// One frame, swapped in and out around an expansion: everything compiled
-/// while it stands belongs to that instance and reads its parameters.
-#[derive(Debug, Default)]
+/// while it stands belongs to that instance and reads its parameters. A frame
+/// opened for projected content splits the two, taking its instance from the
+/// component that holds the slot and everything else from the scope the
+/// content was authored in.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Expansion {
     /// The instance every node compiled now belongs to.
     pub(crate) instance: Option<CompiledInstanceId>,
@@ -78,6 +85,14 @@ pub(crate) struct Expansion {
     pub(crate) arguments: Vec<(String, String)>,
     /// The components open on the expansion stack, outermost first.
     pub(crate) stack: Vec<String>,
+    /// The content the use site supplied for each of the component's slots.
+    pub(crate) fills: Vec<SlotFill>,
+    /// Which enclosing expansion wrote that content.
+    ///
+    /// Projected content keeps the scope it was authored in -- its parameters,
+    /// its open components and its own fills -- and takes only its place from
+    /// the component that holds it.
+    pub(crate) fills_scope: usize,
 }
 
 impl<'a> DocumentBuilder<'a> {
@@ -91,6 +106,7 @@ impl<'a> DocumentBuilder<'a> {
             instances: Vec::new(),
             components: ComponentDefinitions::default(),
             expansion: Expansion::default(),
+            enclosing: Vec::new(),
             local_ids: Vec::new(),
             text_slots: Vec::new(),
             bindings: Vec::new(),
@@ -106,6 +122,19 @@ impl<'a> DocumentBuilder<'a> {
 
     pub(crate) fn error(&mut self, line: u32, kind: UiCompileErrorKind) {
         self.errors.push(UiCompileError::at(line, kind));
+    }
+
+    /// Open `frame`, keeping the one it stands inside.
+    pub(crate) fn open_frame(&mut self, frame: Expansion) {
+        let outer = std::mem::replace(&mut self.expansion, frame);
+        self.enclosing.push(outer);
+    }
+
+    /// Close the frame the matching `open_frame` opened.
+    pub(crate) fn close_frame(&mut self) {
+        if let Some(outer) = self.enclosing.pop() {
+            self.expansion = outer;
+        }
     }
 
     /// The compiled document, or everything wrong with it.

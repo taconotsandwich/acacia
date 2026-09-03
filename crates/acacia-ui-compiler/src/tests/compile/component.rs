@@ -1,45 +1,8 @@
 //! Components: what a definition declares, and what a use site becomes.
 
-use acacia_ui_core::compiled::{CompiledNodeId, CompiledUiDocument};
-
-use super::{compile, kinds};
+use super::{body_children, compile, document, kinds, tags, texts};
 use crate::compile::component::ParamType;
 use crate::diagnostic::UiCompileErrorKind;
-
-/// A document whose body holds `content`, with `definitions` above it.
-fn document(definitions: &str, content: &str) -> String {
-    format!("<html><body>{definitions}{content}</body></html>")
-}
-
-/// The tag of every element under the root, in document order.
-fn tags(document: &CompiledUiDocument) -> Vec<&str> {
-    document
-        .nodes()
-        .iter()
-        .enumerate()
-        .filter_map(|(index, _)| {
-            let id = CompiledNodeId::new(index as u32);
-            document
-                .element(id)
-                .map(|element| document.string(element.tag))
-        })
-        .collect()
-}
-
-/// The text of every text node, in document order.
-fn texts(document: &CompiledUiDocument) -> Vec<&str> {
-    document
-        .nodes()
-        .iter()
-        .enumerate()
-        .filter_map(|(index, _)| document.text(CompiledNodeId::new(index as u32)))
-        .collect()
-}
-
-/// The elements under the body, in order.
-fn body_children(document: &CompiledUiDocument) -> Vec<CompiledNodeId> {
-    document.element(document.root()).unwrap().children.clone()
-}
 
 const BADGE: &str = "<ui-component name=\"badge\">\
      <ui-param name=\"label\"></ui-param>\
@@ -435,20 +398,6 @@ fn a_dollar_a_component_cannot_read_as_a_parameter_stays_text() {
     .expect("the document compiles");
 
     assert_eq!(texts(&document), ["$5 for two"]);
-}
-
-#[test]
-fn a_component_instance_holds_no_content_of_its_own() {
-    let errors = compile(&document(
-        BADGE,
-        "<ui-use component=\"badge\" label=\"a\"><div></div></ui-use>",
-    ))
-    .expect_err("the instance has nowhere to put content");
-
-    assert_eq!(
-        kinds(&errors),
-        [UiCompileErrorKind::ComponentInstanceContent]
-    );
 }
 
 #[test]
