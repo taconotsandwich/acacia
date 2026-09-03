@@ -15,6 +15,17 @@ pub struct VoicePool {
     next_id: u32,
 }
 
+pub(crate) struct VoiceAllocation {
+    pub(crate) id: VoiceId,
+    evicted: Option<EvictedVoice>,
+}
+
+struct EvictedVoice {
+    voice: VirtualVoice,
+    virtual_index: usize,
+    physical_index: Option<usize>,
+}
+
 impl VoicePool {
     pub fn new(max_physical: usize) -> Self {
         Self {
@@ -32,8 +43,17 @@ impl VoicePool {
     /// the lowest-priority voice is evicted to make room -- but only if the incoming
     /// voice has higher priority than the weakest existing voice. Returns `None` if
     /// the pool is full and the incoming voice would not outrank any existing voice.
-    pub fn allocate(&mut self, mut voice: VirtualVoice) -> Option<VoiceId> {
+    pub fn allocate(&mut self, voice: VirtualVoice) -> Option<VoiceId> {
+        self.allocate_reversible(voice)
+            .map(|allocation| allocation.id)
+    }
+
+    pub(crate) fn allocate_reversible(
+        &mut self,
+        mut voice: VirtualVoice,
+    ) -> Option<VoiceAllocation> {
         let active_count = self.virtual_count();
+        let mut evicted = None;
         if active_count >= self.max_virtual_voices {
             // Evict the lowest-priority active voice.
             // Priority is u8 where higher value = higher priority, so evict the min.
@@ -48,9 +68,19 @@ impl VoicePool {
                 if voice.priority <= evict_voice.priority {
                     return None;
                 }
-                self.physical_slots
-                    .retain(|&id| id != self.virtual_voices[evict_idx].id);
-                self.virtual_voices.swap_remove(evict_idx);
+                let evicted_id = self.virtual_voices[evict_idx].id;
+                let physical_index = self
+                    .physical_slots
+                    .iter()
+                    .position(|voice_id| *voice_id == evicted_id);
+                if let Some(index) = physical_index {
+                    self.physical_slots.remove(index);
+                }
+                evicted = Some(EvictedVoice {
+                    voice: self.virtual_voices.swap_remove(evict_idx),
+                    virtual_index: evict_idx,
+                    physical_index,
+                });
             }
         }
 
@@ -58,7 +88,21 @@ impl VoicePool {
         self.next_id += 1;
         voice.id = id;
         self.virtual_voices.push(voice);
-        Some(id)
+        Some(VoiceAllocation { id, evicted })
+    }
+
+    pub(crate) fn rollback(&mut self, allocation: VoiceAllocation) {
+        self.free(allocation.id);
+        let Some(evicted) = allocation.evicted else {
+            return;
+        };
+        let virtual_index = evicted.virtual_index.min(self.virtual_voices.len());
+        let voice_id = evicted.voice.id;
+        self.virtual_voices.insert(virtual_index, evicted.voice);
+        if let Some(physical_index) = evicted.physical_index {
+            self.physical_slots
+                .insert(physical_index.min(self.physical_slots.len()), voice_id);
+        }
     }
 
     /// Free a voice by ID, removing it from the pool.

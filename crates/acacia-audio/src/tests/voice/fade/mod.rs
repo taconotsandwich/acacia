@@ -2,14 +2,14 @@ use super::*;
 
 #[test]
 fn fade_in_starts_at_zero() {
-    let fade = FadeState::new_fade_in(480);
+    let fade = FadeState::new_fade_in(480, FadeShape::Linear);
     assert_eq!(fade.current, 0.0);
     assert!(fade.active);
 }
 
 #[test]
 fn fade_in_progresses() {
-    let mut fade = FadeState::new_fade_in(100);
+    let mut fade = FadeState::new_fade_in(100, FadeShape::Linear);
     for _ in 0..50 {
         fade.advance();
     }
@@ -19,7 +19,7 @@ fn fade_in_progresses() {
 
 #[test]
 fn fade_in_completes() {
-    let mut fade = FadeState::new_fade_in(100);
+    let mut fade = FadeState::new_fade_in(100, FadeShape::Linear);
     for _ in 0..101 {
         fade.advance();
     }
@@ -29,14 +29,14 @@ fn fade_in_completes() {
 
 #[test]
 fn fade_out_starts_at_one() {
-    let fade = FadeState::new_fade_out(480);
+    let fade = FadeState::new_fade_out(480, FadeShape::Linear);
     assert_eq!(fade.current, 1.0);
     assert!(fade.active);
 }
 
 #[test]
 fn fade_out_progresses() {
-    let mut fade = FadeState::new_fade_out(100);
+    let mut fade = FadeState::new_fade_out(100, FadeShape::Linear);
     for _ in 0..50 {
         fade.advance();
     }
@@ -45,7 +45,7 @@ fn fade_out_progresses() {
 
 #[test]
 fn fade_out_completes() {
-    let mut fade = FadeState::new_fade_out(100);
+    let mut fade = FadeState::new_fade_out(100, FadeShape::Linear);
     for _ in 0..101 {
         fade.advance();
     }
@@ -70,14 +70,23 @@ fn instant_fade_advance_is_stable() {
 
 #[test]
 fn zero_duration_fade_in_is_instant() {
-    let fade = FadeState::new_fade_in(0);
+    let fade = FadeState::new_fade_in(0, FadeShape::Linear);
     assert_eq!(fade.current, 1.0);
     assert!(fade.is_complete());
 }
 
 #[test]
 fn zero_duration_fade_out_is_instant() {
-    let fade = FadeState::new_fade_out(0);
+    let fade = FadeState::new_fade_out(0, FadeShape::Linear);
     assert_eq!(fade.current, 0.0);
     assert!(fade.is_complete());
+}
+
+#[test]
+fn fade_state_keeps_shape_while_a1_progression_remains_linear() {
+    let mut fade = FadeState::new_fade_in(4, FadeShape::SCurve);
+
+    assert_eq!(fade.shape, FadeShape::SCurve);
+    assert_eq!(fade.advance(), 0.25);
+    assert_eq!(fade.advance(), 0.5);
 }

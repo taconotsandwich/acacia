@@ -129,8 +129,17 @@ fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), String> 
     #[cfg(feature = "audio")]
     {
         let audio = world.get_resource::<acacia_audio::AudioState>();
+        let mut stop_failed = false;
         for session in video.sessions.values_mut() {
-            crate::audio_route::stop_audio(session, audio.as_deref());
+            stop_failed |= !crate::audio_route::stop_audio(session, audio.as_deref());
+        }
+        let runtime_retired = audio
+            .as_deref()
+            .is_some_and(acacia_audio::AudioState::request_stop_all);
+        drop(audio);
+        if stop_failed && !runtime_retired {
+            world.insert_resource(video);
+            return Err("audio command queue full while stopping video playback".to_string());
         }
     }
 

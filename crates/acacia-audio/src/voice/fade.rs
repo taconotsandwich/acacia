@@ -1,57 +1,121 @@
-/// State for a linear gain fade (in, out, or instant).
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FadeShape {
+    Linear,
+    EaseIn,
+    EaseOut,
+    SCurve,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Fade {
+    pub seconds: f32,
+    pub shape: FadeShape,
+}
+
+impl Fade {
+    pub const NONE: Self = Self {
+        seconds: 0.0,
+        shape: FadeShape::Linear,
+    };
+
+    pub const fn linear(seconds: f32) -> Self {
+        Self {
+            seconds,
+            shape: FadeShape::Linear,
+        }
+    }
+
+    pub const fn ease_in(seconds: f32) -> Self {
+        Self {
+            seconds,
+            shape: FadeShape::EaseIn,
+        }
+    }
+
+    pub const fn ease_out(seconds: f32) -> Self {
+        Self {
+            seconds,
+            shape: FadeShape::EaseOut,
+        }
+    }
+
+    pub const fn s_curve(seconds: f32) -> Self {
+        Self {
+            seconds,
+            shape: FadeShape::SCurve,
+        }
+    }
+
+    pub(crate) fn duration_samples(self, sample_rate: u32) -> u32 {
+        if !self.seconds.is_finite() || self.seconds <= 0.0 {
+            return 0;
+        }
+        (f64::from(self.seconds) * f64::from(sample_rate)).min(f64::from(u32::MAX)) as u32
+    }
+}
+
+/// State for a gain fade. A1 records the requested shape while applying every
+/// shape linearly; the shaped curves are evaluated by the A4 implementation.
 #[derive(Debug, Clone)]
 pub struct FadeState {
     pub current: f32,
     pub target: f32,
-    /// Change per sample (positive for fade-in, negative for fade-out).
+    /// Change per sample (positive for a rising fade, negative for a falling fade).
     pub rate: f32,
     pub active: bool,
+    pub shape: FadeShape,
 }
 
 impl FadeState {
-    /// Create a fade-in from 0.0 to 1.0 over `duration_samples` samples.
-    pub fn new_fade_in(duration_samples: u32) -> Self {
+    pub fn new_fade_in(duration_samples: u32, shape: FadeShape) -> Self {
+        Self::new_transition(0.0, 1.0, duration_samples, shape)
+    }
+
+    pub fn new_fade_out(duration_samples: u32, shape: FadeShape) -> Self {
+        Self::new_transition(1.0, 0.0, duration_samples, shape)
+    }
+
+    pub fn new_transition(
+        current: f32,
+        target: f32,
+        duration_samples: u32,
+        shape: FadeShape,
+    ) -> Self {
         if duration_samples == 0 {
-            return Self::new_instant(1.0);
+            return Self {
+                current: target,
+                target,
+                rate: 0.0,
+                active: false,
+                shape,
+            };
         }
         Self {
-            current: 0.0,
-            target: 1.0,
-            rate: 1.0 / duration_samples as f32,
-            active: true,
+            current,
+            target,
+            rate: (target - current) / duration_samples as f32,
+            active: current != target,
+            shape,
         }
     }
 
-    /// Create a fade-out from 1.0 to 0.0 over `duration_samples` samples.
-    pub fn new_fade_out(duration_samples: u32) -> Self {
-        if duration_samples == 0 {
-            return Self::new_instant(0.0);
-        }
-        Self {
-            current: 1.0,
-            target: 0.0,
-            rate: -1.0 / duration_samples as f32,
-            active: true,
-        }
-    }
-
-    /// Instant jump to a target value.
     pub fn new_instant(value: f32) -> Self {
         Self {
             current: value,
             target: value,
             rate: 0.0,
             active: false,
+            shape: FadeShape::Linear,
         }
     }
 
-    /// Advance one sample. Returns the current gain value.
     pub fn advance(&mut self) -> f32 {
         if !self.active {
             return self.current;
         }
         self.current += self.rate;
-        // Clamp toward target once we've crossed or reached it
         let reached = if self.rate > 0.0 {
             self.current >= self.target
         } else {

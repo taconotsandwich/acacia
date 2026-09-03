@@ -1,3 +1,4 @@
+use crate::voice::stream::StreamingReadStatus;
 use crate::{streaming_voice, StreamingVoiceProducer};
 
 fn apply_streaming_test_voice(
@@ -11,13 +12,7 @@ fn apply_streaming_test_voice(
     mixer.apply_command(AudioCommand::PlayStream {
         voice_id,
         stream,
-        bus: BusId(0),
-        priority: 128,
-        fade_in_samples: 0,
-        volume: 1.0,
-        pitch: 1.0,
-        pan: 0.0,
-        spatial: None,
+        start: VoiceStart::default(),
     });
     producer
 }
@@ -44,7 +39,7 @@ fn a_streaming_voice_plays_the_samples_the_producer_wrote_in_order_and_finishes_
 
 #[test]
 fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_missing_frame() {
-    use crate::test_allocation::measure_allocations;
+    use crate::test_allocation::measure_memory_operations;
 
     const SAMPLE_RATE: u32 = 48_000;
     let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
@@ -52,29 +47,27 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
     assert_eq!(producer.allocated_sample_bytes(), 92_160);
     assert_eq!(producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]), 2);
-    mixer.prepare_render(5, 1, SAMPLE_RATE, 1);
+    mixer.prepare_render(RenderLimits::new(5, 1), SAMPLE_RATE);
     let mut play = Some(AudioCommand::PlayStream {
         voice_id,
         stream,
-        bus: BusId(0),
-        priority: 128,
-        fade_in_samples: 0,
-        volume: 1.0,
-        pitch: 1.0,
-        pan: 0.0,
-        spatial: None,
+        start: VoiceStart::default(),
     });
 
     let mut output = [1.0; 5];
-    let allocations = measure_allocations(|| {
+    let operations = measure_memory_operations(|| {
         mixer.apply_command(play.take().expect("play command is sent once"));
         mixer.render(&mut output, 5, 1, SAMPLE_RATE);
     });
 
-    assert_eq!(allocations, 0);
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
     assert_eq!(output, [0.5, -0.25, 0.0, 0.0, 0.0]);
     assert_eq!(producer.underrun_frames(), 3);
     assert!(mixer.active_voices.contains_key(&voice_id));
+    let diagnostics = mixer.diagnostics();
+    assert_eq!(diagnostics.stream_starvations, 1);
+    assert_eq!(diagnostics.stream_underrun_frames, 3);
 }
 
 #[test]
@@ -240,18 +233,10 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     buffer_mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(54),
         source: crate::VoiceSource::Buffer,
-        bus: BusId(0),
-        priority: 128,
         clip_data: Arc::from(samples),
         clip_sample_rate: SOURCE_RATE,
         clip_channels: 1,
-        start_frame: 0,
-        fade_in_samples: 0,
-        volume: 1.0,
-        pitch: 1.0,
-        pan: 0.0,
-        looping: false,
-        spatial: None,
+        start: VoiceStart::default(),
     });
 
     let mut stream_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
@@ -276,8 +261,8 @@ fn streaming_resampling_keeps_the_consumed_cursor_within_two_source_frames_over_
     const CALLBACKS: usize = 10_336;
 
     let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
-    let mut producer =
-        apply_streaming_test_voice(&mut mixer, VoiceId(56), SOURCE_RATE, 1);
+    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
+    let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(56), SOURCE_RATE, 1);
     let refill = vec![0.25; producer.capacity_frames()];
     assert_eq!(producer.write_interleaved(&refill), refill.len());
     let mut output = [0.0; CALLBACK_FRAMES];
@@ -285,9 +270,11 @@ fn streaming_resampling_keeps_the_consumed_cursor_within_two_source_frames_over_
 
     for callback in 1..=CALLBACKS {
         mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
-        let cursor = producer.cursor().expect("cursor is stable between callbacks");
-        let expected = callback as f64 * CALLBACK_FRAMES as f64 * SOURCE_RATE as f64
-            / OUTPUT_RATE as f64;
+        let cursor = producer
+            .cursor()
+            .expect("cursor is stable between callbacks");
+        let expected =
+            callback as f64 * CALLBACK_FRAMES as f64 * SOURCE_RATE as f64 / OUTPUT_RATE as f64;
         max_drift_frames = max_drift_frames.max((cursor.consumed_frames as f64 - expected).abs());
 
         let writable = producer.writable_frames();
@@ -318,6 +305,7 @@ fn resampled_cursor_retains_fractional_phase_through_repeated_underruns() {
     const CALLBACKS: usize = 256;
 
     let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
     let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(58), SOURCE_RATE, 1);
     let supplied = [0.25; SUPPLIED_FRAMES];
     let mut output = [0.0; CALLBACK_FRAMES];
@@ -354,6 +342,7 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
     const CALLBACK_FRAMES: usize = 512;
 
     let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
     let voice_id = VoiceId(57);
     let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SOURCE_RATE, 1);
     let samples = vec![0.25; producer.capacity_frames()];

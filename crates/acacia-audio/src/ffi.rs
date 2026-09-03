@@ -12,18 +12,39 @@
 /// buffer".
 pub const FFI_ERROR_BOOL: u8 = 255;
 
+pub(crate) fn status_from_audio_error(
+    error: crate::AudioError,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_scripting_core::error_buffer::set_last_error;
+    use acacia_scripting_core::StatusCode;
+
+    let status = match &error {
+        crate::AudioError::CommandQueueFull | crate::AudioError::NoVoiceSlot => {
+            StatusCode::PoolFull
+        }
+        crate::AudioError::Io(_)
+        | crate::AudioError::UnsupportedFormat(_)
+        | crate::AudioError::Decode(_)
+        | crate::AudioError::SeekOutOfRange { .. }
+        | crate::AudioError::InvalidBus(_)
+        | crate::AudioError::InvalidClipMetadata
+        | crate::AudioError::TooManyChannels { .. }
+        | crate::AudioError::SampleRateRatioExceeded { .. }
+        | crate::AudioError::InvalidParameter { .. } => StatusCode::InvalidArgument,
+    };
+    set_last_error(&error.to_string());
+    status
+}
+
 mod options;
+pub(crate) use options::resolve_play_options;
 pub use options::FfiAudioPlayOptions;
-pub(crate) use options::{resolve_play_options, ResolvedAudioPlayOptions};
 
 mod clip;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
-pub(crate) use clip::{resolve_audio_clip_handle, ResolvedAudioClip};
+pub(crate) use clip::resolve_audio_clip_handle;
 pub use clip::{StreamingDecodeMode, STREAMING_DECODE_MODE};
-
-mod voice_alloc;
-pub(crate) use voice_alloc::play_resolved_voice;
 
 mod playback;
 pub use playback::acacia_audio_play;

@@ -1,8 +1,8 @@
-use std::{collections::HashMap, env, ffi::OsString, fs, path::Path, time::Duration};
+use std::{env, ffi::OsString, fs, path::Path, time::Duration};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioCommand, AudioConfig, AudioMixerState, AudioState, VoicePool, VoiceState,
+    AudioClock, AudioCommand, AudioConfig, AudioMixerState, AudioState, VoiceState,
 };
 use acacia_core::Asset;
 use acacia_loader::{
@@ -255,15 +255,9 @@ impl PlayerHarness {
         let config = AudioConfig::default();
         let mixer = AudioMixerState::new_from_config(&config);
         let clock = AudioClock(mixer.clock_handle());
-        let (command_tx, commands) = crossbeam_channel::unbounded();
-        app.world.insert_resource(AudioState {
-            command_tx,
-            voice_pool: VoicePool::new(
-                usize::try_from(config.physical_voices)
-                    .expect("physical voice count fits this host"),
-            ),
-            tracked_audio_sources: HashMap::new(),
-        });
+        let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);
+        app.world
+            .insert_resource(AudioState::new(command_tx, &config));
         app.world.insert_resource(clock);
         app.world.insert_resource(UiDocumentStore::new());
 
@@ -305,6 +299,7 @@ impl PlayerHarness {
             self.mixer.advance_clock(
                 u64::try_from(AUDIO_FRAMES_PER_PUMP).expect("audio pump frame count fits u64"),
             );
+            self.mixer.drain_reclaims();
         }
         if let Some(error) = self
             .app
@@ -372,7 +367,7 @@ impl PlayerHarness {
     }
 
     fn mixer_voice(&self) -> Option<(usize, VoiceState)> {
-        let voice = self.mixer.active_voices.values().next()?;
+        let voice = self.mixer.active_voices.iter().next()?;
         Some((voice.playback_position, voice.state))
     }
 

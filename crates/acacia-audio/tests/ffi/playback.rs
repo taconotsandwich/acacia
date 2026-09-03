@@ -8,18 +8,20 @@ use acacia_audio::ffi::{
     STREAMING_DECODE_MODE,
 };
 use acacia_audio::{
-    AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, AudioCommand, VoiceSource,
+    AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, AudioCommand, AudioState, VoiceSource,
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::assets::alloc_asset_handle;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;
 
 use super::support::{
-    audio_world, generate_pcm16_wav_bytes, make_audio_handle, make_streaming_audio_handle,
+    audio_world, audio_world_with_queue_capacity, generate_pcm16_wav_bytes, make_audio_handle,
+    make_streaming_audio_handle,
 };
 
 #[test]
@@ -64,6 +66,24 @@ fn play_invalid_handle_returns_invalid() {
     let mut voice_id: u32 = 0;
     let status = unsafe { acacia_audio_play(0, std::ptr::null(), &mut voice_id) };
     assert_eq!(status, StatusCode::InvalidArgument);
+    clear_world_ptr();
+}
+
+#[test]
+fn play_full_command_queue_returns_pool_full_and_sets_error() {
+    let (mut world, _rx) = audio_world_with_queue_capacity(1);
+    world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .unwrap();
+    set_world_ptr(&mut world as *mut World);
+    let handle = make_audio_handle();
+    let mut voice_id = 0u32;
+
+    let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
+
+    assert_eq!(status, StatusCode::PoolFull);
+    assert_eq!(peek_last_error(), "audio command queue full");
     clear_world_ptr();
 }
 
@@ -173,10 +193,12 @@ fn play_at_sends_spatial_command() {
     assert_eq!(status, StatusCode::Ok);
     let command = rx.try_recv().unwrap();
     match command {
-        AudioCommand::PlayVoice {
-            spatial: Some(spatial),
-            ..
-        } => assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0)),
+        AudioCommand::PlayVoice { start, .. } => {
+            let spatial = start
+                .spatial
+                .expect("spatial playback should carry a position");
+            assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
+        }
         other => panic!("expected spatial PlayVoice, got {other:?}"),
     }
     clear_world_ptr();
@@ -193,10 +215,12 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
     assert_eq!(status, StatusCode::Ok);
     let command = rx.try_recv().unwrap();
     match command {
-        AudioCommand::PlayVoice {
-            spatial: Some(spatial),
-            ..
-        } => assert_eq!(spatial.position, Vec3::new(-4.0, 5.5, 0.0)),
+        AudioCommand::PlayVoice { start, .. } => {
+            let spatial = start
+                .spatial
+                .expect("spatial playback should carry a position");
+            assert_eq!(spatial.position, Vec3::new(-4.0, 5.5, 0.0));
+        }
         other => panic!("expected 2D spatial PlayVoice, got {other:?}"),
     }
     clear_world_ptr();

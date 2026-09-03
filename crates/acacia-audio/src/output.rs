@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use std::{cell::Cell, rc::Rc};
@@ -11,9 +12,14 @@ use crossbeam_channel::Receiver;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use wasm_bindgen::{closure::Closure, JsCast};
 
-use crate::command::AudioCommand;
 use crate::config::AudioConfig;
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::mixer::limits::RenderLimits;
+#[cfg(any(test, not(all(target_arch = "wasm32", target_os = "unknown"))))]
+use crate::mixer::reclaim::reclaim_channel;
+use crate::mixer::reclaim::Reclaim;
 use crate::mixer::AudioMixerState;
+use crate::state::{AudioRuntimeControl, RuntimeAudioCommand};
 
 static AUDIO_ERROR_FLAG: AtomicBool = AtomicBool::new(false);
 const MAX_COMMANDS_PER_CALLBACK: usize = 256;
@@ -121,41 +127,56 @@ fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_output_attempt(
     device: &cpal::Device,
     stream_config: cpal::StreamConfig,
     config: &AudioConfig,
-    command_rx: Receiver<AudioCommand>,
+    command_rx: Receiver<RuntimeAudioCommand>,
     max_callback_frames: usize,
+    diagnostics: AudioDiagnostics,
+    reclaim_tx: crossbeam_channel::Sender<Reclaim>,
+    runtime_control: AudioRuntimeControl,
 ) -> Result<(cpal::Stream, std::sync::Arc<crate::clock::DspClock>), cpal::Error> {
     let sample_rate = stream_config.sample_rate;
     let channels = stream_config.channels as usize;
     let mut mixer_config = config.clone();
     mixer_config.sample_rate = sample_rate;
-    let mut mixer = AudioMixerState::new_from_config(&mixer_config);
+    let mut mixer = AudioMixerState::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
     mixer.prepare_render(
-        max_callback_frames,
-        channels,
+        RenderLimits::new(max_callback_frames, channels),
         sample_rate,
-        mixer_config.physical_voices as usize,
     );
     let clock = mixer.clock_handle();
+    let mut active_generation = 0;
 
     let stream = device.build_output_stream(
         stream_config,
         move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
-            let mut cmd_count = 0;
-            while let Ok(cmd) = command_rx.try_recv() {
-                mixer.apply_command(cmd);
-                cmd_count += 1;
-                if cmd_count >= MAX_COMMANDS_PER_CALLBACK {
-                    break;
-                }
-            }
+            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+            let callback_start = web_callback_time_millis();
+            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+            let callback_start = Instant::now();
+            drain_runtime_commands(
+                &mut mixer,
+                &command_rx,
+                &runtime_control,
+                &mut active_generation,
+            );
 
             let frames = data.len() / channels;
             mixer.render(data, frames, channels, sample_rate);
             mixer.advance_clock(frames as u64);
+            let buffer_duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
+            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+            let callback_overran = callback_start
+                .zip(web_callback_time_millis())
+                .is_some_and(|(start, end)| end - start > buffer_duration.as_secs_f64() * 1_000.0);
+            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+            let callback_overran = callback_start.elapsed() > buffer_duration;
+            if callback_overran {
+                diagnostics.record_callback_overrun();
+            }
         },
         |err| {
             eprintln!("audio stream error: {err}");
@@ -167,6 +188,45 @@ fn build_output_attempt(
     Ok((stream, clock))
 }
 
+fn synchronize_runtime_generation(
+    mixer: &mut AudioMixerState,
+    runtime_control: &AudioRuntimeControl,
+    active_generation: &mut u64,
+) {
+    let requested = runtime_control.current_generation();
+    if requested == *active_generation {
+        return;
+    }
+    mixer.reset_runtime_generation();
+    *active_generation = requested;
+}
+
+fn drain_runtime_commands(
+    mixer: &mut AudioMixerState,
+    command_rx: &Receiver<RuntimeAudioCommand>,
+    runtime_control: &AudioRuntimeControl,
+    active_generation: &mut u64,
+) {
+    synchronize_runtime_generation(mixer, runtime_control, active_generation);
+    for _ in 0..MAX_COMMANDS_PER_CALLBACK {
+        let Ok(queued) = command_rx.try_recv() else {
+            break;
+        };
+        synchronize_runtime_generation(mixer, runtime_control, active_generation);
+        if queued.generation == *active_generation {
+            mixer.apply_command(queued.command);
+        } else {
+            mixer.reclaim_command(queued.command);
+        }
+    }
+    synchronize_runtime_generation(mixer, runtime_control, active_generation);
+}
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+fn web_callback_time_millis() -> Option<f64> {
+    web_sys::window()?.performance().map(|timer| timer.now())
+}
+
 impl AudioOutputStream {
     /// Open the default audio output device and build a cpal output stream.
     ///
@@ -175,9 +235,12 @@ impl AudioOutputStream {
     ///
     /// The `AudioMixerState` is moved into the audio thread closure and is
     /// exclusively owned by it -- no Arc/Mutex needed.
-    pub fn open(
+    pub(crate) fn open(
         config: &AudioConfig,
-        command_rx: Receiver<AudioCommand>,
+        command_rx: Receiver<RuntimeAudioCommand>,
+        diagnostics: AudioDiagnostics,
+        reclaim_tx: crossbeam_channel::Sender<Reclaim>,
+        runtime_control: AudioRuntimeControl,
     ) -> Result<(Self, std::sync::Arc<crate::clock::DspClock>), String> {
         let host = cpal::default_host();
         let device = host
@@ -237,6 +300,9 @@ impl AudioOutputStream {
             config,
             command_rx.clone(),
             warm_callback_frames(requested_buffer_size, supported_buffer_size),
+            diagnostics.clone(),
+            reclaim_tx.clone(),
+            runtime_control.clone(),
         );
         let (stream, clock) = match first_attempt {
             Ok(output) => output,
@@ -251,6 +317,9 @@ impl AudioOutputStream {
                     config,
                     command_rx,
                     warm_callback_frames(cpal::BufferSize::Default, supported_buffer_size),
+                    diagnostics,
+                    reclaim_tx,
+                    runtime_control,
                 ) {
                     Ok(output) => {
                         eprintln!(
@@ -297,14 +366,24 @@ impl AudioOutputStream {
 /// Open and start the default audio output stream, then verify that its DSP clock advances.
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn probe_default_audio_output_device() -> Result<(), String> {
-    let (_command_tx, command_rx) = crossbeam_channel::unbounded();
     let config = AudioConfig {
         sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
         ..AudioConfig::default()
     };
-    let (stream, clock) = AudioOutputStream::open(&config, command_rx).map_err(|err| {
-        format!("default audio output device probe could not open and start: {err}")
-    })?;
+    let (_command_tx, command_rx) =
+        crossbeam_channel::bounded::<RuntimeAudioCommand>(config.command_queue_capacity);
+    let diagnostics = AudioDiagnostics::default();
+    let (reclaim_tx, _reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let runtime_control = AudioRuntimeControl::new();
+    runtime_control.begin_generation();
+    let (stream, clock) = AudioOutputStream::open(
+        &config,
+        command_rx,
+        diagnostics,
+        reclaim_tx,
+        runtime_control,
+    )
+    .map_err(|err| format!("default audio output device probe could not open and start: {err}"))?;
     if clock.sample_rate() != AUDIO_OUTPUT_PROBE_SAMPLE_RATE {
         drop(stream);
         return Err(format!(

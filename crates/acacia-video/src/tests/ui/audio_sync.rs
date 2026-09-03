@@ -86,10 +86,21 @@ fn wait_for_voice(app: &mut acacia_app::App) {
 fn capture_audio_commands(
     app: &mut acacia_app::App,
 ) -> crossbeam_channel::Receiver<acacia_audio::AudioCommand> {
-    let (command_tx, command_rx) = crossbeam_channel::unbounded();
-    app.world
-        .resource_mut::<acacia_audio::AudioState>()
-        .command_tx = command_tx;
+    let capacity = app
+        .world
+        .resource::<acacia_audio::AudioConfig>()
+        .command_queue_capacity;
+    capture_audio_commands_with_capacity(app, capacity)
+}
+
+fn capture_audio_commands_with_capacity(
+    app: &mut acacia_app::App,
+    capacity: usize,
+) -> crossbeam_channel::Receiver<acacia_audio::AudioCommand> {
+    let config = app.world.resource::<acacia_audio::AudioConfig>().clone();
+    let (command_tx, command_rx) = crossbeam_channel::bounded(capacity);
+    *app.world.resource_mut::<acacia_audio::AudioState>() =
+        acacia_audio::AudioState::new(command_tx, &config);
     command_rx
 }
 
@@ -225,7 +236,7 @@ fn simulated_audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
 
 #[test]
 fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
-    use acacia_audio::{AudioMixerState, VoiceId};
+    use acacia_audio::{AudioMixerState, RenderLimits, VoiceId};
 
     const RENDER_FRAMES: usize = 1_024;
     const SAMPLE_RATE: u32 = 48_000;
@@ -281,9 +292,10 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
 
     let mut output = [0.0; RENDER_FRAMES];
     let mixer = app.world.resource_mut::<AudioMixerState>();
-    mixer.prepare_render(RENDER_FRAMES, 1, SAMPLE_RATE, 1);
+    mixer.prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE);
     mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
     assert!(!mixer.active_voices.contains_key(&VoiceId(voice_id)));
+    assert_eq!(mixer.drain_reclaims(), 1);
     assert!(!app
         .world
         .resource::<VideoState>()
@@ -354,7 +366,10 @@ fn playing_with_audio(tag: &str) -> (std::path::PathBuf, acacia_app::App, acacia
     );
     let (mut app, entity) = audio_world(&markup);
     wait_for_voice(&mut app);
-    assert!(voice(&app.world).is_some(), "a clip with sound holds a voice");
+    assert!(
+        voice(&app.world).is_some(),
+        "a clip with sound holds a voice"
+    );
     (video, app, entity)
 }
 
@@ -463,4 +478,120 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
 
     std::fs::remove_file(first).ok();
     std::fs::remove_file(second).ok();
+}
+
+#[test]
+fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
+    use acacia_audio::{AudioCommand, VoiceId};
+
+    let (video, mut app, entity) = playing_with_audio("audio-seek-queue-full");
+    let started_voice = voice(&app.world).expect("voice").0;
+    let started_generation = app
+        .world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .next()
+        .and_then(|session| session.audio.stream.as_ref())
+        .expect("audio stream")
+        .generation();
+    let command_rx = capture_audio_commands_with_capacity(&mut app, 1);
+    app.world
+        .resource::<acacia_audio::AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .expect("fill the one-command queue");
+
+    settings(&mut app, entity).seek(0.01);
+    ui_video_system(&mut app.world);
+    {
+        let state = app.world.resource::<VideoState>();
+        let session = state.sessions.values().next().expect("session");
+        assert_eq!(session.audio.pending_seek, Some(0.01));
+        assert_eq!(
+            session.audio.stream.as_ref().expect("audio stream").generation(),
+            started_generation
+        );
+    }
+
+    command_rx.try_recv().expect("drain the queue filler");
+    ui_video_system(&mut app.world);
+    assert!(matches!(
+        command_rx.try_recv(),
+        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == VoiceId(started_voice)
+    ));
+    assert!(app
+        .world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .next()
+        .expect("session")
+        .audio
+        .pending_seek
+        .is_none());
+
+    std::fs::remove_file(video).ok();
+}
+
+#[test]
+fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
+    use acacia_audio::{AudioCommand, VoiceId};
+
+    let (first, mut app, entity) = playing_with_audio("audio-replace-queue-first");
+    let old_src = first.to_string_lossy().to_string();
+    let old_voice = voice(&app.world).expect("voice").0;
+    let command_rx = capture_audio_commands_with_capacity(&mut app, 1);
+    app.world
+        .resource::<acacia_audio::AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .expect("fill the one-command queue");
+    let second = write_temp_video("audio-replace-queue-second");
+
+    settings(&mut app, entity).set_source(second.to_string_lossy().to_string());
+    ui_video_system(&mut app.world);
+    let state = app.world.resource::<VideoState>();
+    let retained = state.sessions.values().next().expect("old session retained");
+    assert_eq!(retained.src(), old_src);
+    assert_eq!(retained.audio.voice, Some(old_voice));
+    drop(state);
+
+    command_rx.try_recv().expect("drain the queue filler");
+    ui_video_system(&mut app.world);
+    assert!(matches!(
+        command_rx.try_recv(),
+        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == VoiceId(old_voice)
+    ));
+    assert_eq!(
+        app.world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("replacement session")
+            .src(),
+        second.to_string_lossy()
+    );
+
+    std::fs::remove_file(first).ok();
+    std::fs::remove_file(second).ok();
+}
+
+#[test]
+fn missing_audio_state_preserves_a_voice_until_it_can_be_stopped() {
+    let (video, mut app, entity) = playing_with_audio("audio-missing-state-stop");
+    let voice_id = voice(&app.world).expect("voice").0;
+    let audio_state = app
+        .world
+        .remove_resource::<acacia_audio::AudioState>()
+        .expect("audio state");
+
+    settings(&mut app, entity).set_audio_enabled(false);
+    ui_video_system(&mut app.world);
+    assert_eq!(voice(&app.world).expect("voice ownership retained").0, voice_id);
+
+    app.world.insert_resource(audio_state);
+    ui_video_system(&mut app.world);
+    assert!(voice(&app.world).is_none());
+
+    std::fs::remove_file(video).ok();
 }

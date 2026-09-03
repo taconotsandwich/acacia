@@ -1,10 +1,3 @@
-pub(super) fn resampled_frame_count(src_frames: usize, src_rate: u32, dst_rate: u32) -> usize {
-    if src_frames == 0 || src_rate == 0 || dst_rate == 0 {
-        return 0;
-    }
-    ((src_frames as f64 * dst_rate as f64) / src_rate as f64).ceil() as usize
-}
-
 pub(super) fn streaming_input_frames(
     output_frames: usize,
     source_phase: f64,

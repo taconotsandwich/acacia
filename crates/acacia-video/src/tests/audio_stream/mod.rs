@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommand, AudioConfig, AudioMixerState, BusId, VoiceId, STREAMING_VOICE_LATENCY_MS,
+    AudioCommand, AudioConfig, AudioMixerState, BusId, Fade, RenderLimits, VoiceId, VoiceStart,
+    STREAMING_VOICE_LATENCY_MS,
 };
 
 use super::{supported_stream_channels, AudioDecodeStream, WorkerEvent};
@@ -42,17 +43,22 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> AudioMixerState {
         .take_consumer()
         .expect("a primed stream has one consumer");
     let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
-    mixer.prepare_render(MAX_FRAME_SAMPLES, 1, OUTPUT_SAMPLE_RATE, 1);
+    mixer.prepare_render(RenderLimits::new(MAX_FRAME_SAMPLES, 1), OUTPUT_SAMPLE_RATE);
     mixer.apply_command(AudioCommand::PlayStream {
         voice_id,
         stream: consumer,
-        bus: BusId(0),
-        priority: 128,
-        fade_in_samples: 0,
-        volume: 1.0,
-        pitch: 1.0,
-        pan: 0.0,
-        spatial: None,
+        start: VoiceStart {
+            bus: BusId(0),
+            priority: 128,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            fade_in: Fade::NONE,
+            volume: 1.0,
+            pitch: 1.0,
+            pan: 0.0,
+            spatial: None,
+        },
     });
     assert!(stream.is_claimed());
     assert!(stream.is_active());
@@ -174,6 +180,7 @@ fn end_of_stream_finishes_the_seek_generation_in_its_final_render() {
         .iter()
         .all(|sample| *sample == 0.0));
     assert!(!mixer.active_voices.contains_key(&voice_id));
+    assert_eq!(mixer.drain_reclaims(), 1);
     assert!(!stream.is_active());
     assert!(stream.voice_ended_current_generation());
     assert_eq!(stream.underrun_frames(), 0);

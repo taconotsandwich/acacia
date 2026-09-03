@@ -1,7 +1,8 @@
 use acacia_audio::{
     compute_pan_angle, constant_power_pan, doppler_pitch, AttenuationModel, AudioClip,
-    AudioClipData, AudioCommand, AudioConfig, AudioError, AudioMixerState, BusId, DspClock,
-    FadeState, ListenerState, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceState,
+    AudioClipData, AudioCommand, AudioConfig, AudioError, AudioMixerState, BusId, DspClock, Fade,
+    FadeState, ListenerState, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceStart,
+    VoiceState,
 };
 use glam::Vec3;
 use std::sync::Arc;
@@ -496,18 +497,21 @@ fn play_voice_command_snapshot() {
     let cmd = AudioCommand::PlayVoice {
         voice_id: VoiceId(7),
         source: VoiceSource::OneShot,
-        bus: BusId(2),
-        priority: 128,
         clip_data: std::sync::Arc::from(vec![0.0f32; 64].as_slice()),
         clip_sample_rate: 44100,
         clip_channels: 2,
-        start_frame: 0,
-        fade_in_samples: 0,
-        volume: 1.0,
-        pitch: 1.0,
-        pan: 0.0,
-        looping: false,
-        spatial: None,
+        start: VoiceStart {
+            bus: BusId(2),
+            priority: 128,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            fade_in: Fade::NONE,
+            volume: 1.0,
+            pitch: 1.0,
+            pan: 0.0,
+            spatial: None,
+        },
     };
 
     insta::assert_debug_snapshot!("play_voice_command", cmd);

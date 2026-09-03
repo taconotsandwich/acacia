@@ -1,39 +1,51 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 struct CountingAllocator;
 
 thread_local! {
     static COUNT_CURRENT_THREAD: Cell<bool> = const { Cell::new(false) };
+    static ALLOCATION_COUNT: Cell<u64> = const { Cell::new(0) };
+    static DEALLOCATION_COUNT: Cell<u64> = const { Cell::new(0) };
 }
-
-static ALLOCATION_COUNT: AtomicU64 = AtomicU64::new(0);
 
 fn record_allocation() {
     let enabled = COUNT_CURRENT_THREAD.try_with(Cell::get).unwrap_or(false);
     if enabled {
-        ALLOCATION_COUNT.fetch_add(1, Ordering::Relaxed);
+        let _ = ALLOCATION_COUNT.try_with(|count| count.set(count.get().saturating_add(1)));
+    }
+}
+
+fn record_deallocation() {
+    let enabled = COUNT_CURRENT_THREAD.try_with(Cell::get).unwrap_or(false);
+    if enabled {
+        let _ = DEALLOCATION_COUNT.try_with(|count| count.set(count.get().saturating_add(1)));
     }
 }
 
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record_allocation();
+        // SAFETY: This forwards the exact layout from the `GlobalAlloc` caller.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         record_allocation();
+        // SAFETY: This forwards the exact layout from the `GlobalAlloc` caller.
         unsafe { System.alloc_zeroed(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        record_deallocation();
+        // SAFETY: This forwards the pointer and layout from the caller unchanged.
         unsafe { System.dealloc(ptr, layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         record_allocation();
+        record_deallocation();
+        // SAFETY: This forwards the caller's allocation tuple unchanged.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 }
@@ -49,16 +61,26 @@ impl Drop for MeasurementGuard {
     }
 }
 
-pub(crate) fn measure_allocations(run: impl FnOnce()) -> u64 {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct MemoryOperations {
+    pub(crate) allocations: u64,
+    pub(crate) deallocations: u64,
+}
+
+pub(crate) fn measure_memory_operations(run: impl FnOnce()) -> MemoryOperations {
     COUNT_CURRENT_THREAD.with(|enabled| {
         assert!(
             !enabled.replace(true),
             "allocation measurements cannot be nested"
         );
     });
-    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    ALLOCATION_COUNT.with(|count| count.set(0));
+    DEALLOCATION_COUNT.with(|count| count.set(0));
     let guard = MeasurementGuard;
     run();
     drop(guard);
-    ALLOCATION_COUNT.load(Ordering::Relaxed)
+    MemoryOperations {
+        allocations: ALLOCATION_COUNT.with(Cell::get),
+        deallocations: DEALLOCATION_COUNT.with(Cell::get),
+    }
 }

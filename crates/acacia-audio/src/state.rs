@@ -1,27 +1,24 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use crossbeam_channel::Sender;
+use crossbeam_channel::{Receiver, Sender, TrySendError};
 use glam::Vec3;
 
 use crate::clock::DspClock;
 use crate::command::AudioCommand;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::command::SpatialParams;
+use crate::config::AudioConfig;
+use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
+use crate::mixer::reclaim::{drain_reclaims, reclaim_channel, Reclaim};
 use crate::voice::pool::VoicePool;
 use crate::VoiceId;
 
-/// Maximum per-frame position delta (in world units) treated as continuous
-/// motion. Anything larger is a teleport: velocity is forced to zero and the
-/// cached position is reset to the new spot.
 pub const AUDIO_TELEPORT_THRESHOLD: f32 = 100.0;
-
-/// Smallest delta-time (seconds) for which a velocity is computed. Below this
-/// the divide is unstable, so velocity is treated as zero.
 pub const AUDIO_MIN_VELOCITY_DT: f32 = 1e-6;
 
-/// A main-thread-readable handle to the DSP sample clock that the audio output
-/// thread advances. This is the master clock for A/V sync. Present even in
-/// no-output mode (advanced manually by tests).
 pub struct AudioClock(pub Arc<DspClock>);
 
 impl acacia_ecs::Resource for AudioClock {}
@@ -39,34 +36,261 @@ pub struct AudioSourceKey {
 }
 
 pub struct AudioState {
-    pub command_tx: Sender<AudioCommand>,
+    command_tx: AudioCommandSender,
     pub voice_pool: VoicePool,
-    /// Maps source components with active voices to their playing voice IDs.
-    /// Used by cleanup to stop voices when entities despawn or sources are removed.
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
+    diagnostics: AudioDiagnostics,
+    reclaim_rx: Receiver<Reclaim>,
+    clock: Arc<DspClock>,
+    master_volume: f32,
+    speed_of_sound: f32,
+    runtime_control: Option<AudioRuntimeControl>,
+    runtime_generation: u64,
+    runtime_config: AudioConfig,
+    runtime_config_frozen: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct RuntimeAudioCommand {
+    pub(crate) generation: u64,
+    pub(crate) command: AudioCommand,
+}
+
+enum AudioCommandSender {
+    Direct(Sender<AudioCommand>),
+    Runtime(Sender<RuntimeAudioCommand>),
+}
+
+#[derive(Clone)]
+pub(crate) struct AudioRuntimeControl {
+    generation: Arc<AtomicU64>,
+}
+
+impl AudioRuntimeControl {
+    pub(crate) fn new() -> Self {
+        Self {
+            generation: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    pub(crate) fn begin_generation(&self) -> u64 {
+        let mut current = self.generation.load(Ordering::Acquire);
+        loop {
+            let next = current.wrapping_add(1).max(1);
+            match self.generation.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return next,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+
+    pub(crate) fn retire(&self, generation: u64) {
+        let next = generation.wrapping_add(1).max(1);
+        let _ =
+            self.generation
+                .compare_exchange(generation, next, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    pub(crate) fn current_generation(&self) -> u64 {
+        self.generation.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn is_same_runtime(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.generation, &other.generation)
+    }
+}
+
+impl AudioState {
+    pub fn new(command_tx: Sender<AudioCommand>, config: &AudioConfig) -> Self {
+        let diagnostics = AudioDiagnostics::default();
+        let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+        let clock = Arc::new(DspClock::new(config.sample_rate));
+        Self::build(
+            AudioCommandSender::Direct(command_tx),
+            clock,
+            diagnostics,
+            reclaim_rx,
+            None,
+            0,
+            false,
+            config,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_runtime(
+        command_tx: Sender<RuntimeAudioCommand>,
+        clock: Arc<DspClock>,
+        diagnostics: AudioDiagnostics,
+        reclaim_rx: Receiver<Reclaim>,
+        runtime_control: AudioRuntimeControl,
+        runtime_generation: u64,
+        runtime_config_frozen: bool,
+        config: &AudioConfig,
+    ) -> Self {
+        Self::build(
+            AudioCommandSender::Runtime(command_tx),
+            clock,
+            diagnostics,
+            reclaim_rx,
+            Some(runtime_control),
+            runtime_generation,
+            runtime_config_frozen,
+            config,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build(
+        command_tx: AudioCommandSender,
+        clock: Arc<DspClock>,
+        diagnostics: AudioDiagnostics,
+        reclaim_rx: Receiver<Reclaim>,
+        runtime_control: Option<AudioRuntimeControl>,
+        runtime_generation: u64,
+        runtime_config_frozen: bool,
+        config: &AudioConfig,
+    ) -> Self {
+        let mut voice_pool = VoicePool::new(config.physical_voices.clamp(1, 256) as usize);
+        voice_pool.max_virtual_voices = config.virtual_voices as usize;
+        Self {
+            command_tx,
+            voice_pool,
+            tracked_audio_sources: HashMap::new(),
+            diagnostics,
+            reclaim_rx,
+            clock,
+            master_volume: 1.0,
+            speed_of_sound: config.speed_of_sound,
+            runtime_control,
+            runtime_generation,
+            runtime_config: config.clone(),
+            runtime_config_frozen,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn replace_runtime(
+        &mut self,
+        command_tx: Sender<RuntimeAudioCommand>,
+        clock: Arc<DspClock>,
+        diagnostics: AudioDiagnostics,
+        reclaim_rx: Receiver<Reclaim>,
+        runtime_control: AudioRuntimeControl,
+        runtime_generation: u64,
+        runtime_config_frozen: bool,
+        config: &AudioConfig,
+    ) {
+        self.command_tx = AudioCommandSender::Runtime(command_tx);
+        self.clock = clock;
+        self.diagnostics = diagnostics;
+        self.reclaim_rx = reclaim_rx;
+        self.voice_pool = VoicePool::new(config.physical_voices.clamp(1, 256) as usize);
+        self.voice_pool.max_virtual_voices = config.virtual_voices as usize;
+        self.tracked_audio_sources.clear();
+        self.master_volume = 1.0;
+        self.speed_of_sound = config.speed_of_sound;
+        self.runtime_control = Some(runtime_control);
+        self.runtime_generation = runtime_generation;
+        self.runtime_config = config.clone();
+        self.runtime_config_frozen = runtime_config_frozen;
+    }
+
+    // A refused command goes back to the caller with its payload intact.
+    #[allow(clippy::result_large_err)]
+    pub fn try_send(&self, command: AudioCommand) -> Result<(), AudioCommand> {
+        let result =
+            match &self.command_tx {
+                AudioCommandSender::Direct(sender) => sender.try_send(command),
+                AudioCommandSender::Runtime(sender) => {
+                    if self.runtime_control.as_ref().is_some_and(|control| {
+                        control.current_generation() != self.runtime_generation
+                    }) {
+                        self.diagnostics.drop_command();
+                        return Err(command);
+                    }
+                    return match sender.try_send(RuntimeAudioCommand {
+                        generation: self.runtime_generation,
+                        command,
+                    }) {
+                        Ok(()) => Ok(()),
+                        Err(TrySendError::Full(command) | TrySendError::Disconnected(command)) => {
+                            self.diagnostics.drop_command();
+                            Err(command.command)
+                        }
+                    };
+                }
+            };
+        match result {
+            Ok(()) => Ok(()),
+            Err(TrySendError::Full(command) | TrySendError::Disconnected(command)) => {
+                self.diagnostics.drop_command();
+                Err(command)
+            }
+        }
+    }
+
+    pub fn request_stop_all(&self) -> bool {
+        let Some(control) = &self.runtime_control else {
+            return false;
+        };
+        control.retire(self.runtime_generation);
+        control.current_generation() != self.runtime_generation
+    }
+
+    pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
+        self.diagnostics.snapshot()
+    }
+
+    pub(crate) fn drain_reclaims(&self) -> usize {
+        drain_reclaims(&self.reclaim_rx)
+    }
+
+    pub(crate) fn diagnostics_handle(&self) -> AudioDiagnostics {
+        self.diagnostics.clone()
+    }
+
+    pub(crate) fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
+        self.runtime_control
+            .clone()
+            .map(|control| (control, self.runtime_generation))
+    }
+
+    pub(crate) fn runtime_config(&self) -> &AudioConfig {
+        &self.runtime_config
+    }
+
+    pub(crate) fn runtime_config_is_frozen(&self) -> bool {
+        self.runtime_config_frozen
+    }
 }
 
 impl acacia_ecs::Resource for AudioState {}
 
-/// Tracks the previous world position of each spatial audio emitter and of the
-/// active listener so the spatial-update systems can derive a velocity from the
-/// per-frame delta for the doppler pitch shift.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CachedVoiceUpdate {
+    pub(crate) volume: f32,
+    pub(crate) pitch: f32,
+    pub(crate) pan: f32,
+    pub(crate) spatial: Option<SpatialParams>,
+}
+
 #[derive(Debug, Default)]
 pub struct AudioSourceVelocityCache {
     pub positions: HashMap<Entity, Vec3>,
     pub listener_position: Option<Vec3>,
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) voice_updates: HashMap<VoiceId, CachedVoiceUpdate>,
 }
 
 impl acacia_ecs::Resource for AudioSourceVelocityCache {}
 
-/// Compute a velocity from a previous and current position over `dt` seconds,
-/// applying the shared first-frame, teleport, and tiny-dt guards. Returns the
-/// velocity and the position to store back as the new previous position.
-///
-/// - No previous observation -> zero velocity (first frame).
-/// - `dt <= AUDIO_MIN_VELOCITY_DT` -> zero velocity (unstable divide).
-/// - Delta magnitude > `AUDIO_TELEPORT_THRESHOLD` -> zero velocity (teleport);
-///   the cache is reset to the new position.
 pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
     let Some(prev) = prev else {
         return Vec3::ZERO;
@@ -80,6 +304,9 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
     }
     delta / dt
 }
+
+mod play;
+pub use play::{Placement, PlayOptions};
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]

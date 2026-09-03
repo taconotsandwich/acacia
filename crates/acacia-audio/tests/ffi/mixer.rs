@@ -39,17 +39,17 @@ fn no_world_bus_getters_return_error_sentinels() {
 }
 
 #[test]
-fn send_error_returns_internal_error() {
+fn disconnected_queue_returns_pool_full() {
     let (mut world, rx) = mixer_world();
     drop(rx);
 
     set_world_ptr(&mut world as *mut World);
 
     let status = acacia_audio_mixer_set_bus_volume(1, 0.5);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_mixer_set_bus_muted(1, 1);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     clear_world_ptr();
 }

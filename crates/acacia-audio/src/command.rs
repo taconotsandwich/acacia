@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use crate::spatial::attenuation::AttenuationModel;
+use crate::voice::fade::Fade;
 use crate::voice::source::VoiceSource;
 use crate::voice::stream::StreamingVoiceConsumer;
 use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpatialParams {
     pub position: Vec3,
     pub velocity: Vec3,
@@ -28,39 +29,56 @@ impl Default for SpatialParams {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct VoiceStart {
+    pub bus: BusId,
+    pub priority: u8,
+    pub start_at: Option<u64>,
+    pub start_frame: u64,
+    pub looping: bool,
+    pub fade_in: Fade,
+    pub volume: f32,
+    pub pitch: f32,
+    pub pan: f32,
+    pub spatial: Option<SpatialParams>,
+}
+
+impl Default for VoiceStart {
+    fn default() -> Self {
+        Self {
+            bus: BusId(0),
+            priority: 128,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            fade_in: Fade::NONE,
+            volume: 1.0,
+            pitch: 1.0,
+            pan: 0.0,
+            spatial: None,
+        }
+    }
+}
+
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
     PlayVoice {
         voice_id: VoiceId,
         source: VoiceSource,
-        bus: BusId,
-        priority: u8,
         clip_data: Arc<[f32]>,
         clip_sample_rate: u32,
         clip_channels: u16,
-        start_frame: u64,
-        fade_in_samples: u32,
-        volume: f32,
-        pitch: f32,
-        pan: f32,
-        looping: bool,
-        spatial: Option<SpatialParams>,
+        start: VoiceStart,
     },
     PlayStream {
         voice_id: VoiceId,
         stream: StreamingVoiceConsumer,
-        bus: BusId,
-        priority: u8,
-        fade_in_samples: u32,
-        volume: f32,
-        pitch: f32,
-        pan: f32,
-        spatial: Option<SpatialParams>,
+        start: VoiceStart,
     },
     StopVoice {
         voice_id: VoiceId,
-        fade_ms: u32,
+        fade: Fade,
     },
     PauseVoice {
         voice_id: VoiceId,
@@ -71,7 +89,7 @@ pub enum AudioCommand {
     SetVoiceVolume {
         voice_id: VoiceId,
         volume: f32,
-        fade_ms: u32,
+        fade: Fade,
     },
     SetVoicePitch {
         voice_id: VoiceId,
@@ -85,10 +103,17 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         spatial: SpatialParams,
     },
-    SetBusVolume {
-        bus_id: BusId,
+    UpdateVoice {
+        voice_id: VoiceId,
         volume: f32,
-        fade_ms: u32,
+        pitch: f32,
+        pan: f32,
+        spatial: Option<SpatialParams>,
+    },
+    SetBusVolume {
+        bus: BusId,
+        volume: f32,
+        fade: Fade,
     },
     SetBusMute {
         bus_id: BusId,
@@ -113,24 +138,6 @@ pub enum AudioCommand {
     },
     SetDspClockPause {
         paused: bool,
-    },
-    /// Schedule a voice to begin playback at a specific DSP clock sample.
-    PlayScheduled {
-        voice_id: VoiceId,
-        source: VoiceSource,
-        bus: BusId,
-        priority: u8,
-        dsp_sample: u64,
-        clip_data: Arc<[f32]>,
-        clip_sample_rate: u32,
-        clip_channels: u16,
-        start_frame: u64,
-        fade_in_samples: u32,
-        volume: f32,
-        pitch: f32,
-        pan: f32,
-        looping: bool,
-        spatial: Option<SpatialParams>,
     },
 }
 

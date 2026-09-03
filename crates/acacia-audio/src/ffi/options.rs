@@ -1,4 +1,4 @@
-use crate::{AttenuationModel, AudioSourceSettings, BusId};
+use crate::{Attenuation, AttenuationModel, AudioSourceSettings, Fade, PlayOptions};
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -27,61 +27,25 @@ pub struct FfiAudioPlayOptions {
     pub attenuation_max_distance: f32,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct ResolvedAudioPlayOptions {
-    pub(super) bus: BusId,
-    pub(super) volume: f32,
-    pub(super) pitch: f32,
-    pub(super) pan: f32,
-    pub(super) looping: bool,
-    pub(super) priority: u8,
-    pub(super) start_seconds: f32,
-    pub(super) fade_in_seconds: f32,
-    pub(super) attenuation: Option<ResolvedAttenuation>,
-}
-
-#[derive(Clone, Debug)]
-pub(super) struct ResolvedAttenuation {
-    pub(super) min_distance: f32,
-    pub(super) max_distance: f32,
-    pub(super) model: AttenuationModel,
-}
-
-impl Default for ResolvedAudioPlayOptions {
-    fn default() -> Self {
-        Self {
-            bus: BusId(0),
-            volume: 1.0,
-            pitch: 1.0,
-            pan: 0.0,
-            looping: false,
-            priority: 128,
-            start_seconds: 0.0,
-            fade_in_seconds: 0.0,
-            attenuation: None,
-        }
-    }
-}
-
 pub(crate) unsafe fn resolve_play_options(
     options: *const FfiAudioPlayOptions,
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
-) -> ResolvedAudioPlayOptions {
-    let mut resolved = ResolvedAudioPlayOptions::default();
+) -> PlayOptions {
+    let mut resolved = PlayOptions::default();
     if let Some(defaults) = defaults {
         resolved.bus = defaults.bus;
         resolved.volume = defaults.volume;
         resolved.pitch = defaults.pitch;
         resolved.pan = defaults.pan;
         resolved.looping = defaults.loop_enabled;
-        resolved.attenuation = Some(ResolvedAttenuation {
+        resolved.attenuation = Some(Attenuation {
             min_distance: defaults.min_distance,
             max_distance: defaults.max_distance,
             model: defaults.attenuation_model.clone(),
         });
     } else if force_spatial {
-        resolved.attenuation = Some(ResolvedAttenuation {
+        resolved.attenuation = Some(Attenuation {
             min_distance: 1.0,
             max_distance: 100.0,
             model: AttenuationModel::InverseSquared,
@@ -94,7 +58,7 @@ pub(crate) unsafe fn resolve_play_options(
 
     let ffi = *options;
     if ffi.flags & PLAY_OPT_BUS != 0 {
-        resolved.bus = BusId(ffi.bus_id);
+        resolved.bus = crate::BusId(ffi.bus_id);
     }
     if ffi.flags & PLAY_OPT_VOLUME != 0 {
         resolved.volume = ffi.volume;
@@ -125,18 +89,20 @@ pub(crate) unsafe fn resolve_play_options(
         } else {
             100.0
         };
-        resolved.attenuation = Some(ResolvedAttenuation {
+        resolved.attenuation = Some(Attenuation {
             min_distance,
             max_distance,
             model: attenuation_model_from_u8(ffi.attenuation_mode),
         });
     }
     if ffi.flags & PLAY_OPT_FADE_IN != 0 {
-        resolved.fade_in_seconds = if ffi.fade_in_seconds.is_finite() && ffi.fade_in_seconds > 0.0 {
-            ffi.fade_in_seconds
-        } else {
-            0.0
-        };
+        resolved.fade_in = Fade::linear(
+            if ffi.fade_in_seconds.is_finite() && ffi.fade_in_seconds > 0.0 {
+                ffi.fade_in_seconds
+            } else {
+                0.0
+            },
+        );
     }
 
     resolved

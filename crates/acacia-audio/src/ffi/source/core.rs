@@ -3,8 +3,8 @@ use crate::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use crate::AudioSource3D;
 use crate::{
-    AttenuationModel, AudioClip, AudioCommand, AudioSourceComponent, AudioSourceDomain,
-    AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
+    AttenuationModel, AudioClip, AudioSourceComponent, AudioSourceDomain, AudioSourceKey,
+    AudioSourceSettings, AudioState, Fade, Placement, VoiceId,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -16,8 +16,8 @@ use acacia_scripting_core::StatusCode;
 use glam::Vec3;
 
 use crate::ffi::{
-    play_resolved_voice, resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
-    FfiAudioPlayOptions,
+    resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
+    status_from_audio_error, FfiAudioPlayOptions,
 };
 use acacia_scripting_core::assets::typed_asset_handle;
 
@@ -35,6 +35,7 @@ pub(super) trait AudioSourceFfiDomain {
     const DOMAIN: AudioSourceDomain;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
+    fn placement(position: Vec3) -> Placement;
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -53,6 +54,10 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
         world
             .get_component::<acacia_ecs::GlobalTransform3D>(entity)
             .map_or(Vec3::ZERO, |transform| transform.position)
+    }
+
+    fn placement(position: Vec3) -> Placement {
+        Placement::At3D(position)
     }
 }
 
@@ -74,6 +79,10 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
             .map_or(Vec3::ZERO, |transform| {
                 Vec3::new(transform.position.x, transform.position.y, 0.0)
             })
+    }
+
+    fn placement(position: Vec3) -> Placement {
+        Placement::At2D(glam::Vec2::new(position.x, position.y))
     }
 }
 
@@ -167,7 +176,7 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
                 set_last_error(&format!("{} sound is not loaded", D::COMPONENT_NAME));
                 return StatusCode::InvalidArgument;
             };
-            match resolve_audio_clip_asset(&clip) {
+            match resolve_audio_clip_asset(clip) {
                 Ok(clip) => clip,
                 Err(status) => return status,
             }
@@ -178,23 +187,25 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
-        let resolved = unsafe { resolve_play_options(options, Some(&component_defaults), true) };
+        let mut resolved =
+            unsafe { resolve_play_options(options, Some(&component_defaults), true) };
+        resolved.placement = Some(D::placement(position));
 
-        match play_resolved_voice(
-            world,
-            clip,
-            resolved,
-            Some(position),
-            Some(source_key::<D>(e)),
-        ) {
+        match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
+                world
+                    .resource_mut::<AudioState>()
+                    .tracked_audio_sources
+                    .entry(source_key::<D>(e))
+                    .or_default()
+                    .push(voice_id);
                 if let Some(component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }
                 unsafe { *out_voice_id = voice_id.0 };
                 StatusCode::Ok
             }
-            Err(status) => status,
+            Err(error) => status_from_audio_error(error),
         }
     }) {
         Some(status) => status,
@@ -299,9 +310,10 @@ pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity)
     }
 }
 
-pub(super) fn send_to_all_source_voices<D: AudioSourceFfiDomain>(
+pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    command: impl Fn(VoiceId) -> AudioCommand,
+    should_update: impl Fn(crate::VoiceState) -> bool,
+    update: impl Fn(&mut AudioState, VoiceId) -> Result<(), crate::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -320,9 +332,11 @@ pub(super) fn send_to_all_source_voices<D: AudioSourceFfiDomain>(
 
         let state = world.resource_mut::<AudioState>();
         for voice_id in voice_ids {
-            if state.command_tx.send(command(voice_id)).is_err() {
-                set_last_error("audio command channel closed");
-                return StatusCode::InternalError;
+            if !should_update(state.voice_state(voice_id)) {
+                continue;
+            }
+            if let Err(error) = update(state, voice_id) {
+                return status_from_audio_error(error);
             }
         }
 
@@ -480,30 +494,24 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(
             }
         };
 
+        let mut stopped = Vec::new();
+        let mut stop_error = None;
         {
             let state = world.resource_mut::<AudioState>();
             for vid in &voice_ids {
-                if state
-                    .command_tx
-                    .send(AudioCommand::StopVoice {
-                        voice_id: *vid,
-                        fade_ms,
-                    })
-                    .is_err()
-                {
-                    set_last_error("audio command channel closed");
-                    return StatusCode::InternalError;
+                if let Err(error) = state.stop(*vid, Fade::linear(fade_ms as f32 / 1_000.0)) {
+                    stop_error = Some(error);
+                    break;
                 }
+                state.voice_pool.free(*vid);
+                stopped.push(*vid);
             }
             let key = source_key::<D>(e);
             if let Some(tracked) = state.tracked_audio_sources.get_mut(&key) {
-                tracked.retain(|voice_id| !voice_ids.contains(voice_id));
+                tracked.retain(|voice_id| !stopped.contains(voice_id));
                 if tracked.is_empty() {
                     state.tracked_audio_sources.remove(&key);
                 }
-            }
-            for vid in &voice_ids {
-                state.voice_pool.free(*vid);
             }
         }
 
@@ -511,8 +519,11 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(
             set_last_error(&format!("{} disappeared unexpectedly", D::COMPONENT_NAME));
             return StatusCode::InternalError;
         };
-        component.settings_mut().instances.clear();
-        StatusCode::Ok
+        component
+            .settings_mut()
+            .instances
+            .retain(|voice_id| !stopped.contains(voice_id));
+        stop_error.map_or(StatusCode::Ok, status_from_audio_error)
     }) {
         Some(status) => status,
         None => {

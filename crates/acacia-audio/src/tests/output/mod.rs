@@ -193,6 +193,139 @@ fn warm_callback_capacity_is_exact_for_fixed_and_capped_for_default() {
     );
 }
 
+fn buffered_play_command(
+    voice_id: crate::VoiceId,
+    samples: std::sync::Arc<[f32]>,
+    start_at: Option<u64>,
+) -> crate::AudioCommand {
+    crate::AudioCommand::PlayVoice {
+        voice_id,
+        source: crate::VoiceSource::Buffer,
+        clip_data: samples,
+        clip_sample_rate: 48_000,
+        clip_channels: 1,
+        start: crate::VoiceStart {
+            start_at,
+            ..crate::VoiceStart::default()
+        },
+    }
+}
+
+#[test]
+fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
+    let config = AudioConfig {
+        physical_voices: 2,
+        ..AudioConfig::default()
+    };
+    let mut mixer = AudioMixerState::new_from_config(&config);
+    let (command_tx, command_rx) = crossbeam_channel::bounded(2);
+    let runtime_control = AudioRuntimeControl::new();
+    let generation = runtime_control.begin_generation();
+    command_tx
+        .try_send(RuntimeAudioCommand {
+            generation,
+            command: buffered_play_command(crate::VoiceId(1), std::sync::Arc::from([0.25]), None),
+        })
+        .unwrap();
+    command_tx
+        .try_send(RuntimeAudioCommand {
+            generation,
+            command: buffered_play_command(
+                crate::VoiceId(2),
+                std::sync::Arc::from([0.5]),
+                Some(10_000),
+            ),
+        })
+        .unwrap();
+    let mut active_generation = 0;
+    drain_runtime_commands(
+        &mut mixer,
+        &command_rx,
+        &runtime_control,
+        &mut active_generation,
+    );
+    assert_eq!(mixer.active_voices.len(), 1);
+    assert_eq!(mixer.scheduled_voices.len(), 1);
+    mixer.master_volume = 0.25;
+    mixer.speed_of_sound = 123.0;
+    mixer.listener.position = glam::Vec3::ONE;
+    mixer.clock.set_paused(true);
+    mixer.buses[0].volume = 0.5;
+    mixer.buses[0].muted = true;
+    mixer.buses[0].paused = true;
+
+    runtime_control.retire(generation);
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        drain_runtime_commands(
+            &mut mixer,
+            &command_rx,
+            &runtime_control,
+            &mut active_generation,
+        );
+    });
+
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert!(mixer.active_voices.is_empty());
+    assert!(mixer.scheduled_voices.is_empty());
+    assert_eq!(mixer.master_volume, 1.0);
+    assert_eq!(mixer.speed_of_sound, config.speed_of_sound);
+    assert_eq!(mixer.listener.position, glam::Vec3::ZERO);
+    assert!(!mixer.clock.is_paused());
+    assert_eq!(mixer.buses[0].volume, 1.0);
+    assert!(!mixer.buses[0].muted);
+    assert!(!mixer.buses[0].paused);
+    mixer.drain_reclaims();
+}
+
+#[test]
+fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
+    let config = AudioConfig::default();
+    let mut mixer = AudioMixerState::new_from_config(&config);
+    let (command_tx, command_rx) = crossbeam_channel::bounded(3);
+    let runtime_control = AudioRuntimeControl::new();
+    let old_generation = runtime_control.begin_generation();
+    runtime_control.retire(old_generation);
+    let new_generation = runtime_control.begin_generation();
+    let stale_samples: std::sync::Arc<[f32]> = std::sync::Arc::from([0.25]);
+    let stale_samples_weak = std::sync::Arc::downgrade(&stale_samples);
+    command_tx
+        .try_send(RuntimeAudioCommand {
+            generation: old_generation,
+            command: buffered_play_command(crate::VoiceId(1), stale_samples, None),
+        })
+        .unwrap();
+    command_tx
+        .try_send(RuntimeAudioCommand {
+            generation: new_generation,
+            command: buffered_play_command(crate::VoiceId(2), std::sync::Arc::from([0.5]), None),
+        })
+        .unwrap();
+    command_tx
+        .try_send(RuntimeAudioCommand {
+            generation: old_generation,
+            command: crate::AudioCommand::StopVoice {
+                voice_id: crate::VoiceId(2),
+                fade: crate::Fade::NONE,
+            },
+        })
+        .unwrap();
+    let mut active_generation = 0;
+
+    drain_runtime_commands(
+        &mut mixer,
+        &command_rx,
+        &runtime_control,
+        &mut active_generation,
+    );
+
+    assert!(!mixer.active_voices.contains_key(&crate::VoiceId(1)));
+    assert!(mixer.active_voices.contains_key(&crate::VoiceId(2)));
+    assert!(stale_samples_weak.upgrade().is_some());
+    mixer.drain_reclaims();
+    assert!(stale_samples_weak.upgrade().is_none());
+}
+
 #[test]
 #[ignore = "requires a real default audio output device"]
 fn audio_output_device_smoke_opens_default_stream() {
@@ -206,9 +339,20 @@ fn audio_output_device_smoke_honors_requested_sample_rate() {
         sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
         ..AudioConfig::default()
     };
-    let (_command_tx, command_rx) = crossbeam_channel::unbounded();
-    let (stream, clock) = AudioOutputStream::open(&config, command_rx)
-        .expect("44100 Hz default audio output stream should open");
+    let (_command_tx, command_rx) =
+        crossbeam_channel::bounded::<RuntimeAudioCommand>(config.command_queue_capacity);
+    let diagnostics = AudioDiagnostics::default();
+    let (reclaim_tx, _reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let runtime_control = AudioRuntimeControl::new();
+    runtime_control.begin_generation();
+    let (stream, clock) = AudioOutputStream::open(
+        &config,
+        command_rx,
+        diagnostics,
+        reclaim_tx,
+        runtime_control,
+    )
+    .expect("44100 Hz default audio output stream should open");
 
     assert_eq!(clock.sample_rate(), config.sample_rate);
     drop(stream);

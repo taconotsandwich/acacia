@@ -1,8 +1,9 @@
-use crate::{AudioCommand, AudioMixerState, AudioState, BusId};
+use crate::{AudioCommand, AudioMixerState, AudioState, BusId, Fade};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
+use super::status_from_audio_error;
 use super::FFI_ERROR_BOOL;
 
 /// Set the volume of a bus.
@@ -28,16 +29,14 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32) ->
         }
         let state = world.resource_mut::<AudioState>();
         if state
-            .command_tx
-            .send(AudioCommand::SetBusVolume {
-                bus_id: BusId(bus_id),
+            .try_send(AudioCommand::SetBusVolume {
+                bus: BusId(bus_id),
                 volume,
-                fade_ms: 0,
+                fade: Fade::NONE,
             })
             .is_err()
         {
-            set_last_error("audio command channel closed");
-            return StatusCode::InternalError;
+            return status_from_audio_error(crate::AudioError::CommandQueueFull);
         }
         let mixer = world.resource_mut::<AudioMixerState>();
         let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) else {
@@ -105,15 +104,13 @@ pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> St
         }
         let state = world.resource_mut::<AudioState>();
         if state
-            .command_tx
-            .send(AudioCommand::SetBusMute {
+            .try_send(AudioCommand::SetBusMute {
                 bus_id: BusId(bus_id),
                 muted: is_muted,
             })
             .is_err()
         {
-            set_last_error("audio command channel closed");
-            return StatusCode::InternalError;
+            return status_from_audio_error(crate::AudioError::CommandQueueFull);
         }
         let mixer = world.resource_mut::<AudioMixerState>();
         let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) else {
@@ -181,15 +178,13 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
         }
         let state = world.resource_mut::<AudioState>();
         if state
-            .command_tx
-            .send(AudioCommand::SetBusPause {
+            .try_send(AudioCommand::SetBusPause {
                 bus_id: BusId(bus_id),
                 paused: is_paused,
             })
             .is_err()
         {
-            set_last_error("audio command channel closed");
-            return StatusCode::InternalError;
+            return status_from_audio_error(crate::AudioError::CommandQueueFull);
         }
         let mixer = world.resource_mut::<AudioMixerState>();
         let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) else {

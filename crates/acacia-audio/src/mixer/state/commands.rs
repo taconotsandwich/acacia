@@ -1,0 +1,335 @@
+use super::*;
+use crate::command::{AudioCommand, VoiceStart};
+use crate::mixer::reclaim::Reclaim;
+use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
+use crate::voice::fade::FadeState;
+
+const MIN_PITCH: f32 = 1.0 / 16.0;
+
+impl AudioMixerState {
+    pub fn apply_command(&mut self, command: AudioCommand) {
+        self.reclaimer.retry_pending();
+        if self.command_exceeds_render_limits(&command) {
+            self.diagnostics.reject_voice();
+            self.reclaimer.defer(Reclaim::Command(command));
+            return;
+        }
+
+        match command {
+            AudioCommand::PlayVoice {
+                voice_id,
+                source: _,
+                clip_data,
+                clip_sample_rate,
+                clip_channels,
+                start,
+            } => {
+                let start_at = start.start_at;
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Buffer(clip_data),
+                    clip_sample_rate,
+                    clip_channels,
+                    start,
+                );
+                self.start_voice_at(voice, start_at);
+            }
+            AudioCommand::PlayStream {
+                voice_id,
+                stream,
+                start,
+            } => {
+                let stream = match stream.try_claim() {
+                    Ok(stream) => stream,
+                    Err(stream) => {
+                        self.diagnostics.reject_voice();
+                        self.reclaimer
+                            .defer(Reclaim::Command(AudioCommand::PlayStream {
+                                voice_id,
+                                stream,
+                                start,
+                            }));
+                        return;
+                    }
+                };
+                let sample_rate = stream.sample_rate();
+                let channels = stream.channels();
+                let start_at = start.start_at;
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Stream(stream),
+                    sample_rate,
+                    channels,
+                    start,
+                );
+                self.start_voice_at(voice, start_at);
+            }
+            AudioCommand::StopVoice { voice_id, fade } => {
+                if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
+                    self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
+                }
+                let duration = fade.duration_samples(self.output_sample_rate);
+                if duration == 0 {
+                    if let Some(voice) = self.active_voices.take(&voice_id) {
+                        self.reclaimer.defer(Reclaim::Voice(voice));
+                    }
+                } else if let Some(voice) = self.active_voices.get_mut(&voice_id) {
+                    voice.fade =
+                        FadeState::new_transition(voice.fade.current, 0.0, duration, fade.shape);
+                    voice.state = VoiceState::Stopping;
+                }
+            }
+            AudioCommand::PauseVoice { voice_id } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.state = VoiceState::Paused;
+                }
+            }
+            AudioCommand::ResumeVoice { voice_id } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    if voice.state == VoiceState::Paused {
+                        voice.state = VoiceState::Playing;
+                    }
+                }
+            }
+            AudioCommand::SetVoiceVolume {
+                voice_id,
+                volume,
+                fade,
+            } => {
+                let output_sample_rate = self.output_sample_rate;
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    let volume = sanitize_volume(volume);
+                    voice.volume = volume;
+                    voice.volume_fade = FadeState::new_transition(
+                        voice.volume_fade.current,
+                        volume,
+                        fade.duration_samples(output_sample_rate),
+                        fade.shape,
+                    );
+                }
+            }
+            AudioCommand::SetVoicePitch { voice_id, pitch } => {
+                let max_pitch = self.render_limits.max_pitch;
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.pitch = clamp_pitch(pitch, max_pitch);
+                }
+            }
+            AudioCommand::SetVoicePan { voice_id, pan } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.pan = sanitize_pan(pan);
+                }
+            }
+            AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
+                let replaced = if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.spatial.replace(spatial)
+                } else {
+                    self.reclaimer.defer(Reclaim::Spatial(spatial));
+                    None
+                };
+                if let Some(spatial) = replaced {
+                    self.reclaimer.defer(Reclaim::Spatial(spatial));
+                }
+            }
+            AudioCommand::UpdateVoice {
+                voice_id,
+                volume,
+                pitch,
+                pan,
+                spatial,
+            } => {
+                let max_pitch = self.render_limits.max_pitch;
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    let volume = sanitize_volume(volume);
+                    if voice.volume != volume {
+                        voice.volume = volume;
+                        voice.volume_fade = FadeState::new_instant(volume);
+                    }
+                    voice.pitch = clamp_pitch(pitch, max_pitch);
+                    voice.pan = sanitize_pan(pan);
+                    let replaced = std::mem::replace(&mut voice.spatial, spatial);
+                    if let Some(spatial) = replaced {
+                        self.reclaimer.defer(Reclaim::Spatial(spatial));
+                    }
+                } else if let Some(spatial) = spatial {
+                    self.reclaimer.defer(Reclaim::Spatial(spatial));
+                }
+            }
+            AudioCommand::SetBusVolume {
+                bus,
+                volume,
+                fade: _,
+            } => {
+                if let Some(bus) = self.find_bus_mut(bus) {
+                    bus.volume = sanitize_volume(volume);
+                }
+            }
+            AudioCommand::SetBusMute { bus_id, muted } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.muted = muted;
+                }
+            }
+            AudioCommand::SetBusPause { bus_id, paused } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.paused = paused;
+                }
+            }
+            AudioCommand::SetListenerState {
+                position,
+                forward,
+                up,
+                velocity,
+            } => {
+                self.listener.position = position;
+                self.listener.forward = forward;
+                self.listener.up = up;
+                self.listener.velocity = velocity;
+            }
+            AudioCommand::SetMasterVolume { volume } => {
+                self.master_volume = sanitize_volume(volume);
+            }
+            AudioCommand::SetSpeedOfSound { speed } => {
+                if speed.is_finite() && speed > 0.0 {
+                    self.speed_of_sound = speed;
+                }
+            }
+            AudioCommand::SetDspClockPause { paused } => {
+                self.clock.set_paused(paused);
+            }
+        }
+    }
+
+    pub fn dispatch_scheduled(&mut self) {
+        self.dispatch_scheduled_at(self.clock.current_samples());
+    }
+
+    pub(super) fn dispatch_scheduled_at(&mut self, current: u64) {
+        while let Some(scheduled) = self.scheduled_voices.take_next_ready(current) {
+            self.insert_active(scheduled.voice);
+        }
+    }
+
+    fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        let (sample_rate, channels) = match command {
+            AudioCommand::PlayVoice {
+                clip_data,
+                clip_sample_rate,
+                clip_channels,
+                ..
+            } => {
+                if *clip_channels != 0 && clip_data.len() % usize::from(*clip_channels) != 0 {
+                    return true;
+                }
+                (*clip_sample_rate, *clip_channels)
+            }
+            AudioCommand::PlayStream { stream, .. } => (stream.sample_rate(), stream.channels()),
+            _ => return false,
+        };
+        if sample_rate == 0 || channels == 0 || channels > self.render_limits.max_source_channels {
+            return true;
+        }
+        sample_rate as f64 / self.output_sample_rate as f64
+            > f64::from(self.render_limits.max_rate_ratio)
+    }
+
+    fn new_active_voice(
+        &self,
+        id: VoiceId,
+        sample_source: VoiceSampleSource,
+        clip_sample_rate: u32,
+        clip_channels: u16,
+        start: VoiceStart,
+    ) -> ActiveVoice {
+        let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
+        let volume = sanitize_volume(start.volume);
+        ActiveVoice {
+            id,
+            sample_source,
+            clip_sample_rate,
+            clip_channels,
+            playback_position: usize::try_from(start.start_frame)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(usize::from(clip_channels)),
+            resample_phase: 0.0,
+            bus: start.bus,
+            priority: start.priority,
+            volume,
+            volume_fade: FadeState::new_instant(volume),
+            pitch,
+            pan: sanitize_pan(start.pan),
+            looping: start.looping,
+            state: VoiceState::Playing,
+            fade: FadeState::new_fade_in(
+                start.fade_in.duration_samples(self.output_sample_rate),
+                start.fade_in.shape,
+            ),
+            spatial: start.spatial,
+        }
+    }
+
+    fn start_voice_at(&mut self, voice: ActiveVoice, start_at: Option<u64>) {
+        if let Some(dsp_sample) = start_at.filter(|sample| *sample > self.clock.current_samples()) {
+            self.insert_scheduled(ScheduledVoice { dsp_sample, voice });
+        } else {
+            self.insert_active(voice);
+        }
+    }
+
+    fn insert_active(&mut self, voice: ActiveVoice) {
+        match self.active_voices.insert(voice) {
+            TableInsert::Inserted => {}
+            TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {
+                self.reclaimer.defer(Reclaim::Voice(voice));
+            }
+            TableInsert::Rejected(voice) => {
+                self.diagnostics.reject_voice();
+                self.reclaimer.defer(Reclaim::Voice(voice));
+            }
+        }
+    }
+
+    fn insert_scheduled(&mut self, scheduled: ScheduledVoice) {
+        match self.scheduled_voices.insert(scheduled) {
+            TableInsert::Inserted => {}
+            TableInsert::Replaced(scheduled) | TableInsert::Evicted(scheduled) => {
+                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
+            }
+            TableInsert::Rejected(scheduled) => {
+                self.diagnostics.reject_scheduled();
+                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
+            }
+        }
+    }
+
+    fn voice_mut(&mut self, voice_id: &VoiceId) -> Option<&mut ActiveVoice> {
+        if let Some(voice) = self.active_voices.get_mut(voice_id) {
+            return Some(voice);
+        }
+        self.scheduled_voices
+            .get_mut(voice_id)
+            .map(|scheduled| &mut scheduled.voice)
+    }
+}
+
+fn clamp_pitch(pitch: f32, max_pitch: f32) -> f32 {
+    if pitch.is_finite() {
+        pitch.clamp(MIN_PITCH, max_pitch)
+    } else {
+        1.0
+    }
+}
+
+fn sanitize_volume(volume: f32) -> f32 {
+    if volume.is_finite() {
+        volume.max(0.0)
+    } else {
+        1.0
+    }
+}
+
+fn sanitize_pan(pan: f32) -> f32 {
+    if pan.is_finite() {
+        pan.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
+}

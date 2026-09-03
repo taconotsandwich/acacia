@@ -111,22 +111,22 @@ fn no_world_set_returns_error() {
 }
 
 #[test]
-fn send_error_returns_internal_error() {
+fn disconnected_queue_returns_pool_full() {
     let (mut world, rx) = audio_world();
     drop(rx);
 
     set_world_ptr(&mut world as *mut World);
 
     let status = acacia_audio_set_master_volume(0.5);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_set_paused(1);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     let handle = make_audio_handle();
     let mut voice_id: u32 = 0;
     let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     clear_world_ptr();
 }

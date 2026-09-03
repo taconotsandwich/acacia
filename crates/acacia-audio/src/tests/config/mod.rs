@@ -35,12 +35,18 @@ fn default_voice_counts() {
 }
 
 #[test]
+fn default_command_queue_capacity_is_4096() {
+    assert_eq!(AudioConfig::default().command_queue_capacity, 4096);
+}
+
+#[test]
 fn serde_round_trip() {
     let config = AudioConfig {
         sample_rate: 44100,
         buffer_size: 256,
         physical_voices: 32,
         virtual_voices: 256,
+        command_queue_capacity: 128,
         speed_of_sound: 340.0,
         buses: vec![BusConfig {
             name: "Master".into(),
@@ -80,6 +86,10 @@ fn settings_reject_invalid_types_ranges_and_unsigned_overflow() {
     reversed_voice_limits.insert("physical_voices".to_string(), Value::Integer(64));
     reversed_voice_limits.insert("virtual_voices".to_string(), Value::Integer(32));
     assert!(AudioConfig::from_value_table(&reversed_voice_limits).is_err());
+
+    let mut zero_command_capacity = Table::new();
+    zero_command_capacity.insert("command_queue_capacity".to_string(), Value::Integer(0));
+    assert!(AudioConfig::from_value_table(&zero_command_capacity).is_err());
 }
 
 #[test]

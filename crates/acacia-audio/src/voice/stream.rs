@@ -358,47 +358,49 @@ impl StreamingVoiceConsumer {
         !self.is_active() && Arc::strong_count(&self.ring) == 1
     }
 
+    #[cfg(test)]
     pub(crate) fn claim(self) -> Option<StreamingVoiceSource> {
-        let mut source = StreamingVoiceSource {
-            ring: self.ring,
-            read_position: 0,
-            generation: 0,
-            owns_activity: false,
-            decoded_frames: 0,
-            input_ended: false,
-            underrun_phase: 0.0,
-        };
+        self.try_claim().ok()
+    }
 
-        // Publish activity first so a monitor retaining while unclaimed or
-        // active cannot observe a released state during the claim transition.
-        source
-            .ring
+    pub(crate) fn try_claim(self) -> Result<StreamingVoiceSource, Self> {
+        let ring = self.ring;
+        if ring
             .consumer_active
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .ok()?;
-
-        source.owns_activity = true;
-        source
-            .ring
+            .is_err()
+        {
+            return Err(Self { ring });
+        }
+        if ring
             .consumer_claimed
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .ok()?;
+            .is_err()
+        {
+            ring.consumer_active.store(false, Ordering::Release);
+            return Err(Self { ring });
+        }
 
-        let control = source.ring.control.load(Ordering::Acquire);
+        let control = ring.control.load(Ordering::Acquire);
         let (generation, read_position) = if control & CONTROL_FLAGS == 0 {
             (
                 control & GENERATION_MASK,
-                source.ring.read_position.load(Ordering::Acquire),
+                ring.read_position.load(Ordering::Acquire),
             )
         } else {
             // A token claimed during a flush must synchronize to the final
             // flush position after the producer publishes the stable control.
             (0, 0)
         };
-
-        source.read_position = read_position;
-        source.generation = generation;
-        Some(source)
+        Ok(StreamingVoiceSource {
+            ring,
+            read_position,
+            generation,
+            owns_activity: true,
+            decoded_frames: 0,
+            input_ended: false,
+            underrun_phase: 0.0,
+        })
     }
 }
 
@@ -421,6 +423,12 @@ pub struct StreamingVoiceSource {
     decoded_frames: usize,
     input_ended: bool,
     underrun_phase: f64,
+}
+
+impl StreamingVoiceSource {
+    pub(crate) fn underrun_frames(&self) -> u64 {
+        self.ring.underrun_frames.load(Ordering::Acquire)
+    }
 }
 
 mod read;

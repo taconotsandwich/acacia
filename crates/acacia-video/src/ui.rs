@@ -35,11 +35,13 @@ use markup::{
     surface_id, take_node_attr,
 };
 use resolve::{load_clip, FailedSource};
+use session_lifecycle::remove_session;
 use visibility::element_is_visible;
 
 mod bind;
 mod markup;
 mod resolve;
+mod session_lifecycle;
 mod visibility;
 
 /// Tag (lowercased by html5ever) of the video element.
@@ -112,38 +114,6 @@ fn audio_tick<'a>(
         voice,
         settings,
     })
-}
-
-// Without `audio` the state handle is a unit placeholder that keeps one call
-// shape across both builds, so the parameter goes unread there.
-#[cfg_attr(not(feature = "audio"), allow(unused_variables))]
-fn remove_session(
-    state: &mut VideoState,
-    id: &VideoSurfaceId,
-    server: &AssetServer,
-    audio_state: OptionalAudioState<'_>,
-    transient: &mut std::collections::HashSet<VideoSurfaceId>,
-) {
-    let was_transient = transient.remove(id);
-    let Some(session) = state.sessions.remove(id) else {
-        return;
-    };
-    #[cfg(feature = "audio")]
-    let session = {
-        let mut session = session;
-        crate::audio_route::stop_audio(&mut session, audio_state);
-        session
-    };
-    let asset_id = session.clip().id();
-    let release_transient = was_transient
-        && !state
-            .sessions
-            .iter()
-            .any(|(other_id, other)| transient.contains(other_id) && other.clip().id() == asset_id);
-    drop(session);
-    if release_transient {
-        server.release(asset_id);
-    }
 }
 
 /// LateUpdate: reconcile `<video>` DOM nodes with their sessions and tick them.
@@ -282,10 +252,12 @@ pub fn ui_video_system(world: &mut World) {
                 // Only a surface that had a session had something to lose. One
                 // whose source never loaded is already blank, and its failure
                 // said why.
-                if state.sessions.contains_key(&id) {
+                let had_session = state.sessions.contains_key(&id);
+                if remove_session(state, &id, server, audio_state, &mut scratch.transient)
+                    && had_session
+                {
                     state.raise(&id, VideoEventKind::SourceReplaced);
                 }
-                remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 scratch.failures.remove(&id);
                 scratch.uploaded_revisions.remove(&surface_key);
                 // A blank element is the poster's moment like any other, so a
@@ -340,10 +312,13 @@ pub fn ui_video_system(world: &mut World) {
                 .is_none_or(|session| session.src() != authored.src);
             if needs_load {
                 scratch.uploaded_revisions.remove(&surface_key);
-                if state.sessions.contains_key(&id) {
+                let replacing = state.sessions.contains_key(&id);
+                if !remove_session(state, &id, server, audio_state, &mut scratch.transient) {
+                    continue;
+                }
+                if replacing {
                     state.raise(&id, VideoEventKind::SourceReplaced);
                 }
-                remove_session(state, &id, server, audio_state, &mut scratch.transient);
                 match load_clip(server, state.filesystem_sources(), &authored.src) {
                     Ok(loaded) => {
                         let asset_id = loaded.handle.id();
@@ -582,7 +557,9 @@ pub fn ui_video_system(world: &mut World) {
         .cloned()
         .collect();
     for id in removed {
-        remove_session(state, &id, server, audio_state, &mut scratch.transient);
+        if !remove_session(state, &id, server, audio_state, &mut scratch.transient) {
+            continue;
+        }
         // The element is gone rather than reloaded, so what is remembered about
         // the surface goes with it. `remove_session` keeps the record, because a
         // source change comes through there too and has to keep counting.
@@ -623,7 +600,7 @@ pub fn ui_video_system(world: &mut World) {
         .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch
         .transient
-        .retain(|id| scratch.seen_surfaces.contains(id));
+        .retain(|id| scratch.seen_surfaces.contains(id) || state.sessions.contains_key(id));
     scratch.watched_sources.retain(|asset_id, _| {
         state
             .sessions

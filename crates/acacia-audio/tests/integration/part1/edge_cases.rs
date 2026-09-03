@@ -6,7 +6,7 @@ fn stop_voice_applies_fade() {
     let fade_ms = 200u32;
     let duration_samples = (sample_rate as u64 * fade_ms as u64 / 1000) as u32;
 
-    let mut fade = FadeState::new_fade_out(duration_samples);
+    let mut fade = FadeState::new_fade_out(duration_samples, acacia_audio::FadeShape::Linear);
 
     assert!(fade.active, "fade should be active after creation");
     assert!(

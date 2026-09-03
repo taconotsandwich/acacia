@@ -35,6 +35,7 @@ pub struct AudioConfig {
     pub buffer_size: u32,
     pub physical_voices: u32,
     pub virtual_voices: u32,
+    pub command_queue_capacity: usize,
     pub speed_of_sound: f32,
     pub buses: Vec<BusConfig>,
 }
@@ -46,6 +47,7 @@ impl Default for AudioConfig {
             buffer_size: 512,
             physical_voices: 64,
             virtual_voices: 512,
+            command_queue_capacity: 4096,
             speed_of_sound: 343.0,
             buses: vec![
                 BusConfig {
@@ -77,6 +79,7 @@ struct AudioConfigTable {
     buffer_size: u32,
     physical_voices: u32,
     virtual_voices: u32,
+    command_queue_capacity: usize,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
     buses: Vec<BusConfig>,
@@ -90,6 +93,7 @@ impl Default for AudioConfigTable {
             buffer_size: config.buffer_size,
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
+            command_queue_capacity: config.command_queue_capacity,
             speed_of_sound: config.speed_of_sound,
             buses: config.buses,
         }
@@ -103,6 +107,7 @@ impl From<AudioConfigTable> for AudioConfig {
             buffer_size: table.buffer_size,
             physical_voices: table.physical_voices,
             virtual_voices: table.virtual_voices,
+            command_queue_capacity: table.command_queue_capacity,
             speed_of_sound: table.speed_of_sound,
             buses: table.buses,
         }
@@ -116,6 +121,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             buffer_size: config.buffer_size,
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
+            command_queue_capacity: config.command_queue_capacity,
             speed_of_sound: config.speed_of_sound,
             buses: config.buses.clone(),
         }
@@ -170,6 +176,12 @@ impl AudioConfig {
             return Err(SettingsError::InvalidValue {
                 field: "virtual_voices".to_string(),
                 message: "must be greater than or equal to physical_voices".to_string(),
+            });
+        }
+        if self.command_queue_capacity == 0 {
+            return Err(SettingsError::InvalidValue {
+                field: "command_queue_capacity".to_string(),
+                message: "must be greater than zero".to_string(),
             });
         }
         if !self.speed_of_sound.is_finite() || self.speed_of_sound <= 0.0 {
@@ -274,6 +286,14 @@ impl AuthoringSettingsProvider for AudioConfig {
                                 "Requested audio callback size in frames; the device may clamp it"
                                     .to_string(),
                             ),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "command_queue_capacity".to_string(),
+                            label: "Command Queue Capacity".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum pending game-thread audio commands".to_string()),
                             range: None,
                             variants: None,
                         },

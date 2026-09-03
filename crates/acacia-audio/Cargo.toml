@@ -79,7 +79,7 @@ cpal.workspace = true
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Window"] }
+web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Performance", "Window"] }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }

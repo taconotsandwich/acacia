@@ -25,17 +25,20 @@ pub(crate) fn route_audio_and_master(
     reap_retired(session);
 
     if clip.audio().is_none() {
-        stop_audio(session, audio_state);
+        let _ = stop_audio(session, audio_state);
         return Ok(None);
     }
 
     let Some(volume) = settings.mixer_volume() else {
-        stop_audio(session, audio_state);
+        let _ = stop_audio(session, audio_state);
         return Ok(None);
     };
     let Some(audio_state) = audio_state else {
-        return Ok(None);
+        return Ok(session.audio.pending_seek);
     };
+    if !flush_pending_audio_seek(session, Some(audio_state))? {
+        return Ok(session.audio.pending_seek);
+    }
     let Some(audio_clock) = audio_clock else {
         return Ok(None);
     };
@@ -67,7 +70,7 @@ pub(crate) fn route_audio_and_master(
             || session.audio.bus != settings.bus()
             || session.audio.priority != settings.priority())
     {
-        stop_audio(session, Some(audio_state));
+        let _ = stop_audio(session, Some(audio_state));
     }
 
     match session.state() {
@@ -94,19 +97,20 @@ pub(crate) fn route_audio_and_master(
         PlaybackState::Playing | PlaybackState::Paused => {
             pause_for_transport(session, audio_state, now);
         }
-        PlaybackState::Stopped => stop_audio(session, Some(audio_state)),
+        PlaybackState::Stopped => {
+            let _ = stop_audio(session, Some(audio_state));
+        }
     }
 
     if let Some(voice) = session.audio.voice {
-        use acacia_audio::{AudioCommand, VoiceId};
+        use acacia_audio::{AudioCommand, Fade, VoiceId};
 
         if (session.audio.volume - volume).abs() > f32::EPSILON
             && audio_state
-                .command_tx
-                .send(AudioCommand::SetVoiceVolume {
+                .try_send(AudioCommand::SetVoiceVolume {
                     voice_id: VoiceId(voice),
                     volume,
-                    fade_ms: 0,
+                    fade: Fade::NONE,
                 })
                 .is_ok()
         {
@@ -151,7 +155,7 @@ fn start_stream_voice(
     audio_state: &AudioState,
     now: u64,
 ) {
-    use acacia_audio::{AudioCommand, BusId, VoiceId};
+    use acacia_audio::{AudioCommand, BusId, Fade, VoiceId, VoiceStart};
 
     let Some(stream) = session.audio.stream.as_mut() else {
         return;
@@ -163,15 +167,20 @@ fn start_stream_voice(
     let command = AudioCommand::PlayStream {
         voice_id: VoiceId(voice_id),
         stream: consumer,
-        bus: BusId(settings.bus()),
-        priority: settings.priority(),
-        fade_in_samples: 0,
-        volume,
-        pitch: speed,
-        pan: 0.0,
-        spatial: None,
+        start: VoiceStart {
+            bus: BusId(settings.bus()),
+            priority: settings.priority(),
+            start_at: None,
+            start_frame: 0,
+            looping: session.looping(),
+            fade_in: Fade::NONE,
+            volume,
+            pitch: speed,
+            pan: 0.0,
+            spatial: None,
+        },
     };
-    if audio_state.command_tx.send(command).is_err() {
+    if audio_state.try_send(command).is_err() {
         discard_unstarted_stream(session);
         return;
     }
@@ -197,8 +206,7 @@ fn resume_stream_voice(session: &mut PlaybackSession, audio_state: &AudioState, 
         return;
     };
     if audio_state
-        .command_tx
-        .send(AudioCommand::ResumeVoice {
+        .try_send(AudioCommand::ResumeVoice {
             voice_id: VoiceId(voice),
         })
         .is_err()
@@ -238,8 +246,7 @@ fn pause_for_transport(session: &mut PlaybackSession, audio_state: &AudioState, 
         return;
     };
     if audio_state
-        .command_tx
-        .send(AudioCommand::PauseVoice {
+        .try_send(AudioCommand::PauseVoice {
             voice_id: VoiceId(voice),
         })
         .is_ok()
@@ -253,8 +260,6 @@ pub(crate) fn reset_audio_after_seek(
     session: &mut PlaybackSession,
     audio_state: Option<&AudioState>,
 ) -> Result<(), VideoError> {
-    use acacia_audio::{AudioCommand, VoiceId};
-
     let _ = reap_finished_voice(session);
     session.audio.natural_end = false;
     session.audio.start_samples = None;
@@ -262,34 +267,61 @@ pub(crate) fn reset_audio_after_seek(
     session.audio.start_position = position;
     session.audio.last_master_position = position;
     session.audio.pause_started = None;
+    session.audio.pending_seek = session.audio.stream.as_ref().map(|_| position);
 
-    if let (Some(voice), Some(audio_state)) = (session.audio.voice, audio_state) {
+    let _ = flush_pending_audio_seek(session, audio_state)?;
+    Ok(())
+}
+
+fn flush_pending_audio_seek(
+    session: &mut PlaybackSession,
+    audio_state: Option<&AudioState>,
+) -> Result<bool, VideoError> {
+    use acacia_audio::{AudioCommand, VoiceId};
+
+    let Some(position) = session.audio.pending_seek else {
+        return Ok(true);
+    };
+    if let Some(voice) = session.audio.voice.filter(|_| !session.audio.paused) {
+        let Some(audio_state) = audio_state else {
+            return Ok(false);
+        };
         if audio_state
-            .command_tx
-            .send(AudioCommand::PauseVoice {
+            .try_send(AudioCommand::PauseVoice {
                 voice_id: VoiceId(voice),
             })
-            .is_ok()
+            .is_err()
         {
-            session.audio.paused = true;
+            return Ok(false);
         }
+        session.audio.paused = true;
     }
     if let Some(stream) = session.audio.stream.as_mut() {
         stream.seek(position)?;
     }
-    Ok(())
+    session.audio.pending_seek = None;
+    Ok(true)
 }
 
-pub(crate) fn stop_audio(session: &mut PlaybackSession, audio_state: Option<&AudioState>) {
-    use acacia_audio::{AudioCommand, VoiceId};
+pub(crate) fn stop_audio(session: &mut PlaybackSession, audio_state: Option<&AudioState>) -> bool {
+    use acacia_audio::{AudioCommand, Fade, VoiceId};
 
-    let voice = session.audio.voice.take();
-    if let (Some(voice), Some(audio_state)) = (voice, audio_state) {
-        let _ = audio_state.command_tx.send(AudioCommand::StopVoice {
-            voice_id: VoiceId(voice),
-            fade_ms: 0,
-        });
+    let voice = session.audio.voice;
+    if let Some(voice) = voice {
+        let Some(audio_state) = audio_state else {
+            return false;
+        };
+        if audio_state
+            .try_send(AudioCommand::StopVoice {
+                voice_id: VoiceId(voice),
+                fade: Fade::NONE,
+            })
+            .is_err()
+        {
+            return false;
+        }
     }
+    let voice = session.audio.voice.take();
 
     if let Some(mut stream) = session.audio.stream.take() {
         stream.stop_decoding();
@@ -304,6 +336,7 @@ pub(crate) fn stop_audio(session: &mut PlaybackSession, audio_state: Option<&Aud
     }
     reset_route_state(session);
     reap_retired(session);
+    true
 }
 
 pub(crate) fn underrun_frames(session: &PlaybackSession) -> u64 {
@@ -385,6 +418,7 @@ fn reset_route_state(session: &mut PlaybackSession) {
     session.audio.looping = session.looping();
     session.audio.paused = false;
     session.audio.pause_started = None;
+    session.audio.pending_seek = None;
     session.audio.natural_end = false;
     session.reset_loop_index();
 }

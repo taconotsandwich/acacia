@@ -194,6 +194,7 @@ pub(crate) struct AudioRouting {
     pub(crate) looping: bool,
     pub(crate) paused: bool,
     pub(crate) pause_started: Option<u64>,
+    pub(crate) pending_seek: Option<f64>,
     pub(crate) natural_end: bool,
     /// What the running voice was last told, which is not what the surface
     /// asks for -- the difference between the two is the command to send. The
@@ -222,6 +223,7 @@ impl AudioRouting {
             looping: false,
             paused: false,
             pause_started: None,
+            pending_seek: None,
             natural_end: false,
             bus: 0,
             priority: 200,
