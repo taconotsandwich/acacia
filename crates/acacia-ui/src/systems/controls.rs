@@ -455,8 +455,11 @@ pub(super) fn append_control_parts(
             let offset = text_align_offset_x(style.text_align, layout.width, line_width);
             let caret_x =
                 layout.x + offset + caret_offset_x(shaped, text_input.text, text_input.caret);
+            // The line box, not the baseline: `ShapedLine::y` is where the
+            // glyphs sit on, and a caret drawn from there would hang below the
+            // text it stands in by the line's whole ascent.
             let (caret_y, caret_h) = match shaped.and_then(|shaped| shaped.lines.first()) {
-                Some(line) => (layout.y + line.y, line.line_height.max(1.0)),
+                Some(line) => (layout.y + line.top, line.line_height.max(1.0)),
                 None => {
                     let height = style.font_size.max(1.0);
                     (layout.y + ((layout.height - height) * 0.5).max(0.0), height)
@@ -484,7 +487,7 @@ pub(super) fn append_control_parts(
             ) {
                 let start = caret_offset_x(shaped, text_input.text, range.start);
                 let end = caret_offset_x(shaped, text_input.text, range.end);
-                let underline_y = layout.y + line.y + line.line_height.max(1.0) - 2.0;
+                let underline_y = layout.y + line.top + line.line_height.max(1.0) - 2.0;
                 geo.control_rects.push(fill_rect(
                     layout.x + offset + start.min(end),
                     underline_y,
