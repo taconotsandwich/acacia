@@ -123,10 +123,21 @@ pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
 
 /// The modal scope nothing outside may take focus from.
 ///
-/// The innermost one holds focus: a dialog opened over a dialog owns the keys.
-/// Where several nest inside no other, the last one written owns them, so the
-/// answer never depends on the order a search happened to walk.
+/// A modal popup that is open outranks every authored scope, because it was
+/// opened over the document rather than written into it, and the last one
+/// opened outranks the ones under it. Failing that the innermost written scope
+/// holds focus: a dialog opened over a dialog owns the keys. Where several nest
+/// inside no other, the last one written owns them, so the answer never depends
+/// on the order a search happened to walk.
 pub(crate) fn active_trap(view: MountedDom<'_>) -> Option<u32> {
+    // A modal popup is over everything it was opened from, a modal scope
+    // included, so the last one opened owns the keys whatever the document
+    // says about the boxes underneath it. It is the same trap either way: what
+    // makes a subtree own focus is that it is modal and up, and a popup that
+    // is open is up wherever it was written.
+    if let Some(popup) = view.modal_popups().rev().find(|&node| shown(view, node)) {
+        return Some(popup);
+    }
     let mut trapped: Option<(usize, u32)> = None;
     for node in 0..view.len() as u32 {
         if scope_kind(view, node) != Some(UiFocusScopeKind::Modal) || !shown(view, node) {
@@ -179,20 +190,35 @@ pub(super) fn settle(world: &mut World, modifiers: UiActionModifiers) {
         return;
     };
     for (&entity, state) in store.iter_mut() {
-        let window = state.target_window;
-        let Some(previous) = settle_traps(state) else {
-            continue;
-        };
-        let next = state.focused_node;
-        push_focus_change(
-            stream.as_deref_mut(),
-            entity,
-            window,
-            modifiers,
-            previous.map(|node| UiActionSource::new(state, node)),
-            next.map(|node| UiActionSource::new(state, node)),
-        );
+        settle_state(state, stream.as_deref_mut(), entity, modifiers);
     }
+}
+
+/// Settle one canvas's focus against the modal scopes it now has.
+///
+/// The router settles every canvas before it routes, but a trap can also go
+/// away part-way through a frame -- a popup the same frame's press closed -- and
+/// focus belongs back where that trap took it from now rather than next frame.
+/// Both callers want the same act, so both call the same one.
+pub(super) fn settle_state(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    modifiers: UiActionModifiers,
+) {
+    let window = state.target_window;
+    let Some(previous) = settle_traps(state) else {
+        return;
+    };
+    let next = state.focused_node;
+    push_focus_change(
+        stream,
+        canvas,
+        window,
+        modifiers,
+        previous.map(|node| UiActionSource::new(state, node)),
+        next.map(|node| UiActionSource::new(state, node)),
+    );
 }
 
 /// Let go of focus a control has since been disabled under, before the frame

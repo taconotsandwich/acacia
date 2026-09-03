@@ -37,6 +37,7 @@ include!("overflow.rs");
 include!("clip_tree.rs");
 include!("clip_path.rs");
 include!("popups.rs");
+include!("popup_modal.rs");
 include!("visual_order.rs");
 include!("inline_layout.rs");
 include!("text_scale.rs");

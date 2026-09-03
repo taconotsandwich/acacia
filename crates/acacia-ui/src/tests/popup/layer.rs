@@ -40,7 +40,7 @@ fn opening_a_popup_records_it_and_says_that_it_did() {
     }
 
     assert!(
-        state.open_popup(menu, UiPopupAnchor::Element(bar), below()),
+        state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain()),
         "a node that was not open opens"
     );
     assert!(state.view().is_open_popup(menu));
@@ -73,11 +73,11 @@ fn opening_an_open_popup_again_restates_it_without_reordering_the_layer() {
         node(&state, "bar"),
     );
 
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below());
-    state.open_popup(other, UiPopupAnchor::Element(bar), below());
+    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
 
     assert!(
-        !state.open_popup(menu, UiPopupAnchor::Element(bar), below()),
+        !state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain()),
         "a popup asked for exactly what it already has has not opened again"
     );
     assert!(
@@ -85,6 +85,7 @@ fn opening_an_open_popup_again_restates_it_without_reordering_the_layer() {
             menu,
             UiPopupAnchor::Point([10.0, 10.0]),
             placement(UiPopupSide::Left, UiPopupAlignment::End),
+            plain(),
         ),
         "and one asked for somewhere else has changed"
     );
@@ -114,10 +115,10 @@ fn the_layer_holds_popups_in_the_order_they_opened() {
         node(&state, "bar"),
     );
 
-    state.open_popup(other, UiPopupAnchor::Element(bar), below());
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below());
+    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
     state.close_popup(other);
-    state.open_popup(other, UiPopupAnchor::Element(bar), below());
+    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
 
     assert_eq!(
         state
@@ -134,7 +135,7 @@ fn the_layer_holds_popups_in_the_order_they_opened() {
 fn closing_says_whether_one_was_open() {
     let mut state = mount();
     let (menu, bar) = (node(&state, "menu"), node(&state, "bar"));
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below());
+    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
 
     assert!(state.close_popup(menu), "one was open");
     assert!(!state.view().is_open_popup(menu));
@@ -153,8 +154,8 @@ fn closing_every_popup_empties_the_layer() {
 
     assert!(!state.close_all_popups(), "nothing to close");
 
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below());
-    state.open_popup(other, UiPopupAnchor::Element(bar), below());
+    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
 
     assert!(state.close_all_popups());
     assert!(state.popups.is_empty());
@@ -165,7 +166,7 @@ fn a_node_the_document_does_not_have_is_not_a_popup() {
     let mut state = mount();
     let missing = state.nodes.len() as u32;
 
-    assert!(!state.open_popup(missing, UiPopupAnchor::Point([0.0, 0.0]), below()));
+    assert!(!state.open_popup(missing, UiPopupAnchor::Point([0.0, 0.0]), below(), plain()));
     assert!(state.popups.is_empty());
 }
 
@@ -181,7 +182,7 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
     let parent = state.document.dom.nodes[menu as usize].parent;
     let children = state.document.dom.nodes[menu as usize].children.clone();
 
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below());
+    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
 
     assert_eq!(
         state.nodes.len(),

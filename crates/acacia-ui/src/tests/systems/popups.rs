@@ -79,7 +79,7 @@ fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UiPopupAnch
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
-        .open_popup(menu, anchor, BELOW);
+        .open_popup(menu, anchor, BELOW, crate::UiPopupBehavior::default());
     popup_frame(world);
     menu
 }

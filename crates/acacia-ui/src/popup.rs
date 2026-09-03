@@ -16,10 +16,11 @@
 //! neither problem: `#menu` is `#menu` whether it is open or closed, and one
 //! command reaches it either way.
 //!
-//! Being projected is the whole of what the layer decides. Which nodes may be
-//! popups, what closes one, and which of them is modal are answered by the
-//! commits above this one; here a popup is open because something opened it, is
-//! placed against its anchor, and is drawn over the boxes it was written among.
+//! A popup also states how it behaves while it is up: whether it owns the
+//! pointer and the keys, and what closes it. That is recorded here beside the
+//! placement because it is one fact about one open popup, but nothing in this
+//! module acts on it -- the router reads it, because a press and a key are
+//! things only the router sees.
 
 mod place;
 
@@ -46,6 +47,50 @@ pub enum UiPopupAnchor {
     Point([f32; 2]),
 }
 
+/// How a popup behaves while it is up.
+///
+/// These are three separate answers rather than a kind, because the things
+/// people call popups do not sort into kinds: a menu light-dismisses without
+/// owning anything, a modal dialog owns everything and dismisses on neither, a
+/// non-modal dialog owns nothing and dismisses on Escape alone. Naming the
+/// three behaviours instead of the three widgets lets one manager be all of
+/// them, which is what the commits above this one build on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UiPopupBehavior {
+    /// Whether it owns the window's pointer and keys for as long as it is up.
+    /// Nothing outside a modal popup can be pointed at or focused, on its own
+    /// canvas or on any other the window holds.
+    pub modal: bool,
+    /// Whether a press that lands away from every open popup closes it.
+    pub dismiss_on_click_away: bool,
+    /// Whether Escape closes it.
+    pub dismiss_on_escape: bool,
+}
+
+impl UiPopupBehavior {
+    /// What a menu does: it goes away when it is pressed away from or escaped,
+    /// and it keeps nothing out while it is up.
+    pub fn menu() -> Self {
+        Self {
+            modal: false,
+            dismiss_on_click_away: true,
+            dismiss_on_escape: true,
+        }
+    }
+
+    /// What a modal dialog does: it owns the pointer and the keys, and a press
+    /// outside it does nothing at all -- cancelling is a thing a person asks
+    /// for, with the key or with a button, rather than something they fall
+    /// into.
+    pub fn modal() -> Self {
+        Self {
+            modal: true,
+            dismiss_on_click_away: false,
+            dismiss_on_escape: true,
+        }
+    }
+}
+
 /// One popup, while it is open.
 #[derive(Clone, Copy, Debug)]
 pub struct OpenPopup {
@@ -55,6 +100,8 @@ pub struct OpenPopup {
     pub anchor: UiPopupAnchor,
     /// Where it was asked to open.
     pub placement: UiPopupPlacement,
+    /// What it owns while it is up, and what closes it.
+    pub behavior: UiPopupBehavior,
     /// Where the last placement pass put it, or `None` before the first one
     /// has run. An unplaced popup is drawn where it was authored, which is the
     /// only answer available until a frame has measured it.
@@ -78,9 +125,10 @@ impl OpenPopup {
 /// The open popups of one mounted document, in the order they opened.
 ///
 /// The order is the order they are drawn and pointed at in, so a popup opened
-/// from inside another is over it. It is not yet a stack in the sense of
-/// ownership: nothing here says one popup closes with another, or that a modal
-/// keeps a pointer out of what is under it.
+/// from inside another is over it, and reading it backwards reads the window
+/// from the front. That single order is what makes ownership decidable: the
+/// popup a person sees on top is the last one in this list, and it is the one
+/// a press or a key reaches first.
 #[derive(Default)]
 pub struct UiPopupLayer {
     open: Vec<OpenPopup>,
@@ -97,8 +145,9 @@ impl UiPopupLayer {
         self.open.iter().find(|popup| popup.node == node)
     }
 
-    /// Every open popup, in the order they opened.
-    pub fn iter(&self) -> impl Iterator<Item = &OpenPopup> {
+    /// Every open popup, in the order they opened, so reading it backwards
+    /// reads the document from the front.
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &OpenPopup> {
         self.open.iter()
     }
 
@@ -110,6 +159,20 @@ impl UiPopupLayer {
     /// Whether none is open.
     pub fn is_empty(&self) -> bool {
         self.open.is_empty()
+    }
+
+    /// How the popup on `node` behaves, when one is open there.
+    pub fn behavior(&self, node: u32) -> Option<UiPopupBehavior> {
+        self.entry(node).map(|popup| popup.behavior)
+    }
+
+    /// Every open modal popup, in the order they opened, so reading it
+    /// backwards names the one that owns the keys first.
+    pub(crate) fn modals(&self) -> impl DoubleEndedIterator<Item = u32> + '_ {
+        self.open
+            .iter()
+            .filter(|popup| popup.behavior.modal)
+            .map(|popup| popup.node)
     }
 
     /// Where `node`'s box sits while it is a placed popup.
@@ -138,24 +201,27 @@ impl MountedUiInstance {
     /// Open `node` as a popup against `anchor`, and report whether that changed
     /// anything.
     ///
-    /// Opening one that is already open restates its anchor and placement
-    /// without moving it in the order: a popup that is already on screen has
-    /// not opened again, and a caller that repeats itself does not disturb what
-    /// is over it.
+    /// Opening one that is already open restates its anchor, placement and
+    /// behaviour without moving it in the order: a popup that is already on
+    /// screen has not opened again, and a caller that repeats itself does not
+    /// disturb what is over it.
     pub fn open_popup(
         &mut self,
         node: u32,
         anchor: UiPopupAnchor,
         placement: UiPopupPlacement,
+        behavior: UiPopupBehavior,
     ) -> bool {
         if node as usize >= self.nodes.len() {
             return false;
         }
         if let Some(popup) = self.popups.open.iter_mut().find(|open| open.node == node) {
-            let changed = popup.anchor != anchor || popup.placement != placement;
+            let moved = popup.anchor != anchor || popup.placement != placement;
+            let changed = moved || popup.behavior != behavior;
             popup.anchor = anchor;
             popup.placement = placement;
-            if changed {
+            popup.behavior = behavior;
+            if moved {
                 popup.origin = None;
             }
             return changed;
@@ -164,6 +230,7 @@ impl MountedUiInstance {
             node,
             anchor,
             placement,
+            behavior,
             origin: None,
             side: placement.side,
         });
@@ -244,7 +311,7 @@ impl MountedUiInstance {
     }
 }
 
-impl MountedDom<'_> {
+impl<'a> MountedDom<'a> {
     /// Whether `idx` is a popup root: a node the layer projects rather than one
     /// its author's flow places.
     ///
@@ -253,6 +320,14 @@ impl MountedDom<'_> {
     /// among instead of among them.
     pub fn is_open_popup(self, idx: u32) -> bool {
         self.popups.is_open(idx)
+    }
+
+    /// Every open modal popup on this document, in the order they opened.
+    ///
+    /// Focus and the pointer both ask for the last one that is shown, so both
+    /// read this backwards rather than each keeping an order of its own.
+    pub(crate) fn modal_popups(self) -> impl DoubleEndedIterator<Item = u32> + 'a {
+        self.popups.modals()
     }
 
     /// Whether every box between `idx` and the root is displayed.
