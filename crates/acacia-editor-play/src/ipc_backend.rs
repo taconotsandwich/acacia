@@ -13,12 +13,18 @@
 //! the calls that follow report it rather than writing into a dead pipe.
 //! Dropping the backend retires the child -- by shutdown request while it still
 //! listens, by signal when it does not -- so no play child outlives its host.
+//!
+//! A child that answers nothing at all is the same problem without an event to
+//! notice, so every call carries a deadline: past it the child is killed and
+//! reaped by the call it left waiting, which is what keeps a wedged engine from
+//! taking the editor's UI thread down with it.
 
 use std::cell::RefCell;
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::Duration;
 
 use acacia_node::{NodeData, NodeFile};
 
@@ -39,6 +45,16 @@ mod channel;
 /// absolute path, the way the editor's import fixture worker is named by its own
 /// variable.
 pub const CHILD_PATH_VAR: &str = "ACACIA_PLAY_CHILD_PATH";
+
+/// How long a call waits for the child's answer before the child is retired.
+///
+/// Every trait call is made on the thread that drives the editor's UI, so an
+/// answer that never comes may not be waited for without a bound: past this one
+/// the child is killed, the failure is kept, and the call reports it. The value
+/// is generous rather than snappy because a legitimate answer can be a whole
+/// engine entering play, and a deadline that fires on a working session would be
+/// worse than the hang it guards against.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// A [`PlayModeBackend`] that forwards each call to a play child process.
 ///
@@ -61,6 +77,16 @@ impl IpcPlayBackend {
     /// belong on the host's console, and reading a second pipe would be one more
     /// thing to drain before the child can exit.
     pub fn spawn(child: &Path) -> Result<Self, PlayError> {
+        Self::spawn_with_timeout(child, REQUEST_TIMEOUT)
+    }
+
+    /// Spawn `child` and give every call `timeout` to be answered.
+    ///
+    /// The deadline is a constructor argument rather than a setter because it
+    /// bounds the very first call: a child that never answers must be caught by
+    /// the call that found that out, not by whoever remembered to configure the
+    /// proxy afterwards.
+    pub fn spawn_with_timeout(child: &Path, timeout: Duration) -> Result<Self, PlayError> {
         let mut process = Command::new(child)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -80,7 +106,12 @@ impl IpcPlayBackend {
                 child.display()
             )));
         };
-        Ok(Self::over_transport(answers, requests, Some(process)))
+        Ok(Self::over_transport(
+            answers,
+            requests,
+            Some(process),
+            timeout,
+        ))
     }
 
     /// Spawn the child named by [`CHILD_PATH_VAR`].
@@ -95,15 +126,32 @@ impl IpcPlayBackend {
     /// frames out, and `child` is the process behind them when there is one: it
     /// is what a failed call consults for an exit status and what dropping the
     /// backend reaps. A test passes a socket pair and no process, which is how
-    /// the forwarding rules are pinned without an engine.
+    /// the forwarding rules are pinned without an engine. `timeout` bounds the
+    /// wait for each answer.
     pub(crate) fn over_transport(
-        answers: impl Read + 'static,
+        answers: impl Read + Send + 'static,
         requests: impl Write + 'static,
         child: Option<Child>,
+        timeout: Duration,
     ) -> Self {
         Self {
-            channel: RefCell::new(Channel::new(Box::new(answers), Box::new(requests), child)),
+            channel: RefCell::new(Channel::new(
+                Box::new(answers),
+                Box::new(requests),
+                child,
+                timeout,
+            )),
         }
+    }
+
+    /// The process id of the play child, for a proxy that spawned one.
+    ///
+    /// A host that has to answer for the processes it started -- a test above
+    /// all -- needs a name for the one behind this proxy that outlives the
+    /// proxy itself, because what it asks about the child is whether anything
+    /// is left of it.
+    pub fn child_id(&self) -> Option<u32> {
+        self.channel.borrow().child_id()
     }
 
     /// Retire the child and report the status it exited with.

@@ -15,10 +15,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
-use crate::ipc_backend::{configured_child, IpcPlayBackend, CHILD_PATH_VAR};
+use crate::ipc_backend::{configured_child, IpcPlayBackend, CHILD_PATH_VAR, REQUEST_TIMEOUT};
 use crate::{
     NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend, PlayStepResult,
     RenderedFrame, ScriptReloadMode, ScriptReloadResult,
@@ -48,7 +49,7 @@ impl Peer {
 fn connect(answer: Answer) -> (IpcPlayBackend, Peer) {
     let (host, peer) = UnixStream::pair().expect("a socket pair must be available");
     let answers = host.try_clone().expect("the host end must clone");
-    let backend = IpcPlayBackend::over_transport(answers, host, None);
+    let backend = IpcPlayBackend::over_transport(answers, host, None, REQUEST_TIMEOUT);
     let handle = std::thread::spawn(move || serve_peer(peer, answer));
     (backend, Peer { handle })
 }
@@ -506,6 +507,56 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     assert!(
         backend.shutdown().is_some(),
         "the child must have been reaped"
+    );
+    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
+}
+
+/// A child that takes a request and then says nothing must not hold the caller.
+///
+/// The deadline is what ends the call, and ending it is not enough on its own:
+/// the child is killed and reaped there and then, so nothing is left running
+/// behind a proxy that will never read its pipe again.
+#[test]
+fn a_child_that_never_answers_is_killed_by_the_deadline() {
+    let child = write_child_script("hang", "#!/bin/sh\nread request\nexec sleep 30\n");
+    // `snapshot` observes through `&self`, so both calls below need no mutable
+    // binding.
+    let backend = IpcPlayBackend::spawn_with_timeout(&child, Duration::from_millis(200))
+        .expect("a stand-in child must spawn");
+
+    let started = Instant::now();
+    let error = backend
+        .snapshot()
+        .expect_err("an answer that never comes must fail the call");
+    let waited = started.elapsed();
+    assert!(
+        waited < Duration::from_secs(2),
+        "the call must end on its own deadline, waited {waited:?}"
+    );
+    let message = error.to_string();
+    assert!(
+        message.contains("did not answer within 200 ms"),
+        "the failure must name the deadline, got {message}"
+    );
+    assert!(
+        message.contains("killed by a signal"),
+        "the failure must say the hung child was killed, got {message}"
+    );
+    assert_eq!(
+        backend
+            .snapshot()
+            .expect_err("a retired channel must refuse")
+            .to_string(),
+        message,
+        "later calls must repeat the failure without touching the pipes"
+    );
+
+    let status = backend
+        .shutdown()
+        .expect("the hung child must already have been reaped");
+    assert!(
+        status.code().is_none(),
+        "the hung child must have been killed rather than left to exit, got {status}"
     );
     std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
 }

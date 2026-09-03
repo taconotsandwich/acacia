@@ -6,9 +6,16 @@
 //! the line back does not come: the channel consults the child, keeps what it
 //! learned, and refuses every later call with it rather than writing into a pipe
 //! nobody reads.
+//!
+//! A line back that never comes at all is the other half of that. Reads run on a
+//! reader thread the channel lends the stream to and takes back with each frame,
+//! so a call can give up on a deadline without polling anything, and a child
+//! that stopped answering is killed by the call it left waiting rather than
+//! stalling the thread that made it.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Child, ExitStatus};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
@@ -25,10 +32,33 @@ const EXIT_GRACE: Duration = Duration::from_secs(2);
 /// How often the grace period looks at the child.
 const EXIT_POLL: Duration = Duration::from_millis(5);
 
+/// One answer line and whether it arrived whole.
+type Frame = (String, bool);
+
+/// The answer stream, in the form it is lent to the reader thread in.
+type Answers = BufReader<Box<dyn Read + Send>>;
+
+/// What waiting for one answer produced.
+enum Answer {
+    /// A line, and whether it ended in a newline.
+    Frame(String, bool),
+    /// The stream could not be read.
+    Failed(io::Error),
+    /// The deadline passed with no answer.
+    TimedOut,
+}
+
 /// The pipes to one child, the ids sent over them, and the failure that retired
 /// them.
 pub(super) struct Channel {
-    reader: BufReader<Box<dyn Read>>,
+    /// The answer stream while no read is outstanding. Absent only after a
+    /// deadline left the reader thread holding it, which is also the moment the
+    /// channel is retired, so it is never wanted back.
+    reader: Option<Answers>,
+    /// The stream on its way to the reader thread.
+    lend: Sender<Answers>,
+    /// The stream on its way back, with what reading it produced.
+    read: Receiver<(Answers, io::Result<Frame>)>,
     writer: Box<dyn Write>,
     /// Absent for a transport that is not a process of ours, which is what the
     /// in-memory tests use.
@@ -36,6 +66,8 @@ pub(super) struct Channel {
     /// The id the next request will carry. Ids only ever count up, so an answer
     /// carrying an older id is an answer to a call that is over.
     next_id: u64,
+    /// How long one call waits for its answer before the child is retired.
+    timeout: Duration,
     /// Set once the wire is no longer trustworthy. Every later call reports it
     /// instead of touching the pipes again.
     failure: Option<String>,
@@ -44,17 +76,29 @@ pub(super) struct Channel {
 impl Channel {
     /// Take over an open transport, and the process behind it when there is one.
     pub(super) fn new(
-        answers: Box<dyn Read>,
+        answers: Box<dyn Read + Send>,
         requests: Box<dyn Write>,
         child: Option<Child>,
+        timeout: Duration,
     ) -> Self {
+        let (lend, borrowed) = mpsc::channel();
+        let (returned, read) = mpsc::channel();
+        std::thread::spawn(move || read_frames(&borrowed, &returned));
         Self {
-            reader: BufReader::new(answers),
+            reader: Some(BufReader::new(answers)),
+            lend,
+            read,
             writer: requests,
             child,
             next_id: 1,
+            timeout,
             failure: None,
         }
+    }
+
+    /// The process id of the child at the far end, when the transport is one.
+    pub(super) fn child_id(&self) -> Option<u32> {
+        self.child.as_ref().map(Child::id)
     }
 
     /// Write one request and read the answer that echoes its id.
@@ -82,10 +126,17 @@ impl Channel {
         }
 
         let (line, complete) = match self.read_frame() {
-            Ok(frame) => frame,
-            Err(error) => {
+            Answer::Frame(line, complete) => (line, complete),
+            Answer::Failed(error) => {
                 return Err(self
                     .retire_lost_child(format!("reading the play child's answer failed: {error}")))
+            }
+            Answer::TimedOut => {
+                let reason = format!(
+                    "the play child did not answer within {} ms",
+                    self.timeout.as_millis()
+                );
+                return Err(self.retire_hung_child(reason));
             }
         };
         if line.is_empty() {
@@ -175,6 +226,24 @@ impl Channel {
         self.fail(reason, fate)
     }
 
+    /// Retire the channel over a deadline that passed with the child still
+    /// running.
+    ///
+    /// Waiting is exactly what the deadline refused, so the child is killed
+    /// rather than given a grace period: it holds an engine and a pipe this host
+    /// will never read again, and the call that timed out is the one that has to
+    /// end it.
+    fn retire_hung_child(&mut self, reason: String) -> PlayError {
+        let fate = self.child.as_mut().map(|child| {
+            let _ = child.kill();
+            match child.wait() {
+                Ok(status) => exit_description(status),
+                Err(_) => "the play child's exit status could not be read".to_owned(),
+            }
+        });
+        self.fail(reason, fate)
+    }
+
     /// Retire the channel over a failure that means the child's pipes are gone,
     /// which is what makes waiting for its exit worth doing.
     fn retire_lost_child(&mut self, reason: String) -> PlayError {
@@ -199,18 +268,59 @@ impl Channel {
         self.writer.flush()
     }
 
-    /// Read one answer frame, and say whether it arrived whole.
+    /// Wait for one answer frame, for as long as the deadline allows.
     ///
-    /// Bytes rather than text, like the child's own loop: a child that writes
-    /// something that is not even text must fail the call it was answering, not
-    /// the read underneath it. An empty frame is end of stream; a frame without
-    /// its newline is one the stream ended in the middle of.
-    fn read_frame(&mut self) -> io::Result<(String, bool)> {
-        let mut line = Vec::new();
-        self.reader.read_until(b'\n', &mut line)?;
-        let complete = line.last() == Some(&b'\n');
-        Ok((String::from_utf8_lossy(&line).into_owned(), complete))
+    /// The stream is lent to the reader thread and comes back with the frame, so
+    /// nothing here polls and nothing is read outside a call. A stream that did
+    /// not come back is one a deadline abandoned; the reader thread drops it
+    /// once the killed child closes its end, and every later read reports the
+    /// end of stream that leaves behind.
+    fn read_frame(&mut self) -> Answer {
+        let Some(reader) = self.reader.take() else {
+            return Answer::Frame(String::new(), true);
+        };
+        if self.lend.send(reader).is_err() {
+            return Answer::Frame(String::new(), true);
+        }
+        match self.read.recv_timeout(self.timeout) {
+            Ok((reader, outcome)) => {
+                self.reader = Some(reader);
+                match outcome {
+                    Ok((line, complete)) => Answer::Frame(line, complete),
+                    Err(error) => Answer::Failed(error),
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => Answer::TimedOut,
+            Err(RecvTimeoutError::Disconnected) => Answer::Frame(String::new(), true),
+        }
     }
+}
+
+/// Read one frame per lent stream until the channel that lends them is gone.
+///
+/// The stream travels with its own result so the channel owns it again between
+/// calls: a host that drops its backend then closes its end of the transport at
+/// once, which is what tells the far end there is nobody left to answer.
+fn read_frames(borrowed: &Receiver<Answers>, returned: &Sender<(Answers, io::Result<Frame>)>) {
+    while let Ok(mut reader) = borrowed.recv() {
+        let outcome = read_one(&mut reader);
+        if returned.send((reader, outcome)).is_err() {
+            return;
+        }
+    }
+}
+
+/// Read one answer frame, and say whether it arrived whole.
+///
+/// Bytes rather than text, like the child's own loop: a child that writes
+/// something that is not even text must fail the call it was answering, not the
+/// read underneath it. An empty frame is end of stream; a frame without its
+/// newline is one the stream ended in the middle of.
+fn read_one(reader: &mut Answers) -> io::Result<Frame> {
+    let mut line = Vec::new();
+    reader.read_until(b'\n', &mut line)?;
+    let complete = line.last() == Some(&b'\n');
+    Ok((String::from_utf8_lossy(&line).into_owned(), complete))
 }
 
 /// Wait for `child` to finish, killing it once the grace period is up.
