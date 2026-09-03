@@ -181,7 +181,13 @@ impl StyleResolver {
             &mut order,
         );
 
-        cascade(matched, parent_style, scope)
+        let (mut style, diagnostics) = cascade(matched, parent_style, scope);
+        // `content` belongs to a derived box, not to the element the box hangs
+        // off. A rule that declares it on the element itself is read like any
+        // other and then dropped here, so an element's own style always says
+        // there is no box -- which is what the runtime asks it.
+        style.content = GeneratedContent::None;
+        (style, diagnostics)
     }
 
     /// The computed style of one pseudo-element of `node_index`, or `None`
@@ -226,7 +232,18 @@ impl StyleResolver {
         if matched.is_empty() {
             return None;
         }
-        Some(cascade(matched, Some(element_style), scope).0)
+        let mut style = cascade(matched, Some(element_style), scope).0;
+        // An authored `attr(name)` is read once, here, against the element the
+        // rule was written on: the parser had no element and everything
+        // downstream is handed a box rather than a document, so this is the
+        // one place that knows both. What it reads is what the document gave
+        // the element, never what a runtime surface wrote over it, so a
+        // derived box is settled by the document alone and no value written at
+        // runtime can change what one holds.
+        style.content = style
+            .content
+            .resolve_attr(|name| dom.authored_attribute(node_index, name).map(str::to_owned));
+        Some(style)
     }
 
     /// Collect every declaration in one stylesheet that reaches what is being

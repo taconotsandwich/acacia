@@ -8,3 +8,4 @@ include!("overflow.rs");
 include!("media.rs");
 include!("container_queries.rs");
 include!("safe_area.rs");
+include!("generated_content.rs");

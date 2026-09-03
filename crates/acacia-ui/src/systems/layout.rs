@@ -13,6 +13,7 @@ use acacia_ui_text::{
 
 use crate::canvas_state::TextMeasureKey;
 use crate::containers;
+use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
 use super::style::{media_for_canvas, UiMediaPreferences};
@@ -98,6 +99,7 @@ pub fn ui_layout_system(world: &mut World) {
         if let Some(font_system) = font_system.as_deref_mut() {
             reshape_text_at_final_widths(state, font_system);
             reshape_control_display_text(state, font_system);
+            reshape_generated_content(state, font_system);
         }
 
         state.geometry_cache.clear();
@@ -132,6 +134,7 @@ fn compute_canvas_layout(
         measure_cache,
         visual_order,
         text_composition,
+        generated,
         ..
     } = state;
     let view = MountedDom {
@@ -140,13 +143,15 @@ fn compute_canvas_layout(
         visual_order,
         composition: text_composition.as_ref(),
     };
-    layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, _id, ctx, _style| {
+    layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
         measure_text_node(
             view,
+            generated,
             measure_cache,
             font_system.as_deref_mut(),
             known,
             available,
+            id,
             ctx,
         )
     });
@@ -283,20 +288,31 @@ pub(super) fn shaping_width(style: &ComputedStyle, available: f32) -> f32 {
 #[allow(clippy::too_many_arguments)]
 fn measure_text_node(
     view: MountedDom<'_>,
+    generated: &GeneratedBoxes,
     measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,
     font_system: Option<&mut FontSystem>,
     known: taffy::Size<Option<f32>>,
     available: taffy::Size<taffy::AvailableSpace>,
+    id: taffy::NodeId,
     ctx: Option<&mut acacia_ui_layout::UiNodeData>,
 ) -> taffy::Size<f32> {
     let Some(ctx) = ctx else {
         return taffy::Size::ZERO;
     };
     let idx = ctx.dom_index;
-    let Some(text) = view.text(idx) else {
+    // A derived box is a leaf holding the text its `content` names, and the
+    // layout node is what says it is one: the context it carries is its
+    // owner's index, which the owner's own node carries too.
+    let derived = generated.at_layout_node(id);
+    let (Some(text), style) = (match derived {
+        Some(derived) => (
+            derived.computed_style.content.text(),
+            &derived.computed_style,
+        ),
+        None => (view.text(idx), view.style(idx)),
+    }) else {
         return taffy::Size::ZERO;
     };
-    let style = view.style(idx);
 
     let font_size = style.font_size;
     let line_height = style.line_height.resolve(font_size);
@@ -495,5 +511,76 @@ fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut
         state.shaped_text_keys.insert(control, key);
         state.shaped_text_atlas_keys.remove(&control);
         state.shaped_text.insert(control, shaped);
+    }
+}
+
+/// What one derived box's text would be shaped from at `box_width`, or `None`
+/// when the box holds no text to shape.
+///
+/// The box is the block container of its own content, so it answers for the
+/// text with its own `text-overflow` and its own direction rather than reading
+/// its owner's. The owner's index is what the key is filed under: a derived
+/// box has no index of its own, and the key already carries the text and every
+/// other thing that decides the shape, so two boxes that would shape alike
+/// share one entry and two that would not never collide.
+fn generated_shape_key(
+    owner: u32,
+    derived: &GeneratedBox,
+    box_width: f32,
+) -> Option<TextMeasureKey> {
+    let style = &derived.computed_style;
+    let text = style.content.text()?;
+    Some(text_measure_key(
+        owner,
+        width_bucket(shaping_width(style, box_width)),
+        text,
+        style,
+        text_direction(style),
+        line_overflow(style.text_overflow, box_width),
+    ))
+}
+
+/// Shape the text every derived box holds, at the width the settled layout
+/// gave the box.
+///
+/// A derived box is not a node, so its shape is kept on the box instead of in
+/// the instance's shaped-text table, and the key it was shaped under is what
+/// says whether it has to be shaped again. Nothing else about a box is
+/// involved: a box whose text, font and width are all the ones it was last
+/// shaped at keeps the glyphs it already has, atlas placement included.
+fn reshape_generated_content(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+    let MountedUiInstance {
+        generated,
+        layout_tree,
+        measure_cache,
+        ..
+    } = state;
+    for (&(owner, _slot), derived) in generated.iter_mut() {
+        // The width the measure hook was given, which is the box's content
+        // box: shaping at the border box would wrap at a different width than
+        // the size the layout was computed from.
+        let box_width = layout_tree.content_box(derived.taffy_node).0;
+        let key = generated_shape_key(owner, derived, box_width);
+        if derived.shape_key == key {
+            continue;
+        }
+        let shaped = key.as_ref().map(|key| {
+            measure_cache.get(key).cloned().unwrap_or_else(|| {
+                let style = &derived.computed_style;
+                let shaped = shape_node_text(
+                    font_system,
+                    style,
+                    style.content.text().unwrap_or_default(),
+                    shaping_width(style, box_width),
+                    line_overflow(style.text_overflow, box_width),
+                );
+                measure_cache.insert(key.clone(), shaped.clone());
+                shaped
+            })
+        });
+        derived.shaped = shaped;
+        derived.shape_key = key;
+        // New glyphs have no regions in the atlas yet.
+        derived.atlas_key = None;
     }
 }

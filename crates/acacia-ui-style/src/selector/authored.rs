@@ -213,19 +213,20 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         Ok(PseudoClass::State(intern_custom_state(&state)))
     }
 
-    /// `::selection` is the one pseudo-element an author may write today.
+    /// The three pseudo-elements this engine has, and nothing else.
     ///
-    /// The derived boxes exist in the runtime already, but nothing computes a
-    /// `content` for them, so accepting `::before` here would let an author
-    /// write a rule that could never take effect. They are refused until they
-    /// are authorable, which is the same answer any other unimplemented name
-    /// gets: the rule is dropped with a diagnostic naming the selector.
+    /// Every other name CSS defines -- `::first-line`, `::marker`,
+    /// `::placeholder` and the rest -- is refused here, so a rule written
+    /// against one is dropped with a diagnostic naming the selector instead of
+    /// parsing into a rule that could never take effect.
     fn parse_pseudo_element(
         &self,
         location: cssparser::SourceLocation,
         name: cssparser::CowRcStr<'i>,
     ) -> Result<PseudoElement, cssparser::ParseError<'i, Self::Error>> {
         match name.as_ref() {
+            "before" => Ok(PseudoElement::Before),
+            "after" => Ok(PseudoElement::After),
             "selection" => Ok(PseudoElement::Selection),
             _ => Err(cssparser::ParseError {
                 kind: cssparser::ParseErrorKind::Custom(

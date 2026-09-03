@@ -396,6 +396,15 @@ impl FromStyleValue for Vec<TrackSize> {
     }
 }
 
+impl FromStyleValue for GeneratedContent {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        // A typed write names the text itself. An `attr()` is a specified
+        // value the resolver reads as it stores the style, so no stored
+        // `content` is one and nothing here writes one.
+        Some(Self::Text(value.text()?.to_owned()))
+    }
+}
+
 /// One axis of a typed position as a length the cascade stores.
 fn axis(length: UiLengthPercentage) -> Option<LengthPercentage> {
     if !length.value.is_finite() {

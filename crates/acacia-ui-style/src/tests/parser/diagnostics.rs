@@ -55,11 +55,15 @@ fn unsupported_value_reported() {
 
 #[test]
 fn unsupported_selector_reported() {
-    // `:enabled` is not in the runtime's supported pseudo-class set, and a
-    // pseudo-element is never supported. Both drop the whole rule.
-    // `:checked` and `:disabled` are supported, so they do not qualify as
+    // `:enabled` is not in the runtime's supported pseudo-class set, and
+    // `::first-line` is a pseudo-element this engine does not have. Both drop
+    // the whole rule. `:checked` and `:disabled` are supported, and so are
+    // `::before`, `::after` and `::selection`, so none of them qualify as
     // unsupported-selector fixtures.
-    for css in [".x:enabled { color: red; }", ".x::before { color: red; }"] {
+    for css in [
+        ".x:enabled { color: red; }",
+        ".x::first-line { color: red; }",
+    ] {
         let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
         assert!(sheet.rules.is_empty(), "rule should be dropped for {css:?}");
         assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");

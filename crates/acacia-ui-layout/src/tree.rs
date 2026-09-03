@@ -231,6 +231,21 @@ impl LayoutTree {
         )
     }
 
+    /// How far a node's content box sits inside its border box: the border and
+    /// padding the last layout resolved on the leading edges.
+    ///
+    /// A node's children are positioned by taffy and already carry this. A box
+    /// that holds content of its own instead of children -- a derived box and
+    /// the text its `content` names -- is not, so it is what puts its own
+    /// content inside its padding.
+    pub fn content_origin(&self, node: taffy::NodeId) -> (f32, f32) {
+        let layout = self.inner.layout(node).expect("node should exist");
+        (
+            layout.border.left + layout.padding.left,
+            layout.border.top + layout.padding.top,
+        )
+    }
+
     pub fn root(&self) -> Option<taffy::NodeId> {
         self.root
     }

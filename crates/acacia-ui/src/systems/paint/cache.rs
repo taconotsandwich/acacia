@@ -360,4 +360,23 @@ fn paint_generated_box(
         None,
     );
     replay_geometry(&geometry, builder);
+
+    // The box's own text, in the box's content box: a derived box holds text
+    // rather than a text child, so there is no child taffy could have put
+    // inside the padding.
+    let Some(shaped) = generated_box.shaped.as_ref() else {
+        return;
+    };
+    let (inset_x, inset_y) = layout_tree.content_origin(generated_box.taffy_node);
+    let (content_width, content_height) = layout_tree.content_box(generated_box.taffy_node);
+    let content = acacia_ui_layout::LayoutResult {
+        x: absolute.x + inset_x,
+        y: absolute.y + inset_y,
+        width: content_width,
+        height: content_height,
+    };
+    replay_geometry(
+        &emit_own_text_geometry(style, &content, shaped, style.opacity),
+        builder,
+    );
 }

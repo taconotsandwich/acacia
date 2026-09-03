@@ -237,6 +237,10 @@ pub(crate) fn resolve_styles_for_canvas(
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
     let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
+    // The same question for the two slots that are boxes, asked once each so a
+    // document that derives no box never resolves one.
+    let boxes_authored =
+        PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
     for i in 0..node_count {
         let idx = i as u32;
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
@@ -366,8 +370,8 @@ pub(crate) fn resolve_styles_for_canvas(
 
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
-        for slot in PseudoElement::BOXES {
-            let generated = generated_style(state, idx, slot);
+        for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
+            let generated = generated_style(state, idx, slot, media, authored);
             state.reconcile_generated_box(idx, slot, generated);
         }
 
@@ -420,14 +424,43 @@ fn selection_fragment_style(
 /// The computed style of one derived box of `node`, or `None` when no rule
 /// derives a box there.
 ///
-/// Nothing derives one yet: no selector parses a pseudo element, so no rule
-/// can declare the `content` a box exists because of. This is the seam the
-/// commit that makes pseudo elements authorable resolves them at, and until
-/// then every element answers the way it did before derived boxes existed.
+/// The box inherits from the element it hangs off, so it is resolved against
+/// the style just stored on that element and against nothing else. Three
+/// things answer `None` before any rule is weighed: a document where no rule
+/// names this slot at all, a text node, which is content rather than a box
+/// that could hold any, and an element whose boxes the inline layout formats.
+///
+/// That last one is a limit rather than a rule of CSS. An element with text
+/// children hands its content to an anonymous inline formatting context and an
+/// element inside one contributes fragments, so in neither is there a place
+/// among the owner's layout children for a derived box to take -- and putting
+/// one beside the whole context would draw a block where CSS asks for a piece
+/// of the line. Deriving one into the line is the inline formatter's work and
+/// is not done here.
 fn generated_style(
-    _state: &MountedUiInstance,
-    _node: u32,
-    _slot: PseudoElement,
+    state: &MountedUiInstance,
+    node: u32,
+    slot: PseudoElement,
+    media: MediaEnvironment,
+    authored: bool,
 ) -> Option<ComputedStyle> {
-    None
+    if !authored
+        || !state.dom().nodes[node as usize].is_element()
+        || state.inline_layout.formats(node)
+    {
+        return None;
+    }
+    let element_style = &state.nodes[node as usize].computed_style;
+    let containers = Containers::stored(state.dom(), &state.nodes);
+    StyleResolver::resolve_pseudo_element(
+        &state.view(),
+        node,
+        slot,
+        element_style,
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+        },
+    )
 }

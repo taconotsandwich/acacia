@@ -51,6 +51,10 @@ impl DomAccess for MountedDom<'_> {
         MountedDom::value(*self, idx, name)
     }
 
+    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        self.dom.nodes[idx as usize].attribute(name)
+    }
+
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
         &self.dom.nodes[idx as usize].inline_style
     }

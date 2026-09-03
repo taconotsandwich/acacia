@@ -32,6 +32,7 @@ mod boxes;
 mod builder;
 mod cache;
 mod decoration;
+mod generated_text;
 mod geometry;
 mod nine_slice;
 mod selection;
@@ -40,6 +41,7 @@ mod system;
 use boxes::{background_paint_box, sides_px};
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
+use generated_text::emit_own_text_geometry;
 #[cfg(test)]
 pub(super) use geometry::line_text_offset_x;
 #[cfg(test)]

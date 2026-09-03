@@ -37,11 +37,15 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
         let Some(taffy_parent) = state.nodes[parent as usize].taffy_node else {
             continue;
         };
-        let children: Vec<taffy::NodeId> = visual
+        let mut children: Vec<taffy::NodeId> = visual
             .children(parent, &state.document.dom.nodes[parent as usize].children)
             .iter()
             .filter_map(|child| state.nodes[*child as usize].taffy_node)
             .collect();
+        // The traversal is derived from the document, which says nothing about
+        // derived boxes. They are put back where their slots name, so a box
+        // whose owner reordered its children still brackets them.
+        state.generated.bracket(parent, &mut children);
         state.layout_tree.set_children(taffy_parent, &children);
     }
 
@@ -54,5 +58,5 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
 /// anonymous context box instead, and an element inside one contributes
 /// fragments rather than a box of its own.
 fn owns_its_children(state: &MountedUiInstance, node: u32) -> bool {
-    !state.inline_layout.contexts.contains_key(&node) && !state.inline_layout.manages(node)
+    !state.inline_layout.formats(node)
 }

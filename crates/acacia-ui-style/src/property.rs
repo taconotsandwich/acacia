@@ -588,7 +588,7 @@ impl Default for BorderImage {
 ///
 /// A box exists because its `content` is not `None`: that is the whole
 /// condition, so the value decides both whether the runtime keeps a derived
-/// box and what the box shows. The computed value is already resolved text --
+/// box and what the box shows. The computed value is always resolved text --
 /// an authored `attr(name)` is read while the style is computed, so nothing
 /// downstream re-reads the document.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -599,14 +599,38 @@ pub enum GeneratedContent {
     None,
     /// One box holding this text.
     Text(String),
+    /// One box holding the value the document gave this attribute of the
+    /// owner. This is a specified value only:
+    /// [`crate::StyleResolver::resolve_pseudo_element`] reads the attribute as
+    /// it stores the style, so a stored `content` is never one of these.
+    Attr(String),
 }
 
 impl GeneratedContent {
     /// The text a box holds, or `None` when there is no box.
+    ///
+    /// An unread `attr()` is not text: it is the name of an attribute nobody
+    /// has looked up yet, and no stored style holds one.
     pub fn text(&self) -> Option<&str> {
         match self {
-            GeneratedContent::None => Option::None,
+            GeneratedContent::None | GeneratedContent::Attr(_) => Option::None,
             GeneratedContent::Text(text) => Some(text),
+        }
+    }
+
+    /// This content with any `attr()` read against `attribute`.
+    ///
+    /// An attribute the element does not carry reads as the empty string, so
+    /// the box the rule asked for still exists and simply holds no text. That
+    /// keeps one rule -- content that is not `none` is a box -- instead of a
+    /// second one about attributes, and an author who wants the box only where
+    /// the attribute is writes the attribute selector that says so.
+    pub fn resolve_attr(self, attribute: impl FnOnce(&str) -> Option<String>) -> Self {
+        match self {
+            GeneratedContent::Attr(name) => {
+                GeneratedContent::Text(attribute(&name).unwrap_or_default())
+            }
+            resolved => resolved,
         }
     }
 }

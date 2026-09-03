@@ -59,6 +59,19 @@ pub trait DomAccess {
         None
     }
 
+    /// The value the document gave this attribute, ignoring anything a runtime
+    /// surface has written over it.
+    ///
+    /// This is what `content: attr(name)` reads. Keeping it separate from
+    /// [`Self::attribute`] is what stops a derived box from becoming a channel
+    /// for arbitrary runtime writes: a selector asks what an element is now,
+    /// while a box's content is settled by the document that derived it.
+    /// Defaults to nothing, so a tree that carries no authored attributes
+    /// resolves every `attr()` to the empty string.
+    fn authored_attribute(&self, _idx: u32, _name: &str) -> Option<&str> {
+        None
+    }
+
     /// The element's `style` attribute, already parsed. A compiled document
     /// carries declarations, never the authored text, so nothing downstream of
     /// the compiler parses an inline style again.

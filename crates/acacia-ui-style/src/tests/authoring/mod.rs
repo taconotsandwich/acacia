@@ -76,10 +76,9 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
         .map(|entry| entry.name())
         .collect();
 
-    assert_eq!(declared, ["selection"]);
-    // The derived boxes exist in the runtime but nothing parses their names,
-    // so declaring them here would promise an author something no rule can
-    // reach.
+    assert_eq!(declared, ["before", "after", "selection"]);
+    // Declaring a name here promises an author a rule can be written against
+    // it, so every one of them has to parse.
     for name in declared {
         let text = format!("div::{name}");
         assert!(

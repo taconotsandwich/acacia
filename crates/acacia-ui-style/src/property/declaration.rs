@@ -174,6 +174,12 @@ pub enum CssProperty {
     ImageRendering(ImageRendering),
     BoxShadow(Vec<BoxShadow>),
 
+    /// `content`: what a derived box holds, and so whether there is one at
+    /// all. An authored `attr(name)` reaches the cascade as
+    /// [`GeneratedContent::Attr`] and is read against the owner as the style
+    /// is stored.
+    Content(GeneratedContent),
+
     BorderImageSource(String),
     /// Sides plus the `fill` keyword.
     BorderImageSlice(Sides<BorderImageSliceValue>, bool),

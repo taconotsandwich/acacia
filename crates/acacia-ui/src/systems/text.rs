@@ -105,6 +105,13 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
         state.shaped_text_atlas_keys.clear();
         state.measure_cache.clear();
         state.geometry_cache.clear();
+        // A derived box holds its own shape rather than an entry in the table
+        // just cleared, so the shape and the key that would have let it be
+        // kept are dropped here instead.
+        for (_slot, derived) in state.generated.iter_mut() {
+            derived.shaped = None;
+            derived.shape_key = None;
+        }
         mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY | DirtyFlags::LAYOUT_DIRTY);
     }
 }
@@ -120,6 +127,17 @@ fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
         if is_text || derives_text {
             state.nodes[i].mark(flags);
         }
+    }
+    // A derived box is drawn when its owner is, and its glyphs need placing in
+    // the atlas again for the same reason a node's do, so the owner carries
+    // the flags and the box gives up the placement it had.
+    let mut owners: Vec<u32> = Vec::new();
+    for (&(owner, _slot), derived) in state.generated.iter_mut() {
+        derived.atlas_key = None;
+        owners.push(owner);
+    }
+    for owner in owners {
+        state.nodes[owner as usize].mark(flags);
     }
 }
 
@@ -175,6 +193,18 @@ pub fn ui_text_shaping_system(world: &mut World) {
             if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
                 state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
             }
+        }
+        // A derived box has no node index to be looked up under, so its own
+        // shape key is what says whether its glyphs are already placed.
+        for (_slot, derived) in state.generated.iter_mut() {
+            if derived.shape_key.is_none() || derived.atlas_key == derived.shape_key {
+                continue;
+            }
+            let Some(shaped) = derived.shaped.as_mut() else {
+                continue;
+            };
+            populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
+            derived.atlas_key.clone_from(&derived.shape_key);
         }
     }
 }

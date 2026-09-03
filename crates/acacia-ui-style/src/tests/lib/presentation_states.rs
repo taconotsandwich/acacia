@@ -182,15 +182,17 @@ fn the_control_states_are_read_from_the_tree_rather_than_from_a_flag() {
 }
 
 #[test]
-fn selection_is_the_only_fragment_a_selector_names() {
+fn the_engine_names_three_fragments_and_no_others() {
     let dom = PresentationDom::one("p");
 
-    assert_eq!(
-        match_selector_text(&dom, 0, "p::selection"),
-        Ok(None),
-        "a fragment selector parses, and asks nothing about the element"
-    );
-    for selector in ["p::before", "p::after", "p::first-line", "p::unknown"] {
+    for selector in ["p::selection", "p::before", "p::after"] {
+        assert_eq!(
+            match_selector_text(&dom, 0, selector),
+            Ok(None),
+            "a fragment selector parses, and asks nothing about the element"
+        );
+    }
+    for selector in ["p::first-line", "p::marker", "p::unknown"] {
         assert!(
             match_selector_text(&dom, 0, selector).is_err(),
             "{selector} names a fragment the engine does not have"

@@ -58,10 +58,10 @@ const PSEUDO_CLASSES: &[&str] = &[
 ];
 
 /// Pseudo-elements the engine gives a style of its own, in
-/// [`crate::selector::PseudoElement`] order. The derived boxes are not here:
-/// the runtime owns them, but no selector parses their names yet, so nothing
-/// an author writes can reach one.
-const PSEUDO_ELEMENTS: &[&str] = &["selection"];
+/// [`crate::selector::PseudoElement`] order. These three are all of them: a
+/// name CSS defines and this engine does not is refused by the selector
+/// parser, so nothing an author writes can reach anything not named here.
+const PSEUDO_ELEMENTS: &[&str] = &["before", "after", "selection"];
 
 /// Every style surface an author may write.
 ///

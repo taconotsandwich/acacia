@@ -136,4 +136,6 @@ public enum UiPropertyId : uint
     ObjectFit = 210,
     ObjectPosition = 211,
     ImageRendering = 212,
+
+    Content = 220,
 }

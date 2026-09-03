@@ -214,6 +214,18 @@ impl InlineLayoutState {
     pub(crate) fn manages(&self, node: u32) -> bool {
         self.managed_by.contains_key(&node)
     }
+
+    /// Whether the boxes at `node` are this formatter's rather than the
+    /// document's: it is the root of an inline formatting context, whose
+    /// children hang off an anonymous context box, or it sits inside one and
+    /// contributes fragments rather than a box.
+    ///
+    /// Whatever answers `true` here has no place among its owner's layout
+    /// children for anything else to be put into, which is why nothing else
+    /// puts a box there.
+    pub(crate) fn formats(&self, node: u32) -> bool {
+        self.contexts.contains_key(&node) || self.manages(node)
+    }
 }
 
 /// Editor-only debug overlay: a single outline rectangle the UI paint path

@@ -9,16 +9,19 @@
 //! it. Only its owner can, and only through this module.
 //!
 //! What decides a box exists is its own `content`: a style whose content is
-//! `None` is no box at all. Nothing computes a content yet -- no selector
-//! parses a pseudo element -- so no document has a derived box, and the
-//! machinery below is what the commit that makes them authorable plugs into.
+//! `None` is no box at all. What the box holds is that same value, so a box is
+//! also a piece of text, measured, shaped and drawn like any other -- but one
+//! that belongs to its owner rather than to a node of its own, which is why
+//! its shape is kept here instead of in the instance's shaped-text table.
 
 use std::collections::HashMap;
 
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::{damage_between, ComputedStyle, GeneratedContent, PseudoElement};
+use acacia_ui_text::ShapedText;
 
 use super::MountedUiInstance;
+use crate::canvas_state::TextMeasureKey;
 
 /// One derived box.
 pub(crate) struct GeneratedBox {
@@ -27,6 +30,16 @@ pub(crate) struct GeneratedBox {
     pub(crate) computed_style: ComputedStyle,
     /// The box's node in the layout tree, a child of its owner's node.
     pub(crate) taffy_node: taffy::NodeId,
+    /// The box's text, shaped at the width the last layout gave it. `None`
+    /// until a layout with a font system behind it has shaped it.
+    pub(crate) shaped: Option<ShapedText>,
+    /// What [`Self::shaped`] was shaped from: text, font, width and everything
+    /// else that decides where the glyphs land. A box whose key is unchanged
+    /// is not shaped again.
+    pub(crate) shape_key: Option<TextMeasureKey>,
+    /// The shape whose glyphs already have atlas regions and the UVs those
+    /// imply, so a box is placed in the atlas once per shape.
+    pub(crate) atlas_key: Option<TextMeasureKey>,
 }
 
 /// Every derived box of one mounted document, keyed by the node it belongs to
@@ -40,12 +53,45 @@ pub(crate) struct GeneratedBox {
 #[derive(Default)]
 pub(crate) struct GeneratedBoxes {
     boxes: HashMap<(u32, PseudoElement), GeneratedBox>,
+    /// Which derived box each layout node is.
+    ///
+    /// Taffy hands a measure hook a layout node and the context that node
+    /// carries, and the context a derived box carries is its owner's index --
+    /// which alone cannot say whether the node is the owner or a box of it.
+    /// This is the other half of that answer, and the only reason it exists.
+    at_node: HashMap<taffy::NodeId, (u32, PseudoElement)>,
 }
 
 impl GeneratedBoxes {
     /// The box at one slot of one owner, when there is one.
     pub(crate) fn get(&self, owner: u32, slot: PseudoElement) -> Option<&GeneratedBox> {
         self.boxes.get(&(owner, slot))
+    }
+
+    /// The derived box one layout node is, when it is one.
+    pub(crate) fn at_layout_node(&self, node: taffy::NodeId) -> Option<&GeneratedBox> {
+        self.boxes.get(self.at_node.get(&node)?)
+    }
+
+    /// Every derived box, for a pass that has something to do to all of them.
+    pub(crate) fn iter_mut(
+        &mut self,
+    ) -> impl Iterator<Item = (&(u32, PseudoElement), &mut GeneratedBox)> {
+        self.boxes.iter_mut()
+    }
+
+    /// Put `owner`'s derived boxes around `children`.
+    ///
+    /// Whoever rebuilds an owner's layout children rebuilds them from the
+    /// document, which says nothing about derived boxes; this is what puts
+    /// them back, in the places their slots name.
+    pub(crate) fn bracket(&self, owner: u32, children: &mut Vec<taffy::NodeId>) {
+        if let Some(before) = self.get(owner, PseudoElement::Before) {
+            children.insert(0, before.taffy_node);
+        }
+        if let Some(after) = self.get(owner, PseudoElement::After) {
+            children.push(after.taffy_node);
+        }
     }
 }
 
@@ -79,6 +125,7 @@ impl MountedUiInstance {
                     self.layout_tree.remove_child(parent, existing.taffy_node);
                 }
                 self.layout_tree.remove_node(existing.taffy_node);
+                self.generated.at_node.remove(&existing.taffy_node);
                 self.mark_dirty(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
                 true
             }
@@ -97,11 +144,15 @@ impl MountedUiInstance {
                     .layout_tree
                     .add_node(computed_to_taffy(&computed_style), owner);
                 self.layout_tree.insert_child_at(parent, index, taffy_node);
+                self.generated.at_node.insert(taffy_node, (owner, slot));
                 self.generated.boxes.insert(
                     (owner, slot),
                     GeneratedBox {
                         computed_style,
                         taffy_node,
+                        shaped: None,
+                        shape_key: None,
+                        atlas_key: None,
                     },
                 );
                 self.mark_dirty(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
@@ -110,14 +161,11 @@ impl MountedUiInstance {
             (Some(existing), Some(computed_style)) => {
                 let changed = existing.computed_style != computed_style;
                 if changed {
-                    let mut damage =
+                    // `content` states its own damage on its registry row, so
+                    // a box holding different text is laid out and drawn again
+                    // for the same reason a differently sized one is.
+                    let damage =
                         DirtyFlags::from(damage_between(&existing.computed_style, &computed_style));
-                    // `content` is the one thing about a derived box that is
-                    // not a longhand of its owner's style, so what it costs is
-                    // stated here: different content is a different box.
-                    if existing.computed_style.content != computed_style.content {
-                        damage |= DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY;
-                    }
                     self.layout_tree
                         .set_style(existing.taffy_node, computed_to_taffy(&computed_style));
                     self.mark_dirty(owner, damage);
@@ -126,7 +174,7 @@ impl MountedUiInstance {
                     (owner, slot),
                     GeneratedBox {
                         computed_style,
-                        taffy_node: existing.taffy_node,
+                        ..existing
                     },
                 );
                 changed

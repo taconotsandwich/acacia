@@ -208,7 +208,7 @@ pub(super) fn emit_node_geometry_with_opacity(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn append_shaped_text(
+pub(super) fn append_shaped_text(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,

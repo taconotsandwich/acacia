@@ -1,6 +1,6 @@
 use super::*;
-use crate::specified::Declaration;
 use crate::selector::DomAccess;
+use crate::specified::Declaration;
 
 /// Resolve one element of a document shown on an ordinary surface that is laid
 /// out in no viewport: a test that writes no viewport-relative unit and no
@@ -142,6 +142,11 @@ impl DomAccess for TestDom {
             .iter()
             .find(|(attribute_name, _)| attribute_name == name)
             .map(|(_, value)| value.as_str())
+    }
+    /// Every attribute a test document carries was written on it, so the two
+    /// answers are the same one. A mounted document is what separates them.
+    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        self.attribute(idx, name)
     }
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
         &self.nodes[idx as usize].inline_style

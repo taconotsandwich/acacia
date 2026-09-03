@@ -179,6 +179,39 @@ pub(crate) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Resu
         .map_err(|_: ParseError<'i, ()>| ())
 }
 
+/// `none | <string> | attr(<ident>)`: what a derived box holds.
+///
+/// The three answers are the three a box can be given: no box, a box holding
+/// the text the author wrote, and a box holding what the document gave one
+/// attribute of the owner. `attr()` names the attribute here and is read
+/// later, against the element the rule was written on, because the parser has
+/// no element. Anything else -- a counter, an image, a list of pieces -- is
+/// refused, so a rule asking for one is dropped with a diagnostic instead of
+/// deriving a box that shows something other than what was asked for.
+pub(crate) fn parse_content<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GeneratedContent, ()> {
+    if let Ok(text) = input.try_parse(|i| i.expect_string().map(|text| text.as_ref().to_owned())) {
+        return Ok(GeneratedContent::Text(text));
+    }
+    if input
+        .try_parse(|i| i.expect_function_matching("attr"))
+        .is_ok()
+    {
+        let name = input
+            .parse_nested_block(|inner| {
+                inner
+                    .expect_ident()
+                    .map(|name| name.as_ref().to_owned())
+                    .map_err(|error| error.into())
+            })
+            .map_err(|_: ParseError<'i, ()>| ())?;
+        return Ok(GeneratedContent::Attr(name));
+    }
+    input
+        .expect_ident_matching("none")
+        .map(|()| GeneratedContent::None)
+        .map_err(|_| ())
+}
+
 pub(crate) fn parse_background_size<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundSize, ()> {

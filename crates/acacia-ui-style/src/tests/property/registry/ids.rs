@@ -120,6 +120,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (210, "object-fit", "contain"),
     (211, "object-position", "left 25%"),
     (212, "image-rendering", "pixelated"),
+    (220, "content", "\"mark\""),
 ];
 
 #[test]
