@@ -23,6 +23,19 @@ fn resource(source: &str, destination: Option<&str>) -> BundleResource {
     BundleResource {
         source: source.to_string(),
         destination: destination.map(str::to_string),
+        platforms: Vec::new(),
+    }
+}
+
+fn resource_for_platforms(
+    source: &str,
+    destination: Option<&str>,
+    platforms: &[&str],
+) -> BundleResource {
+    BundleResource {
+        source: source.to_string(),
+        destination: destination.map(str::to_string),
+        platforms: platforms.iter().map(|token| token.to_string()).collect(),
     }
 }
 
@@ -69,6 +82,28 @@ fn editor_play_staging_skips_a_library_declared_for_another_platform() {
     assert!(
         !payload_dir.join("vision.dll").exists(),
         "a Windows-only library must not be staged for a macOS play session"
+    );
+}
+
+#[test]
+fn editor_play_staging_skips_a_resource_declared_for_another_platform() {
+    let project = TempDir::new().unwrap();
+    let payload = TempDir::new().unwrap();
+    let payload_dir = payload.path().join("native-payload");
+    let bundle = BundleSection {
+        resources: vec![resource_for_platforms(
+            "models/windows-only.bin",
+            Some("Models/windows-only.bin"),
+            &["windows"],
+        )],
+        ..BundleSection::default()
+    };
+
+    stage_editor_play_native_payload(project.path(), &bundle, "macos", &payload_dir).unwrap();
+
+    assert!(
+        !payload_dir.exists(),
+        "an incompatible resource must be skipped before its source is inspected"
     );
 }
 
@@ -148,6 +183,19 @@ fn a_library_declared_for_linux_applies_to_every_linux_distribution_token() {
         );
     }
     assert!(!native_library_applies(&library, "macos"));
+}
+
+#[test]
+fn a_resource_declared_for_linux_applies_to_every_linux_distribution_token() {
+    let resource = resource_for_platforms("models/face.bin", None, &["linux"]);
+
+    for platform in ["linux", "steamos", "fedora", "ubuntu"] {
+        assert!(
+            resource_applies(&resource, platform),
+            "a 'linux' declaration must cover the '{platform}' token"
+        );
+    }
+    assert!(!resource_applies(&resource, "macos"));
 }
 
 #[test]

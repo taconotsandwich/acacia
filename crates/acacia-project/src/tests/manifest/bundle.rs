@@ -11,6 +11,7 @@ platforms = ["macos"]
 [[bundle.resource]]
 source = "native/AliasVision/Models/yolo/yolov11n-face.mlmodelc"
 destination = "Models/yolo/yolov11n-face.mlmodelc"
+platforms = ["macos", "ios"]
 
 [bundle.macos]
 entitlements = "native/AliasVision/Alias.entitlements"
@@ -34,6 +35,7 @@ LSUIElement = true
         vec![BundleResource {
             source: "native/AliasVision/Models/yolo/yolov11n-face.mlmodelc".to_string(),
             destination: Some("Models/yolo/yolov11n-face.mlmodelc".to_string()),
+            platforms: vec!["macos".to_string(), "ios".to_string()],
         }]
     );
     assert_eq!(
@@ -65,6 +67,7 @@ source = "native/AliasVision/Models/yolo/yolov11n-face.mlmodelc"
         manifest.bundle.resources[0].destination.as_deref(),
         Some("yolov11n-face.mlmodelc")
     );
+    assert!(manifest.bundle.resources[0].platforms.is_empty());
 }
 
 #[test]

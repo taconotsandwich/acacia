@@ -70,7 +70,7 @@ pub fn bundle_macos(
             &contents.join("Frameworks"),
             &mut destinations,
         )?;
-        stage_resources(project_dir, bundle, &resources, &mut destinations)?;
+        stage_resources(project_dir, bundle, "macos", &resources, &mut destinations)?;
 
         let plist = build_info_plist(app_name, &bundle.macos.info_plist)?;
         std::fs::write(contents.join("Info.plist"), plist)?;
@@ -110,7 +110,13 @@ pub fn bundle_windows(
             bundle_dir,
             &mut destinations,
         )?;
-        stage_resources(project_dir, bundle, bundle_dir, &mut destinations)
+        stage_resources(
+            project_dir,
+            bundle,
+            "windows",
+            bundle_dir,
+            &mut destinations,
+        )
     })
 }
 
@@ -145,7 +151,7 @@ pub fn bundle_linux(
             &bundle_dir.join("scripts"),
         )?;
         stage_native_libraries(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
-        stage_resources(project_dir, bundle, bundle_dir, &mut destinations)?;
+        stage_resources(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
 
         let script = format!("#!/bin/sh\ncd \"$(dirname \"$0\")\"\n./{}\n", app_name);
         std::fs::write(&script_path, script)?;

@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
 
-use crate::manifest::{BundleNativeLibrary, BundleSection};
+use crate::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
 
 /// Destinations already claimed during one staging pass, mapped to the
 /// declaration that claimed them, so a second declaration writing to the same
@@ -72,15 +72,20 @@ pub fn stage_native_libraries(
     Ok(())
 }
 
-/// Copy every declared resource into `resources_dir` at its declared
-/// destination, preserving directory trees intact.
+/// Copy every declared resource that applies to `platform` into
+/// `resources_dir` at its declared destination, preserving directory trees
+/// intact.
 pub fn stage_resources(
     project_dir: &Path,
     bundle: &BundleSection,
+    platform: &str,
     resources_dir: &Path,
     destinations: &mut StagedDestinations,
 ) -> Result<(), Error> {
     for resource in &bundle.resources {
+        if !resource_applies(resource, platform) {
+            continue;
+        }
         let source = declared_source_path(project_dir, "resource", &resource.source)?;
         let metadata = declared_source_metadata("resource", &resource.source, &source)?;
         let destination = match resource.destination.as_deref() {
@@ -158,7 +163,13 @@ pub fn stage_editor_play_native_payload(
         payload_dir,
         &mut destinations,
     )?;
-    stage_resources(project_dir, bundle, payload_dir, &mut destinations)
+    stage_resources(
+        project_dir,
+        bundle,
+        platform,
+        payload_dir,
+        &mut destinations,
+    )
 }
 
 /// The platform token a declaration must name to apply to the host this build
@@ -176,8 +187,18 @@ pub const fn host_platform_token() -> &'static str {
 /// Whether `library` is declared for `platform`. An empty platform list means
 /// every platform.
 pub fn native_library_applies(library: &BundleNativeLibrary, platform: &str) -> bool {
-    library.platforms.is_empty()
-        || library.platforms.iter().any(|declared| {
+    platform_list_applies(&library.platforms, platform)
+}
+
+/// Whether `resource` is declared for `platform`. An empty platform list
+/// means every platform.
+pub fn resource_applies(resource: &BundleResource, platform: &str) -> bool {
+    platform_list_applies(&resource.platforms, platform)
+}
+
+fn platform_list_applies(platforms: &[String], platform: &str) -> bool {
+    platforms.is_empty()
+        || platforms.iter().any(|declared| {
             declared == platform || (is_linux_platform(platform) && declared == "linux")
         })
 }

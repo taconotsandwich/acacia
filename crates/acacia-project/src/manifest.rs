@@ -113,6 +113,9 @@ pub struct BundleResource {
 
     #[serde(default)]
     pub destination: Option<String>,
+
+    #[serde(default)]
+    pub platforms: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
