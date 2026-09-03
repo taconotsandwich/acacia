@@ -2,26 +2,28 @@
 //! decoration for `<toggle>`, `<slider>`, `<input>`, and `<button>` controls.
 //!
 //! This module is deliberately scripting-free. Control state lives on the
-//! runtime DOM instance -- `checked`/`value`/`min`/`max` as attributes, the
-//! input's text as an ordered text child, focus/caret as canvas-level runtime state --
-//! and is never written back to the authored `.html`. The authored markup only
-//! seeds the *initial* state; interaction mutates the in-memory canvas, and a
-//! document reload rebuilds from the authored document, resetting everything to
-//! the authored baseline (see `replace_canvas_state_document`).
+//! mounted instance -- `checked`/`value`/`min`/`max` as mounted values, the
+//! input's text as an ordered text child, focus/caret as canvas-level runtime
+//! state -- and is never written back to the authored document. The authored
+//! markup only seeds the *initial* state; interaction mutates the mounted
+//! instance, and a document reload mounts the authored document again,
+//! resetting everything to the authored baseline (see
+//! `replace_canvas_state_document`).
 //!
-//! The `is_checked`/`is_disabled` accessors this module reads from live on
-//! `DomNode`; they also expose control state to `:checked`/`:disabled` style
-//! matching. Native decoration supplies fixed accent colours for plain authored
-//! control templates, while pseudo-class rules can customize those states.
+//! The `is_checked`/`is_disabled` accessors this module reads answer from the
+//! mounted values; they also expose control state to `:checked`/`:disabled`
+//! style matching. Native decoration supplies fixed accent colours for plain
+//! authored control templates, while pseudo-class rules can customize those
+//! states.
 
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText};
 
-use crate::canvas_state::{UICanvasState, UiTextComposition};
-use crate::dom::{DomNode, DomTree};
+use crate::canvas_state::UiTextComposition;
 use crate::geometry_cache::NodeGeometry;
+use crate::mounted::{MountedDom, MountedUiInstance};
 
 /// Accent fill for a checked toggle and the played portion of a slider track.
 /// Matches the authoring button accent (`#2f6fed`).
@@ -54,10 +56,10 @@ pub(super) enum ControlKind {
     TextInput,
 }
 
-/// Classify a DOM node as an interactive control, or `None` for a plain
+/// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
-pub(super) fn control_kind(node: &DomNode) -> Option<ControlKind> {
-    match node.tag.as_str() {
+pub(super) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
+    match view.node(idx).tag.as_str() {
         "button" => Some(ControlKind::Button),
         "toggle" => Some(ControlKind::Toggle),
         "slider" => Some(ControlKind::Slider),
@@ -69,14 +71,13 @@ pub(super) fn control_kind(node: &DomNode) -> Option<ControlKind> {
 /// Walk from `start` up through ancestors to the nearest enabled interactive
 /// control (self included). A disabled control is skipped so it does not
 /// respond to input; an enabled control ancestor may still handle the event.
-pub(super) fn nearest_interactive_control(dom: &DomTree, start: u32) -> Option<u32> {
+pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        let node = &dom.nodes[idx as usize];
-        if control_kind(node).is_some() && !node.is_disabled() {
+        if control_kind(view, idx).is_some() && !view.is_disabled(idx) {
             return Some(idx);
         }
-        current = node.parent;
+        current = view.parent(idx);
     }
     None
 }
@@ -85,21 +86,20 @@ pub(super) fn nearest_interactive_control(dom: &DomTree, start: u32) -> Option<u
 /// Events targeted at descendants of disabled controls are suppressed as a
 /// unit; otherwise a nested decorative element could still activate the
 /// disabled control's enabled ancestor or leak pointer events to consumers.
-pub(super) fn is_within_disabled_control(dom: &DomTree, start: u32) -> bool {
+pub(super) fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        let node = &dom.nodes[idx as usize];
-        if control_kind(node).is_some() && node.is_disabled() {
+        if control_kind(view, idx).is_some() && view.is_disabled(idx) {
             return true;
         }
-        current = node.parent;
+        current = view.parent(idx);
     }
     false
 }
 
 /// Absolute layout rect of a node in canvas space, including every ancestor's
 /// child scroll offset through the shared paint/hit-test coordinate path.
-pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<LayoutResult> {
+pub(super) fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Option<LayoutResult> {
     state.layout_rect(idx)
 }
 
@@ -107,31 +107,31 @@ pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<La
 // Slider
 // ---------------------------------------------------------------------------
 
-fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
-    node.attribute(name)
+fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> f32 {
+    view.value(idx, name)
         .and_then(acacia_ui_controls::parse_value)
         .unwrap_or(default)
 }
 
 /// The slider's `(min, max)` range, defaulting to `0.0..=1.0` to match the C#
 /// `Slider` control. A `max` below `min` collapses to a zero-width range.
-pub(super) fn slider_range(node: &DomNode) -> (f32, f32) {
-    let min = parse_attr_f32(node, "min", 0.0);
-    let max = parse_attr_f32(node, "max", 1.0);
+pub(super) fn slider_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
+    let min = parse_value_f32(view, idx, "min", 0.0);
+    let max = parse_value_f32(view, idx, "max", 1.0);
     acacia_ui_controls::normalize(min, max)
 }
 
 /// The slider's current value, clamped into its range. Absent `value` reads as
 /// `min`.
-pub(super) fn slider_value(node: &DomNode) -> f32 {
-    let (min, max) = slider_range(node);
-    parse_attr_f32(node, "value", min).clamp(min, max)
+pub(super) fn slider_value(view: MountedDom<'_>, idx: u32) -> f32 {
+    let (min, max) = slider_range(view, idx);
+    parse_value_f32(view, idx, "value", min).clamp(min, max)
 }
 
 /// The slider's fill fraction in `0.0..=1.0`.
-pub(super) fn slider_fraction(node: &DomNode) -> f32 {
-    let (min, max) = slider_range(node);
-    acacia_ui_controls::fraction_of_value(min, max, slider_value(node))
+pub(super) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
+    let (min, max) = slider_range(view, idx);
+    acacia_ui_controls::fraction_of_value(min, max, slider_value(view, idx))
 }
 
 /// Stream a computed slider value into the `value` attribute in canonical form,
@@ -141,14 +141,12 @@ pub(super) fn slider_fraction(node: &DomNode) -> f32 {
 /// Reports the value it wrote, and `None` when the slider already held it, so a
 /// caller publishes one change action per actual change rather than one per
 /// frame the pointer is held still.
-fn write_slider_value(state: &mut UICanvasState, idx: u32, value: f32) -> Option<f32> {
+fn write_slider_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
     let formatted = acacia_ui_controls::format_canonical(value);
-    let node = &mut state.dom.nodes[idx as usize];
-    if node.attribute("value") == Some(formatted.as_str()) {
+    if !state.set_value_at(idx, "value", &formatted) {
         return None;
     }
-    node.set_attribute("value", &formatted);
-    state.dom.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+    state.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
     Some(value)
 }
 
@@ -157,12 +155,12 @@ fn write_slider_value(state: &mut UICanvasState, idx: u32, value: f32) -> Option
 /// track clamp to `min`/`max`, which is what gives click-on-track and
 /// drag-past-the-edge their expected behaviour.
 pub(super) fn set_slider_value_from_pointer(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     idx: u32,
     pointer_x: f32,
 ) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
-    let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
+    let (min, max) = slider_range(state.view(), idx);
     let value =
         acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
     write_slider_value(state, idx, value)
@@ -171,13 +169,13 @@ pub(super) fn set_slider_value_from_pointer(
 /// Nudge a focused slider's value by a keyboard step and write the clamped
 /// result back through the same streaming path as the pointer driver.
 pub(super) fn step_slider_value(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     idx: u32,
     op: acacia_ui_controls::StepOp,
 ) -> Option<f32> {
-    let node = &state.dom.nodes[idx as usize];
-    let (min, max) = slider_range(node);
-    let stepped = acacia_ui_controls::step_value(slider_value(node), min, max, op);
+    let view = state.view();
+    let (min, max) = slider_range(view, idx);
+    let stepped = acacia_ui_controls::step_value(slider_value(view, idx), min, max, op);
     write_slider_value(state, idx, stepped)
 }
 
@@ -199,8 +197,8 @@ pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usi
 
 /// Whether this node is a text input, the only control with display text that
 /// is derived rather than stored as an ordered text child.
-pub(super) fn is_text_input(node: &DomNode) -> bool {
-    control_kind(node) == Some(ControlKind::TextInput)
+pub(super) fn is_text_input(view: MountedDom<'_>, idx: u32) -> bool {
+    control_kind(view, idx) == Some(ControlKind::TextInput)
 }
 
 /// The placeholder a text input displays right now, or `None` when it holds a
@@ -211,20 +209,19 @@ pub(super) fn is_text_input(node: &DomNode) -> bool {
 /// so the hint never enters the document, the control value, or the text a
 /// script reads back through `direct_text_content`.
 pub(super) fn placeholder_display_text<'a>(
-    dom: &'a DomTree,
+    view: MountedDom<'a>,
     composition: Option<&UiTextComposition>,
     idx: u32,
 ) -> Option<&'a str> {
-    let node = &dom.nodes[idx as usize];
-    if !is_text_input(node) {
+    if !is_text_input(view, idx) {
         return None;
     }
     let preedit = composition
         .filter(|active| active.control == idx)
         .map_or("", |active| active.preedit.as_str());
-    let value = dom.direct_text_content(idx).unwrap_or_default();
+    let value = view.direct_text_content(idx).unwrap_or_default();
     acacia_ui_controls::placeholder_display(
-        node.attribute("placeholder").unwrap_or_default(),
+        view.value(idx, "placeholder").unwrap_or_default(),
         &value,
         preedit,
     )
@@ -233,8 +230,9 @@ pub(super) fn placeholder_display_text<'a>(
 /// The display text a text input derives instead of storing in the DOM: the IME
 /// composition while composing, otherwise the placeholder of an empty field.
 /// `None` means the control paints its committed text children as authored.
-pub(super) fn control_display_text(state: &UICanvasState, idx: u32) -> Option<String> {
-    if !is_text_input(&state.dom.nodes[idx as usize]) {
+pub(super) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Option<String> {
+    let view = state.view();
+    if !is_text_input(view, idx) {
         return None;
     }
     if let Some(composition) = state
@@ -242,16 +240,16 @@ pub(super) fn control_display_text(state: &UICanvasState, idx: u32) -> Option<St
         .as_ref()
         .filter(|active| active.control == idx)
     {
-        let committed = state.dom.direct_text_content(idx).unwrap_or_default();
+        let committed = view.direct_text_content(idx).unwrap_or_default();
         return Some(composition.display_text(&committed));
     }
-    placeholder_display_text(&state.dom, None, idx).map(str::to_owned)
+    placeholder_display_text(view, None, idx).map(str::to_owned)
 }
 
 /// Drop the derived shape stored under a control's own node index. Called when
 /// the derived text disappears -- a composition commits or cancels, or a value
 /// arrives and takes the field's display back from its placeholder.
-pub(super) fn remove_control_display_shape(state: &mut UICanvasState, control: u32) {
+pub(super) fn remove_control_display_shape(state: &mut MountedUiInstance, control: u32) {
     state.shaped_text.remove(&control);
     state.shaped_text_keys.remove(&control);
     state.shaped_text_atlas_keys.remove(&control);
@@ -298,13 +296,15 @@ fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> 
 /// base geometry does.
 pub(super) fn append_control_parts(
     geo: &mut NodeGeometry,
-    node: &DomNode,
+    view: MountedDom<'_>,
+    idx: u32,
     layout: &LayoutResult,
     text_input: TextInputPaintState<'_>,
     opacity: f32,
 ) {
-    match control_kind(node) {
-        Some(ControlKind::Toggle) if node.is_checked() => {
+    let style = view.style(idx);
+    match control_kind(view, idx) {
+        Some(ControlKind::Toggle) if view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
             let width = (layout.width - 2.0 * inset).max(0.0);
             let height = (layout.height - 2.0 * inset).max(0.0);
@@ -319,7 +319,7 @@ pub(super) fn append_control_parts(
             }
         }
         Some(ControlKind::Slider) => {
-            let fraction = slider_fraction(node);
+            let fraction = slider_fraction(view, idx);
             let fill_width = layout.width * fraction;
             if fill_width > 0.0 && layout.height > 0.0 {
                 geo.control_rects.push(fill_rect(
@@ -345,18 +345,17 @@ pub(super) fn append_control_parts(
                 .and_then(|shaped| shaped.lines.first())
                 .map(shaped_line_width)
                 .unwrap_or(0.0);
-            let offset =
-                text_align_offset_x(node.computed_style.text_align, layout.width, line_width);
+            let offset = text_align_offset_x(style.text_align, layout.width, line_width);
             let caret_x =
                 layout.x + offset + caret_offset_x(shaped, text_input.text, text_input.caret);
             let (caret_y, caret_h) = match shaped.and_then(|shaped| shaped.lines.first()) {
                 Some(line) => (layout.y + line.y, line.line_height.max(1.0)),
                 None => {
-                    let height = node.computed_style.font_size.max(1.0);
+                    let height = style.font_size.max(1.0);
                     (layout.y + ((layout.height - height) * 0.5).max(0.0), height)
                 }
             };
-            let color = node.computed_style.color;
+            let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
             if let (Some(line), Some(range)) = (
                 shaped.and_then(|shaped| shaped.lines.first()),

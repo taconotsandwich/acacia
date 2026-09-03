@@ -45,7 +45,8 @@ pub use pseudo::PseudoState;
 pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
 pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,
-    DeclarationTarget, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic, StyleRefusal,
+    DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
+    StyleRefusal,
 };
 pub use units::{Dependencies as UnitDependencies, Viewport, INITIAL_FONT_SIZE};
 

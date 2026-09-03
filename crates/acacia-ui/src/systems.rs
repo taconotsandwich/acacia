@@ -7,7 +7,7 @@ use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
 use crate::action_stream::UiActionStream;
-use crate::dom::DomTree;
+use crate::mounted::MountedDom;
 
 mod canvas_sync;
 mod controls;
@@ -20,35 +20,25 @@ mod paint;
 mod style;
 mod text;
 
-fn for_each_child_in_paint_order(dom: &DomTree, parent: u32, mut visit: impl FnMut(u32)) {
-    let children = &dom.nodes[parent as usize].children;
+fn for_each_child_in_paint_order(view: MountedDom<'_>, parent: u32, mut visit: impl FnMut(u32)) {
+    let children = view.children(parent);
     let Some(&first) = children.first() else {
         return;
     };
-    let first_order = dom.nodes[first as usize]
-        .computed_style
-        .z_index
-        .paint_order();
-    if children.iter().skip(1).all(|child| {
-        dom.nodes[*child as usize]
-            .computed_style
-            .z_index
-            .paint_order()
-            == first_order
-    }) {
+    let first_order = view.style(first).z_index.paint_order();
+    if children
+        .iter()
+        .skip(1)
+        .all(|child| view.style(*child).z_index.paint_order() == first_order)
+    {
         for &child in children {
             visit(child);
         }
         return;
     }
 
-    let mut ordered = children.clone();
-    ordered.sort_by_key(|child| {
-        dom.nodes[*child as usize]
-            .computed_style
-            .z_index
-            .paint_order()
-    });
+    let mut ordered = children.to_vec();
+    ordered.sort_by_key(|child| view.style(*child).z_index.paint_order());
     for child in ordered {
         visit(child);
     }
@@ -57,21 +47,25 @@ fn for_each_child_in_paint_order(dom: &DomTree, parent: u32, mut visit: impl FnM
 #[cfg(test)]
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 #[cfg(test)]
-use crate::canvas_state::{UICanvasState, UiDocumentStore, UiFontAssets};
+use crate::canvas_state::UiFontAssets;
 #[cfg(test)]
-use crate::geometry_cache::{GeometryCache, NodeGeometry};
+use crate::dom::DomTree;
+#[cfg(test)]
+use crate::geometry_cache::NodeGeometry;
 #[cfg(test)]
 use crate::integration::ResolvedUiImage;
+#[cfg(test)]
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 #[cfg(test)]
 use crate::{css_loader::CascadingStyleSheets, transition};
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
+use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 #[cfg(test)]
 use acacia_ui_paint::{
-    BatchKind, PaintList, UiBatch, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
-    UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, UiBatch, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
+    UiWorldSpaceDrawList,
 };
 #[cfg(test)]
 use acacia_ui_style::{Display, TextAlign, Viewport};
@@ -207,7 +201,7 @@ pub(super) fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameCont
 pub(super) fn push_ui_action(
     stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
-    node: u32,
+    source: UiActionSource,
     window: WindowId,
     kind: UiActionKind,
     modifiers: UiActionModifiers,
@@ -218,12 +212,31 @@ pub(super) fn push_ui_action(
     };
     stream.push(
         canvas,
-        node,
+        source.node,
+        source.element,
         window.0,
         kind,
         modifiers,
         UiActionPayload::new(payload),
     );
+}
+
+/// The element one action is addressed to: the node a direct in-process
+/// consumer reads, and the handle every language surface reads.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct UiActionSource {
+    pub(super) node: u32,
+    pub(super) element: acacia_ui_api::UiElementId,
+}
+
+impl UiActionSource {
+    /// The source `node` of `instance` is.
+    pub(super) fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        Self {
+            node,
+            element: instance.identify(node),
+        }
+    }
 }
 
 #[cfg(test)]

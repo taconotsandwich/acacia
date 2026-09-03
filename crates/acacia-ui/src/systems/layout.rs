@@ -10,8 +10,8 @@ use acacia_ui_text::{
     InlinePreparation, LineOverflow, ShapedText, TextAttributes, TextShaper,
 };
 
-use crate::canvas_state::{TextMeasureKey, UICanvasState, UiDocumentStore};
-use crate::dom::DomTree;
+use crate::canvas_state::TextMeasureKey;
+use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
@@ -51,12 +51,7 @@ pub fn ui_layout_system(world: &mut World) {
             mark_canvas_layout_dirty(state);
             state.last_layout_size = Some([canvas_w, canvas_h]);
         }
-        let has_dirty = state
-            .dom
-            .nodes
-            .iter()
-            .any(|n| n.dirty.intersects(DirtyFlags::LAYOUT_DIRTY));
-        if !has_dirty {
+        if !state.any_dirty(DirtyFlags::LAYOUT_DIRTY) {
             continue;
         }
 
@@ -86,11 +81,11 @@ pub fn ui_layout_system(world: &mut World) {
         // those nodes LAYOUT_DIRTY so layout + measure rerun once the font
         // resource arrives; everything else clears.
         let font_missing = font_system.is_none();
-        for i in 0..state.dom.nodes.len() {
+        for i in 0..state.node_count() {
             let keep_dirty = font_missing
-                && (state.dom.nodes[i].is_text()
+                && (state.dom().nodes[i].is_text()
                     || crate::systems::controls::control_display_text(state, i as u32).is_some());
-            let node = &mut state.dom.nodes[i];
+            let node = &mut state.nodes[i];
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
@@ -100,20 +95,25 @@ pub fn ui_layout_system(world: &mut World) {
 }
 
 fn compute_canvas_layout(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     mut font_system: Option<&mut FontSystem>,
     canvas_w: f32,
     canvas_h: f32,
 ) {
-    let UICanvasState {
-        dom,
+    let MountedUiInstance {
+        document,
+        nodes,
         layout_tree,
         measure_cache,
         ..
     } = state;
+    let view = MountedDom {
+        dom: &document.dom,
+        nodes: &nodes[..],
+    };
     layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, _id, ctx, _style| {
         measure_text_node(
-            dom,
+            view,
             measure_cache,
             font_system.as_deref_mut(),
             known,
@@ -194,11 +194,10 @@ pub(super) fn line_overflow(text_overflow: TextOverflow, box_width: f32) -> Line
 /// block container's decision, and the property does not inherit, so a text
 /// node reads it from the element it flows in rather than from its own
 /// computed style.
-fn block_text_overflow(dom: &DomTree, node: u32) -> TextOverflow {
-    let node = dom.node(node);
-    match node.parent {
-        Some(parent) => dom.node(parent).computed_style.text_overflow,
-        None => node.computed_style.text_overflow,
+fn block_text_overflow(view: MountedDom<'_>, node: u32) -> TextOverflow {
+    match view.parent(node) {
+        Some(parent) => view.style(parent).text_overflow,
+        None => view.style(node).text_overflow,
     }
 }
 
@@ -254,7 +253,7 @@ pub(super) fn shaping_width(style: &ComputedStyle, available: f32) -> f32 {
 /// otherwise the definite `available.width`, otherwise unbounded.
 #[allow(clippy::too_many_arguments)]
 fn measure_text_node(
-    dom: &DomTree,
+    view: MountedDom<'_>,
     measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,
     font_system: Option<&mut FontSystem>,
     known: taffy::Size<Option<f32>>,
@@ -265,13 +264,13 @@ fn measure_text_node(
         return taffy::Size::ZERO;
     };
     let idx = ctx.dom_index;
-    let node = &dom.nodes[idx as usize];
-    let Some(text) = node.text() else {
+    let Some(text) = view.text(idx) else {
         return taffy::Size::ZERO;
     };
+    let style = view.style(idx);
 
-    let font_size = node.computed_style.font_size;
-    let line_height = node.computed_style.line_height.resolve(font_size);
+    let font_size = style.font_size;
+    let line_height = style.line_height.resolve(font_size);
 
     // Resolve the width taffy wants us to wrap at.
     let max_width = known.width.unwrap_or(match available.width {
@@ -289,7 +288,7 @@ fn measure_text_node(
         };
     };
 
-    let shape_width = shaping_width(&node.computed_style, max_width);
+    let shape_width = shaping_width(style, max_width);
     // Measuring never cuts: `text-overflow` states what a line that does not
     // fit its box looks like, not how wide the text wants to be, so the size
     // reported here is the size of the whole text either way.
@@ -297,15 +296,15 @@ fn measure_text_node(
         idx,
         width_bucket(shape_width),
         text,
-        &node.computed_style,
-        text_direction(&node.computed_style),
+        style,
+        text_direction(style),
         LineOverflow::Clip,
     );
     let shaped = match measure_cache.entry(key) {
         Entry::Occupied(entry) => entry.into_mut(),
         Entry::Vacant(entry) => entry.insert(shape_node_text(
             font_system,
-            &node.computed_style,
+            style,
             text,
             shape_width,
             LineOverflow::Clip,
@@ -373,21 +372,21 @@ fn shape_node_text(
 /// After layout settles, reshape any text node whose final layout width differs
 /// from the width it was last shaped at, so the stored (paint-facing) shape
 /// wraps at the node's actual box width.
-fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut FontSystem) {
-    for i in 0..state.dom.nodes.len() {
+fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+    for i in 0..state.node_count() {
         let idx = i as u32;
         if state.inline_layout.manages(idx) {
             continue;
         }
-        let Some(taffy_id) = state.dom.nodes[i].taffy_node else {
+        let Some(taffy_id) = state.nodes[i].taffy_node else {
             continue;
         };
-        let Some(text) = state.dom.nodes[i].text().map(str::to_owned) else {
+        let Some(text) = state.text_at(idx).map(str::to_owned) else {
             continue;
         };
         let box_width = state.layout_tree.layout(taffy_id).width;
-        let overflow = line_overflow(block_text_overflow(&state.dom, idx), box_width);
-        let style = &state.dom.nodes[i].computed_style;
+        let overflow = line_overflow(block_text_overflow(state.view(), idx), box_width);
+        let style = &state.nodes[i].computed_style;
         let final_width = shaping_width(style, box_width);
         let key = text_measure_key(
             idx,
@@ -409,7 +408,7 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         }
         let shaped = shape_node_text(
             font_system,
-            &state.dom.nodes[i].computed_style,
+            &state.nodes[i].computed_style,
             &text,
             final_width,
             overflow,
@@ -430,44 +429,38 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
 /// A control that derives nothing this frame drops any shape left over from the
 /// state it was in before, which is what makes a placeholder disappear the
 /// moment a value or a preedit takes the field's display.
-fn reshape_control_display_text(state: &mut UICanvasState, font_system: &mut FontSystem) {
-    for i in 0..state.dom.nodes.len() {
-        if !crate::systems::controls::is_text_input(&state.dom.nodes[i]) {
+fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+    for i in 0..state.node_count() {
+        let control = i as u32;
+        if !crate::systems::controls::is_text_input(state.view(), control) {
             continue;
         }
-        let control = i as u32;
         let Some(display) = crate::systems::controls::control_display_text(state, control) else {
             crate::systems::controls::remove_control_display_shape(state, control);
             continue;
         };
-        let node = &state.dom.nodes[i];
-        let Some(taffy_id) = node.taffy_node else {
+        let Some(taffy_id) = state.nodes[i].taffy_node else {
             continue;
         };
         let box_width = state.layout_tree.layout(taffy_id).width;
-        let final_width = shaping_width(&node.computed_style, box_width);
+        let style = state.style(control);
+        let final_width = shaping_width(style, box_width);
         // A control is the block container of the text it derives, so it states
         // its own `text-overflow` rather than reading a parent's.
-        let overflow = line_overflow(node.computed_style.text_overflow, box_width);
+        let overflow = line_overflow(style.text_overflow, box_width);
         let key = text_measure_key(
             control,
             width_bucket(final_width),
             &display,
-            &node.computed_style,
-            text_direction(&node.computed_style),
+            style,
+            text_direction(style),
             overflow,
         );
         if state.shaped_text_keys.get(&control) == Some(&key) {
             continue;
         }
         let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-            shape_node_text(
-                font_system,
-                &node.computed_style,
-                &display,
-                final_width,
-                overflow,
-            )
+            shape_node_text(font_system, style, &display, final_width, overflow)
         });
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(control, key);

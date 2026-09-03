@@ -11,7 +11,6 @@
 //! those frames, and a cursor that has fallen out of the retained window is
 //! answered with [`UiActionReadErrorData::CursorOverrun`], never with silence.
 
-mod identity;
 mod read;
 
 use std::collections::VecDeque;
@@ -22,8 +21,6 @@ use acacia_ui_api::{
     AbiType, UiActionEvent, UiActionKind, UiActionModifiers, UiActionPayload, UiElementId,
     UiStringRef, UI_ABI_MAX_ACTION_COUNT,
 };
-
-use identity::UiMountedIdentities;
 
 /// How many frames of semantic actions the stream retains.
 ///
@@ -73,7 +70,6 @@ pub struct UiActionStream {
     frames: VecDeque<UiActionFrame>,
     frame: u64,
     next_sequence: u64,
-    identities: UiMountedIdentities,
 }
 
 impl Resource for UiActionStream {}
@@ -93,7 +89,6 @@ impl UiActionStream {
             frames,
             frame: 0,
             next_sequence: 0,
-            identities: UiMountedIdentities::new(),
         }
     }
 
@@ -154,6 +149,10 @@ impl UiActionStream {
 
     /// Publish one action.
     ///
+    /// `source` is the identity the mounted instance gave the element the
+    /// action is addressed to. The stream retains what it is handed: who a
+    /// handle names is the instance's to say, not the stream's.
+    ///
     /// Returns whether it was published. A malformed record is refused rather
     /// than retained: a payload that does not belong to the kind, a payload
     /// that breaks a field constraint (a non-finite coordinate, a pressure
@@ -165,12 +164,12 @@ impl UiActionStream {
         &mut self,
         canvas: Entity,
         node: u32,
+        source: UiElementId,
         window: u64,
         kind: UiActionKind,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
-        let source = self.identities.identify(canvas, node);
         let sequence = self.next_sequence;
         let Some(frame) = self.frames.back_mut() else {
             return false;
@@ -199,26 +198,6 @@ impl UiActionStream {
         });
         self.next_sequence += 1;
         true
-    }
-
-    /// Identity of one mounted DOM node.
-    pub fn identify(&mut self, canvas: Entity, node: u32) -> UiElementId {
-        self.identities.identify(canvas, node)
-    }
-
-    /// Begin a new mount of `canvas` and answer its mount generation.
-    pub fn mount(&mut self, canvas: Entity) -> u32 {
-        self.identities.mount(canvas)
-    }
-
-    /// The generation `canvas` is currently mounted at.
-    pub fn mounted_generation(&self, canvas: Entity) -> u32 {
-        self.identities.generation(canvas)
-    }
-
-    /// Release the identities of an unmounted canvas.
-    pub fn unmount(&mut self, canvas: Entity) {
-        self.identities.unmount(canvas);
     }
 }
 

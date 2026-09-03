@@ -24,16 +24,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let input = node_index(&world, entity, "#f");
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "é👨‍👩‍👧‍👦");
-    let initial = canvas(&world, entity)
-        .dom
-        .direct_text_content(input)
+    let initial = canvas(&world, entity).direct_text_content(input)
         .expect("committed input text");
 
     assert_eq!(canvas(&world, entity).caret, initial.len());
 
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     let state = canvas(&world, entity);
-    assert_eq!(state.dom.direct_text_content(input).as_deref(), Some("é"));
+    assert_eq!(state.direct_text_content(input).as_deref(), Some("é"));
     assert_eq!(state.caret, "é".len());
 }
 
@@ -63,7 +61,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.dom.direct_text_content(input), None);
+        assert_eq!(state.direct_text_content(input), None);
         let composition = state
             .text_composition
             .as_ref()
@@ -91,7 +89,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 
     text_event_frame(&mut world, [20.0, 14.0], []);
-    assert_eq!(canvas(&world, entity).dom.direct_text_content(input), None);
+    assert_eq!(canvas(&world, entity).direct_text_content(input), None);
     assert!(canvas(&world, entity).text_composition.is_some());
 
     text_event_frame(
@@ -101,16 +99,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.dom.direct_text_content(input).as_deref(), Some("你"));
+        assert_eq!(state.direct_text_content(input).as_deref(), Some("你"));
         assert_eq!(state.caret, "你".len());
         assert!(state.text_composition.is_none());
     }
 
     text_event_frame(&mut world, [20.0, 14.0], []);
     assert_eq!(
-        canvas(&world, entity)
-            .dom
-            .direct_text_content(input)
+        canvas(&world, entity).direct_text_content(input)
             .as_deref(),
         Some("你"),
         "a committed IME event must be applied exactly once"
@@ -146,7 +142,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     let state = canvas(&world, entity);
     assert_eq!(
-        state.dom.direct_text_content(input).as_deref(),
+        state.direct_text_content(input).as_deref(),
         Some("seed")
     );
     assert!(state.text_composition.is_none());

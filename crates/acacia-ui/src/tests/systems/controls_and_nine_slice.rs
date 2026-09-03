@@ -9,9 +9,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
     let value: f32 = canvas(&world, entity)
-        .dom
-        .node(s)
-        .attribute("value")
+        .value_at(s, "value")
         .expect("value written")
         .parse()
         .unwrap();
@@ -33,9 +31,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Press inside the track at 50%...
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     let mid: f32 = canvas(&world, entity)
-        .dom
-        .node(s)
-        .attribute("value")
+        .value_at(s, "value")
         .unwrap()
         .parse()
         .unwrap();
@@ -47,9 +43,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // ...then drag far past the right edge while held: value clamps to max.
     pointer_frame(&mut world, [500.0, 5.0], &["LeftButton"]);
     let clamped: f32 = canvas(&world, entity)
-        .dom
-        .node(s)
-        .attribute("value")
+        .value_at(s, "value")
         .unwrap()
         .parse()
         .unwrap();
@@ -71,9 +65,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [25.0, 5.0], &["LeftButton"]);
 
     let value: f32 = canvas(&world, entity)
-        .dom
-        .node(slider)
-        .attribute("value")
+        .value_at(slider, "value")
         .expect("pointer interaction should write a slider value")
         .parse()
         .unwrap();
@@ -100,9 +92,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     key_frame(&mut world, [50.0, 5.0], &[key]);
     let value = canvas(&world, entity)
-        .dom
-        .node(s)
-        .attribute("value")
+        .value_at(s, "value")
         .expect("stepping should write a value")
         .to_owned();
     value.to_string()
@@ -193,7 +183,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Typing inserts characters and advances the caret.
     type_frame(&mut world, [20.0, 14.0], "hi");
     assert_eq!(
-        canvas(&world, entity).dom.direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(f).as_deref(),
         Some("hi")
     );
     assert_eq!(canvas(&world, entity).caret, 2);
@@ -201,7 +191,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Backspace deletes before the caret.
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     assert_eq!(
-        canvas(&world, entity).dom.direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(f).as_deref(),
         Some("h")
     );
     assert_eq!(canvas(&world, entity).caret, 1);
@@ -210,7 +200,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     key_frame(&mut world, [20.0, 14.0], &["Home"]);
     assert_eq!(canvas(&world, entity).caret, 0);
     assert_eq!(
-        canvas(&world, entity).dom.direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(f).as_deref(),
         Some("h")
     );
 
@@ -231,7 +221,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f">seed</input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 200);
     let input = node_index(&world, entity, "#f");
-    let initial_text = canvas(&world, entity).dom.direct_text_content(input);
+    let initial_text = canvas(&world, entity).direct_text_content(input);
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
@@ -239,15 +229,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .dom
-        .node_mut(input)
-        .set_attribute("disabled", "true");
+        .set_value_at(input, "disabled", "true");
     type_frame(&mut world, [20.0, 14.0], "x");
 
     let state = canvas(&world, entity);
     assert_eq!(state.focused_node, None);
     assert_eq!(state.caret, 0);
-    assert_eq!(state.dom.direct_text_content(input), initial_text);
+    assert_eq!(state.direct_text_content(input), initial_text);
 }
 
 #[test]
@@ -296,6 +284,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 }
 
+/// A remount is a new set of elements: the runtime state of the mount it
+/// replaces is not carried onto them. (A reload whose content is identical is
+/// not a remount at all -- it keeps the mount, and everything on it.)
 #[test]
 fn native_control_state_resets_on_document_reload() {
     let doc = crate::tests::document(TOGGLE_DOC);
@@ -320,16 +311,19 @@ fn native_control_state_resets_on_document_reload() {
     );
 
     // Simulate runtime interaction: the toggle is checked, an input focused.
-    let t = state.dom.query_selector("#t").unwrap();
-    state.dom.node_mut(t).set_attribute("checked", "true");
+    let t = state.dom().query_selector("#t").unwrap();
+    state.set_value_at(t, "checked", "true");
     state.focused_node = Some(t);
     state.caret = 3;
 
-    // Reloading from the authored document resets to the authored baseline.
-    replace_canvas_state_document(&mut state, &doc);
-    let t = state.dom.query_selector("#t").unwrap();
+    // Reloading from a document whose content differs remounts the canvas, and
+    // the new mount starts from what the author wrote.
+    let reloaded =
+        crate::tests::document(&TOGGLE_DOC.replace("</body>", "<div id=\"added\"></div></body>"));
+    replace_canvas_state_document(&mut state, &reloaded);
+    let t = state.dom().query_selector("#t").unwrap();
     assert!(
-        !state.dom.node(t).is_checked(),
+        !state.is_checked(t),
         "reload should reset runtime checked state to authored"
     );
     assert_eq!(state.focused_node, None, "reload should clear focus");

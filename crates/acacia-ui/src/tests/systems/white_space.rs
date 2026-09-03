@@ -27,7 +27,7 @@ fn shape_under(white_space: &str, text: &str) -> ShapedText {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(&world, entity, "#t");
-    let text_node = state.dom.node(element).children[0];
+    let text_node = state.dom().node(element).children[0];
     state
         .shaped_text
         .get(&text_node)
@@ -136,7 +136,7 @@ fn the_measure_key_records_the_mode() {
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom.node(element).children[0];
+        let text_node = state.dom().node(element).children[0];
         keys.push(
             state
                 .shaped_text_keys

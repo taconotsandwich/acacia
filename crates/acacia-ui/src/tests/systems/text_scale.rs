@@ -18,8 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// DOM index of the text child under `#label`, which is where its shape lives.
 fn scaled_text_node(world: &World, entity: acacia_core::Entity) -> u32 {
     let label = node_index(world, entity, "#label");
-    canvas(world, entity)
-        .dom
+    canvas(world, entity).dom()
         .direct_text_nodes(label)
         .next()
         .expect("#label should carry a text child")
@@ -201,10 +200,7 @@ fn display_scale_change_repaints_glyphs_without_invalidating_layout() {
     let (layout_size, text_rect, shape_key) = {
         let state = canvas(&world, entity);
         assert!(
-            !state
-                .dom
-                .node(text)
-                .dirty
+            !state.nodes[text as usize].dirty
                 .intersects(DirtyFlags::PAINT_DIRTY),
             "paint settles the text node before the scale changes"
         );
@@ -222,7 +218,7 @@ fn display_scale_change_repaints_glyphs_without_invalidating_layout() {
     ui_text_shaping_system(&mut world);
 
     let state = canvas(&world, entity);
-    let dirty = state.dom.node(text).dirty;
+    let dirty = state.nodes[text as usize].dirty;
     assert!(
         dirty.intersects(DirtyFlags::PAINT_DIRTY),
         "a scale change invalidates the rasterized placement, so text repaints"

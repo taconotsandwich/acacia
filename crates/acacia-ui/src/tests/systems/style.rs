@@ -308,7 +308,7 @@ fn empty_doc(css_hrefs: Vec<String>) -> crate::document::UIDocument {
     document
 }
 
-fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> UICanvasState {
+fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> MountedUiInstance {
     build_canvas_state_from_doc(
         doc,
         key,
@@ -378,7 +378,7 @@ fn transition_system_reuses_empty_node_scratch() {
     let store = world.get_resource::<UiDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     assert!(state.transitions.is_empty());
-    assert!(state.dom.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
+    assert!(state.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
 }
 
 #[test]
@@ -450,7 +450,8 @@ fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
     state.pending_css_keys.clear();
 
     let mut changed = empty_doc(vec!["theme.css".to_string()]);
-    changed.dom.add_text(changed.dom.root, "changed");
+    let root = changed.dom.root;
+    changed.dom.add_text(root, "changed");
     replace_canvas_state_document(&mut state, &changed);
 
     assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);
@@ -480,16 +481,14 @@ fn authored_css_display_rules_resolve_for_preview_state() {
 
     resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
 
-    let play = state
-        .dom
+    let play = state.dom()
         .query_selector("#play-button")
         .expect("play button");
-    let load = state
-        .dom
+    let load = state.dom()
         .query_selector("#load-button")
         .expect("load button");
-    assert_eq!(state.dom.node(play).computed_style.display, Display::Flex);
-    assert_eq!(state.dom.node(load).computed_style.display, Display::None);
+    assert_eq!(state.nodes[play as usize].computed_style.display, Display::Flex);
+    assert_eq!(state.nodes[load as usize].computed_style.display, Display::None);
 }
 
 #[test]
@@ -566,15 +565,13 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
         },
     );
     resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
-    let title = state
-        .dom
+    let title = state.dom()
         .query_selector("#title-screen")
         .expect("title screen");
-    let game = state
-        .dom
+    let game = state.dom()
         .query_selector("#game-screen")
         .expect("game screen");
-    let howto = state.dom.query_selector("#howto").expect("howto");
+    let howto = state.dom().query_selector("#howto").expect("howto");
 
     set_inline_style_property(&mut state, title, "left", "-2000px");
     set_inline_style_property(&mut state, title, "opacity", "0");

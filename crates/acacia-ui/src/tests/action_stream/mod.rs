@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ui_api::{
     UiActionBatch, UiActionCursor, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
-    UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiMessage, UiPointerButton,
-    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiMessage,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 
 use super::*;
@@ -33,6 +33,7 @@ fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
     stream.push(
         canvas,
         node,
+        UiElementId::NONE,
         0,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,
@@ -47,6 +48,7 @@ fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str)
     stream.push(
         canvas,
         node,
+        UiElementId::NONE,
         0,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
@@ -198,6 +200,7 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
         !stream.push(
             canvas_entity(),
             1,
+            UiElementId::NONE,
             0,
             UiActionKind::Click,
             UiActionModifiers::EMPTY,
@@ -223,6 +226,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
         !stream.push(
             canvas_entity(),
             1,
+            UiElementId::NONE,
             0,
             UiActionKind::PointerMove,
             UiActionModifiers::EMPTY,
@@ -234,6 +238,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
         !stream.push(
             canvas_entity(),
             1,
+            UiElementId::NONE,
             0,
             UiActionKind::PanStart,
             UiActionModifiers::EMPTY,
@@ -271,47 +276,14 @@ fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_referen
 }
 
 #[test]
-fn identities_are_unique_per_node_and_retire_on_remount() {
-    let mut stream = UiActionStream::new();
-    let a = stream.identify(canvas_entity(), 1);
-    let b = stream.identify(canvas_entity(), 2);
-    let other = stream.identify(other_entity(), 1);
-    assert_eq!(a, stream.identify(canvas_entity(), 1), "identity is stable");
-    assert_ne!(a.slot, b.slot, "two nodes never share a slot");
-    assert_ne!(
-        a.slot, other.slot,
-        "the same node index on another canvas is another element"
-    );
-    assert_ne!(a.slot, 0, "slot zero is the reserved empty identity");
-
-    let generation = stream.mount(canvas_entity());
-    let after = stream.identify(canvas_entity(), 1);
-    assert_eq!(after.generation, generation);
-    assert_ne!(
-        after.generation, a.generation,
-        "a remount retires every identity the previous document handed out"
-    );
-    assert_ne!(
-        after.slot, a.slot,
-        "a retired slot is never handed out again"
-    );
-    assert_eq!(
-        stream.identify(other_entity(), 1),
-        other,
-        "one canvas remounting does not disturb another"
-    );
-
-    stream.unmount(canvas_entity());
-    assert_eq!(stream.mounted_generation(canvas_entity()), 0);
-}
-
-#[test]
 fn mount_actions_stay_readable_from_a_later_frame() {
     let mut stream = UiActionStream::new();
-    let generation = stream.mount(canvas_entity());
+    // The generation is the mounted instance's; the stream only carries it.
+    let generation = 2;
     assert!(stream.push(
         canvas_entity(),
         0,
+        UiElementId::NONE,
         0,
         UiActionKind::Mounted,
         UiActionModifiers::EMPTY,

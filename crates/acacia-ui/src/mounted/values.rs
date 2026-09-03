@@ -1,0 +1,305 @@
+//! What a mounted instance made of the document: control values, text, classes
+//! and style overrides.
+//!
+//! Every write here is the instance's. The authored document keeps saying what
+//! the author wrote, so a reload or a second mount of the same document starts
+//! from the authored baseline again.
+
+use acacia_ui_api::{UiElementId, UiPropertyId};
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::{descriptor, Declaration, PresentationRefusal};
+
+use super::{MountedDom, MountedUiInstance, UiHandleRefusal};
+
+impl<'a> MountedDom<'a> {
+    /// One value of a mounted element: what was written at runtime, or the
+    /// authored attribute it started from.
+    ///
+    /// Control state (`checked`, `value`, `min`, `max`, `disabled`) is read
+    /// through here, so a mounted control answers with what it holds now while
+    /// the document keeps saying what it was authored with.
+    pub fn value(self, idx: u32, name: &str) -> Option<&'a str> {
+        self.nodes[idx as usize]
+            .values
+            .iter()
+            .find(|(value_name, _)| value_name == name)
+            .map(|(_, value)| value.as_str())
+            .or_else(|| self.dom.nodes[idx as usize].attribute(name))
+    }
+
+    /// Every value this element answers with: the authored attributes it was
+    /// given, with whatever was written at runtime in their place.
+    ///
+    /// Reading them one by one is what the runtime does; this is for a consumer
+    /// that mirrors the whole element, such as the editor's Game View.
+    pub fn attributes(self, idx: u32) -> Vec<(String, String)> {
+        let mut attributes = self.dom.nodes[idx as usize].attributes.clone();
+        for (name, value) in &self.nodes[idx as usize].values {
+            match attributes.iter_mut().find(|(slot, _)| slot == name) {
+                Some(slot) => slot.1.clone_from(value),
+                None => attributes.push((name.clone(), value.clone())),
+            }
+        }
+        attributes
+    }
+
+    /// Whether this control is checked. A `checked` value counts as checked
+    /// unless it is exactly `"false"`, so authored `checked`, `checked="true"`
+    /// and `checked="checked"` are all on while the native toggle path writes
+    /// an explicit `"true"`/`"false"`.
+    pub fn is_checked(self, idx: u32) -> bool {
+        matches!(self.value(idx, "checked"), Some(value) if value != "false")
+    }
+
+    /// Whether this control is disabled and must not respond to input.
+    pub fn is_disabled(self, idx: u32) -> bool {
+        matches!(self.value(idx, "disabled"), Some(value) if value != "false")
+    }
+
+    /// The text one text node displays: what was written at runtime, or the
+    /// authored run it started from. An element is not a text node and answers
+    /// `None`.
+    pub fn text(self, idx: u32) -> Option<&'a str> {
+        let node = &self.dom.nodes[idx as usize];
+        if !node.is_text() {
+            return None;
+        }
+        self.nodes[idx as usize]
+            .text
+            .as_deref()
+            .or_else(|| node.text())
+    }
+
+    /// The element's own text, across its direct text runs.
+    ///
+    /// An element whose writable text slot holds no authored run keeps its
+    /// runtime text on the element itself, which is what this answers with.
+    pub fn direct_text_content(self, idx: u32) -> Option<String> {
+        if !self.dom.nodes[idx as usize].is_text() {
+            if let Some(text) = self.nodes[idx as usize].text.as_deref() {
+                return Some(text.to_owned());
+            }
+        }
+        let mut content = String::new();
+        let mut found = false;
+        for child in self.dom.direct_text_nodes(idx) {
+            if let Some(text) = self.text(child) {
+                content.push_str(text);
+                found = true;
+            }
+        }
+        found.then_some(content)
+    }
+
+    /// The classes this element matches with: the runtime list once a class was
+    /// toggled, the authored one until then.
+    pub fn classes(self, idx: u32) -> &'a [String] {
+        match self.nodes[idx as usize].classes.as_deref() {
+            Some(classes) => classes,
+            None => &self.dom.nodes[idx as usize].classes,
+        }
+    }
+
+    /// The style overrides written onto this element at runtime.
+    pub fn presentation(self, idx: u32) -> &'a [Declaration] {
+        &self.nodes[idx as usize].presentation
+    }
+}
+
+impl MountedUiInstance {
+    /// One value of a mounted element, by node index.
+    pub fn value_at(&self, idx: u32, name: &str) -> Option<&str> {
+        self.view().value(idx, name)
+    }
+
+    /// Whether the control at `idx` is checked.
+    pub fn is_checked(&self, idx: u32) -> bool {
+        self.view().is_checked(idx)
+    }
+
+    /// Whether the control at `idx` is disabled.
+    pub fn is_disabled(&self, idx: u32) -> bool {
+        self.view().is_disabled(idx)
+    }
+
+    /// The text one text node displays.
+    pub fn text_at(&self, idx: u32) -> Option<&str> {
+        self.view().text(idx)
+    }
+
+    /// The element's own text, across its direct text runs.
+    pub fn direct_text_content(&self, idx: u32) -> Option<String> {
+        self.view().direct_text_content(idx)
+    }
+
+    /// The classes the element at `idx` matches with.
+    pub fn classes_at(&self, idx: u32) -> &[String] {
+        self.view().classes(idx)
+    }
+
+    /// Write one value onto a mounted element, reporting whether it changed.
+    ///
+    /// Nothing about damage is decided here: a caller that knows what the value
+    /// costs marks it.
+    pub fn set_value_at(&mut self, idx: u32, name: &str, value: &str) -> bool {
+        if self.view().value(idx, name) == Some(value) {
+            return false;
+        }
+        let values = &mut self.nodes[idx as usize].values;
+        match values.iter_mut().find(|(slot, _)| slot == name) {
+            Some(slot) => slot.1 = value.to_owned(),
+            None => values.push((name.to_owned(), value.to_owned())),
+        }
+        true
+    }
+
+    /// Replace the text of an element's writable text slot, reporting whether
+    /// it changed.
+    ///
+    /// An element with element children or several text runs holds no slot: the
+    /// write is refused before anything is stored, because there is no single
+    /// run it could be. The slot's authored run is where the text goes when the
+    /// document holds one; an element authored empty keeps it on itself.
+    pub fn write_text_at(&mut self, element: u32, value: &str) -> Result<bool, UiHandleRefusal> {
+        let slot = self
+            .document
+            .text_slot(element)
+            .ok_or(UiHandleRefusal::NotWritableText)?;
+        if self.view().direct_text_content(element).as_deref() == Some(value) {
+            return Ok(false);
+        }
+        let target = slot.text.unwrap_or(element);
+        self.nodes[target as usize].text = Some(value.to_owned());
+        self.mark_dirty(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        self.nodes[element as usize]
+            .dirty
+            .insert(DirtyFlags::PAINT_DIRTY);
+        Ok(true)
+    }
+
+    /// Write one canonical longhand onto a mounted element, as if the author
+    /// had written it inline, reporting whether it changed. An empty value
+    /// clears the override and hands the longhand back to the cascade.
+    ///
+    /// The value is a specified value like any other: one that says the same
+    /// thing for every element is read here, so a value this runtime cannot
+    /// honor is refused at the write; one that reads a custom property or an
+    /// element-dependent unit is read when it wins, against this element.
+    pub fn write_style_at(
+        &mut self,
+        element: u32,
+        property: UiPropertyId,
+        value: &str,
+    ) -> Result<bool, UiHandleRefusal> {
+        let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
+        let written = if value.is_empty() {
+            Vec::new()
+        } else {
+            acacia_ui_style::presentation_declarations(longhand.name(), value).map_err(
+                |refusal| match refusal {
+                    PresentationRefusal::UnknownProperty => UiHandleRefusal::NotALonghand,
+                    PresentationRefusal::UnsupportedValue => UiHandleRefusal::UnsupportedValue,
+                },
+            )?
+        };
+        let id = longhand.id();
+        let stored = &mut self.nodes[element as usize].presentation;
+        if stored
+            .iter()
+            .filter(|declaration| declaration.longhand() == Some(id))
+            .eq(written.iter())
+        {
+            return Ok(false);
+        }
+        stored.retain(|declaration| declaration.longhand() != Some(id));
+        stored.extend(written);
+        // Restyling computes what this override actually costs from the
+        // longhand's own damage; nothing here decides that.
+        self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+        Ok(true)
+    }
+
+    /// Add or remove one class on a mounted element, reporting whether it
+    /// changed.
+    pub fn write_class_at(&mut self, element: u32, class_name: &str, enabled: bool) -> bool {
+        let classes = match self.nodes[element as usize].classes.take() {
+            Some(classes) => classes,
+            None => self.document.dom.nodes[element as usize].classes.clone(),
+        };
+        let mut classes = classes;
+        let existing = classes.iter().position(|class| class == class_name);
+        let changed = match (existing, enabled) {
+            (None, true) => {
+                classes.push(class_name.to_owned());
+                true
+            }
+            (Some(slot), false) => {
+                classes.remove(slot);
+                true
+            }
+            _ => false,
+        };
+        self.nodes[element as usize].classes = Some(classes);
+        if changed {
+            // Restyling computes what the rules this class matches actually
+            // cost.
+            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+        }
+        changed
+    }
+
+    /// One value of the element `handle` names.
+    pub fn value(&self, handle: UiElementId, name: &str) -> Result<Option<&str>, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        Ok(self.view().value(element, name))
+    }
+
+    /// Write one value onto the element `handle` names.
+    pub fn set_value(
+        &mut self,
+        handle: UiElementId,
+        name: &str,
+        value: &str,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        Ok(self.set_value_at(element, name, value))
+    }
+
+    /// The text of the element `handle` names.
+    pub fn read_text(&self, handle: UiElementId) -> Result<Option<String>, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        Ok(self.view().direct_text_content(element))
+    }
+
+    /// Replace the text of the writable text slot `handle` names.
+    pub fn write_text(
+        &mut self,
+        handle: UiElementId,
+        value: &str,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        self.write_text_at(element, value)
+    }
+
+    /// Write one canonical longhand onto the element `handle` names.
+    pub fn write_style(
+        &mut self,
+        handle: UiElementId,
+        property: UiPropertyId,
+        value: &str,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        self.write_style_at(element, property, value)
+    }
+
+    /// Add or remove one class on the element `handle` names.
+    pub fn write_class(
+        &mut self,
+        handle: UiElementId,
+        class_name: &str,
+        enabled: bool,
+    ) -> Result<bool, UiHandleRefusal> {
+        let element = self.resolve(handle)?;
+        Ok(self.write_class_at(element, class_name, enabled))
+    }
+}

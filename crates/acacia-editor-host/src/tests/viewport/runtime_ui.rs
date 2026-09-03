@@ -149,12 +149,11 @@ fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui::UIDocument) -> Pl
                         attributes: node.attributes,
                         text_content,
                         children: node.children,
-                        pseudo_state: PlayUiPseudoState {
-                            hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
-                            active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
-                            focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
-                        },
-                        scroll_offset: node.scroll_offset,
+                        // The tree is the document; what a canvas made of it is
+                        // the mounted state beside it, and a document built here
+                        // has none yet.
+                        pseudo_state: PlayUiPseudoState::default(),
+                        scroll_offset: [0.0, 0.0],
                     }
                 })
                 .collect(),
@@ -190,7 +189,7 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
         .find(|node| node.id.as_deref() == Some("play"))
         .expect("play node");
     play.attributes
-        .push(("style:display".to_string(), "none".to_string()));
+        .push(("data-play-state".to_string(), "live".to_string()));
 
     renderer
         .apply_runtime_ui_snapshots(&[play_ui_canvas_snapshot(node_id, document)])
@@ -203,21 +202,21 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
         .expect("UI document store");
     let state = store.get(entity).expect("mounted canvas");
     let play = state
-        .dom
+        .dom()
         .nodes
         .iter()
         .position(|node| node.id.as_deref() == Some("play"))
         .expect("play node");
     assert_eq!(
-        state.dom.direct_text_content(play as u32).as_deref(),
+        state.direct_text_content(play as u32).as_deref(),
         Some("new")
     );
     assert!(state
-        .dom
+        .dom()
         .node(play as u32)
         .attributes
         .iter()
-        .any(|(name, value)| name == "style:display" && value == "none"));
+        .any(|(name, value)| name == "data-play-state" && value == "live"));
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -269,13 +268,13 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .expect("UI document store");
     let state = store.get(entity).expect("mounted canvas");
     let node = state
-        .dom
+        .dom()
         .nodes
         .iter()
         .position(|node| node.id.as_deref() == Some("state"))
         .expect("state node");
     assert_eq!(
-        state.dom.direct_text_content(node as u32).as_deref(),
+        state.direct_text_content(node as u32).as_deref(),
         Some("runtime composed document")
     );
 }
@@ -347,7 +346,7 @@ pub(super) fn drive_preview_ui_systems(renderer: &mut ViewportRenderer) {
 pub(super) fn preview_canvas_state(
     renderer: &ViewportRenderer,
     entity: acacia_core::Entity,
-) -> acacia_ecs::Borrow<'_, acacia_ui::UICanvasState> {
+) -> acacia_ecs::Borrow<'_, acacia_ui::MountedUiInstance> {
     let store = renderer
         .app
         .world
@@ -359,9 +358,9 @@ pub(super) fn preview_canvas_state(
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
-pub(super) fn preview_dom_index(state: &acacia_ui::UICanvasState, acacia_id: &str) -> u32 {
+pub(super) fn preview_dom_index(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> u32 {
     state
-        .dom
+        .dom()
         .nodes
         .iter()
         .position(|node| node.local_id.as_deref() == Some(acacia_id))
@@ -375,7 +374,7 @@ pub(super) fn preview_dom_index(state: &acacia_ui::UICanvasState, acacia_id: &st
 /// fraction of the preview window the panel maps a click to.
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn preview_normalized_center(
-    state: &acacia_ui::UICanvasState,
+    state: &acacia_ui::MountedUiInstance,
     acacia_id: &str,
 ) -> [f32; 2] {
     let dom_index = preview_dom_index(state, acacia_id);
@@ -383,11 +382,11 @@ pub(super) fn preview_normalized_center(
     let mut cursor = Some(dom_index);
     while let Some(idx) = cursor {
         path.push(idx);
-        cursor = state.dom.nodes[idx as usize].parent;
+        cursor = state.dom().nodes[idx as usize].parent;
     }
     let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     for &idx in path.iter().rev() {
-        if let Some(taffy_id) = state.dom.nodes[idx as usize].taffy_node {
+        if let Some(taffy_id) = state.nodes[idx as usize].taffy_node {
             let layout = state.layout_tree.layout(taffy_id);
             x += layout.x;
             y += layout.y;

@@ -226,7 +226,7 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
         .resource::<UiDocumentStore>()
         .get(canvas)
         .expect("canvas should stay mounted")
-        .dom
+        .dom()
         .query_selector("#hit")
         .expect("the action element should resolve");
     let stream = app.world.resource::<UiActionStream>();

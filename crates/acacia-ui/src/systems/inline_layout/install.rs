@@ -8,13 +8,13 @@
 
 use acacia_ui_layout::LayoutResult;
 
-use crate::canvas_state::UICanvasState;
+use crate::mounted::MountedUiInstance;
 
 use super::format::FormattedContext;
 use super::geometry::{inline_parent_origin, translate_shape};
 
 pub(super) fn install_context(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     root: u32,
     context_layout: LayoutResult,
     mut formatted: FormattedContext,
@@ -71,7 +71,7 @@ pub(super) fn install_context(
         .managed_by
         .iter()
         .filter_map(|(node, owner)| {
-            (*owner == root && state.dom.node(*node).is_text()).then_some(*node)
+            (*owner == root && state.dom().node(*node).is_text()).then_some(*node)
         })
         .collect();
     for node in managed_text {
@@ -82,13 +82,11 @@ pub(super) fn install_context(
 
     // The context root is the block container these lines belong to, so it is
     // the one whose `text-overflow` every shape in it was cut with.
-    let overflow = super::super::layout::line_overflow(
-        state.dom.node(root).computed_style.text_overflow,
-        context_layout.width,
-    );
+    let overflow =
+        super::super::layout::line_overflow(state.style(root).text_overflow, context_layout.width);
     // The base direction is the block container's too: it is what the lines of
     // this context were shaped under, whatever direction a span inside states.
-    let direction = super::super::layout::text_direction(&state.dom.node(root).computed_style);
+    let direction = super::super::layout::text_direction(state.style(root));
     for (node, mut shape) in formatted.shapes {
         let Some(global_box) = global_boxes.get(&node) else {
             continue;
@@ -96,12 +94,12 @@ pub(super) fn install_context(
         translate_shape(&mut shape, -global_box.x, -global_box.y);
         shape.width = global_box.width;
         shape.height = global_box.height;
-        let text = state.dom.node(node).text().unwrap_or_default();
+        let text = state.text_at(node).unwrap_or_default();
         let key = super::super::layout::text_measure_key(
             node,
             super::super::layout::width_bucket(context_layout.width),
             text,
-            &state.dom.node(node).computed_style,
+            state.style(node),
             direction,
             overflow,
         );

@@ -22,13 +22,13 @@ use acacia_app::Time;
 use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 use acacia_loader::{AssetError, AssetServer, Handle, HandleState};
-use acacia_ui::{DomNode, UiDocumentStore};
+use acacia_ui::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_layout::DirtyFlags;
 use uuid::Uuid;
 
 pub use bind::video_ui_bind_system;
 pub(crate) use bind::VideoUiScratch;
-use bind::{restore_background, set_background_sentinel, video_sentinel};
+use bind::{restore_background, set_background_sentinel};
 
 mod bind;
 
@@ -111,11 +111,29 @@ fn source_fingerprint(src: &str) -> Option<SourceFingerprint> {
     })
 }
 
-fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
-    attrs
-        .iter()
-        .find(|(k, _)| k == name)
-        .map(|(_, v)| v.as_str())
+/// One mounted value of a `<video>` node, with the empty string standing for
+/// an absent one.
+///
+/// A mounted instance shadows the authored attributes rather than rewriting
+/// them, so this adapter clears a value by writing it empty and reads it back
+/// the same way. The typed extension state that replaces this overlay is 7d's.
+fn value<'a>(canvas: &'a MountedUiInstance, index: u32, name: &str) -> Option<&'a str> {
+    canvas
+        .value_at(index, name)
+        .filter(|value| !value.is_empty())
+}
+
+/// Read a one-shot command value and clear it, so the same request is not
+/// carried out again on the next frame.
+fn take_value(canvas: &mut MountedUiInstance, index: u32, name: &str) -> Option<String> {
+    let taken = value(canvas, index, name)?.to_owned();
+    canvas.set_value_at(index, name, "");
+    Some(taken)
+}
+
+fn clear_transport_status(canvas: &mut MountedUiInstance, index: u32) {
+    canvas.set_value_at(index, "data-position", "");
+    canvas.set_value_at(index, "data-duration", "");
 }
 
 fn state_str(state: PlaybackState) -> &'static str {
@@ -124,26 +142,6 @@ fn state_str(state: PlaybackState) -> &'static str {
         PlaybackState::Playing => "playing",
         PlaybackState::Paused => "paused",
     }
-}
-
-/// Set (or replace) a DOM node attribute.
-fn set_node_attr(node: &mut DomNode, key: &str, value: String) {
-    if let Some(existing) = node.attributes.iter_mut().find(|(k, _)| k == key) {
-        existing.1 = value;
-    } else {
-        node.attributes.push((key.to_string(), value));
-    }
-}
-
-/// Remove a DOM node attribute, returning its value if present (one-shot reads).
-fn take_node_attr(node: &mut DomNode, key: &str) -> Option<String> {
-    let pos = node.attributes.iter().position(|(k, _)| k == key)?;
-    Some(node.attributes.remove(pos).1)
-}
-
-fn clear_transport_status(node: &mut DomNode) {
-    node.attributes
-        .retain(|(key, _)| key != "data-position" && key != "data-duration");
 }
 
 /// Resolve a catalog key first, with direct filesystem paths reserved for
@@ -262,36 +260,31 @@ pub fn ui_video_system(world: &mut World) {
     let audio_state = ();
 
     for (&entity, canvas) in store.iter_mut() {
-        for i in 0..canvas.dom.nodes.len() {
-            if canvas.dom.nodes[i].tag != VIDEO_TAG {
+        for index in 0..canvas.node_count() as u32 {
+            if canvas.dom().nodes[index as usize].tag != VIDEO_TAG {
                 continue;
             }
-            let id: SurfaceId = (entity, i as u32);
+            let id: SurfaceId = (entity, index);
             scratch.seen_surfaces.insert(id);
             let surface_key = scratch.key_for(id);
 
-            let attrs = &canvas.dom.nodes[i].attributes;
-            let src = attr(attrs, "src").unwrap_or("").to_string();
-            let looping = attr(attrs, "loop") == Some("true");
-            let autoplay = attr(attrs, "autoplay") == Some("true");
-            let speed = attr(attrs, "playback-speed")
+            let src = value(canvas, index, "src").unwrap_or("").to_string();
+            let looping = value(canvas, index, "loop") == Some("true");
+            let autoplay = value(canvas, index, "autoplay") == Some("true");
+            let speed = value(canvas, index, "playback-speed")
                 .and_then(|s| s.parse::<f32>().ok())
                 .filter(|speed| speed.is_finite())
                 .unwrap_or(1.0);
-            let playing_attr = attr(attrs, "data-playing").map(str::to_owned);
+            let playing_attr = value(canvas, index, "data-playing").map(str::to_owned);
 
             if src.is_empty() {
                 remove_playback(state, id, server, audio_state);
                 streams.map.remove(&id);
                 streams.failures.remove(&id);
                 scratch.uploaded_revisions.remove(&surface_key);
-                restore_background(&mut canvas.dom, i, id, &mut scratch.previous_backgrounds);
-                clear_transport_status(&mut canvas.dom.nodes[i]);
-                set_node_attr(
-                    &mut canvas.dom.nodes[i],
-                    "data-state",
-                    "stopped".to_string(),
-                );
+                restore_background(canvas, index, id, &mut scratch.sentinel_surfaces);
+                clear_transport_status(canvas, index);
+                canvas.set_value_at(index, "data-state", "stopped");
                 continue;
             }
 
@@ -321,49 +314,36 @@ pub fn ui_video_system(world: &mut World) {
                             pb.state = PlaybackState::Playing;
                         }
                         state.playbacks.insert(id, pb);
-                        set_background_sentinel(
-                            &mut canvas.dom,
-                            i,
-                            id,
-                            surface_key,
-                            &mut scratch.previous_backgrounds,
-                        );
                     }
                     Err(message) => {
                         state.events.push(VideoEvent {
                             entity,
-                            dom_index: i as u32,
+                            dom_index: index,
                             kind: VideoEventKind::Error(message),
                         });
                         state.playbacks.remove(&id);
                         streams
                             .failures
                             .insert(id, FailedSource::capture(&src, failure_attempt));
-                        restore_background(
-                            &mut canvas.dom,
-                            i,
-                            id,
-                            &mut scratch.previous_backgrounds,
-                        );
-                        clear_transport_status(&mut canvas.dom.nodes[i]);
-                        set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
+                        restore_background(canvas, index, id, &mut scratch.sentinel_surfaces);
+                        clear_transport_status(canvas, index);
+                        canvas.set_value_at(index, "data-state", "error");
                         continue;
                     }
                 }
             }
 
-            let sentinel = video_sentinel(surface_key);
-            if state.playbacks.contains_key(&id)
-                && attr(&canvas.dom.nodes[i].attributes, "style:background-image")
-                    != Some(sentinel.as_str())
-            {
-                scratch.previous_backgrounds.remove(&id);
+            // Writing the sentinel it already holds costs nothing, so the
+            // surface is re-asserted every frame instead of being tracked: a
+            // canvas that remounted its document is painted again on the next
+            // one.
+            if state.playbacks.contains_key(&id) {
                 set_background_sentinel(
-                    &mut canvas.dom,
-                    i,
+                    canvas,
+                    index,
                     id,
                     surface_key,
-                    &mut scratch.previous_backgrounds,
+                    &mut scratch.sentinel_surfaces,
                 );
             }
 
@@ -386,7 +366,7 @@ pub fn ui_video_system(world: &mut World) {
                             .unwrap_or_else(|| "video asset is missing".to_string());
                         state.events.push(VideoEvent {
                             entity,
-                            dom_index: i as u32,
+                            dom_index: index,
                             kind: VideoEventKind::Error(format!(
                                 "load video asset '{src}' failed: {detail}"
                             )),
@@ -396,7 +376,7 @@ pub fn ui_video_system(world: &mut World) {
                         streams
                             .failures
                             .insert(id, FailedSource::capture(&src, failure_attempt));
-                        set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
+                        canvas.set_value_at(index, "data-state", "error");
                         #[cfg(feature = "audio")]
                         crate::audio_route::stop_audio(pb, audio_state);
                     }
@@ -405,12 +385,8 @@ pub fn ui_video_system(world: &mut World) {
                         scratch.uploaded_revisions.remove(&surface_key);
                         #[cfg(feature = "audio")]
                         crate::audio_route::stop_audio(pb, audio_state);
-                        clear_transport_status(&mut canvas.dom.nodes[i]);
-                        set_node_attr(
-                            &mut canvas.dom.nodes[i],
-                            "data-state",
-                            "loading".to_string(),
-                        );
+                        clear_transport_status(canvas, index);
+                        canvas.set_value_at(index, "data-state", "loading");
                         continue;
                     }
                     HandleState::Loaded => {}
@@ -443,14 +419,14 @@ pub fn ui_video_system(world: &mut World) {
                         crate::audio_route::reset_audio_after_seek(pb, audio_state);
                     }
 
-                    if let Some(seek_str) = take_node_attr(&mut canvas.dom.nodes[i], "data-seek") {
+                    if let Some(seek_str) = take_value(canvas, index, "data-seek") {
                         if let Ok(secs) = seek_str.parse::<f64>() {
                             pb.seek(secs, clip.duration);
                             stream_seek = true;
                             #[cfg(feature = "audio")]
                             crate::audio_route::reset_audio_after_seek(pb, audio_state);
                         }
-                        canvas.dom.mark_dirty(i as u32, DirtyFlags::PAINT_DIRTY);
+                        canvas.mark_dirty(index, DirtyFlags::PAINT_DIRTY);
                     }
 
                     #[cfg(feature = "audio")]
@@ -471,18 +447,14 @@ pub fn ui_video_system(world: &mut World) {
                     for kind in lifecycle {
                         state.events.push(VideoEvent {
                             entity,
-                            dom_index: i as u32,
+                            dom_index: index,
                             kind,
                         });
                     }
 
                     if ended {
                         pb.started_emitted = false;
-                        set_node_attr(
-                            &mut canvas.dom.nodes[i],
-                            "data-playing",
-                            "false".to_string(),
-                        );
+                        canvas.set_value_at(index, "data-playing", "false");
                         #[cfg(feature = "audio")]
                         crate::audio_route::stop_audio(pb, audio_state);
                     }
@@ -514,7 +486,7 @@ pub fn ui_video_system(world: &mut World) {
                         Err(error) => {
                             state.events.push(VideoEvent {
                                 entity,
-                                dom_index: i as u32,
+                                dom_index: index,
                                 kind: VideoEventKind::Error(error.to_string()),
                             });
                             pb.state = PlaybackState::Stopped;
@@ -523,11 +495,7 @@ pub fn ui_video_system(world: &mut World) {
                             streams
                                 .failures
                                 .insert(id, FailedSource::capture(&src, failure_attempt));
-                            set_node_attr(
-                                &mut canvas.dom.nodes[i],
-                                "data-state",
-                                "error".to_string(),
-                            );
+                            canvas.set_value_at(index, "data-state", "error");
                             #[cfg(feature = "audio")]
                             crate::audio_route::stop_audio(pb, audio_state);
                         }
@@ -538,15 +506,22 @@ pub fn ui_video_system(world: &mut World) {
                             {
                                 state.events.push(VideoEvent {
                                     entity,
-                                    dom_index: i as u32,
+                                    dom_index: index,
                                     kind: VideoEventKind::Started,
                                 });
                                 pb.started_emitted = true;
                             }
-                            let node = &mut canvas.dom.nodes[i];
-                            set_node_attr(node, "data-position", format!("{:.6}", pb.clock));
-                            set_node_attr(node, "data-duration", format!("{:.6}", clip.duration));
-                            set_node_attr(node, "data-state", state_str(pb.state).to_string());
+                            canvas.set_value_at(
+                                index,
+                                "data-position",
+                                &format!("{:.6}", pb.clock),
+                            );
+                            canvas.set_value_at(
+                                index,
+                                "data-duration",
+                                &format!("{:.6}", clip.duration),
+                            );
+                            canvas.set_value_at(index, "data-state", state_str(pb.state));
                         }
                     }
                 }
@@ -555,8 +530,8 @@ pub fn ui_video_system(world: &mut World) {
             if playback_failed {
                 remove_playback(state, id, server, audio_state);
                 scratch.uploaded_revisions.remove(&surface_key);
-                restore_background(&mut canvas.dom, i, id, &mut scratch.previous_backgrounds);
-                clear_transport_status(&mut canvas.dom.nodes[i]);
+                restore_background(canvas, index, id, &mut scratch.sentinel_surfaces);
+                clear_transport_status(canvas, index);
             }
         }
     }
@@ -571,13 +546,8 @@ pub fn ui_video_system(world: &mut World) {
         remove_playback(state, id, server, audio_state);
         let (entity, dom_index) = id;
         if let Some(canvas) = store.get_mut(entity) {
-            if (dom_index as usize) < canvas.dom.nodes.len() {
-                restore_background(
-                    &mut canvas.dom,
-                    dom_index as usize,
-                    id,
-                    &mut scratch.previous_backgrounds,
-                );
+            if (dom_index as usize) < canvas.node_count() {
+                restore_background(canvas, dom_index, id, &mut scratch.sentinel_surfaces);
             }
         }
     }
@@ -586,8 +556,8 @@ pub fn ui_video_system(world: &mut World) {
         .surface_keys
         .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch
-        .previous_backgrounds
-        .retain(|id, _| scratch.seen_surfaces.contains(id));
+        .sentinel_surfaces
+        .retain(|id| scratch.seen_surfaces.contains(id));
     scratch.seen_surfaces.clear();
     world.insert_resource(scratch);
 }

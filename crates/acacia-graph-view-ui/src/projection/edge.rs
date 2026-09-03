@@ -9,7 +9,9 @@ use acacia_ui::DomTree;
 use acacia_ui_style::{Color, CssProperty, Declaration};
 
 use crate::projection::telemetry::{presentation, push_telemetry};
-use crate::projection::{screen_point, style, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT};
+use crate::projection::{
+    author_attribute, screen_point, style, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT,
+};
 
 /// The thinnest a wire segment is drawn, so a zero-length run stays visible.
 const MIN_SEGMENT: f32 = 2.0;
@@ -37,9 +39,10 @@ pub(crate) fn push_edge(
         node.id = Some(format!("graph-edge-{}", edge.id()));
         node.classes.push("graph-edge".to_owned());
         node.classes.extend(edge_presentation.classes);
-        node.set_attribute("data-graph-element-kind", "edge");
-        node.set_attribute("data-graph-element-id", &edge.id().to_string());
-        node.set_attribute(
+        author_attribute(node, "data-graph-element-kind", "edge");
+        author_attribute(node, "data-graph-element-id", &edge.id().to_string());
+        author_attribute(
+            node,
             "aria-label",
             &format!("Edge: {}", edge.descriptor().label()),
         );

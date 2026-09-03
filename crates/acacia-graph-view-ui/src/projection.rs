@@ -15,6 +15,14 @@ use acacia_ui::{DomTree, UIDocument};
 
 use crate::projection::telemetry::{presentation, push_telemetry};
 
+/// Author one attribute on a node this projection just added.
+///
+/// Authored attributes are the document's own, written while it is being built
+/// and never after: a mounted instance writes its own values beside them.
+pub(crate) fn author_attribute(node: &mut acacia_ui::DomNode, name: &str, value: &str) {
+    node.attributes.push((name.to_owned(), value.to_owned()));
+}
+
 pub(crate) const TOP_BAR_HEIGHT: f32 = 36.0;
 pub(crate) const NODE_HEADER_HEIGHT: f32 = 38.0;
 pub(crate) const PORT_ROW_HEIGHT: f32 = 24.0;
@@ -54,18 +62,18 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
         let node = dom.node_mut(surface);
         node.id = Some(format!("graph-view-{graph_id}"));
         node.classes.push("acacia-graph-view".to_owned());
-        node.set_attribute("data-graph-surface", "true");
-        node.set_attribute("data-graph-id", &graph_id.to_string());
-        node.set_attribute("data-pan-x", &number_attribute(state.pan()[0]));
-        node.set_attribute("data-pan-y", &number_attribute(state.pan()[1]));
-        node.set_attribute("data-zoom", &number_attribute(state.zoom()));
+        author_attribute(node, "data-graph-surface", "true");
+        author_attribute(node, "data-graph-id", &graph_id.to_string());
+        author_attribute(node, "data-pan-x", &number_attribute(state.pan()[0]));
+        author_attribute(node, "data-pan-y", &number_attribute(state.pan()[1]));
+        author_attribute(node, "data-zoom", &number_attribute(state.zoom()));
     }
 
     let board = dom.add_node(surface, "section");
     {
         let node = dom.node_mut(board);
         node.classes.push("graph-board".to_owned());
-        node.set_attribute("data-graph-surface", "true");
+        author_attribute(node, "data-graph-surface", "true");
     }
 
     for group in asset.groups() {
@@ -77,9 +85,9 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
             node.id = Some(format!("graph-group-{}", group.id()));
             node.classes.push("graph-group".to_owned());
             node.classes.extend(presentation.classes);
-            node.set_attribute("data-graph-element-kind", "group");
-            node.set_attribute("data-graph-element-id", &group.id().to_string());
-            node.set_attribute("aria-label", &format!("Group: {}", group.title()));
+            author_attribute(node, "data-graph-element-kind", "group");
+            author_attribute(node, "data-graph-element-id", &group.id().to_string());
+            author_attribute(node, "aria-label", &format!("Group: {}", group.title()));
             node.inline_style = style::box_rect(screen_rect(group.bounds(), state));
             node.inline_style.extend(presentation.accent);
         }
@@ -102,9 +110,9 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
             node.id = Some(format!("graph-note-{}", note.id()));
             node.classes.push("graph-note".to_owned());
             node.classes.extend(presentation.classes);
-            node.set_attribute("data-graph-element-kind", "note");
-            node.set_attribute("data-graph-element-id", &note.id().to_string());
-            node.set_attribute("aria-label", &format!("Note: {title}"));
+            author_attribute(node, "data-graph-element-kind", "note");
+            author_attribute(node, "data-graph-element-id", &note.id().to_string());
+            author_attribute(node, "aria-label", &format!("Note: {title}"));
             node.inline_style =
                 style::box_rect(screen_position_size(note.position(), note.size(), state));
             node.inline_style.extend(presentation.accent);
@@ -135,7 +143,7 @@ fn push_variables(dom: &mut DomTree, board: u32, asset: &GraphView, state: &Grap
     {
         let node = dom.node_mut(panel);
         node.classes.push("graph-variables".to_owned());
-        node.set_attribute("aria-label", "Graph variables");
+        author_attribute(node, "aria-label", "Graph variables");
     }
     let heading = dom.add_node(panel, "strong");
     dom.add_text(heading, "Variables");
@@ -154,9 +162,9 @@ fn push_variables(dom: &mut DomTree, board: u32, asset: &GraphView, state: &Grap
             node.id = Some(format!("graph-variable-{}", variable.id()));
             node.classes.push("graph-variable".to_owned());
             node.classes.extend(presentation.classes);
-            node.set_attribute("type", "button");
-            node.set_attribute("data-graph-element-kind", "variable");
-            node.set_attribute("data-graph-element-id", &variable.id().to_string());
+            author_attribute(node, "type", "button");
+            author_attribute(node, "data-graph-element-kind", "variable");
+            author_attribute(node, "data-graph-element-id", &variable.id().to_string());
             node.inline_style = presentation.accent;
         }
         let name = dom.add_node(index, "span");

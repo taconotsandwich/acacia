@@ -46,7 +46,7 @@ fn compiled_document(markup: &str) -> Vec<u8> {
         .to_bytes()
 }
 
-fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32) {
+fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui::UiElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
@@ -80,11 +80,12 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32) {
             face_camera: false,
         },
     );
-    let child = state.dom.query_selector("#child").unwrap();
+    let child = state.dom().query_selector("#child").unwrap();
+    let source = state.identify(child);
     world
         .resource_mut::<acacia_ui::UiDocumentStore>()
         .insert(canvas, state);
-    (canvas, child)
+    (canvas, child, source)
 }
 
 #[test]
@@ -233,7 +234,7 @@ fn canvas_remove_no_component() {
 fn presentation_updates_mounted_authored_elements() {
     let mut world = setup();
     set_world_ptr(&mut world as *mut World);
-    let (canvas, _) = mount_test_document(&mut world);
+    let (canvas, _, _) = mount_test_document(&mut world);
     let canvas = FfiEntity::from(canvas);
     let element = b"label";
     let value = b"Hero";
@@ -253,11 +254,8 @@ fn presentation_updates_mounted_authored_elements() {
     );
     let store = world.resource::<acacia_ui::UiDocumentStore>();
     let state = store.get(acacia_core::Entity::from(canvas)).unwrap();
-    let label = state.dom.query_selector("#label").unwrap();
-    assert_eq!(
-        state.dom.direct_text_content(label).as_deref(),
-        Some("Hero")
-    );
+    let label = state.dom().query_selector("#label").unwrap();
+    assert_eq!(state.direct_text_content(label).as_deref(), Some("Hero"));
 
     let missing = b"missing";
     assert_eq!(
@@ -279,7 +277,7 @@ fn presentation_updates_mounted_authored_elements() {
 fn presentation_style_writes_longhands_and_refuses_every_other_identifier() {
     let mut world = setup();
     set_world_ptr(&mut world as *mut World);
-    let (canvas, _) = mount_test_document(&mut world);
+    let (canvas, _, _) = mount_test_document(&mut world);
     let canvas = FfiEntity::from(canvas);
     let element = b"panel";
     let missing = b"missing";
@@ -325,10 +323,17 @@ fn presentation_style_writes_longhands_and_refuses_every_other_identifier() {
 
     let store = world.resource::<acacia_ui::UiDocumentStore>();
     let state = store.get(acacia_core::Entity::from(canvas)).unwrap();
-    let panel = state.dom.query_selector("#panel").unwrap();
+    let panel = state.dom().query_selector("#panel").unwrap();
+    let display = acacia_ui::longhand_id("display").expect("`display` is a canonical longhand");
     assert_eq!(
-        state.dom.nodes[panel as usize].attribute("style:display"),
-        Some("none")
+        state
+            .view()
+            .presentation(panel)
+            .iter()
+            .find(|declaration| declaration.longhand() == Some(display))
+            .map(|declaration| declaration.value.css()),
+        Some("none"),
+        "a refused write leaves the stored override alone"
     );
     clear_world_ptr();
 }
@@ -376,11 +381,12 @@ fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui::UiActionEvent>, u64) {
 fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     let mut world = setup();
     set_world_ptr(&mut world as *mut World);
-    let (canvas, child) = mount_test_document(&mut world);
+    let (canvas, child, source) = mount_test_document(&mut world);
     let stream = world.resource_mut::<acacia_ui::UiActionStream>();
     assert!(stream.push(
         canvas,
         child,
+        source,
         0,
         acacia_ui::UiActionKind::Command,
         acacia_ui::UiActionModifiers::EMPTY,
@@ -391,7 +397,6 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
             }
         )),
     ));
-    let source = stream.identify(canvas, child);
 
     let (events, next) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
     assert_eq!(events.len(), 1);
@@ -424,10 +429,11 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
 fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     let mut world = setup();
     set_world_ptr(&mut world as *mut World);
-    let (canvas, child) = mount_test_document(&mut world);
+    let (canvas, child, source) = mount_test_document(&mut world);
     assert!(world.resource_mut::<acacia_ui::UiActionStream>().push(
         canvas,
         child,
+        source,
         0,
         acacia_ui::UiActionKind::Command,
         acacia_ui::UiActionModifiers::EMPTY,

@@ -8,7 +8,7 @@ use acacia_ui_text::{
     ShapingSpan, TextShaper,
 };
 
-use crate::canvas_state::UICanvasState;
+use crate::mounted::MountedUiInstance;
 
 use super::geometry::{
     expand_inline_rect, extend_bound, resolve_dimension, sides_horizontal, sides_vertical,
@@ -67,7 +67,7 @@ struct LineBox {
 }
 
 struct Formatter<'a> {
-    state: &'a UICanvasState,
+    state: &'a MountedUiInstance,
     root: u32,
     width: f32,
     /// Where lines may break to fit `width`. CSS puts line breaking under the
@@ -81,14 +81,14 @@ struct Formatter<'a> {
 }
 
 pub(super) fn format_context(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     root: u32,
     width: f32,
     font_system: &mut FontSystem,
 ) -> FormattedContext {
     let mut items = Vec::new();
     collect_items(state, root, root, &mut Vec::new(), &mut items);
-    let root_style = &state.dom.node(root).computed_style;
+    let root_style = state.style(root);
     let default_line_height = root_style.line_height.resolve(root_style.font_size);
     let mut formatter = Formatter {
         state,
@@ -237,7 +237,7 @@ impl Formatter<'_> {
                 if text.is_empty() {
                     return None;
                 }
-                let style = &self.state.dom.node(*node).computed_style;
+                let style = self.state.style(*node);
                 Some(ShapingSpan {
                     text,
                     family: (style.font_family != "sans-serif")
@@ -252,7 +252,7 @@ impl Formatter<'_> {
                 })
             })
             .collect();
-        let root_style = &self.state.dom.node(self.root).computed_style;
+        let root_style = self.state.style(self.root);
         let mut shaper = TextShaper::new(
             font_system,
             root_style.font_size,
@@ -279,7 +279,7 @@ impl Formatter<'_> {
     /// breaking, how a line ends is the block container's decision, so the root
     /// states it for the whole context.
     fn line_overflow(&self, width: f32) -> LineOverflow {
-        match self.state.dom.node(self.root).computed_style.text_overflow {
+        match self.state.style(self.root).text_overflow {
             TextOverflow::Clip => LineOverflow::Clip,
             TextOverflow::Ellipsis => LineOverflow::Ellipsis {
                 width: width.max(0.0),
@@ -288,10 +288,7 @@ impl Formatter<'_> {
     }
 
     fn box_size(&self, node: u32) -> [f32; 2] {
-        let fallback = self
-            .state
-            .dom
-            .node(node)
+        let fallback = self.state.nodes[node as usize]
             .taffy_node
             .map(|node| self.state.layout_tree.layout(node))
             .unwrap_or(LayoutResult {
@@ -300,7 +297,7 @@ impl Formatter<'_> {
                 width: 0.0,
                 height: 0.0,
             });
-        let style = &self.state.dom.node(node).computed_style;
+        let style = self.state.style(node);
         let intrinsic = self
             .state
             .inline_layout
@@ -325,7 +322,7 @@ impl Formatter<'_> {
     }
 
     fn apply_line_alignment(&mut self) {
-        let align = self.state.dom.node(self.root).computed_style.text_align;
+        let align = self.state.style(self.root).text_align;
         for (line_index, line) in self.lines.iter().enumerate() {
             let remaining = (self.width - line.width).max(0.0);
             let offset = match align {
@@ -373,11 +370,10 @@ impl Formatter<'_> {
 
         let mut fragments: HashMap<u32, Vec<(usize, LayoutResult)>> = HashMap::new();
         for ((node, line), mut rect) in bounds {
-            if self.state.dom.node(node).is_element()
-                && is_inline_text_element(&self.state.dom.node(node).tag)
+            if self.state.dom().node(node).is_element()
+                && is_inline_text_element(&self.state.dom().node(node).tag)
             {
-                rect =
-                    expand_inline_rect(rect, &self.state.dom.node(node).computed_style, self.width);
+                rect = expand_inline_rect(rect, self.state.style(node), self.width);
             }
             fragments.entry(node).or_default().push((line, rect));
         }
@@ -487,15 +483,15 @@ impl Formatter<'_> {
 }
 
 fn collect_items(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     element: u32,
     root: u32,
     owners: &mut Vec<u32>,
     items: &mut Vec<InlineItem>,
 ) {
-    for &child in &state.dom.node(element).children {
+    for &child in state.view().children(element) {
         if state.inline_layout.context_root(child) == Some(root) {
-            if let Some(text) = state.dom.node(child).text() {
+            if let Some(text) = state.text_at(child) {
                 items.push(InlineItem::Text {
                     node: child,
                     owners: owners.clone(),
@@ -515,7 +511,11 @@ fn collect_items(
 /// Replace each text item's prepared form with the collapsed text the shaper
 /// sees, keeping every prepared byte mapped to the authored bytes of its own
 /// node so selection and caret positions stay expressible in source offsets.
-fn prepare_text_items(state: &UICanvasState, items: &mut [InlineItem], options: InlinePreparation) {
+fn prepare_text_items(
+    state: &MountedUiInstance,
+    items: &mut [InlineItem],
+    options: InlinePreparation,
+) {
     let prepared = {
         let fragments: Vec<InlineFragment<'_>> = items
             .iter()
@@ -523,7 +523,7 @@ fn prepare_text_items(state: &UICanvasState, items: &mut [InlineItem], options: 
                 let InlineItem::Text { node, text, .. } = item else {
                     return None;
                 };
-                let style = &state.dom.node(*node).computed_style;
+                let style = state.style(*node);
                 Some(InlineFragment {
                     text: text.source(),
                     white_space: style.white_space,
@@ -576,12 +576,12 @@ fn prepared_of(item: &InlineItem) -> Option<&PreparedText> {
     }
 }
 
-fn max_item_line_height(state: &UICanvasState, items: &[InlineItem]) -> f32 {
+fn max_item_line_height(state: &MountedUiInstance, items: &[InlineItem]) -> f32 {
     items
         .iter()
         .filter_map(|item| match item {
             InlineItem::Text { node, .. } => {
-                let style = &state.dom.node(*node).computed_style;
+                let style = state.style(*node);
                 Some(style.line_height.resolve(style.font_size))
             }
             InlineItem::Box(_) => None,

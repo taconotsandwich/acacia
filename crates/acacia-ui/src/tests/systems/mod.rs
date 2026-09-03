@@ -4,6 +4,7 @@ include!("pointer.rs");
 include!("style.rs");
 include!("pointer_scale.rs");
 include!("paint_and_css.rs");
+include!("mounted_style.rs");
 include!("native_controls.rs");
 include!("controls_and_nine_slice.rs");
 include!("text_input_unicode.rs");

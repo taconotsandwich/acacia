@@ -124,7 +124,7 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
         let Some(canvas) = store.get(record.canvas) else {
             continue;
         };
-        let Some(target) = interaction_target(&canvas.dom, record.node) else {
+        let Some(target) = interaction_target(canvas.dom(), record.node) else {
             continue;
         };
         let delta = match record.event.payload.data() {

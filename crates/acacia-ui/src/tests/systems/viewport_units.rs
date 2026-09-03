@@ -29,18 +29,18 @@ fn viewport_document() -> crate::document::UIDocument {
 /// Forget every mark the last pass left and write a width no declaration in
 /// the document says, so a value that survives the next pass proves the
 /// element was not restyled.
-fn poison(state: &mut UICanvasState, nodes: &[u32]) {
-    for node in &mut state.dom.nodes {
+fn poison(state: &mut MountedUiInstance, nodes: &[u32]) {
+    for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
     }
     for &node in nodes {
-        state.dom.node_mut(node).computed_style.width =
+        state.nodes[node as usize].computed_style.width =
             acacia_ui_style::LengthPercentageAuto::Px(42.0);
     }
 }
 
-fn width_of(state: &UICanvasState, node: u32) -> acacia_ui_style::LengthPercentageAuto {
-    state.dom.node(node).computed_style.width
+fn width_of(state: &MountedUiInstance, node: u32) -> acacia_ui_style::LengthPercentageAuto {
+    state.nodes[node as usize].computed_style.width
 }
 
 #[test]
@@ -55,17 +55,17 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
         0.0,
     );
 
-    let wide = state.dom.query_selector("#wide").expect("wide");
-    let tall = state.dom.query_selector("#tall").expect("tall");
-    let shorter = state.dom.query_selector("#shorter").expect("shorter");
-    let fixed = state.dom.query_selector("#fixed").expect("fixed");
+    let wide = state.dom().query_selector("#wide").expect("wide");
+    let tall = state.dom().query_selector("#tall").expect("tall");
+    let shorter = state.dom().query_selector("#shorter").expect("shorter");
+    let fixed = state.dom().query_selector("#fixed").expect("fixed");
 
     assert_eq!(
         width_of(&state, wide),
         acacia_ui_style::LengthPercentageAuto::Px(400.0)
     );
     assert_eq!(
-        state.dom.node(tall).computed_style.height,
+        state.nodes[tall as usize].computed_style.height,
         acacia_ui_style::LengthPercentageAuto::Px(300.0)
     );
     assert_eq!(
@@ -73,10 +73,7 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
         acacia_ui_style::LengthPercentageAuto::Px(60.0),
         "600 is the shorter side of this viewport"
     );
-    assert!(state
-        .dom
-        .node(wide)
-        .computed_style
+    assert!(state.nodes[wide as usize].computed_style
         .unit_dependencies
         .viewport_width());
 
@@ -126,9 +123,9 @@ fn a_changed_viewport_height_leaves_the_width_readers_alone() {
         0.0,
     );
 
-    let wide = state.dom.query_selector("#wide").expect("wide");
-    let tall = state.dom.query_selector("#tall").expect("tall");
-    let shorter = state.dom.query_selector("#shorter").expect("shorter");
+    let wide = state.dom().query_selector("#wide").expect("wide");
+    let tall = state.dom().query_selector("#tall").expect("tall");
+    let shorter = state.dom().query_selector("#shorter").expect("shorter");
 
     poison(&mut state, &[wide]);
     resolve_styles_for_canvas(
@@ -141,7 +138,7 @@ fn a_changed_viewport_height_leaves_the_width_readers_alone() {
     );
 
     assert_eq!(
-        state.dom.node(tall).computed_style.height,
+        state.nodes[tall as usize].computed_style.height,
         acacia_ui_style::LengthPercentageAuto::Px(200.0),
         "an element that measured the height is restyled"
     );
@@ -166,8 +163,8 @@ fn a_viewport_that_says_the_same_thing_restyles_nothing() {
     let mut state = build_test_state(&viewport_document(), None);
     resolve_styles_for_canvas(&mut state, viewport, 0.0);
 
-    let wide = state.dom.query_selector("#wide").expect("wide");
-    let shorter = state.dom.query_selector("#shorter").expect("shorter");
+    let wide = state.dom().query_selector("#wide").expect("wide");
+    let shorter = state.dom().query_selector("#shorter").expect("shorter");
 
     poison(&mut state, &[wide, shorter]);
     resolve_styles_for_canvas(&mut state, viewport, 0.0);

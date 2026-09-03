@@ -3,7 +3,7 @@
 
 /// The atlas key of every glyph of `node`, which names the bitmap the glyph is
 /// rasterized into and so says which face it was set in.
-fn raster_keys(state: &UICanvasState, node: u32) -> Vec<acacia_ui_text::GlyphKey> {
+fn raster_keys(state: &MountedUiInstance, node: u32) -> Vec<acacia_ui_text::GlyphKey> {
     state
         .shaped_text
         .get(&node)
@@ -34,7 +34,7 @@ fn keys_under(css: &str) -> Vec<acacia_ui_text::GlyphKey> {
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
-    raster_keys(state, state.dom.node(element).children[0])
+    raster_keys(state, state.dom().node(element).children[0])
 }
 
 /// Whether two runs draw the same glyphs of the same face at the same size out
@@ -87,9 +87,9 @@ fn a_span_is_set_in_its_own_slant_inside_a_shared_paragraph() {
         .get(entity)
         .expect("the canvas should hold a document");
 
-    let paragraph = state.dom.node(element);
+    let paragraph = state.dom().node(element);
     let upright = raster_keys(state, paragraph.children[0]);
-    let slanted = raster_keys(state, state.dom.node(paragraph.children[1]).children[0]);
+    let slanted = raster_keys(state, state.dom().node(paragraph.children[1]).children[0]);
 
     assert!(same_glyphs_apart(&slanted, &upright));
 }
@@ -117,7 +117,7 @@ fn the_measure_key_records_the_slant() {
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom.node(element).children[0];
+        let text_node = state.dom().node(element).children[0];
         keys.push(
             state
                 .shaped_text_keys

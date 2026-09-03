@@ -29,13 +29,13 @@ fn mixed_text_and_inline_element_share_source_order() {
     {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
-        let children = &state.dom.node(mixed).children;
+        let children = &state.dom().node(mixed).children;
         assert_eq!(children.len(), 3);
         let before = children[0];
         let after = children[2];
-        let middle_text = state.dom.node(middle).children[0];
-        assert!(state.dom.node(before).is_text());
-        assert!(state.dom.node(after).is_text());
+        let middle_text = state.dom().node(middle).children[0];
+        assert!(state.dom().node(before).is_text());
+        assert!(state.dom().node(after).is_text());
 
         let before_rect = state.layout_rect(before).unwrap();
         let middle_rect = state.layout_rect(middle_text).unwrap();
@@ -45,7 +45,7 @@ fn mixed_text_and_inline_element_share_source_order() {
         assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 
-        assert_eq!(state.dom.node(middle_text).computed_style.font_weight, 700);
+        assert_eq!(state.nodes[middle_text as usize].computed_style.font_weight, 700);
         let middle_shape = state.shaped_text.get(&middle_text).unwrap();
         assert_eq!(middle_shape.lines.len(), 1);
         assert_close(middle_shape.width, middle_rect.width, "middle shape width");
@@ -157,7 +157,7 @@ fn formatting_indentation_does_not_create_an_inline_context() {
     let second = node_index(&world, entity, "#second");
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    let body = state.dom.node(first).parent.unwrap();
+    let body = state.dom().node(first).parent.unwrap();
     assert!(!state.inline_layout.contexts.contains_key(&body));
     let first_rect = state.layout_rect(first).unwrap();
     let second_rect = state.layout_rect(second).unwrap();
@@ -193,7 +193,7 @@ fn mixed_inline_content_contributes_to_scroll_bounds() {
     ui_input_system(&mut world);
 
     let state = canvas(&world, entity);
-    assert!(state.dom.node(viewport).scroll_offset[1] > 0.0);
+    assert!(state.nodes[viewport as usize].scroll_offset[1] > 0.0);
 }
 
 #[test]
@@ -214,8 +214,8 @@ fn inline_preparation_keeps_shaped_clusters_in_authored_offsets() {
     let line = node_index(&world, entity, "#line");
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    let text = state.dom.node(line).children[0];
-    let source = state.dom.node(text).text().expect("authored text");
+    let text = state.dom().node(line).children[0];
+    let source = state.dom().node(text).text().expect("authored text");
     let shaped = state
         .shaped_text
         .get(&text)

@@ -2,7 +2,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
 
-fn state() -> UICanvasState {
+fn state() -> MountedUiInstance {
     let document = crate::tests::document(
         r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
     );
@@ -27,45 +27,74 @@ fn state() -> UICanvasState {
     )
 }
 
-#[test]
-fn presentation_updates_authored_state_without_structural_mutation() {
-    let mut state = state();
-    let node_count = state.dom.nodes.len();
+/// The identifier of one canonical longhand, by CSS name.
+fn longhand(css_name: &str) -> UiPropertyId {
+    acacia_ui_style::longhand_id(css_name).expect("test names a canonical longhand")
+}
 
-    assert_eq!(
-        set_presentation_text(&mut state, "label", "new"),
-        Some(true)
-    );
-    assert_eq!(
-        set_presentation_text(&mut state, "label", "new"),
-        Some(false)
-    );
+/// What the instance stored for one longhand of an element's runtime style
+/// overrides, as the CSS it was written with.
+fn written_style(state: &MountedUiInstance, element: u32, css_name: &str) -> Option<String> {
+    let property = longhand(css_name);
+    state
+        .view()
+        .presentation(element)
+        .iter()
+        .find(|declaration| declaration.longhand() == Some(property))
+        .map(|declaration| declaration.value.css().to_owned())
+}
+
+/// The node an authored id names, which every one of these tests writes to by
+/// that name.
+fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
+    state
+        .find_authored_node(authored_id)
+        .expect("test document authors this id")
+}
+
+#[test]
+fn presentation_updates_mounted_state_without_touching_the_document() {
+    let mut state = state();
+    let node_count = state.dom().nodes.len();
+
+    assert_eq!(set_presentation_text(&mut state, "label", "new"), Ok(true));
+    assert_eq!(set_presentation_text(&mut state, "label", "new"), Ok(false));
     assert_eq!(
         set_presentation_style(&mut state, "panel", longhand("display"), "none"),
         Ok(true)
     );
     assert_eq!(
         set_presentation_class(&mut state, "panel", "active", true),
-        Some(true)
+        Ok(true)
     );
 
-    let label = find_authored_node(&state.dom, "label").unwrap();
-    let panel = find_authored_node(&state.dom, "panel").unwrap();
-    assert_eq!(state.dom.direct_text_content(label).as_deref(), Some("new"),);
+    let label = node(&state, "label");
+    let panel = node(&state, "panel");
+    assert_eq!(state.direct_text_content(label).as_deref(), Some("new"));
     assert_eq!(
-        state.dom.nodes[panel as usize].attribute("style:display"),
+        written_style(&state, panel, "display").as_deref(),
         Some("none")
     );
-    assert!(state.dom.nodes[panel as usize]
-        .classes
+    assert!(state
+        .classes_at(panel)
         .iter()
         .any(|class| class == "active"));
-    assert_eq!(state.dom.nodes.len(), node_count);
-}
 
-/// The identifier of one canonical longhand, by CSS name.
-fn longhand(css_name: &str) -> UiPropertyId {
-    acacia_ui_style::longhand_id(css_name).expect("test names a canonical longhand")
+    // The document a second canvas would mount says what the author wrote.
+    assert_eq!(state.dom().nodes.len(), node_count);
+    assert_eq!(
+        state.dom().direct_text_content(label).as_deref(),
+        Some("old"),
+        "the authored text is never rewritten"
+    );
+    assert!(
+        state.dom().nodes[panel as usize].classes.is_empty(),
+        "the authored class list is never rewritten"
+    );
+    assert!(
+        state.dom().nodes[panel as usize].inline_style.is_empty(),
+        "the authored inline style is never rewritten"
+    );
 }
 
 #[test]
@@ -81,14 +110,33 @@ fn runtime_style_writes_reach_any_canonical_longhand() {
         set_presentation_style(&mut state, "panel", longhand("grid-column"), "1 / 3"),
         Ok(true)
     );
-    let panel = find_authored_node(&state.dom, "panel").unwrap();
+    let panel = node(&state, "panel");
     assert_eq!(
-        state.dom.nodes[panel as usize].attribute("style:border-top-width"),
+        written_style(&state, panel, "border-top-width").as_deref(),
         Some("2px")
     );
     assert_eq!(
-        state.dom.nodes[panel as usize].attribute("style:grid-column"),
+        written_style(&state, panel, "grid-column").as_deref(),
         Some("1 / 3")
+    );
+}
+
+#[test]
+fn an_emptied_style_write_hands_the_longhand_back_to_the_cascade() {
+    let mut state = state();
+    let panel = node(&state, "panel");
+    assert_eq!(
+        set_presentation_style(&mut state, "panel", longhand("display"), "none"),
+        Ok(true)
+    );
+    assert_eq!(
+        set_presentation_style(&mut state, "panel", longhand("display"), ""),
+        Ok(true)
+    );
+    assert_eq!(written_style(&state, panel, "display"), None);
+    assert!(
+        state.view().presentation(panel).is_empty(),
+        "clearing the last override leaves nothing behind"
     );
 }
 
@@ -111,10 +159,7 @@ fn a_shorthand_is_never_a_runtime_mutation_target() {
         Err(UiPresentationRefusal::NotALonghand)
     );
     assert!(
-        state.dom.nodes.iter().all(|node| node
-            .attributes
-            .iter()
-            .all(|(name, _)| !name.starts_with("style:"))),
+        state.nodes.iter().all(|node| node.presentation.is_empty()),
         "a refused mutation must write nothing"
     );
 }
@@ -125,7 +170,7 @@ fn a_shorthand_is_never_a_runtime_mutation_target() {
 #[test]
 fn the_writable_set_is_every_canonical_longhand_and_only_values_they_accept() {
     let mut state = state();
-    let panel = find_authored_node(&state.dom, "panel").unwrap();
+    let panel = node(&state, "panel");
     for row in acacia_ui_style::longhands() {
         let name = row.name();
         assert_eq!(
@@ -139,7 +184,7 @@ fn the_writable_set_is_every_canonical_longhand_and_only_values_they_accept() {
             "`{name}` must refuse a value its grammar rejects"
         );
         assert_eq!(
-            state.dom.nodes[panel as usize].attribute(&format!("style:{name}")),
+            written_style(&state, panel, name).as_deref(),
             Some(row.initial()),
             "a refused value must not overwrite the stored one"
         );
@@ -155,12 +200,32 @@ fn an_unknown_element_is_refused_separately_from_an_unknown_property() {
     );
 }
 
+/// An element with element children holds no writable text slot, so the write
+/// is refused instead of deleting what the author wrote.
+#[test]
+fn a_text_write_to_an_element_with_children_is_refused() {
+    let mut state = state();
+    let panel = node(&state, "panel");
+    let children = state.dom().node(panel).children.clone();
+
+    assert_eq!(
+        set_presentation_text(&mut state, "panel", "flattened"),
+        Err(UiPresentationRefusal::NotWritableText)
+    );
+
+    assert_eq!(state.dom().node(panel).children, children);
+    assert!(
+        state.nodes.iter().all(|node| node.text.is_none()),
+        "a refused text write stores nothing"
+    );
+}
+
 #[test]
 fn semantic_actions_resolve_from_descendants() {
     let state = state();
-    let child = find_authored_node(&state.dom, "child").unwrap();
+    let child = node(&state, "child");
     assert_eq!(
-        action_id_for_node(&state.dom, child),
+        action_id_for_node(state.dom(), child),
         Some(UiActionId::from_name("play"))
     );
     assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));

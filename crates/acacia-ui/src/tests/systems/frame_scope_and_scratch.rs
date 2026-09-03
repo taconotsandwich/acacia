@@ -1,4 +1,4 @@
-use acacia_ui_api::UiActionScroll;
+use acacia_ui_api::{UiActionScroll, UiElementId};
 
 use crate::action_stream::UI_RETAINED_ACTION_FRAMES;
 
@@ -39,6 +39,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
         assert!(stream.push(
             canvas,
             0,
+            UiElementId::NONE,
             0,
             UiActionKind::Scroll,
             UiActionModifiers::EMPTY,

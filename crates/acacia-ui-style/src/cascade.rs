@@ -9,15 +9,20 @@ use crate::custom::{self, CustomDependencies, CustomProperties};
 use crate::parser::Stylesheet;
 use crate::property::*;
 use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
-use crate::specified::{
-    presentation_declarations, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic,
-};
+use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
+/// Where a declaration came from, in the order the cascade weighs them.
+///
+/// A presentation mutation is what a runtime surface says this element looks
+/// like now, so it outranks everything the document said about it: an author
+/// rule it would otherwise lose to, `!important` included, was written without
+/// knowing what the runtime would decide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
     UserAgent = 0,
     Author = 1,
+    Presentation = 2,
 }
 
 const UA_CSS: &str = r#"
@@ -45,6 +50,25 @@ struct MatchedDeclaration<'a> {
     specificity: u32,
     source_order: usize,
     origin: CascadeOrigin,
+}
+
+impl MatchedDeclaration<'_> {
+    /// What the cascade orders this declaration by, weakest first.
+    ///
+    /// A runtime override is what a surface says this element looks like now,
+    /// so it is weighed above everything the document said, `!important`
+    /// included: a rule the author wrote could not have known what the runtime
+    /// would decide. Everything the document said is ordered the way CSS orders
+    /// it.
+    fn weight(&self) -> (u8, u8, CascadeOrigin, u32, usize) {
+        (
+            u8::from(self.origin == CascadeOrigin::Presentation),
+            u8::from(self.important),
+            self.origin,
+            self.specificity,
+            self.source_order,
+        )
+    }
 }
 
 impl StyleResolver {
@@ -76,15 +100,6 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         viewport: units::Viewport,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
-        // The element's own declarations outlive the match list that borrows
-        // them.
-        let overrides: Vec<Declaration> = dom
-            .inline_style_properties(node_index)
-            .iter()
-            .filter(|(_, value)| !value.trim().is_empty())
-            .flat_map(|(property, value)| presentation_declarations(property, value))
-            .collect();
-
         let element = UiElement {
             dom,
             index: node_index,
@@ -117,20 +132,18 @@ impl StyleResolver {
 
         Self::collect_declarations(
             dom.inline_declarations(node_index),
+            CascadeOrigin::Author,
             &mut matched,
             &mut order,
         );
-        Self::collect_declarations(&overrides, &mut matched, &mut order);
+        Self::collect_declarations(
+            dom.presentation_declarations(node_index),
+            CascadeOrigin::Presentation,
+            &mut matched,
+            &mut order,
+        );
 
-        matched.sort_by(|a, b| {
-            let a_imp = a.important as u8;
-            let b_imp = b.important as u8;
-            a_imp
-                .cmp(&b_imp)
-                .then_with(|| a.origin.cmp(&b.origin))
-                .then_with(|| a.specificity.cmp(&b.specificity))
-                .then_with(|| a.source_order.cmp(&b.source_order))
-        });
+        matched.sort_by_key(MatchedDeclaration::weight);
 
         let mut style = parent_style
             .map(ComputedStyle::inherited_from)
@@ -239,10 +252,11 @@ impl StyleResolver {
 
     /// Collect declarations written on the element itself: its `style`
     /// attribute and its runtime style overrides. Both outweigh every selector,
-    /// so both carry the highest specificity and are ordered against each other
-    /// by source order alone.
+    /// so both carry the highest specificity; what separates them is their
+    /// origin, which is what a runtime override beats an authored one with.
     fn collect_declarations<'a>(
         declarations: &'a [Declaration],
+        origin: CascadeOrigin,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
@@ -252,7 +266,7 @@ impl StyleResolver {
                 important: declaration.important,
                 specificity: u32::MAX,
                 source_order: *order,
-                origin: CascadeOrigin::Author,
+                origin,
             });
             *order += 1;
         }

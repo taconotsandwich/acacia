@@ -6,9 +6,9 @@ use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::{damage_between, descriptor, StyleResolver, UiDamage, Viewport};
 
-use crate::canvas_state::{UICanvasState, UiDocumentStore};
 use crate::css_loader::CascadingStyleSheets;
 use crate::dom::DomTree;
+use crate::mounted::{MountedNode, MountedUiInstance, UiDocumentStore};
 use crate::transition;
 
 #[derive(Default)]
@@ -145,9 +145,8 @@ pub fn ui_css_restyle_system(world: &mut World) {
                     .iter()
                     .filter_map(|sheet| sheet.as_ref().cloned()),
             );
-            state
-                .dom
-                .mark_dirty(state.dom.root, DirtyFlags::STYLE_DIRTY);
+            let root = state.root();
+            state.mark_dirty(root, DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -175,7 +174,7 @@ pub fn ui_style_resolution_system(world: &mut World) {
 }
 
 pub(super) fn resolve_styles_for_canvas(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     viewport: Viewport,
     time_secs: f64,
 ) {
@@ -184,29 +183,29 @@ pub(super) fn resolve_styles_for_canvas(
     // wherever it sits in the tree.
     if state.last_style_viewport != Some(viewport) {
         let previous = state.last_style_viewport.replace(viewport);
-        restyle_viewport_readers(&mut state.dom, previous, viewport);
+        restyle_viewport_readers(&mut state.nodes, previous, viewport);
     }
-    let node_count = state.dom.nodes.len();
+    let node_count = state.node_count();
     for i in 0..node_count {
         let idx = i as u32;
-        if !state.dom.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
+        if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
             continue;
         }
 
-        let old_style = state.dom.nodes[i].computed_style.clone();
+        let old_style = state.nodes[i].computed_style.clone();
 
-        let parent_style = state.dom.nodes[i]
+        let parent_style = state.dom().nodes[i]
             .parent
-            .map(|pi| state.dom.nodes[pi as usize].computed_style.clone());
+            .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
-        let computed = if state.dom.nodes[i].is_text() {
+        let computed = if state.dom().nodes[i].is_text() {
             parent_style
                 .as_ref()
                 .map(acacia_ui_style::ComputedStyle::inherited_from)
                 .unwrap_or_default()
         } else {
             let (computed, refused) = StyleResolver::resolve_with_diagnostics(
-                &state.dom,
+                &state.view(),
                 idx,
                 parent_style.as_ref(),
                 &state.stylesheets,
@@ -239,7 +238,8 @@ pub(super) fn resolve_styles_for_canvas(
             .custom_properties
             .difference(&computed.custom_properties);
         if !changed.is_empty() {
-            restyle_custom_property_readers(&mut state.dom, idx, &changed);
+            let (dom, nodes) = state.split_mut();
+            restyle_custom_property_readers(dom, nodes, idx, &changed);
         }
 
         // A font size that changed is inherited by the elements under it, and
@@ -247,25 +247,28 @@ pub(super) fn resolve_styles_for_canvas(
         // How far the change carries is their own answer to the same question:
         // an element that pins its font size ends the walk there.
         if old_style.font_size != computed.font_size {
-            restyle_inherited_font_size(&mut state.dom, idx);
+            let (dom, nodes) = state.split_mut();
+            restyle_inherited_font_size(dom, nodes, idx);
         }
         // The root's font size is what every `rem` in the document stands for.
         // It reaches an element by inheritance rather than by its own
         // declarations, so it is carried down as it is and only the elements
         // that wrote `rem` have anything to recompute.
         if old_style.root_font_size != computed.root_font_size {
-            restyle_root_font_size_readers(&mut state.dom, idx, computed.root_font_size);
+            let root_font_size = computed.root_font_size;
+            let (dom, nodes) = state.split_mut();
+            restyle_root_font_size_readers(dom, nodes, idx, root_font_size);
         }
 
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
         let damage = damage_between(&old_style, &computed);
-        state.dom.nodes[i].computed_style = computed;
-        state.dom.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
-        state.dom.nodes[i].dirty.insert(DirtyFlags::from(damage));
+        state.nodes[i].computed_style = computed;
+        state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
+        state.nodes[i].dirty.insert(DirtyFlags::from(damage));
 
-        let taffy_style = computed_to_taffy(&state.dom.nodes[i].computed_style);
-        if let Some(taffy_id) = state.dom.nodes[i].taffy_node {
+        let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
+        if let Some(taffy_id) = state.nodes[i].taffy_node {
             state.layout_tree.set_style(taffy_id, taffy_style);
         }
     }
@@ -277,12 +280,17 @@ pub(super) fn resolve_styles_for_canvas(
 /// The walk carries a name past an element only while that element inherits
 /// it: an element that declares the name itself gives its whole subtree its
 /// own value, which the change above never reached.
-fn restyle_custom_property_readers(dom: &mut DomTree, node: u32, changed: &[&str]) {
+fn restyle_custom_property_readers(
+    dom: &DomTree,
+    nodes: &mut [MountedNode],
+    node: u32,
+    changed: &[&str],
+) {
     let mut slot = 0;
     while slot < dom.nodes[node as usize].children.len() {
         let child = dom.nodes[node as usize].children[slot];
         slot += 1;
-        let dependencies = dom.nodes[child as usize]
+        let dependencies = nodes[child as usize]
             .computed_style
             .custom_dependencies
             .clone();
@@ -301,9 +309,9 @@ fn restyle_custom_property_readers(dom: &mut DomTree, node: u32, changed: &[&str
             continue;
         }
         if inherited.iter().any(|name| dependencies.reads(name)) {
-            dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+            nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
         }
-        restyle_custom_property_readers(dom, child, &inherited);
+        restyle_custom_property_readers(dom, nodes, child, &inherited);
     }
 }
 
@@ -314,10 +322,9 @@ fn restyle_custom_property_readers(dom: &mut DomTree, node: u32, changed: &[&str
 /// lengths in its declarations were measured against it. Recomputing the child
 /// says whether its own font size changed in turn, which is what carries the
 /// walk further down: a child that pins its font size stops it.
-fn restyle_inherited_font_size(dom: &mut DomTree, node: u32) {
-    for slot in 0..dom.nodes[node as usize].children.len() {
-        let child = dom.nodes[node as usize].children[slot];
-        dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+fn restyle_inherited_font_size(dom: &DomTree, nodes: &mut [MountedNode], node: u32) {
+    for &child in &dom.nodes[node as usize].children {
+        nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
     }
 }
 
@@ -328,7 +335,11 @@ fn restyle_inherited_font_size(dom: &mut DomTree, node: u32) {
 /// pass over the document rather than a walk down it, and each axis is asked
 /// separately: a window that grew only wider leaves the `vh` lengths alone.
 /// A canvas that had no viewport yet has both axes to answer for.
-fn restyle_viewport_readers(dom: &mut DomTree, previous: Option<Viewport>, viewport: Viewport) {
+fn restyle_viewport_readers(
+    nodes: &mut [MountedNode],
+    previous: Option<Viewport>,
+    viewport: Viewport,
+) {
     let (width_changed, height_changed) = match previous {
         Some(previous) => (
             previous.width != viewport.width,
@@ -339,7 +350,7 @@ fn restyle_viewport_readers(dom: &mut DomTree, previous: Option<Viewport>, viewp
     if !width_changed && !height_changed {
         return;
     }
-    for node in &mut dom.nodes {
+    for node in nodes.iter_mut() {
         let dependencies = node.computed_style.unit_dependencies;
         if (width_changed && dependencies.viewport_width())
             || (height_changed && dependencies.viewport_height())
@@ -355,20 +366,25 @@ fn restyle_viewport_readers(dom: &mut DomTree, previous: Option<Viewport>, viewp
 /// The root's font size is document-wide: an element holds it to resolve the
 /// `rem` lengths written on it, so the value is carried down to all of them
 /// while only the elements that used it are read again.
-fn restyle_root_font_size_readers(dom: &mut DomTree, node: u32, root_font_size: f32) {
+fn restyle_root_font_size_readers(
+    dom: &DomTree,
+    nodes: &mut [MountedNode],
+    node: u32,
+    root_font_size: f32,
+) {
     let mut slot = 0;
     while slot < dom.nodes[node as usize].children.len() {
         let child = dom.nodes[node as usize].children[slot];
         slot += 1;
         let reads_root = {
-            let style = &mut dom.nodes[child as usize].computed_style;
+            let style = &mut nodes[child as usize].computed_style;
             style.root_font_size = root_font_size;
             style.unit_dependencies.root_font()
         };
         if reads_root {
-            dom.nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
+            nodes[child as usize].dirty |= DirtyFlags::STYLE_DIRTY;
         }
-        restyle_root_font_size_readers(dom, child, root_font_size);
+        restyle_root_font_size_readers(dom, nodes, child, root_font_size);
     }
 }
 
@@ -396,13 +412,20 @@ pub fn ui_transition_system(world: &mut World) {
 }
 
 pub(super) fn tick_transitions_for_canvas(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     time_secs: f64,
     empty_nodes: &mut Vec<u32>,
 ) {
     empty_nodes.clear();
-    for (&node_idx, transitions) in state.transitions.iter_mut() {
-        let node = match state.dom.nodes.get_mut(node_idx as usize) {
+    let MountedUiInstance {
+        nodes,
+        transitions,
+        layout_tree,
+        compositor_opacity,
+        ..
+    } = state;
+    for (&node_idx, transitions) in transitions.iter_mut() {
+        let node = match nodes.get_mut(node_idx as usize) {
             Some(node) => node,
             None => {
                 empty_nodes.push(node_idx);
@@ -432,7 +455,7 @@ pub(super) fn tick_transitions_for_canvas(
                     if raw_t < 1.0 {
                         // Mid-transition: store the interpolated opacity
                         // without marking the node dirty.
-                        state.compositor_opacity.insert(node_idx, *v);
+                        compositor_opacity.insert(node_idx, *v);
                         // Still apply to computed_style so reads reflect
                         // the current value, but do NOT mark paint dirty.
                         row.set_animatable_value(&mut node.computed_style, &value);
@@ -459,7 +482,7 @@ pub(super) fn tick_transitions_for_canvas(
         });
 
         if compositor_opacity_completed {
-            state.compositor_opacity.remove(&node_idx);
+            compositor_opacity.remove(&node_idx);
             any_paint = true;
         }
 
@@ -472,7 +495,7 @@ pub(super) fn tick_transitions_for_canvas(
             // interpolated value.
             let taffy_style = computed_to_taffy(&node.computed_style);
             if let Some(taffy_id) = node.taffy_node {
-                state.layout_tree.set_style(taffy_id, taffy_style);
+                layout_tree.set_style(taffy_id, taffy_style);
             }
         }
 
@@ -482,6 +505,6 @@ pub(super) fn tick_transitions_for_canvas(
     }
 
     for idx in empty_nodes.drain(..) {
-        state.transitions.remove(&idx);
+        transitions.remove(&idx);
     }
 }

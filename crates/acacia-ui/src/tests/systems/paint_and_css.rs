@@ -100,24 +100,19 @@ fn ui_paint_preserves_image_then_child_text_order() {
     );
 }
 
+/// Write one longhand onto a mounted element the way a script does, and mark
+/// what a test that skips the restyle pass needs marked.
 fn set_inline_style_property(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     node_index: u32,
     property: &str,
     value: &str,
 ) {
-    let attr_name = format!("style:{property}");
-    let node = state.dom.node_mut(node_index);
-    if let Some((_, existing)) = node
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key == &attr_name)
-    {
-        *existing = value.to_owned();
-    } else {
-        node.attributes.push((attr_name, value.to_owned()));
-    }
-    state.dom.mark_dirty(
+    let longhand = crate::longhand_id(property).expect("test property must be a canonical longhand");
+    state
+        .write_style_at(node_index, longhand, value)
+        .expect("test value must be one the runtime honors");
+    state.mark_dirty(
         node_index,
         DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
     );
@@ -170,7 +165,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     let doc = empty_doc(Vec::new());
     let mut state = build_test_state(&doc, None);
     // Start with no dirty flags so the restyle dirtying is observable.
-    for node in &mut state.dom.nodes {
+    for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
     }
     let inline_count = state.stylesheets.len();
@@ -195,9 +190,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
         "loaded handle should remain bound for external stylesheet hot reload"
     );
     assert!(
-        state
-            .dom
-            .node(state.dom.root)
+        state.nodes[state.root() as usize]
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "root should be marked STYLE_DIRTY so styles re-resolve"
@@ -248,9 +241,7 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
     );
     assert_eq!(state.stylesheets[0], replacement);
     assert!(
-        state
-            .dom
-            .node(state.dom.root)
+        state.nodes[state.root() as usize]
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "replacing an external sheet should restyle the mounted canvas"
@@ -288,7 +279,6 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .dom
         .nodes
     {
         node.dirty = DirtyFlags::empty();
@@ -303,9 +293,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
     assert!(
-        state
-            .dom
-            .node(state.dom.root)
+        state.nodes[state.root() as usize]
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "removing a mounted external sheet must restyle the canvas"
@@ -443,8 +431,7 @@ pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &
         .get_resource::<UiDocumentStore>()
         .unwrap()
         .get(entity)
-        .unwrap()
-        .dom
+        .unwrap().dom()
         .query_selector(selector)
         .unwrap_or_else(|| panic!("selector {selector} should resolve"))
 }

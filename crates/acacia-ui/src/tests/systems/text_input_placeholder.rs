@@ -85,12 +85,12 @@ fn empty_input_paints_its_placeholder_without_entering_the_document() {
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            state.dom.direct_text_content(input),
+            state.direct_text_content(input),
             None,
             "the hint must not become the document's text"
         );
         assert_eq!(
-            state.dom.nodes[input as usize].attribute("value"),
+            state.dom().nodes[input as usize].attribute("value"),
             None,
             "the hint must not become the control's value"
         );
@@ -125,7 +125,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         Some("姓名 / NAME / 🎸"),
         "the authored hint is displayed verbatim, spaces and all"
     );
-    assert_eq!(canvas(&world, entity).dom.direct_text_content(input), None);
+    assert_eq!(canvas(&world, entity).direct_text_content(input), None);
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn focusing_an_empty_field_keeps_the_hint_and_leaves_the_caret_alone() {
         let state = canvas(&world, entity);
         assert_eq!(state.focused_node, Some(input));
         assert_eq!(state.caret, 0);
-        assert_eq!(state.dom.direct_text_content(input), None);
+        assert_eq!(state.direct_text_content(input), None);
     }
     let glyphs = node_glyphs(&world, entity, input);
     assert!(!glyphs.is_empty(), "focus must not clear the hint");
@@ -176,7 +176,7 @@ fn typing_a_value_takes_the_display_back_from_the_placeholder() {
 
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.dom.direct_text_content(input).as_deref(), Some("Ada"));
+        assert_eq!(state.direct_text_content(input).as_deref(), Some("Ada"));
         assert!(
             !state.shaped_text.contains_key(&input),
             "a populated field drops the shape its placeholder left behind"
@@ -206,9 +206,7 @@ fn clearing_a_value_brings_the_placeholder_back() {
     {
         let state = canvas(&world, entity);
         assert!(
-            state
-                .dom
-                .direct_text_content(input)
+            state.direct_text_content(input)
                 .unwrap_or_default()
                 .is_empty(),
             "backspacing the last character empties the committed value"
@@ -242,7 +240,7 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
     placeholder_frame(&mut world);
 
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("ni"));
-    assert_eq!(canvas(&world, entity).dom.direct_text_content(input), None);
+    assert_eq!(canvas(&world, entity).direct_text_content(input), None);
     let glyphs = node_glyphs(&world, entity, input);
     assert!(!glyphs.is_empty());
     assert!(
@@ -260,7 +258,7 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
     {
         let state = canvas(&world, entity);
         assert!(state.text_composition.is_none());
-        assert_eq!(state.dom.direct_text_content(input), None);
+        assert_eq!(state.direct_text_content(input), None);
     }
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
     let glyphs = node_glyphs(&world, entity, input);
@@ -304,8 +302,7 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
         );
         assert!(!state.shaped_text.contains_key(&input));
         assert!(
-            state.dom.nodes[input as usize]
-                .dirty
+            state.nodes[input as usize].dirty
                 .contains(DirtyFlags::LAYOUT_DIRTY),
             "a field whose display text is derived has to be re-shaped after a font load"
         );
@@ -321,8 +318,7 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
         let state = canvas(&world, entity);
         assert!(!state.shaped_text.contains_key(&input));
         assert!(
-            state.dom.nodes[input as usize]
-                .dirty
+            state.nodes[input as usize].dirty
                 .contains(DirtyFlags::LAYOUT_DIRTY),
             "a font-less pass leaves the field to be re-shaped later"
         );

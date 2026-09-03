@@ -11,8 +11,8 @@ use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::action_stream::UiActionStream;
-use crate::canvas_state::{UICanvasState, UiDocumentStore, UiTextComposition};
-use crate::dom::DomTree;
+use crate::canvas_state::UiTextComposition;
+use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
 use acacia_ui_controls::{StepOp, TextEditKeys};
 
@@ -21,7 +21,7 @@ use super::controls::{
 };
 use super::{
     authoring_screen_camera_target, canvas_layout_size, push_ui_action,
-    screen_camera_viewport_for_state, ui_frame_context,
+    screen_camera_viewport_for_state, ui_frame_context, UiActionSource,
 };
 
 mod dispatch;

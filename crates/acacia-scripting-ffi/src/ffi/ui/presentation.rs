@@ -3,7 +3,7 @@ use super::*;
 fn mounted_state(
     world: &acacia_ecs::World,
     canvas: acacia_core::Entity,
-) -> Result<acacia_ecs::Borrow<'_, acacia_ui::UICanvasState>, StatusCode> {
+) -> Result<acacia_ecs::Borrow<'_, acacia_ui::MountedUiInstance>, StatusCode> {
     if !world.is_alive(canvas) {
         set_last_error("canvas entity is not alive");
         return Err(StatusCode::EntityDead);
@@ -30,7 +30,7 @@ fn mounted_state(
 fn mounted_state_mut(
     world: &mut acacia_ecs::World,
     canvas: acacia_core::Entity,
-) -> Result<&mut acacia_ui::UICanvasState, StatusCode> {
+) -> Result<&mut acacia_ui::MountedUiInstance, StatusCode> {
     if !world.is_alive(canvas) {
         set_last_error("canvas entity is not alive");
         return Err(StatusCode::EntityDead);
@@ -105,8 +105,14 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_text(
             Err(status) => return status,
         };
         match acacia_ui::set_presentation_text(state, &element_id, &value) {
-            Some(_) => StatusCode::Ok,
-            None => missing_element(&element_id),
+            Ok(_) => StatusCode::Ok,
+            Err(acacia_ui::UiPresentationRefusal::UnknownElement) => missing_element(&element_id),
+            Err(_) => {
+                set_last_error(&format!(
+                    "`{element_id}` holds no writable text slot: it has element children or several authored text runs"
+                ));
+                StatusCode::InvalidArgument
+            }
         }
     })
     .unwrap_or_else(|| {
@@ -159,6 +165,10 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
                 ));
                 StatusCode::InvalidArgument
             }
+            Err(acacia_ui::UiPresentationRefusal::NotWritableText) => {
+                set_last_error("a style write never targets a text slot");
+                StatusCode::InternalError
+            }
         }
     })
     .unwrap_or_else(|| {
@@ -202,8 +212,8 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_class(
             Err(status) => return status,
         };
         match acacia_ui::set_presentation_class(state, &element_id, &class_name, enabled != 0) {
-            Some(_) => StatusCode::Ok,
-            None => missing_element(&element_id),
+            Ok(_) => StatusCode::Ok,
+            Err(_) => missing_element(&element_id),
         }
     })
     .unwrap_or_else(|| {
@@ -297,7 +307,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_hit_test_window(
         };
         let hit = acacia_ui::hit_test_canvas_from_window(world, &state, [x, y]);
         let action_id = hit
-            .and_then(|node| acacia_ui::action_id_for_node(&state.dom, node))
+            .and_then(|node| acacia_ui::action_id_for_node(state.dom(), node))
             .map_or(0, |action| action.get());
         unsafe {
             *out_hit = u8::from(hit.is_some());

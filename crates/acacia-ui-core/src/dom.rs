@@ -1,5 +1,4 @@
-use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{ComputedStyle, Declaration, DomAccess, PseudoState};
+use acacia_ui_style::Declaration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomNodeKind {
@@ -23,12 +22,6 @@ pub struct DomNode {
     pub parent: Option<u32>,
     /// Element and text children in source order.
     pub children: Vec<u32>,
-    pub dirty: DirtyFlags,
-    pub pseudo_state: PseudoState,
-    pub computed_style: ComputedStyle,
-    pub taffy_node: Option<taffy::NodeId>,
-    /// Scroll offset for elements with `overflow: scroll`. [x, y] in pixels.
-    pub scroll_offset: [f32; 2],
 }
 
 impl DomNode {
@@ -43,11 +36,6 @@ impl DomNode {
             inline_style: Vec::new(),
             parent: None,
             children: Vec::new(),
-            dirty: DirtyFlags::all(),
-            pseudo_state: PseudoState::empty(),
-            computed_style: ComputedStyle::default(),
-            taffy_node: None,
-            scroll_offset: [0.0, 0.0],
         }
     }
 
@@ -72,60 +60,17 @@ impl DomNode {
         }
     }
 
-    pub fn text_mut(&mut self) -> Option<&mut String> {
-        match &mut self.kind {
-            DomNodeKind::Text(text) => Some(text),
-            DomNodeKind::Element => None,
-        }
-    }
-
-    /// Read an attribute's value by name, or `None` when the attribute is
-    /// absent. Attributes are the on-node store for authored *and* runtime
-    /// control state (`checked`, `value`, `min`, `max`, `disabled`), mirroring
-    /// how the `<video>` control rides its playback state on attributes: the
-    /// authored markup seeds the initial value and native interaction mutates
-    /// only this in-memory runtime instance, never the `.html` on disk.
+    /// Read an authored attribute's value by name, or `None` when the attribute
+    /// is absent.
+    ///
+    /// This is what the document says. What a mounted instance made of it —
+    /// a control that was toggled, a value that was typed — is the instance's,
+    /// and is read through the instance instead.
     pub fn attribute(&self, name: &str) -> Option<&str> {
         self.attributes
             .iter()
             .find(|(attr_name, _)| attr_name == name)
             .map(|(_, value)| value.as_str())
-    }
-
-    /// Set an attribute on the runtime node, replacing any existing value.
-    /// This mutates only the runtime DOM instance; it is never written back to
-    /// the authored document (the engine forbids runtime document authoring).
-    pub fn set_attribute(&mut self, name: &str, value: &str) {
-        if let Some(slot) = self
-            .attributes
-            .iter_mut()
-            .find(|(attr_name, _)| attr_name == name)
-        {
-            slot.1 = value.to_owned();
-        } else {
-            self.attributes.push((name.to_owned(), value.to_owned()));
-        }
-    }
-
-    /// Whether this control is checked. A `checked` attribute counts as checked
-    /// unless its value is exactly `"false"`, so authored `checked`,
-    /// `checked="true"`, and `checked="checked"` are all on while the native
-    /// toggle path writes an explicit `"true"`/`"false"`.
-    ///
-    /// This is the queryable accessor the `:checked` style-resolution wave (W16)
-    /// builds on; it deliberately lives on the node so a future `DomAccess`
-    /// method can surface it to the selector engine.
-    pub fn is_checked(&self) -> bool {
-        matches!(self.attribute("checked"), Some(value) if value != "false")
-    }
-
-    /// Whether this control is disabled and must not respond to input. A
-    /// `disabled` attribute disables the control unless its value is exactly
-    /// `"false"`. Disabled is authored-only — native interaction never toggles
-    /// it — and is the queryable accessor the `:disabled` style wave (W16)
-    /// builds on.
-    pub fn is_disabled(&self) -> bool {
-        matches!(self.attribute("disabled"), Some(value) if value != "false")
     }
 }
 
@@ -190,59 +135,12 @@ impl DomTree {
         found.then_some(content)
     }
 
-    /// Replace an element's direct text while retaining its element children.
-    /// The first existing text node keeps its source-order position; additional
-    /// direct text nodes are detached because the new value is one logical run.
-    pub fn set_text_content(&mut self, parent: u32, value: impl Into<String>) -> u32 {
-        let value = value.into();
-        let text_nodes: Vec<u32> = self.direct_text_nodes(parent).collect();
-        let Some((&first, remaining)) = text_nodes.split_first() else {
-            return self.add_text(parent, value);
-        };
-        self.nodes[first as usize].kind = DomNodeKind::Text(value);
-        if !remaining.is_empty() {
-            self.nodes[parent as usize]
-                .children
-                .retain(|child| !remaining.contains(child));
-            for child in remaining {
-                self.nodes[*child as usize].parent = None;
-            }
-        }
-        first
-    }
-
     pub fn node(&self, index: u32) -> &DomNode {
         &self.nodes[index as usize]
     }
 
     pub fn node_mut(&mut self, index: u32) -> &mut DomNode {
         &mut self.nodes[index as usize]
-    }
-
-    pub fn mark_dirty(&mut self, index: u32, flags: DirtyFlags) {
-        self.nodes[index as usize].dirty |= flags;
-        // Propagate LAYOUT_DIRTY up to ancestors
-        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
-            let mut current = self.nodes[index as usize].parent;
-            while let Some(parent_idx) = current {
-                let parent = &mut self.nodes[parent_idx as usize];
-                if parent.dirty.contains(DirtyFlags::LAYOUT_DIRTY) {
-                    break;
-                }
-                parent.dirty |= DirtyFlags::LAYOUT_DIRTY;
-                current = parent.parent;
-            }
-        }
-        // Propagate STYLE_DIRTY down to all descendants without recursive calls.
-        if flags.intersects(DirtyFlags::STYLE_DIRTY) {
-            let mut stack = Vec::new();
-            stack.extend_from_slice(&self.nodes[index as usize].children);
-            while let Some(child_idx) = stack.pop() {
-                let child = &self.nodes[child_idx as usize];
-                stack.extend_from_slice(&child.children);
-                self.nodes[child_idx as usize].dirty |= DirtyFlags::STYLE_DIRTY;
-            }
-        }
     }
 
     /// Simple CSS selector matching. Supports: tag name, .class, #id.
@@ -270,11 +168,11 @@ impl Default for DomTree {
     }
 }
 
-/// Whether two trees hold the same authored and runtime content.
+/// Whether two trees say the same thing.
 ///
-/// Compares what a document says, not what a mounted instance derived from it:
-/// computed style, dirty flags, layout nodes and taffy identity are excluded.
-/// This is how a rebuild decides whether anything actually changed.
+/// A tree is what a document says; what a mounted instance made of it lives on
+/// the instance and is not compared here. This is how a rebuild decides whether
+/// anything actually changed.
 pub fn content_matches(left: &DomTree, right: &DomTree) -> bool {
     left.root == right.root
         && left.nodes.len() == right.nodes.len()
@@ -295,8 +193,6 @@ fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
         && left.inline_style == right.inline_style
         && left.parent == right.parent
         && left.children == right.children
-        && left.pseudo_state == right.pseudo_state
-        && left.scroll_offset == right.scroll_offset
 }
 
 fn matches_simple_selector(node: &DomNode, selector: &str) -> bool {
@@ -306,69 +202,5 @@ fn matches_simple_selector(node: &DomNode, selector: &str) -> bool {
         node.classes.iter().any(|c| c == class)
     } else {
         node.tag == selector
-    }
-}
-
-impl DomAccess for DomTree {
-    fn tag(&self, idx: u32) -> &str {
-        &self.nodes[idx as usize].tag
-    }
-
-    fn id(&self, idx: u32) -> Option<&str> {
-        self.nodes[idx as usize].id.as_deref()
-    }
-
-    fn classes(&self, idx: u32) -> &[String] {
-        &self.nodes[idx as usize].classes
-    }
-
-    fn pseudo_state(&self, idx: u32) -> PseudoState {
-        self.nodes[idx as usize].pseudo_state
-    }
-
-    fn parent_idx(&self, idx: u32) -> Option<u32> {
-        self.nodes[idx as usize].parent
-    }
-
-    fn child_count(&self, idx: u32) -> usize {
-        self.element_children(idx).count()
-    }
-
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.element_children(idx).nth(position)
-    }
-
-    fn has_content(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].children.iter().any(|child| {
-            let child = &self.nodes[*child as usize];
-            child.is_element() || child.text().is_some_and(|text| !text.is_empty())
-        })
-    }
-
-    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
-        self.nodes[idx as usize].attribute(name)
-    }
-
-    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.nodes[idx as usize].inline_style
-    }
-
-    fn inline_style_properties(&self, idx: u32) -> Vec<(String, String)> {
-        self.nodes[idx as usize]
-            .attributes
-            .iter()
-            .filter_map(|(name, value)| {
-                name.strip_prefix("style:")
-                    .map(|property| (property.to_owned(), value.clone()))
-            })
-            .collect()
-    }
-
-    fn is_checked(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].is_checked()
-    }
-
-    fn is_disabled(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].is_disabled()
     }
 }

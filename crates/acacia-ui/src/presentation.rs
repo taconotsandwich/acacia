@@ -1,8 +1,15 @@
-use acacia_ui_api::{UiActionId, UiPropertyId};
-use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::descriptor;
+//! Presentation mutations addressed by authored element id.
+//!
+//! Every write here is one of the mounted instance's own writes, reached by
+//! name instead of by handle: the authored id names a node, and the instance
+//! decides what the write costs and whether it is allowed at all. Nothing in
+//! this module touches the document, so a second canvas mounting the same
+//! document is unaffected by any of it.
 
-use crate::{DomTree, UICanvasState};
+use acacia_ui_api::{UiActionId, UiPropertyId};
+
+use crate::mounted::UiHandleRefusal;
+use crate::{DomTree, MountedUiInstance};
 
 /// Why a presentation mutation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,104 +24,78 @@ pub enum UiPresentationRefusal {
     /// stored, so a script is told rather than left waiting for a change that
     /// the cascade would silently drop.
     UnsupportedValue,
+    /// The element holds no writable text slot: it has element children, or
+    /// several authored runs, so there is no single run a write could replace
+    /// without deleting what the author wrote.
+    NotWritableText,
 }
 
+impl From<UiHandleRefusal> for UiPresentationRefusal {
+    fn from(refusal: UiHandleRefusal) -> Self {
+        match refusal {
+            // A name is resolved against this instance immediately before the
+            // write, so a handle can be neither stale nor foreign by the time
+            // one of these reaches here.
+            UiHandleRefusal::Stale | UiHandleRefusal::ForeignInstance => Self::UnknownElement,
+            UiHandleRefusal::NotWritableText => Self::NotWritableText,
+            UiHandleRefusal::NotALonghand => Self::NotALonghand,
+            UiHandleRefusal::UnsupportedValue => Self::UnsupportedValue,
+        }
+    }
+}
+
+/// Replace the text of an authored element's writable text slot.
+///
+/// Returns whether the mutation changed anything.
 pub fn set_presentation_text(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     authored_id: &str,
     value: &str,
-) -> Option<bool> {
-    let index = find_authored_node(&state.dom, authored_id)?;
-    let changed = state.dom.direct_text_content(index).as_deref() != Some(value);
-    if changed {
-        let text_node = state.dom.set_text_content(index, value);
-        state.dom.mark_dirty(
-            text_node,
-            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
-        state.dom.nodes[index as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
-    }
-    Some(changed)
+) -> Result<bool, UiPresentationRefusal> {
+    let index = state
+        .find_authored_node(authored_id)
+        .ok_or(UiPresentationRefusal::UnknownElement)?;
+    state.write_text_at(index, value).map_err(Into::into)
 }
 
 /// Write one canonical longhand onto an authored element, as if the author had
-/// written it inline. `value` is checked against that longhand's own grammar —
-/// the one the cascade parses with — so a value this runtime cannot honor is
+/// written it inline. `value` is checked against that longhand's own grammar --
+/// the one the cascade parses with -- so a value this runtime cannot honor is
 /// refused here instead of being stored and dropped later. An empty value
 /// clears the runtime override.
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_style(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     authored_id: &str,
     property: UiPropertyId,
     value: &str,
 ) -> Result<bool, UiPresentationRefusal> {
-    let longhand = descriptor(property).ok_or(UiPresentationRefusal::NotALonghand)?;
-    if !value.is_empty() && longhand.parse_value(value).is_err() {
-        return Err(UiPresentationRefusal::UnsupportedValue);
-    }
-    let index =
-        find_authored_node(&state.dom, authored_id).ok_or(UiPresentationRefusal::UnknownElement)?;
-    let attribute = format!("style:{}", longhand.name());
-    let node = &mut state.dom.nodes[index as usize];
-    let existing = node
-        .attributes
-        .iter()
-        .position(|(name, _)| name == &attribute);
-    let changed = match (existing, value.is_empty()) {
-        (None, true) => false,
-        (Some(slot), true) => {
-            node.attributes.remove(slot);
-            true
-        }
-        (Some(slot), false) if node.attributes[slot].1 == value => false,
-        (Some(slot), false) => {
-            node.attributes[slot].1 = value.to_owned();
-            true
-        }
-        (None, false) => {
-            node.attributes.push((attribute, value.to_owned()));
-            true
-        }
-    };
-    if changed {
-        // Restyling computes what this override actually costs from the
-        // longhand's own damage; nothing here decides that.
-        state.dom.mark_dirty(index, DirtyFlags::STYLE_DIRTY);
-    }
-    Ok(changed)
+    let index = state
+        .find_authored_node(authored_id)
+        .ok_or(UiPresentationRefusal::UnknownElement)?;
+    state
+        .write_style_at(index, property, value)
+        .map_err(Into::into)
 }
 
+/// Add or remove one class on an authored element.
+///
+/// Returns whether the mutation changed anything.
 pub fn set_presentation_class(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     authored_id: &str,
     class_name: &str,
     enabled: bool,
-) -> Option<bool> {
-    let index = find_authored_node(&state.dom, authored_id)?;
-    let node = &mut state.dom.nodes[index as usize];
-    let existing = node.classes.iter().position(|class| class == class_name);
-    let changed = match (existing, enabled) {
-        (None, true) => {
-            node.classes.push(class_name.to_owned());
-            true
-        }
-        (Some(slot), false) => {
-            node.classes.remove(slot);
-            true
-        }
-        _ => false,
-    };
-    if changed {
-        // Restyling computes what the rules this class matches actually cost.
-        state.dom.mark_dirty(index, DirtyFlags::STYLE_DIRTY);
-    }
-    Some(changed)
+) -> Result<bool, UiPresentationRefusal> {
+    let index = state
+        .find_authored_node(authored_id)
+        .ok_or(UiPresentationRefusal::UnknownElement)?;
+    Ok(state.write_class_at(index, class_name, enabled))
 }
 
+/// The semantic command a click on `node_index` stands for: the nearest
+/// authored `data-action` at or above it.
 pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<UiActionId> {
     let mut current = Some(node_index);
     while let Some(index) = current {
@@ -128,15 +109,6 @@ pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<UiActionId> 
         current = node.parent;
     }
     None
-}
-
-fn find_authored_node(dom: &DomTree, authored_id: &str) -> Option<u32> {
-    dom.nodes
-        .iter()
-        .position(|node| {
-            node.local_id.as_deref() == Some(authored_id) || node.id.as_deref() == Some(authored_id)
-        })
-        .map(|index| index as u32)
 }
 
 #[cfg(test)]

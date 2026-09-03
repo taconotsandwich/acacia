@@ -17,7 +17,7 @@ fn shape_tracked(letter_spacing: &str, text: &str, width: u32) -> ShapedText {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(&world, entity, "#t");
-    let text_node = state.dom.node(element).children[0];
+    let text_node = state.dom().node(element).children[0];
     state
         .shaped_text
         .get(&text_node)
@@ -96,7 +96,7 @@ fn the_measure_key_records_the_tracking() {
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom.node(element).children[0];
+        let text_node = state.dom().node(element).children[0];
         keys.push(
             state
                 .shaped_text_keys
@@ -132,8 +132,8 @@ fn an_inline_span_tracks_on_its_own() {
 
     let mixed = node_index(&world, entity, "#mixed");
     let span = node_index(&world, entity, "#tracked");
-    let plain_text = state.dom.node(mixed).children[0];
-    let tracked_text = state.dom.node(span).children[0];
+    let plain_text = state.dom().node(mixed).children[0];
+    let tracked_text = state.dom().node(span).children[0];
 
     let advance = |node: u32| -> f32 {
         state

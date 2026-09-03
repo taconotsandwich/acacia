@@ -12,8 +12,8 @@ use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
     systems::ui_canvas_sync_system, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas,
     UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll,
-    UiActionStream, UiDocumentStore, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionStream, UiDocumentStore, UiElementId, UiPointerButton, UiPointerButtons,
+    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 use acacia_ui_style::{parse_stylesheet_with_diagnostics, CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
@@ -171,7 +171,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).expect("generated document is mounted");
         state
-            .dom
+            .dom()
             .query_selector(&format!("#graph-node-{}", Uuid::from_u128(NODE_A)))
             .expect("node is visible in mounted DOM")
     };
@@ -179,6 +179,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     assert!(stream.push(
         entity,
         node_dom_index,
+        UiElementId::NONE,
         0,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,
@@ -187,6 +188,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     assert!(stream.push(
         entity,
         node_dom_index,
+        UiElementId::NONE,
         0,
         UiActionKind::Scroll,
         UiActionModifiers::EMPTY,

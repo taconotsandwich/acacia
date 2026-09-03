@@ -60,15 +60,16 @@ pub fn ui_input_system(world: &mut World) {
             let window = state.target_window;
             let modifiers = keyboard.modifiers;
             if let Some(focused) = state.focused_node {
-                if is_within_disabled_control(&state.dom, focused) {
+                if is_within_disabled_control(state.view(), focused) {
+                    let source = UiActionSource::new(state, focused);
                     text_edit::clear_text_composition(state);
                     state.focused_node = None;
                     state.caret = 0;
-                    state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+                    state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
-                        focused,
+                        source,
                         window,
                         UiActionKind::Blur,
                         modifiers,
@@ -95,14 +96,14 @@ pub fn ui_input_system(world: &mut World) {
             let hovered_node =
                 canvas_position.and_then(|position| hit_test_canvas_at(state, position));
             let disabled_target = hovered_node
-                .map(|target| is_within_disabled_control(&state.dom, target))
+                .map(|target| is_within_disabled_control(state.view(), target))
                 .unwrap_or(false);
             if state.hovered_node != hovered_node {
                 if let Some(previous) = state.hovered_node {
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
-                        previous,
+                        UiActionSource::new(state, previous),
                         window,
                         UiActionKind::PointerExit,
                         modifiers,
@@ -117,7 +118,7 @@ pub fn ui_input_system(world: &mut World) {
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
-                        current,
+                        UiActionSource::new(state, current),
                         window,
                         UiActionKind::PointerEnter,
                         modifiers,
@@ -138,7 +139,7 @@ pub fn ui_input_system(world: &mut World) {
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
-                        current,
+                        UiActionSource::new(state, current),
                         window,
                         UiActionKind::PointerMove,
                         modifiers,
@@ -157,7 +158,7 @@ pub fn ui_input_system(world: &mut World) {
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
-                        target,
+                        UiActionSource::new(state, target),
                         window,
                         UiActionKind::PointerDown,
                         modifiers,
@@ -172,34 +173,32 @@ pub fn ui_input_system(world: &mut World) {
             // in the pseudo pass below so `:focus` keeps resolving.
             if pointer.down.is_some() && !disabled_target {
                 let focus_target = hovered_node
-                    .and_then(|hovered| nearest_interactive_control(&state.dom, hovered))
+                    .and_then(|hovered| nearest_interactive_control(state.view(), hovered))
                     .filter(|&idx| {
                         matches!(
-                            control_kind(&state.dom.nodes[idx as usize]),
+                            control_kind(state.view(), idx),
                             Some(ControlKind::TextInput | ControlKind::Slider)
                         )
                     });
                 if state.focused_node != focus_target {
                     text_edit::clear_text_composition(state);
                     if let Some(previous) = state.focused_node {
-                        state.dom.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
+                        state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
                     }
                     if let Some(next) = focus_target {
                         // Only a text input carries an editable caret; a slider seats
                         // it at the origin.
-                        state.caret = if control_kind(&state.dom.nodes[next as usize])
-                            == Some(ControlKind::TextInput)
-                        {
-                            state
-                                .dom
-                                .direct_text_content(next)
-                                .as_deref()
-                                .map(|text| text.len())
-                                .unwrap_or(0)
-                        } else {
-                            0
-                        };
-                        state.dom.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
+                        state.caret =
+                            if control_kind(state.view(), next) == Some(ControlKind::TextInput) {
+                                state
+                                    .direct_text_content(next)
+                                    .as_deref()
+                                    .map(|text| text.len())
+                                    .unwrap_or(0)
+                            } else {
+                                0
+                            };
+                        state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
                     }
                     let previous = state.focused_node;
                     state.focused_node = focus_target;
@@ -208,8 +207,8 @@ pub fn ui_input_system(world: &mut World) {
                         entity,
                         window,
                         modifiers,
-                        previous,
-                        focus_target,
+                        previous.map(|node| UiActionSource::new(state, node)),
+                        focus_target.map(|node| UiActionSource::new(state, node)),
                     );
                 }
             }
@@ -219,11 +218,10 @@ pub fn ui_input_system(world: &mut World) {
             // frame is also a held frame, this covers click-on-track too.
             if pointer.any_held {
                 if let Some(pressed) = state.pressed_node {
-                    if !is_within_disabled_control(&state.dom, pressed) {
-                        if let Some(slider) = nearest_interactive_control(&state.dom, pressed)
+                    if !is_within_disabled_control(state.view(), pressed) {
+                        if let Some(slider) = nearest_interactive_control(state.view(), pressed)
                             .filter(|&idx| {
-                                control_kind(&state.dom.nodes[idx as usize])
-                                    == Some(ControlKind::Slider)
+                                control_kind(state.view(), idx) == Some(ControlKind::Slider)
                             })
                         {
                             if let Some(position) = canvas_position {
@@ -235,7 +233,7 @@ pub fn ui_input_system(world: &mut World) {
                                     push_number_changed(
                                         stream.as_deref_mut(),
                                         entity,
-                                        slider,
+                                        UiActionSource::new(state, slider),
                                         window,
                                         modifiers,
                                         value,
@@ -249,11 +247,11 @@ pub fn ui_input_system(world: &mut World) {
 
             if let Some(button) = pointer.up {
                 if let Some(target) = state.pressed_node {
-                    if !is_within_disabled_control(&state.dom, target) {
+                    if !is_within_disabled_control(state.view(), target) {
                         push_ui_action(
                             stream.as_deref_mut(),
                             entity,
-                            target,
+                            UiActionSource::new(state, target),
                             window,
                             UiActionKind::PointerUp,
                             modifiers,
@@ -267,7 +265,7 @@ pub fn ui_input_system(world: &mut World) {
                             push_ui_action(
                                 stream.as_deref_mut(),
                                 entity,
-                                target,
+                                UiActionSource::new(state, target),
                                 window,
                                 UiActionKind::Click,
                                 modifiers,
@@ -282,11 +280,11 @@ pub fn ui_input_system(world: &mut World) {
                             // own action, so a consumer reads the command it
                             // subscribed to rather than re-deriving it from the
                             // pointer.
-                            if let Some(action) = crate::action_id_for_node(&state.dom, target) {
+                            if let Some(action) = crate::action_id_for_node(state.dom(), target) {
                                 push_ui_action(
                                     stream.as_deref_mut(),
                                     entity,
-                                    target,
+                                    UiActionSource::new(state, target),
                                     window,
                                     UiActionKind::Command,
                                     modifiers,
@@ -303,23 +301,24 @@ pub fn ui_input_system(world: &mut World) {
                             // `.toggle:checked { ... }` rule applies immediately; the
                             // STYLE_DIRTY flag also fans out to descendants so a
                             // `:checked` rule targeting inner parts restyles too.
-                            if let Some(control) = nearest_interactive_control(&state.dom, target) {
-                                if control_kind(&state.dom.nodes[control as usize])
-                                    == Some(ControlKind::Toggle)
+                            if let Some(control) = nearest_interactive_control(state.view(), target)
+                            {
+                                if control_kind(state.view(), control) == Some(ControlKind::Toggle)
                                 {
-                                    let checked = state.dom.nodes[control as usize].is_checked();
-                                    state.dom.nodes[control as usize].set_attribute(
+                                    let checked = state.is_checked(control);
+                                    state.set_value_at(
+                                        control,
                                         "checked",
                                         if checked { "false" } else { "true" },
                                     );
-                                    state.dom.mark_dirty(
+                                    state.mark_dirty(
                                         control,
                                         DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
                                     );
                                     push_ui_action(
                                         stream.as_deref_mut(),
                                         entity,
-                                        control,
+                                        UiActionSource::new(state, control),
                                         window,
                                         UiActionKind::ValueChanged,
                                         modifiers,
@@ -336,9 +335,9 @@ pub fn ui_input_system(world: &mut World) {
             // Native text editing: apply committed text exactly once, keep IME
             // preedit outside the DOM value, and edit by grapheme boundaries.
             if let Some(focused) = state.focused_node {
-                let is_editable = control_kind(&state.dom.nodes[focused as usize])
+                let is_editable = control_kind(state.view(), focused)
                     == Some(ControlKind::TextInput)
-                    && !state.dom.nodes[focused as usize].is_disabled();
+                    && !state.is_disabled(focused);
                 if is_editable {
                     let changed = text_edit::apply_text_input_frame(
                         state,
@@ -347,8 +346,9 @@ pub fn ui_input_system(world: &mut World) {
                         &keyboard.composition,
                         keyboard.edit_keys,
                     );
+                    let source = UiActionSource::new(state, focused);
                     if let (Some(text), Some(stream)) = (changed, stream.as_deref_mut()) {
-                        push_text_changed(stream, entity, focused, window, modifiers, &text);
+                        push_text_changed(stream, entity, source, window, modifiers, &text);
                     }
                 }
             }
@@ -357,15 +357,14 @@ pub fn ui_input_system(world: &mut World) {
             // slider through the shared step math and stream the clamped result via
             // the same value-attribute write path as a pointer drag.
             if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
-                let is_slider = control_kind(&state.dom.nodes[focused as usize])
-                    == Some(ControlKind::Slider)
-                    && !state.dom.nodes[focused as usize].is_disabled();
+                let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
+                    && !state.is_disabled(focused);
                 if is_slider {
                     if let Some(value) = controls::step_slider_value(state, focused, op) {
                         push_number_changed(
                             stream.as_deref_mut(),
                             entity,
-                            focused,
+                            UiActionSource::new(state, focused),
                             window,
                             modifiers,
                             value,
@@ -374,7 +373,7 @@ pub fn ui_input_system(world: &mut World) {
                 }
             }
 
-            for i in 0..state.dom.nodes.len() {
+            for i in 0..state.node_count() {
                 let idx = i as u32;
                 let mut new_state = acacia_ui_style::PseudoState::empty();
 
@@ -388,11 +387,9 @@ pub fn ui_input_system(world: &mut World) {
                     new_state |= acacia_ui_style::PseudoState::FOCUS;
                 }
 
-                let node = &state.dom.nodes[i];
-                if node.pseudo_state != new_state {
-                    let _ = node;
-                    state.dom.nodes[i].pseudo_state = new_state;
-                    state.dom.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+                if state.nodes[i].pseudo_state != new_state {
+                    state.nodes[i].pseudo_state = new_state;
+                    state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
                 }
             }
 
@@ -405,7 +402,7 @@ pub fn ui_input_system(world: &mut World) {
                         push_ui_action(
                             stream.as_deref_mut(),
                             entity,
-                            target_idx,
+                            UiActionSource::new(state, target_idx),
                             window,
                             UiActionKind::Scroll,
                             modifiers,
@@ -421,8 +418,7 @@ pub fn ui_input_system(world: &mut World) {
             // Only a focused text input drives the window IME; a focused slider
             // takes keyboard steps without opening text input.
             if let Some(focused) = state.focused_node {
-                if control_kind(&state.dom.nodes[focused as usize]) == Some(ControlKind::TextInput)
-                {
+                if control_kind(state.view(), focused) == Some(ControlKind::TextInput) {
                     any_focused_input = true;
                 }
             }
@@ -491,18 +487,17 @@ fn push_focus_change(
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
-    previous: Option<u32>,
-    next: Option<u32>,
+    previous: Option<UiActionSource>,
+    next: Option<UiActionSource>,
 ) {
-    let related = |stream: &mut Option<&mut UiActionStream>, node: Option<u32>| match (
-        stream.as_deref_mut(),
-        node,
-    ) {
-        (Some(stream), Some(node)) => UiOptionElementId::some(stream.identify(canvas, node)),
-        _ => UiOptionElementId::none(),
+    // Each side names the other by the handle the instance already minted for
+    // it, so the pair is consistent without asking anything else who that node
+    // is.
+    let related = |source: Option<UiActionSource>| match source {
+        Some(source) => UiOptionElementId::some(source.element),
+        None => UiOptionElementId::none(),
     };
     if let Some(previous) = previous {
-        let related = related(&mut stream, next);
         push_ui_action(
             stream.as_deref_mut(),
             canvas,
@@ -510,11 +505,10 @@ fn push_focus_change(
             window,
             UiActionKind::Blur,
             modifiers,
-            UiActionPayloadData::Focus(related),
+            UiActionPayloadData::Focus(related(next)),
         );
     }
     if let Some(next) = next {
-        let related = related(&mut stream, previous);
         push_ui_action(
             stream.as_deref_mut(),
             canvas,
@@ -522,7 +516,7 @@ fn push_focus_change(
             window,
             UiActionKind::Focus,
             modifiers,
-            UiActionPayloadData::Focus(related),
+            UiActionPayloadData::Focus(related(previous)),
         );
     }
 }
@@ -531,7 +525,7 @@ fn push_focus_change(
 fn push_number_changed(
     stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
-    node: u32,
+    source: UiActionSource,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     value: f32,
@@ -539,7 +533,7 @@ fn push_number_changed(
     push_ui_action(
         stream,
         canvas,
-        node,
+        source,
         window,
         UiActionKind::ValueChanged,
         modifiers,
@@ -553,7 +547,7 @@ fn push_number_changed(
 fn push_text_changed(
     stream: &mut UiActionStream,
     canvas: acacia_core::Entity,
-    node: u32,
+    source: UiActionSource,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     text: &str,
@@ -564,7 +558,7 @@ fn push_text_changed(
     push_ui_action(
         Some(stream),
         canvas,
-        node,
+        source,
         window,
         UiActionKind::TextChanged,
         modifiers,

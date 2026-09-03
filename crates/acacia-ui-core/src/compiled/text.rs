@@ -18,3 +18,22 @@ pub struct CompiledTextSlot {
     /// authored empty.
     pub text: Option<CompiledNodeId>,
 }
+
+/// The writable text slot an element's children form, or `None` when replacing
+/// its text would delete authored content.
+///
+/// `children` names each child and says whether it is text. The rule is stated
+/// once here because both producers of a runtime document answer it: the
+/// compiler for the documents it writes, and the runtime for the documents it
+/// builds itself. A slot is `Some(None)` for an element authored empty, which
+/// is writable because there is nothing there to lose.
+pub fn writable_text_slot<T>(children: impl IntoIterator<Item = (T, bool)>) -> Option<Option<T>> {
+    let mut text = None;
+    for (child, is_text) in children {
+        if !is_text || text.is_some() {
+            return None;
+        }
+        text = Some(child);
+    }
+    Some(text)
+}

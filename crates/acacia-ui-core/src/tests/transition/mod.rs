@@ -4,7 +4,8 @@ use super::*;
 
 /// The `transition` list an author would have written.
 fn declared(value: &str) -> Vec<Transition> {
-    let declarations = acacia_ui_style::presentation_declarations("transition", value);
+    let declarations = acacia_ui_style::presentation_declarations("transition", value)
+        .expect("`transition` takes this value");
     let [declaration] = declarations.as_slice() else {
         panic!("`transition: {value}` must write one declaration");
     };

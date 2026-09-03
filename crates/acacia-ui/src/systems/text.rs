@@ -4,7 +4,8 @@ use acacia_loader::{AssetServer, Bytes, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 
-use crate::canvas_state::{UICanvasState, UiDocumentStore, UiFontAssets};
+use crate::canvas_state::UiFontAssets;
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 /// Smallest target scale the raster path divides by. Window scale factors are
 /// clamped positive where they are read, so this only keeps a degenerate value
@@ -111,13 +112,13 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 /// Apply `flags` to every node whose display text is shaped: the document's own
 /// text nodes plus the controls that derive their display text (a placeholder
 /// or an IME preedit) instead of storing it as a text child.
-fn mark_text_nodes_dirty(state: &mut UICanvasState, flags: DirtyFlags) {
-    for i in 0..state.dom.nodes.len() {
-        let derives_text = !state.dom.nodes[i].is_text()
-            && crate::systems::controls::control_display_text(state, i as u32).is_some();
-        let node = &mut state.dom.nodes[i];
-        if node.is_text() || derives_text {
-            node.dirty.insert(flags);
+fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
+    for i in 0..state.node_count() {
+        let is_text = state.dom().nodes[i].is_text();
+        let derives_text =
+            !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
+        if is_text || derives_text {
+            state.nodes[i].dirty.insert(flags);
         }
     }
 }
@@ -150,16 +151,15 @@ pub fn ui_text_shaping_system(world: &mut World) {
             state.shaped_text_atlas_keys.clear();
             mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY);
         }
-        let node_count = state.dom.nodes.len();
+        let node_count = state.node_count();
         for i in 0..node_count {
             let idx = i as u32;
-            let node = &state.dom.nodes[i];
             // An element carries a shape only when it derived its own display
             // text (a control's IME preedit or placeholder); those glyphs need
             // atlas regions exactly like a document text node's do.
             let derived_shape = state.shaped_text.contains_key(&idx);
-            if (!node.is_text() && !derived_shape)
-                || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY)
+            if (!state.dom().nodes[i].is_text() && !derived_shape)
+                || !state.nodes[i].dirty.intersects(DirtyFlags::PAINT_DIRTY)
             {
                 continue;
             }

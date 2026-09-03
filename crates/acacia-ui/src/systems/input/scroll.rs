@@ -2,22 +2,22 @@ use super::*;
 
 /// Walk from `start` up through ancestors to find the nearest node with
 /// `overflow: scroll`.
-pub(super) fn find_scrollable_ancestor(state: &UICanvasState, start: u32) -> Option<u32> {
+pub(super) fn find_scrollable_ancestor(state: &MountedUiInstance, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if state.dom.nodes[idx as usize].computed_style.overflow == Overflow::Scroll {
+        if state.nodes[idx as usize].computed_style.overflow == Overflow::Scroll {
             return Some(idx);
         }
-        current = state.dom.nodes[idx as usize].parent;
+        current = state.dom().nodes[idx as usize].parent;
     }
     None
 }
 
 /// Apply scroll delta to a scrollable node, clamping within content bounds.
-pub(super) fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
-    let node = &state.dom.nodes[node_idx as usize];
+pub(super) fn apply_scroll(state: &mut MountedUiInstance, node_idx: u32, delta: [f32; 2]) {
     let Some(layout) = state.inline_layout.node_box(node_idx).or_else(|| {
-        node.taffy_node
+        state.nodes[node_idx as usize]
+            .taffy_node
             .map(|taffy_id| state.layout_tree.layout(taffy_id))
     }) else {
         return;
@@ -28,10 +28,9 @@ pub(super) fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32
     // Sum up children content size to determine scroll bounds
     let mut content_w: f32 = 0.0;
     let mut content_h: f32 = 0.0;
-    for &child_idx in &node.children {
-        let child = &state.dom.nodes[child_idx as usize];
+    for &child_idx in &state.dom().nodes[node_idx as usize].children {
         if let Some(child_layout) = state.inline_layout.node_box(child_idx).or_else(|| {
-            child
+            state.nodes[child_idx as usize]
                 .taffy_node
                 .map(|taffy_id| state.layout_tree.layout(taffy_id))
         }) {
@@ -46,7 +45,7 @@ pub(super) fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32
     let max_scroll_y = (content_h - container_h).max(0.0);
 
     let scroll_speed = 20.0;
-    let old_offset = state.dom.nodes[node_idx as usize].scroll_offset;
+    let old_offset = state.nodes[node_idx as usize].scroll_offset;
     let new_offset = [
         (old_offset[0] + delta[0] * scroll_speed).clamp(0.0, max_scroll_x),
         (old_offset[1] + delta[1] * scroll_speed).clamp(0.0, max_scroll_y),
@@ -54,14 +53,15 @@ pub(super) fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32
     if new_offset == old_offset {
         return;
     }
-    state.dom.nodes[node_idx as usize].scroll_offset = new_offset;
+    state.nodes[node_idx as usize].scroll_offset = new_offset;
 
     // Cached geometry is stored in canvas coordinates. Scrolling moves the
     // descendants without changing layout, so repaint exactly this subtree.
     let mut stack = vec![node_idx];
     while let Some(idx) = stack.pop() {
-        let node = &mut state.dom.nodes[idx as usize];
-        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-        stack.extend_from_slice(&node.children);
+        state.nodes[idx as usize]
+            .dirty
+            .insert(DirtyFlags::PAINT_DIRTY);
+        stack.extend_from_slice(&state.document.dom.nodes[idx as usize].children);
     }
 }

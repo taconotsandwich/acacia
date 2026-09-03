@@ -233,19 +233,21 @@ fn chrome_that_declares_padding_or_a_border_measures_the_border_box() {
         for rule in &sheet.rules {
             let spaced = rule.declarations.iter().any(|declaration| {
                 matches!(
-                    declaration.property,
-                    CssProperty::PaddingTop(..)
-                        | CssProperty::PaddingRight(..)
-                        | CssProperty::PaddingBottom(..)
-                        | CssProperty::PaddingLeft(..)
-                        | CssProperty::BorderTopWidth(..)
-                        | CssProperty::BorderRightWidth(..)
-                        | CssProperty::BorderBottomWidth(..)
-                        | CssProperty::BorderLeftWidth(..)
+                    declaration.parsed(),
+                    Some(
+                        CssProperty::PaddingTop(..)
+                            | CssProperty::PaddingRight(..)
+                            | CssProperty::PaddingBottom(..)
+                            | CssProperty::PaddingLeft(..)
+                            | CssProperty::BorderTopWidth(..)
+                            | CssProperty::BorderRightWidth(..)
+                            | CssProperty::BorderBottomWidth(..)
+                            | CssProperty::BorderLeftWidth(..)
+                    )
                 )
             });
             let border_box = rule.declarations.iter().any(|declaration| {
-                declaration.property == CssProperty::BoxSizing(BoxSizing::BorderBox)
+                declaration.parsed() == Some(&CssProperty::BoxSizing(BoxSizing::BorderBox))
             });
             assert_eq!(
                 spaced,
@@ -282,7 +284,7 @@ fn the_sized_chrome_keeps_the_extent_its_rule_states() {
             sheet.rules[0]
                 .declarations
                 .iter()
-                .any(|declaration| declaration.property == extent),
+                .any(|declaration| declaration.parsed() == Some(&extent)),
             "`{key}` must still occupy the extent its rule states: {extent:?}"
         );
     }

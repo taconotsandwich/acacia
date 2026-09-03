@@ -21,7 +21,7 @@ fn shaped_direction(css: &str, text: &str) -> ShapedText {
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
-    let text_node = state.dom.node(element).children[0];
+    let text_node = state.dom().node(element).children[0];
     state
         .shaped_text
         .get(&text_node)
@@ -119,7 +119,7 @@ fn an_inline_run_keys_on_the_direction_its_paragraph_was_shaped_in() {
         let state = store
             .get(entity)
             .expect("the canvas should hold a document");
-        let node = state.dom.node(element).children[0];
+        let node = state.dom().node(element).children[0];
         state
             .shaped_text_keys
             .get(&node)

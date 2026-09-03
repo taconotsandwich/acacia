@@ -67,21 +67,7 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
         .clock;
     assert!((clock - 0.05).abs() < 1e-3);
 
-    {
-        let canvas = app
-            .world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .push(("data-playing".to_string(), "false".to_string()));
-    }
+    write_value(&mut app.world, entity, "data-playing", "false");
     ui_video_system(&mut app.world);
     app.world
         .resource::<AudioClock>()
@@ -98,24 +84,7 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
         .clock;
     assert!((paused_clock - 0.05).abs() < 1e-3);
 
-    {
-        let canvas = app
-            .world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .iter_mut()
-            .find(|(key, _)| key == "data-playing")
-            .expect("play state")
-            .1 = "true".to_string();
-    }
+    write_value(&mut app.world, entity, "data-playing", "true");
     ui_video_system(&mut app.world);
     let resumed_clock = app
         .world
@@ -127,21 +96,7 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
         .clock;
     assert!((resumed_clock - paused_clock).abs() < 1e-3);
 
-    {
-        let canvas = app
-            .world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .push(("data-seek".to_string(), "0.01".to_string()));
-    }
+    write_value(&mut app.world, entity, "data-seek", "0.01");
     ui_video_system(&mut app.world);
     let state = app.world.resource::<VideoState>();
     let playback = state

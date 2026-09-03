@@ -36,12 +36,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.dom.node(viewport).scroll_offset, [0.0, 20.0]);
+        assert_eq!(state.nodes[viewport as usize].scroll_offset, [0.0, 20.0]);
         assert!(
-            state
-                .dom
-                .node(target)
-                .dirty
+            state.nodes[target as usize].dirty
                 .contains(DirtyFlags::PAINT_DIRTY),
             "scrolling must invalidate cached descendant geometry"
         );
@@ -86,8 +83,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let rect = {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
-        state.dom.node_mut(outer).scroll_offset = [3.0, 5.0];
-        state.dom.node_mut(inner).scroll_offset = [7.0, 11.0];
+        state.nodes[outer as usize].scroll_offset = [3.0, 5.0];
+        state.nodes[inner as usize].scroll_offset = [7.0, 11.0];
         super::controls::absolute_layout_rect(state, target).expect("target layout")
     };
 

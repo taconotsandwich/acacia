@@ -1,4 +1,5 @@
 include!("support.rs");
 include!("parsing_and_canvas.rs");
+include!("canvas_scaling.rs");
 include!("canvas_descriptors.rs");
 include!("reload.rs");

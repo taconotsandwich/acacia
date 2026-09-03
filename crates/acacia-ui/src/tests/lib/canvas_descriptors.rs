@@ -241,40 +241,73 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(canvas.face_camera);
 }
 
+/// Mount a tree the runtime built itself, so the dirty column it owns can be
+/// asked what one change cost.
+fn mount(dom: crate::dom::DomTree) -> crate::mounted::MountedUiInstance {
+    crate::mounted::MountedUiInstance::new(std::sync::Arc::new(UIDocument::new(dom, Vec::new())), None)
+}
+
+/// Every node a fresh mount holds is dirty; clear the column so a single mark
+/// is the only thing in it.
+fn settle(state: &mut crate::mounted::MountedUiInstance) {
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+}
+
+fn dirty(state: &crate::mounted::MountedUiInstance, node: u32) -> DirtyFlags {
+    state.nodes[node as usize].dirty
+}
+
 #[test]
-fn dom_dirty_propagation() {
+fn mounted_dirty_propagation() {
     let mut dom = crate::dom::DomTree::new();
     let child = dom.add_node(0, "div");
     let grandchild = dom.add_node(child, "span");
+    let mut state = mount(dom);
 
     // Clear all dirty flags first
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark grandchild PAINT_DIRTY -- this should NOT propagate layout to ancestors
-    dom.mark_dirty(grandchild, DirtyFlags::PAINT_DIRTY);
-    assert!(dom.node(grandchild).dirty.contains(DirtyFlags::PAINT_DIRTY));
-    assert!(!dom.node(child).dirty.contains(DirtyFlags::LAYOUT_DIRTY));
+    state.mark_dirty(grandchild, DirtyFlags::PAINT_DIRTY);
+    assert!(dirty(&state, grandchild).contains(DirtyFlags::PAINT_DIRTY));
+    assert!(!dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY));
 
     // Clear again
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark grandchild LAYOUT_DIRTY -- this SHOULD propagate up
-    dom.mark_dirty(grandchild, DirtyFlags::LAYOUT_DIRTY);
-    assert!(dom
-        .node(grandchild)
-        .dirty
-        .contains(DirtyFlags::LAYOUT_DIRTY));
+    state.mark_dirty(grandchild, DirtyFlags::LAYOUT_DIRTY);
+    assert!(dirty(&state, grandchild).contains(DirtyFlags::LAYOUT_DIRTY));
     assert!(
-        dom.node(child).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY),
         "parent should have LAYOUT_DIRTY propagated from child"
     );
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::LAYOUT_DIRTY),
         "root should have LAYOUT_DIRTY propagated from grandchild"
+    );
+}
+
+/// The document a mounted instance marks is never written: the flags live
+/// beside it, one column per mount.
+#[test]
+fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
+    let mut dom = crate::dom::DomTree::new();
+    let child = dom.add_node(0, "div");
+    let document = std::sync::Arc::new(UIDocument::new(dom, Vec::new()));
+    let mut first = crate::mounted::MountedUiInstance::new(document.clone(), None);
+    let mut second = crate::mounted::MountedUiInstance::new(document, None);
+    settle(&mut first);
+    settle(&mut second);
+
+    first.mark_dirty(child, DirtyFlags::LAYOUT_DIRTY);
+
+    assert!(dirty(&first, child).contains(DirtyFlags::LAYOUT_DIRTY));
+    assert!(
+        !second.any_dirty(DirtyFlags::all()),
+        "the other mount of the same document was not marked"
     );
 }
 
@@ -325,34 +358,34 @@ fn dirty_propagation_10k_nodes_no_stack_overflow() {
         deepest = child;
     }
 
+    let mut state = mount(dom);
+
     // Clear all dirty flags
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark deepest node LAYOUT_DIRTY
-    dom.mark_dirty(deepest, DirtyFlags::LAYOUT_DIRTY);
+    state.mark_dirty(deepest, DirtyFlags::LAYOUT_DIRTY);
 
     // The deepest node should have LAYOUT_DIRTY
     assert!(
-        dom.node(deepest).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, deepest).contains(DirtyFlags::LAYOUT_DIRTY),
         "deepest node should have LAYOUT_DIRTY"
     );
 
     // All ancestors up to root should have LAYOUT_DIRTY
-    let mut current = dom.node(deepest).parent;
+    let mut current = state.dom().node(deepest).parent;
     while let Some(idx) = current {
         assert!(
-            dom.node(idx).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+            dirty(&state, idx).contains(DirtyFlags::LAYOUT_DIRTY),
             "ancestor node {} should have LAYOUT_DIRTY propagated",
             idx
         );
-        current = dom.node(idx).parent;
+        current = state.dom().node(idx).parent;
     }
 
     // Root should have it too
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::LAYOUT_DIRTY),
         "root should have LAYOUT_DIRTY propagated from deepest node"
     );
 }
@@ -370,12 +403,14 @@ fn display_none_skips_painting() {
     // a node with display: none should not get cached geometry after a paint pass.
     let mut dom = crate::dom::DomTree::new();
     let child = dom.add_node(0, "div");
+    let mut state = mount(dom);
 
     // Set the child to display: none
-    dom.node_mut(child).computed_style = ComputedStyle {
+    state.nodes[child as usize].computed_style = ComputedStyle {
         display: Display::None,
         ..Default::default()
     };
+    assert_eq!(state.style(child).display, Display::None);
 
     // The paint system skips display:none nodes before emitting any geometry.
     // We verify by checking that emit_node_geometry for a display:none node
@@ -542,31 +577,28 @@ fn style_dirty_propagates_to_descendants() {
     let child = dom.add_node(0, "div");
     let grandchild = dom.add_node(child, "span");
     let great_grandchild = dom.add_node(grandchild, "p");
+    let mut state = mount(dom);
 
     // Clear all dirty flags
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark root STYLE_DIRTY -- should propagate down to all descendants
-    dom.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+    state.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
 
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
         "root should have STYLE_DIRTY"
     );
     assert!(
-        dom.node(child).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, child).contains(DirtyFlags::STYLE_DIRTY),
         "child should have STYLE_DIRTY propagated from root"
     );
     assert!(
-        dom.node(grandchild).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, grandchild).contains(DirtyFlags::STYLE_DIRTY),
         "grandchild should have STYLE_DIRTY propagated from root"
     );
     assert!(
-        dom.node(great_grandchild)
-            .dirty
-            .contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, great_grandchild).contains(DirtyFlags::STYLE_DIRTY),
         "great-grandchild should have STYLE_DIRTY propagated from root"
     );
 }
@@ -582,19 +614,18 @@ fn style_dirty_propagates_wide_tree() {
         }
     }
 
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    let mut state = mount(dom);
+    settle(&mut state);
 
-    dom.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+    state.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
 
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
         "root should have STYLE_DIRTY"
     );
     for leaf in leaves {
         assert!(
-            dom.node(leaf).dirty.contains(DirtyFlags::STYLE_DIRTY),
+            dirty(&state, leaf).contains(DirtyFlags::STYLE_DIRTY),
             "leaf node {leaf} should have STYLE_DIRTY propagated from root"
         );
     }

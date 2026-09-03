@@ -27,7 +27,7 @@ impl HitTestRect {
 }
 
 struct HitTestContext<'a> {
-    dom: &'a DomTree,
+    tree: MountedDom<'a>,
     layout_tree: &'a LayoutTree,
     inline_layout: &'a crate::canvas_state::InlineLayoutState,
     point: [f32; 2],
@@ -45,14 +45,15 @@ fn hit_test_node(
     walk_state: HitTestWalkState,
     hovered_node: &mut Option<u32>,
 ) {
-    let node = &context.dom.nodes[idx as usize];
-    if node.computed_style.display == Display::None {
+    let node = context.tree.node(idx);
+    let style = context.tree.style(idx);
+    if style.display == Display::None {
         return;
     }
 
     let (node_origin, node_rect) = if let Some(coordinates) =
         crate::systems::coordinates::node_coordinates(
-            context.dom,
+            context.tree,
             context.layout_tree,
             context.inline_layout,
             idx,
@@ -85,8 +86,8 @@ fn hit_test_node(
         // value) still tests as a hit -- so this gates the node itself while
         // recursion below keeps evaluating children.
         if node.is_element()
-            && node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
-            && node.computed_style.visibility != Visibility::Hidden
+            && style.pointer_events != acacia_ui_style::PointerEvents::None
+            && style.visibility != Visibility::Hidden
             && contains_point
             && walk_state
                 .ancestor_clip
@@ -99,7 +100,7 @@ fn hit_test_node(
         (walk_state.origin, None)
     };
 
-    let descendant_clip = if node.computed_style.overflow != Overflow::Visible {
+    let descendant_clip = if style.overflow != Overflow::Visible {
         node_rect.map_or(walk_state.ancestor_clip, |rect| {
             Some(
                 walk_state
@@ -111,7 +112,7 @@ fn hit_test_node(
         walk_state.ancestor_clip
     };
 
-    crate::systems::for_each_child_in_paint_order(context.dom, idx, |child_idx| {
+    crate::systems::for_each_child_in_paint_order(context.tree, idx, |child_idx| {
         hit_test_node(
             context,
             child_idx,
@@ -124,17 +125,17 @@ fn hit_test_node(
     });
 }
 
-pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> Option<u32> {
+pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) -> Option<u32> {
     let mut hovered_node = None;
     let context = HitTestContext {
-        dom: &state.dom,
+        tree: state.view(),
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
         point: canvas_position,
     };
     hit_test_node(
         &context,
-        state.dom.root,
+        state.root(),
         HitTestWalkState {
             origin: [0.0, 0.0],
             ancestor_clip: None,
@@ -146,7 +147,7 @@ pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> O
 
 pub fn canvas_position_from_window(
     world: &World,
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     window_position: [f32; 2],
 ) -> Option<[f32; 2]> {
     let frame_context = ui_frame_context(world);
@@ -168,7 +169,7 @@ pub fn canvas_position_from_window(
     )
 }
 
-fn local_from_canvas_pixels_state(state: &UICanvasState) -> Mat4 {
+fn local_from_canvas_pixels_state(state: &MountedUiInstance) -> Mat4 {
     let pixels_per_unit = state.pixels_per_unit.max(0.0001);
     let world_width = state.world_size[0].max(0.0001);
     let world_height = state.world_size[1].max(0.0001);
@@ -194,7 +195,7 @@ fn local_from_canvas_pixels_state(state: &UICanvasState) -> Mat4 {
 
 fn world_canvas_transform_for_hit(
     world: &World,
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     view: &acacia_render::CurrentRenderView,
 ) -> Option<Mat4> {
     let placement = state.world_placement?;
@@ -247,7 +248,7 @@ fn world_canvas_transform_for_hit(
 
 pub(super) fn world_space_canvas_position(
     world: &World,
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
 ) -> Option<[f32; 2]> {
@@ -296,7 +297,7 @@ pub(super) fn world_space_canvas_position(
 
 pub fn hit_test_canvas_from_window(
     world: &World,
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     window_position: [f32; 2],
 ) -> Option<u32> {
     canvas_position_from_window(world, state, window_position)
@@ -304,7 +305,7 @@ pub fn hit_test_canvas_from_window(
 }
 
 pub(in crate::systems) fn canvas_pointer_position(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,

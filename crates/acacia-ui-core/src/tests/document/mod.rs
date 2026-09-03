@@ -2,16 +2,18 @@ use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest};
-use acacia_ui_style::{parse_inline_style, parse_stylesheet, CssProperty, DomAccess};
+use acacia_ui_style::{parse_inline_style, parse_stylesheet, CssProperty};
 use serde::Serialize;
 
-use super::{UIDocument, UIDocumentLoader, UiDocumentPackage};
+use super::{UIDocument, UIDocumentLoader, UiDocumentPackage, UiTextSlot};
 use crate::authoring::core_authoring_fragment;
 use crate::compiled::{
     CompiledAttribute, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
     CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
-    CompiledStringsBuilder, CompiledStyleRule, CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
+    CompiledUiDocumentParts,
 };
+use crate::dom::DomTree;
 
 /// The one rule the fixture document carries, as its author wrote it.
 const RULE: &str = ".a { width: 8px; }";
@@ -172,7 +174,7 @@ fn inline_declarations_reach_the_cascade_without_being_reparsed() {
     let compiled = document(parts());
     let projected = UIDocument::from_compiled(&compiled);
 
-    let inline = projected.dom.inline_declarations(1);
+    let inline = &projected.dom.nodes[1].inline_style;
     assert_eq!(inline.len(), 1);
     assert!(matches!(inline[0].parsed(), Some(CssProperty::Color(_))));
 }
@@ -244,4 +246,80 @@ fn authored_markup_is_not_a_document() {
         panic!("the runtime reads compiled bytes, not markup");
     };
     assert!(!error.to_string().is_empty());
+}
+
+/// The compiled table is document order, and the projection is that table: a
+/// node keeps its index, so a slot the compiler wrote still names the element
+/// and the run it was written for.
+#[test]
+fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
+    let mut parts = parts();
+    parts.text_slots = vec![CompiledTextSlot {
+        element: PANEL,
+        text: Some(TEXT),
+    }];
+    let projected = UIDocument::from_compiled(&document(parts));
+
+    assert_eq!(projected.dom.nodes.len(), 3);
+    assert_eq!(projected.dom.nodes[BODY.index() as usize].tag, "body");
+    assert_eq!(
+        projected.dom.nodes[PANEL.index() as usize].id.as_deref(),
+        Some("panel")
+    );
+    assert_eq!(
+        projected.dom.nodes[TEXT.index() as usize].text(),
+        Some("hi")
+    );
+
+    let slot = UiTextSlot {
+        element: PANEL.index(),
+        text: Some(TEXT.index()),
+    };
+    assert_eq!(projected.text_slots, vec![slot]);
+    assert_eq!(projected.text_slot(PANEL.index()), Some(slot));
+    assert_eq!(
+        projected.text_slot(BODY.index()),
+        None,
+        "an element the compiler wrote no slot for has none here either"
+    );
+}
+
+/// A document the runtime built itself answers the slot question with the same
+/// rule the compiler used, so a projection is writable exactly where authored
+/// markup of the same shape would be.
+#[test]
+fn a_runtime_built_document_derives_the_slots_the_compiler_would_have_written() {
+    let mut dom = DomTree::new();
+    let root = dom.root;
+    let label = dom.add_node(root, "span");
+    let run = dom.add_text(label, "hi");
+    let empty = dom.add_node(root, "div");
+    let mixed = dom.add_node(root, "div");
+    dom.add_text(mixed, "before");
+    dom.add_node(mixed, "span");
+
+    let built = UIDocument::new(dom, Vec::new());
+
+    assert_eq!(
+        built.text_slot(label),
+        Some(UiTextSlot {
+            element: label,
+            text: Some(run)
+        })
+    );
+    assert_eq!(
+        built.text_slot(empty),
+        Some(UiTextSlot {
+            element: empty,
+            text: None
+        }),
+        "an element authored empty holds its text itself"
+    );
+    assert_eq!(
+        built.text_slot(mixed),
+        None,
+        "an element with mixed content has no single run a write could replace"
+    );
+    assert_eq!(built.text_slot(root), None);
+    assert_eq!(built.text_slot(run), None, "a text node is not an element");
 }

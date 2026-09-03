@@ -6,6 +6,7 @@ pub mod canvas_serde;
 pub mod canvas_state;
 pub mod geometry_cache;
 pub mod integration;
+pub mod mounted;
 pub mod packages;
 pub mod plugin;
 pub mod presentation;
@@ -21,7 +22,7 @@ pub use acacia_ui_api::{
 pub use acacia_ui_core::{css_loader, document, dom, transition};
 pub use acacia_ui_core::{
     CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIDocument,
-    UIDocumentLoader, UiDocumentPackage,
+    UIDocumentLoader, UiDocumentPackage, UiTextSlot,
 };
 pub use acacia_ui_style::longhand_id;
 pub use action_stream::{
@@ -29,8 +30,9 @@ pub use action_stream::{
 };
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
-pub use canvas_state::{UICanvasState, UiDebugHighlight, UiDocumentAssets, UiDocumentStore};
+pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
 pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
+pub use mounted::{MountedDom, MountedNode, MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
 pub use presentation::{

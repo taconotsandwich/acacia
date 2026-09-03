@@ -12,7 +12,7 @@ use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTar
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
-use crate::canvas_state::UICanvasState;
+use crate::mounted::MountedUiInstance;
 use crate::systems::UiFrameContext;
 
 fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
@@ -55,7 +55,7 @@ pub(crate) fn window_scale_factors_into(world: &World, scales: &mut HashMap<Wind
 }
 
 pub(crate) fn authoring_screen_camera_target(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     preview: Option<&UiScreenCameraAuthoringPreview>,
 ) -> Option<UiScreenCameraAuthoringTarget> {
     match state.render_mode {
@@ -82,7 +82,7 @@ fn camera_viewport_to_array(viewport: acacia_render::CameraViewport) -> [f32; 4]
 }
 
 pub(crate) fn screen_camera_viewport_for_state(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) -> Option<[f32; 4]> {
     if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
@@ -97,7 +97,7 @@ pub(crate) fn screen_camera_viewport_for_state(
 }
 
 pub(crate) fn canvas_viewport_size(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
     camera_viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
@@ -115,7 +115,7 @@ pub(crate) fn canvas_viewport_size(
 }
 
 pub(crate) fn canvas_layout_size(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     viewport_width: f32,
     viewport_height: f32,
 ) -> (f32, f32) {
@@ -140,7 +140,7 @@ pub(crate) fn canvas_layout_size(
 /// Layout measures the document against it and the viewport units are
 /// hundredths of it, so both read the same answer from here.
 pub(crate) fn canvas_size(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     frame_context: &UiFrameContext,
 ) -> Option<(f32, f32)> {
     let (viewport_width, viewport_height) = canvas_viewport_size(
@@ -153,7 +153,7 @@ pub(crate) fn canvas_size(
 }
 
 fn scale_with_screen_size_canvas_size(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     viewport_width: f32,
     viewport_height: f32,
 ) -> (f32, f32) {
@@ -180,7 +180,7 @@ fn scale_with_screen_size_canvas_size(
 }
 
 pub(crate) fn screen_space_rect(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     viewport_width: f32,
     viewport_height: f32,
     scale_factor: f32,

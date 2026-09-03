@@ -8,7 +8,7 @@ use acacia_graph_view::{
 use acacia_ui::DomTree;
 use acacia_ui_style::{Color, CssProperty, Declaration};
 
-use crate::projection::{number_attribute, style};
+use crate::projection::{author_attribute, number_attribute, style};
 
 /// What transient view state adds to one projected element.
 pub(crate) struct ElementPresentation {
@@ -63,7 +63,7 @@ pub(crate) fn push_telemetry(
     {
         let node = dom.node_mut(readout);
         node.classes.push("graph-telemetry".to_owned());
-        node.set_attribute("aria-live", "polite");
+        author_attribute(node, "aria-live", "polite");
     }
 
     let dot = dom.add_node(readout, "i");
@@ -93,7 +93,8 @@ pub(crate) fn push_telemetry(
         let bar = dom.add_node(readout, "i");
         let node = dom.node_mut(bar);
         node.classes.push("graph-activity".to_owned());
-        node.set_attribute(
+        author_attribute(
+            node,
             "aria-label",
             &format!("Activity {} percent", number_attribute(activity * 100.0)),
         );

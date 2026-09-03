@@ -2,7 +2,7 @@ use acacia_input::raw::{TextComposition, TextInputEvent};
 
 use super::*;
 
-pub(super) fn clear_text_composition(state: &mut UICanvasState) {
+pub(super) fn clear_text_composition(state: &mut MountedUiInstance) {
     let Some(composition) = state.text_composition.take() else {
         return;
     };
@@ -10,7 +10,7 @@ pub(super) fn clear_text_composition(state: &mut UICanvasState) {
     // LAYOUT_DIRTY, not just PAINT_DIRTY: dropping the preedit hands the field's
     // display back to its derived state, and that has to be re-shaped by the
     // layout pass before it can be painted.
-    state.dom.mark_dirty(
+    state.mark_dirty(
         composition.control,
         DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
     );
@@ -20,13 +20,13 @@ pub(super) fn clear_text_composition(state: &mut UICanvasState) {
 /// uncommitted IME preedit never enters the document, so it never reports a
 /// change; the text a consumer reads is the text the control holds.
 pub(super) fn apply_text_input_frame(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     focused: u32,
     events: &[TextInputEvent],
     composition: &TextComposition,
     keys: TextEditKeys,
 ) -> Option<String> {
-    let before = state.dom.direct_text_content(focused);
+    let before = state.direct_text_content(focused);
     let composing = state.text_composition.is_some() || !composition.preedit.is_empty();
     if keys.any() && !composing {
         apply_edit(state, focused, "", keys);
@@ -45,40 +45,41 @@ pub(super) fn apply_text_input_frame(
 
     sync_text_composition(state, focused, composition);
 
-    let after = state.dom.direct_text_content(focused);
+    let after = state.direct_text_content(focused);
     if after == before {
         return None;
     }
     Some(after.unwrap_or_default())
 }
 
-fn apply_edit(state: &mut UICanvasState, focused: u32, committed: &str, keys: TextEditKeys) {
-    let text = state.dom.direct_text_content(focused).unwrap_or_default();
+fn apply_edit(state: &mut MountedUiInstance, focused: u32, committed: &str, keys: TextEditKeys) {
+    let text = state.direct_text_content(focused).unwrap_or_default();
     let (new_text, new_caret) =
         acacia_ui_controls::apply_text_edit(&text, state.caret, committed, keys);
     if new_text != text {
-        let text_node = state.dom.set_text_content(focused, new_text);
-        state.caret = new_caret;
-        state.dom.mark_dirty(
-            text_node,
-            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
-        state.dom.nodes[focused as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
+        // The write goes to the control's own text slot and marks what it
+        // costs; a control with mixed content has no slot and keeps what was
+        // authored, so the caret does not move either.
+        if state.write_text_at(focused, &new_text).is_ok() {
+            state.caret = new_caret;
+        }
     } else if new_caret != state.caret {
         state.caret = new_caret;
-        state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+        state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
     }
 }
 
-fn sync_text_composition(state: &mut UICanvasState, focused: u32, composition: &TextComposition) {
+fn sync_text_composition(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    composition: &TextComposition,
+) {
     if !composition.enabled || composition.preedit.is_empty() {
         clear_text_composition(state);
         return;
     }
 
-    let committed = state.dom.direct_text_content(focused).unwrap_or_default();
+    let committed = state.direct_text_content(focused).unwrap_or_default();
     let existing_anchor = state
         .text_composition
         .as_ref()
@@ -106,12 +107,8 @@ fn sync_text_composition(state: &mut UICanvasState, focused: u32, composition: &
 
     if let Some(previous) = state.text_composition.replace(next) {
         controls::remove_control_display_shape(state, previous.control);
-        state
-            .dom
-            .mark_dirty(previous.control, DirtyFlags::PAINT_DIRTY);
+        state.mark_dirty(previous.control, DirtyFlags::PAINT_DIRTY);
     }
     controls::remove_control_display_shape(state, focused);
-    state
-        .dom
-        .mark_dirty(focused, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+    state.mark_dirty(focused, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
 }

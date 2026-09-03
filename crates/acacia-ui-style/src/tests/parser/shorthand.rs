@@ -263,6 +263,7 @@ fn shorthand_expands_in_place_so_a_later_longhand_wins() {
 #[test]
 fn runtime_declaration_expands_a_shorthand_into_longhands() {
     let longhands: Vec<CssProperty> = presentation_declarations("padding", "2px 4px")
+        .expect("`padding: 2px 4px` is a value the grammar accepts")
         .iter()
         .map(|d| {
             d.value
@@ -285,7 +286,8 @@ fn runtime_declaration_expands_a_shorthand_into_longhands() {
 
 #[test]
 fn important_reaches_every_longhand_a_shorthand_expands_to() {
-    let declarations = presentation_declarations("margin", "1px !important");
+    let declarations = presentation_declarations("margin", "1px !important")
+        .expect("`margin: 1px` is a value the grammar accepts");
     assert_eq!(declarations.len(), 4);
     assert!(declarations.iter().all(|d| d.important));
 
@@ -302,18 +304,12 @@ fn unparseable_shorthand_expands_to_nothing_and_is_reported_once() {
     assert_eq!(diagnostics[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diagnostics[0].property.as_deref(), Some("margin"));
 
-    let refused = presentation_declarations("margin", "banana");
-    assert_eq!(refused.len(), 4, "a runtime shorthand still writes its longhands");
-    assert!(
-        refused
-            .iter()
-            .all(|declaration| {
-                declaration
-                    .value
-                    .compute(&CustomProperties::default(), &units::Context::default())
-                    .is_err()
-            }),
-        "and every one of them refuses the value rather than dropping it in silence"
+    // A shorthand that says the same thing for every element is read where it
+    // is written, so the surface that wrote it is told rather than left waiting.
+    assert_eq!(
+        presentation_declarations("margin", "banana"),
+        Err(crate::specified::PresentationRefusal::UnsupportedValue),
+        "a runtime shorthand the grammar refuses writes nothing"
     );
 }
 

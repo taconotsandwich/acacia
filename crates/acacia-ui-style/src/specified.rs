@@ -313,13 +313,12 @@ pub(crate) fn declarations(
         return Ok(vec![Declaration { value, important }]);
     }
     let shorthand = registry::is_shorthand(name).then_some(name);
-    // Authored component values that read no custom property and use no
-    // element-dependent unit say the same thing for every element, so they are
-    // read where they are written.
-    if references.is_empty()
-        && !units::dependencies(css).any()
-        && matches!(origin, SpecifiedOrigin::Authored(_))
-    {
+    // Component values that read no custom property and use no element-dependent
+    // unit say the same thing for every element, so they are read where they are
+    // written. Where they were written does not change that: a runtime override
+    // is refused at the surface that wrote it for exactly the values an author
+    // would have been refused for at compile time.
+    if references.is_empty() && !units::dependencies(css).any() {
         return Ok(parse_property_value(name, css)?
             .into_iter()
             .map(|parsed| Declaration {
@@ -348,17 +347,34 @@ pub(crate) fn declarations(
         .collect())
 }
 
+/// Why a runtime style override wrote nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PresentationRefusal {
+    /// The name is neither a canonical longhand nor a shorthand, so there is no
+    /// grammar to write it with.
+    UnknownProperty,
+    /// The grammar refused the component values.
+    UnsupportedValue,
+}
+
 /// The declarations a runtime style override writes.
 ///
-/// The value is not read here. A runtime override is a specified value like
-/// any other: it is read when it wins its longhand, so an override something
-/// weightier beats costs nothing, and one the grammar refuses is reported by
-/// the cascade rather than dropped in silence.
-///
-/// A name that is neither a canonical longhand nor a shorthand writes nothing.
-pub fn presentation_declarations(name: &str, value: &str) -> Vec<Declaration> {
+/// A runtime override is a specified value like any other, and it is read where
+/// the same value authored inline would be read: a value that says the same
+/// thing for every element is read here, so the surface that wrote it is told
+/// what the grammar refuses instead of waiting for a change the cascade would
+/// drop. One that reads a custom property or an element-dependent unit is read
+/// when it wins its longhand, against the element it applies to, and what the
+/// cascade cannot read then is reported as a diagnostic.
+pub fn presentation_declarations(
+    name: &str,
+    value: &str,
+) -> Result<Vec<Declaration>, PresentationRefusal> {
     let (css, important) = split_important(value);
-    declarations(name, css, SpecifiedOrigin::Presentation, important).unwrap_or_default()
+    declarations(name, css, SpecifiedOrigin::Presentation, important).map_err(|error| match error {
+        PropertyError::Unknown => PresentationRefusal::UnknownProperty,
+        PropertyError::UnsupportedValue => PresentationRefusal::UnsupportedValue,
+    })
 }
 
 /// Why the cascade refused a winning declaration's value.

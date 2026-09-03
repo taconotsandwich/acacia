@@ -2,8 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
-use acacia_ui::DomTree;
-use acacia_ui_layout::DirtyFlags;
+use acacia_ui::{MountedUiInstance, UiPropertyId};
 use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfaceRgbaUpload};
 
 use crate::instance::{SurfaceId, VideoState};
@@ -16,7 +15,9 @@ pub(crate) struct VideoUiScratch {
     pub(super) live_surface_keys: HashSet<u32>,
     pub(super) uploaded_revisions: HashMap<u32, u64>,
     pub(super) surface_keys: HashMap<SurfaceId, u32>,
-    pub(super) previous_backgrounds: HashMap<SurfaceId, Option<String>>,
+    /// Surfaces this adapter wrote a sentinel override onto, so it only ever
+    /// clears one it installed itself.
+    pub(super) sentinel_surfaces: HashSet<SurfaceId>,
     pipeline_layout: Option<acacia_gpu::api::BindGroupLayout>,
     next_surface_key: u32,
 }
@@ -54,68 +55,45 @@ pub(super) fn video_sentinel(key: u32) -> String {
     format!("url(\"video:{key}\")")
 }
 
-/// Set the node's inline `background-image` to the keyed sentinel (so the
-/// painter emits its quad bound to this surface's texture) and mark it dirty so
-/// the style cascade picks it up.
-pub(super) fn set_background_sentinel(
-    dom: &mut DomTree,
-    index: usize,
-    id: SurfaceId,
-    key: u32,
-    previous_backgrounds: &mut HashMap<SurfaceId, Option<String>>,
-) {
-    let attr_key = "style:background-image".to_string();
-    let sentinel = video_sentinel(key);
-    let node = &mut dom.nodes[index];
-    if node
-        .attributes
-        .iter()
-        .any(|(k, v)| *k == attr_key && *v == sentinel)
-    {
-        previous_backgrounds.entry(id).or_insert(None);
-        return;
-    }
-    previous_backgrounds.entry(id).or_insert_with(|| {
-        node.attributes
-            .iter()
-            .find(|(key, _)| key == "style:background-image")
-            .map(|(_, value)| value.clone())
-    });
-    if let Some(existing) = node.attributes.iter_mut().find(|(k, _)| *k == attr_key) {
-        existing.1 = sentinel;
-    } else {
-        node.attributes.push((attr_key, sentinel));
-    }
-    dom.mark_dirty(
-        index as u32,
-        DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-    );
+/// The longhand a video surface's sentinel is written to.
+fn background_image() -> UiPropertyId {
+    acacia_ui::longhand_id("background-image").expect("`background-image` is a canonical longhand")
 }
 
-pub(super) fn restore_background(
-    dom: &mut DomTree,
-    index: usize,
+/// Write the keyed sentinel as this node's runtime `background-image`, so the
+/// painter emits its quad bound to this surface's texture.
+///
+/// The override is the mounted instance's, not the document's: a second canvas
+/// mounting the same markup keeps whatever its own surface wrote. Writing the
+/// same sentinel again changes nothing and costs nothing, so the reconcile pass
+/// can call this every frame and a remounted document heals itself.
+pub(super) fn set_background_sentinel(
+    canvas: &mut MountedUiInstance,
+    index: u32,
     id: SurfaceId,
-    previous_backgrounds: &mut HashMap<SurfaceId, Option<String>>,
+    key: u32,
+    sentinel_surfaces: &mut HashSet<SurfaceId>,
 ) {
-    let Some(previous) = previous_backgrounds.remove(&id) else {
-        return;
-    };
-    let node = &mut dom.nodes[index];
-    let Some(position) = node.attributes.iter().position(|(key, value)| {
-        key == "style:background-image" && value.starts_with("url(\"video:")
-    }) else {
-        return;
-    };
-    if let Some(previous) = previous {
-        node.attributes[position].1 = previous;
-    } else {
-        node.attributes.remove(position);
+    if canvas
+        .write_style_at(index, background_image(), &video_sentinel(key))
+        .is_ok()
+    {
+        sentinel_surfaces.insert(id);
     }
-    dom.mark_dirty(
-        index as u32,
-        DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-    );
+}
+
+/// Clear the sentinel this adapter installed, handing `background-image` back
+/// to whatever the cascade says without this override.
+pub(super) fn restore_background(
+    canvas: &mut MountedUiInstance,
+    index: u32,
+    id: SurfaceId,
+    sentinel_surfaces: &mut HashSet<SurfaceId>,
+) {
+    if !sentinel_surfaces.remove(&id) {
+        return;
+    }
+    let _ = canvas.write_style_at(index, background_image(), "");
 }
 
 /// PreRender: upload changed frames and release textures for removed surfaces.

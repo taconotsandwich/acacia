@@ -157,7 +157,8 @@ fn descriptors_are_ordered_by_id_so_lookup_can_binary_search() {
 #[test]
 fn every_longhand_name_parses_back_to_its_own_identifier() {
     for (id, name, value) in PINNED {
-        let declarations = presentation_declarations(name, value);
+        let declarations = presentation_declarations(name, value)
+            .expect("a pinned value is one the grammar accepts");
         assert_eq!(
             declarations.len(),
             1,
@@ -230,6 +231,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
 
     for (name, value) in sample {
         let written: Vec<UiPropertyId> = presentation_declarations(name, value)
+            .expect("a sampled value is one the grammar accepts")
             .iter()
             .filter_map(Declaration::longhand)
             .collect();

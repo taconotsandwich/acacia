@@ -223,6 +223,7 @@ impl ViewportRenderer {
                 })?;
                 let document = acacia_ui::UIDocument::new(dom, state.stylesheets.clone());
                 acacia_ui::systems::replace_canvas_state_document(state, &document);
+                apply_play_snapshot_mounted_state(state, &snapshot.document);
             }
             Ok(())
         }
@@ -422,16 +423,6 @@ fn dom_from_play_snapshot(snapshot: &PlayUiDocumentSnapshot) -> Result<acacia_ui
             node.attributes = snapshot_node.attributes.clone();
             node.parent = parents[index];
             node.children = snapshot_node.children.clone();
-            if snapshot_node.pseudo_state.hovered {
-                node.pseudo_state.insert(acacia_ui::PseudoState::HOVER);
-            }
-            if snapshot_node.pseudo_state.active {
-                node.pseudo_state.insert(acacia_ui::PseudoState::ACTIVE);
-            }
-            if snapshot_node.pseudo_state.focused {
-                node.pseudo_state.insert(acacia_ui::PseudoState::FOCUS);
-            }
-            node.scroll_offset = snapshot_node.scroll_offset;
             node
         })
         .collect();
@@ -440,6 +431,38 @@ fn dom_from_play_snapshot(snapshot: &PlayUiDocumentSnapshot) -> Result<acacia_ui
         nodes,
         root: snapshot.root,
     })
+}
+
+/// Mirror the live canvas's own state -- what it hovers, presses, focuses and
+/// how far it has scrolled -- onto the instance the Game View renderer mounted.
+///
+/// The snapshot's tree is the document, and the mounted state beside it is what
+/// the running canvas made of it, so the two halves are applied separately.
+#[cfg(feature = "editor-package-acacia-ui")]
+fn apply_play_snapshot_mounted_state(
+    state: &mut acacia_ui::MountedUiInstance,
+    snapshot: &PlayUiDocumentSnapshot,
+) {
+    for (index, snapshot_node) in snapshot.nodes.iter().enumerate() {
+        let Some(mounted) = state.nodes.get_mut(index) else {
+            break;
+        };
+        let mut pseudo_state = acacia_ui::PseudoState::empty();
+        pseudo_state.set(
+            acacia_ui::PseudoState::HOVER,
+            snapshot_node.pseudo_state.hovered,
+        );
+        pseudo_state.set(
+            acacia_ui::PseudoState::ACTIVE,
+            snapshot_node.pseudo_state.active,
+        );
+        pseudo_state.set(
+            acacia_ui::PseudoState::FOCUS,
+            snapshot_node.pseudo_state.focused,
+        );
+        mounted.pseudo_state = pseudo_state;
+        mounted.scroll_offset = snapshot_node.scroll_offset;
+    }
 }
 
 /// The eight corners of an axis-aligned box, so a rotated `GlobalTransform3D`

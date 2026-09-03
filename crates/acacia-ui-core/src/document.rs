@@ -11,7 +11,7 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_style::{parse_style_rule, StyleRule, Stylesheet};
 
-use crate::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
+use crate::compiled::{writable_text_slot, CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
 use crate::dom::{DomNode, DomTree};
 
 #[derive(Clone)]
@@ -23,6 +23,24 @@ pub struct UIDocument {
     /// The engine packages a runtime must have registered before it may mount
     /// this document. Empty for a document a runtime built itself.
     pub packages: Vec<UiDocumentPackage>,
+    /// Every element whose text a mounted instance may replace, in document
+    /// order.
+    pub text_slots: Vec<UiTextSlot>,
+}
+
+/// One element of a mounted document whose text may be replaced.
+///
+/// The compiler states which elements have a slot; a document the runtime built
+/// itself answers the same question with the same rule. An element with mixed
+/// content has no slot, so a text write to it is refused instead of deleting
+/// what was authored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiTextSlot {
+    /// The element that owns the slot.
+    pub element: u32,
+    /// The authored text node the slot writes, or `None` when the element was
+    /// authored empty.
+    pub text: Option<u32>,
 }
 
 impl Resource for UIDocument {}
@@ -44,18 +62,35 @@ pub struct UiDocumentPackage {
 impl UIDocument {
     /// A document built by the runtime itself, from nodes and rules it owns.
     pub fn new(dom: DomTree, stylesheets: Vec<Stylesheet>) -> Self {
+        let text_slots = derived_text_slots(&dom);
         Self {
             dom,
             stylesheets,
             css_hrefs: Vec::new(),
             packages: Vec::new(),
+            text_slots,
         }
     }
 
     /// The runtime document `compiled` describes.
     pub fn from_compiled(compiled: &CompiledUiDocument) -> Self {
+        let (dom, mounted) = compiled_dom(compiled);
+        let mounted_index = |id: CompiledNodeId| mounted.get(id.index() as usize).copied();
         Self {
-            dom: compiled_dom(compiled),
+            text_slots: compiled
+                .text_slots()
+                .iter()
+                .filter_map(|slot| {
+                    Some(UiTextSlot {
+                        element: mounted_index(slot.element)??,
+                        text: match slot.text {
+                            Some(text) => Some(mounted_index(text)??),
+                            None => None,
+                        },
+                    })
+                })
+                .collect(),
+            dom,
             stylesheets: vec![compiled_stylesheet(compiled)],
             css_hrefs: compiled.stylesheet_links().map(str::to_owned).collect(),
             packages: compiled
@@ -71,14 +106,42 @@ impl UIDocument {
                 .collect(),
         }
     }
+
+    /// The writable text slot of `element`, or `None` when its content is not
+    /// a slot a consumer may replace.
+    pub fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
+        self.text_slots
+            .iter()
+            .find(|slot| slot.element == element)
+            .copied()
+    }
+}
+
+/// The writable text slots of a document the runtime built itself.
+///
+/// The compiler answers this for the documents it writes; a projection that
+/// builds its own nodes gets the same answer from the same rule rather than a
+/// second idea of what a slot is.
+fn derived_text_slots(dom: &DomTree) -> Vec<UiTextSlot> {
+    (0..dom.nodes.len() as u32)
+        .filter(|index| dom.nodes[*index as usize].is_element())
+        .filter_map(|element| {
+            let children = dom.nodes[element as usize]
+                .children
+                .iter()
+                .map(|child| (*child, dom.nodes[*child as usize].is_text()));
+            writable_text_slot(children).map(|text| UiTextSlot { element, text })
+        })
+        .collect()
 }
 
 /// The compiled node table as runtime DOM nodes, in document order from the
-/// compiled root.
-fn compiled_dom(compiled: &CompiledUiDocument) -> DomTree {
+/// compiled root, and where each compiled node landed.
+fn compiled_dom(compiled: &CompiledUiDocument) -> (DomTree, Vec<Option<u32>>) {
     let mut nodes = Vec::with_capacity(compiled.nodes().len());
-    push_compiled_node(compiled, compiled.root(), None, &mut nodes);
-    DomTree { nodes, root: 0 }
+    let mut mounted = vec![None; compiled.nodes().len()];
+    push_compiled_node(compiled, compiled.root(), None, &mut nodes, &mut mounted);
+    (DomTree { nodes, root: 0 }, mounted)
 }
 
 fn push_compiled_node(
@@ -86,11 +149,15 @@ fn push_compiled_node(
     id: CompiledNodeId,
     parent: Option<u32>,
     nodes: &mut Vec<DomNode>,
+    mounted: &mut Vec<Option<u32>>,
 ) -> u32 {
     let index = nodes.len() as u32;
     let Some(node) = compiled.node(id) else {
         return index;
     };
+    if let Some(slot) = mounted.get_mut(id.index() as usize) {
+        *slot = Some(index);
+    }
     let mut dom = match &node.kind {
         CompiledNodeKind::Text(text) => {
             DomNode::new_text(compiled.strings().get(*text).unwrap_or_default())
@@ -125,7 +192,7 @@ fn push_compiled_node(
 
     if let CompiledNodeKind::Element(element) = &node.kind {
         for child in &element.children {
-            let child = push_compiled_node(compiled, *child, Some(index), nodes);
+            let child = push_compiled_node(compiled, *child, Some(index), nodes, mounted);
             nodes[index as usize].children.push(child);
         }
     }

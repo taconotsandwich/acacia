@@ -38,7 +38,7 @@ fn shaped_runs(
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
-    let text_node = state.dom.node(element).children[0];
+    let text_node = state.dom().node(element).children[0];
     state
         .shaped_text
         .get(&text_node)

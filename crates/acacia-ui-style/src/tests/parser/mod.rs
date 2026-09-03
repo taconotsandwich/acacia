@@ -25,7 +25,8 @@ fn single_property(css: &str) -> CssProperty {
 
 /// The one longhand a `name: value` runtime override writes.
 fn inline_longhand(name: &str, value: &str) -> CssProperty {
-    let declarations = presentation_declarations(name, value);
+    let declarations =
+        presentation_declarations(name, value).expect("the grammar accepts this override");
     let [declaration] = declarations.as_slice() else {
         panic!("expected one longhand from `{name}: {value}`");
     };

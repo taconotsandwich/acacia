@@ -1,20 +1,19 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionMount, UiActionPayloadData};
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
-use acacia_ui_paint::PaintList;
+use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_window::WindowId;
 
 use crate::action_stream::UiActionStream;
 use crate::canvas::UICanvas;
-use crate::canvas_state::{UICanvasState, UiDocumentAssets, UiDocumentStore};
-use crate::dom::DomTree;
-use crate::geometry_cache::GeometryCache;
+use crate::canvas_state::UiDocumentAssets;
+use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::packages::UiPackageRegistry;
 
-use super::push_ui_action;
+use super::{push_ui_action, UiActionSource};
 
 #[derive(Default)]
 pub(super) struct UiCanvasSyncScratch {
@@ -59,7 +58,7 @@ impl UICanvasBuildConfig {
         }
     }
 
-    fn from_state(state: &UICanvasState) -> Self {
+    fn from_state(state: &MountedUiInstance) -> Self {
         Self {
             mode: state.render_mode,
             scale_mode: state.scale_mode,
@@ -212,23 +211,19 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 document_key.as_deref(),
                 UICanvasBuildConfig::from_canvas(canvas),
             );
-            // Mounting retires every identity the previous document handed
-            // out, so a stale id from before the swap can never resolve onto a
-            // node of the new one. The new generation is what the action
+            // The instance is the only thing that knows which identities are
+            // live, so the generation it was born with is what the action
             // reports.
-            let generation = stream
-                .as_deref_mut()
-                .map(|stream| stream.mount(entity))
-                .unwrap_or(0);
+            let source = UiActionSource::new(&state, state.root());
             push_ui_action(
                 stream.as_deref_mut(),
                 entity,
-                state.dom.root,
+                source,
                 state.target_window,
                 UiActionKind::Mounted,
                 UiActionModifiers::EMPTY,
                 UiActionPayloadData::Mount(UiActionMount {
-                    mounted_generation: generation,
+                    mounted_generation: state.generation(),
                 }),
             );
             store.insert(entity, state);
@@ -243,26 +238,21 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             continue;
         }
         if let Some(state) = store.remove(entity) {
-            let generation = stream
-                .as_deref_mut()
-                .map(|stream| stream.mounted_generation(entity))
-                .unwrap_or(0);
+            // The instance is dropped after this action is published, which is
+            // what retires the identities it handed out: nothing else holds
+            // them.
+            let source = UiActionSource::new(&state, state.root());
             push_ui_action(
                 stream.as_deref_mut(),
                 entity,
-                state.dom.root,
+                source,
                 state.target_window,
                 UiActionKind::Unmounted,
                 UiActionModifiers::EMPTY,
                 UiActionPayloadData::Mount(UiActionMount {
-                    mounted_generation: generation,
+                    mounted_generation: state.generation(),
                 }),
             );
-            // The action above is the last one that names this canvas, so the
-            // identity table can be released only after it is published.
-            if let Some(stream) = stream.as_deref_mut() {
-                stream.unmount(entity);
-            }
         }
     }
 }
@@ -305,22 +295,33 @@ fn document_package_refusal(
     }
 }
 
-pub(super) fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
-    for node in &mut state.dom.nodes {
-        node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-    }
+pub(super) fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
+    state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
     state.shaped_text.clear();
     state.shaped_text_keys.clear();
     state.shaped_text_atlas_keys.clear();
     state.geometry_cache.clear();
 }
 
+/// Mount `doc` on a canvas built to `config`.
+///
+/// The document is what the author wrote and every mount of it says the same
+/// thing, so it is shared rather than copied; everything this canvas makes of
+/// it belongs to the instance this returns.
 pub fn build_canvas_state_from_doc(
     doc: &crate::document::UIDocument,
     document_key: Option<&str>,
     config: UICanvasBuildConfig,
-) -> UICanvasState {
+) -> MountedUiInstance {
+    build_canvas_state_from_shared(Arc::new(doc.clone()), document_key, config)
+}
+
+/// Mount a document this world already holds, without copying it.
+pub fn build_canvas_state_from_shared(
+    document: Arc<crate::document::UIDocument>,
+    document_key: Option<&str>,
+    config: UICanvasBuildConfig,
+) -> MountedUiInstance {
     let UICanvasBuildConfig {
         mode,
         scale_mode,
@@ -336,92 +337,65 @@ pub fn build_canvas_state_from_doc(
         depth_test,
         face_camera,
     } = config;
-    let mut dom = DomTree {
-        nodes: doc.dom.nodes.clone(),
-        root: doc.dom.root,
-    };
-
-    let mut layout_tree = LayoutTree::new();
-
-    for i in 0..dom.nodes.len() {
-        let style = computed_to_taffy(&dom.nodes[i].computed_style);
-        let taffy_id = layout_tree.add_node(style, i as u32);
-        dom.nodes[i].taffy_node = Some(taffy_id);
-    }
-    if let Some(root_taffy) = dom.nodes[dom.root as usize].taffy_node {
-        layout_tree.set_root(root_taffy);
-    }
-
-    let inline_layout =
-        crate::systems::inline_layout::build_inline_layout_state(&dom, &mut layout_tree);
-
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::all();
-    }
 
     // Resolve external `<link>` hrefs into catalog keys relative to the
     // document's own key. Drop them (with a warning) when the document key
     // cannot be resolved, and dedup so each href is requested only once.
-    let external_css_keys = resolve_document_css_keys(doc, document_key);
+    let external_css_keys = resolve_document_css_keys(&document, document_key);
     let pending_css_keys = external_css_keys.clone();
     let external_stylesheets = vec![None; external_css_keys.len()];
+    let stylesheets = document.stylesheets.clone();
+    let inline_stylesheet_count = stylesheets.len();
 
-    UICanvasState {
-        dom,
-        layout_tree,
-        paint_list: PaintList::new(),
-        shaped_text: HashMap::new(),
-        shaped_text_keys: HashMap::new(),
-        shaped_text_atlas_keys: HashMap::new(),
-        atlas_scale: 1.0,
-        measure_cache: HashMap::new(),
-        inline_layout,
-        stylesheets: doc.stylesheets.clone(),
-        inline_stylesheet_count: doc.stylesheets.len(),
-        document_key: document_key.map(str::to_owned),
-        external_css_keys,
-        pending_css_keys,
-        css_handles: Vec::new(),
-        css_asset_orders: HashMap::new(),
-        external_stylesheets,
-        needs_full_rebuild: true,
-        last_layout_size: None,
-        last_style_viewport: None,
-        render_mode: mode,
-        scale_mode,
-        target_window,
-        sort_order,
-        target_camera,
-        world_placement,
-        reference_resolution,
-        screen_match_mode,
-        match_width_or_height,
-        pixels_per_unit,
-        world_size,
-        depth_test,
-        face_camera,
-        transitions: HashMap::new(),
-        geometry_cache: GeometryCache::new(),
-        hovered_node: None,
-        pressed_node: None,
-        // Runtime control state starts cleared: a freshly built (or reloaded)
-        // canvas resets focus/caret to the authored baseline. `checked`/`value`
-        // control state rides on DOM attributes, which the document rebuild
-        // above already reset to their authored values.
-        focused_node: None,
-        caret: 0,
-        text_composition: None,
-        compositor_opacity: HashMap::new(),
+    let mut state = MountedUiInstance::new(document, document_key);
+    for i in 0..state.nodes.len() {
+        let style = computed_to_taffy(&state.nodes[i].computed_style);
+        let taffy_id = state.layout_tree.add_node(style, i as u32);
+        state.nodes[i].taffy_node = Some(taffy_id);
     }
+    let root = state.root();
+    if let Some(root_taffy) = state.nodes[root as usize].taffy_node {
+        state.layout_tree.set_root(root_taffy);
+    }
+    state.inline_layout = crate::systems::inline_layout::build_inline_layout_state(
+        MountedDom {
+            dom: &state.document.dom,
+            nodes: &state.nodes,
+        },
+        &mut state.layout_tree,
+    );
+
+    state.stylesheets = stylesheets;
+    state.inline_stylesheet_count = inline_stylesheet_count;
+    state.external_css_keys = external_css_keys;
+    state.pending_css_keys = pending_css_keys;
+    state.external_stylesheets = external_stylesheets;
+    state.render_mode = mode;
+    state.scale_mode = scale_mode;
+    state.target_window = target_window;
+    state.sort_order = sort_order;
+    state.target_camera = target_camera;
+    state.world_placement = world_placement;
+    state.reference_resolution = reference_resolution;
+    state.screen_match_mode = screen_match_mode;
+    state.match_width_or_height = match_width_or_height;
+    state.pixels_per_unit = pixels_per_unit;
+    state.world_size = world_size;
+    state.depth_test = depth_test;
+    state.face_camera = face_camera;
+    state
 }
 
-pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::document::UIDocument) {
+pub fn replace_canvas_state_document(
+    state: &mut MountedUiInstance,
+    doc: &crate::document::UIDocument,
+) {
     let document_key = state.document_key.clone();
     replace_canvas_state_document_with_key(state, doc, document_key.as_deref());
 }
 
 pub(super) fn replace_canvas_state_document_with_key(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     doc: &crate::document::UIDocument,
     document_key: Option<&str>,
 ) {
@@ -429,15 +403,21 @@ pub(super) fn replace_canvas_state_document_with_key(
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return;
     }
-    *state = build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
+    let mut replacement =
+        build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
+    // The canvas keeps its slot range across the remount, so a handle the
+    // previous mount handed out is refused as stale rather than resolving onto
+    // whatever node now sits at that index.
+    replacement.adopt_identity_of(state);
+    *state = replacement;
 }
 
 fn canvas_state_document_matches(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     doc: &crate::document::UIDocument,
     external_css_keys: &[String],
 ) -> bool {
-    acacia_ui_core::dom::content_matches(&state.dom, &doc.dom)
+    acacia_ui_core::dom::content_matches(state.dom(), &doc.dom)
         && state.inline_stylesheet_count == doc.stylesheets.len()
         && state.stylesheets.get(..state.inline_stylesheet_count) == Some(&doc.stylesheets)
         && state.external_css_keys == external_css_keys

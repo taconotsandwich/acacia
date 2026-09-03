@@ -36,7 +36,7 @@ pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::CompiledSource;
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{CompiledDeclaration, CompiledStyleRule};
-pub use text::CompiledTextSlot;
+pub use text::{writable_text_slot, CompiledTextSlot};
 
 /// The version of the compiled document schema.
 ///

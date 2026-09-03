@@ -1,0 +1,67 @@
+//! What the selector engine and the cascade see of a mounted document.
+//!
+//! Matching runs against the instance, not against the authored tree: a class
+//! toggled at runtime, a control that was checked, a value that was typed and
+//! the pseudo state the input pass recomputed all decide which rules apply.
+//! Structure and authored identity come from the shared document underneath.
+
+use acacia_ui_style::{Declaration, DomAccess, PseudoState};
+
+use super::MountedDom;
+
+impl DomAccess for MountedDom<'_> {
+    fn tag(&self, idx: u32) -> &str {
+        &self.dom.nodes[idx as usize].tag
+    }
+
+    fn id(&self, idx: u32) -> Option<&str> {
+        self.dom.nodes[idx as usize].id.as_deref()
+    }
+
+    fn classes(&self, idx: u32) -> &[String] {
+        MountedDom::classes(*self, idx)
+    }
+
+    fn pseudo_state(&self, idx: u32) -> PseudoState {
+        self.nodes[idx as usize].pseudo_state
+    }
+
+    fn parent_idx(&self, idx: u32) -> Option<u32> {
+        self.dom.nodes[idx as usize].parent
+    }
+
+    fn child_count(&self, idx: u32) -> usize {
+        self.dom.element_children(idx).count()
+    }
+
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        self.dom.element_children(idx).nth(position)
+    }
+
+    fn has_content(&self, idx: u32) -> bool {
+        self.dom.nodes[idx as usize].children.iter().any(|child| {
+            self.dom.nodes[*child as usize].is_element()
+                || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
+        })
+    }
+
+    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        MountedDom::value(*self, idx, name)
+    }
+
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.dom.nodes[idx as usize].inline_style
+    }
+
+    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].presentation
+    }
+
+    fn is_checked(&self, idx: u32) -> bool {
+        MountedDom::is_checked(*self, idx)
+    }
+
+    fn is_disabled(&self, idx: u32) -> bool {
+        MountedDom::is_disabled(*self, idx)
+    }
+}

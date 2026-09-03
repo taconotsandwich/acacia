@@ -33,37 +33,46 @@ pub(super) fn canvas_snapshots(
         })?;
         snapshots.push(PlayUiCanvasSnapshot {
             node_id,
-            document: snapshot_document(&state.dom),
+            document: snapshot_document(state.view()),
         });
     }
     Ok(snapshots)
 }
 
+/// Mirror one live canvas: the document it mounted, and what it made of it.
+///
+/// The Game View shows the running canvas, so every field a mount can change --
+/// values, text, classes, hover, focus, scroll -- is read from the mounted half
+/// rather than from the shared document, which still says what was authored.
 #[cfg(feature = "editor-package-acacia-ui")]
-fn snapshot_document(dom: &acacia_ui::DomTree) -> PlayUiDocumentSnapshot {
+fn snapshot_document(view: acacia_ui::MountedDom<'_>) -> PlayUiDocumentSnapshot {
     PlayUiDocumentSnapshot {
-        root: dom.root,
-        nodes: dom
-            .nodes
-            .iter()
-            .map(|node| PlayUiNodeSnapshot {
-                kind: if node.is_element() {
-                    acacia_editor_play::PlayUiNodeKind::Element
-                } else {
-                    acacia_editor_play::PlayUiNodeKind::Text
-                },
-                tag: node.tag.clone(),
-                id: node.id.clone(),
-                classes: node.classes.clone(),
-                attributes: node.attributes.clone(),
-                text_content: node.text().map(str::to_owned),
-                children: node.children.clone(),
-                pseudo_state: PlayUiPseudoState {
-                    hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
-                    active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
-                    focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
-                },
-                scroll_offset: node.scroll_offset,
+        root: view.root(),
+        nodes: (0..view.len() as u32)
+            .map(|index| {
+                let node = view.node(index);
+                let mounted = &view.nodes[index as usize];
+                PlayUiNodeSnapshot {
+                    kind: if node.is_element() {
+                        acacia_editor_play::PlayUiNodeKind::Element
+                    } else {
+                        acacia_editor_play::PlayUiNodeKind::Text
+                    },
+                    tag: node.tag.clone(),
+                    id: node.id.clone(),
+                    classes: view.classes(index).to_vec(),
+                    attributes: view.attributes(index),
+                    text_content: view.text(index).map(str::to_owned),
+                    children: node.children.clone(),
+                    pseudo_state: PlayUiPseudoState {
+                        hovered: mounted.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
+                        active: mounted
+                            .pseudo_state
+                            .contains(acacia_ui::PseudoState::ACTIVE),
+                        focused: mounted.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
+                    },
+                    scroll_offset: mounted.scroll_offset,
+                }
             })
             .collect(),
     }

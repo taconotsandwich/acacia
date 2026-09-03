@@ -50,8 +50,11 @@ pub trait DomAccess {
         &[]
     }
 
-    fn inline_style_properties(&self, _idx: u32) -> Vec<(String, String)> {
-        Vec::new()
+    /// The element's runtime style overrides, already parsed. A presentation
+    /// mutation is written once and read on every resolve, so it reaches the
+    /// cascade as the declarations it wrote rather than as text to parse again.
+    fn presentation_declarations(&self, _idx: u32) -> &[Declaration] {
+        &[]
     }
 
     /// Whether the node's runtime control state is checked, surfacing the

@@ -40,11 +40,14 @@ pub fn ui_paint_system(world: &mut World) {
         let batch_start = overlay_builder.batch_len();
 
         let mut painter = UiPainter::new();
-        let root = state.dom.root;
+        let root = state.root();
         let focused_node = state.focused_node;
         let caret = state.caret;
         paint_node_cached(
-            &state.dom,
+            MountedDom {
+                dom: &state.document.dom,
+                nodes: &state.nodes,
+            },
             &state.layout_tree,
             &state.inline_layout,
             &state.shaped_text,
@@ -149,7 +152,7 @@ pub fn ui_paint_system(world: &mut World) {
             }
         }
 
-        for node in &mut state.dom.nodes {
+        for node in &mut state.nodes {
             node.dirty.remove(DirtyFlags::PAINT_DIRTY);
         }
     }

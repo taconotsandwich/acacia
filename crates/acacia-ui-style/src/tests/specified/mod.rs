@@ -16,7 +16,8 @@ fn only_declaration(css: &str) -> Declaration {
 
 /// The one declaration a runtime override of a single longhand writes.
 fn only_override(name: &str, value: &str) -> Declaration {
-    let mut declarations = presentation_declarations(name, value);
+    let mut declarations =
+        presentation_declarations(name, value).expect("the grammar accepts this override");
     assert_eq!(declarations.len(), 1, "one longhand takes one declaration");
     declarations.remove(0)
 }
@@ -87,26 +88,51 @@ fn a_shorthand_declaration_records_the_name_it_was_written_under() {
 }
 
 #[test]
-fn a_runtime_override_is_not_read_until_it_is_asked_for() {
+fn a_runtime_override_that_stands_on_its_own_is_read_where_it_is_written() {
     let declaration = only_override("width", "10px");
 
-    assert_eq!(declaration.parsed(), None, "reading waits for the cascade");
     assert_eq!(declaration.value.css(), "10px");
+    assert_eq!(declaration.value.origin(), SpecifiedOrigin::Presentation);
+    assert_eq!(
+        declaration.parsed(),
+        Some(&CssProperty::Width(LengthPercentageAuto::Px(10.0))),
+        "`10px` says the same thing for every element, so the write reads it"
+    );
+}
+
+#[test]
+fn a_runtime_override_that_depends_on_the_element_waits_for_the_cascade() {
+    let declaration = only_override("width", "1.5em");
+
+    assert_eq!(
+        declaration.parsed(),
+        None,
+        "`em` is worth what the element's font size says, and no element is in hand yet"
+    );
+    assert_eq!(declaration.value.css(), "1.5em");
     assert_eq!(declaration.value.origin(), SpecifiedOrigin::Presentation);
     assert_eq!(
         declaration
             .value
-            .compute(&CustomProperties::default(), &units::Context::default())
+            .compute(
+                &CustomProperties::default(),
+                &units::Context {
+                    font_size: 20.0,
+                    ..units::Context::default()
+                },
+            )
             .unwrap()
             .value
             .into_owned(),
-        CssProperty::Width(LengthPercentageAuto::Px(10.0))
+        CssProperty::Width(LengthPercentageAuto::Px(30.0)),
+        "reading it against an element is what the cascade is for"
     );
 }
 
 #[test]
 fn a_runtime_shorthand_override_writes_every_longhand_from_one_value() {
-    let declarations = presentation_declarations("padding", "1px 2px");
+    let declarations = presentation_declarations("padding", "1px 2px")
+        .expect("`padding: 1px 2px` is a value the grammar accepts");
 
     let written: Vec<&str> = declarations
         .iter()
@@ -149,42 +175,57 @@ fn a_runtime_override_keeps_its_important_weight() {
 }
 
 #[test]
-fn a_name_that_is_neither_longhand_nor_shorthand_writes_nothing() {
-    assert!(presentation_declarations("wiggle", "3px").is_empty());
+fn a_name_that_is_neither_longhand_nor_shorthand_is_refused_where_it_is_written() {
+    assert_eq!(
+        presentation_declarations("wiggle", "3px"),
+        Err(PresentationRefusal::UnknownProperty)
+    );
+}
+
+#[test]
+fn a_value_the_grammar_refuses_is_refused_where_it_is_written() {
+    assert_eq!(
+        presentation_declarations("width", "banana"),
+        Err(PresentationRefusal::UnsupportedValue),
+        "a width says the same thing for every element, so it is read here"
+    );
 }
 
 #[test]
 fn a_refused_runtime_override_names_the_longhand_the_value_and_where_it_came_from() {
-    let declaration = only_override("width", "banana");
+    // An element-dependent unit is only read against an element, so this value
+    // reaches the cascade and is refused there rather than at the write.
+    let declaration = only_override("width", "1em banana");
     let diagnostic = declaration
         .value
         .compute(&CustomProperties::default(), &units::Context::default())
-        .expect_err("`banana` is no width");
+        .expect_err("`1em banana` is no width");
 
     assert_eq!(
         diagnostic.target,
         DeclarationTarget::Longhand(longhand_id("width").unwrap())
     );
     assert_eq!(diagnostic.written_as, "width");
-    assert_eq!(diagnostic.value, "banana");
+    assert_eq!(diagnostic.value, "1em banana");
     assert_eq!(diagnostic.origin, SpecifiedOrigin::Presentation);
     assert_eq!(
         diagnostic.to_string(),
-        "unsupported value for `width`: `banana`, written at a runtime style override"
+        "unsupported value for `width`: `1em banana`, written at a runtime style override"
     );
 }
 
 #[test]
 fn a_refused_runtime_shorthand_override_names_the_longhand_it_was_setting() {
-    let declarations = presentation_declarations("margin", "banana");
+    let declarations = presentation_declarations("margin", "1em banana")
+        .expect("an element-dependent value is read against the element, not here");
     let diagnostic = declarations[0]
         .value
         .compute(&CustomProperties::default(), &units::Context::default())
-        .expect_err("`banana` is no margin");
+        .expect_err("`1em banana` is no margin");
 
     assert_eq!(
         diagnostic.to_string(),
-        "unsupported value for `margin`: `banana` (sets `margin-top`), \
+        "unsupported value for `margin`: `1em banana` (sets `margin-top`), \
          written at a runtime style override"
     );
 }

@@ -1,7 +1,7 @@
 use super::*;
 
 fn emit_cached_node_geometry(
-    dom: &DomTree,
+    view: MountedDom<'_>,
     inline_layout: &crate::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
     idx: u32,
@@ -9,7 +9,7 @@ fn emit_cached_node_geometry(
     opacity: f32,
     text_color: Option<Color>,
 ) -> NodeGeometry {
-    let node = &dom.nodes[idx as usize];
+    let node = view.node(idx);
     let positioned = if inline_layout.manages(idx) && node.is_text() {
         TextPositioning::Positioned
     } else {
@@ -26,7 +26,7 @@ fn emit_cached_node_geometry(
                 height: fragment.height,
             };
             geometry.append(emit_node_geometry_with_opacity(
-                &node.computed_style,
+                view.style(idx),
                 &fragment_layout,
                 None,
                 opacity,
@@ -37,7 +37,7 @@ fn emit_cached_node_geometry(
         geometry
     } else {
         emit_node_geometry_with_opacity(
-            &node.computed_style,
+            view.style(idx),
             absolute_layout,
             shaped_text.get(&idx),
             opacity,
@@ -56,7 +56,7 @@ fn emit_cached_node_geometry(
 /// avoiding style resolution, layout, and tessellation.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paint_node_cached(
-    dom: &DomTree,
+    view: MountedDom<'_>,
     layout_tree: &LayoutTree,
     inline_layout: &crate::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
@@ -72,16 +72,16 @@ pub(super) fn paint_node_cached(
     painter: &mut UiPainter,
     builder: &mut DrawListBuilder,
 ) {
-    let node = &dom.nodes[idx as usize];
+    let node = view.node(idx);
     if composition.is_some_and(|active| node.is_text() && node.parent == Some(active.control)) {
         return;
     }
-    let style = &node.computed_style;
-    let direct_text = dom.direct_text_nodes(idx).next();
+    let style = view.style(idx);
+    let direct_text = view.dom.direct_text_nodes(idx).next();
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
     let placeholder_color =
-        crate::systems::controls::placeholder_display_text(dom, composition, idx)
+        crate::systems::controls::placeholder_display_text(view, composition, idx)
             .map(|_| crate::systems::controls::placeholder_color(style));
     let active_composition = composition.filter(|active| active.control == idx);
     let control_shape_node = active_composition.map_or(direct_text, |_| Some(idx));
@@ -103,7 +103,7 @@ pub(super) fn paint_node_cached(
         return;
     }
     let Some(coordinates) = crate::systems::coordinates::node_coordinates(
-        dom,
+        view,
         layout_tree,
         inline_layout,
         idx,
@@ -133,17 +133,23 @@ pub(super) fn paint_node_cached(
         // `visibility: visible` descendant reveals itself. Because visibility
         // inherits, an inheriting-hidden child also lands here and paints
         // nothing, giving CSS subtree-hiding for free.
-        if node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+        if view.nodes[idx as usize]
+            .dirty
+            .intersects(DirtyFlags::PAINT_DIRTY)
+        {
             cache.insert(idx, NodeGeometry::default());
         }
-    } else if node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+    } else if view.nodes[idx as usize]
+        .dirty
+        .intersects(DirtyFlags::PAINT_DIRTY)
+    {
         // Node is dirty: re-emit geometry and store in cache.
         if let Some(&opacity) = compositor_opacity.get(&idx) {
             // Compositor layer promotion: emit geometry at opacity=1.0 so the
             // cache stores opacity-neutral instances. Then replay with the
             // current interpolated opacity applied.
             let mut geo = emit_cached_node_geometry(
-                dom,
+                view,
                 inline_layout,
                 shaped_text,
                 idx,
@@ -153,7 +159,8 @@ pub(super) fn paint_node_cached(
             );
             crate::systems::controls::append_control_parts(
                 &mut geo,
-                node,
+                view,
+                idx,
                 &absolute_layout,
                 text_input_paint.clone(),
                 1.0,
@@ -162,7 +169,7 @@ pub(super) fn paint_node_cached(
             cache.insert(idx, geo);
         } else {
             let mut geo = emit_cached_node_geometry(
-                dom,
+                view,
                 inline_layout,
                 shaped_text,
                 idx,
@@ -172,7 +179,8 @@ pub(super) fn paint_node_cached(
             );
             crate::systems::controls::append_control_parts(
                 &mut geo,
-                node,
+                view,
+                idx,
                 &absolute_layout,
                 text_input_paint,
                 style.opacity,
@@ -193,9 +201,9 @@ pub(super) fn paint_node_cached(
     }
 
     // Recurse into children.
-    crate::systems::for_each_child_in_paint_order(dom, idx, |child_idx| {
+    crate::systems::for_each_child_in_paint_order(view, idx, |child_idx| {
         paint_node_cached(
-            dom,
+            view,
             layout_tree,
             inline_layout,
             shaped_text,

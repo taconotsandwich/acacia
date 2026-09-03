@@ -7,7 +7,9 @@ use acacia_ui::DomTree;
 use acacia_ui_style::CssProperty;
 
 use crate::projection::telemetry::{presentation, push_telemetry};
-use crate::projection::{screen_position_size, style, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT};
+use crate::projection::{
+    author_attribute, screen_position_size, style, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT,
+};
 
 pub(crate) fn push_node(
     dom: &mut DomTree,
@@ -23,10 +25,11 @@ pub(crate) fn push_node(
         node.id = Some(format!("graph-node-{}", graph_node.id()));
         node.classes.push("graph-node".to_owned());
         node.classes.extend(node_presentation.classes);
-        node.set_attribute("data-graph-element-kind", "node");
-        node.set_attribute("data-graph-element-id", &graph_node.id().to_string());
-        node.set_attribute("data-node-kind", graph_node.descriptor().key());
-        node.set_attribute(
+        author_attribute(node, "data-graph-element-kind", "node");
+        author_attribute(node, "data-graph-element-id", &graph_node.id().to_string());
+        author_attribute(node, "data-node-kind", graph_node.descriptor().key());
+        author_attribute(
+            node,
             "aria-label",
             &format!("Node: {}", graph_node.descriptor().label()),
         );
@@ -91,11 +94,12 @@ fn push_port(
         node.classes.push("graph-port".to_owned());
         node.classes.push(format!("graph-port-{direction}"));
         node.classes.extend(port_presentation.classes);
-        node.set_attribute("type", "button");
-        node.set_attribute("data-graph-element-kind", "port");
-        node.set_attribute("data-graph-element-id", &port.id().to_string());
-        node.set_attribute("data-port-direction", direction);
-        node.set_attribute(
+        author_attribute(node, "type", "button");
+        author_attribute(node, "data-graph-element-kind", "port");
+        author_attribute(node, "data-graph-element-id", &port.id().to_string());
+        author_attribute(node, "data-port-direction", direction);
+        author_attribute(
+            node,
             "aria-label",
             &format!("{direction} port: {}", port.descriptor().label()),
         );

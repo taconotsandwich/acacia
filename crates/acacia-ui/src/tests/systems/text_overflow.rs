@@ -19,7 +19,7 @@ fn shape_overflowing(text_overflow: &str, text: &str) -> (ShapedText, ShapedText
     let state = store.get(entity).unwrap();
     let shape_of = |selector: &str| {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom.node(element).children[0];
+        let text_node = state.dom().node(element).children[0];
         state
             .shaped_text
             .get(&text_node)
@@ -92,7 +92,7 @@ fn the_measure_key_records_the_elision() {
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom.node(element).children[0];
+        let text_node = state.dom().node(element).children[0];
         keys.push(
             state
                 .shaped_text_keys
@@ -125,7 +125,7 @@ fn an_inline_span_is_cut_with_the_box_it_flows_in() {
     let state = store.get(entity).unwrap();
 
     let span = node_index(&world, entity, "#s");
-    let span_text = state.dom.node(span).children[0];
+    let span_text = state.dom().node(span).children[0];
     let shape = state
         .shaped_text
         .get(&span_text)

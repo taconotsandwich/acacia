@@ -5,6 +5,8 @@ use acacia_loader::Handle;
 use acacia_ui::dom::content_matches;
 use acacia_ui::{DomTree, UICanvas, UIDocument};
 
+use crate::projection::author_attribute;
+
 /// Presentation surface paired with a [`acacia_graph_view::GraphViewer`] and a
 /// normal [`UICanvas`] on the same entity.
 ///
@@ -82,7 +84,7 @@ fn loading_dom() -> DomTree {
     let node = dom.node_mut(surface);
     node.classes.push("acacia-graph-view".to_owned());
     node.classes.push("is-loading".to_owned());
-    node.set_attribute("aria-busy", "true");
+    author_attribute(node, "aria-busy", "true");
     dom
 }
 

@@ -65,6 +65,45 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
+/// The document index of the canvas's `<video>` node.
+fn video_index(world: &World, entity: acacia_core::Entity) -> u32 {
+    let store = world.resource::<UiDocumentStore>();
+    let canvas = store.get(entity).expect("canvas");
+    (0..canvas.node_count() as u32)
+        .find(|index| canvas.dom().nodes[*index as usize].tag == VIDEO_TAG)
+        .expect("video node")
+}
+
+/// One mounted value of the canvas's `<video>` node, as the adapter reads it.
+fn read_value(world: &World, entity: acacia_core::Entity, name: &str) -> Option<String> {
+    let index = video_index(world, entity);
+    let store = world.resource::<UiDocumentStore>();
+    value(store.get(entity).expect("canvas"), index, name).map(str::to_owned)
+}
+
+/// Write one value onto the canvas's `<video>` node, the way a script does.
+fn write_value(world: &mut World, entity: acacia_core::Entity, name: &str, value: &str) {
+    let index = video_index(world, entity);
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("canvas")
+        .set_value_at(index, name, value);
+}
+
+/// The runtime `background-image` override the adapter wrote, if any.
+fn background_override(world: &World, entity: acacia_core::Entity) -> Option<String> {
+    let index = video_index(world, entity);
+    let store = world.resource::<UiDocumentStore>();
+    store
+        .get(entity)
+        .expect("canvas")
+        .view()
+        .presentation(index)
+        .first()
+        .map(|declaration| declaration.value.css().to_owned())
+}
+
 fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
@@ -154,20 +193,8 @@ fn creates_streaming_playback_and_marks_node() {
     };
     assert!(world.resource::<UiVideoStreams>().current_for(id).is_some());
 
-    let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
-    assert!(node
-        .attributes
-        .iter()
-        .any(|(key, value)| key == "style:background-image" && value.starts_with("url(\"video:")));
-    drop(store);
+    assert!(background_override(&world, entity)
+        .is_some_and(|background| background.starts_with("url(\"video:")));
 
     assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
@@ -187,23 +214,7 @@ fn creates_streaming_playback_and_marks_node() {
 
     drop(replacement);
     drop(handle);
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .iter_mut()
-            .find(|(key, _)| key == "src")
-            .expect("src")
-            .1
-            .clear();
-    }
+    write_value(&mut world, entity, "src", "");
     ui_video_system(&mut world);
     assert!(world
         .resource::<AssetServer>()
@@ -279,20 +290,7 @@ fn seek_repositions_stream_and_publishes_status() {
         .expect("clip")
         .duration;
     let target = duration * 0.5;
-    {
-        let canvas = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .push(("data-seek".to_string(), target.to_string()));
-    }
+    write_value(&mut world, entity, "data-seek", &target.to_string());
 
     update_until(&mut world, |world| {
         let state = world.resource::<VideoState>();
@@ -312,20 +310,11 @@ fn seek_repositions_stream_and_publishes_status() {
     let frame = streams.current_for(id).expect("frame after seek");
     assert!(frame.pts <= target + 1e-6);
 
-    let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
-    assert!(!node.attributes.iter().any(|(key, _)| key == "data-seek"));
-    assert!(node
-        .attributes
-        .iter()
-        .any(|(key, _)| key == "data-duration"));
+    assert!(
+        read_value(&world, entity, "data-seek").is_none(),
+        "a carried-out seek is cleared so the next frame does not repeat it"
+    );
+    assert!(read_value(&world, entity, "data-duration").is_some());
 
     std::fs::remove_file(video).ok();
 }
@@ -352,18 +341,7 @@ fn playing_again_after_end_restarts_from_zero() {
         playback.state = PlaybackState::Stopped;
         playback.started_emitted = false;
     }
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(node, "data-playing", "true".to_string());
-    }
+    write_value(&mut world, entity, "data-playing", "true");
 
     ui_video_system(&mut world);
     let state = world.resource::<VideoState>();
@@ -438,28 +416,18 @@ fn missing_source_reports_error() {
 #[test]
 fn disappearing_or_empty_node_releases_stream() {
     let video = write_temp_video("cleanup");
+    // The author gave the surface a poster. The adapter's sentinel is a runtime
+    // override on top of it, so clearing the override hands the poster back
+    // rather than needing it saved and restored.
     let markup = format!(
-        "<div><video src=\"{}\"></video></div>",
+        "<div><video src=\"{}\" style=\"background-image: url(poster.png)\"></video></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes.push((
-            "style:background-image".to_string(),
-            "url(\"poster.png\")".to_string(),
-        ));
-    }
     ui_video_system(&mut world);
     assert_eq!(world.resource::<UiVideoStreams>().len(), 1);
+    assert!(background_override(&world, entity)
+        .is_some_and(|background| background.starts_with("url(\"video:")));
     let asset_id = world
         .resource::<VideoState>()
         .playbacks
@@ -469,42 +437,7 @@ fn disappearing_or_empty_node_releases_stream() {
         .clip
         .id();
 
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(
-            node,
-            "style:background-image",
-            "url(\"replacement.png\")".to_string(),
-        );
-    }
-    ui_video_system(&mut world);
-
-    {
-        let canvas = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .iter_mut()
-            .find(|(key, _)| key == "src")
-            .expect("src")
-            .1
-            .clear();
-    }
+    write_value(&mut world, entity, "src", "");
     ui_video_system(&mut world);
     assert!(world.resource::<VideoState>().playbacks.is_empty());
     assert!(world.resource::<UiVideoStreams>().is_empty());
@@ -512,21 +445,25 @@ fn disappearing_or_empty_node_releases_stream() {
         .resource::<AssetServer>()
         .get_handle::<VideoClip>(asset_id)
         .is_none());
-    let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
     assert_eq!(
-        attr(&node.attributes, "style:background-image"),
-        Some("url(\"replacement.png\")")
+        background_override(&world, entity),
+        None,
+        "the released surface leaves the authored background in place"
     );
-    assert!(attr(&node.attributes, "data-position").is_none());
-    assert!(attr(&node.attributes, "data-duration").is_none());
+    let index = video_index(&world, entity);
+    assert!(
+        !world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .expect("canvas")
+            .dom()
+            .nodes[index as usize]
+            .inline_style
+            .is_empty(),
+        "the authored inline style is never rewritten"
+    );
+    assert!(read_value(&world, entity, "data-position").is_none());
+    assert!(read_value(&world, entity, "data-duration").is_none());
 
     std::fs::remove_file(video).ok();
 }

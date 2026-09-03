@@ -4,7 +4,7 @@ use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
 use acacia_ui_text::ShapedText;
 
-use crate::canvas_state::UICanvasState;
+use crate::mounted::MountedUiInstance;
 
 pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Option<f32> {
     match value {
@@ -85,12 +85,12 @@ fn union(left: LayoutResult, right: LayoutResult) -> LayoutResult {
 }
 
 pub(super) fn inline_parent_origin(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     root: u32,
     node: u32,
     global_boxes: &HashMap<u32, LayoutResult>,
 ) -> [f32; 2] {
-    let Some(parent) = state.dom.node(node).parent else {
+    let Some(parent) = state.dom().node(node).parent else {
         return [0.0, 0.0];
     };
     if parent != root && state.inline_layout.context_root(parent) == Some(root) {

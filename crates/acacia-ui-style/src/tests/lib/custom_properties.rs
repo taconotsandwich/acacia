@@ -153,7 +153,7 @@ fn a_custom_property_in_a_cycle_reaches_no_declaration_that_reads_it() {
 fn a_runtime_override_may_read_a_custom_property() {
     let dom = TestDom::single("div")
         .with_class("x")
-        .with_inline_style_property("width", "var(--gap)");
+        .with_presentation_property("width", "var(--gap)");
     let sheet =
         crate::parser::parse_stylesheet(".x { --gap: 4px; }").expect("test css must parse");
 

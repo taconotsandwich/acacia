@@ -29,18 +29,15 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
     let mut state = build_test_state(&doc, None);
     resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
 
-    let root = state.dom.query_selector("#root").expect("root");
-    let reader = state.dom.query_selector("#reader").expect("reader");
-    let bystander = state.dom.query_selector("#bystander").expect("bystander");
+    let root = state.dom().query_selector("#root").expect("root");
+    let reader = state.dom().query_selector("#reader").expect("reader");
+    let bystander = state.dom().query_selector("#bystander").expect("bystander");
     assert_eq!(
-        state.dom.node(reader).computed_style.width,
+        state.nodes[reader as usize].computed_style.width,
         acacia_ui_style::LengthPercentageAuto::Px(4.0)
     );
     assert!(
-        state
-            .dom
-            .node(reader)
-            .computed_style
+        state.nodes[reader as usize].computed_style
             .custom_dependencies
             .reads("--gap"),
         "the reader's style depends on the custom property it read"
@@ -51,24 +48,24 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
     assert_eq!(state.stylesheets.len(), 1);
     state.stylesheets[0] = acacia_ui_style::parse_stylesheet(&custom_property_css("9px"))
         .expect("test css must parse");
-    for node in &mut state.dom.nodes {
+    for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
     }
     // A value nothing in the document writes, so surviving it proves the
     // bystander was never restyled.
-    state.dom.node_mut(bystander).computed_style.width =
+    state.nodes[bystander as usize].computed_style.width =
         acacia_ui_style::LengthPercentageAuto::Px(42.0);
-    state.dom.node_mut(root).dirty |= DirtyFlags::STYLE_DIRTY;
+    state.nodes[root as usize].dirty |= DirtyFlags::STYLE_DIRTY;
 
     resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
 
     assert_eq!(
-        state.dom.node(reader).computed_style.width,
+        state.nodes[reader as usize].computed_style.width,
         acacia_ui_style::LengthPercentageAuto::Px(9.0),
         "an element that reads a changed custom property is restyled"
     );
     assert_eq!(
-        state.dom.node(bystander).computed_style.width,
+        state.nodes[bystander as usize].computed_style.width,
         acacia_ui_style::LengthPercentageAuto::Px(42.0),
         "an element that reads none of them is left alone"
     );

@@ -296,15 +296,11 @@ fn axis_gaps_accept_normal_lengths_and_percentages() {
 fn a_negative_axis_gap_is_refused() {
     for name in ["row-gap", "column-gap"] {
         for value in ["-4px", "-10%"] {
-            let declarations = presentation_declarations(name, value);
-            let [declaration] = declarations.as_slice() else {
-                panic!("one longhand takes one declaration");
-            };
-            assert!(
-                declaration
-                    .value
-                    .compute(&CustomProperties::default(), &units::Context::default())
-                    .is_err(),
+            // A gap says the same thing for every element, so it is read where
+            // it is written and the surface that wrote it is told.
+            assert_eq!(
+                presentation_declarations(name, value),
+                Err(crate::specified::PresentationRefusal::UnsupportedValue),
                 "`{name}: {value}` must be refused"
             );
         }

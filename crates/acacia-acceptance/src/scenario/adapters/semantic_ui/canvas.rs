@@ -5,8 +5,8 @@ use acacia_ui::systems::{
     ui_style_resolution_system, UICanvasBuildConfig,
 };
 use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasState, UIDocument, UiActionKind,
-    UiActionRecord, UiActionStream, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UIDocument,
+    UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
@@ -79,7 +79,7 @@ impl HeadlessCanvas {
 
     pub fn node(&self, selector: &str) -> Result<u32, String> {
         self.state()?
-            .dom
+            .dom()
             .query_selector(selector)
             .ok_or_else(|| format!("reviewed selector `{selector}` did not resolve"))
     }
@@ -113,7 +113,7 @@ impl HeadlessCanvas {
     }
 
     pub fn node_text(&self, node: u32) -> Result<Option<String>, String> {
-        Ok(self.state()?.dom.direct_text_content(node))
+        Ok(self.state()?.direct_text_content(node))
     }
 
     pub fn click_recipients(&self) -> Result<Vec<u32>, String> {
@@ -148,7 +148,7 @@ impl HeadlessCanvas {
         Ok(())
     }
 
-    fn state(&self) -> Result<acacia_ecs::Borrow<'_, UICanvasState>, String> {
+    fn state(&self) -> Result<acacia_ecs::Borrow<'_, MountedUiInstance>, String> {
         let store = self
             .world
             .get_resource::<UiDocumentStore>()

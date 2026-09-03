@@ -2,8 +2,8 @@
 
 use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
 use acacia_ui_core::compiled::{
-    CompiledAttribute, CompiledBinding, CompiledBindingTarget, CompiledElement, CompiledLocalId,
-    CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
+    writable_text_slot, CompiledAttribute, CompiledBinding, CompiledBindingTarget, CompiledElement,
+    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
     CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
 };
 
@@ -327,15 +327,15 @@ fn text_slot(
     children: &[CompiledNodeId],
     nodes: &[CompiledNode],
 ) -> Option<Option<CompiledNodeId>> {
-    let mut text = None;
-    for child in children {
-        match nodes[child.index() as usize].kind {
-            CompiledNodeKind::Element(_) => return None,
-            CompiledNodeKind::Text(_) if text.is_some() => return None,
-            CompiledNodeKind::Text(_) => text = Some(*child),
-        }
-    }
-    Some(text)
+    writable_text_slot(children.iter().map(|child| {
+        (
+            *child,
+            matches!(
+                nodes[child.index() as usize].kind,
+                CompiledNodeKind::Text(_)
+            ),
+        )
+    }))
 }
 
 /// Whether `value` is an authoring identity.
