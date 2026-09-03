@@ -40,6 +40,7 @@ mod platform;
 mod publish;
 mod reduce;
 mod scroll;
+mod shortcut;
 mod text_edit;
 mod window;
 

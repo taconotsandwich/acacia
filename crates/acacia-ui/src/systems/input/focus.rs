@@ -361,7 +361,7 @@ fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
 /// A dialog an author has hidden rather than unmounted is not up, so it neither
 /// takes focus nor keeps anything else from taking it. The runtime's own hidden
 /// gate resolves to `display: none`, so this one answer covers both.
-fn shown(view: MountedDom<'_>, node: u32) -> bool {
+pub(super) fn shown(view: MountedDom<'_>, node: u32) -> bool {
     if view.style(node).visibility == Visibility::Hidden {
         return false;
     }

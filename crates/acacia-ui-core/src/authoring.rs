@@ -93,8 +93,9 @@ const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
 const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 
 /// Attributes the semantic action surface reads: the command a press stands
-/// for, the kind a drag source carries, and the kinds a drop target accepts.
-const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-drag", "data-drop"];
+/// for, the keys that stand for it as well, the kind a drag source carries,
+/// and the kinds a drop target accepts.
+const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-shortcut", "data-drag", "data-drop"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[

@@ -87,6 +87,9 @@ pub(super) struct KeyboardFrame {
     pub(super) slider_step: Option<StepOp>,
     /// Where the keys asked focus to move this frame.
     pub(super) navigation: Option<UiFocusDirection>,
+    /// The keys that went down this frame, by the name the device gives them,
+    /// with the modifiers left out. A chord is modifiers plus one of these.
+    pub(super) chords: Vec<String>,
 }
 
 /// This frame's pointers on one window, and which of them a single-pointer
@@ -282,6 +285,16 @@ pub(super) fn window_holds_keyboard_focus(
 
 /// Read this frame's keyboard facts, or `None` when the world routes no
 /// gameplay input.
+/// The keys a chord names as modifiers rather than as the key itself.
+const CHORD_MODIFIERS: [&str; 6] = [
+    "LeftShift",
+    "RightShift",
+    "LeftCtrl",
+    "RightCtrl",
+    "LeftAlt",
+    "RightAlt",
+];
+
 pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardFrame> {
     let input = world.get_resource::<acacia_input::InputResource>()?;
     let key_down = |path: &str| {
@@ -310,10 +323,10 @@ pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardF
             })
             .unwrap_or(false)
     };
-    let either = |left: &str, right: &str| key_down(left) || key_down(right);
+    let either = |left: &str, right: &str| key_held(left) || key_held(right);
     // Control is the one accelerator this build has: it carries copy, cut and
     // paste, and it is also what turns navigation into word navigation.
-    let accelerator = key_held("Keyboard/LeftCtrl") || key_held("Keyboard/RightCtrl");
+    let accelerator = either("Keyboard/LeftCtrl", "Keyboard/RightCtrl");
     let mut modifiers = UiActionModifiers::EMPTY;
     if either("Keyboard/LeftShift", "Keyboard/RightShift") {
         modifiers = modifiers.with(UiActionModifiers::SHIFT);
@@ -401,8 +414,33 @@ pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardF
         } else {
             None
         },
+        chords: chord_keys(&input),
     };
     Some(keyboard)
+}
+
+/// The name of every key that went down this frame, apart from the modifiers a
+/// chord names separately.
+///
+/// A key nothing has interned is a key nothing can be bound to, so the frame
+/// reports what the device actually named rather than a fixed vocabulary: an
+/// authored chord is matched against this, and a chord naming something no
+/// device reports simply never matches.
+fn chord_keys(input: &acacia_input::InputResource) -> Vec<String> {
+    let mut keys: Vec<String> = input
+        .raw_state
+        .keyboard
+        .down_this_frame
+        .iter()
+        .filter_map(|id| input.interner.resolve(id.0))
+        .filter_map(|path| path.strip_prefix("Keyboard/"))
+        .filter(|name| !CHORD_MODIFIERS.contains(name))
+        .map(str::to_owned)
+        .collect();
+    // A set has no order of its own, and what a frame reports must not depend
+    // on one.
+    keys.sort_unstable();
+    keys
 }
 
 /// The held-buttons bit one semantic button occupies. `None` has no bit.

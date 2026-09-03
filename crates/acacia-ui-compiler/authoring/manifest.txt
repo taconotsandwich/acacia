@@ -136,6 +136,7 @@ entry 63db9be4-fc58-5f0e-a55c-d6307df5a5f1 keyword pan-y acacia-ui-style.keyword
 entry 6469a575-b91a-5368-96ec-b2f08080c4ff keyword size acacia-ui-style.keyword.size coverage=ui_style_cascade
 entry 649e3513-59f8-513e-9630-6173e3d89807 property mask-mode acacia-ui-style.property.mask-mode coverage=ui_style_cascade
 entry 64a4355b-24de-5121-9a02-09fa3c3c0f9b keyword space-between acacia-ui-style.keyword.space-between coverage=ui_style_cascade
+entry 6776d8ba-8846-52e5-865b-161e77e711c3 attribute data-shortcut acacia-ui-core.attribute.data-shortcut coverage=ui_actions
 entry 677db5ee-784c-552b-84c7-1d38416f58d3 pseudo-class first-child acacia-ui-style.pseudo-class.first-child coverage=ui_style_selectors
 entry 67c4ec60-11a9-56e5-9a40-a6ff9df0491f property word-break acacia-ui-style.property.word-break coverage=ui_style_cascade
 entry 67ea98da-76ee-5f6b-9f45-e2ad65f09365 element section acacia-ui-core.element.section coverage=ui_document_structure

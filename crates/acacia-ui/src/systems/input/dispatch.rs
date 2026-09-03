@@ -11,7 +11,7 @@ use super::publish::{
 };
 use super::reduce;
 use super::*;
-use super::{capture, drag, focus, frame, gesture, navigate, window};
+use super::{capture, drag, focus, frame, gesture, navigate, shortcut, window};
 
 /// Route this frame's input into the canvases it belongs to.
 ///
@@ -153,6 +153,11 @@ fn route_window(
             .navigation
             .filter(|_| takes_keys)
             .zip(navigate::answering_canvas(&store, canvases));
+        // A chord means one command however many canvases the window holds, so
+        // exactly one of them answers for it, the same way.
+        let commanding = takes_keys
+            .then(|| shortcut::answering_canvas(&store, canvases, keyboard))
+            .flatten();
 
         for &entity in canvases {
             let Some(state) = store.get_mut(entity) else {
@@ -538,6 +543,19 @@ fn route_window(
                 ) {
                     focus_holder = Some(entity);
                 }
+            }
+
+            // An authored chord stands for the same command a press on the
+            // element stands for, so it is invoked rather than published apart.
+            if let Some((_, target)) = commanding.filter(|&(canvas, _)| canvas == entity) {
+                invoke(
+                    state,
+                    stream.as_deref_mut(),
+                    entity,
+                    window,
+                    modifiers,
+                    target,
+                );
             }
 
             reduce::refresh_pseudo_states(
