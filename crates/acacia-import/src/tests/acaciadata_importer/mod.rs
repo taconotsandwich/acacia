@@ -173,7 +173,7 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
         asset_root.to_string_lossy().into_owned(),
     )
     .unwrap();
-    let result = importer.execute(&execute).unwrap();
+    let result = importer.execute(&execute, &mut ()).unwrap();
 
     assert_eq!(result.outputs[0].type_name, MATERIAL_SHADER_TYPE_NAME);
     assert_eq!(
@@ -300,7 +300,7 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
         asset_root.to_string_lossy().into_owned(),
     )
     .unwrap();
-    let result = importer.execute(&execute).unwrap();
+    let result = importer.execute(&execute, &mut ()).unwrap();
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     let value = acacia_binary::binary_value::decode(&bytes).unwrap();
     let properties = value["properties"].as_table().unwrap();
