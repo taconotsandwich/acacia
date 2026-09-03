@@ -1,0 +1,152 @@
+// -----------------------------------------------------------------------
+// The typed value facets: number, checked, enabled, visible
+// -----------------------------------------------------------------------
+
+/// A slider's number is its value in its own range: a write past an end lands
+/// on that end rather than being refused, which is what a drag does too.
+#[test]
+fn a_number_is_a_sliders_value_inside_its_authored_range() {
+    let mut state = controls_state();
+    let volume = handle(&state, "volume");
+
+    assert_eq!(presentation_number(&state, volume), Ok(4.0));
+    assert_eq!(set_presentation_number(&mut state, volume, 7.0), Ok(true));
+    assert_eq!(presentation_number(&state, volume), Ok(7.0));
+    assert_eq!(set_presentation_number(&mut state, volume, 7.0), Ok(false));
+    assert_eq!(set_presentation_number(&mut state, volume, 99.0), Ok(true));
+    assert_eq!(presentation_number(&state, volume), Ok(10.0));
+}
+
+/// A value that is not a number is refused before anything is stored: the
+/// slider keeps what it held.
+#[test]
+fn a_number_write_refuses_what_is_not_a_number() {
+    let mut state = controls_state();
+    let volume = handle(&state, "volume");
+
+    assert_eq!(
+        set_presentation_number(&mut state, volume, f64::NAN),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        set_presentation_number(&mut state, volume, f64::INFINITY),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(presentation_number(&state, volume), Ok(4.0));
+}
+
+/// A facet an element does not offer is refused in the terms of what was
+/// asked: reading it is the wrong kind of value, writing it is a property that
+/// is not writable.
+#[test]
+fn a_facet_an_element_does_not_offer_is_refused_in_both_directions() {
+    let mut state = controls_state();
+    let plain = handle(&state, "plain");
+    let switch = handle(&state, "switch");
+    let volume = handle(&state, "volume");
+
+    assert_eq!(
+        presentation_number(&state, plain),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        set_presentation_number(&mut state, plain, 1.0),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        presentation_checked(&state, volume),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        set_presentation_checked(&mut state, volume, true),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        presentation_number(&state, switch),
+        Err(UiCommandError::WrongValueKind)
+    );
+}
+
+/// The checked state a script writes is the one the native path flips, so a
+/// `:checked` rule applies to both the same way.
+#[test]
+fn checked_is_the_two_state_controls_own_state() {
+    let mut state = controls_state();
+    let switch = handle(&state, "switch");
+    let switch_node = node(&state, "switch");
+    state.nodes[switch_node as usize].dirty = acacia_ui_layout::DirtyFlags::empty();
+
+    assert_eq!(presentation_checked(&state, switch), Ok(false));
+    assert_eq!(set_presentation_checked(&mut state, switch, true), Ok(true));
+    assert_eq!(presentation_checked(&state, switch), Ok(true));
+    assert!(
+        state.is_checked(switch_node),
+        "the mounted control holds it"
+    );
+    assert!(state.nodes[switch_node as usize].dirty.contains(
+        acacia_ui_layout::DirtyFlags::STYLE_DIRTY | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
+    ));
+
+    assert_eq!(
+        set_presentation_checked(&mut state, switch, true),
+        Ok(false),
+        "writing what it already holds changes nothing"
+    );
+}
+
+/// What the author wrote is where the mounted enabled state starts; a write
+/// shadows it without rewriting the document.
+#[test]
+fn enabled_starts_from_what_the_author_wrote() {
+    let mut state = controls_state();
+    let go = handle(&state, "go");
+    let plain = handle(&state, "plain");
+    let go_node = node(&state, "go");
+
+    assert_eq!(presentation_enabled(&state, go), Ok(false));
+    assert_eq!(presentation_enabled(&state, plain), Ok(true));
+
+    assert_eq!(set_presentation_enabled(&mut state, go, true), Ok(true));
+    assert_eq!(presentation_enabled(&state, go), Ok(true));
+    assert!(!state.is_disabled(go_node));
+    assert_eq!(
+        set_presentation_enabled(&mut state, go, true),
+        Ok(false),
+        "writing what it already holds changes nothing"
+    );
+    assert_eq!(
+        state.dom().nodes[go_node as usize].attribute("disabled"),
+        Some("true"),
+        "the authored attribute is never rewritten"
+    );
+
+    assert_eq!(
+        set_presentation_enabled(&mut state, plain, false),
+        Ok(true),
+        "any element can be disabled, not only a control"
+    );
+}
+
+/// The visible facet answers the runtime gate, so a write and the read after it
+/// agree. What the gate costs the frame is proved where styles resolve.
+#[test]
+fn visible_answers_the_runtime_gate() {
+    let mut state = controls_state();
+    let plain = handle(&state, "plain");
+    let plain_node = node(&state, "plain");
+
+    assert_eq!(presentation_visible(&state, plain), Ok(true));
+    assert_eq!(set_presentation_visible(&mut state, plain, false), Ok(true));
+    assert_eq!(presentation_visible(&state, plain), Ok(false));
+    assert!(!state.is_visible_at(plain_node));
+    assert!(state.nodes[plain_node as usize]
+        .dirty
+        .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY));
+    assert_eq!(
+        set_presentation_visible(&mut state, plain, false),
+        Ok(false),
+        "writing what it already holds changes nothing"
+    );
+    assert_eq!(set_presentation_visible(&mut state, plain, true), Ok(true));
+    assert_eq!(presentation_visible(&state, plain), Ok(true));
+}

@@ -1,10 +1,38 @@
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
+use crate::UiSelectionKey;
 
 fn state() -> MountedUiInstance {
     let document = crate::tests::document(
         r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+    );
+    crate::systems::build_canvas_state_from_doc(
+        &document,
+        None,
+        crate::systems::UICanvasBuildConfig {
+            mode: crate::RenderMode::ScreenSpaceOverlay,
+            scale_mode: crate::CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [960.0, 540.0],
+            screen_match_mode: crate::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+        },
+    )
+}
+
+/// A document of the controls the runtime drives, one of each, plus the two
+/// selection modes an element can declare.
+fn controls_state() -> MountedUiInstance {
+    let document = crate::tests::document(
+        r#"<html><body><toggle id="switch"></toggle><slider id="volume" min="0" max="10" value="4"></slider><button id="go" disabled="true">Go</button><div id="menu" selection-mode="single"></div><div id="tags" selection-mode="multiple"></div><div id="plain"></div></body></html>"#,
     );
     crate::systems::build_canvas_state_from_doc(
         &document,
@@ -52,20 +80,40 @@ fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
         .expect("test document authors this id")
 }
 
+/// The identity of the element an authored id names. Every entry point on this
+/// surface is addressed by identity; a name is how a test says which one.
+fn handle(state: &MountedUiInstance, authored_id: &str) -> UiElementId {
+    state
+        .element_handle(authored_id)
+        .expect("test document authors this id")
+}
+
 #[test]
 fn presentation_updates_mounted_state_without_touching_the_document() {
     let mut state = state();
     let node_count = state.dom().nodes.len();
+    let label_handle = handle(&state, "label");
+    let panel_handle = handle(&state, "panel");
 
-    assert_eq!(set_presentation_text(&mut state, "label", "new"), Ok(true));
-    assert_eq!(set_presentation_text(&mut state, "label", "new"), Ok(false));
     assert_eq!(
-        set_presentation_style(&mut state, "panel", longhand("display"), "none"),
+        set_presentation_text(&mut state, label_handle, "new"),
         Ok(true)
     );
     assert_eq!(
-        set_presentation_class(&mut state, "panel", "active", true),
+        set_presentation_text(&mut state, label_handle, "new"),
+        Ok(false)
+    );
+    assert_eq!(
+        set_presentation_style(&mut state, panel_handle, longhand("display"), "none"),
         Ok(true)
+    );
+    assert_eq!(
+        set_presentation_class(&mut state, panel_handle, "active", true),
+        Ok(true)
+    );
+    assert_eq!(
+        presentation_text(&state, label_handle),
+        Ok("new".to_owned())
     );
 
     let label = node(&state, "label");
@@ -100,14 +148,20 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
 #[test]
 fn runtime_style_writes_reach_any_canonical_longhand() {
     let mut state = state();
+    let panel_handle = handle(&state, "panel");
     // Nothing gates which longhand a script may write: the cascade re-parses
     // the value under the longhand's own name.
     assert_eq!(
-        set_presentation_style(&mut state, "panel", longhand("border-top-width"), "2px"),
+        set_presentation_style(
+            &mut state,
+            panel_handle,
+            longhand("border-top-width"),
+            "2px"
+        ),
         Ok(true)
     );
     assert_eq!(
-        set_presentation_style(&mut state, "panel", longhand("grid-column"), "1 / 3"),
+        set_presentation_style(&mut state, panel_handle, longhand("grid-column"), "1 / 3"),
         Ok(true)
     );
     let panel = node(&state, "panel");
@@ -125,12 +179,13 @@ fn runtime_style_writes_reach_any_canonical_longhand() {
 fn an_emptied_style_write_hands_the_longhand_back_to_the_cascade() {
     let mut state = state();
     let panel = node(&state, "panel");
+    let panel_handle = handle(&state, "panel");
     assert_eq!(
-        set_presentation_style(&mut state, "panel", longhand("display"), "none"),
+        set_presentation_style(&mut state, panel_handle, longhand("display"), "none"),
         Ok(true)
     );
     assert_eq!(
-        set_presentation_style(&mut state, "panel", longhand("display"), ""),
+        set_presentation_style(&mut state, panel_handle, longhand("display"), ""),
         Ok(true)
     );
     assert_eq!(written_style(&state, panel, "display"), None);
@@ -150,13 +205,14 @@ fn a_shorthand_is_never_a_runtime_mutation_target() {
 
     // An identifier naming no longhand is refused, not written through.
     let mut state = state();
+    let panel_handle = handle(&state, "panel");
     assert_eq!(
-        set_presentation_style(&mut state, "panel", UiPropertyId::ZERO, "4px"),
-        Err(UiPresentationRefusal::NotALonghand)
+        set_presentation_style(&mut state, panel_handle, UiPropertyId::ZERO, "4px"),
+        Err(UiCommandError::PropertyNotWritable)
     );
     assert_eq!(
-        set_presentation_style(&mut state, "panel", UiPropertyId::new(u32::MAX), "4px"),
-        Err(UiPresentationRefusal::NotALonghand)
+        set_presentation_style(&mut state, panel_handle, UiPropertyId::new(u32::MAX), "4px"),
+        Err(UiCommandError::PropertyNotWritable)
     );
     assert!(
         state.nodes.iter().all(|node| node.presentation.is_empty()),
@@ -171,16 +227,17 @@ fn a_shorthand_is_never_a_runtime_mutation_target() {
 fn the_writable_set_is_every_canonical_longhand_and_only_values_they_accept() {
     let mut state = state();
     let panel = node(&state, "panel");
+    let panel_handle = handle(&state, "panel");
     for row in acacia_ui_style::longhands() {
         let name = row.name();
         assert_eq!(
-            set_presentation_style(&mut state, "panel", row.id(), row.initial()),
+            set_presentation_style(&mut state, panel_handle, row.id(), row.initial()),
             Ok(true),
             "`{name}` must accept its own initial value"
         );
         assert_eq!(
-            set_presentation_style(&mut state, "panel", row.id(), "!"),
-            Err(UiPresentationRefusal::UnsupportedValue),
+            set_presentation_style(&mut state, panel_handle, row.id(), "!"),
+            Err(UiCommandError::WrongValueKind),
             "`{name}` must refuse a value its grammar rejects"
         );
         assert_eq!(
@@ -191,12 +248,33 @@ fn the_writable_set_is_every_canonical_longhand_and_only_values_they_accept() {
     }
 }
 
+/// A handle names an element of one mount. One from another mount names no
+/// element here, and one from an earlier mount of this canvas names an element
+/// that is gone: the closed error set says which, so a caller can tell "never
+/// existed" from "reload it".
 #[test]
-fn an_unknown_element_is_refused_separately_from_an_unknown_property() {
+fn a_handle_from_another_mount_is_refused_before_anything_is_written() {
+    let other = state();
+    let mut remounted = state();
     let mut state = state();
+    let foreign = handle(&other, "panel");
     assert_eq!(
-        set_presentation_style(&mut state, "absent", longhand("display"), "none"),
-        Err(UiPresentationRefusal::UnknownElement)
+        set_presentation_style(&mut state, foreign, longhand("display"), "none"),
+        Err(UiCommandError::UnknownElement)
+    );
+    assert_eq!(
+        presentation_text(&state, foreign),
+        Err(UiCommandError::UnknownElement)
+    );
+    assert!(
+        state.nodes.iter().all(|node| node.presentation.is_empty()),
+        "a refused mutation must write nothing"
+    );
+
+    remounted.adopt_identity_of(&other);
+    assert_eq!(
+        presentation_text(&remounted, foreign),
+        Err(UiCommandError::StaleGeneration)
     );
 }
 
@@ -206,11 +284,17 @@ fn an_unknown_element_is_refused_separately_from_an_unknown_property() {
 fn a_text_write_to_an_element_with_children_is_refused() {
     let mut state = state();
     let panel = node(&state, "panel");
+    let panel_handle = handle(&state, "panel");
     let children = state.dom().node(panel).children.clone();
 
     assert_eq!(
-        set_presentation_text(&mut state, "panel", "flattened"),
-        Err(UiPresentationRefusal::NotWritableText)
+        set_presentation_text(&mut state, panel_handle, "flattened"),
+        Err(UiCommandError::TopologyMutation)
+    );
+    assert_eq!(
+        presentation_text(&state, panel_handle),
+        Err(UiCommandError::WrongValueKind),
+        "an element that holds no text slot has no text to answer with"
     );
 
     assert_eq!(state.dom().node(panel).children, children);
@@ -231,3 +315,6 @@ fn semantic_actions_resolve_from_descendants() {
     assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
     assert!(UiActionId::from_name("").is_zero());
 }
+
+include!("value.rs");
+include!("selection.rs");

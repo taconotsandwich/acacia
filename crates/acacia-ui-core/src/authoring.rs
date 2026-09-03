@@ -71,6 +71,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "min",
     "max",
     "step",
+    "selection-mode",
 ];
 
 /// Attributes the semantic tree reads: what an element is called, what it is,

@@ -1,97 +1,115 @@
-//! Presentation mutations addressed by authored element id.
+//! The typed presentation surface of one mounted instance.
 //!
-//! Every write here is one of the mounted instance's own writes, reached by
-//! name instead of by handle: the authored id names a node, and the instance
-//! decides what the write costs and whether it is allowed at all. Nothing in
-//! this module touches the document, so a second canvas mounting the same
-//! document is unaffected by any of it.
+//! Every entry point here names an element by the identity the instance handed
+//! out, reads or writes one facet of it, and answers a refusal from the closed
+//! `UiCommandError` set the canonical command manifest fixes. Nothing here
+//! touches the document, so a second canvas mounting the same document is
+//! unaffected by any of it, and nothing here changes topology: an element the
+//! author did not write cannot be reached, created or deleted through this
+//! surface.
 
-use acacia_ui_api::{UiActionId, UiPropertyId};
+mod selection;
+mod value;
+
+use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId};
 
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance};
 
-/// Why a presentation mutation was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiPresentationRefusal {
-    /// No mounted node carries the authored element id.
-    UnknownElement,
-    /// The identifier names no canonical longhand. Shorthands are expanded
-    /// before the cascade, so they never receive an identifier and can never be
-    /// a runtime mutation target.
-    NotALonghand,
-    /// The longhand's own grammar rejects the value. A refused value is never
-    /// stored, so a script is told rather than left waiting for a change that
-    /// the cascade would silently drop.
-    UnsupportedValue,
-    /// The element holds no writable text slot: it has element children, or
-    /// several authored runs, so there is no single run a write could replace
-    /// without deleting what the author wrote.
-    NotWritableText,
-}
+pub use selection::{
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+};
+pub use value::{
+    presentation_checked, presentation_enabled, presentation_number, presentation_visible,
+    set_presentation_checked, set_presentation_enabled, set_presentation_number,
+    set_presentation_visible,
+};
 
-impl From<UiHandleRefusal> for UiPresentationRefusal {
+impl From<UiHandleRefusal> for UiCommandError {
+    /// The mounted layer refuses in its own terms; every caller of this surface
+    /// is answered from the one closed set, so a refusal is always something a
+    /// script can branch on rather than a message it has to read.
     fn from(refusal: UiHandleRefusal) -> Self {
         match refusal {
-            // A name is resolved against this instance immediately before the
-            // write, so a handle can be neither stale nor foreign by the time
-            // one of these reaches here.
-            UiHandleRefusal::Stale | UiHandleRefusal::ForeignInstance => Self::UnknownElement,
-            UiHandleRefusal::NotWritableText => Self::NotWritableText,
-            UiHandleRefusal::NotALonghand => Self::NotALonghand,
-            UiHandleRefusal::UnsupportedValue => Self::UnsupportedValue,
+            UiHandleRefusal::Stale => Self::StaleGeneration,
+            UiHandleRefusal::ForeignInstance => Self::UnknownElement,
+            // Replacing the text of an element that holds element children or
+            // several authored runs would delete what the author wrote, which
+            // is the one thing this surface never does.
+            UiHandleRefusal::NotWritableText => Self::TopologyMutation,
+            UiHandleRefusal::NotALonghand => Self::PropertyNotWritable,
+            UiHandleRefusal::UnsupportedValue => Self::WrongValueKind,
         }
     }
 }
 
-/// Replace the text of an authored element's writable text slot.
+/// The node `element` names on this instance, or why it names none.
+pub(crate) fn element_of(
+    state: &MountedUiInstance,
+    element: UiElementId,
+) -> Result<u32, UiCommandError> {
+    state.resolve(element).map_err(Into::into)
+}
+
+/// The text of an element's writable text slot.
+///
+/// An element holds one when the document holds a single run for it, or none
+/// at all; one with element children or several runs holds no slot and has no
+/// text to answer with.
+pub fn presentation_text(
+    state: &MountedUiInstance,
+    element: UiElementId,
+) -> Result<String, UiCommandError> {
+    let node = element_of(state, element)?;
+    if state.document.text_slot(node).is_none() {
+        return Err(UiCommandError::WrongValueKind);
+    }
+    Ok(state.direct_text_content(node).unwrap_or_default())
+}
+
+/// Replace the text of an element's writable text slot.
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_text(
     state: &mut MountedUiInstance,
-    authored_id: &str,
+    element: UiElementId,
     value: &str,
-) -> Result<bool, UiPresentationRefusal> {
-    let index = state
-        .find_authored_node(authored_id)
-        .ok_or(UiPresentationRefusal::UnknownElement)?;
-    state.write_text_at(index, value).map_err(Into::into)
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state.write_text_at(node, value).map_err(Into::into)
 }
 
-/// Write one canonical longhand onto an authored element, as if the author had
-/// written it inline. `value` is checked against that longhand's own grammar --
-/// the one the cascade parses with -- so a value this runtime cannot honor is
-/// refused here instead of being stored and dropped later. An empty value
-/// clears the runtime override.
+/// Write one canonical longhand onto an element, as if the author had written
+/// it inline. `value` is checked against that longhand's own grammar -- the one
+/// the cascade parses with -- so a value this runtime cannot honor is refused
+/// here instead of being stored and dropped later. An empty value clears the
+/// runtime override.
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_style(
     state: &mut MountedUiInstance,
-    authored_id: &str,
+    element: UiElementId,
     property: UiPropertyId,
     value: &str,
-) -> Result<bool, UiPresentationRefusal> {
-    let index = state
-        .find_authored_node(authored_id)
-        .ok_or(UiPresentationRefusal::UnknownElement)?;
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
     state
-        .write_style_at(index, property, value)
+        .write_style_at(node, property, value)
         .map_err(Into::into)
 }
 
-/// Add or remove one class on an authored element.
+/// Add or remove one class on an element.
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_class(
     state: &mut MountedUiInstance,
-    authored_id: &str,
+    element: UiElementId,
     class_name: &str,
     enabled: bool,
-) -> Result<bool, UiPresentationRefusal> {
-    let index = state
-        .find_authored_node(authored_id)
-        .ok_or(UiPresentationRefusal::UnknownElement)?;
-    Ok(state.write_class_at(index, class_name, enabled))
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    Ok(state.write_class_at(node, class_name, enabled))
 }
 
 /// The semantic command a click on `node_index` stands for: the nearest

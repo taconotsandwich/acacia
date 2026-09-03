@@ -33,6 +33,7 @@ use crate::geometry_cache::GeometryCache;
 use crate::semantics::UiSemanticTree;
 
 pub use identity::UiHandleRefusal;
+pub use values::{MountedSelection, UiSelectionKey};
 
 /// One node's mounted state.
 ///
@@ -66,6 +67,14 @@ pub struct MountedNode {
     /// is attached. Paint draws it where a catalog `background-image` would go,
     /// so an element a package feeds frames to needs no CSS at all.
     pub(crate) dynamic_image: Option<UiDynamicSourceId>,
+    /// Whether the runtime shows this node. The presentation surface's own
+    /// gate: closing it forces `display: none` when styles resolve, so layout,
+    /// paint, hit-testing and semantics all honour it without a second model of
+    /// what is showing. Opening it removes the gate and nothing else -- a node
+    /// the author hid stays hidden.
+    pub(crate) visible: bool,
+    /// What this node has selected, for an element that selects.
+    pub(crate) selection: MountedSelection,
 }
 
 impl MountedNode {
@@ -96,6 +105,8 @@ impl MountedNode {
             classes: None,
             presentation: Vec::new(),
             dynamic_image: None,
+            visible: true,
+            selection: MountedSelection::default(),
         }
     }
 }

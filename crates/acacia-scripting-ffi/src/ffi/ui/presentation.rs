@@ -1,6 +1,6 @@
 use super::*;
 
-fn mounted_state(
+pub(super) fn mounted_state(
     world: &acacia_ecs::World,
     canvas: acacia_core::Entity,
 ) -> Result<acacia_ecs::Borrow<'_, acacia_ui::MountedUiInstance>, StatusCode> {
@@ -27,7 +27,7 @@ fn mounted_state(
     }))
 }
 
-fn mounted_state_mut(
+pub(super) fn mounted_state_mut(
     world: &mut acacia_ecs::World,
     canvas: acacia_core::Entity,
 ) -> Result<&mut acacia_ui::MountedUiInstance, StatusCode> {
@@ -48,7 +48,7 @@ fn mounted_state_mut(
         })
 }
 
-fn read_element_id(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
+pub(super) fn read_element_id(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
     let value = unsafe { read_utf8(ptr, len, "UI element id") }?;
     if value.trim().is_empty() {
         set_last_error("UI element id must not be empty");
@@ -57,11 +57,51 @@ fn read_element_id(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
     Ok(value)
 }
 
-fn missing_element(element_id: &str) -> StatusCode {
+pub(super) fn missing_element(element_id: &str) -> StatusCode {
     set_last_error(&format!(
         "mounted UI document has no authored element id `{element_id}`"
     ));
     StatusCode::InvalidHandle
+}
+
+/// The identity of the authored element, or the status saying it names none.
+pub(super) fn element_of(
+    state: &acacia_ui::MountedUiInstance,
+    element_id: &str,
+) -> Result<acacia_ui::UiElementId, StatusCode> {
+    state
+        .element_handle(element_id)
+        .ok_or_else(|| missing_element(element_id))
+}
+
+/// Report a refused command. A refusal about the element's identity is the
+/// same "no such element" every other entry point reports; a refusal about the
+/// facet says which facet and why, from the closed error set.
+pub(super) fn refused(
+    element_id: &str,
+    facet: &str,
+    error: acacia_ui::UiCommandError,
+) -> StatusCode {
+    match error {
+        acacia_ui::UiCommandError::UnknownElement | acacia_ui::UiCommandError::StaleGeneration => {
+            missing_element(element_id)
+        }
+        error => {
+            set_last_error(&format!(
+                "`{element_id}` refused the {facet} command: {error:?}"
+            ));
+            StatusCode::InvalidArgument
+        }
+    }
+}
+
+/// Read one boolean flag argument, which is zero or one and nothing else.
+pub(super) fn read_flag(name: &str, value: u8) -> Result<bool, StatusCode> {
+    if value > 1 {
+        set_last_error(&format!("UI {name} flag must be 0 or 1"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(value != 0)
 }
 
 #[no_mangle]
@@ -104,15 +144,13 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_text(
             Ok(state) => state,
             Err(status) => return status,
         };
-        match acacia_ui::set_presentation_text(state, &element_id, &value) {
+        let element = match element_of(state, &element_id) {
+            Ok(element) => element,
+            Err(status) => return status,
+        };
+        match acacia_ui::set_presentation_text(state, element, &value) {
             Ok(_) => StatusCode::Ok,
-            Err(acacia_ui::UiPresentationRefusal::UnknownElement) => missing_element(&element_id),
-            Err(_) => {
-                set_last_error(&format!(
-                    "`{element_id}` holds no writable text slot: it has element children or several authored text runs"
-                ));
-                StatusCode::InvalidArgument
-            }
+            Err(error) => refused(&element_id, "text", error),
         }
     })
     .unwrap_or_else(|| {
@@ -148,27 +186,30 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_style(
             Ok(state) => state,
             Err(status) => return status,
         };
-        match acacia_ui::set_presentation_style(state, &element_id, property, &value) {
+        let element = match element_of(state, &element_id) {
+            Ok(element) => element,
+            Err(status) => return status,
+        };
+        match acacia_ui::set_presentation_style(state, element, property, &value) {
             Ok(_) => StatusCode::Ok,
-            Err(acacia_ui::UiPresentationRefusal::UnknownElement) => missing_element(&element_id),
-            Err(acacia_ui::UiPresentationRefusal::NotALonghand) => {
+            // The identifier and the value are refused apart: one says the
+            // longhand does not exist, the other that this longhand's own
+            // grammar will not have that value.
+            Err(acacia_ui::UiCommandError::PropertyNotWritable) => {
                 set_last_error(&format!(
                     "`{}` is not a canonical style longhand identifier",
                     property.get()
                 ));
                 StatusCode::InvalidArgument
             }
-            Err(acacia_ui::UiPresentationRefusal::UnsupportedValue) => {
+            Err(acacia_ui::UiCommandError::WrongValueKind) => {
                 set_last_error(&format!(
                     "`{value}` is not a value style longhand `{}` accepts",
                     property.get()
                 ));
                 StatusCode::InvalidArgument
             }
-            Err(acacia_ui::UiPresentationRefusal::NotWritableText) => {
-                set_last_error("a style write never targets a text slot");
-                StatusCode::InternalError
-            }
+            Err(error) => refused(&element_id, "style", error),
         }
     })
     .unwrap_or_else(|| {
@@ -211,9 +252,13 @@ pub unsafe extern "C" fn acacia_ui_presentation_set_class(
             Ok(state) => state,
             Err(status) => return status,
         };
-        match acacia_ui::set_presentation_class(state, &element_id, &class_name, enabled != 0) {
+        let element = match element_of(state, &element_id) {
+            Ok(element) => element,
+            Err(status) => return status,
+        };
+        match acacia_ui::set_presentation_class(state, element, &class_name, enabled != 0) {
             Ok(_) => StatusCode::Ok,
-            Err(_) => missing_element(&element_id),
+            Err(error) => refused(&element_id, "class", error),
         }
     })
     .unwrap_or_else(|| {

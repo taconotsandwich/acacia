@@ -16,9 +16,9 @@ pub mod systems;
 pub use acacia_ui_api::{
     UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent,
     UiActionId, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
-    UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiActionScroll, UiElementId,
-    UiMessage, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType, UiPropertyId, UiUnitScalar, UiValue, UiValueData,
+    UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiActionScroll, UiCommandError,
+    UiElementId, UiMessage, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiPropertyId, UiSelectionMode, UiUnitScalar, UiValue, UiValueData,
 };
 pub use acacia_ui_core::{css_loader, document, dom, transition};
 pub use acacia_ui_core::{
@@ -36,12 +36,19 @@ pub use extension::{
     ui_extension_system, UiExtensionAttachments, UiExtensionElement, UiExtensionElements,
     UiExtensionFrame, UiExtensionRefusal, UiMountedExtension, UiMountedExtensions,
 };
-pub use mounted::{MountedDom, MountedNode, MountedUiInstance, UiDocumentStore, UiHandleRefusal};
+pub use mounted::{
+    MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiDocumentStore, UiHandleRefusal,
+    UiSelectionKey,
+};
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
 pub use presentation::{
-    action_id_for_node, set_presentation_class, set_presentation_style, set_presentation_text,
-    UiPresentationRefusal,
+    action_id_for_node, presentation_checked, presentation_enabled, presentation_number,
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    presentation_text, presentation_visible, set_presentation_checked, set_presentation_class,
+    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
+    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
+    set_presentation_text, set_presentation_visible,
 };
 pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,

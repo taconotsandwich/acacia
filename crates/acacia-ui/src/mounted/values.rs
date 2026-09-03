@@ -12,6 +12,35 @@ use acacia_ui_style::{descriptor, Declaration, PresentationRefusal};
 
 use super::{MountedDom, MountedUiInstance, UiHandleRefusal};
 
+/// One record's stable identity, as the instance that selected it holds it.
+///
+/// The wire spelling of a key is `UiCollectionKey`, whose text points into the
+/// message arena it travelled in. This is the same key owned by the mounted
+/// instance, so a selection outlives the message that set it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum UiSelectionKey {
+    /// A stable integer key.
+    Integer(i64),
+    /// A stable text key.
+    Text(String),
+}
+
+/// What one element has selected.
+///
+/// A selection is one fact with two spellings: the position of a record among
+/// the ones the element was given, or the key of the record itself. Only the
+/// spelling that was written is kept -- until an element is given records there
+/// is nothing to translate a position into a key with -- so writing one clears
+/// the other, and reading the other answers with nothing rather than a guess.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MountedSelection {
+    /// The selected position, when the selection was written as one.
+    pub index: Option<i64>,
+    /// The selected keys, when the selection was written as keys. At most one
+    /// while the element selects a single record.
+    pub keys: Vec<UiSelectionKey>,
+}
+
 impl<'a> MountedDom<'a> {
     /// One value of a mounted element: what was written at runtime, or the
     /// authored attribute it started from.
@@ -111,6 +140,18 @@ impl<'a> MountedDom<'a> {
     pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
         self.nodes[idx as usize].dynamic_image
     }
+
+    /// What the element at `idx` has selected. An element that selects nothing
+    /// holds an empty selection.
+    pub fn selection(self, idx: u32) -> &'a MountedSelection {
+        &self.nodes[idx as usize].selection
+    }
+
+    /// Whether the runtime shows the node at `idx`. This is the runtime gate
+    /// alone: a node the author hid is not shown whatever this answers.
+    pub fn is_visible(self, idx: u32) -> bool {
+        self.nodes[idx as usize].visible
+    }
 }
 
 impl MountedUiInstance {
@@ -161,6 +202,46 @@ impl MountedUiInstance {
         }
         self.nodes[idx as usize].dynamic_image = source;
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+        true
+    }
+
+    /// What the element at `idx` has selected.
+    pub fn selection_at(&self, idx: u32) -> &MountedSelection {
+        self.view().selection(idx)
+    }
+
+    /// Replace what the element at `idx` has selected, reporting whether it
+    /// changed.
+    ///
+    /// What is selected is what the element draws as selected and what a reader
+    /// is told is selected, so a selection that changed repaints and says
+    /// something else; it moves no box, so it costs no layout.
+    pub fn set_selection_at(&mut self, idx: u32, selection: MountedSelection) -> bool {
+        if self.nodes[idx as usize].selection == selection {
+            return false;
+        }
+        self.nodes[idx as usize].selection = selection;
+        self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+        true
+    }
+
+    /// Whether the runtime shows the node at `idx`.
+    pub fn is_visible_at(&self, idx: u32) -> bool {
+        self.view().is_visible(idx)
+    }
+
+    /// Open or close the runtime visibility gate on the node at `idx`,
+    /// reporting whether it changed.
+    ///
+    /// The gate is applied where styles resolve, so what closing it costs is
+    /// what `display: none` costs, computed from the longhand's own damage like
+    /// any other style change.
+    pub fn set_visible_at(&mut self, idx: u32, visible: bool) -> bool {
+        if self.nodes[idx as usize].visible == visible {
+            return false;
+        }
+        self.nodes[idx as usize].visible = visible;
+        self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         true
     }
 

@@ -140,6 +140,133 @@ params = [
 doc = "Toggle an authored CSS class on a stable authored UI element id."
 
 [[functions]]
+name = "acacia_ui_presentation_get_text"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_text", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32", web_single_value = true },
+]
+doc = """Read the runtime text of a stable authored UI element id. Always reports the whole \
+length in out_len, and copies the text when out_capacity is large enough to hold it."""
+
+[[functions]]
+name = "acacia_ui_presentation_get_number"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_value", type = "*mut f64", web_single_value = true },
+]
+doc = "Read the numeric value of a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_set_number"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "value", type = "f64" },
+]
+doc = "Set the numeric value of a stable authored UI element id, clamped into its authored range."
+
+[[functions]]
+name = "acacia_ui_presentation_get_checked"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_checked", type = "*mut u8", web_single_value = true },
+]
+doc = "Read whether a two-state control at a stable authored UI element id is checked."
+
+[[functions]]
+name = "acacia_ui_presentation_set_checked"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "checked", type = "u8" },
+]
+doc = "Check or uncheck a two-state control at a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_get_enabled"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_enabled", type = "*mut u8", web_single_value = true },
+]
+doc = "Read whether the element at a stable authored UI element id responds to input."
+
+[[functions]]
+name = "acacia_ui_presentation_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Enable or disable the element at a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_get_visible"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_visible", type = "*mut u8", web_single_value = true },
+]
+doc = "Read whether the runtime visibility gate on a stable authored UI element id is open."
+
+[[functions]]
+name = "acacia_ui_presentation_set_visible"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "visible", type = "u8" },
+]
+doc = """Open or close the runtime visibility gate on a stable authored UI element id. \
+Opening the gate never defeats authored `display: none` or `visibility: hidden`."""
+
+[[functions]]
+name = "acacia_ui_presentation_get_selected_index"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "out_present", type = "*mut u8", web_single_value = true },
+    { name = "out_index", type = "*mut i64", web_single_value = true },
+]
+doc = "Read the selected position of a single-selection stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_set_selected_index"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "present", type = "u8" },
+    { name = "index", type = "i64" },
+]
+doc = "Select a position, or nothing, on a single-selection stable authored UI element id."
+
+[[functions]]
 name = "acacia_ui_presentation_actions_read"
 returns = "i32"
 params = [

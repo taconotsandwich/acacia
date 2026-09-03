@@ -31,7 +31,7 @@ public readonly record struct UiPresentationHit(bool Hit, UiActionId Action);
 /// update existing authored IDs and consume semantic actions, but cannot create
 /// elements or change document structure.
 /// </summary>
-public sealed class UiPresentation
+public sealed partial class UiPresentation
 {
     private readonly EntityRef _canvas;
 

@@ -4,7 +4,7 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
-use acacia_ui_style::{damage_between, descriptor, StyleResolver, UiDamage, Viewport};
+use acacia_ui_style::{damage_between, descriptor, Display, StyleResolver, UiDamage, Viewport};
 
 use crate::css_loader::CascadingStyleSheets;
 use crate::dom::DomTree;
@@ -198,7 +198,7 @@ pub(super) fn resolve_styles_for_canvas(
             .parent
             .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
-        let computed = if state.dom().nodes[i].is_text() {
+        let mut computed = if state.dom().nodes[i].is_text() {
             parent_style
                 .as_ref()
                 .map(acacia_ui_style::ComputedStyle::inherited_from)
@@ -223,6 +223,16 @@ pub(super) fn resolve_styles_for_canvas(
             }
             computed
         };
+
+        // A closed runtime gate is not a style anyone wrote: it is the
+        // instance's own answer to whether the element is showing, and it wins
+        // over what the cascade resolved. Saying it as `display: none` is what
+        // makes one gate enough -- layout, paint, hit-testing and semantics
+        // already read `display`, so none of them learns about the gate -- and
+        // it is what the damage below costs the frame.
+        if !state.nodes[i].visible {
+            computed.display = Display::None;
+        }
 
         // Detect transitions before overwriting the style.
         if !computed.transition.is_empty() {

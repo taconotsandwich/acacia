@@ -15,6 +15,48 @@ fn resolved(markup: &str) -> MountedUiInstance {
     state
 }
 
+/// The runtime visibility gate is resolved with the styles rather than beside
+/// them: closing it is `display: none` for every pass that reads display, and
+/// opening it hands the element back to what the author wrote -- including a
+/// `display: none` the gate never had anything to do with.
+#[test]
+fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
+    use acacia_ui_style::Display;
+
+    let mut state = resolved(
+        r#"<html><head><style>
+#hidden { display: none; }
+</style></head><body><div id="panel"></div><div id="hidden"></div></body></html>"#,
+    );
+    let panel = state.dom().query_selector("#panel").expect("panel");
+    let hidden = state.dom().query_selector("#hidden").expect("hidden");
+    assert_eq!(state.style(panel).display, Display::Block);
+
+    assert!(state.set_visible_at(panel, false));
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    assert_eq!(state.style(panel).display, Display::None);
+
+    assert!(state.set_visible_at(panel, true));
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    assert_eq!(
+        state.style(panel).display,
+        Display::Block,
+        "opening the gate removes the gate and nothing else"
+    );
+
+    assert!(
+        state.is_visible_at(hidden),
+        "an element the author hid was never gated"
+    );
+    assert!(!state.set_visible_at(hidden, true));
+    resolve_styles_for_canvas(&mut state, Viewport::ZERO, 0.0);
+    assert_eq!(
+        state.style(hidden).display,
+        Display::None,
+        "an open gate is not a claim that the element is shown"
+    );
+}
+
 /// A runtime override is a specified value in the cascade, not a patch applied
 /// after it: a restyle something else triggered resolves it again rather than
 /// dropping it.
@@ -168,9 +210,8 @@ fn an_override_reads_the_element_it_applies_to_like_an_authored_inline_value() {
 /// nothing of its own.
 #[test]
 fn an_inherited_override_reaches_a_descendant_that_declares_nothing() {
-    let mut state = resolved(
-        r#"<html><body><div id="panel"><span id="child"></span></div></body></html>"#,
-    );
+    let mut state =
+        resolved(r#"<html><body><div id="panel"><span id="child"></span></div></body></html>"#);
     let panel = state.dom().query_selector("#panel").expect("panel");
     let child = state.dom().query_selector("#child").expect("child");
     let before = state.style(child).color;
@@ -206,16 +247,17 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     let mut world = World::new();
     world.insert_resource(UiDocumentStore::new());
     let entity = world.spawn();
-    let mut state = resolved(
-        r#"<html><body><div><div><span id="deep"></span></div></div></body></html>"#,
-    );
+    let mut state =
+        resolved(r#"<html><body><div><div><span id="deep"></span></div></div></body></html>"#);
     let deep = state.dom().query_selector("#deep").expect("deep");
     assert_eq!(state.style(deep).opacity, 1.0);
     for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
     }
     state.css_handles.push(handle);
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
 
     ui_css_restyle_system(&mut world);
 

@@ -199,9 +199,19 @@ pub(super) fn step_slider_value(
 /// runtime-only: the authored markup is never rewritten.
 pub(crate) fn toggle_checked(state: &mut MountedUiInstance, control: u32) -> bool {
     let checked = !state.is_checked(control);
+    set_checked(state, control, checked);
+    checked
+}
+
+/// Put a two-state control into `checked`, reporting whether it changed. The
+/// write a flip and a presentation write both end in.
+pub(crate) fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -> bool {
+    if state.is_checked(control) == checked {
+        return false;
+    }
     state.set_value_at(control, "checked", if checked { "true" } else { "false" });
     state.mark_dirty(control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
-    checked
+    true
 }
 
 // ---------------------------------------------------------------------------
