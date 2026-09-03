@@ -117,6 +117,7 @@ pub fn bundle_windows(
             bundle_dir,
             &mut destinations,
         )
+        .map(|_| ())
     })
 }
 

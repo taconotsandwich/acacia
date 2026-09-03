@@ -1,9 +1,10 @@
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Component, Path};
 
 use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
 use acacia_project::bundle_staging::{
     native_library_applies, portable_bundle_path, reserve_destination, stage_native_libraries,
-    StagedDestinations,
+    stage_resources, StagedDestinations,
 };
 use acacia_project::manifest::BundleSection;
 
@@ -94,6 +95,16 @@ pub fn bundle_ios(
             }
         }
     }
+    let bundle_resources_dir = project_dir.join("BundleResources");
+    let staged_resources = stage_resources(
+        source_project_dir,
+        bundle,
+        target.package_token(),
+        &bundle_resources_dir,
+        &mut StagedDestinations::new(),
+    )?;
+    let bundle_resources =
+        ios_bundle_resource_references(&bundle_resources_dir, &staged_resources, app_name)?;
 
     std::fs::write(
         sources_dir.join("main.m"),
@@ -144,7 +155,13 @@ int main(int argc, char * argv[]) {
     )?;
     std::fs::write(
         xcodeproj_dir.join("project.pbxproj"),
-        xcode::ios_pbxproj(app_name, &sanitize_identifier(app_name), sdkroot, &ldflags),
+        xcode::ios_pbxproj(
+            app_name,
+            &sanitize_identifier(app_name),
+            sdkroot,
+            &ldflags,
+            &bundle_resources,
+        ),
     )?;
     let readme = if target == TargetPlatform::IosSimulator {
         "This bundle contains an Xcode project, the Acacia iOS runtime static library, Objective-C entrypoint, Info.plist, and staged resources. It targets the iOS Simulator (SDKROOT=iphonesimulator); build with `xcodebuild -project <name>.xcodeproj -sdk iphonesimulator` and run via `xcrun simctl install/launch` (no code signing required).\n"
@@ -279,4 +296,43 @@ fn stage_ios_declared_archives(
         flags.push(format!("$(PROJECT_DIR)/Libraries/{name}"));
     }
     Ok(flags)
+}
+
+fn ios_bundle_resource_references(
+    resources_dir: &Path,
+    staged: &[std::path::PathBuf],
+    app_name: &str,
+) -> Result<Vec<xcode::BundleResourceReference>, std::io::Error> {
+    let mut resources = BTreeMap::new();
+    for destination in staged {
+        let relative = destination.strip_prefix(resources_dir).map_err(|error| {
+            std::io::Error::other(format!(
+                "staged iOS bundle resource escaped its resource root: {error}"
+            ))
+        })?;
+        let Some(Component::Normal(top_level)) = relative.components().next() else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "an iOS bundle resource must have a non-empty destination",
+            ));
+        };
+        let name = top_level.to_string_lossy().into_owned();
+        if matches!(name.as_str(), "data" | "scripts" | "Info.plist") || name == app_name {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!(
+                    "iOS bundle resource destination '{name}' conflicts with a generated app payload"
+                ),
+            ));
+        }
+        let path = resources_dir.join(top_level);
+        resources
+            .entry(name.clone())
+            .or_insert_with(|| xcode::BundleResourceReference {
+                name,
+                path: format!("BundleResources/{}", top_level.to_string_lossy()),
+                is_directory: path.is_dir(),
+            });
+    }
+    Ok(resources.into_values().collect())
 }

@@ -83,7 +83,8 @@ pub fn stage_resources(
     platform: &str,
     resources_dir: &Path,
     destinations: &mut StagedDestinations,
-) -> Result<(), Error> {
+) -> Result<Vec<PathBuf>, Error> {
+    let mut staged = Vec::new();
     for resource in &bundle.resources {
         if !resource_applies(resource, platform) {
             continue;
@@ -119,12 +120,14 @@ pub fn stage_resources(
                 reserve_destination(destinations, &destination.join(relative), &owner)?;
             }
             copy_dir_recursive(&source, &destination)?;
+            staged.push(destination);
         } else if metadata.is_file() {
             reserve_destination(destinations, &destination, &owner)?;
             if let Some(parent) = destination.parent() {
                 std::fs::create_dir_all(parent)?;
             }
             std::fs::copy(&source, &destination)?;
+            staged.push(destination);
         } else {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
@@ -135,7 +138,7 @@ pub fn stage_resources(
             ));
         }
     }
-    Ok(())
+    Ok(staged)
 }
 
 /// Mirror the declarations a packaged bundle would stage into `payload_dir`,
@@ -172,6 +175,7 @@ pub fn stage_editor_play_native_payload(
         payload_dir,
         &mut destinations,
     )
+    .map(|_| ())
 }
 
 /// The platform token a declaration must name to apply to the host this build

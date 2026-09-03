@@ -1,5 +1,5 @@
 use crate::platform::TargetPlatform;
-use acacia_project::manifest::{BundleNativeLibrary, BundleSection};
+use acacia_project::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
 
 use super::*;
 
@@ -350,6 +350,89 @@ fn test_bundle_ios_skips_and_rejects_incompatible_native_libraries() {
     .unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
     assert!(error.to_string().contains("static .a archive"));
+}
+
+#[test]
+fn test_bundle_ios_stages_declared_resources_at_the_app_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
+    let model = dir.path().join("models/face.mlmodelc");
+    std::fs::create_dir_all(&model).unwrap();
+    std::fs::write(model.join("model.mil"), "model").unwrap();
+    let bundle = BundleSection {
+        resources: vec![
+            BundleResource {
+                source: "models/face.mlmodelc".to_string(),
+                destination: Some("Models/yolo/face.mlmodelc".to_string()),
+                platforms: vec!["ios".to_string()],
+            },
+            BundleResource {
+                source: "models/macos-only.bundle".to_string(),
+                destination: None,
+                platforms: vec!["macos".to_string()],
+            },
+        ],
+        ..BundleSection::default()
+    };
+
+    let out = dir.path().join("out");
+    bundle_ios(
+        &out,
+        "TestGame",
+        &linked,
+        dir.path(),
+        &bundle,
+        TargetPlatform::Ios,
+    )
+    .unwrap();
+
+    let project = out.join("TestGame-ios");
+    assert_eq!(
+        std::fs::read_to_string(
+            project.join("BundleResources/Models/yolo/face.mlmodelc/model.mil")
+        )
+        .unwrap(),
+        "model"
+    );
+    let pbxproj =
+        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    assert!(pbxproj.contains("name = \"Models\";"));
+    assert!(pbxproj.contains("path = \"BundleResources/Models\";"));
+    assert!(pbxproj.contains("bundled resource in Resources"));
+    assert!(!pbxproj.contains("macos-only.bundle"));
+}
+
+#[test]
+fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
+    std::fs::write(dir.path().join("settings.bin"), "settings").unwrap();
+    let bundle = BundleSection {
+        resources: vec![BundleResource {
+            source: "settings.bin".to_string(),
+            destination: Some("data/settings.bin".to_string()),
+            platforms: vec!["ios".to_string()],
+        }],
+        ..BundleSection::default()
+    };
+
+    let error = bundle_ios(
+        &dir.path().join("out"),
+        "TestGame",
+        &linked,
+        dir.path(),
+        &bundle,
+        TargetPlatform::Ios,
+    )
+    .unwrap_err();
+
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(error.to_string().contains("generated app payload"));
+    assert!(error.to_string().contains("data"));
 }
 
 #[test]

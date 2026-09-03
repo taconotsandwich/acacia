@@ -1,14 +1,82 @@
+pub(super) struct BundleResourceReference {
+    pub name: String,
+    pub path: String,
+    pub is_directory: bool,
+}
+
 pub(super) fn ios_pbxproj(
     app_name: &str,
     bundle_id_suffix: &str,
     sdkroot: &str,
     ldflags: &[String],
+    bundle_resources: &[BundleResourceReference],
 ) -> String {
     // pbxproj array form, one quoted flag per line, so paths with `$(...)` and
     // dotted archive names survive without manual shell quoting.
     let other_ldflags = ldflags
         .iter()
         .map(|flag| format!("                    \"{flag}\","))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let bundle_resource_children = bundle_resources
+        .iter()
+        .enumerate()
+        .map(|(index, _)| {
+            format!(
+                "                {} /* bundled resource */,",
+                resource_file_id(index)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let bundle_resource_file_references = bundle_resources
+        .iter()
+        .enumerate()
+        .map(|(index, resource)| {
+            let file_type = if resource.is_directory {
+                "folder"
+            } else {
+                "file"
+            };
+            format!(
+                r#"        {} /* bundled resource */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = {file_type};
+            name = "{}";
+            path = "{}";
+            sourceTree = "<group>";
+        }};"#,
+                resource_file_id(index),
+                pbx_escape(&resource.name),
+                pbx_escape(&resource.path),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let bundle_resource_build_files = bundle_resources
+        .iter()
+        .enumerate()
+        .map(|(index, _)| {
+            format!(
+                r#"        {} /* bundled resource in Resources */ = {{
+            isa = PBXBuildFile;
+            fileRef = {} /* bundled resource */;
+        }};"#,
+                resource_build_id(index),
+                resource_file_id(index),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let bundle_resource_phase_entries = bundle_resources
+        .iter()
+        .enumerate()
+        .map(|(index, _)| {
+            format!(
+                "                {} /* bundled resource in Resources */,",
+                resource_build_id(index)
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     format!(
@@ -99,6 +167,7 @@ pub(super) fn ios_pbxproj(
             children = (
                 000000000000000000000041 /* data */,
                 000000000000000000000044 /* scripts */,
+{bundle_resource_children}
             );
             name = Resources;
             sourceTree = "<group>";
@@ -140,6 +209,7 @@ pub(super) fn ios_pbxproj(
             path = scripts;
             sourceTree = "<group>";
         }};
+{bundle_resource_file_references}
         000000000000000000000042 /* libacacia_runtime.a */ = {{
             isa = PBXFileReference;
             lastKnownFileType = archive.ar;
@@ -231,6 +301,7 @@ pub(super) fn ios_pbxproj(
             isa = PBXBuildFile;
             fileRef = 000000000000000000000044 /* scripts */;
         }};
+{bundle_resource_build_files}
         000000000000000000000070 /* Metal.framework in Frameworks */ = {{
             isa = PBXBuildFile;
             fileRef = 000000000000000000000060 /* Metal.framework */;
@@ -296,6 +367,7 @@ pub(super) fn ios_pbxproj(
             files = (
                 000000000000000000000052 /* data in Resources */,
                 000000000000000000000053 /* scripts in Resources */,
+{bundle_resource_phase_entries}
             );
             runOnlyForDeploymentPostprocessing = 0;
         }};
@@ -381,5 +453,32 @@ pub(super) fn ios_pbxproj(
         bundle_id_suffix = bundle_id_suffix,
         sdkroot = sdkroot,
         other_ldflags = other_ldflags,
+        bundle_resource_children = bundle_resource_children,
+        bundle_resource_file_references = bundle_resource_file_references,
+        bundle_resource_build_files = bundle_resource_build_files,
+        bundle_resource_phase_entries = bundle_resource_phase_entries,
     )
+}
+
+fn resource_file_id(index: usize) -> String {
+    format!("A1{index:022X}")
+}
+
+fn resource_build_id(index: usize) -> String {
+    format!("A2{index:022X}")
+}
+
+fn pbx_escape(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '\\' => escaped.push_str("\\\\"),
+            '"' => escaped.push_str("\\\""),
+            '\n' => escaped.push_str("\\n"),
+            '\r' => escaped.push_str("\\r"),
+            '\t' => escaped.push_str("\\t"),
+            _ => escaped.push(character),
+        }
+    }
+    escaped
 }
