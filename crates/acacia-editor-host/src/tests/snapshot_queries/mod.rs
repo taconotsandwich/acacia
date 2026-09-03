@@ -10,23 +10,9 @@ use super::*;
 /// Host-bound `Query` routes in the registry. The literal is pinned by
 /// `acacia-editor-protocol/tests/route_kinds.rs`; it is repeated here so a
 /// route that changes kind fails with a routing message, not just a count.
-const HOST_QUERY_ROUTES: usize = 51;
+const HOST_QUERY_ROUTES: usize = 50;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 102;
-
-/// The query routes that still run against the editor session because they read
-/// a live service no snapshot carries: a bake or a compile.
-///
-/// Shrinking this list is the point of the refactor; growing it is a
-/// regression. Either way the set is asserted whole, so it cannot drift
-/// silently.
-const SESSION_BOUND_QUERIES: [&str; 3] = [
-    api::AUTHORING_LIGHTING_BAKE_PROBES,
-    api::AUTHORING_NAVIGATION_BAKE,
-    api::AUTHORING_SHADER_GRAPH_COMPILE,
-];
-
-const SNAPSHOT_BOUND_QUERIES: usize = HOST_QUERY_ROUTES - SESSION_BOUND_QUERIES.len();
+const HOST_MUTATING_ROUTES: usize = 103;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     EditorSession::default().with_launcher(LauncherService::with_recents_path(
@@ -39,10 +25,6 @@ fn host_bound_specs() -> impl Iterator<Item = &'static RouteSpec> {
         .iter()
         .flat_map(|group| group.iter())
         .filter(|spec| spec.binding.host().is_some())
-}
-
-fn is_session_bound(api: &str) -> bool {
-    SESSION_BOUND_QUERIES.contains(&api)
 }
 
 /// A request that satisfies `validate_argument_shape` for `spec`: every
@@ -72,8 +54,7 @@ fn locked_flag(response: &EditorHostResponse) -> Option<bool> {
 }
 
 /// The routing table itself: walking `ROUTE_GROUPS`, every host-bound query
-/// route but the three listed above is answered from the snapshot, and no
-/// mutating route is.
+/// route is answered from the snapshot, and no mutating route is.
 ///
 /// The mutating half is checked twice. `SnapshotQueryRouter::dispatch` refuses
 /// them on their declared `RouteKind`, and `EditorHost::answer_query` -- the
@@ -125,21 +106,12 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
         }
     }
 
-    assert_eq!(
-        left_to_the_session,
-        SESSION_BOUND_QUERIES
-            .iter()
-            .copied()
-            .collect::<BTreeSet<_>>(),
-        "the set of query routes still running against the session moved"
+    assert!(
+        left_to_the_session.is_empty(),
+        "these query routes are no longer served from the snapshot: {left_to_the_session:?}"
     );
     assert_eq!(
-        answered_from_snapshot, SNAPSHOT_BOUND_QUERIES,
-        "snapshot-answered query route count moved"
-    );
-    assert_eq!(
-        answered_from_snapshot + left_to_the_session.len(),
-        HOST_QUERY_ROUTES,
+        answered_from_snapshot, HOST_QUERY_ROUTES,
         "host-bound query route count moved"
     );
     assert_eq!(
@@ -175,9 +147,6 @@ fn every_snapshot_answer_matches_the_session_answer() {
     let router = SnapshotQueryRouter::new(session.snapshot_handle());
     let mut compared = 0;
     for spec in host_bound_specs().filter(|spec| spec.kind == RouteKind::Query) {
-        if is_session_bound(spec.api) {
-            continue;
-        }
         let request = request_for(spec);
         let from_snapshot = router.dispatch(&request).unwrap_or_else(|| {
             panic!(
@@ -195,7 +164,7 @@ fn every_snapshot_answer_matches_the_session_answer() {
     }
 
     assert_eq!(
-        compared, SNAPSHOT_BOUND_QUERIES,
+        compared, HOST_QUERY_ROUTES,
         "the differential did not cover every snapshot-answered query"
     );
 }

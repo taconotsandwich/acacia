@@ -9,6 +9,8 @@
 
 #[path = "queries/assets.rs"]
 pub(in crate::host) mod assets;
+#[path = "queries/authoring.rs"]
+pub(in crate::host) mod authoring;
 #[path = "queries/graph.rs"]
 pub(in crate::host) mod graph;
 #[path = "queries/packages.rs"]
@@ -52,6 +54,7 @@ impl EditorHost {
             HostRoute::Launcher(route) => session::answer_launcher(snapshot, route, request),
             HostRoute::Undo(route) => session::answer_undo(snapshot, route),
             HostRoute::Assets(route) => assets::answer(snapshot, route, request),
+            HostRoute::Authoring(route) => authoring::answer(route, request),
             HostRoute::Graph(route) => graph::answer(snapshot, route),
             HostRoute::Inspection(route) => {
                 super::routes::inspection::answer_queries(snapshot, route, request)
@@ -59,9 +62,6 @@ impl EditorHost {
             HostRoute::Packages(route) => packages::answer(snapshot, route),
             HostRoute::World(route) => world::answer(snapshot, route, request),
             HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
-            // Authoring bakes run a live backend rather than reading authored
-            // state; they stay on the session path.
-            HostRoute::Authoring(_) => None,
         }
     }
 }
