@@ -1,7 +1,6 @@
 use crate::session::EditorSession;
 mod create;
 mod mutations;
-mod registry;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_documents;
 
@@ -58,7 +57,7 @@ pub(in crate::host) fn dispatch(
         #[cfg(not(feature = "editor-package-acacia-timeline"))]
         AssetsRoute::AssetsEditorAssetsCreateTimeline => unavailable("acacia-timeline"),
         AssetsRoute::AssetsAssetImporterRegistryGetImporters => {
-            registry::importer_registry_route(host)
+            snapshot_queries::importer_registry(&host.snapshot())
         }
         AssetsRoute::AssetsEditorAssetsRefresh => host.refresh_assets_route(request),
         AssetsRoute::AssetsEditorAssetsGetFolders => {

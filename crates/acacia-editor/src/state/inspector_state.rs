@@ -172,11 +172,13 @@ impl EditorState {
             inspector_editors: Vec::new(),
             package_refresh_recovery_pending: false,
             package_refresh_recovery_message: String::new(),
-            // The state owns no play session, launcher or Graph authoring
-            // session either; the session overrides all of these in
-            // `EditorSession::snapshot`.
+            // The state owns no play session, launcher, import service, project
+            // manifest or Graph authoring session either; the session overrides
+            // all of these in `EditorSession::snapshot`.
             play_state_snapshot: Err(String::new()),
             recent_projects: Vec::new(),
+            asset_importers: Err(String::new()),
+            engine_packages: Err(String::new()),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_editor: None,
             #[cfg(feature = "editor-package-acacia-graph")]

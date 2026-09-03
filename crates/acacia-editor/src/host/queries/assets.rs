@@ -14,8 +14,8 @@ use crate::asset_tree::{
 };
 use crate::host::{
     asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions,
-    asset_value, object, object_field, object_list_string_field, object_string_field,
-    read_editor_import_manifest, string_arg,
+    asset_value, importer_descriptor_value, object, object_field, object_list_string_field,
+    object_string_field, read_editor_import_manifest, string_arg,
 };
 use crate::state::EditorPanelSnapshot;
 
@@ -34,6 +34,7 @@ pub(in crate::host) fn answer(
         AssetsRoute::AssetsEditorAssetsGetPreview => asset_preview(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetDependencies => asset_dependencies(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetLabels => asset_labels(snapshot, request),
+        AssetsRoute::AssetsAssetImporterRegistryGetImporters => importer_registry(snapshot),
         _ => return None,
     })
 }
@@ -303,4 +304,25 @@ fn missing_asset_response(id: &str) -> EditorHostResponse {
         EditorHostErrorKind::Asset,
         format!("Asset '{id}' was not found."),
     )
+}
+
+/// The importer catalog of the open project.
+///
+/// The session publishes the catalog's importer metadata into the snapshot, so
+/// this only shapes it; a catalog that could not be read arrives as the error
+/// text the import service produced.
+pub(in crate::host) fn importer_registry(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
+    if snapshot.project_path.is_empty() {
+        return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
+    }
+    match &snapshot.asset_importers {
+        Ok(importers) => EditorHostResponse::success(Some(EditorHostValue::List(
+            importers
+                .iter()
+                .cloned()
+                .map(importer_descriptor_value)
+                .collect(),
+        ))),
+        Err(message) => EditorHostResponse::error(EditorHostErrorKind::Project, message.clone()),
+    }
 }

@@ -11,6 +11,8 @@
 pub(in crate::host) mod assets;
 #[path = "queries/graph.rs"]
 pub(in crate::host) mod graph;
+#[path = "queries/packages.rs"]
+pub(in crate::host) mod packages;
 #[path = "queries/session.rs"]
 pub(in crate::host) mod session;
 #[path = "queries/world.rs"]
@@ -54,11 +56,12 @@ impl EditorHost {
             HostRoute::Inspection(route) => {
                 super::routes::inspection::answer_queries(snapshot, route, request)
             }
+            HostRoute::Packages(route) => packages::answer(snapshot, route),
             HostRoute::World(route) => world::answer(snapshot, route, request),
             HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
-            // Authoring bakes and package refresh read live services rather than
-            // authored state; they stay on the session path.
-            HostRoute::Authoring(_) | HostRoute::Packages(_) => None,
+            // Authoring bakes run a live backend rather than reading authored
+            // state; they stay on the session path.
+            HostRoute::Authoring(_) => None,
         }
     }
 }

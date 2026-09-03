@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_api_desc::ComponentDescriptor;
+use acacia_engine_packages::ResolvedEnginePackages;
+use acacia_import::ImporterMetadata;
 use acacia_node::NodeFile;
 
 use super::tool::EditorTool;
@@ -122,6 +124,12 @@ pub struct EditorPanelSnapshot {
     pub play_state_snapshot: Result<NodeFile, String>,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
+    /// The open project's importer catalog, in catalog order, or the import
+    /// service failure that stands in for it. Session-owned.
+    pub asset_importers: Result<Vec<ImporterMetadata>, String>,
+    /// The open project's resolved engine packages, or the manifest failure
+    /// that stands in for them. Session-owned.
+    pub engine_packages: Result<ResolvedEnginePackages, String>,
     /// The open Graph authoring session, or `None` when no Graph is open.
     /// Session-owned.
     #[cfg(feature = "editor-package-acacia-graph")]

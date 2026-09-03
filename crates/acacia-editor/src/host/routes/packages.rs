@@ -53,6 +53,25 @@ impl EditorSession {
         Ok(())
     }
 
+    /// Run interrupted-package-refresh recovery before the session publishes a
+    /// snapshot for a package query.
+    ///
+    /// The query itself is a pure read of the published snapshot, so the
+    /// recovery attempt that `Acacia.EnginePackages.GetPackages` used to make
+    /// on its way through the session happens here instead, on the session side
+    /// of publishing. A query that follows a recovering command therefore still
+    /// observes the recovered state, and a failed recovery still surfaces
+    /// through the snapshot's package-refresh recovery fields.
+    pub(in crate::host) fn recover_package_refresh_before_query(&mut self) {
+        let project_root = PathBuf::from(self.project_path());
+        if project_root.as_os_str().is_empty() {
+            return;
+        }
+        if let Err(error) = self.recover_package_refresh_route_state(&project_root) {
+            self.record_package_refresh_recovery_error(error);
+        }
+    }
+
     fn get_engine_packages_route(&mut self) -> EditorHostResponse {
         let project_root = PathBuf::from(self.project_path());
         if project_root.as_os_str().is_empty() {
@@ -84,58 +103,7 @@ impl EditorSession {
             }
         };
 
-        let requested = packages
-            .requested()
-            .iter()
-            .cloned()
-            .map(EditorHostValue::String)
-            .collect::<Vec<_>>();
-        let enabled = packages
-            .enabled()
-            .iter()
-            .cloned()
-            .map(EditorHostValue::String)
-            .collect::<Vec<_>>();
-        let package_values = catalog()
-            .iter()
-            .filter(|package| package.domain != EnginePackageDomain::Editor)
-            .map(|package| {
-                object([
-                    ("id", package.id.to_string().into()),
-                    ("displayName", package.display_name.to_string().into()),
-                    ("description", package.description.to_string().into()),
-                    (
-                        "required",
-                        (package.kind == EnginePackageKind::Required).into(),
-                    ),
-                    (
-                        "requested",
-                        packages
-                            .requested()
-                            .iter()
-                            .any(|id| id == package.id)
-                            .into(),
-                    ),
-                    ("enabled", packages.contains(package.id).into()),
-                    (
-                        "requires",
-                        EditorHostValue::List(
-                            package
-                                .requires
-                                .iter()
-                                .map(|id| (*id).to_string().into())
-                                .collect(),
-                        ),
-                    ),
-                ])
-            })
-            .collect::<Vec<_>>();
-
-        EditorHostResponse::success(Some(object([
-            ("requested", EditorHostValue::List(requested)),
-            ("enabled", EditorHostValue::List(enabled)),
-            ("packages", EditorHostValue::List(package_values)),
-        ])))
+        EditorHostResponse::success(Some(engine_packages_value(&packages)))
     }
 
     fn set_engine_packages_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -349,4 +317,65 @@ impl EditorSession {
         }
         EditorHostResponse::success(Some(object(response)))
     }
+}
+
+/// Build the `Acacia.EnginePackages.GetPackages` payload from resolved packages.
+///
+/// The snapshot path and the session path share this so the two answers cannot
+/// drift; it reads nothing but its argument and the static package catalog.
+pub(in crate::host) fn engine_packages_value(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+) -> EditorHostValue {
+    let requested = packages
+        .requested()
+        .iter()
+        .cloned()
+        .map(EditorHostValue::String)
+        .collect::<Vec<_>>();
+    let enabled = packages
+        .enabled()
+        .iter()
+        .cloned()
+        .map(EditorHostValue::String)
+        .collect::<Vec<_>>();
+    let package_values = catalog()
+        .iter()
+        .filter(|package| package.domain != EnginePackageDomain::Editor)
+        .map(|package| {
+            object([
+                ("id", package.id.to_string().into()),
+                ("displayName", package.display_name.to_string().into()),
+                ("description", package.description.to_string().into()),
+                (
+                    "required",
+                    (package.kind == EnginePackageKind::Required).into(),
+                ),
+                (
+                    "requested",
+                    packages
+                        .requested()
+                        .iter()
+                        .any(|id| id == package.id)
+                        .into(),
+                ),
+                ("enabled", packages.contains(package.id).into()),
+                (
+                    "requires",
+                    EditorHostValue::List(
+                        package
+                            .requires
+                            .iter()
+                            .map(|id| (*id).to_string().into())
+                            .collect(),
+                    ),
+                ),
+            ])
+        })
+        .collect::<Vec<_>>();
+
+    object([
+        ("requested", EditorHostValue::List(requested)),
+        ("enabled", EditorHostValue::List(enabled)),
+        ("packages", EditorHostValue::List(package_values)),
+    ])
 }
