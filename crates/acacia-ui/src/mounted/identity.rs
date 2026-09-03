@@ -10,7 +10,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
 
 use super::MountedUiInstance;
 
@@ -48,6 +48,17 @@ impl MountedUiInstance {
     /// The generation every identity this mount hands out reports.
     pub fn generation(&self) -> u32 {
         self.generation
+    }
+
+    /// Identity of this mounted document instance.
+    ///
+    /// The slot range is what makes one mount distinguishable from another, so
+    /// it is also what names the instance: two canvases mounting the same
+    /// document hold different ranges and report different instances, and a
+    /// remount of one canvas keeps its range and stays the same instance while
+    /// its generation moves on.
+    pub fn document_instance(&self) -> UiDocumentInstanceId {
+        UiDocumentInstanceId::new(self.slot_base)
     }
 
     /// Identity of one mounted node.

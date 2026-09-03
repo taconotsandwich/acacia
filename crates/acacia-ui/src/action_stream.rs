@@ -126,6 +126,22 @@ impl UiActionStream {
         self.frames.iter().flat_map(|frame| frame.records.iter())
     }
 
+    /// Every retained action, oldest first, paired with the arena its payload
+    /// names.
+    ///
+    /// A payload reference is an offset into the arena of the frame that
+    /// published it, so an action and its bytes are only meaningful together.
+    /// Pairing them is what lets a consumer copy what it needs out before
+    /// retention retires the frame underneath it.
+    pub(crate) fn iter_with_arena(&self) -> impl Iterator<Item = (&UiActionRecord, &[u8])> {
+        self.frames.iter().flat_map(|frame| {
+            frame
+                .records
+                .iter()
+                .map(|record| (record, frame.arena.as_slice()))
+        })
+    }
+
     /// Copy payload text into the open frame's arena.
     ///
     /// Returns `None` when the frame's arena is full; the caller must then

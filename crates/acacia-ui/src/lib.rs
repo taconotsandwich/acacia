@@ -11,6 +11,7 @@ pub mod mounted;
 pub mod packages;
 pub mod plugin;
 pub mod presentation;
+pub mod script;
 pub mod semantics;
 pub mod systems;
 

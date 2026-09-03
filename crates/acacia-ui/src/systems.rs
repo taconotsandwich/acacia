@@ -99,7 +99,7 @@ pub use input::{
     ui_accessibility_action_system, ui_input_system,
 };
 pub(crate) use input::{
-    focus_target, push_focus_change, seat_focus, DragState, FocusSeat, GestureState,
+    focus_target, push_focus_change, scroll_extent, seat_focus, DragState, FocusSeat, GestureState,
 };
 pub use layout::ui_layout_system;
 use layout::{

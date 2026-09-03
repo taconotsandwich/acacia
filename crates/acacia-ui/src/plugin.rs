@@ -15,6 +15,10 @@ use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
 use crate::css_loader::CssLoader;
 use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExtensions};
 use crate::mounted::UiDocumentStore;
+use crate::script::{
+    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
+    UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
+};
 use crate::systems::{
     ui_accessibility_action_system, ui_accessibility_publish_system,
     ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
@@ -62,6 +66,16 @@ impl Plugin for UiPluginWithOverlayTarget {
 fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiDocumentStore::new());
     app.add_resource(UiActionStream::new());
+    // The script-facing presentation surface: a queue commands are written
+    // into, the snapshot the frame publishes back, and one consumer's position
+    // in the action stream. They exist whether or not a script host is
+    // assembled, so a direct Rust caller reaches the same surface a script
+    // does and the two are never two different things.
+    app.add_resource(UiPresentationCommands::new());
+    app.add_resource(UiPresentationSnapshot::new());
+    app.add_resource(UiScriptActionCursor::new());
+    app.add_resource(UiScriptCommandResults::default());
+    app.world.register_event::<crate::script::UiActionEvent>();
     if app.world.get_resource::<UiDocumentAssets>().is_none() {
         app.add_resource(UiDocumentAssets::new());
     }
@@ -157,11 +171,18 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // pointer and keys, through the same reducers they use.
     app.add_exclusive_system(Phase::EarlyUpdate, ui_accessibility_action_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
+    // Straight after routing, so the actions this frame's input produced are in
+    // front of every reader before any `Update` runs.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
     // Straight after the mount, so a package element runs on the frame it
     // appeared and whatever its extension writes is styled, laid out and
     // painted by the passes below rather than a frame later.
     app.add_exclusive_system(Phase::LateUpdate, ui_extension_system);
+    // The commands `Update` wrote are applied once the mount has settled and
+    // before anything reads the frame's style: a script's write is part of the
+    // frame it was written on, not of the frame after it.
+    app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
@@ -180,6 +201,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // and the platform is told what they mean once they are current.
     app.add_exclusive_system(Phase::LateUpdate, ui_semantics_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_accessibility_publish_system);
+    // Last of the frame's passes, so the boxes and values it publishes are the
+    // settled ones.
+    app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);

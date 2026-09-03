@@ -42,6 +42,9 @@ mod events;
 mod faults;
 #[cfg(feature = "native-plugin-dylib")]
 mod registry;
+mod ui;
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-ui"))]
+mod ui_plugin;
 
 #[cfg(feature = "native-plugin-dylib")]
 use std::path::PathBuf;

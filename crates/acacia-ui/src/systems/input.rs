@@ -49,4 +49,5 @@ use hit_test::{node_accepts_input, window_position_from_canvas, world_space_canv
 pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::push_focus_change;
 pub(crate) use reduce::{focus_target, seat_focus, FocusSeat};
+pub(crate) use scroll::scroll_extent;
 use scroll::{apply_scroll, find_scrollable_ancestor};

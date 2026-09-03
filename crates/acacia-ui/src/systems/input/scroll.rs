@@ -22,17 +22,21 @@ pub(super) fn find_scrollable_ancestor(
     None
 }
 
-/// Apply scroll delta to a scrollable node, clamping within content bounds.
-pub(super) fn apply_scroll(state: &mut MountedUiInstance, node_idx: u32, delta: [f32; 2]) {
+/// How far a box can be scrolled along each axis, in logical units.
+///
+/// An axis that does not scroll has no extent to scroll through, so a box the
+/// author did not let scroll reports zero however far its children overflow it.
+/// This is the one definition of the bound: the wheel clamps against it and the
+/// published snapshot reports it, so what a consumer reads and what a scroll
+/// obeys can never disagree.
+pub(crate) fn scroll_extent(state: &MountedUiInstance, node_idx: u32) -> [f32; 2] {
     let Some(layout) = state.inline_layout.node_box(node_idx).or_else(|| {
         state.nodes[node_idx as usize]
             .taffy_node
             .map(|taffy_id| state.layout_tree.layout(taffy_id))
     }) else {
-        return;
+        return [0.0, 0.0];
     };
-    let container_w = layout.width;
-    let container_h = layout.height;
 
     // Sum up children content size to determine scroll bounds
     let mut content_w: f32 = 0.0;
@@ -50,19 +54,24 @@ pub(super) fn apply_scroll(state: &mut MountedUiInstance, node_idx: u32, delta: 
         }
     }
 
-    // An axis that does not scroll has no extent to scroll through, so the
-    // wheel moves the box only where its own overflow says it may.
     let overflow = state.nodes[node_idx as usize].computed_style.overflow();
-    let max_scroll_x = if overflow.x.scrolls() {
-        (content_w - container_w).max(0.0)
-    } else {
-        0.0
-    };
-    let max_scroll_y = if overflow.y.scrolls() {
-        (content_h - container_h).max(0.0)
-    } else {
-        0.0
-    };
+    [
+        if overflow.x.scrolls() {
+            (content_w - layout.width).max(0.0)
+        } else {
+            0.0
+        },
+        if overflow.y.scrolls() {
+            (content_h - layout.height).max(0.0)
+        } else {
+            0.0
+        },
+    ]
+}
+
+/// Apply scroll delta to a scrollable node, clamping within content bounds.
+pub(super) fn apply_scroll(state: &mut MountedUiInstance, node_idx: u32, delta: [f32; 2]) {
+    let [max_scroll_x, max_scroll_y] = scroll_extent(state, node_idx);
 
     let scroll_speed = 20.0;
     let old_offset = state.nodes[node_idx as usize].scroll_offset;
