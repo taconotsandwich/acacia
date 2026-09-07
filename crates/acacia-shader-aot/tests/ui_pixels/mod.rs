@@ -16,16 +16,24 @@ mod gallery;
 mod modes;
 pub use modes::CanvasMode;
 
-fn shaders() -> Arc<ShaderLibrary> {
-    static SHADERS: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
-    Arc::clone(SHADERS.get_or_init(|| {
+fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
+    static WGPU: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    static METAL: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    static VULKAN: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    let (cache, backend) = match gpu.backend().id {
+        acacia_gpu::BackendId::WGPU => (&WGPU, ShaderBackend::Wgpu),
+        acacia_gpu::BackendId::METAL => (&METAL, ShaderBackend::Metal),
+        acacia_gpu::BackendId::VULKAN => (&VULKAN, ShaderBackend::Ash),
+        backend => panic!("unsupported UI gallery backend: {backend:?}"),
+    };
+    Arc::clone(cache.get_or_init(|| {
         Arc::new(
             build_shader_library(
                 &[(
                     "acacia-ui-paint",
                     acacia_ui_paint::shader_registry::VARIANT_SETS,
                 )],
-                &[ShaderBackend::Wgpu],
+                &[backend],
             )
             .expect("compile production UI shader packages"),
         )
@@ -88,7 +96,7 @@ fn render_configured(
 ) -> Vec<u8> {
     let mut world = World::new();
     world.insert_resource(gpu.clone());
-    world.insert_resource(ShaderVariantCache::new(shaders()));
+    world.insert_resource(ShaderVariantCache::new(shaders(gpu)));
     world.insert_resource(RenderTargetSettings {
         ldr_format: format,
         ..Default::default()
