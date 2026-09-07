@@ -6,6 +6,8 @@ use crate::authoring::{style_authoring_fragment, STYLE_AUTHORING_OWNER};
 use crate::property::registry::{longhands, shorthand_css_names};
 use crate::selector::PseudoClass;
 
+mod compound;
+
 #[test]
 fn every_registry_longhand_is_authorable() {
     let fragment = style_authoring_fragment();

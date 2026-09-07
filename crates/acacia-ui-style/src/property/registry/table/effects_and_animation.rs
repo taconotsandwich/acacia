@@ -26,22 +26,21 @@ macro_rules! rows_effects_and_animation {
         // Declaring a transition changes nothing on screen by itself; the
         // transitions it starts damage whatever their own properties damage.
         // The four lists pair up by index, which is what `transition::transitions`
-        // reads; a list of animation targets has no canonical payload yet, and
-        // neither does a list of durations.
+        // reads. Typed durations set one entry, repeated across the target list.
         193, "transition-property", TransitionProperty -> transition_property,
             grammar grammar!(parse_transition_property => CssProperty::TransitionProperty),
             initial "all",
-            kinds [], editor control::TEXT, damage NONE;
+            kinds [PropertyIdList], editor control::TEXT, damage NONE;
 
         194, "transition-duration", TransitionDuration -> transition_duration,
             grammar grammar!(parse_transition_duration => CssProperty::TransitionDuration),
             initial "0s",
-            kinds [], editor control::TEXT, damage NONE;
+            kinds [Duration], editor control::TEXT, damage NONE;
 
         195, "transition-delay", TransitionDelay -> transition_delay,
             grammar grammar!(parse_transition_delay => CssProperty::TransitionDelay),
             initial "0s",
-            kinds [], editor control::TEXT, damage NONE;
+            kinds [Duration], editor control::TEXT, damage NONE;
 
         196, "transition-timing-function", TransitionTimingFunction -> transition_timing_function,
             grammar grammar!(parse_transition_timing_function
@@ -58,17 +57,17 @@ macro_rules! rows_effects_and_animation {
         197, "animation-name", AnimationName -> animation_name,
             grammar grammar!(parse_animation_name => CssProperty::AnimationName),
             initial "none",
-            kinds [], editor control::TEXT, damage NONE;
+            kinds [AnimationNameList], editor control::TEXT, damage NONE;
 
         198, "animation-duration", AnimationDuration -> animation_duration,
             grammar grammar!(parse_animation_duration => CssProperty::AnimationDuration),
             initial "0s",
-            kinds [], editor control::TEXT, damage NONE;
+            kinds [Duration], editor control::TEXT, damage NONE;
 
         199, "animation-delay", AnimationDelay -> animation_delay,
             grammar grammar!(parse_animation_delay => CssProperty::AnimationDelay),
             initial "0s",
-            kinds [], editor control::TEXT, damage NONE;
+            kinds [Duration], editor control::TEXT, damage NONE;
 
         200, "animation-iteration-count", AnimationIterationCount -> animation_iteration_count,
             grammar grammar!(parse_animation_iteration_count

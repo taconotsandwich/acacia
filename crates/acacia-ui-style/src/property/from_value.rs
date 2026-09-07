@@ -24,6 +24,8 @@ use acacia_ui_api::{
 use super::*;
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 
+mod compound;
+
 /// A canonical typed value with its arena references resolved.
 ///
 /// A [`UiStyleValue`] carrying a string names bytes in the message that
@@ -45,6 +47,17 @@ pub(crate) enum TypedValue<'a> {
     Position(UiPosition2),
     /// A string read out of the owning arena.
     Text(&'a str),
+    Angle(crate::dimension::Angle),
+    Duration(f32),
+    Tracks(Vec<TrackSize>),
+    Transforms(TransformList),
+    Filters(FilterList),
+    Timings(Vec<TimingFunction>),
+    Properties(Vec<crate::transition::TransitionTarget>),
+    AnimationNames(Vec<Option<String>>),
+    Shadows(Vec<BoxShadow>),
+    Gradient(Gradient),
+    Clip(ClipPath),
 }
 
 impl<'a> TypedValue<'a> {
@@ -73,7 +86,7 @@ impl<'a> TypedValue<'a> {
                 let bytes = arena.get(start..end)?;
                 Some(Self::Text(core::str::from_utf8(bytes).ok()?))
             }
-            _ => None,
+            data => compound::resolve(data, arena),
         }
     }
 
@@ -109,7 +122,7 @@ impl<'a> TypedValue<'a> {
     /// This value as a finite number.
     fn number(&self) -> Option<f32> {
         match self {
-            Self::Number(value) => Some(*value as f32),
+            Self::Number(value) => (*value as f32).is_finite().then_some(*value as f32),
             _ => None,
         }
     }
@@ -155,19 +168,7 @@ pub(crate) trait FromStyleValue: Sized {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self>;
 }
 
-/// The payload types no canonical value describes yet.
-///
-/// Most belong to a row whose `kinds` list is empty, so the kind gate refuses
-/// the write before the conversion is reached; the implementation exists
-/// because the grammar macro writes one for every row. The easing-curve list
-/// is the exception: `transition-timing-function` and
-/// `animation-timing-function` do declare a kind, so a `TimingFunctionList`
-/// passes the kind gate and is refused here instead, because reading a curve
-/// list out of the arena is animation work this surface does not do yet.
-///
-/// The list ends with the payloads [`TypedValue::resolve`] has no form for at
-/// all -- a transform list, an angle, a clip shape, a filter list -- because
-/// reading one out of the arena is work this surface does not do yet either.
+// Payloads without a canonical ABI representation.
 macro_rules! no_typed_form {
     ($($ty:ty),+ $(,)?) => {
         $(
@@ -182,22 +183,13 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
-    Vec<BoxShadow>,
     BackgroundSize,
     BackgroundRepeat,
     Sides<BorderImageWidthValue>,
-    Vec<crate::transition::TransitionTarget>,
-    Vec<f32>,
-    Vec<TimingFunction>,
-    Vec<Option<String>>,
     Vec<IterationCount>,
     Vec<PlaybackDirection>,
     Vec<FillMode>,
     Vec<PlayState>,
-    TransformList,
-    crate::dimension::Angle,
-    ClipPath,
-    FilterList,
 );
 
 impl FromStyleValue for LengthPercentage {
@@ -398,7 +390,10 @@ impl FromStyleValue for TextDecorationLine {
 
 impl FromStyleValue for BackgroundImage {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        Some(Self::Url(value.text()?.to_owned()))
+        match value {
+            TypedValue::Gradient(gradient) => Some(Self::Gradient(gradient.clone())),
+            _ => Some(Self::Url(value.text()?.to_owned())),
+        }
     }
 }
 
@@ -416,9 +411,10 @@ impl FromStyleValue for BackgroundPosition {
 
 impl FromStyleValue for Vec<TrackSize> {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        // `none` is the empty template; a track list itself is carried in the
-        // arena and has no typed form here yet.
-        value.is_keyword("none").then(Vec::new)
+        match value {
+            TypedValue::Tracks(tracks) => Some(tracks.clone()),
+            _ => value.is_keyword("none").then(Vec::new),
+        }
     }
 }
 

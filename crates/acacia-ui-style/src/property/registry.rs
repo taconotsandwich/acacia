@@ -258,7 +258,15 @@ impl UiPropertyDescriptor {
                 return Err(UiValueRefusal::UnsupportedValue);
             }
         }
-        (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)
+        let declaration =
+            (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)?;
+        if matches!(&declaration,
+            CssProperty::TransitionDuration(values) | CssProperty::AnimationDuration(values)
+                if values.iter().any(|seconds| *seconds < 0.0))
+        {
+            return Err(UiValueRefusal::UnsupportedValue);
+        }
+        Ok(declaration)
     }
 
     /// This longhand's initial value, in the syntax its own grammar accepts.
