@@ -166,18 +166,12 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
 /// Stage the fixture plugin as a crate of its own inside `project`, carrying the
 /// script manifest its own image published.
 ///
-/// Only the plugin's Cargo manifest and that document are staged: the refresh
-/// reads the document and never opens an artifact, so the dylib the fixture also
-/// builds has no business inside the project.
+/// Cargo resolves the fixture's own source and dependencies. The script
+/// metadata comes from its publishing image.
 fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
     let publisher = build_fixture_binary(name, "script-plugin-emit");
     let crate_dir = project.join("plugins").join(name);
-    std::fs::create_dir_all(&crate_dir).unwrap();
-    std::fs::copy(
-        fixture_source_dir(name).join("Cargo.toml"),
-        crate_dir.join("Cargo.toml"),
-    )
-    .expect("stage the fixture manifest");
+    stage_fixture_manifest(name, &crate_dir);
     let document = published_document(project, &crate_dir);
     let output = std::process::Command::new(&publisher)
         .arg(&document)
@@ -202,10 +196,11 @@ fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
 fn enter_with_unbuilt_native_plugin_fails_actionably() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"cdylib\"]\n",
     )
     .unwrap();
     write_test_manifest(
@@ -240,10 +235,11 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
 fn enter_without_native_play_refuses_a_project_that_declares_plugins() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"cdylib\"]\n",
     )
     .unwrap();
     write_test_manifest(
@@ -276,7 +272,8 @@ fn enter_without_native_play_refuses_a_project_that_declares_plugins() {
 fn native_plugin_dylib_path_uses_library_name() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
         "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"phantom\"\ncrate-type = [\"cdylib\"]\n",
@@ -589,11 +586,16 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
 }
 
 fn write_unbuilt_script_plugin(plugin_dir: &std::path::Path) {
+    let name = plugin_dir.file_name().unwrap().to_str().unwrap();
     let scripts = plugin_dir.join("script-api");
     std::fs::create_dir_all(scripts.join("src")).unwrap();
     std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
     std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
     std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
-    std::fs::write(scripts.join("Cargo.toml"), "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n").unwrap();
-    std::fs::write(plugin_dir.join("Cargo.toml"), "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = { path = \"script-api\" }\n").unwrap();
+    std::fs::write(
+        scripts.join("Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = \"script-api\" }}\n")).unwrap();
 }

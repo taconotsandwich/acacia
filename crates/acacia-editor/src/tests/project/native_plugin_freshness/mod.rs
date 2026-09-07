@@ -42,9 +42,23 @@ fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
         manifest_modified,
     );
     write_plugin_source(project, "src/lib.rs", manifest_modified);
+    // Match a real prior build: Cargo has already written its canonical lockfile
+    // before the fixture assigns the source and artifact timestamps.
+    let output =
+        std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+            .args(["generate-lockfile", "--offline"])
+            .current_dir(plugin_dir(project))
+            .output()
+            .expect("generate fixture lockfile");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let lockfile = plugin_dir(project).join("Cargo.lock");
     write_at(
-        &plugin_dir(project).join("Cargo.lock"),
-        &format!("version = 4\n\n[[package]]\nname = \"{PACKAGE_NAME}\"\nversion = \"0.1.0\"\n"),
+        &lockfile,
+        &std::fs::read_to_string(&lockfile).expect("read generated lockfile"),
         manifest_modified,
     );
 }
@@ -274,7 +288,12 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
         native_plugin_build_state(project),
         NativePluginBuildState::Fresh
     );
-    write_plugin_source(project, "Cargo.lock", epoch(80));
+    let lockfile = plugin_dir(project).join("Cargo.lock");
+    write_at(
+        &lockfile,
+        &std::fs::read_to_string(&lockfile).expect("read resolved lockfile"),
+        epoch(80),
+    );
     assert_eq!(
         native_plugin_build_state(project),
         NativePluginBuildState::Stale {
