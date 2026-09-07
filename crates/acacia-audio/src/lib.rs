@@ -65,6 +65,7 @@ pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
     AudioSourceSettings,
 };
+pub use config::SendTap;
 pub use config::{AudioConfig, BusConfig};
 pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
@@ -74,6 +75,7 @@ pub use event::{
     EventInstance, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags,
     ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
 };
+pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
 pub use mixer::{

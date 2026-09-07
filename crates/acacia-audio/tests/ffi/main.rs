@@ -17,6 +17,7 @@ mod global;
 mod listener;
 mod mixer;
 mod playback;
+mod routing;
 mod source;
 mod support;
 mod voice;

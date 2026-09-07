@@ -320,6 +320,26 @@ public class AudioApiTests
         Assert.Throws<ArgumentNullException>(() => effect.SetImpulseResponse(null!));
     }
 
+    [Fact]
+    public void Routing_ValidatesSettingsAndConvertsTheNativeLayout()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MusicBus.SetSend(AudioMixer.SfxBus, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MusicBus.SetSend(AudioMixer.SfxBus, -0.1f));
+        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.GetSend(null!));
+        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.RemoveSend(null!));
+        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.SetSidechain(null!, AudioSidechain.Default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MusicBus.SetSidechain(AudioMixer.SfxBus, new AudioSidechain { Ratio = 0.5f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MusicBus.SetSidechain(AudioMixer.SfxBus, AudioSidechain.Default with { ReleaseSeconds = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MusicBus.SetSidechain(AudioMixer.SfxBus, AudioSidechain.Default with { AttackSeconds = float.MaxValue }));
+        var value = AudioSidechain.Default.ToNative();
+        Assert.Equal(-24f, value.ThresholdDb);
+        Assert.Equal(4f, value.Ratio);
+        Assert.Equal(0.01f, value.AttackSeconds);
+        Assert.Equal(0.1f, value.ReleaseSeconds);
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioSidechain>());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioSidechain>(nameof(FfiAudioSidechain.ReleaseSeconds)).ToInt32());
+    }
+
     private sealed class TestAudioAsset : AudioAsset
     {
         internal TestAudioAsset()

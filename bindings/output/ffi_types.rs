@@ -69,6 +69,15 @@ pub struct FfiAudioBusMeter {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioSidechain {
+    pub threshold_db: f32,
+    pub ratio: f32,
+    pub attack_seconds: f32,
+    pub release_seconds: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

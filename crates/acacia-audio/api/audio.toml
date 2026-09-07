@@ -477,3 +477,64 @@ params = [
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
+
+[[types]]
+name = "AudioSidechain"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioSidechain"
+fields = [
+    { name = "threshold_db", type = "f32" },
+    { name = "ratio", type = "f32" },
+    { name = "attack_seconds", type = "f32" },
+    { name = "release_seconds", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_set_send"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "source", type = "u32" },
+    { name = "target", type = "u32" },
+    { name = "level", type = "f32" },
+    { name = "pre_fader", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_get_send"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "source", type = "u32" },
+    { name = "target", type = "u32" },
+    { name = "pre_fader", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_remove_send"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "source", type = "u32" },
+    { name = "target", type = "u32" },
+    { name = "pre_fader", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_set_sidechain"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "key", type = "u32" },
+    { name = "settings", type = "*const AudioSidechain" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_clear_sidechain"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+]

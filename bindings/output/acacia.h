@@ -61,6 +61,13 @@ typedef struct acacia_audio_bus_meter {
     acacia_[f32; 8] rms;
 } acacia_audio_bus_meter;
 
+typedef struct acacia_audio_sidechain {
+    float threshold_db;
+    float ratio;
+    float attack_seconds;
+    float release_seconds;
+} acacia_audio_sidechain;
+
 typedef struct acacia_behavior_yield {
     uint64_t graph_revision;
     uint32_t leaf_index;
@@ -1067,6 +1074,11 @@ int32_t acacia_audio_bus_get_effect_type(uint32_t bus, uint32_t slot);
 acacia_status_code acacia_audio_bus_set_impulse_response(uint32_t bus, uint32_t slot, uint64_t clip_handle);
 int32_t acacia_audio_bus_get_effect_load_state(uint32_t bus, uint32_t slot);
 int32_t acacia_audio_bus_get_effect_error(uint32_t bus, uint32_t slot, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_bus_set_send(uint32_t source, uint32_t target, float level, uint8_t pre_fader);
+float acacia_audio_bus_get_send(uint32_t source, uint32_t target, uint8_t pre_fader);
+acacia_status_code acacia_audio_bus_remove_send(uint32_t source, uint32_t target, uint8_t pre_fader);
+acacia_status_code acacia_audio_bus_set_sidechain(uint32_t bus, uint32_t key, const acacia_audio_sidechain* settings);
+acacia_status_code acacia_audio_bus_clear_sidechain(uint32_t bus);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

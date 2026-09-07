@@ -286,6 +286,8 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 }
 
 mod effects;
+mod routing;
+pub use routing::Sidechain;
 mod handles;
 pub use handles::EffectSlot;
 #[cfg(feature = "convolution")]

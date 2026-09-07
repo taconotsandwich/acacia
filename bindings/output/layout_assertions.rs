@@ -27,6 +27,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioBusMeter, channels) == 0);
     assert!(std::mem::offset_of!(FfiAudioBusMeter, peak) == 4);
     assert!(std::mem::offset_of!(FfiAudioBusMeter, rms) == 36);
+    assert!(std::mem::size_of::<FfiAudioSidechain>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioSidechain, threshold_db) == 0);
+    assert!(std::mem::offset_of!(FfiAudioSidechain, ratio) == 4);
+    assert!(std::mem::offset_of!(FfiAudioSidechain, attack_seconds) == 8);
+    assert!(std::mem::offset_of!(FfiAudioSidechain, release_seconds) == 12);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

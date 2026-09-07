@@ -37,6 +37,8 @@ pub(crate) fn status_from_audio_error(
     status
 }
 
+mod routing;
+pub use routing::*;
 mod effects;
 pub use effects::*;
 mod discovery;
@@ -108,6 +110,12 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_bus_set_send,
+        acacia_audio_bus_get_send,
+        acacia_audio_bus_remove_send,
+        acacia_audio_bus_set_sidechain,
+        acacia_audio_bus_clear_sidechain,
+
         acacia_audio_bus_add_effect,
         acacia_audio_bus_remove_effect,
         acacia_audio_bus_set_effect_param,

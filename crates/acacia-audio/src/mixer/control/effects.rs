@@ -1,7 +1,5 @@
 use super::*;
-use crate::config::SendTap;
 use crate::dsp::DspEffectConfig;
-use crate::mixer::topology::{BusSend, SidechainDuck};
 
 impl AudioMixer {
     pub(crate) fn set_effect(
@@ -96,64 +94,6 @@ impl AudioMixer {
         self.sender
             .send(AudioCommand::SetBusEffectBypass { bus, slot, bypass })?;
         effect.bypass = bypass;
-        Ok(())
-    }
-
-    pub fn sends(&self) -> impl Iterator<Item = &BusSend> {
-        self.layout.sends.iter().flatten()
-    }
-    pub fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)> {
-        let source = self.layout.index(source)? as u16;
-        let target = self.layout.index(target)? as u16;
-        self.sends()
-            .find(|send| send.source == source && send.target == target)
-            .map(|send| (send.level, send.tap))
-    }
-    pub fn sidechain(&self, bus: BusId) -> Option<SidechainDuck> {
-        self.layout
-            .index(bus)
-            .and_then(|i| self.layout.routes[i].sidechain)
-    }
-
-    pub fn set_send(
-        &mut self,
-        source: BusId,
-        target: BusId,
-        level: f32,
-        tap: SendTap,
-    ) -> Result<(), AudioError> {
-        let mut proposed = self.layout.clone();
-        if !proposed.set_send(source, target, level, tap) {
-            return Err(invalid(
-                "send",
-                "invalid send, cycle, or send capacity exhausted",
-            ));
-        }
-        self.sender.send(AudioCommand::SetBusSend {
-            source,
-            target,
-            level,
-            tap,
-        })?;
-        self.layout = proposed;
-        Ok(())
-    }
-
-    pub fn set_sidechain(
-        &mut self,
-        bus: BusId,
-        sidechain: Option<SidechainDuck>,
-    ) -> Result<(), AudioError> {
-        let mut proposed = self.layout.clone();
-        if !proposed.set_sidechain(bus, sidechain) {
-            return Err(invalid(
-                "sidechain",
-                "invalid key, parameters, or routing cycle",
-            ));
-        }
-        self.sender
-            .send(AudioCommand::SetBusSidechain { bus, sidechain })?;
-        self.layout = proposed;
         Ok(())
     }
 }

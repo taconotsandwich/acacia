@@ -170,6 +170,39 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return effect;
     }
 
+    public void SetSend(AudioBus target, float level, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        AudioGuards.RequireNonNegative(level, nameof(level));
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_send(Id.Value, target.Id.Value, level,
+            preFader ? (byte)1 : (byte)0), "Audio send change failed");
+    }
+
+    public float GetSend(AudioBus target, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        float level = NativeMethods.acacia_audio_bus_get_send(Id.Value, target.Id.Value, preFader ? (byte)1 : (byte)0);
+        if (!float.IsFinite(level))
+            throw new InvalidOperationException(NativeErrors.Describe("Audio send read failed"));
+        return level;
+    }
+
+    public void RemoveSend(AudioBus target, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_remove_send(Id.Value, target.Id.Value,
+            preFader ? (byte)1 : (byte)0), "Audio send removal failed");
+    }
+
+    public unsafe void SetSidechain(AudioBus key, AudioSidechain settings)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        FfiAudioSidechain ffi = settings.ToNative();
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_sidechain(Id.Value, key.Id.Value, (IntPtr)(&ffi)), "Audio sidechain change failed");
+    }
+
+    public void ClearSidechain() => AudioInterop.Check(NativeMethods.acacia_audio_bus_clear_sidechain(Id.Value), "Audio sidechain removal failed");
+
     public bool Equals(AudioBus? other) => other is not null && Id == other.Id;
 
     public override bool Equals(object? obj) => obj is AudioBus other && Equals(other);

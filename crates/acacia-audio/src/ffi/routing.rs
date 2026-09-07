@@ -1,0 +1,80 @@
+use super::{mixer, value};
+use crate::{AudioError, BusId, SendTap, Sidechain};
+use acacia_scripting_core::{FfiAudioSidechain, StatusCode};
+
+fn tap(value: u8) -> Result<SendTap, AudioError> {
+    match value {
+        0 => Ok(SendTap::PostFader),
+        1 => Ok(SendTap::PreFader),
+        _ => Err(AudioError::InvalidParameter {
+            name: "send tap",
+            reason: "pre-fader must be 0 or 1",
+        }),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_audio_bus_set_send(
+    source: u32,
+    target: u32,
+    level: f32,
+    pre_fader: u8,
+) -> StatusCode {
+    mixer::mutate(|mixer| mixer.set_send(BusId(source), BusId(target), level, tap(pre_fader)?))
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader: u8) -> f32 {
+    mixer::read(|mixer| {
+        let tap = tap(pre_fader)?;
+        for id in [source, target] {
+            if mixer.bus(BusId(id)).is_none() {
+                return Err(AudioError::InvalidBus(id.to_string()));
+            }
+        }
+        Ok(mixer
+            .send_level(BusId(source), BusId(target), tap)
+            .unwrap_or(0.0))
+    })
+    .unwrap_or(f32::NAN)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_audio_bus_remove_send(
+    source: u32,
+    target: u32,
+    pre_fader: u8,
+) -> StatusCode {
+    mixer::mutate(|mixer| mixer.remove_send(BusId(source), BusId(target), tap(pre_fader)?))
+}
+
+/// # Safety
+/// `settings` must be null or point to a readable sidechain value.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_audio_bus_set_sidechain(
+    bus: u32,
+    key: u32,
+    settings: *const FfiAudioSidechain,
+) -> StatusCode {
+    if settings.is_null() {
+        return value::invalid("sidechain settings pointer is null");
+    }
+    let settings = unsafe { *settings };
+    mixer::mutate(|mixer| {
+        mixer.set_sidechain(
+            BusId(bus),
+            BusId(key),
+            Sidechain {
+                threshold_db: settings.threshold_db,
+                ratio: settings.ratio,
+                attack_seconds: settings.attack_seconds,
+                release_seconds: settings.release_seconds,
+            },
+        )
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
+    mixer::mutate(|mixer| mixer.clear_sidechain(BusId(bus)))
+}

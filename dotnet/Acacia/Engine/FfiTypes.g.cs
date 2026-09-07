@@ -50,6 +50,17 @@ internal unsafe struct FfiAudioBusMeter
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSidechain
+{
+    public float ThresholdDb;
+    public float Ratio;
+    public float AttackSeconds;
+    public float ReleaseSeconds;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield
