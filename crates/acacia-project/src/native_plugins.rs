@@ -9,6 +9,7 @@ use acacia_asset::{hash_file, Sha256Digest};
 
 use crate::manifest::ProjectManifest;
 
+mod cargo_graph;
 pub mod play_image;
 mod runtime_build;
 
@@ -20,34 +21,12 @@ pub struct ResolvedNativePlugin {
     pub package_name: String,
     pub library_name: String,
     pub crate_dir: PathBuf,
+    pub workspace_root: PathBuf,
     pub cargo_manifest: toml::Value,
+    pub carries_rust_scripts: bool,
 }
 
 impl ResolvedNativePlugin {
-    pub fn carries_rust_scripts(&self) -> bool {
-        fn declares(dependencies: &toml::Value) -> bool {
-            dependencies.as_table().is_some_and(|dependencies| {
-                dependencies.iter().any(|(name, dependency)| {
-                    name == "acacia-script-rs"
-                        || dependency.get("package").and_then(toml::Value::as_str)
-                            == Some("acacia-script-rs")
-                })
-            })
-        }
-        self.cargo_manifest
-            .get("dependencies")
-            .is_some_and(declares)
-            || self
-                .cargo_manifest
-                .get("target")
-                .and_then(toml::Value::as_table)
-                .is_some_and(|targets| {
-                    targets
-                        .values()
-                        .any(|target| target.get("dependencies").is_some_and(declares))
-                })
-    }
-
     pub fn declares_cdylib(&self) -> bool {
         self.cargo_manifest
             .get("lib")
@@ -100,6 +79,8 @@ pub struct HostPluginArtifact {
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativePluginError {
+    #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
+    ScriptDependencies { plugin: String, message: String },
     #[error(
         "native plugin key '{key}' is invalid; keys must start with an ASCII letter or digit and contain only ASCII letters, digits, '.', '-', or '_'"
     )]
@@ -210,8 +191,26 @@ pub fn resolve_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    if manifest.native_plugins.is_empty() {
+        return Ok(Vec::new());
+    }
+    resolve_native_plugins_for_target(project_dir, manifest, &rustc_host_target()?, false)
+}
+
+pub fn resolve_native_plugins_for_target(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+    target: &str,
+    server: bool,
+) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
     let project_dir = resolve_project_dir(project_dir)?;
-    resolve_native_plugins_at(&project_dir, manifest, true)
+    let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
+    for plugin in &mut plugins {
+        let (scripts, workspace_root) = cargo_graph::resolve(plugin, target, server)?;
+        plugin.carries_rust_scripts = scripts;
+        plugin.workspace_root = workspace_root;
+    }
+    Ok(plugins)
 }
 
 fn resolve_native_plugins_at(
@@ -273,8 +272,10 @@ fn resolve_native_plugins_at(
                 key: key.clone(),
                 package_name,
                 library_name,
+                workspace_root: crate_dir.clone(),
                 crate_dir,
                 cargo_manifest,
+                carries_rust_scripts: false,
             })
         })
         .collect()

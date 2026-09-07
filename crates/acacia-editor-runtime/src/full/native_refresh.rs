@@ -38,7 +38,7 @@ pub fn refresh_native_script_manifest(
     }
     let scripts = plugins
         .iter()
-        .filter(|plugin| plugin.carries_rust_scripts())
+        .filter(|plugin| plugin.carries_rust_scripts)
         .count();
     if scripts == 0 {
         remove_stale_manifest(&scripts_dir)?;
@@ -50,7 +50,7 @@ pub fn refresh_native_script_manifest(
             return Ok(NativeScriptManifestRefresh::NotBuilt {
                 plugin: plugins
                     .iter()
-                    .find(|plugin| plugin.carries_rust_scripts())
+                    .find(|plugin| plugin.carries_rust_scripts)
                     .unwrap()
                     .package_name
                     .clone(),

@@ -4,7 +4,7 @@ use std::{
 };
 
 use acacia_project::native_plugins::{
-    configure_native_plugin_server_build, resolve_native_plugins,
+    configure_native_plugin_server_build, resolve_native_plugins_for_target,
 };
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
@@ -64,21 +64,20 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let mut script_manifests = std::collections::HashMap::new();
     let mut embedded_names = Vec::new();
     let mut host_plugins = Vec::new();
-    let plugins = resolve_native_plugins(&ctx.project_dir, &ctx.manifest)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let plugins = resolve_native_plugins_for_target(
+        &ctx.project_dir,
+        &ctx.manifest,
+        &target_triple,
+        ctx.is_server(),
+    )
+    .map_err(|error| CliError::Other(error.to_string()))?;
     let plugins = plugins
         .into_iter()
         .map(|plugin| {
-            let carries_rust_scripts = super::cargo_graph::plugin_directly_depends_on_rust_scripts(
-                &plugin.crate_dir,
-                &plugin.package_name,
-                &plugin.cargo_manifest,
-                &target_triple,
-                ctx.is_server(),
-            )?;
-            Ok((plugin, carries_rust_scripts))
+            let scripts = plugin.carries_rust_scripts;
+            (plugin, scripts)
         })
-        .collect::<Result<Vec<_>, CliError>>()?;
+        .collect::<Vec<_>>();
     if embedded && plugins.iter().filter(|(_, scripts)| !scripts).count() > 1 {
         return Err(CliError::Other("embedded native extensions share ABI entry symbols; at most one non-script extension can be linked".to_owned()));
     }

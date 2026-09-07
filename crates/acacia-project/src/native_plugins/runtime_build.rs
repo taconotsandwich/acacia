@@ -10,7 +10,7 @@ use std::time::Duration;
 use crate::manifest::ProjectManifest;
 
 use super::{
-    configure_native_plugin_server_build, open_build_lock, resolve_native_plugins_at,
+    configure_native_plugin_server_build, open_build_lock, resolve_native_plugins,
     resolve_project_dir, NativePluginError,
 };
 
@@ -30,15 +30,15 @@ pub fn build_runtime_plugins(
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
-    let plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
+    let plugins = resolve_native_plugins(&project_dir, manifest)?;
     let scripts = plugins
         .iter()
-        .filter(|plugin| plugin.carries_rust_scripts())
+        .filter(|plugin| plugin.carries_rust_scripts)
         .cloned()
         .collect::<Vec<_>>();
     let mut artifacts = Vec::with_capacity(plugins.len());
     for plugin in plugins {
-        if plugin.carries_rust_scripts() {
+        if plugin.carries_rust_scripts {
             continue;
         }
         if should_cancel() {

@@ -10,10 +10,12 @@ use super::*;
 #[test]
 fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
     let plugin = ResolvedNativePlugin {
+        carries_rust_scripts: false,
         key: "ghost".to_owned(),
         package_name: "ghost".to_owned(),
         library_name: "ghost".to_owned(),
         crate_dir: PathBuf::from("/nonexistent/plugins/ghost"),
+        workspace_root: PathBuf::from("/nonexistent/plugins/ghost"),
         cargo_manifest: toml::Value::Table(toml::Table::new()),
     };
 

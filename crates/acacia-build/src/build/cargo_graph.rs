@@ -6,34 +6,11 @@ use std::{
 };
 
 use acacia_project::manifest::BuildHostKind;
-use cargo_metadata::{DepKindInfo, DependencyKind, Metadata, Node, NodeDep, PackageId, Resolve};
+use cargo_metadata::{Metadata, PackageId, Resolve};
 
 use crate::platform::{GraphicsBackend, TargetPlatform};
 
 use super::{BuildContext, CliError};
-
-pub(super) fn plugin_directly_depends_on_rust_scripts(
-    crate_dir: &Path,
-    package_name: &str,
-    cargo_manifest: &toml::Value,
-    target_triple: &str,
-    server: bool,
-) -> Result<bool, CliError> {
-    let manifest_path = crate_dir.join("Cargo.toml");
-    let mut command = cargo_metadata_command(&manifest_path, target_triple);
-    acacia_project::native_plugins::configure_native_plugin_server_build(
-        &mut command,
-        cargo_manifest,
-        server,
-    );
-    let metadata = run_cargo_metadata(
-        &mut command,
-        &format!("native plugin '{package_name}' dependency graph"),
-    )
-    .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir, error))?;
-    let package_id = package_id(&metadata, &manifest_path, package_name)?;
-    has_direct_normal_dependency(&metadata, &package_id, "acacia-script-rs")
-}
 
 pub(super) fn validate_generated_host_graph(
     ctx: &BuildContext,
@@ -150,38 +127,6 @@ fn resolve(metadata: &Metadata) -> Result<&Resolve, CliError> {
         .resolve
         .as_ref()
         .ok_or_else(|| CliError::Other("cargo metadata returned no resolve graph".to_string()))
-}
-
-fn node<'a>(metadata: &'a Metadata, id: &PackageId) -> Result<&'a Node, CliError> {
-    resolve(metadata)?
-        .nodes
-        .iter()
-        .find(|node| node.id == *id)
-        .ok_or_else(|| CliError::Other(format!("cargo metadata resolve graph has no node '{id}'")))
-}
-
-fn has_direct_normal_dependency(
-    metadata: &Metadata,
-    package_id: &PackageId,
-    dependency_name: &str,
-) -> Result<bool, CliError> {
-    let package_names = metadata
-        .packages
-        .iter()
-        .map(|package| (package.id.clone(), package.name.as_ref()))
-        .collect::<HashMap<_, _>>();
-    Ok(node(metadata, package_id)?.deps.iter().any(|dependency| {
-        dependency_is_normal(dependency)
-            && package_names.get(&dependency.pkg).copied() == Some(dependency_name)
-    }))
-}
-
-fn dependency_is_normal(dependency: &NodeDep) -> bool {
-    dependency.dep_kinds.is_empty()
-        || dependency
-            .dep_kinds
-            .iter()
-            .any(|kind: &DepKindInfo| kind.kind == DependencyKind::Normal)
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]

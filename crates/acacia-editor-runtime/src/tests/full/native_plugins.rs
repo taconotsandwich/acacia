@@ -404,12 +404,7 @@ fn refreshing_without_native_plugins_removes_stale_manifests() {
 fn refreshing_an_unbuilt_plugin_keeps_the_manifest_on_disk() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
-    std::fs::write(
-        plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = \"*\"\n",
-    )
-    .unwrap();
+    write_unbuilt_script_plugin(&plugin_dir);
     write_test_manifest(
         project.path(),
         &[],
@@ -487,12 +482,7 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
 fn refreshing_reports_an_unreadable_script_manifest() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
-    std::fs::write(
-        plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = \"*\"\n",
-    )
-    .unwrap();
+    write_unbuilt_script_plugin(&plugin_dir);
     write_test_manifest(
         project.path(),
         &[],
@@ -596,4 +586,14 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         !native_manifest_path(project.path()).exists(),
         "a data-only registry must not publish a behavior manifest"
     );
+}
+
+fn write_unbuilt_script_plugin(plugin_dir: &std::path::Path) {
+    let scripts = plugin_dir.join("script-api");
+    std::fs::create_dir_all(scripts.join("src")).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
+    std::fs::write(scripts.join("Cargo.toml"), "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n").unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = { path = \"script-api\" }\n").unwrap();
 }
