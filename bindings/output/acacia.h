@@ -48,6 +48,19 @@ typedef struct acacia_audio_source {
     uint8_t is_playing;
 } acacia_audio_source;
 
+typedef struct acacia_audio_bus_info {
+    uint32_t id;
+    uint32_t parent;
+    uint32_t vca;
+    uint8_t flags;
+} acacia_audio_bus_info;
+
+typedef struct acacia_audio_bus_meter {
+    uint32_t channels;
+    acacia_[f32; 8] peak;
+    acacia_[f32; 8] rms;
+} acacia_audio_bus_meter;
+
 typedef struct acacia_behavior_yield {
     uint64_t graph_revision;
     uint32_t leaf_index;
@@ -1032,6 +1045,17 @@ acacia_status_code acacia_audio_source3d_get(acacia_entity entity, acacia_audio_
 acacia_status_code acacia_audio_source3d_set(acacia_entity entity, const acacia_audio_source* data);
 acacia_status_code acacia_audio_source2d_get(acacia_entity entity, acacia_audio_source* out);
 acacia_status_code acacia_audio_source2d_set(acacia_entity entity, const acacia_audio_source* data);
+int32_t acacia_audio_mixer_get_bus_count(void);
+acacia_status_code acacia_audio_mixer_get_bus_at(uint32_t index, uint32_t* out);
+acacia_status_code acacia_audio_mixer_get_bus_info(uint32_t bus_id, acacia_audio_bus_info* out);
+int32_t acacia_audio_mixer_get_bus_path(uint32_t bus_id, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_mixer_find_bus(const uint8_t* path, int32_t len, uint32_t* out);
+acacia_status_code acacia_audio_mixer_get_bus_meter(uint32_t bus_id, acacia_audio_bus_meter* out);
+int32_t acacia_audio_vca_count(void);
+acacia_status_code acacia_audio_vca_find(const uint8_t* name, int32_t len, uint32_t* out);
+int32_t acacia_audio_vca_get_name(uint32_t vca, uint8_t* out, int32_t capacity);
+float acacia_audio_vca_get_volume(uint32_t vca);
+acacia_status_code acacia_audio_vca_set_volume(uint32_t vca, float volume, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

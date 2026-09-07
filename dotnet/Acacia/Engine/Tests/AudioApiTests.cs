@@ -260,6 +260,44 @@ public class AudioApiTests
         Assert.Equal(36, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMaxDistance)).ToInt32());
     }
 
+    [Fact]
+    public void MixerDiscoveryAndVca_ValidateInputsBeforeNativeCalls()
+    {
+        Assert.Throws<ArgumentException>(() => AudioMixer.GetBus(" "));
+        Assert.Throws<ArgumentException>(() => AudioMixer.GetVCA(""));
+        var vca = new AudioVCA(0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => vca.Volume = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => vca.FadeVolumeTo(1f, new AudioFade { Shape = (FadeShape)255 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetPeakLevel(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetRmsLevel(-1));
+    }
+
+    [Fact]
+    public unsafe void MixerNames_PreserveUtf8AndRejectAChangedLength()
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes("音楽/Ambient", "path");
+        int Reader(uint id, IntPtr buffer, int capacity)
+        {
+            Assert.Equal(42u, id);
+            if (capacity >= bytes.Length)
+                bytes.CopyTo(new Span<byte>((void*)buffer, capacity));
+            return bytes.Length;
+        }
+        Assert.Equal("音楽/Ambient", AudioInterop.ReadText(42, Reader));
+        Assert.Throws<InvalidOperationException>(() => AudioInterop.ReadText(0,
+            (_, buffer, _) => buffer == IntPtr.Zero ? 2 : 3));
+    }
+
+    [Fact]
+    public void MixerDiscoveryLayouts_MatchTheNativeFieldOffsets()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioBusInfo>());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioBusInfo>(nameof(FfiAudioBusInfo.Flags)).ToInt32());
+        Assert.Equal(68, Marshal.SizeOf<FfiAudioBusMeter>());
+        Assert.Equal(4, Marshal.OffsetOf<FfiAudioBusMeter>(nameof(FfiAudioBusMeter.Peak)).ToInt32());
+        Assert.Equal(36, Marshal.OffsetOf<FfiAudioBusMeter>(nameof(FfiAudioBusMeter.Rms)).ToInt32());
+    }
+
     private sealed class TestAudioAsset : AudioAsset
     {
         internal TestAudioAsset()

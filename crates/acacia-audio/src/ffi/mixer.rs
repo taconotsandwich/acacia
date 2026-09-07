@@ -4,7 +4,9 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 use acacia_scripting_core::StatusCode;
 
-fn mutate(operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
+pub(super) fn mutate(
+    operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>,
+) -> StatusCode {
     match write_resource::<AudioMixer, _>(operation) {
         Ok(Ok(())) => StatusCode::Ok,
         Ok(Err(error)) => status_from_audio_error(error),
@@ -15,7 +17,19 @@ fn mutate(operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>) -> 
     }
 }
 
-fn read_bus<T>(bus: u32, read: impl FnOnce(&crate::mixer::control::BusControl) -> T) -> Option<T> {
+pub(super) fn read<T>(
+    operation: impl FnOnce(&AudioMixer) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    match read_resource_optional::<AudioMixer, _>(operation) {
+        Some(Some(result)) => result.map_err(status_from_audio_error),
+        _ => {
+            set_last_error("AudioMixer resource or world not found");
+            Err(StatusCode::InternalError)
+        }
+    }
+}
+
+fn read_bus<T>(bus: u32, read: impl FnOnce(&crate::BusInfo) -> T) -> Option<T> {
     match read_resource_optional::<AudioMixer, _>(|mixer| mixer.bus(BusId(bus)).map(read)) {
         Some(Some(Some(value))) => Some(value),
         Some(Some(None)) => {

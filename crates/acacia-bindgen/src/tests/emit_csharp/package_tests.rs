@@ -337,12 +337,28 @@ fn ffi_types_are_package_guarded() {
             public = true
             repr = "u8"
             variants = ["Dynamic", "Kinematic", "Static"]
+
+            [[types]]
+            name = "AudioBusInfo"
+            csharp_name = "FfiAudioBusInfo"
+            kind = "struct"
+            fields = [{ name = "flags", type = "u8" }]
+
+            [[types]]
+            name = "AudioBusMeter"
+            csharp_name = "FfiAudioBusMeter"
+            kind = "struct"
+            fields = [{ name = "peak", type = "[f32; 8]" }]
         "#,
     )
     .unwrap();
 
     let files = emit_csharp_ffi_types(&model);
     let (_, content) = &files[0];
+
+    for declaration in ["internal struct FfiAudioBusInfo", "internal unsafe struct FfiAudioBusMeter"] {
+        assert!(content.contains(&format!("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO\n[StructLayout(LayoutKind.Sequential)]\n{declaration}")));
+    }
 
     assert!(content.contains("internal struct Entity"));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE\ninternal struct Entity"));

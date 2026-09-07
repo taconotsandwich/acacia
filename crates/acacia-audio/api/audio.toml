@@ -254,3 +254,120 @@ params = [
     { name = "data", type = "*const AudioSource" },
 ]
 doc = "Write the AudioSource2D properties to an entity."
+
+[[types]]
+name = "AudioBusInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioBusInfo"
+fields = [
+    { name = "id", type = "u32" },
+    { name = "parent", type = "u32" },
+    { name = "vca", type = "u32" },
+    { name = "flags", type = "u8" },
+]
+
+[[types]]
+name = "AudioBusMeter"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioBusMeter"
+fields = [
+    { name = "channels", type = "u32" },
+    { name = "peak", type = "[f32; 8]" },
+    { name = "rms", type = "[f32; 8]" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_count"
+returns = "i32"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_at"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_info"
+returns = "StatusCode"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "out", type = "*mut AudioBusInfo" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_path"
+returns = "i32"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_find_bus"
+returns = "StatusCode"
+params = [
+    { name = "path", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_meter"
+returns = "StatusCode"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "out", type = "*mut AudioBusMeter" },
+]
+
+[[functions]]
+name = "acacia_audio_vca_count"
+package = "acacia-audio"
+returns = "i32"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_vca_find"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_vca_get_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "vca", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_vca_get_volume"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "vca", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_vca_set_volume"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "vca", type = "u32" },
+    { name = "volume", type = "f32" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
+]

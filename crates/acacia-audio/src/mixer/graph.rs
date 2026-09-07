@@ -147,7 +147,7 @@ impl BusGraph {
                     .index(duck.key_bus)
                     .expect("validated sidechain key");
                 let meter = self.buses[key].meter.read();
-                let rms = ((meter.rms[0].powi(2) + meter.rms[1].powi(2)) * 0.5).sqrt();
+                let rms = meter.rms_level();
                 let over = (20.0 * rms.max(1e-10).log10() - duck.threshold_db).max(0.0);
                 (10.0_f32.powf(-over * (1.0 - 1.0 / duck.ratio) / 20.0), duck)
             });

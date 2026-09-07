@@ -308,6 +308,23 @@ fn spatial_audio_exports_require_the_matching_dimension() {
 }
 
 #[test]
+fn every_audio_export_is_removed_when_the_audio_package_is_disabled() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let model = ApiModel::load_workspace(&root).unwrap();
+    let output = emit_rust_ffi_retain(&model);
+    let mut previous = "";
+    for line in output.lines() {
+        if line.trim_start().starts_with("fn acacia_audio_") {
+            assert!(
+                previous.contains("feature = \"acacia-audio\""),
+                "unguarded export: {line}"
+            );
+        }
+        previous = line;
+    }
+}
+
+#[test]
 fn skinned_mesh_morph_exports_require_animation3d() {
     let model = ApiModel::load_str(
         r#"

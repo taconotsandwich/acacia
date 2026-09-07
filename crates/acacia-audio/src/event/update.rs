@@ -149,7 +149,7 @@ impl AudioEvents {
                 )
             });
             let bus = mixer
-                .get_bus(&instance.definition.bus)
+                .find_bus(&instance.definition.bus)
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
             let options = PlayOptions {
                 bus,

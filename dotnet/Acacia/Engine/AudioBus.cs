@@ -8,6 +8,88 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    public unsafe string Path => AudioInterop.ReadText(Id.Value, NativeMethods.acacia_audio_mixer_get_bus_path);
+
+    private unsafe FfiAudioBusInfo Info
+    {
+        get
+        {
+            FfiAudioBusInfo info;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_info(Id.Value, (IntPtr)(&info)), "Audio bus metadata read failed");
+            return info;
+        }
+    }
+
+    public AudioBus? Parent
+    {
+        get
+        {
+            FfiAudioBusInfo info = Info;
+            return (info.Flags & 1) != 0 ? AudioMixer.GetBus(new AudioBusId(info.Parent)) : null;
+        }
+    }
+
+    public AudioVCA? Vca
+    {
+        get
+        {
+            FfiAudioBusInfo info = Info;
+            return (info.Flags & 2) != 0 ? new AudioVCA(info.Vca) : null;
+        }
+    }
+
+    private unsafe FfiAudioBusMeter Meter
+    {
+        get
+        {
+            FfiAudioBusMeter meter;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_meter(Id.Value, (IntPtr)(&meter)), "Audio bus meter read failed");
+            return meter;
+        }
+    }
+
+    public unsafe int ChannelCount => checked((int)Meter.Channels);
+
+    public unsafe float PeakLevel
+    {
+        get
+        {
+            FfiAudioBusMeter meter = Meter;
+            float peak = 0f;
+            for (int channel = 0; channel < meter.Channels; channel++)
+                peak = MathF.Max(peak, meter.Peak[channel]);
+            return peak;
+        }
+    }
+
+    public unsafe float RmsLevel
+    {
+        get
+        {
+            FfiAudioBusMeter meter = Meter;
+            float squares = 0f;
+            for (int channel = 0; channel < meter.Channels; channel++)
+                squares += meter.Rms[channel] * meter.Rms[channel];
+            return MathF.Sqrt(squares / Math.Max(meter.Channels, 1u));
+        }
+    }
+
+    public unsafe float GetPeakLevel(int channel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        FfiAudioBusMeter meter = Meter;
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, checked((int)meter.Channels));
+        return meter.Peak[channel];
+    }
+
+    public unsafe float GetRmsLevel(int channel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        FfiAudioBusMeter meter = Meter;
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, checked((int)meter.Channels));
+        return meter.Rms[channel];
+    }
+
     /// <summary>Linear bus volume, where 1.0 is unity gain.</summary>
     public float Volume
     {

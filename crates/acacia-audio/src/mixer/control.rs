@@ -1,11 +1,11 @@
-use super::meter::{BusMeter, MeterReading};
+use super::meter::{BusMeter, BusMeterSnapshot};
 use super::topology::GraphLayout;
 use super::RenderLimits;
 use crate::config::db_to_linear;
 use crate::dsp::chain::MAX_BUS_EFFECTS;
 use crate::dsp::{DspEffect, DspEffectKind, DspParam};
 use crate::state::command_sink::CommandSink;
-use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade};
+use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade, VcaId};
 use acacia_ecs::Resource;
 use std::sync::Arc;
 
@@ -47,10 +47,11 @@ pub enum EffectLoadState {
 }
 
 #[derive(Debug)]
-pub struct BusControl {
+pub struct BusInfo {
     pub id: BusId,
     pub path: String,
     pub parent: Option<BusId>,
+    pub vca: Option<VcaId>,
     pub volume: f32,
     pub muted: bool,
     pub paused: bool,
@@ -58,15 +59,15 @@ pub struct BusControl {
     meter: Arc<BusMeter>,
 }
 
-impl BusControl {
-    pub fn meter(&self) -> MeterReading {
+impl BusInfo {
+    pub fn meter(&self) -> BusMeterSnapshot {
         self.meter.read()
     }
 }
 
 #[derive(Debug)]
-pub struct VcaControl {
-    pub id: u32,
+pub struct VcaInfo {
+    pub id: VcaId,
     pub name: String,
     pub volume: f32,
 }
@@ -76,8 +77,8 @@ pub struct AudioMixer {
     pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: super::snapshots::Snapshots,
     clock: Arc<crate::DspClock>,
-    buses: Box<[BusControl]>,
-    vcas: Box<[VcaControl]>,
+    buses: Box<[BusInfo]>,
+    vcas: Box<[VcaInfo]>,
     layout: GraphLayout,
     sender: CommandSink,
     resources: RenderResources,
@@ -125,10 +126,11 @@ impl AudioMixer {
                     let bus = &config.buses[index - 1];
                     (bus.name.as_str(), bus.volume_db, &bus.effects)
                 };
-                BusControl {
+                BusInfo {
                     id: route.id,
                     path: path.into(),
                     parent: route.parent.map(|p| layout.routes[p as usize].id),
+                    vca: route.vca.map(|vca| VcaId(u32::from(vca))),
                     volume: db_to_linear(volume),
                     muted: false,
                     paused: false,
@@ -153,8 +155,8 @@ impl AudioMixer {
             .vcas
             .iter()
             .enumerate()
-            .map(|(index, vca)| VcaControl {
-                id: index as u32,
+            .map(|(index, vca)| VcaInfo {
+                id: VcaId(index as u32),
                 name: vca.name.clone(),
                 volume: db_to_linear(vca.volume_db),
             })
@@ -176,23 +178,31 @@ impl AudioMixer {
         Ok(mixer)
     }
 
-    pub fn buses(&self) -> &[BusControl] {
+    pub fn buses(&self) -> &[BusInfo] {
         &self.buses
     }
     pub fn sample_rate(&self) -> u32 {
         self.resources.sample_rate
     }
-    pub fn vcas(&self) -> &[VcaControl] {
+    pub fn vcas(&self) -> &[VcaInfo] {
         &self.vcas
     }
-    pub fn bus(&self, id: BusId) -> Option<&BusControl> {
+    pub fn bus(&self, id: BusId) -> Option<&BusInfo> {
         self.layout.index(id).map(|i| &self.buses[i])
     }
-    pub fn get_bus(&self, path: &str) -> Option<BusId> {
+    pub fn find_bus(&self, path: &str) -> Option<BusId> {
         self.buses.iter().find(|b| b.path == path).map(|b| b.id)
     }
-    pub fn get_vca(&self, name: &str) -> Option<u32> {
+    pub fn find_vca(&self, name: &str) -> Option<VcaId> {
         self.vcas.iter().find(|v| v.name == name).map(|v| v.id)
+    }
+
+    pub fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
+        self.vcas.get(id.0 as usize)
+    }
+
+    pub fn bus_meter(&self, id: BusId) -> Option<BusMeterSnapshot> {
+        self.bus(id).map(BusInfo::meter)
     }
 
     fn bus_index(&self, bus: BusId) -> Result<usize, AudioError> {
@@ -234,15 +244,23 @@ impl AudioMixer {
         Ok(())
     }
 
-    pub fn set_vca_volume(&mut self, vca: u32, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_vca_volume(
+        &mut self,
+        vca: VcaId,
+        volume: f32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let target = self
             .vcas
-            .get_mut(vca as usize)
+            .get_mut(vca.0 as usize)
             .ok_or_else(|| invalid("vca", "unknown VCA"))?;
-        self.sender
-            .send(AudioCommand::SetVcaVolume { vca, volume, fade })?;
+        self.sender.send(AudioCommand::SetVcaVolume {
+            vca: vca.0,
+            volume,
+            fade,
+        })?;
         target.volume = volume;
         Ok(())
     }

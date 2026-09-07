@@ -52,6 +52,23 @@ pub struct FfiAudioSource {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBusInfo {
+    pub id: u32,
+    pub parent: u32,
+    pub vca: u32,
+    pub flags: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBusMeter {
+    pub channels: u32,
+    pub peak: [f32; 8],
+    pub rms: [f32; 8],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

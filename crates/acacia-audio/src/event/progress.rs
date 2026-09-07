@@ -37,7 +37,7 @@ impl AudioEvents {
             } else {
                 sample
             };
-            let mut bus = mixer.get_bus(&instance.definition.bus);
+            let mut bus = mixer.find_bus(&instance.definition.bus);
             let mut paused = instance.paused;
             while let Some(id) = bus {
                 let Some(control) = mixer.buses().iter().find(|bus| bus.id == id) else {

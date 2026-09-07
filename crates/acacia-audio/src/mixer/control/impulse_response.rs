@@ -55,7 +55,7 @@ impl AudioMixer {
             self.queue_impulse_response(BusId(0), slot, Some(effect));
         }
         for bus in &config.buses {
-            if let Some(id) = self.get_bus(&bus.name) {
+            if let Some(id) = self.find_bus(&bus.name) {
                 for (slot, effect) in bus.effects.iter().enumerate() {
                     self.queue_impulse_response(id, slot, Some(effect));
                 }

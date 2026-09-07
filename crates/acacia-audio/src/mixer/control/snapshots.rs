@@ -149,7 +149,7 @@ impl AudioMixer {
             .ok_or_else(|| invalid("snapshot", "unknown effect parameter"))
     }
     fn snapshot_bus(&self, path: &str) -> Result<BusId, AudioError> {
-        self.get_bus(path)
+        self.find_bus(path)
             .ok_or_else(|| AudioError::InvalidBus(path.into()))
     }
 }

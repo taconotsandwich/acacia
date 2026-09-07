@@ -37,6 +37,10 @@ pub(crate) fn status_from_audio_error(
     status
 }
 
+mod discovery;
+mod value;
+pub use discovery::*;
+
 mod options;
 pub(crate) use options::resolve_play_options;
 pub use options::FfiAudioPlayOptions;
@@ -102,6 +106,17 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_mixer_get_bus_count,
+        acacia_audio_mixer_get_bus_at,
+        acacia_audio_mixer_get_bus_info,
+        acacia_audio_mixer_get_bus_path,
+        acacia_audio_mixer_find_bus,
+        acacia_audio_mixer_get_bus_meter,
+        acacia_audio_vca_count,
+        acacia_audio_vca_find,
+        acacia_audio_vca_get_name,
+        acacia_audio_vca_get_volume,
+        acacia_audio_vca_set_volume,
         acacia_audio_get_dsp_time,
         acacia_audio_get_master_volume,
         acacia_audio_get_paused,

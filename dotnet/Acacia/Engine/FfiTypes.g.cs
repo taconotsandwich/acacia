@@ -29,6 +29,27 @@ internal struct FfiAudioSource
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBusInfo
+{
+    public uint Id;
+    public uint Parent;
+    public uint Vca;
+    public byte Flags;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiAudioBusMeter
+{
+    public uint Channels;
+    public fixed float Peak[8];
+    public fixed float Rms[8];
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

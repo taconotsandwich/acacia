@@ -18,6 +18,15 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioSource, falloff_model) == 24);
     assert!(std::mem::offset_of!(FfiAudioSource, loop_enabled) == 25);
     assert!(std::mem::offset_of!(FfiAudioSource, is_playing) == 26);
+    assert!(std::mem::size_of::<FfiAudioBusInfo>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioBusInfo, id) == 0);
+    assert!(std::mem::offset_of!(FfiAudioBusInfo, parent) == 4);
+    assert!(std::mem::offset_of!(FfiAudioBusInfo, vca) == 8);
+    assert!(std::mem::offset_of!(FfiAudioBusInfo, flags) == 12);
+    assert!(std::mem::size_of::<FfiAudioBusMeter>() == 68);
+    assert!(std::mem::offset_of!(FfiAudioBusMeter, channels) == 0);
+    assert!(std::mem::offset_of!(FfiAudioBusMeter, peak) == 4);
+    assert!(std::mem::offset_of!(FfiAudioBusMeter, rms) == 36);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

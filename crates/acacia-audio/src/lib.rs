@@ -43,6 +43,9 @@ pub struct VoiceId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BusId(pub u32);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VcaId(pub u32);
+
 impl fmt::Display for VoiceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "VoiceId({})", self.0)
@@ -71,6 +74,8 @@ pub use event::{
     EventInstance, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags,
     ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
 };
+pub use mixer::control::{BusInfo, VcaInfo};
+pub use mixer::meter::BusMeterSnapshot;
 pub use mixer::{
     ActiveVoice, AudioDiagnosticsSnapshot, AudioMixer, Bus, MixerEngine, RenderLimits,
     VoiceSampleSource,

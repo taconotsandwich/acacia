@@ -78,7 +78,7 @@ fn callback_timeline_and_markers_freeze_with_the_bus_and_follow_pitch_changes() 
     h.render(480);
     h.tick();
     assert!((h.events.timeline_position(id) - 0.01).abs() < 1e-9);
-    let master = h.mixer.get_bus("Master").unwrap();
+    let master = h.mixer.find_bus("Master").unwrap();
     h.mixer.set_bus_paused(master, true).unwrap();
     h.render(960);
     h.tick();

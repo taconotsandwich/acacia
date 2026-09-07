@@ -198,7 +198,8 @@ fn sidechain_reads_key_post_fader_rms_before_processing_ducked_bus() {
     close(graph.buses[1].mix_buffer[0], 10.0_f32.powf(-0.5));
     let meter = graph.buses[1].meter.read();
     close(meter.rms[0], graph.buses[1].mix_buffer[0]);
-    close(meter.peak[1], meter.peak[0]);
+    assert_eq!(meter.channels, 1);
+    close(meter.peak[1], 0.0);
 }
 
 #[test]

@@ -35,7 +35,7 @@ impl AudioEvents {
                 AutomationTarget::Pitch => pitch *= value.max(1.0 / 16.0),
                 AutomationTarget::EffectParam { slot, index } => {
                     let bus = mixer
-                        .get_bus(&instance.definition.bus)
+                        .find_bus(&instance.definition.bus)
                         .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
                     let current = mixer
                         .bus(bus)
@@ -48,10 +48,10 @@ impl AudioEvents {
                 }
                 AutomationTarget::SendLevel { target_bus } => {
                     let source = mixer
-                        .get_bus(&instance.definition.bus)
+                        .find_bus(&instance.definition.bus)
                         .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
                     let target = mixer
-                        .get_bus(target_bus)
+                        .find_bus(target_bus)
                         .ok_or_else(|| AudioError::InvalidBus(target_bus.clone()))?;
                     let send = mixer.get_send(source, target);
                     if send.is_none_or(|(level, _)| level != value) {
