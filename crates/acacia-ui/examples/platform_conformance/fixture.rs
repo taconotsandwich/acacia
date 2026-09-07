@@ -1,0 +1,231 @@
+use acacia_app::{App, FrameExecution};
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::Borrow;
+use acacia_loader::{
+    loader::{AssetLoader, LoadContext},
+    Handle,
+};
+use acacia_ui::{
+    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader,
+    MountedUiInstance, RenderMode, UICanvas, UiActionRecord, UiActionStream, UiDocumentStore,
+    UiElementId, UiPlugin,
+};
+use acacia_window::{
+    WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
+    WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind,
+    WindowId, WindowInputFrames, WindowState, Windows, PRIMARY_WINDOW_ID,
+};
+
+pub const SECONDARY: WindowId = WindowId(2);
+const MARKUP: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+body { display: flex; flex-direction: column; }
+input { width: 200px; height: 32px; }
+button, toggle { width: 100px; height: 32px; }
+</style></head><body>
+<input id="field" accessibility-label="Name" type="text"></input>
+<button id="first" accessibility-label="First" data-action="first"></button>
+<button id="second" accessibility-label="Second" data-action="second"></button>
+<toggle id="toggle" accessibility-label="Enabled"></toggle>
+</body></html>"#;
+
+pub struct Fixture {
+    pub app: App,
+    pub primary: Entity,
+    pub secondary: Entity,
+    pub scale: f32,
+    document: Handle<CompiledUiDocument>,
+}
+
+impl Fixture {
+    pub fn new(scale: f32) -> Self {
+        let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+        let compiled =
+            acacia_ui_compiler::compile_ui_document("conformance/platform.html", MARKUP, &manifest)
+                .unwrap();
+        let bytes = compiled.to_bytes();
+        let asset_id = AssetId::new();
+        let loaded = CompiledUiDocumentLoader
+            .load(&bytes, &mut LoadContext::new(asset_id))
+            .unwrap();
+        assert_eq!(loaded.bytes(), bytes.as_slice());
+        let document = Handle::new(asset_id);
+        assert!(document.set_loading());
+        assert!(document.set_loaded(loaded));
+
+        let mut app = App::new();
+        let primary = WindowState {
+            width: 320,
+            height: 240,
+            ..WindowState::default()
+        };
+        let mut windows = Windows::from_primary(primary.clone());
+        windows.insert(WindowState {
+            id: SECONDARY,
+            width: (320.0 * scale) as u32,
+            height: (240.0 * scale) as u32,
+            scale_factor: f64::from(scale),
+            ..WindowState::default()
+        });
+        app.add_resource(primary);
+        app.add_resource(windows);
+        app.add_resource(WindowCommands::default());
+        app.add_plugin(UiPlugin);
+        let primary = app.world.spawn();
+        let secondary = app.world.spawn();
+        app.world
+            .add_component(primary, canvas(document.clone(), PRIMARY_WINDOW_ID));
+        app.world
+            .add_component(secondary, canvas(document.clone(), SECONDARY));
+        let mut fixture = Self {
+            app,
+            primary,
+            secondary,
+            scale,
+            document,
+        };
+        fixture.frame(&[
+            (PRIMARY_WINDOW_ID, WindowEventKind::Focused(true)),
+            (SECONDARY, WindowEventKind::Focused(true)),
+        ]);
+        assert!(fixture
+            .app
+            .world
+            .resource::<UiDocumentStore>()
+            .contains(primary));
+        assert!(fixture
+            .app
+            .world
+            .resource::<UiDocumentStore>()
+            .contains(secondary));
+        fixture
+    }
+
+    pub fn state(&self) -> Borrow<'_, MountedUiInstance> {
+        Borrow::map(self.app.world.resource::<UiDocumentStore>(), |store| {
+            store.get(self.secondary).unwrap()
+        })
+    }
+
+    pub fn handle(&self, name: &str) -> UiElementId {
+        self.state().element_handle(name).unwrap()
+    }
+
+    pub fn text(&self) -> String {
+        self.state()
+            .read_text(self.handle("field"))
+            .unwrap()
+            .unwrap_or_default()
+    }
+
+    pub fn assert_primary_untouched(&self) {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let primary = store.get(self.primary).unwrap();
+        assert!(primary.focused_node.is_none());
+        assert_eq!(
+            primary
+                .read_text(primary.element_handle("field").unwrap())
+                .unwrap(),
+            None
+        );
+    }
+
+    pub fn frame(&mut self, events: &[(WindowId, WindowEventKind)]) {
+        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        for (id, kind) in events {
+            frames.ingest(&WindowEvent {
+                id: *id,
+                kind: kind.clone(),
+            });
+        }
+        self.app.run_frame(FrameExecution::UpdateOnly);
+    }
+
+    pub fn key(&mut self, key: &str, pressed: bool) {
+        self.frame(&[(
+            SECONDARY,
+            WindowEventKind::KeyboardInput {
+                control_path: format!("Keyboard/{key}"),
+                pressed,
+            },
+        )]);
+    }
+
+    pub fn tap(&mut self, key: &str) {
+        self.key(key, true);
+        self.key(key, false);
+    }
+
+    pub fn chord(&mut self, key: &str) {
+        let accelerator = if cfg!(target_os = "macos") {
+            "LeftSuper"
+        } else {
+            "LeftCtrl"
+        };
+        self.key(accelerator, true);
+        self.tap(key);
+        self.key(accelerator, false);
+    }
+
+    pub fn ask(&mut self, name: &str, request: WindowAccessibilityRequest) {
+        let target = WindowAccessibilityNodeId(self.handle(name).slot);
+        self.app
+            .world
+            .resource_mut::<WindowAccessibility>()
+            .request(SECONDARY, target, request);
+        self.frame(&[]);
+    }
+
+    pub fn platform(&mut self) -> WindowAccessibilityUpdate {
+        let exchange = self.app.world.resource_mut::<WindowAccessibility>();
+        exchange.resend(SECONDARY);
+        exchange.take_update(SECONDARY).unwrap()
+    }
+
+    pub fn physical_center(&self, name: &str) -> [f32; 2] {
+        let rect =
+            acacia_ui::presentation_element_rect(&self.app.world, &self.state(), self.handle(name))
+                .unwrap();
+        [
+            (rect.x + rect.width.get() * 0.5) * self.scale,
+            (rect.y + rect.height.get() * 0.5) * self.scale,
+        ]
+    }
+
+    pub fn actions(&self) -> Borrow<'_, [UiActionRecord]> {
+        Borrow::map(self.app.world.resource::<UiActionStream>(), |stream| {
+            stream.current_frame_actions()
+        })
+    }
+
+    pub fn commands(&mut self) -> Vec<WindowCommand> {
+        std::mem::take(&mut self.app.world.resource_mut::<WindowCommands>().queue)
+    }
+
+    pub fn remount(&mut self) {
+        self.app
+            .world
+            .add_component(self.secondary, canvas(self.document.clone(), SECONDARY));
+        self.frame(&[]);
+    }
+}
+
+fn canvas(document: Handle<CompiledUiDocument>, target_window: WindowId) -> UICanvas {
+    UICanvas {
+        document,
+        target_window,
+        mode: RenderMode::ScreenSpaceOverlay,
+        scale_mode: CanvasScaleMode::ConstantPixelSize,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        reference_resolution: [320.0, 240.0],
+        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: false,
+        face_camera: false,
+    }
+}
