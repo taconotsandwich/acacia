@@ -15,6 +15,8 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         "Material",
         "acacia.shader.shader",
         "acacia.audio.audioclip",
+        "acacia.audio.audioevent",
+        "acacia.audio.audiosnapshot",
         "acacia.video.videoclip",
         "acacia.animation3d.animationclip3d",
         "acacia.animation3d.montage",
@@ -133,6 +135,8 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     #[cfg(feature = "acacia-audio")]
     {
         assert_requestable::<acacia_audio::AudioClip>();
+        assert_requestable::<acacia_audio::AudioEventDefinition>();
+        assert_requestable::<acacia_audio::SnapshotData>();
     }
     #[cfg(feature = "acacia-video")]
     {

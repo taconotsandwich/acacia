@@ -35,6 +35,8 @@ const REQUESTED_TYPE_NAMES: &[&str] = &[
     MATERIAL_REQUEST,
     "acacia.shader.shader",
     "acacia.audio.audioclip",
+    "acacia.audio.audioevent",
+    "acacia.audio.audiosnapshot",
     "acacia.video.videoclip",
     "acacia.animation3d.animationclip3d",
     "acacia.animation3d.montage",
