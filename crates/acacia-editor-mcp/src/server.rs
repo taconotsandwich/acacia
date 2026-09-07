@@ -72,17 +72,14 @@ impl ServerHandler for EditorMcpServer {
             let mut proxy = self.proxy.lock().await;
             tools::call_tool(&mut proxy, &name, &arguments).await
         };
-        // Include queueing in the deadline, and observe cancellation before
-        // acquiring the editor connection or starting a queued mutation.
+        // Poll cancellation and the deadline before the operation. Timeout's
+        // inner-first polling could submit an expired edit when the mutex and
+        // cached connection become ready together with the deadline.
         let result = tokio::select! {
             biased;
             _ = context.ct.cancelled() => return Ok(interrupted("cancelled")),
-            result = tokio::time::timeout(REQUEST_TIMEOUT, operation) => {
-                match result {
-                    Ok(result) => result,
-                    Err(_) => return Ok(interrupted("timed out after 30 seconds")),
-                }
-            }
+            _ = tokio::time::sleep(REQUEST_TIMEOUT) => return Ok(interrupted("timed out after 30 seconds")),
+            result = operation => result,
         };
         let result: CallToolResult = serde_json::from_value(result).map_err(|err| {
             ErrorData::internal_error(format!("tool result is not a CallToolResult: {err}"), None)
@@ -106,3 +103,7 @@ fn advertised_tools() -> Result<Vec<Tool>, ErrorData> {
         ErrorData::internal_error(format!("tool list is not a list of MCP tools: {err}"), None)
     })
 }
+
+#[cfg(test)]
+#[path = "tests/server.rs"]
+mod tests;
