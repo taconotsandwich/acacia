@@ -202,7 +202,10 @@ fn primary_pointer(pointers: &[PointerFrame]) -> Option<usize> {
         if pointer.pointer_type == UiPointerType::Mouse {
             return Some(index);
         }
-        let active = pointer.any_held || pointer.delta != [0.0, 0.0];
+        let active = pointer.any_held
+            || pointer.delta != [0.0, 0.0]
+            || pointer.down.is_some()
+            || pointer.up.is_some();
         if active && live.is_none_or(|current| pointer.pointer < pointers[current].pointer) {
             live = Some(index);
         }

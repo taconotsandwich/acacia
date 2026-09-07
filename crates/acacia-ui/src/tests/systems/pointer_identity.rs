@@ -149,3 +149,100 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
     );
     assert_eq!(facts.pointer_type, acacia_ui_api::UiPointerType::Mouse);
 }
+
+#[test]
+fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
+    use acacia_window::{
+        WindowEvent, WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind,
+    };
+    for (kind, public_kind) in [
+        (
+            WindowPointerKind::Touch,
+            acacia_ui_api::UiPointerType::Touch,
+        ),
+        (WindowPointerKind::Pen, acacia_ui_api::UiPointerType::Pen),
+    ] {
+        let doc = POINTER_TARGET_DOC.replace(
+            "<div id=\"target\"></div>",
+            "<button id=\"target\" data-action=\"activate\"></button>",
+        );
+        let (mut world, canvas) = input_canvas(&doc, 200, 200);
+        let target = node_index(&world, canvas, "#target");
+        let pointer = WindowPointerId(17);
+        let report = |world: &mut World, event| {
+            world
+                .resource_mut::<acacia_window::WindowInputFrames>()
+                .ingest(&WindowEvent {
+                    id: PRIMARY_WINDOW_ID,
+                    kind: event,
+                })
+        };
+        report(
+            &mut world,
+            WindowEventKind::PointerMoved {
+                pointer,
+                kind,
+                x: 8.0,
+                y: 8.0,
+                pressure: Some(0.5),
+            },
+        );
+        report(
+            &mut world,
+            WindowEventKind::PointerButton {
+                pointer,
+                kind,
+                button: WindowMouseButton::Left,
+                pressed: true,
+            },
+        );
+        ui_input_system(&mut world);
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        world.resource_mut::<UiActionStream>().begin_frame();
+        report(
+            &mut world,
+            WindowEventKind::PointerButton {
+                pointer,
+                kind,
+                button: WindowMouseButton::Left,
+                pressed: false,
+            },
+        );
+        ui_input_system(&mut world);
+        let stream = world.resource::<UiActionStream>();
+        let up = stream
+            .current_frame_actions()
+            .iter()
+            .filter(|record| record.event.kind == UiActionKind::PointerUp)
+            .collect::<Vec<_>>();
+        assert_eq!(up.len(), 1);
+        assert_eq!(up[0].node, target);
+        let facts = pointer_facts(up[0]);
+        assert_eq!(facts.pointer, acacia_ui_api::UiPointerId::new(18));
+        assert_eq!(facts.pointer_type, public_kind);
+        assert_eq!(
+            stream
+                .current_frame_actions()
+                .iter()
+                .filter(|record| record.event.kind == UiActionKind::Command)
+                .count(),
+            1
+        );
+        drop(stream);
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        world.resource_mut::<UiActionStream>().begin_frame();
+        ui_input_system(&mut world);
+        assert!(world
+            .resource::<UiActionStream>()
+            .current_frame_actions()
+            .iter()
+            .all(|record| !matches!(
+                record.event.kind,
+                UiActionKind::PointerUp | UiActionKind::Command
+            )));
+    }
+}
