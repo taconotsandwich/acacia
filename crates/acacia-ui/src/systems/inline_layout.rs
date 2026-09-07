@@ -103,7 +103,7 @@ pub(super) fn prepare_inline_layout_styles(
         }
     }
     for (&root, context) in &state.inline_layout.contexts {
-        let fill = state.style(root).display == acacia_ui_style::Display::Block;
+        let fill = inline_context_fills_width(state.style(root));
         state.layout_tree.set_style(
             context.taffy_node,
             inline_context_style(context.height, context.max_content_width, fill),
@@ -151,7 +151,7 @@ pub(super) fn format_inline_layout(
         let formatted = format::format_context(state, root, width.max(0.0), font_system);
 
         install::install_context(state, root, context_layout, formatted);
-        let fill = state.style(root).display == acacia_ui_style::Display::Block;
+        let fill = inline_context_fills_width(state.style(root));
         let context = state
             .inline_layout
             .contexts
@@ -167,6 +167,24 @@ pub(super) fn format_inline_layout(
         );
     }
     height_changed
+}
+
+fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
+    use acacia_ui_style::{AlignItems, Display, FlexDirection};
+
+    // Intrinsic width sizes row flex items, while block/grid formatting and
+    // stretched column items give their text the available content width.
+    // Keep explicit column cross-axis alignment on the intrinsic text box.
+    match style.display {
+        Display::Block | Display::Grid => true,
+        Display::Flex => {
+            matches!(
+                style.flex_direction,
+                FlexDirection::Column | FlexDirection::ColumnReverse
+            ) && style.align_items == AlignItems::Stretch
+        }
+        Display::None => false,
+    }
 }
 
 fn inline_context_style(height: f32, width: f32, fill: bool) -> taffy::Style {
