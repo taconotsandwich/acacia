@@ -101,45 +101,6 @@ pub(crate) fn drain_reclaims(receiver: &Receiver<Reclaim>) -> usize {
     drained
 }
 
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-pub(crate) fn drain_reclaims_until_disconnected(receiver: Receiver<Reclaim>) {
-    while let Ok(reclaim) = receiver.recv() {
-        drop(reclaim);
-    }
-}
-
 fn reclaim_capacity(physical_voices: usize) -> usize {
     2 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES) + RECLAIM_QUEUE_SPARE
-}
-
-#[cfg(all(test, not(all(target_arch = "wasm32", target_os = "unknown"))))]
-mod tests {
-    use std::sync::Arc;
-
-    use super::*;
-    use crate::command::VoiceStart;
-    use crate::voice::source::VoiceSource;
-    use crate::VoiceId;
-
-    #[test]
-    fn blocking_drain_drops_queued_payloads_after_senders_disconnect() {
-        let samples: Arc<[f32]> = Arc::from([0.0]);
-        let weak_samples = Arc::downgrade(&samples);
-        let (sender, receiver) = crossbeam_channel::bounded(1);
-        sender
-            .send(Reclaim::Command(AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
-                source: VoiceSource::Buffer,
-                clip_data: samples,
-                clip_sample_rate: 48_000,
-                clip_channels: 1,
-                start: VoiceStart::default(),
-            }))
-            .expect("the reclaim queue has one slot");
-        drop(sender);
-
-        drain_reclaims_until_disconnected(receiver);
-
-        assert!(weak_samples.upgrade().is_none());
-    }
 }

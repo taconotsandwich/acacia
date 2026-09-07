@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+#[cfg(target_arch = "wasm32")]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -18,8 +19,6 @@ use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::diagnostics::AudioDiagnostics;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use crate::mixer::reclaim::drain_reclaims;
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-use crate::mixer::reclaim::drain_reclaims_until_disconnected;
 use crate::mixer::reclaim::{reclaim_channel, Reclaim};
 use crate::mixer::{AudioMixer, MixerEngine};
 #[cfg(feature = "dimension-2d")]
@@ -63,12 +62,14 @@ static PROCESS_AUDIO_RECLAIM_RX: Mutex<Option<crossbeam_channel::Receiver<Reclai
     Mutex::new(None);
 static PROCESS_AUDIO_RUNTIME_CONTROL: Mutex<Option<AudioRuntimeControl>> = Mutex::new(None);
 static PROCESS_AUDIO_CONFIG: Mutex<Option<AudioConfig>> = Mutex::new(None);
+#[cfg(target_arch = "wasm32")]
 static PROCESS_AUDIO_RECLAIM_DRAINER_STARTED: AtomicBool = AtomicBool::new(false);
 
 mod runtime;
+#[cfg(target_arch = "wasm32")]
+use runtime::start_process_audio_reclaim_drainer;
 use runtime::{
     drain_audio_reclaims, drain_no_output_audio_commands, drain_retired_runtime_commands,
-    start_process_audio_reclaim_drainer,
 };
 
 pub struct AudioPlugin;
@@ -95,6 +96,7 @@ impl acacia_ecs::Resource for ProcessAudioRuntimeLifecycle {}
 impl Drop for ProcessAudioRuntimeLifecycle {
     fn drop(&mut self) {
         self.control.retire(self.generation);
+        #[cfg(target_arch = "wasm32")]
         if let Err(error) = start_process_audio_reclaim_drainer() {
             eprintln!("warning: failed to start process audio reclaim drainer: {error}");
         }
@@ -329,7 +331,9 @@ fn register_process_audio_lifecycle(app: &mut App, control: AudioRuntimeControl,
         if let Some(lifecycle) = world.get_resource::<ProcessAudioRuntimeLifecycle>() {
             lifecycle.control.retire(lifecycle.generation);
         }
-        start_process_audio_reclaim_drainer()
+        #[cfg(target_arch = "wasm32")]
+        start_process_audio_reclaim_drainer()?;
+        Ok(())
     });
 }
 
@@ -495,7 +499,18 @@ fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
         diagnostics.clone(),
         reclaim_tx,
         runtime_control.clone(),
-    ) {
+    )
+    .and_then(|(stream, clock)| {
+        #[cfg(not(target_arch = "wasm32"))]
+        runtime_control
+            .stream_driver(
+                config.max_stream_voices as usize,
+                diagnostics.clone(),
+                reclaim_rx.clone(),
+            )
+            .map_err(|error| error.to_string())?;
+        Ok((stream, clock))
+    }) {
         Ok((stream, clock)) => {
             effective_config.sample_rate = clock.sample_rate();
             stream.install_process_lifetime();

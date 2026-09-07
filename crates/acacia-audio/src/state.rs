@@ -49,7 +49,7 @@ pub struct AudioState {
     runtime_generation: u64,
     runtime_config: AudioConfig,
     runtime_config_frozen: bool,
-    streams: Option<crate::stream::worker::StreamDriver>,
+    streams: Option<Arc<crate::stream::worker::StreamDriver>>,
 }
 
 #[derive(Debug)]
@@ -68,6 +68,7 @@ enum AudioCommandSender {
 pub(crate) struct AudioRuntimeControl {
     generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
+    streams: Arc<std::sync::Mutex<Option<Arc<crate::stream::worker::StreamDriver>>>>,
 }
 
 impl AudioRuntimeControl {
@@ -75,7 +76,30 @@ impl AudioRuntimeControl {
         Self {
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
+            streams: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    pub(crate) fn stream_driver(
+        &self,
+        capacity: usize,
+        diagnostics: AudioDiagnostics,
+        reclaim_rx: Receiver<Reclaim>,
+    ) -> Result<Arc<crate::stream::worker::StreamDriver>, crate::AudioError> {
+        let mut streams = self
+            .streams
+            .lock()
+            .expect("audio stream driver initialization");
+        if let Some(driver) = streams.as_ref() {
+            return Ok(Arc::clone(driver));
+        }
+        let driver = Arc::new(crate::stream::worker::StreamDriver::new(
+            capacity,
+            diagnostics,
+            reclaim_rx,
+        )?);
+        *streams = Some(Arc::clone(&driver));
+        Ok(driver)
     }
 
     pub(crate) fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {

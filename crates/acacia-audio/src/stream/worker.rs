@@ -90,10 +90,10 @@ impl StreamDriver {
     }
 
     #[cfg(target_arch = "wasm32")]
-    pub(crate) fn pump(&mut self) {
-        let web = self
+    pub(crate) fn pump(&self) {
+        let mut web = self
             .web
-            .get_mut()
+            .lock()
             .expect("web stream pump is game-thread owned");
         while let Ok(request) = web.receiver.try_recv() {
             web.set.open(request);
@@ -102,6 +102,10 @@ impl StreamDriver {
         web.set.pump(self.capacity * DECODE_FRAMES);
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/stream/worker.rs"]
+mod tests;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn run(

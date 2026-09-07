@@ -14,6 +14,7 @@ pub(super) fn drain_retired_runtime_commands(
     drained
 }
 
+#[cfg(target_arch = "wasm32")]
 pub(super) fn start_process_audio_reclaim_drainer() -> Result<(), String> {
     let receiver = PROCESS_AUDIO_RECLAIM_RX
         .lock()
@@ -33,17 +34,6 @@ pub(super) fn start_process_audio_reclaim_drainer() -> Result<(), String> {
         PROCESS_AUDIO_RECLAIM_DRAINER_STARTED.store(false, Ordering::Release);
         return Err(error);
     }
-    Ok(())
-}
-
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-fn spawn_process_audio_reclaim_drainer(
-    receiver: crossbeam_channel::Receiver<Reclaim>,
-) -> Result<(), String> {
-    std::thread::Builder::new()
-        .name("acacia-audio-reclaim".to_string())
-        .spawn(move || drain_reclaims_until_disconnected(receiver))
-        .map_err(|error| format!("failed to spawn reclaim thread: {error}"))?;
     Ok(())
 }
 
