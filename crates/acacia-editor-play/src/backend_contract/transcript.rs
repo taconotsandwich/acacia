@@ -308,6 +308,7 @@ fn failure(error: &PlayError) -> String {
         PlayError::NotActive => "not-active",
         PlayError::AlreadyActive => "already-active",
         PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
+        PlayError::NativeScriptsNotBuilt { .. } => "native-scripts-not-built",
         PlayError::Backend(_) => "backend",
     };
     format!("error {kind}: {error}")

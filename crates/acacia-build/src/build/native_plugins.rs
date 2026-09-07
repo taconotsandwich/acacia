@@ -115,8 +115,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         )?;
         if !embedded {
             let document = "rust-scripts.json";
-            snapshot_native_plugin_artifact(&inspected.document, &plugins_out.join(document))
-                .map_err(CliError::Other)?;
+            snapshot_native_plugin_artifact(&inspected.document, &plugins_out.join(document))?;
             script_manifests.insert("project-scripts".to_owned(), format!("plugins/{document}"));
         }
     }

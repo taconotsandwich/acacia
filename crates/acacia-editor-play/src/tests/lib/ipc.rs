@@ -19,7 +19,7 @@ const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 4] = [
+const ERROR_CASES: [fn() -> PlayError; 5] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
     || PlayError::NativePluginNotBuilt {
@@ -28,6 +28,10 @@ const ERROR_CASES: [fn() -> PlayError; 4] = [
         crate_dir: PathBuf::from("/game/plugins/ghost"),
     },
     || PlayError::backend("the engine refused"),
+    || PlayError::NativeScriptsNotBuilt {
+        project_root: PathBuf::from("/game"),
+        reason: "project Play image is missing".to_owned(),
+    },
 ];
 
 /// Every response variant that carries a `Result`, so one loop can drive each
@@ -90,6 +94,16 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
         (PlayError::Backend(decoded), PlayError::Backend(expected)) => {
             assert_eq!(decoded, expected, "a backend message must survive framing");
         }
+        (
+            PlayError::NativeScriptsNotBuilt {
+                project_root: decoded_root,
+                reason: decoded_reason,
+            },
+            PlayError::NativeScriptsNotBuilt {
+                project_root,
+                reason,
+            },
+        ) => assert_eq!((decoded_root, decoded_reason), (project_root, reason)),
         (
             PlayError::NativePluginNotBuilt {
                 plugin: decoded_plugin,
