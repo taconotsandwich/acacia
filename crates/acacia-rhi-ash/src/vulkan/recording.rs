@@ -150,6 +150,22 @@ pub(super) fn record_submission(
             },
         }
     }
+    for presentation in &schedule.presentations {
+        resources.retain_texture(device, presentation.texture)?;
+        // SAFETY: final transitions follow all rendering/copy commands; the texture is retained
+        // until completion and the acquired frame remains owned under the serialized API gate.
+        unsafe {
+            device.owner.raw().cmd_pipeline_barrier(
+                command_buffer,
+                presentation.source_stages,
+                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &[presentation.image],
+            );
+        }
+    }
     // SAFETY: recording began successfully, every referenced resource is retained, and no call
     // has invalidated command_buffer or its pool.
     unsafe { device.owner.raw().end_command_buffer(command_buffer) }

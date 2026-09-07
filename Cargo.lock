@@ -1876,6 +1876,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-rhi",
  "ash",
+ "libloading 0.9.0",
  "naga",
  "raw-window-handle",
  "spirv",

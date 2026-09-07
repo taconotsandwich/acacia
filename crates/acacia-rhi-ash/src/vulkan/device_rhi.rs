@@ -5,8 +5,8 @@ use acacia_rhi::{
     QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
     RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
     SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
-    SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
-    TextureViewHandle,
+    SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor, TextureHandle,
+    TextureViewDescriptor, TextureViewHandle,
 };
 
 use super::device::VulkanDevice;
@@ -75,7 +75,15 @@ impl RhiDevice for VulkanDevice {
     }
 
     fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
-        self.serialized(|| self.submit_impl(submission))
+        self.serialized(|| self.submit_impl(submission, &[]))
+    }
+
+    fn submit_with_present(
+        &self,
+        submission: OrderedSubmission,
+        surface_frames: &[SurfaceFrameHandle],
+    ) -> RhiResult<SubmissionId> {
+        self.serialized(|| self.submit_impl(submission, surface_frames))
     }
 
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {

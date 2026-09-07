@@ -1,7 +1,9 @@
 mod mapping;
+mod presentation;
 mod state;
 mod validation;
 
+pub(super) use presentation::PresentationBarrier;
 pub(super) use validation::{render_operation_flags, validate_render_pass_hazards};
 
 use std::{cmp::Ordering, sync::Mutex};
@@ -24,6 +26,7 @@ use super::{
 #[derive(Debug, Default)]
 pub(super) struct BarrierSchedule {
     pub batches: Vec<BarrierBatch>,
+    pub presentations: Vec<PresentationBarrier>,
 }
 
 #[derive(Debug)]
