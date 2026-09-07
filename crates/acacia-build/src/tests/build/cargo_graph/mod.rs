@@ -1,5 +1,7 @@
 use super::*;
 
+mod artifacts;
+
 type NodeSpec<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
 fn id(repr: &str) -> PackageId {
@@ -139,22 +141,28 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
     std::fs::write(plugin.join("Cargo.toml"), plugin_manifest).unwrap();
     let parsed = toml::from_str(plugin_manifest).unwrap();
 
-    assert!(plugin_directly_depends_on_rust_scripts(
-        &plugin,
-        "gameplay",
-        &parsed,
-        TargetPlatform::MacOS.fixed_rust_target().unwrap(),
-        false,
-    )
-    .unwrap());
-    assert!(!plugin_directly_depends_on_rust_scripts(
-        &plugin,
-        "gameplay",
-        &parsed,
-        TargetPlatform::Linux.fixed_rust_target().unwrap(),
-        false,
-    )
-    .unwrap());
+    assert!(
+        plugin_build_info(
+            &plugin,
+            "gameplay",
+            &parsed,
+            TargetPlatform::MacOS.fixed_rust_target().unwrap(),
+            false,
+        )
+        .unwrap()
+        .carries_rust_scripts
+    );
+    assert!(
+        !plugin_build_info(
+            &plugin,
+            "gameplay",
+            &parsed,
+            TargetPlatform::Linux.fixed_rust_target().unwrap(),
+            false,
+        )
+        .unwrap()
+        .carries_rust_scripts
+    );
 }
 
 #[test]

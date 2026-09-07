@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     ffi::OsString,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
 };
 
@@ -12,27 +12,59 @@ use crate::platform::{GraphicsBackend, TargetPlatform};
 
 use super::{BuildContext, CliError};
 
-pub(super) fn plugin_directly_depends_on_rust_scripts(
+pub(super) struct PluginBuildInfo {
+    pub carries_rust_scripts: bool,
+    pub target_directory: PathBuf,
+}
+
+pub(super) fn plugin_build_info(
     crate_dir: &Path,
     package_name: &str,
     cargo_manifest: &toml::Value,
     target_triple: &str,
     server: bool,
-) -> Result<bool, CliError> {
+) -> Result<PluginBuildInfo, CliError> {
+    let mut command = plugin_metadata_command(crate_dir, cargo_manifest, target_triple, server);
+    plugin_build_info_from_command(crate_dir, package_name, &mut command)
+}
+
+fn plugin_metadata_command(
+    crate_dir: &Path,
+    cargo_manifest: &toml::Value,
+    target_triple: &str,
+    server: bool,
+) -> Command {
     let manifest_path = crate_dir.join("Cargo.toml");
     let mut command = cargo_metadata_command(&manifest_path, target_triple);
+    command.current_dir(crate_dir);
     acacia_project::native_plugins::configure_native_plugin_server_build(
         &mut command,
         cargo_manifest,
         server,
     );
+    command
+}
+
+fn plugin_build_info_from_command(
+    crate_dir: &Path,
+    package_name: &str,
+    command: &mut Command,
+) -> Result<PluginBuildInfo, CliError> {
+    let manifest_path = crate_dir.join("Cargo.toml");
     let metadata = run_cargo_metadata(
-        &mut command,
+        command,
         &format!("native plugin '{package_name}' dependency graph"),
     )
     .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir, error))?;
     let package_id = package_id(&metadata, &manifest_path, package_name)?;
-    has_direct_normal_dependency(&metadata, &package_id, "acacia-script-rs")
+    Ok(PluginBuildInfo {
+        carries_rust_scripts: has_direct_normal_dependency(
+            &metadata,
+            &package_id,
+            "acacia-script-rs",
+        )?,
+        target_directory: metadata.target_directory.into_std_path_buf(),
+    })
 }
 
 pub(super) fn validate_generated_host_graph(

@@ -1,0 +1,104 @@
+use super::*;
+use crate::build::native_plugins::{
+    acquire_native_plugin_build_lock, native_plugin_dylib_output_path,
+};
+
+#[test]
+fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
+    let host = TargetPlatform::detect_host();
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
+    let version = Command::new(compiler).arg("-vV").output().unwrap();
+    assert!(version.status.success());
+    let version = String::from_utf8(version.stdout).unwrap();
+    let triple = version
+        .lines()
+        .find_map(|line| line.strip_prefix("host: "))
+        .unwrap();
+    for layout in ["workspace", "config", "absolute-env", "relative-env"] {
+        let directory = tempfile::tempdir().unwrap();
+        let workspace = directory.path().join("workspace");
+        let plugin = workspace.join("plugin");
+        let cargo_home = directory.path().join("cargo-home");
+        std::fs::create_dir_all(plugin.join("src")).unwrap();
+        std::fs::create_dir_all(plugin.join(".cargo")).unwrap();
+        std::fs::create_dir_all(&cargo_home).unwrap();
+        std::fs::write(
+            workspace.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"plugin\"]\nresolver = \"2\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            plugin.join("Cargo.toml"),
+            "[package]\nname = \"artifact-probe\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"cdylib\"]\n",
+        )
+        .unwrap();
+        std::fs::write(plugin.join("src/lib.rs"), "pub fn probe() -> u8 { 7 }\n").unwrap();
+        if layout != "workspace" {
+            std::fs::write(
+                plugin.join(".cargo/config.toml"),
+                "[build]\ntarget-dir = \"config-output\"\n",
+            )
+            .unwrap();
+        }
+        let environment_target = match layout {
+            "absolute-env" => Some(directory.path().join("absolute-output")),
+            "relative-env" => Some(PathBuf::from("relative-output")),
+            _ => None,
+        };
+        let expected = match layout {
+            "workspace" => workspace.join("target"),
+            "config" => plugin.join("config-output"),
+            "absolute-env" => directory.path().join("absolute-output"),
+            "relative-env" => plugin.join("relative-output"),
+            _ => unreachable!(),
+        };
+        let configure = |command: &mut Command| {
+            command
+                .env("CARGO_HOME", &cargo_home)
+                .env_remove("CARGO_TARGET_DIR")
+                .env_remove("CARGO_BUILD_TARGET_DIR");
+            if let Some(target) = &environment_target {
+                command.env("CARGO_TARGET_DIR", target);
+            }
+        };
+        let manifest =
+            toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
+        let mut metadata_command = plugin_metadata_command(&plugin, &manifest, triple, false);
+        configure(&mut metadata_command);
+        let info = plugin_build_info_from_command(&plugin, "artifact-probe", &mut metadata_command)
+            .unwrap();
+        assert!(!info.carries_rust_scripts);
+        assert_eq!(info.target_directory, expected, "layout {layout}");
+
+        let _lock =
+            acquire_native_plugin_build_lock(&info.target_directory, triple, "debug").unwrap();
+        assert!(expected
+            .join(format!(".acacia-native-plugin-{triple}-debug.lock"))
+            .is_file());
+        let mut build = cargo_command();
+        build
+            .args(["build", "--offline", "--target", triple])
+            .current_dir(&plugin);
+        configure(&mut build);
+        let result = build.output().unwrap();
+        assert!(
+            result.status.success(),
+            "layout {layout}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let artifact = native_plugin_dylib_output_path(
+            &info.target_directory,
+            "artifact-probe",
+            host,
+            triple,
+            "debug",
+        )
+        .unwrap();
+        assert!(
+            artifact.is_file(),
+            "layout {layout}: {}",
+            artifact.display()
+        );
+        assert!(!plugin.join("target").exists(), "layout {layout}");
+    }
+}
