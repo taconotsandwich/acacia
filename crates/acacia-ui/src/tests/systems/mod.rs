@@ -32,6 +32,7 @@ include!("controls_and_nine_slice.rs");
 include!("text_input_unicode.rs");
 include!("text_input_placeholder.rs");
 include!("text_input_selection.rs");
+include!("field_content.rs");
 include!("selection_fragment.rs");
 include!("text_input_clipboard.rs");
 include!("text_input_undo.rs");

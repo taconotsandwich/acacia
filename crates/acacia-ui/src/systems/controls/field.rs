@@ -21,7 +21,8 @@ pub(crate) fn text_input_hit(
     control: u32,
     position: [f32; 2],
 ) -> Option<TextHit> {
-    let layout = state.layout_rect(control)?;
+    let (layout, transform) = text_input_layout(state, control)?;
+    let position = transform.inverse()?.apply(position);
     let Some((shaped, text)) = text_input_shape(state, control) else {
         return Some(TextHit {
             offset: 0,
@@ -171,7 +172,7 @@ pub(crate) fn text_input_caret_rect(
     if !is_text_input(state.view(), control) {
         return None;
     }
-    let layout = state.layout_rect(control)?;
+    let (layout, transform) = text_input_layout(state, control)?;
     let style = state.style(control);
     let (shaped, text) = match text_input_shape(state, control) {
         Some((shaped, text)) => (Some(shaped), text),
@@ -189,7 +190,14 @@ pub(crate) fn text_input_caret_rect(
     } else {
         caret
     };
-    Some(text_input_caret(&line, shaped, text, caret))
+    let caret = text_input_caret(&line, shaped, text, caret);
+    let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
+    Some(LayoutResult {
+        x,
+        y,
+        width,
+        height,
+    })
 }
 
 pub(crate) fn vertical_text_hit(
@@ -200,7 +208,7 @@ pub(crate) fn vertical_text_hit(
     let (shaped, text) = text_input_shape(state, control)?;
     let selection = state.text_field(control)?.selection();
     let rect = shaped.caret_rect(text, selection.caret(), selection.affinity())?;
-    let layout = state.layout_rect(control)?;
+    let (layout, _) = text_input_layout(state, control)?;
     let align = state.style(control).text_align;
     let top = rect.top + rect.height * if down { 1.5 } else { -0.5 };
     let x = text_origin_x(&layout, align, shaped, rect.top) + rect.x
@@ -281,4 +289,20 @@ pub(crate) fn placeholder_color(style: &ComputedStyle) -> Color {
         a: style.color.a * PLACEHOLDER_ALPHA,
         ..style.color
     }
+}
+
+fn text_input_layout(
+    state: &MountedUiInstance,
+    control: u32,
+) -> Option<(LayoutResult, acacia_ui_style::Transform)> {
+    let coordinates = crate::systems::coordinates::absolute_node_coordinates(
+        state.view(),
+        &state.layout_tree,
+        &state.inline_layout,
+        control,
+    )?;
+    let node = state.nodes[control as usize].taffy_node?;
+    let content =
+        crate::systems::coordinates::content_rect(&state.layout_tree, node, coordinates.border_box);
+    Some((content, coordinates.transform))
 }

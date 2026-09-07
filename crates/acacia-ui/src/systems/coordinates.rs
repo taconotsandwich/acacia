@@ -181,3 +181,20 @@ pub(super) fn absolute_node_coordinates(
     }
     result
 }
+
+/// A node's own text uses the same resolved content box that Taffy gives its
+/// children, including percentage padding and border widths.
+pub(super) fn content_rect(
+    layout_tree: &LayoutTree,
+    node: taffy::NodeId,
+    border: LayoutResult,
+) -> LayoutResult {
+    let (x, y) = layout_tree.content_origin(node);
+    let (width, height) = layout_tree.content_box(node);
+    LayoutResult {
+        x: border.x + x,
+        y: border.y + y,
+        width,
+        height,
+    }
+}

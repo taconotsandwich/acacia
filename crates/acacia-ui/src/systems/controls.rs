@@ -267,6 +267,7 @@ pub(super) fn append_control_parts(
     view: MountedDom<'_>,
     idx: u32,
     layout: &LayoutResult,
+    text_layout: &LayoutResult,
     text_input: TextInputPaintState<'_>,
     opacity: f32,
 ) {
@@ -373,6 +374,7 @@ pub(super) fn append_control_parts(
             ));
         }
         Some(ControlKind::TextInput) if text_input.focused => {
+            let layout = text_layout;
             let shaped = text_input.shaped;
             let line = text_input_line(layout, style.text_align, style.font_size, shaped);
             let color = style.color;

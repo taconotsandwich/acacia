@@ -1,0 +1,109 @@
+#[test]
+fn field_content_padding_positions_placeholder_value_caret_and_pointer_together() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #f { width:200px; height:60px; box-sizing:border-box;
+            padding:4px 14px; border-width:2px; border-color:red;
+            font-size:20px; line-height:24px; }
+        </style><input id="f" placeholder="NAME">"#;
+    let (mut world, entity) = input_canvas(html, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    placeholder_frame(&mut world);
+    {
+        let state = canvas(&world, entity);
+        let shape = state.shaped_text.get(&input).unwrap();
+        let glyph = shape
+            .lines
+            .iter()
+            .flat_map(|line| &line.glyphs)
+            .find(|glyph| glyph.width > 0.0)
+            .unwrap();
+        let painted = node_glyphs(&world, entity, input);
+        assert_close(
+            painted[0].position[0] - glyph.x - glyph.raster_offset[0],
+            16.0,
+            "placeholder content x",
+        );
+        assert_close(
+            painted[0].position[1] - glyph.y - glyph.raster_offset[1],
+            6.0,
+            "placeholder content y",
+        );
+    }
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+    pointer_frame(&mut world, [20.0, 14.0], &[]);
+    type_frame(&mut world, [20.0, 14.0], "abcdef");
+    key_frame(&mut world, [20.0, 14.0], &[]);
+    assert_close(
+        caret_x_at(&mut world, entity, input, 0),
+        16.0,
+        "caret content x",
+    );
+    let x = caret_x_at(&mut world, entity, input, 3);
+    let platform_caret =
+        crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
+    assert_close(platform_caret.x, x, "platform caret x");
+    assert_close(platform_caret.y, 6.0, "platform caret y");
+    tap_keys(&mut world, &[], &["End"]);
+    pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).selection().caret(), 3);
+}
+
+#[test]
+fn field_content_width_wraps_multiline_text_inside_padding() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #f { width:180px; height:150px; box-sizing:border-box;
+            padding:4px 40px; border-width:2px; font-size:20px; line-height:24px; }
+        </style><textarea id="f"></textarea>"#;
+    let (mut world, entity) = input_canvas(html, 300, 200);
+    let input = node_index(&world, entity, "#f");
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let element = state.element_handle("f").unwrap();
+        crate::set_presentation_text(state, element, "one two three four five").unwrap();
+    }
+    placeholder_frame(&mut world);
+    let state = canvas(&world, entity);
+    let shape = state.shaped_text.get(&input).unwrap();
+    assert!(shape.lines.len() > 1);
+    assert!(
+        shape.width <= 96.5,
+        "text must wrap to content width: {}",
+        shape.width
+    );
+}
+
+#[test]
+fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #f { width:200px; height:60px; padding:4px 14px; border-width:2px;
+            font-size:20px; line-height:24px; transform-origin:0 0;
+            transform:translate(20px, 20px) scale(2); }
+        </style><input id="f">"#;
+    let (mut world, entity) = input_canvas(html, 600, 300);
+    let input = node_index(&world, entity, "#f");
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let element = state.element_handle("f").unwrap();
+        crate::set_presentation_text(state, element, "abcdef").unwrap();
+    }
+    placeholder_frame(&mut world);
+    let state = canvas(&world, entity);
+    let caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
+    assert_close(caret.x, 52.0, "transformed padded caret x");
+    assert_close(caret.y, 32.0, "transformed padded caret y");
+    let shape = state.shaped_text.get(&input).unwrap();
+    let next = shape
+        .caret_rect("abcdef", 1, acacia_ui_text::TextAffinity::Downstream)
+        .unwrap();
+    let hit = crate::systems::controls::text_input_hit(&state, input, [52.0 + 2.0 * next.x, 33.0])
+        .unwrap();
+    assert_eq!(
+        hit.offset, 1,
+        "the transformed painted caret must hit the same character"
+    );
+}

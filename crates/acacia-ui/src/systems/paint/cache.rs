@@ -114,6 +114,7 @@ fn paint_backdrop(
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
     inline_layout: &crate::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
     idx: u32,
@@ -152,16 +153,36 @@ fn emit_cached_node_geometry(
         }
         geometry
     } else {
-        emit_node_geometry_with_opacity(
+        let own_text = crate::systems::controls::is_text_input(view, idx)
+            || crate::systems::controls::select::is_select(view, idx);
+        let shaped = shaped_text.get(&idx);
+        let mut geometry = emit_node_geometry_with_opacity(
             view.style(idx),
             absolute_layout,
-            shaped_text.get(&idx),
+            if own_text { None } else { shaped },
             opacity,
             positioned,
             text_color,
             replaced,
             selected,
-        )
+        );
+        if let (true, Some(shaped), Some(node)) =
+            (own_text, shaped, view.nodes[idx as usize].taffy_node)
+        {
+            let content =
+                crate::systems::coordinates::content_rect(layout_tree, node, *absolute_layout);
+            super::geometry::append_shaped_text(
+                &mut geometry,
+                view.style(idx),
+                &content,
+                shaped,
+                opacity,
+                positioned,
+                text_color.unwrap_or(view.style(idx).color),
+                selected,
+            );
+        }
+        geometry
     }
 }
 
@@ -308,6 +329,7 @@ pub(super) fn paint_node_cached(
             let emitted_at = promoted.map_or(style.opacity, |_| 1.0);
             let mut geometry = emit_cached_node_geometry(
                 view,
+                layout_tree,
                 inline_layout,
                 shaped_text,
                 idx,
@@ -316,11 +338,17 @@ pub(super) fn paint_node_cached(
                 placeholder_color,
                 selected_run.as_ref(),
             );
+            let text_layout = view.nodes[idx as usize]
+                .taffy_node
+                .map_or(absolute_layout, |node| {
+                    crate::systems::coordinates::content_rect(layout_tree, node, absolute_layout)
+                });
             crate::systems::controls::append_control_parts(
                 &mut geometry,
                 view,
                 idx,
                 &absolute_layout,
+                &text_layout,
                 text_input_paint,
                 emitted_at,
             );

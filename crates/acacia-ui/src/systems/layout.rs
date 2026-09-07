@@ -517,7 +517,7 @@ fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut
         let Some(taffy_id) = state.nodes[i].taffy_node else {
             continue;
         };
-        let box_width = state.layout_tree.layout(taffy_id).width;
+        let box_width = state.layout_tree.content_box(taffy_id).0;
         let mut field_style = state.style(control).clone();
         field_style.white_space =
             if crate::systems::controls::field_variant::is_multiline(state.view(), control) {
