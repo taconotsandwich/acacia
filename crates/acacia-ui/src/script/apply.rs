@@ -36,7 +36,8 @@ use crate::presentation::{
     set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
     set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
     set_presentation_text, set_presentation_visible, try_presentation_close_popup,
-    try_presentation_focus, try_presentation_open_popup, UiBindingWrite,
+    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
+    UiBindingWrite,
 };
 
 /// Apply `commands` and answer one result per command, in the same order.
@@ -200,7 +201,20 @@ fn apply_one(
             args.changes,
             arena,
         ),
-        Command::TryScrollIntoView(_) => Err(UiCommandError::PropertyNotWritable),
+        Command::TryScrollIntoView(args) => {
+            let canvas = owner(store, args.element)?;
+            let state = store
+                .get_mut(canvas)
+                .ok_or(UiCommandError::UnknownElement)?;
+            changed(try_presentation_scroll_into_view(
+                state,
+                stream,
+                canvas,
+                args.element,
+                args.block,
+                args.inline,
+            ))
+        }
     }
 }
 

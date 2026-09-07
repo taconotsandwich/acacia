@@ -7,10 +7,11 @@ use acacia_ui_api::{
     UiCommandBindingValue, UiCommandCollectionChanges, UiCommandCollectionRecords,
     UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass,
     UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys,
-    UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetState, UiCommandTargetStateFlag,
-    UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection,
-    UiElementId, UiFocusDirection, UiOptionCollectionKey, UiOptionI64, UiPresentationCommand,
-    UiPresentationCommandData, UiPropertyId, UiStateId, UiStyleValue, UiValue,
+    UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
+    UiCommandTargetStateFlag, UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow,
+    UiCommandWindowDirection, UiElementId, UiFocusDirection, UiOptionCollectionKey, UiOptionI64,
+    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiScrollAlignment, UiStateId,
+    UiStyleValue, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -443,6 +444,25 @@ impl UiPresentationCommands {
     /// Read an element's box.
     pub fn get_element_rect(&mut self, element: UiElementId) -> UiCommandId {
         self.target(element, UiPresentationCommandData::TryGetElementRect)
+    }
+
+    /// Bring an element into view through the ordinary ancestor scroll state.
+    pub fn scroll_into_view(
+        &mut self,
+        element: UiElementId,
+        block: UiScrollAlignment,
+        inline: UiScrollAlignment,
+    ) -> UiCommandId {
+        let command = self.claim();
+        self.push(
+            command,
+            UiPresentationCommandData::TryScrollIntoView(UiCommandTargetScroll {
+                command,
+                element,
+                block,
+                inline,
+            }),
+        )
     }
 
     /// Read one binding slot.

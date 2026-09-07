@@ -82,7 +82,10 @@ fn a_write_is_visible_to_a_read_queued_behind_it_in_the_same_frame() {
     let caption = element(&world, canvas, "caption");
 
     let (write, read) = queue(&mut world, |commands| {
-        (commands.set_text(caption, "new"), commands.get_text(caption))
+        (
+            commands.set_text(caption, "new"),
+            commands.get_text(caption),
+        )
     });
     frame(&mut world);
 
@@ -158,53 +161,6 @@ fn a_control_refuses_a_facet_it_does_not_have() {
         "a label is not a toggle, and asking it whether it is checked is \
          refused rather than answered with a default"
     );
-}
-
-#[test]
-fn a_command_the_manifest_declares_but_this_runtime_does_not_implement_is_refused() {
-    use acacia_ui_api::{
-        UiCommandTargetScroll, UiPresentationCommand, UiPresentationCommandData, UiScrollAlignment,
-    };
-
-    let (world, canvas) = world(CONTROLS);
-    let caption = element(&world, canvas, "caption");
-    let command = UiCommandId::new(1);
-    let declared = [(
-        "scroll into view",
-        UiPresentationCommandData::TryScrollIntoView(UiCommandTargetScroll {
-            command,
-            element: caption,
-            block: UiScrollAlignment::Nearest,
-            inline: UiScrollAlignment::Nearest,
-        }),
-    )];
-
-    for (what, data) in declared {
-        let mut out = UiMessageArena::new();
-        let resources = world.resources();
-        let mut store = resources
-            .borrow_mut::<UiDocumentStore>()
-            .expect("the store is present");
-        let results = super::apply::apply_commands(
-            &world,
-            &mut store,
-            None,
-            &[UiPresentationCommand::new(data)],
-            &[],
-            &mut out,
-        );
-        assert_eq!(
-            results
-                .first()
-                .expect("one command is one result")
-                .error
-                .get(),
-            Some(UiCommandError::PropertyNotWritable),
-            "the manifest declares how to {what} and this runtime does not \
-             implement it, which is refused in the closed terms rather than \
-             silently dropped"
-        );
-    }
 }
 
 // -----------------------------------------------------------------------

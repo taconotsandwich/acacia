@@ -29,6 +29,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 
 include!("commands.rs");
+include!("scroll.rs");
 include!("geometry.rs");
 include!("snapshot.rs");
 include!("actions.rs");
