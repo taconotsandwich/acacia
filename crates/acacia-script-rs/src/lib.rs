@@ -91,10 +91,6 @@ pub mod schedule;
 pub mod storage;
 pub mod teardown;
 
-// The slot for the native, non-ABI script and data records the registration
-// lane fills. Empty until then.
-pub mod record;
-
 // The two renderers of the canonical JSON manifest an image publishes about its
 // own scripts - from this image's linked-in records, or from the host tables a
 // loaded plugin's manifest was registered into. The document itself is
