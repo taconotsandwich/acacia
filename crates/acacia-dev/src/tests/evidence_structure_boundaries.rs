@@ -26,6 +26,7 @@ const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("fast.editor-tests", "acacia_editor"),
     ("fast.editor-runtime-tests", "acacia_editor_runtime"),
     ("fast.play-child-tests", "acacia_play_child"),
+    ("fast.script-rs-doc-tests", "acacia_script_rs"),
     ("physics.3d-api", "acacia_physics3d"),
     ("physics.2d-api", "acacia_physics2d"),
     ("physics.3d-rapier", "acacia_physics3d_rapier"),

@@ -404,9 +404,13 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .iter()
         .any(|step| step.name == "editor runtime ordinary tests"));
     assert!(steps.iter().any(|step| step.name == "ECS ordinary tests"));
-    assert!(steps
-        .iter()
-        .any(|step| step.name == "Rust scripting ordinary tests"));
+    for id in [
+        "fast.script-rs-tests",
+        "fast.script-rs-parallel-tests",
+        "fast.script-rs-doc-tests",
+    ] {
+        assert!(steps.iter().any(|step| step.id.as_str() == id));
+    }
     let editor_shell = steps
         .iter()
         .find(|step| step.name == "editor shell unit tests")

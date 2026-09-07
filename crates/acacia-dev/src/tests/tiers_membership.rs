@@ -69,7 +69,7 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
         vec!["test", "-p", "acacia-ecs", "--features", "dimension-2d"]
     );
     assert_eq!(
-        promoted_suite_targets(ecs),
+        promoted_suite_targets(ecs, true),
         vec![
             CargoTestTarget::Lib,
             CargoTestTarget::IntegrationTest("integration"),
@@ -98,7 +98,7 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
             .env
             .contains(&("ACACIA_TEST_SCRIPT_EXECUTOR", executor)));
         assert_eq!(
-            promoted_suite_targets(script_rs),
+            promoted_suite_targets(script_rs, false),
             vec![
                 CargoTestTarget::Lib,
                 CargoTestTarget::IntegrationTest("plugin"),
@@ -106,6 +106,16 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
             ]
         );
     }
+
+    let docs = steps
+        .iter()
+        .find(|step| step.id.as_str() == "fast.script-rs-doc-tests")
+        .expect("the headless gate must retain Rust scripting doctests");
+    assert_eq!(docs.args, vec!["test", "-p", "acacia-script-rs", "--doc"]);
+    assert_eq!(
+        promoted_suite_targets(docs, false),
+        vec![CargoTestTarget::DocTests("acacia_script_rs")]
+    );
 
     // A promoted package leaves the generated breadth partition, so each suite
     // is executed once by a reviewed command instead of twice under two.
@@ -118,16 +128,17 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
     }
 }
 
-fn promoted_suite_targets(step: &Step) -> Vec<CargoTestTarget> {
+fn promoted_suite_targets(step: &Step, package_wide: bool) -> Vec<CargoTestTarget> {
     let EvidencePolicy::LibtestTarget(target) = &step.evidence_policy else {
         panic!(
             "{} must qualify on exact libtest evidence",
             step.id.as_str()
         );
     };
-    assert!(
+    assert_eq!(
         target.selection.package_wide,
-        "{} must claim Cargo's whole package-wide target set",
+        package_wide,
+        "{} must qualify the target set its Cargo command actually selects",
         step.id.as_str()
     );
     target
