@@ -3,6 +3,3 @@ name = "acacia-ui-controls"
 version = "0.1.0"
 edition = "2021"
 publish = false
-
-[dependencies]
-unicode-segmentation.workspace = true

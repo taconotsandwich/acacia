@@ -2381,9 +2381,6 @@ dependencies = [
 [[package]]
 name = "acacia-ui-controls"
 version = "0.1.0"
-dependencies = [
- "unicode-segmentation",
-]
 
 [[package]]
 name = "acacia-ui-core"

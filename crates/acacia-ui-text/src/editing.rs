@@ -97,5 +97,5 @@ fn next_grapheme_boundary(text: &str, byte: usize) -> usize {
 }
 
 #[cfg(test)]
-#[path = "tests/text/mod.rs"]
+#[path = "tests/editing/mod.rs"]
 mod tests;
