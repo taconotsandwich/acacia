@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "marker_boundaries.rs"]
+mod marker_boundaries;
+
 #[test]
 fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());

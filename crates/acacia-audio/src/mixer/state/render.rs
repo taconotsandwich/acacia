@@ -321,8 +321,10 @@ fn render_voice_to_scratch(
             );
             let decoded_frames = scratch.decoded.len() / clip_channels;
             let rendered_frames = scratch.channel_matched.len() / shape.channels;
-            let next_source_position = voice.resample_phase
-                + rendered_frames as f64 * effective_src_rate as f64 / shape.sample_rate as f64;
+            let next_source_position = resample::snap_source_frame(
+                voice.resample_phase
+                    + rendered_frames as f64 * effective_src_rate as f64 / shape.sample_rate as f64,
+            );
             let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
             voice.resample_phase = next_source_position - consumed_frames as f64;
             let next_frame = start_frame.saturating_add(consumed_frames);

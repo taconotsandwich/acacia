@@ -1,3 +1,4 @@
+use crate::resample::snap_source_frame as snap_frame;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -19,6 +20,7 @@ pub(crate) struct RenderProgress {
 
 struct Markers {
     positions: Box<[(f64, u32)]>,
+    sample_rate: f64,
     sender: crossbeam_channel::Sender<VoiceMarker>,
     receiver: crossbeam_channel::Receiver<VoiceMarker>,
     dropped: AtomicU64,
@@ -41,7 +43,7 @@ impl PlaybackTimeline {
                 .enumerate()
                 .map(|(index, position)| {
                     (
-                        (f64::from(*position) * f64::from(rate)).round() / f64::from(rate),
+                        (f64::from(*position) * f64::from(rate)).round(),
                         index as u32,
                     )
                 })
@@ -51,6 +53,7 @@ impl PlaybackTimeline {
                 crossbeam_channel::bounded((positions.len() * 4).clamp(64, 4096));
             Markers {
                 positions: positions.into_boxed_slice(),
+                sample_rate: f64::from(rate),
                 sender,
                 receiver,
                 dropped: AtomicU64::new(0),
@@ -108,10 +111,17 @@ impl PlaybackTimeline {
         if progress.frames == 0 || advanced <= 0.0 {
             return;
         }
-        let mut start = progress.start + self.offset;
-        let mut remaining = advanced;
+        let mut start = snap_frame((progress.start + self.offset) * markers.sample_rate);
+        let mut remaining = snap_frame(advanced * markers.sample_rate);
         let mut traversed = 0.0;
-        let region = progress.loop_region.filter(|_| progress.looping);
+        let step = progress.step * markers.sample_rate;
+        let region = progress
+            .loop_region
+            .filter(|_| progress.looping)
+            .map(|region| {
+                snap_frame(region.start * markers.sample_rate)
+                    ..snap_frame(region.end * markers.sample_rate)
+            });
         let mut include_start = !markers.started.swap(true, Ordering::Relaxed);
         loop {
             if markers.sender.is_full() {
@@ -124,7 +134,7 @@ impl PlaybackTimeline {
             let length = region.as_ref().map_or(remaining, |region| {
                 remaining.min((region.end - start).max(0.0))
             });
-            let end = start + length;
+            let end = snap_frame(start + length);
             let wraps = region.as_ref().is_some_and(|region| end >= region.end);
             let first = markers.positions.partition_point(|(position, _)| {
                 *position < start || (!include_start && *position == start)
@@ -133,7 +143,7 @@ impl PlaybackTimeline {
                 if position > end || (wraps && position == end) {
                     break;
                 }
-                let frame = ((traversed + position - start) / progress.step - 1e-7)
+                let frame = ((traversed + position - start) / step - 1e-7)
                     .ceil()
                     .max(0.0) as usize;
                 if frame > progress.frames {
@@ -150,7 +160,7 @@ impl PlaybackTimeline {
                     markers.dropped.fetch_add(1, Ordering::Relaxed);
                 }
             }
-            remaining = (remaining - length).max(0.0);
+            remaining = snap_frame((remaining - length).max(0.0));
             traversed += length;
             let Some(region) = &region else {
                 break;

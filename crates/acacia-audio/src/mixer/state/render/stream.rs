@@ -105,8 +105,10 @@ pub(super) fn render_stream(
         );
     }
     let underrun_frames = stream.underrun_frames() - underruns_before;
-    let next_source = voice.resample_phase
-        + rendered as f64 * f64::from(source_rate) / f64::from(shape.sample_rate);
+    let next_source = resample::snap_source_frame(
+        voice.resample_phase
+            + rendered as f64 * f64::from(source_rate) / f64::from(shape.sample_rate),
+    );
     let consumed = (next_source.floor() as usize).min(scratch.decoded.len() / channels);
     voice.resample_phase = next_source - consumed as f64;
     let mut finished;

@@ -1,3 +1,14 @@
+pub(crate) fn snap_source_frame(position: f64) -> f64 {
+    // A fractional resampling step can land a few ULPs from an integral source
+    // frame. Share that boundary between playback, loop wrapping, and markers.
+    let integer = position.round();
+    if (position - integer).abs() <= 32.0 * f64::EPSILON * position.abs().max(1.0) {
+        integer
+    } else {
+        position
+    }
+}
+
 pub(crate) fn streaming_input_frames(
     output_frames: usize,
     source_phase: f64,
