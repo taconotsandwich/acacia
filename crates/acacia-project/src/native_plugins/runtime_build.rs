@@ -102,6 +102,11 @@ pub fn build_runtime_plugins(
         artifacts.push(artifact);
     }
     if !scripts.is_empty() {
+        if should_cancel() {
+            return Err(NativePluginError::BuildCancelled {
+                plugin: "project-play".to_owned(),
+            });
+        }
         let image =
             super::play_image::PlayImageBuild::generate(&project_dir, &scripts, None, false, false)
                 .map_err(|message| NativePluginError::BuildFailed {
@@ -113,6 +118,11 @@ pub fn build_runtime_plugins(
             return Err(NativePluginError::BuildFailed {
                 plugin: "project-play".to_owned(),
                 message: build_failure_message(&output),
+            });
+        }
+        if should_cancel() {
+            return Err(NativePluginError::BuildCancelled {
+                plugin: "project-play".to_owned(),
             });
         }
         let image = image

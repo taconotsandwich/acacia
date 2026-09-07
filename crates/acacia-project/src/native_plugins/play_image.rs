@@ -24,7 +24,7 @@ impl ProjectPlayImage {
         let path = image_root(&project_root).join("current.json");
         let bytes = std::fs::read(&path)
             .map_err(|error| format!("read project Play image {}: {error}", path.display()))?;
-        let image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        let mut image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
         let manifest = crate::manifest::ProjectManifest::load(&project_root)
             .map_err(|error| error.to_string())?;
         let expected = super::resolve_native_plugins(&project_root, &manifest)
@@ -33,11 +33,23 @@ impl ProjectPlayImage {
             .filter(|plugin| plugin.carries_rust_scripts())
             .map(|plugin| plugin.crate_dir)
             .collect::<Vec<_>>();
-        let owned = image_root(&project_root).join("images");
+        let owned = image_root(&project_root)
+            .join("images")
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
+        image.executable = image
+            .executable
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
+        image.manifest = image
+            .manifest
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
         if image.project_root != project_root
             || image.script_crates != expected
             || !image.executable.starts_with(&owned)
             || !image.manifest.starts_with(&owned)
+            || image.executable.parent() != image.manifest.parent()
             || !image.executable.is_file()
             || !image.manifest.is_file()
         {
@@ -79,6 +91,15 @@ impl PlayImageBuild {
         let (manifest, main) = render(plugins, server)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
+        let cargo_lock = root.join("source/Cargo.lock");
+        if !cargo_lock.exists() {
+            let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .and_then(Path::parent)
+                .ok_or("engine workspace directory is missing")?;
+            std::fs::copy(workspace.join("Cargo.lock"), &cargo_lock)
+                .map_err(|error| error.to_string())?;
+        }
         let mut binary = root.join("target");
         if let Some(target) = target {
             binary.push(target);
@@ -131,7 +152,12 @@ impl PlayImageBuild {
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         let executable = directory.join(format!("{IMAGE_NAME}{}", std::env::consts::EXE_SUFFIX));
         if !executable.is_file() {
-            std::fs::copy(&self.binary, &executable).map_err(|error| error.to_string())?;
+            let pending = directory.join("executable.pending");
+            std::fs::copy(&self.binary, &pending).map_err(|error| error.to_string())?;
+            std::fs::rename(&pending, &executable).map_err(|error| error.to_string())?;
+        }
+        if hash_file(&executable).map_err(|error| error.to_string())? != digest {
+            return Err("published project Play executable does not match its build".to_owned());
         }
         let manifest = directory.join("scripts.json");
         let mut command = Command::new(&executable);
@@ -142,21 +168,26 @@ impl PlayImageBuild {
             command,
             &|| started.elapsed() >= std::time::Duration::from_secs(60),
         )
-        .map_err(|error| {
-            format!("project Play metadata did not complete within its 60-second limit: {error}")
-        })?;
+        .map_err(|error| format!("project Play metadata failed (60-second limit): {error}"))?;
         if !output.status.success() {
             return Err(format!(
                 "project Play metadata failed: {}",
                 String::from_utf8_lossy(&output.stderr)
             ));
         }
+        let bytes = std::fs::read(&manifest)
+            .map_err(|error| format!("read project Play metadata: {error}"))?;
+        serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
+            .map_err(|error| format!("invalid project Play metadata: {error}"))?;
         let image = ProjectPlayImage {
             executable,
             manifest,
             project_root: self.project_root.clone(),
             script_crates: self.script_crates.clone(),
         };
+        if self.server {
+            return Ok(image);
+        }
         let bytes = serde_json::to_vec(&image).map_err(|error| error.to_string())?;
         let pending = self.root.join("current.pending");
         std::fs::write(&pending, bytes).map_err(|error| error.to_string())?;
@@ -200,6 +231,16 @@ fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, Str
         ])),
     );
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
+    let workspace = crates
+        .parent()
+        .ok_or("engine workspace directory is missing")?;
+    let workspace_manifest =
+        std::fs::read_to_string(workspace.join("Cargo.toml")).map_err(|error| error.to_string())?;
+    let workspace_manifest: toml::Table =
+        toml::from_str(&workspace_manifest).map_err(|error| error.to_string())?;
+    if let Some(profiles) = workspace_manifest.get("profile") {
+        manifest.insert("profile".into(), profiles.clone());
+    }
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-play-child".into(),
@@ -256,3 +297,7 @@ fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, Str
         main,
     ))
 }
+
+#[cfg(all(test, unix))]
+#[path = "../tests/native_plugins/play_image.rs"]
+mod tests;

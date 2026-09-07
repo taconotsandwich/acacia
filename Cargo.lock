@@ -1769,6 +1769,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-paths",
+ "acacia-script-manifest",
  "serde",
  "serde_json",
  "tempfile",

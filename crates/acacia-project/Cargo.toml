@@ -12,6 +12,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-core = { path = "../acacia-core" }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-paths = { path = "../acacia-paths" }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
