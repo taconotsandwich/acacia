@@ -40,17 +40,17 @@ fn encode_qoa(samples: &[i16]) -> Vec<u8> {
             write_lms(&mut bytes, state);
         }
         for slice_start in (0..frame_samples).step_by(SLICE_LEN) {
-            for channel in 0..CHANNELS {
+            for (channel, state) in lms.iter_mut().enumerate() {
                 let (slice, next_lms) = encode_slice(
                     samples,
                     frame_start,
                     frame_samples,
                     slice_start,
                     channel,
-                    lms[channel],
+                    *state,
                 );
                 bytes.extend_from_slice(&slice.to_be_bytes());
-                lms[channel] = next_lms;
+                *state = next_lms;
             }
         }
     }
