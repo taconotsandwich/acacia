@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+#[path = "monitor/timing.rs"]
+mod timing;
+
 use crate::{
     AudioClip, AudioCommand, AudioConfig, AudioState, Fade, MixerEngine, PlayOptions,
     PlaybackState, VoiceId, VoiceMonitor, VoiceStart, VoiceState,

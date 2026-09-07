@@ -3,6 +3,11 @@ use std::sync::{
     Arc,
 };
 
+mod timeline;
+use timeline::PlaybackTimeline;
+pub(crate) use timeline::RenderProgress;
+pub use timeline::VoiceMarker;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PlaybackState {
@@ -33,11 +38,16 @@ pub struct VoiceStatus {
 }
 
 #[derive(Clone)]
-pub struct VoiceMonitor(Arc<AtomicU64>);
+pub struct VoiceMonitor(Arc<MonitorData>);
+
+struct MonitorData {
+    status: AtomicU64,
+    timeline: PlaybackTimeline,
+}
 
 impl Default for VoiceMonitor {
     fn default() -> Self {
-        Self(Arc::new(AtomicU64::new(0)))
+        Self::new(&[], 48_000, 0.0, 0.0)
     }
 }
 
@@ -54,8 +64,35 @@ impl PartialEq for VoiceMonitor {
 }
 
 impl VoiceMonitor {
+    pub(crate) fn new(markers: &[f32], rate: u32, start: f64, offset: f64) -> Self {
+        Self(Arc::new(MonitorData {
+            status: AtomicU64::new(0),
+            timeline: PlaybackTimeline::new(markers, rate, start, offset),
+        }))
+    }
+
+    pub fn position_seconds(&self) -> f64 {
+        self.0.timeline.position()
+    }
+    pub fn played_seconds(&self) -> f64 {
+        self.0.timeline.played()
+    }
+    pub fn sustaining(&self) -> bool {
+        self.0.timeline.sustaining()
+    }
+    pub fn poll_marker(&self) -> Option<VoiceMarker> {
+        self.0.timeline.poll_marker()
+    }
+    pub fn dropped_markers(&self) -> u64 {
+        self.0.timeline.dropped()
+    }
+
+    pub(crate) fn record_progress(&self, progress: RenderProgress) {
+        self.0.timeline.record(progress);
+    }
+
     pub fn read(&self) -> VoiceStatus {
-        let packed = self.0.load(Ordering::Acquire);
+        let packed = self.0.status.load(Ordering::Acquire);
         let state = match packed & 15 {
             0 => PlaybackState::Pending,
             1 => PlaybackState::Scheduled,
@@ -75,16 +112,18 @@ impl VoiceMonitor {
 
     pub(crate) fn update(&self, state: PlaybackState, sample: u64) {
         let next = (sample.min(u64::MAX >> 4) << 4) | state as u64;
-        let mut current = self.0.load(Ordering::Acquire);
+        let mut current = self.0.status.load(Ordering::Acquire);
         loop {
             let old_state = current & 15;
             if old_state >= PlaybackState::Finished as u64 || old_state == state as u64 {
                 return;
             }
-            match self
-                .0
-                .compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
-            {
+            match self.0.status.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }

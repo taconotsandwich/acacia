@@ -28,6 +28,7 @@ struct RenderCallbackShape {
     sample_rate: u32,
     sample_count: usize,
     max_pitch: f32,
+    dsp_sample: u64,
 }
 
 impl MixerEngine {
@@ -107,6 +108,7 @@ impl MixerEngine {
             sample_rate,
             sample_count,
             max_pitch,
+            dsp_sample: dispatch_sample,
         };
 
         let mut finished_voices = 0;
@@ -256,6 +258,17 @@ fn render_voice_to_scratch(
     };
     let pitch = (voice.pitch * doppler).clamp(1.0 / 16.0, shape.max_pitch);
     let effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
+    let progress_start = (voice.playback_position / clip_channels) as f64 + voice.resample_phase;
+    let progress_loop = voice.loop_region.clone().or_else(|| {
+        if let VoiceSampleSource::Buffer(data) = &voice.sample_source {
+            voice
+                .looping
+                .then_some(0..(data.len() / clip_channels) as u64)
+        } else {
+            None
+        }
+    });
+    let source_frames = shape.frames.min(stop_frame.unwrap_or(usize::MAX));
     scratch.clear();
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
@@ -278,7 +291,7 @@ fn render_voice_to_scratch(
                 return VoiceRenderResult::Finished;
             }
             let input_frames = streaming_input_frames(
-                shape.frames,
+                source_frames,
                 voice.resample_phase,
                 effective_src_rate,
                 shape.sample_rate,
@@ -302,7 +315,7 @@ fn render_voice_to_scratch(
                     output_rate: shape.sample_rate,
                     source_phase: voice.resample_phase,
                     output_channels: shape.channels,
-                    max_output_frames: shape.frames,
+                    max_output_frames: source_frames,
                 },
                 &mut scratch.channel_matched,
             );
@@ -326,7 +339,15 @@ fn render_voice_to_scratch(
             (!voice.looping && next_frame >= total_frames, 0)
         }
         VoiceSampleSource::Stream(_) => {
-            match stream::render_stream(voice, shape, effective_src_rate, scratch) {
+            match stream::render_stream(
+                voice,
+                RenderCallbackShape {
+                    frames: source_frames,
+                    ..shape
+                },
+                effective_src_rate,
+                scratch,
+            ) {
                 stream::StreamRenderResult::Finished => return VoiceRenderResult::Finished,
                 stream::StreamRenderResult::Skipped => return VoiceRenderResult::Skipped,
                 stream::StreamRenderResult::Rendered {
@@ -337,6 +358,22 @@ fn render_voice_to_scratch(
         }
     };
 
+    if source_finished {
+        voice.resample_phase = 0.0;
+    }
+    if let Some(monitor) = &voice.monitor {
+        let rate = f64::from(voice.clip_sample_rate);
+        monitor.record_progress(crate::voice::monitor::RenderProgress {
+            start: progress_start / rate,
+            end: ((voice.playback_position / clip_channels) as f64 + voice.resample_phase) / rate,
+            step: f64::from(effective_src_rate) / f64::from(shape.sample_rate) / rate,
+            frames: scratch.channel_matched.len() / shape.channels,
+            dsp_sample: shape.dsp_sample,
+            loop_region: progress_loop
+                .map(|region| region.start as f64 / rate..region.end as f64 / rate),
+            looping: voice.looping,
+        });
+    }
     scratch.processed.resize(shape.sample_count, 0.0);
     apply_voice_gains(voice, shape, listener, scratch, spatial_state);
     if source_finished && voice.spatial.is_some() && shape.channels == 2 {

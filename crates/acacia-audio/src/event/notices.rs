@@ -39,6 +39,9 @@ pub(super) struct Notices {
 }
 
 impl Notices {
+    pub(super) fn record_dropped(&mut self, count: u64) {
+        self.dropped = self.dropped.saturating_add(count);
+    }
     pub fn push(&mut self, notice: AudioNotice) {
         if self.rust.len() == MAX_PENDING_NOTICES {
             self.rust.pop_front();

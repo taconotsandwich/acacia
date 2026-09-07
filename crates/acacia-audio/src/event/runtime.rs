@@ -150,6 +150,7 @@ impl AudioEvents {
         instance.start_sample = None;
         instance.last_sample = None;
         instance.timeline = 0.0;
+        instance.played_seconds = 0.0;
         instance.initial_markers_sent = false;
         instance.pending_clip = None;
         instance.spawned = 0;

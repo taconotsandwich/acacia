@@ -4,6 +4,9 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+#[path = "runtime/timing.rs"]
+mod timing;
+
 struct Harness {
     events: AudioEvents,
     audio: AudioState,

@@ -103,4 +103,4 @@ pub use voice::{
 mod tests;
 
 pub use spatial::{cone::DirectionalCone, hrtf::Spatializer, occlusion::OcclusionParams};
-pub use voice::monitor::{PlaybackState, VoiceMonitor, VoiceStatus};
+pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};

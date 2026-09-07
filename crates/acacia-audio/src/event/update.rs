@@ -78,39 +78,11 @@ impl AudioEvents {
         }
         let sample = beat.clock_sample();
         let rate = f64::from(beat.sample_rate());
-        let last = instance.last_sample.replace(sample).unwrap_or(sample);
-        let old_timeline = instance.timeline;
         let count = match instance.definition.instrument {
             Instrument::Scatterer { count, .. } => count,
             _ => 1,
         };
-        let completed =
-            instance.spawned >= count || instance.key_off || instance.state == EventState::Stopping;
-        let endpoint = if completed
-            && !instance.voices.is_empty()
-            && instance
-                .voices
-                .iter()
-                .all(|voice| voice.monitor.read().state.is_terminal())
-        {
-            instance
-                .voices
-                .iter()
-                .map(|voice| voice.monitor.read().dsp_sample)
-                .max()
-                .unwrap_or(sample)
-                .min(sample)
-        } else {
-            sample
-        };
-        if let Some(start) = instance.start_sample.filter(|_| !instance.paused) {
-            instance.timeline += endpoint.saturating_sub(last.max(start)) as f64 / rate;
-        }
-        let delta = instance.timeline - old_timeline;
-        for value in &mut instance.parameters {
-            value.advance(delta as f32);
-        }
-        self.emit_markers(id, instance, old_timeline, endpoint, rate);
+        self.update_progress(id, instance, mixer, sample, rate, count);
         instance
             .voices
             .retain(|voice| !voice.monitor.read().state.is_terminal());
@@ -128,6 +100,10 @@ impl AudioEvents {
         }
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
         for voice in &mut instance.voices {
+            if instance.key_off && !voice.key_off_sent {
+                audio.key_off(voice.id)?;
+                voice.key_off_sent = true;
+            }
             if voice.paused != instance.paused {
                 if instance.paused {
                     audio.pause(voice.id)?;
@@ -181,6 +157,30 @@ impl AudioEvents {
                 pitch,
                 priority: instance.definition.priority,
                 fade_in: instance.definition.fade_in,
+                loop_region: instance
+                    .definition
+                    .timeline
+                    .loop_region
+                    .as_ref()
+                    .filter(|_| !instance.key_off)
+                    .map(|region| {
+                        (f64::from(region.start) * f64::from(clip.sample_rate)).round() as u64
+                            ..(f64::from(region.end) * f64::from(clip.sample_rate)).round() as u64
+                    }),
+                marker_positions: if matches!(
+                    instance.definition.instrument,
+                    Instrument::Scatterer { .. }
+                ) {
+                    Vec::new()
+                } else {
+                    instance
+                        .definition
+                        .timeline
+                        .markers
+                        .iter()
+                        .map(|marker| marker.position_seconds)
+                        .collect()
+                },
                 placement: offset_placement(
                     instance.placement,
                     instance.position,
@@ -199,6 +199,8 @@ impl AudioEvents {
                 pitch,
                 paused: false,
                 stop_sent: false,
+                key_off_sent: instance.key_off,
+                dropped_markers: 0,
                 placement: options.placement,
                 offset: instance.pending_offset,
             });
@@ -286,7 +288,7 @@ impl AudioEvents {
         self.notices.push(AudioNotice::EventStopped { event: id });
     }
 
-    fn emit_markers(
+    pub(super) fn emit_markers(
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,

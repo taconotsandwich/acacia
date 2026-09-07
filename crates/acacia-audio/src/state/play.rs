@@ -42,6 +42,7 @@ pub struct PlayOptions {
     pub start_seconds: f32,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
+    pub marker_positions: Vec<f32>,
     pub priority: u8,
     pub fade_in: Fade,
     pub attenuation: Option<Attenuation>,
@@ -61,6 +62,7 @@ impl Default for PlayOptions {
             start_seconds: 0.0,
             looping: false,
             loop_region: None,
+            marker_positions: Vec::new(),
             priority: 128,
             fade_in: Fade::NONE,
             attenuation: None,
@@ -78,6 +80,17 @@ impl AudioState {
         let output_sample_rate = self.clock.sample_rate();
         validate_clip(clip, output_sample_rate).inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_options(options)?;
+        if options.marker_positions.len() > 1024
+            || options
+                .marker_positions
+                .iter()
+                .any(|position| !position.is_finite() || *position < 0.0)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "marker positions",
+                reason: "at most 1024 finite, non-negative positions are supported",
+            });
+        }
         let (position, tracked_source) = placement_details(options.placement);
         let attenuation = position.map(|_| options.attenuation.clone().unwrap_or_default());
         let spatial = position
@@ -151,7 +164,19 @@ impl AudioState {
             return Err(AudioError::NoVoiceSlot);
         };
         let voice_id = allocation.id;
-        let monitor = crate::VoiceMonitor::default();
+        let start_seconds = start_frame as f64 / f64::from(clip.sample_rate);
+        let offset =
+            if matches!(clip.data, AudioClipData::Streaming { .. }) && loop_region.is_none() {
+                start_seconds
+            } else {
+                0.0
+            };
+        let monitor = crate::VoiceMonitor::new(
+            &options.marker_positions,
+            clip.sample_rate,
+            start_seconds,
+            offset,
+        );
         let start = VoiceStart {
             monitor: Some(monitor.clone()),
             bus: options.bus,
