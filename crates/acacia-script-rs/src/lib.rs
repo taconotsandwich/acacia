@@ -1,4 +1,5 @@
 #![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
 #![warn(
     clippy::std_instead_of_core,
     clippy::std_instead_of_alloc,
@@ -117,7 +118,6 @@ mod invoke;
 // The two lifetime-free handles the `ScriptCtx` is built out of: a stored
 // borrow, and a parked component write guard. Crate-internal plumbing, no
 // stability guarantee.
-mod live;
 
 // Shared test harness (record builder + world/registry setup) used by the
 // runner and teardown integration tests.

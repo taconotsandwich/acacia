@@ -36,7 +36,7 @@ use acacia_ecs::{Borrow, Component, Entity};
 
 use super::ScriptCtx;
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// Shared access to a `T` component on this script's own node, or `None`.
     ///
     /// The guard reads as a `&T` (it derefs to one) and holds `T`'s column

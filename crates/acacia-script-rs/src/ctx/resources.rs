@@ -22,7 +22,7 @@ use acacia_ecs::{Borrow, BorrowMut, Resource};
 
 use super::ScriptCtx;
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// Shared access to resource `T`, or `None` if it is not present - or if the
     /// host has not exposed `T` to scripts at all.
     ///

@@ -14,7 +14,7 @@ pub use data_record::DataRecord;
 /// boundary type changes; the host rejects every other revision.
 pub const SCRIPT_ABI_REVISION: u32 = 0x1B4F_2D63;
 
-pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx) -> CallbackStatus;
+pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
 /// Result of one plugin callback entry point.
 #[repr(transparent)]

@@ -9,9 +9,8 @@
 
 use core::any::TypeId;
 
-use acacia_ecs::{Access, ComponentTypeId, Entity, World};
+use acacia_ecs::{Access, ComponentTypeId, Entity, WorldAccess};
 
-use crate::live::Live;
 use crate::mask::Callback;
 
 use super::violation::Violation;
@@ -22,36 +21,26 @@ use super::violation::Violation;
 /// [`Violation`] diagnostic needs - the script's type name, the running callback,
 /// and the instance's entity.
 #[derive(Clone, Copy)]
-pub(super) struct DeclaredView {
-    pub(super) world: Live<World>,
-    pub(super) access: Live<Access>,
+pub(super) struct DeclaredView<'w> {
+    pub(super) world: WorldAccess<'w>,
+    pub(super) access: &'w Access,
     /// The script instance's entity, for the diagnostic's "on Entity(..)".
     pub(super) entity: Entity,
     /// The script's type name (e.g. `test_game::Mover`), for the diagnostic.
-    pub(super) script_name: Live<str>,
+    pub(super) script_name: &'w str,
     /// The callback currently running, for the diagnostic.
     pub(super) callback: Callback,
 }
 
-impl DeclaredView {
+impl DeclaredView<'_> {
     /// The declared access the scheduler is enforcing for this script.
-    ///
-    /// # Context invariant
-    ///
-    /// Relies on the [`ScriptCtx`](ScriptCtx#safety-invariant) invariant that
-    /// `access` points to a live `Access` for as long as the view is reachable.
     pub(super) fn access(&self) -> &Access {
-        self.access.get()
+        self.access
     }
 
     /// The script's type name, for diagnostics.
-    ///
-    /// # Context invariant
-    ///
-    /// Relies on the same invariant: `script_name` points to a live `str` for as
-    /// long as the view is reachable (the runner passes `&self.name`).
     pub(super) fn script_name(&self) -> &str {
-        self.script_name.get()
+        self.script_name
     }
 
     /// Raise the one designed declared-access violation diagnostic for `op`.

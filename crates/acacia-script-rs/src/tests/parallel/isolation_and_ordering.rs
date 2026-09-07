@@ -105,7 +105,7 @@ fn undeclared_access_panics_crudely_and_is_isolated() {
     assert!(world.is_alive(bad), "violator entity untouched");
     // SAFETY: `good` carries Bystander's column.
     assert_eq!(
-        unsafe { script::<Bystander>(&world, good, cid_of(&registry, "pt::Bystander")) }.updates,
+        { script::<Bystander>(&world, good, cid_of(&registry, "pt::Bystander")) }.updates,
         2,
         "the sibling declared script kept running"
     );
@@ -142,7 +142,7 @@ fn a_panicking_declared_script_does_not_poison_the_frame() {
     assert!(world.is_alive(bad));
     // SAFETY: `good` carries Bystander's column.
     assert_eq!(
-        unsafe { script::<Bystander>(&world, good, cid_of(&registry, "pt::Bystander2")) }.updates,
+        { script::<Bystander>(&world, good, cid_of(&registry, "pt::Bystander2")) }.updates,
         2
     );
 }

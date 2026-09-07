@@ -100,15 +100,12 @@ pub(crate) fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], 
     world.add_component(entity, pending);
 }
 
-/// Read the attached instance of `T` from `entity`'s script column `cid`.
-///
-/// # Safety
-///
-/// `cid` must be `T`'s script column and `entity` must carry it.
-pub(crate) unsafe fn script<T>(world: &World, entity: Entity, cid: ComponentTypeId) -> &T {
-    let ptr = world
-        .get_component_ptr_by_id(entity, cid)
-        .expect("attached instance present");
-    // SAFETY: `cid`'s column stores `T`; `ptr` addresses a live instance.
-    unsafe { &*ptr.cast::<T>() }
+/// Read a script instance while retaining its checked column borrow.
+pub(crate) fn script<T: 'static>(
+    world: &World,
+    entity: Entity,
+    cid: ComponentTypeId,
+) -> acacia_ecs::Borrow<'_, T> {
+    crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), entity, cid)
+        .expect("attached instance has the registered type")
 }

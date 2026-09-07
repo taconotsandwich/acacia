@@ -239,7 +239,7 @@ fn load() -> NativeScriptRegistry {
     registry
 }
 
-fn ctx() -> ScriptCtx {
+fn ctx() -> ScriptCtx<'static> {
     // These thunk-dispatch tests never touch the world; back the context with
     // leaked storage so the raw pointers it holds stay valid for the test. The
     // capability is minted from a shared reference, which is the provenance the

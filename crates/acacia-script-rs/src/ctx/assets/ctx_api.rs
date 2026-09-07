@@ -34,7 +34,7 @@ use acacia_ecs::World;
 use super::super::ScriptCtx;
 use super::{AssetError, AssetHandle, AssetSeam};
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// The asset seam these operations route through, copied out of the host
     /// identity seams so a handle can outlive this context.
     fn asset_seam(&self) -> AssetSeam {

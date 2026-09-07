@@ -16,7 +16,7 @@ use super::ScriptCtx;
 use crate::access::read_component;
 use crate::reference::NodeRef;
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// Resolve an authored [`NodeRef`] to its live [`Entity`], or `None` when the
     /// reference is [unset](NodeRef::is_unset) or its target node is not present
     /// in the world (never loaded, or already destroyed).

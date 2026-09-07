@@ -110,25 +110,23 @@ fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], bool)]) {
 /// The names still pending on `entity` after a pass (empty if the component or
 /// entity is gone). Order-independent membership is what the tests assert on.
 fn pending_names(world: &World, entity: Entity, pending_id: ComponentTypeId) -> Vec<String> {
-    let Some(ptr) = world.get_component_ptr_by_id(entity, pending_id) else {
-        return Vec::new();
-    };
-    // SAFETY: `pending_id`'s column stores `PendingScriptFields`; `ptr` is live.
-    let pending = unsafe { &*ptr.cast::<PendingScriptFields>() };
-    pending.scripts.keys().cloned().collect()
+    crate::access::read_component::<PendingScriptFields>(
+        acacia_ecs::WorldAccess::from_shared(world),
+        entity,
+        pending_id,
+    )
+    .map(|pending| pending.scripts.keys().cloned().collect())
+    .unwrap_or_default()
 }
 
-/// Read the attached instance of `T` from `entity`'s script column `cid`.
-///
-/// # Safety
-///
-/// `cid` must be `T`'s script column and `entity` must carry it.
-unsafe fn script<T>(world: &World, entity: Entity, cid: ComponentTypeId) -> &T {
-    let ptr = world
-        .get_component_ptr_by_id(entity, cid)
-        .expect("attached instance present");
-    // SAFETY: `cid`'s column stores `T`; `ptr` addresses a live instance.
-    unsafe { &*ptr.cast::<T>() }
+/// Read a script instance while retaining its checked column borrow.
+fn script<T: 'static>(
+    world: &World,
+    entity: Entity,
+    cid: ComponentTypeId,
+) -> acacia_ecs::Borrow<'_, T> {
+    crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), entity, cid)
+        .expect("attached instance has the registered type")
 }
 
 mod command_scopes;

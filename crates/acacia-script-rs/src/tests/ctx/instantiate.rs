@@ -43,8 +43,7 @@ fn instantiate_reserves_now_and_clones_at_flush() {
     script_commands::exit_deferred();
 
     assert!(world.has_component_by_id(inst, health_id));
-    let ptr = world.get_component_ptr_by_id(inst, health_id).unwrap();
-    assert_eq!(unsafe { (*ptr.cast::<Health>()).hp }, 55);
+    assert_eq!(world.get_component::<Health>(inst).unwrap().hp, 55);
 }
 
 #[test]

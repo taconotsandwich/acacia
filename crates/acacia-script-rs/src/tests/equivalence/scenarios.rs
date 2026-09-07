@@ -78,8 +78,8 @@ fn own_node_read_write_and_resource_are_equivalent() {
     let cd = cid_of(&dr, "eq::Mover");
     let ce = cid_of(&er, "eq::Mover");
     // SAFETY: each cid is `Mover`'s own column in its world.
-    let ds = unsafe { scripts::<Mover>(&dw, cd) };
-    let es = unsafe { scripts::<Mover>(&ew, ce) };
+    let ds = { scripts::<Mover>(&dw, cd) };
+    let es = { scripts::<Mover>(&ew, ce) };
     assert_eq!(ds, es, "per-instance integrated state diverged");
     assert!(ds.iter().any(|(_, m)| m.integrated > 0.0));
 }
@@ -427,8 +427,8 @@ fn full_lifecycle_start_enabled_and_mask_are_equivalent() {
     let cd = cid_of(&dr, "eq::Ticker");
     let ce = cid_of(&er, "eq::Ticker");
     // SAFETY: each cid is `Ticker`'s own column in its world.
-    let ds = unsafe { scripts::<Ticker>(&dw, cd) };
-    let es = unsafe { scripts::<Ticker>(&ew, ce) };
+    let ds = { scripts::<Ticker>(&dw, cd) };
+    let es = { scripts::<Ticker>(&ew, ce) };
     assert_eq!(ds, es, "lifecycle traces diverged between the two modes");
     // The active instance started exactly once; the gated one never ran.
     assert!(ds.iter().any(|(_, t)| t.starts == 1 && !t.trace.is_empty()));

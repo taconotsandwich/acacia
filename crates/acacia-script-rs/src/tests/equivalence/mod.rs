@@ -340,20 +340,15 @@ pub(super) fn snapshot(world: &World) -> Snapshot {
 
 /// Every live instance of script column `cid` as `(entity index, cloned state)`,
 /// ascending by index - for comparing script-struct state across the two modes.
-///
-/// # Safety
-///
-/// `cid` must be `T`'s script column in `world`, and every entity carrying it
-/// must hold a live `T`.
-pub(super) unsafe fn scripts<T: Clone>(world: &World, cid: ComponentTypeId) -> Vec<(u32, T)> {
+pub(super) fn scripts<T: Clone + 'static>(world: &World, cid: ComponentTypeId) -> Vec<(u32, T)> {
     let mut entities: Vec<Entity> = world.all_entities().collect();
     entities.sort_by_key(|e| e.index());
     let mut out = Vec::new();
     for e in entities {
-        if let Some(ptr) = world.get_component_ptr_by_id(e, cid) {
-            // SAFETY: `cid`'s column stores `T` (caller's contract); `ptr`
-            // addresses a live instance.
-            out.push((e.index(), unsafe { (*ptr.cast::<T>()).clone() }));
+        if let Some(value) =
+            crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), e, cid)
+        {
+            out.push((e.index(), value.clone()));
         }
     }
     out

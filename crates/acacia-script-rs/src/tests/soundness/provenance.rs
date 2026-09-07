@@ -123,7 +123,7 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
         );
         assert!(ran, "the callback runs to completion");
         // SAFETY: `cid` is `Prober`'s column and `entity` carries it.
-        let prober = unsafe { script::<Prober>(&world, entity, cid) };
+        let prober = { script::<Prober>(&world, entity, cid) };
         assert_eq!(
             prober.ticks, expected_ticks,
             "the instance write is visible on the world"
@@ -140,7 +140,7 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
 /// coercing the constructor to this pointer type is the pin, and a `&mut World`
 /// parameter would fail to compile here.
 fn assert_takes_world_access(
-    _: fn(Entity, f32, f32, f64, WorldAccess<'_>, &ScriptSeams) -> ScriptCtx,
+    _: for<'w> fn(Entity, f32, f32, f64, WorldAccess<'w>, &'w ScriptSeams) -> ScriptCtx<'w>,
 ) {
 }
 

@@ -149,7 +149,7 @@ mod with_the_asset_stack {
         ScriptSeams::default().with_assets(AssetSeam::local())
     }
 
-    fn exclusive_ctx(world: &mut World, seams: &ScriptSeams) -> ScriptCtx {
+    fn exclusive_ctx<'w>(world: &'w mut World, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
         let entity = world.spawn();
         ScriptCtx::new(
             entity,

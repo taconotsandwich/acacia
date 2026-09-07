@@ -42,7 +42,7 @@ struct AuthoredOnly {
     _label: u32,
 }
 
-fn ctx() -> ScriptCtx {
+fn ctx() -> ScriptCtx<'static> {
     // These callback-dispatch tests never touch the world, so back the
     // context with leaked storage: the returned `ScriptCtx` holds raw
     // pointers, so its `World`/`ScriptSeams` must outlive it (a few bytes

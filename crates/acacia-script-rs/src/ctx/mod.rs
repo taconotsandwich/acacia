@@ -55,12 +55,11 @@ mod tests;
 use core::cell::Cell;
 
 use acacia_ecs::{
-    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentTypeId, Entity, Resource,
-    World, WorldAccess,
+    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId,
+    Entity, Resource, World, WorldAccess,
 };
 
 use crate::access::{read_component, read_resource, resource_name, write_resource};
-use crate::live::{Live, LiveRow};
 use crate::mask::Callback;
 
 use declared_view::DeclaredView;
@@ -73,91 +72,29 @@ pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.
 ///
-/// A `ScriptCtx` holds lifetime-erased handles ([`Live`]) to the [`World`] and
-/// to the host's identity seams ([`ScriptSeams`]) rather than references,
-/// because it crosses the plugin ABI boundary as an opaque `*mut ScriptCtx`
-/// (see [`crate::abi::CallbackThunk`]) and so must be a non-generic,
-/// lifetime-free type. Fields are private; read the identity/time through the
-/// accessors and the world through the typed methods on this type.
+/// The context borrows the world, identity seams, and optional access declaration
+/// for the callback's lifetime. Component and resource access remains guarded
+/// by the ECS borrow cells. A mutable component reference also borrows this
+/// context, so its stored row guard cannot be released while the reference lives.
 ///
-/// # World views: exclusive vs declared
-///
-/// A `ScriptCtx` reaches the world through one of two internal views
-/// ([`CtxWorld`]):
-///
-/// - **Exclusive** - a handle to the world carrying the *shared* provenance of
-///   the dispatcher's [`WorldAccess`]. Every field of the world is reachable, and
-///   the dispatcher - the attach pass, the teardown observer, a world-exclusive
-///   stage runner - holds `&mut World` at the type level, so nothing else
-///   touches the world while the callback runs. The pointer is deliberately
-///   not a unique one: the dispatcher derives the script's instance pointer
-///   from that same `WorldAccess`, and a unique world reborrow taken between
-///   the two would invalidate the instance pointer under the aliasing model.
-///   Writes go through the ECS's own cells (a column's or a resource slot's
-///   `BorrowCell`, the atomic change trackers), never through the world handle
-///   itself.
-/// - **Declared** - a narrowed [`WorldAccess`] plus the script's declared
-///   [`Access`]. Only the components, resources and event streams the script
-///   declared (plus its own column) are reachable; the scheduler runs such a
-///   script concurrently with any non-conflicting system, so reaching
-///   *undeclared* data would alias another worker. The declared arm therefore has
-///   no path to undeclared data: an out-of-view access raises a **designed
-///   violation diagnostic** ([`Violation`]) naming the script, callback, entity,
-///   exact operation and the undeclared datum, with the precise
-///   `#[script(access(..))]` clause that would permit it. The diagnostic is a
-///   `panic!`, caught by the runner's per-callback isolation (the C#-exception
-///   parity model), so a violation degrades to "this callback skipped", never UB.
-///
-/// Almost the whole surface is available to a declared script over that narrowed
-/// view - component get/get_mut/has/get_on/get_on_mut (gated by the declared
-/// read/write), resource/resource_mut (gated), events (gated), the deferred
-/// structural commands
-/// (`set_parent`/`destroy`/`destroy_delayed`/`set_enabled`), and the hierarchy
-/// and lookup queries (`parent`/`children`/`is_alive`/`find_node`/`resolve_node`)
-/// which read through the runner's already-widened structural / allocator reads.
-/// The single operation with **no** sound declared form is
-/// [`instantiate`](ScriptCtx::instantiate): reserving an entity is an immediate
-/// allocator write that cannot run concurrently with other declared scripts, so
-/// it raises a designed structural violation pointing the author at a
-/// world-exclusive callback. See each method for its per-arm decision.
-///
-/// # Safety invariant
-///
-/// A `ScriptCtx` is only ever constructed by the host dispatcher (via
-/// [`ScriptCtx::new`] or [`ScriptCtx::new_declared`]) and is handed to a
-/// callback as a `&mut ScriptCtx` that does not outlive the world borrow it was
-/// built from. For the whole time any `&ScriptCtx` / `&mut ScriptCtx` is
-/// reachable:
-///
-/// - the exclusive arm's `world` points to one live `World` that the
-///   dispatcher holds `&mut World` to at the type level, so no code outside
-///   the callback reaches the world while the context is live; the pointer
-///   itself is shared provenance, and so is every projection derived from it;
-/// - the declared arm's `cell` wraps that same one live `World`, and `access`
-///   points to a live [`Access`] the scheduler is currently enforcing, so every
-///   projected borrow the cell hands back is disjoint from every concurrent
-///   worker;
-/// - `seams` points to one live `ScriptSeams`, mutated only through its
-///   resolvers' own interior-mutability caches.
-///
-/// Every reborrow this module takes out of a stored handle relies on exactly
-/// this contract, and so does the component row the context parks while a
-/// script holds a `&mut` to it: the row's guard is released before the
-/// dispatcher regains the world, because the context is dropped first.
-pub struct ScriptCtx {
+/// Exclusive callbacks can reach every component. Declared callbacks check each
+/// operation against their access list; an undeclared operation raises a
+/// diagnostic caught by the callback's fault boundary. Entity allocation through
+/// `instantiate` is restricted to exclusive callbacks.
+pub struct ScriptCtx<'w> {
     entity: Entity,
     delta_time: f32,
     fixed_delta_time: f32,
     elapsed: f64,
-    world: CtxWorld,
-    seams: Live<ScriptSeams>,
+    world: CtxWorld<'w>,
+    seams: &'w ScriptSeams,
     /// The component row this context is currently holding exclusively, if any:
     /// the write guard behind the `&mut T` the last
     /// [`get_mut`](Self::get_mut) / [`get_on_mut`](Self::get_on_mut) handed
     /// out. Parked here rather than dropped so the borrow the ECS checked is
     /// still held while the script writes through it. Released by the next
     /// component reach and, at the latest, when the context drops.
-    held: Cell<Option<LiveRow>>,
+    held: Cell<Option<ComponentRowMut<'w>>>,
     /// The script column this context is dispatching *into*, i.e. which of the
     /// entity's script instances `&mut self` is. Set by the dispatcher through
     /// [`ScriptCtx::for_instance`], so a self-targeting operation
@@ -168,45 +105,36 @@ pub struct ScriptCtx {
 
 /// The world view a [`ScriptCtx`] carries. See the type docs.
 #[derive(Clone, Copy)]
-enum CtxWorld {
+enum CtxWorld<'w> {
     /// Exclusive dispatch (attach, teardown, exclusive runners): the whole
     /// world is reachable, through the shared provenance of the dispatcher's
     /// [`WorldAccess`] rather than a unique pointer.
-    Exclusive(Live<World>),
+    Exclusive(WorldAccess<'w>),
     /// A declared-access view: only declared data is reachable.
-    Declared(DeclaredView),
+    Declared(DeclaredView<'w>),
 }
 
-impl ScriptCtx {
+impl<'w> ScriptCtx<'w> {
     /// Build an **exclusive** context for `entity` with the given timing, over
     /// the world `cell` reaches and the host's identity `seams`.
     ///
-    /// `delta_time` and `fixed_delta_time` are seconds (`f32`); `elapsed` is
-    /// seconds since startup (`f64`) - the same shapes the engine's
-    /// `TimeResource` carries. `cell` is a *shared* capability on purpose: the
-    /// context keeps only its world pointer and claims no unique borrow, which
-    /// is what keeps the dispatcher's instance pointer - derived from the same
-    /// `WorldAccess` - valid for the callback's whole life. The returned
-    /// context borrows neither argument at the type level (it stores raw
-    /// pointers); the caller upholds the
-    /// [type-level safety invariant](ScriptCtx#safety-invariant) that both
-    /// outlive every use of the context and that nothing else reaches the
-    /// world meanwhile.
+    /// Timing uses seconds; all context dependencies remain borrowed until
+    /// the context and its held component guard are dropped.
     pub fn new(
         entity: Entity,
         delta_time: f32,
         fixed_delta_time: f32,
         elapsed: f64,
-        cell: WorldAccess<'_>,
-        seams: &ScriptSeams,
+        cell: WorldAccess<'w>,
+        seams: &'w ScriptSeams,
     ) -> Self {
         Self {
             entity,
             delta_time,
             fixed_delta_time,
             elapsed,
-            world: CtxWorld::Exclusive(Live::new(cell.world())),
-            seams: Live::new(seams),
+            world: CtxWorld::Exclusive(cell),
+            seams,
             held: Cell::new(None),
             self_cid: None,
         }
@@ -220,24 +148,16 @@ impl ScriptCtx {
     /// `script_name` and `callback` are carried solely so that diagnostic can
     /// name the offending script and lifecycle callback.
     ///
-    /// # Context invariant
-    ///
-    /// The caller (the declared parallel runner) upholds the
-    /// [type-level invariant](ScriptCtx#safety-invariant): `cell` wraps a live
-    /// `World`, `access` is the live `Access` the scheduler is enforcing for
-    /// this dispatch, `script_name` is a live `str`, and `seams` is a live
-    /// resolver pair - all outliving every use of the returned context, none
-    /// otherwise aliased for its declared projection.
     #[allow(clippy::too_many_arguments)]
     pub fn new_declared(
         entity: Entity,
         delta_time: f32,
         fixed_delta_time: f32,
         elapsed: f64,
-        cell: WorldAccess<'_>,
-        access: &Access,
-        seams: &ScriptSeams,
-        script_name: &str,
+        cell: WorldAccess<'w>,
+        access: &'w Access,
+        seams: &'w ScriptSeams,
+        script_name: &'w str,
         callback: Callback,
     ) -> Self {
         Self {
@@ -246,13 +166,13 @@ impl ScriptCtx {
             fixed_delta_time,
             elapsed,
             world: CtxWorld::Declared(DeclaredView {
-                world: Live::new(cell.world()),
-                access: Live::new(access),
+                world: cell,
+                access,
                 entity,
-                script_name: Live::new(script_name),
+                script_name,
                 callback,
             }),
-            seams: Live::new(seams),
+            seams,
             held: Cell::new(None),
             self_cid: None,
         }
@@ -299,8 +219,8 @@ impl ScriptCtx {
     // shared `WorldAccess` both arms reach the world by.
 
     /// Reborrow the host identity seams.
-    fn seams(&self) -> &ScriptSeams {
-        self.seams.get()
+    fn seams(&self) -> &'w ScriptSeams {
+        self.seams
     }
 
     /// Reborrow the host component-id resolver.
@@ -314,10 +234,10 @@ impl ScriptCtx {
     /// the callback's duration, and the declared arm's scheduler keeps the
     /// world alive across the dispatch, but neither hands this context a unique
     /// borrow.
-    fn world_ref(&self) -> &World {
+    fn world_ref(&self) -> &'w World {
         match self.world {
-            CtxWorld::Exclusive(world) => world.get(),
-            CtxWorld::Declared(view) => view.world.get(),
+            CtxWorld::Exclusive(world) => world.world(),
+            CtxWorld::Declared(view) => view.world.world(),
         }
     }
 
@@ -325,8 +245,11 @@ impl ScriptCtx {
     /// either arm. Every world helper projects through it, and `WorldAccess`'s
     /// component and resource accessors hand back *guards*, so a borrow taken
     /// here is checked by the ECS's own cells for as long as it is held.
-    fn world_access(&self) -> WorldAccess<'_> {
-        WorldAccess::from_shared(self.world_ref())
+    fn world_access(&self) -> WorldAccess<'w> {
+        match self.world {
+            CtxWorld::Exclusive(world) => world,
+            CtxWorld::Declared(view) => view.world,
+        }
     }
 
     /// The host component registry, for name resolution, per world view.
@@ -356,7 +279,7 @@ impl ScriptCtx {
     /// exclusive arm). Lets the structural-command and hierarchy submodules take a
     /// declared-specific path - a designed violation, or a gated projection -
     /// without reaching into [`CtxWorld`] themselves.
-    fn declared_view(&self) -> Option<DeclaredView> {
+    fn declared_view(&self) -> Option<DeclaredView<'w>> {
         match self.world {
             CtxWorld::Exclusive(_) => None,
             CtxWorld::Declared(view) => Some(view),
@@ -432,10 +355,7 @@ impl ScriptCtx {
                 self.world_access().component_row_mut_by_id(node, id)
             }
         }?;
-        // Parking drops the row's tie to the world borrow taken above, which is
-        // what lets the guard be stored in this lifetime-free context.
-        let parked = LiveRow::park(row);
-        Some(self.held.get_mut().insert(parked).value_mut::<T>())
+        self.held.get_mut().insert(row).typed_mut::<T>()
     }
 
     /// Whether `node` carries component `id` (named `name`), gated in the declared

@@ -8,7 +8,7 @@ use acacia_ecs::{Entity, World, WorldAccess};
 /// A context for pure callback-dispatch tests, which never touch the world.
 /// It is backed by leaked storage because `ScriptCtx` holds raw pointers, so
 /// its `World`/`ScriptSeams` must outlive it (a few bytes per test call).
-fn dispatch_ctx(entity: Entity) -> ScriptCtx {
+fn dispatch_ctx(entity: Entity) -> ScriptCtx<'static> {
     let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
     ScriptCtx::new(

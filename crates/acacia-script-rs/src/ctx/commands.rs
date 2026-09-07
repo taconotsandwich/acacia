@@ -120,7 +120,7 @@ impl Default for CommandSeam {
     }
 }
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// Instantiate `prototype`: reserve a fresh entity id - returned immediately,
     /// already alive and usable this frame - and enqueue a deep clone of the
     /// prototype's subtree onto it.

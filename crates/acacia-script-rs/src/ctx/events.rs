@@ -86,7 +86,7 @@ impl<'a, E> IntoIterator for &'a EventStream<'_, E> {
     }
 }
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// The event stream for `E` this frame, oldest first. Empty when nothing was
     /// published, when the world has no queue for `E`, or when the host has not
     /// exposed `E` to scripts at all.

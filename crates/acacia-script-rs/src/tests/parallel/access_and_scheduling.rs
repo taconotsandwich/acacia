@@ -106,8 +106,8 @@ fn two_disjoint_declared_types_run_concurrently_on_workers() {
     schedule.run_once(&mut world);
 
     // SAFETY: each cid is the fixture's own column and its entity carries it.
-    assert!(unsafe { script::<RvA>(&world, ea, cid_of(&registry, "pt::RvA")) }.ran);
-    assert!(unsafe { script::<RvB>(&world, eb, cid_of(&registry, "pt::RvB")) }.ran);
+    assert!({ script::<RvA>(&world, ea, cid_of(&registry, "pt::RvA")) }.ran);
+    assert!({ script::<RvB>(&world, eb, cid_of(&registry, "pt::RvB")) }.ran);
 
     // The *proved* half: with two rayon workers available, both callbacks must
     // have observed each other mid-flight. (On a one-worker pool overlap is

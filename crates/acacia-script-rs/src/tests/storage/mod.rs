@@ -6,6 +6,7 @@
 //! construct/drop/clone thunks and the extern-"C"->ECS glue bridge are all
 //! exercised end to end (insert, read, mutate, despawn, prototype clone).
 
+use acacia_ecs::WorldAccess;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
@@ -159,19 +160,26 @@ fn insert_read_mutate_then_despawn_runs_drop_thunk() {
     assert_eq!(SPY_DROPS.load(Ordering::SeqCst), 0, "move-in does not drop");
 
     // Read through the column.
-    let p = world.get_component_ptr_by_id(e, cid).expect("present");
-    // SAFETY: `p` points to a live `Spy` in the column.
-    assert_eq!(unsafe { (*p.cast::<Spy>()).hp }, 0);
+    assert_eq!(
+        crate::access::read_component::<Spy>(WorldAccess::from_shared(&world), e, cid)
+            .unwrap()
+            .hp,
+        0
+    );
 
     // Mutate through the column.
-    let m = world.component_ptr_mut_by_id(e, cid).expect("present");
-    // SAFETY: `e` is alive and carries the component; we write a valid field.
-    unsafe {
-        (*m.cast::<Spy>()).hp = 42;
+    {
+        let mut row = WorldAccess::from_shared(&world)
+            .component_row_mut_by_id_unasserted(e, cid)
+            .unwrap();
+        row.typed_mut::<Spy>().unwrap().hp = 42;
     }
-    let p = world.get_component_ptr_by_id(e, cid).unwrap();
-    // SAFETY: live column read.
-    assert_eq!(unsafe { (*p.cast::<Spy>()).hp }, 42);
+    assert_eq!(
+        crate::access::read_component::<Spy>(WorldAccess::from_shared(&world), e, cid)
+            .unwrap()
+            .hp,
+        42
+    );
 
     // Despawn -> the column's drop path runs the drop thunk exactly once.
     assert!(world.despawn(e));
@@ -220,21 +228,21 @@ fn prototype_clone_deep_copies_heap_state() {
 
     // Independent deep copies: mutating the prototype leaves the clone untouched
     // (a shared allocation would surface the mutation on both).
-    let m = world.component_ptr_mut_by_id(proto, cid).unwrap();
-    // SAFETY: both entities are alive and carry the component.
-    unsafe {
-        (*m.cast::<Heapy>()).tag.push_str("-mutated");
+    {
+        let mut row = WorldAccess::from_shared(&world)
+            .component_row_mut_by_id_unasserted(proto, cid)
+            .unwrap();
+        row.typed_mut::<Heapy>().unwrap().tag.push_str("-mutated");
     }
-    let cp = world.get_component_ptr_by_id(clone, cid).unwrap();
-    let pp = world.get_component_ptr_by_id(proto, cid).unwrap();
-    // SAFETY: live column reads of two independent Heapy values.
-    unsafe {
-        assert_eq!(
-            (*cp.cast::<Heapy>()).tag,
-            "original",
-            "clone must be an independent deep copy"
-        );
-        assert_eq!((*pp.cast::<Heapy>()).tag, "original-mutated");
+    {
+        let cp =
+            crate::access::read_component::<Heapy>(WorldAccess::from_shared(&world), clone, cid)
+                .unwrap();
+        let pp =
+            crate::access::read_component::<Heapy>(WorldAccess::from_shared(&world), proto, cid)
+                .unwrap();
+        assert_eq!(cp.tag, "original", "clone must be an independent deep copy");
+        assert_eq!(pp.tag, "original-mutated");
     }
 
     // Despawn both: each Heapy drops exactly once - no double-free of a shared

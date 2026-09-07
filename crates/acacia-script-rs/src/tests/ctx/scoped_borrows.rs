@@ -59,7 +59,7 @@ fn caught(overlapping: impl FnOnce()) -> String {
 }
 
 /// A context over `world`, of the exclusive shape the dispatcher builds.
-fn ctx_over(world: &World, entity: Entity, seams: &ScriptSeams) -> ScriptCtx {
+fn ctx_over<'w>(world: &'w World, entity: Entity, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
     ScriptCtx::new(
         entity,
         0.0,
