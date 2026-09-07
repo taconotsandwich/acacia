@@ -68,6 +68,7 @@ enum AudioCommandSender {
 pub(crate) struct AudioRuntimeControl {
     generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
+    #[cfg(not(target_arch = "wasm32"))]
     streams: Arc<std::sync::Mutex<Option<Arc<crate::stream::worker::StreamDriver>>>>,
 }
 
@@ -76,10 +77,12 @@ impl AudioRuntimeControl {
         Self {
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
+            #[cfg(not(target_arch = "wasm32"))]
             streams: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn stream_driver(
         &self,
         capacity: usize,

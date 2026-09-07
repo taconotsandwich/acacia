@@ -184,18 +184,21 @@ impl AudioState {
                 use crate::stream::{source::StreamSource, worker::StreamDriver};
                 if self.streams.is_none() {
                     let capacity = self.runtime_config.max_stream_voices as usize;
-                    self.streams = Some(match &self.runtime_control {
-                        Some(control) => control.stream_driver(
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Some(control) = &self.runtime_control {
+                        self.streams = Some(control.stream_driver(
                             capacity,
                             self.diagnostics.clone(),
                             self.reclaim_rx.clone(),
-                        )?,
-                        None => Arc::new(StreamDriver::new(
+                        )?);
+                    }
+                    if self.streams.is_none() {
+                        self.streams = Some(Arc::new(StreamDriver::new(
                             capacity,
                             self.diagnostics.clone(),
                             self.reclaim_rx.clone(),
-                        )?),
-                    });
+                        )?));
+                    }
                 }
                 let source = match encoded {
                     Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
