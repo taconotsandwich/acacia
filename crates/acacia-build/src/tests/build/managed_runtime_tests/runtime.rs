@@ -7,10 +7,6 @@ fn step4_compile_runtime_uses_expected_cargo_targets() {
         TargetPlatform::Ubuntu,
         TargetPlatform::Windows,
         TargetPlatform::MacOS,
-        TargetPlatform::Android,
-        TargetPlatform::Ios,
-        TargetPlatform::IosSimulator,
-        TargetPlatform::Bare,
     ] {
         let args = runtime_cargo_target_args(target).unwrap();
         assert_eq!(args, ["--bin", "acacia-runtime"]);
@@ -19,6 +15,14 @@ fn step4_compile_runtime_uses_expected_cargo_targets() {
         runtime_cargo_target_args(TargetPlatform::Android).unwrap(),
         vec!["--lib"]
     );
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::Web).unwrap(),
+        vec!["--lib"]
+    );
+    assert!(matches!(
+        runtime_cargo_target_args(TargetPlatform::Bare),
+        Err(CliError::BareHostPending)
+    ));
     // iOS builds only the staticlib via `cargo rustc --crate-type staticlib`,
     // suppressing the unused cdylib whose link fails on the statically-linked
     // managed entry points (see runtime_cargo_target_args).
@@ -112,6 +116,10 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "concurrent-registry".to_string(),
         "audio-vorbis".to_string(),
         "audio-wav".to_string(),
+        "audio-flac".to_string(),
+        "audio-opus".to_string(),
+        "audio-qoa".to_string(),
+        "audio-convolution".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
