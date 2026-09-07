@@ -26,6 +26,16 @@ use std::fmt;
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;
 
+#[cfg(all(
+    test,
+    not(target_arch = "wasm32"),
+    feature = "opus",
+    feature = "flac",
+    feature = "wav"
+))]
+#[path = "tests/codec_reference.rs"]
+mod codec_reference;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VoiceId(pub u32);
 
