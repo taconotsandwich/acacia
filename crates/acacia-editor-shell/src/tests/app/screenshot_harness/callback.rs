@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::action_surface::ActionSurface;
 use crate::app::play_actions::script_prompt::{
-    install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
+    check_play_builds, install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
 };
 use slint::SharedString;
 use std::cell::{Cell, RefCell};
@@ -346,13 +346,13 @@ fn headless_stale_script_prompt_gates_play_entry() {
     // A project that authors neither C# nor a native plugin must never be
     // interrupted by the gate.
     assert!(
-        !prompt_play_rebuild_if_needed(&ui, &project_dir).any(),
+        !prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir)).any(),
         "a project without sources must enter play without a prompt"
     );
     assert!(!bridge.get_script_rebuild_dialog_open());
 
     std::fs::write(project_dir.join("assets/scripts/Player.cs"), "").expect("write script source");
-    let pending = prompt_play_rebuild_if_needed(&ui, &project_dir);
+    let pending = prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir));
     assert!(
         pending.scripts && !pending.native_plugins,
         "sources without a completed script build must gate the enter on the managed half alone"
@@ -375,7 +375,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
         "Play Anyway must enter play without starting a build"
     );
 
-    assert!(prompt_play_rebuild_if_needed(&ui, &project_dir).any());
+    assert!(prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir)).any());
     actions.invoke_script_rebuild_cancel();
     assert!(!bridge.get_script_rebuild_dialog_open());
     assert_eq!(
@@ -384,7 +384,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
         "Cancel must dismiss without entering play or starting a build"
     );
 
-    assert!(prompt_play_rebuild_if_needed(&ui, &project_dir).any());
+    assert!(prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir)).any());
     actions.invoke_script_rebuild_confirm();
     assert!(!bridge.get_script_rebuild_dialog_open());
     assert_eq!(
@@ -411,7 +411,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
     .expect("write plugin crate manifest");
     std::fs::write(plugin_dir.join("src/lib.rs"), "").expect("write plugin source");
 
-    let pending = prompt_play_rebuild_if_needed(&ui, &native_dir);
+    let pending = prompt_play_rebuild_if_needed(&ui, check_play_builds(&native_dir));
     assert!(
         pending.native_plugins && !pending.scripts,
         "an unbuilt native plugin must gate the enter on the native half alone"

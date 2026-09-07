@@ -33,7 +33,7 @@ pub(in crate::app) struct PlayBuildCheck {
     native_plugins: NativePluginBuildState,
 }
 
-pub(super) fn check_play_builds(project_dir: &Path) -> PlayBuildCheck {
+pub(in crate::app) fn check_play_builds(project_dir: &Path) -> PlayBuildCheck {
     PlayBuildCheck {
         scripts: script_build_state(project_dir),
         native_plugins: native_plugin_build_state(project_dir),
