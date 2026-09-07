@@ -23,6 +23,7 @@ use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 pub(super) struct ManagedBuildOutput {
     pub(super) scripts_dir: PathBuf,
     pub(super) host_mode: Option<ManagedHostMode>,
+    pub(super) coreclr_entry_assembly: Option<String>,
 }
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
@@ -120,6 +121,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         return Ok(ManagedBuildOutput {
             scripts_dir: output_dir,
             host_mode: None,
+            coreclr_entry_assembly: None,
         });
     }
 
@@ -135,6 +137,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         return Ok(ManagedBuildOutput {
             scripts_dir: output_dir,
             host_mode: None,
+            coreclr_entry_assembly: None,
         });
     };
 
@@ -261,6 +264,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     Ok(ManagedBuildOutput {
         scripts_dir: output_dir,
         host_mode: Some(host_mode),
+        coreclr_entry_assembly: (!use_aot)
+            .then(|| acacia_project::scaffold::csproj_assembly_name(&csproj)),
     })
 }
 

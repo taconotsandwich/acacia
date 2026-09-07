@@ -36,7 +36,6 @@ pub(super) fn build_coreclr_project(
         .arg(configuration)
         .arg("-o")
         .arg(output_dir)
-        .arg("-p:GenerateRuntimeConfigurationFiles=true")
         .arg(msbuild_property_arg(
             "AcaciaMetadataAssemblyList",
             &metadata_assembly_list.to_string_lossy(),
@@ -160,7 +159,6 @@ pub(super) fn publish_coreclr_self_contained(
         // command-line global would override any csproj value and make the opt-out
         // impossible.
         .arg("-p:AcaciaSelfContainedPublish=true")
-        .arg("-p:GenerateRuntimeConfigurationFiles=true")
         .arg("-o")
         .arg(output_dir)
         .arg(msbuild_property_arg(

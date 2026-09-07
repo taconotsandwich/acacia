@@ -33,7 +33,7 @@ use cleanup::finish_initialized_managed_setup;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::coreclr::{
-    coreclr_runtime_config_stem, first_coreclr_runtime_config, ManagedCoreClrRuntimeResource,
+    coreclr_runtime_config, coreclr_runtime_config_stem, ManagedCoreClrRuntimeResource,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use super::retry::ManagedScriptRetrySnapshot;
@@ -55,7 +55,9 @@ pub fn setup_managed_play(
     app: &mut App,
     scripts_dir: &std::path::Path,
 ) -> Result<bool, acacia_script_cs::hosting::runtime::ScriptingError> {
-    let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
+    let Some(runtime_config) = coreclr_runtime_config(scripts_dir)
+        .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?
+    else {
         return Ok(false);
     };
     let Some(assembly_stem) = coreclr_runtime_config_stem(&runtime_config) else {

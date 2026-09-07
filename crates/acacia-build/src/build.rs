@@ -299,7 +299,12 @@ pub fn cmd_build_with_options(
     })?;
     progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
     let linked_dir = progress.run(BuildStage::StagePlayer, || {
-        step_link(&ctx, &runtime_dir, &managed.scripts_dir)
+        step_link(
+            &ctx,
+            &runtime_dir,
+            &managed.scripts_dir,
+            managed.coreclr_entry_assembly.as_deref(),
+        )
     })?;
     let bundle_dir = progress.run(BuildStage::BundlePlayer, || {
         step_bundle(&ctx, &linked_dir, managed.host_mode)

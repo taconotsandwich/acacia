@@ -184,6 +184,9 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             .arg("-c")
             .arg("Release")
             .arg("-p:AcaciaEditor=true")
+            .arg("-p:GenerateRuntimeConfigurationFiles=true")
+            .arg("-o")
+            .arg(fixture_dir.join("bin/Release/net10.0"))
             .arg(format!(
                 "-p:AcaciaMetadataAssemblyList={}",
                 assembly_list.display()
@@ -244,6 +247,19 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
                     .expect("copy ScriptTestAssembly output");
             }
         }
+
+        assert!(
+            scripts_dir
+                .path()
+                .join("ScriptPackageAssembly.runtimeconfig.json")
+                .is_file(),
+            "referenced configuration must reach staging to exercise entry selection"
+        );
+        acacia_scripting_build::retain_coreclr_runtime_config(
+            scripts_dir.path(),
+            Some("ScriptTestAssembly"),
+        )
+        .expect("stage only the resolved entry configuration");
 
         let weaver = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
