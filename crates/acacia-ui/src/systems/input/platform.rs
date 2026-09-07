@@ -116,7 +116,7 @@ fn apply(
             if control_kind(state.view(), control) != Some(ControlKind::Slider) {
                 return;
             }
-            if let Some(value) = controls::set_slider_value(state, control, value as f32) {
+            if let Some(value) = controls::set_control_value(state, control, value as f32) {
                 push_number_changed(
                     stream,
                     entity,

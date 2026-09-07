@@ -56,10 +56,14 @@ pub enum UiSemanticRole {
     Button,
     /// A control that is on or off.
     CheckBox,
+    /// One choice among the several its group offers, of which one is taken.
+    Radio,
     /// A control holding a number within a range.
     Slider,
     /// A control holding editable text.
     TextInput,
+    /// A report of how far along work is, which nothing but the work changes.
+    Progress,
 }
 
 impl UiSemanticRole {
@@ -71,8 +75,10 @@ impl UiSemanticRole {
         Self::Image,
         Self::Button,
         Self::CheckBox,
+        Self::Radio,
         Self::Slider,
         Self::TextInput,
+        Self::Progress,
     ];
 
     /// The name `accessibility-role` uses for this role.
@@ -84,8 +90,10 @@ impl UiSemanticRole {
             Self::Image => "image",
             Self::Button => "button",
             Self::CheckBox => "checkbox",
+            Self::Radio => "radio",
             Self::Slider => "slider",
             Self::TextInput => "text-input",
+            Self::Progress => "progress",
         }
     }
 
@@ -110,6 +118,10 @@ pub struct UiSemanticState {
     pub focused: bool,
     /// The two-state control is on.
     pub checked: bool,
+    /// The control can say neither one thing nor the other: a box standing for
+    /// several others that disagree, or work that cannot say how far along it
+    /// is.
+    pub indeterminate: bool,
 }
 
 /// What a platform client may ask of an element.

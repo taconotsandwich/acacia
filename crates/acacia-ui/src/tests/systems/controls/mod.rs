@@ -25,8 +25,13 @@ fn control_kind_classifies_by_tag() {
     for (tag, kind) in [
         ("button", Some(ControlKind::Button)),
         ("toggle", Some(ControlKind::Toggle)),
+        ("radio", Some(ControlKind::Radio)),
         ("slider", Some(ControlKind::Slider)),
         ("input", Some(ControlKind::TextInput)),
+        // A group arranges radios and a bar only reports; nothing presses
+        // either, so neither is a control the input path drives.
+        ("radio-group", None),
+        ("progress", None),
         ("div", None),
     ] {
         let state = mounted(tag, &[]);
@@ -57,17 +62,17 @@ fn a_written_checked_value_shadows_the_authored_one() {
 }
 
 #[test]
-fn slider_range_defaults_to_unit_interval() {
+fn a_control_range_defaults_to_the_unit_interval() {
     let state = mounted("slider", &[]);
-    assert_eq!(slider_range(state.view(), CONTROL), (0.0, 1.0));
+    assert_eq!(control_range(state.view(), CONTROL), (0.0, 1.0));
 }
 
 #[test]
-fn slider_value_clamps_into_range() {
+fn a_control_value_clamps_into_its_range() {
     let mut state = mounted("slider", &[("min", "10"), ("max", "20"), ("value", "100")]);
-    assert_eq!(slider_value(state.view(), CONTROL), 20.0);
+    assert_eq!(control_value(state.view(), CONTROL), 20.0);
     state.set_value_at(CONTROL, "value", "-5");
-    assert_eq!(slider_value(state.view(), CONTROL), 10.0);
+    assert_eq!(control_value(state.view(), CONTROL), 10.0);
     state.set_value_at(CONTROL, "value", "15");
     assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
 }
@@ -85,8 +90,8 @@ fn slider_rejects_non_finite_numeric_attributes() {
         &[("min", "NaN"), ("max", "inf"), ("value", "-inf")],
     );
 
-    assert_eq!(slider_range(state.view(), CONTROL), (0.0, 1.0));
-    assert_eq!(slider_value(state.view(), CONTROL), 0.0);
+    assert_eq!(control_range(state.view(), CONTROL), (0.0, 1.0));
+    assert_eq!(control_value(state.view(), CONTROL), 0.0);
     assert_eq!(slider_fraction(state.view(), CONTROL), 0.0);
 }
 
@@ -113,4 +118,35 @@ fn slider_math_stays_finite_when_f32_range_span_overflows() {
 fn caret_offset_x_is_zero_without_glyphs() {
     assert_eq!(caret_offset_x(None, "", 0), 0.0);
     assert_eq!(caret_offset_x(None, "hello", 5), 0.0);
+}
+
+#[test]
+fn a_progress_bar_shows_the_fraction_of_the_range_its_value_stands_at() {
+    let state = mounted("progress", &[("min", "0"), ("max", "50"), ("value", "20")]);
+    assert_eq!(
+        progress::display(state.view(), CONTROL),
+        Some(acacia_ui_controls::ProgressDisplay::Determinate(0.4))
+    );
+}
+
+#[test]
+fn a_progress_bar_written_indeterminate_shows_that_instead_of_its_value() {
+    let state = mounted(
+        "progress",
+        &[("max", "10"), ("value", "9"), ("indeterminate", "true")],
+    );
+    assert_eq!(
+        progress::display(state.view(), CONTROL),
+        Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
+    );
+    assert!(
+        state.view().is_indeterminate(CONTROL),
+        "and a rule asking for :indeterminate matches it"
+    );
+}
+
+#[test]
+fn only_a_progress_bar_has_a_progress_display() {
+    let state = mounted("slider", &[("value", "0.5")]);
+    assert_eq!(progress::display(state.view(), CONTROL), None);
 }

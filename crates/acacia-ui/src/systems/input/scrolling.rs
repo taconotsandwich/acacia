@@ -103,9 +103,11 @@ impl Scrolling {
         let (Some(op), Some(focused)) = (op, state.focused_node) else {
             return;
         };
-        let stepped_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
-            && !state.is_disabled(focused);
-        if !stepped_slider {
+        let stepped_control = matches!(
+            control_kind(state.view(), focused),
+            Some(ControlKind::Slider | ControlKind::Radio)
+        ) && !state.is_disabled(focused);
+        if !stepped_control {
             self.moved.extend(scroll::step(state, focused, op));
         }
     }

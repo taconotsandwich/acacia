@@ -50,7 +50,7 @@ pub(super) fn keyboard_target(
     let target = state.focused_node?;
     (matches!(
         control_kind(state.view(), target),
-        Some(ControlKind::Button | ControlKind::Toggle)
+        Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio)
     ) && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
     .then_some(target)
@@ -91,18 +91,58 @@ pub(super) fn invoke(
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;
     };
-    if control_kind(state.view(), control) != Some(ControlKind::Toggle) {
-        return;
+    match control_kind(state.view(), control) {
+        // Native toggle: invoking a two-state control flips it.
+        Some(ControlKind::Toggle) => {
+            let checked = controls::toggle_checked(state, control);
+            push_ui_action(
+                stream,
+                canvas,
+                UiActionSource::new(state, control),
+                window,
+                UiActionKind::ValueChanged,
+                modifiers,
+                UiActionPayloadData::Value(UiValue::boolean(checked)),
+            );
+        }
+        // Native radio: invoking one takes the group from whichever member had
+        // it. What changed is the group's one value, so that is what is
+        // published -- once, however many members the reduction turned off.
+        Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
+        _ => {}
     }
-    let checked = controls::toggle_checked(state, control);
+}
+
+/// Reduce a radio's group and publish the value it now holds.
+///
+/// The value text is copied into the producing frame's arena; a frame whose
+/// arena is full publishes no action rather than one naming bytes it does not
+/// hold, which is the rule every payload with text follows.
+fn select_radio(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    control: u32,
+) {
+    let Some((group, value)) = controls::select_radio(state, control) else {
+        return;
+    };
+    let Some(stream) = stream else {
+        return;
+    };
+    let Some(text) = stream.push_text(&value) else {
+        return;
+    };
     push_ui_action(
-        stream,
+        Some(stream),
         canvas,
-        UiActionSource::new(state, control),
+        UiActionSource::new(state, group),
         window,
         UiActionKind::ValueChanged,
         modifiers,
-        UiActionPayloadData::Value(UiValue::boolean(checked)),
+        UiActionPayloadData::Value(UiValue::text(text)),
     );
 }
 

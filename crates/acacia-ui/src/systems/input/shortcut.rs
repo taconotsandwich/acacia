@@ -100,7 +100,7 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
                 || keyboard.clipboard.is_some()
                 || keyboard.history.is_some()
         }
-        Some(ControlKind::Slider) => keyboard.slider_step.is_some(),
+        Some(ControlKind::Slider | ControlKind::Radio) => keyboard.slider_step.is_some(),
         _ => false,
     }
 }

@@ -124,8 +124,10 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::Image => Role::Image,
         WindowAccessibilityRole::Button => Role::Button,
         WindowAccessibilityRole::CheckBox => Role::CheckBox,
+        WindowAccessibilityRole::Radio => Role::RadioButton,
         WindowAccessibilityRole::Slider => Role::Slider,
         WindowAccessibilityRole::TextInput => Role::TextInput,
+        WindowAccessibilityRole::Progress => Role::ProgressIndicator,
     }
 }
 

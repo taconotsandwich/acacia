@@ -373,7 +373,7 @@ impl MountedUiInstance {
     pub fn new(document: Arc<UIDocument>, document_key: Option<&str>) -> Self {
         let node_count = document.dom.nodes.len();
         let (slot_base, slot_capacity) = identity::allocate(node_count);
-        Self {
+        let mut instance = Self {
             nodes: vec![MountedNode::new(); node_count],
             bindings: vec![None; document.binding_slots.len()],
             document,
@@ -431,7 +431,9 @@ impl MountedUiInstance {
             tooltip_hover: None,
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
-        }
+        };
+        crate::systems::controls::radio::initialize(&mut instance);
+        instance
     }
 
     /// The document this instance mounted.

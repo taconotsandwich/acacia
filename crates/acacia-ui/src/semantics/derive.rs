@@ -7,6 +7,7 @@
 //! stored twice, and nothing here writes.
 
 use acacia_ui_api::UiElementId;
+use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Display, Visibility};
 
 use super::{
@@ -15,7 +16,7 @@ use super::{
 };
 use crate::mounted::{MountedDom, MountedUiInstance};
 use crate::systems::controls::{
-    control_kind, is_within_disabled_control, slider_range, slider_value, ControlKind,
+    control_kind, control_range, control_value, is_within_disabled_control, progress, ControlKind,
 };
 
 impl MountedUiInstance {
@@ -119,9 +120,15 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     match control_kind(view, index) {
         Some(ControlKind::Button) => return UiSemanticRole::Button,
         Some(ControlKind::Toggle) => return UiSemanticRole::CheckBox,
+        Some(ControlKind::Radio) => return UiSemanticRole::Radio,
         Some(ControlKind::Slider) => return UiSemanticRole::Slider,
         Some(ControlKind::TextInput) => return UiSemanticRole::TextInput,
         None => {}
+    }
+    // A progress bar is not a control kind -- nothing presses one -- but it is
+    // still what it is to a reader.
+    if progress::is_progress(view, index) {
+        return UiSemanticRole::Progress;
     }
     if view.node(index).tag == "img" {
         return UiSemanticRole::Image;
@@ -167,29 +174,43 @@ fn value_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> UiSemanti
         return UiSemanticValue::Text(authored);
     }
     match role {
-        UiSemanticRole::CheckBox => UiSemanticValue::Toggle(view.is_checked(index)),
-        UiSemanticRole::Slider => {
-            let (min, max) = slider_range(view, index);
-            UiSemanticValue::Number {
-                value: slider_value(view, index),
-                min,
-                max,
-            }
+        UiSemanticRole::CheckBox | UiSemanticRole::Radio => {
+            UiSemanticValue::Toggle(view.is_checked(index))
         }
+        UiSemanticRole::Slider => number(view, index),
         UiSemanticRole::TextInput => {
             UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default())
         }
+        // Work that cannot say how far along it is holds no number to report.
+        // The state says so; a number nobody believes would not.
+        UiSemanticRole::Progress => match progress::display(view, index) {
+            Some(ProgressDisplay::Determinate(_)) => number(view, index),
+            _ => UiSemanticValue::None,
+        },
         _ => UiSemanticValue::None,
+    }
+}
+
+/// The number an element holds, and the range it moves in.
+fn number(view: MountedDom<'_>, index: u32) -> UiSemanticValue {
+    let (min, max) = control_range(view, index);
+    UiSemanticValue::Number {
+        value: control_value(view, index),
+        min,
+        max,
     }
 }
 
 /// What is true of the element right now.
 fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> UiSemanticState {
     let view = instance.view();
+    let two_state = matches!(role, UiSemanticRole::CheckBox | UiSemanticRole::Radio);
     UiSemanticState {
         disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
         focused: instance.focused_node == Some(index),
-        checked: role == UiSemanticRole::CheckBox && view.is_checked(index),
+        checked: two_state && view.is_checked(index),
+        indeterminate: (two_state || role == UiSemanticRole::Progress)
+            && view.is_indeterminate(index),
     }
 }
 
@@ -203,10 +224,12 @@ fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions
         return UiSemanticActions::default();
     }
     match role {
-        UiSemanticRole::Button | UiSemanticRole::CheckBox => UiSemanticActions {
-            invoke: true,
-            ..UiSemanticActions::default()
-        },
+        UiSemanticRole::Button | UiSemanticRole::CheckBox | UiSemanticRole::Radio => {
+            UiSemanticActions {
+                invoke: true,
+                ..UiSemanticActions::default()
+            }
+        }
         UiSemanticRole::Slider => UiSemanticActions {
             focus: true,
             set_value: true,

@@ -16,6 +16,12 @@
 //! authored control templates, while pseudo-class rules can customize those
 //! states.
 
+mod number;
+pub(crate) mod progress;
+pub(crate) use number::{control_range, control_value, set_control_value};
+pub(super) use number::{set_slider_value_from_pointer, slider_fraction, step_slider_value};
+pub(crate) mod radio;
+
 use acacia_ui_controls::{TextFieldPolicy, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
@@ -51,14 +57,28 @@ pub(super) struct TextInputPaintState<'a> {
 }
 
 /// The interactive control kinds recognised by the native input path. The tag
-/// vocabulary matches the authoring templates (`toggle`/`slider`/`input`) and
-/// the runtime `<button>` element.
+/// vocabulary matches the authoring templates (`toggle`/`slider`/`input`/
+/// `radio`) and the runtime `<button>` element.
+///
+/// `<radio-group>` and `<progress>` are control elements an author writes but
+/// not kinds: a group arranges the radios it contains and takes no input of its
+/// own, and a bar only reports. Neither is something a press can land on, which
+/// is what this classification decides.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ControlKind {
     Button,
     Toggle,
+    Radio,
     Slider,
     TextInput,
+}
+
+impl ControlKind {
+    /// Whether this control is on or off. The two differ in what turning one on
+    /// does to its neighbours, not in what it holds.
+    pub(crate) fn is_two_state(self) -> bool {
+        matches!(self, Self::Toggle | Self::Radio)
+    }
 }
 
 /// Classify a mounted node as an interactive control, or `None` for a plain
@@ -67,6 +87,7 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
     match view.node(idx).tag.as_str() {
         "button" => Some(ControlKind::Button),
         "toggle" => Some(ControlKind::Toggle),
+        "radio" => Some(ControlKind::Radio),
         "slider" => Some(ControlKind::Slider),
         "input" => Some(ControlKind::TextInput),
         _ => None,
@@ -113,7 +134,9 @@ pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> O
 pub(crate) fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if control_kind(view, idx).is_some() && view.is_disabled(idx) {
+        if (control_kind(view, idx).is_some() || view.node(idx).tag == "radio-group")
+            && view.is_disabled(idx)
+        {
             return true;
         }
         current = view.parent(idx);
@@ -131,88 +154,8 @@ pub(super) fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Optio
 // Slider
 // ---------------------------------------------------------------------------
 
-fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> f32 {
-    view.value(idx, name)
-        .and_then(acacia_ui_controls::parse_value)
-        .unwrap_or(default)
-}
-
-/// The slider's `(min, max)` range, defaulting to `0.0..=1.0` to match the C#
-/// `Slider` control. A `max` below `min` collapses to a zero-width range.
-pub(crate) fn slider_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
-    let min = parse_value_f32(view, idx, "min", 0.0);
-    let max = parse_value_f32(view, idx, "max", 1.0);
-    acacia_ui_controls::normalize(min, max)
-}
-
-/// The slider's current value, clamped into its range. Absent `value` reads as
-/// `min`.
-pub(crate) fn slider_value(view: MountedDom<'_>, idx: u32) -> f32 {
-    let (min, max) = slider_range(view, idx);
-    parse_value_f32(view, idx, "value", min).clamp(min, max)
-}
-
-/// The slider's fill fraction in `0.0..=1.0`.
-pub(super) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
-    let (min, max) = slider_range(view, idx);
-    acacia_ui_controls::fraction_of_value(min, max, slider_value(view, idx))
-}
-
-/// Stream a computed slider value into the `value` attribute in canonical form,
-/// repainting only when the byte-identical text actually changes. The single
-/// write path shared by the pointer and keyboard drivers.
-///
-/// Reports the value it wrote, and `None` when the slider already held it, so a
-/// caller publishes one change action per actual change rather than one per
-/// frame the pointer is held still.
-fn write_slider_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
-    let formatted = acacia_ui_controls::format_canonical(value);
-    if !state.set_value_at(idx, "value", &formatted) {
-        return None;
-    }
-    state.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
-    Some(value)
-}
-
-/// Map a pointer x (canvas space) onto the slider track and write the resulting
-/// clamped value back to the `value` attribute. Pointer positions outside the
-/// track clamp to `min`/`max`, which is what gives click-on-track and
-/// drag-past-the-edge their expected behaviour.
-pub(super) fn set_slider_value_from_pointer(
-    state: &mut MountedUiInstance,
-    idx: u32,
-    pointer_x: f32,
-) -> Option<f32> {
-    let rect = absolute_layout_rect(state, idx)?;
-    let (min, max) = slider_range(state.view(), idx);
-    let value =
-        acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
-    write_slider_value(state, idx, value)
-}
-
-/// Set a slider's value directly, clamped into its range, through the same
-/// write a pointer drag and a keyboard step end in. Reports the value it wrote,
-/// and `None` when the slider already held it.
-pub(crate) fn set_slider_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
-    let (min, max) = slider_range(state.view(), idx);
-    write_slider_value(state, idx, value.clamp(min, max))
-}
-
-/// Nudge a focused slider's value by a keyboard step and write the clamped
-/// result back through the same streaming path as the pointer driver.
-pub(super) fn step_slider_value(
-    state: &mut MountedUiInstance,
-    idx: u32,
-    op: acacia_ui_controls::StepOp,
-) -> Option<f32> {
-    let view = state.view();
-    let (min, max) = slider_range(view, idx);
-    let stepped = acacia_ui_controls::step_value(slider_value(view, idx), min, max, op);
-    write_slider_value(state, idx, stepped)
-}
-
 // ---------------------------------------------------------------------------
-// Toggle
+// Two-state controls
 // ---------------------------------------------------------------------------
 
 /// Flip a two-state control, reporting what it now holds.
@@ -228,14 +171,40 @@ pub(crate) fn toggle_checked(state: &mut MountedUiInstance, control: u32) -> boo
 }
 
 /// Put a two-state control into `checked`, reporting whether it changed. The
-/// write a flip and a presentation write both end in.
+/// write a flip, a press on a radio and a presentation write all end in.
+///
+/// Turning a radio on is what turns its group off, so the same write clears
+/// every other member of the group it belongs to. Doing it here rather than in
+/// the press path is what keeps a group with one answer whichever surface wrote
+/// it -- a click, a script, or a bound property.
 pub(crate) fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -> bool {
-    if state.is_checked(control) == checked {
-        return false;
+    let mut changed = state.is_checked(control) != checked;
+    if changed {
+        write_checked(state, control, checked);
     }
+    if checked && control_kind(state.view(), control) == Some(ControlKind::Radio) {
+        for member in radio::members(state.view(), control) {
+            if member != control && state.is_checked(member) {
+                write_checked(state, member, false);
+                changed = true;
+            }
+        }
+    }
+    changed
+}
+
+/// Write one control's checked state and mark what it costs. `:checked`
+/// decides which rules match it, so the change restyles as well as repaints.
+fn write_checked(state: &mut MountedUiInstance, control: u32, checked: bool) {
     state.set_value_at(control, "checked", if checked { "true" } else { "false" });
     state.mark_dirty(control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
-    true
+}
+
+/// Select `radio` in the group the author wrote it into, reporting the element
+/// the change is addressed to and the value the group now holds. `None` when
+/// the press changes nothing.
+pub(crate) fn select_radio(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, String)> {
+    radio::select(state, radio)
 }
 
 // ---------------------------------------------------------------------------
@@ -478,10 +447,10 @@ fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> 
 }
 
 /// Append a control's state-dependent decoration to its cached node geometry:
-/// the checkmark fill for a checked toggle, the played fill and knob for a
-/// slider, and the caret for a focused text input. `opacity` multiplies the
-/// appended alpha so the decoration inherits the node's opacity exactly as the
-/// base geometry does.
+/// the accent fill a checked toggle or radio shows, the played fill and knob
+/// for a slider, the caret for a focused text input, and the track a progress
+/// bar reports with. `opacity` multiplies the appended alpha so the decoration
+/// inherits the node's opacity exactly as the base geometry does.
 pub(super) fn append_control_parts(
     geo: &mut NodeGeometry,
     view: MountedDom<'_>,
@@ -492,7 +461,7 @@ pub(super) fn append_control_parts(
 ) {
     let style = view.style(idx);
     match control_kind(view, idx) {
-        Some(ControlKind::Toggle) if view.is_checked(idx) => {
+        Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
             let width = (layout.width - 2.0 * inset).max(0.0);
             let height = (layout.height - 2.0 * inset).max(0.0);
@@ -576,7 +545,9 @@ pub(super) fn append_control_parts(
                 scale_alpha([color.r, color.g, color.b, alpha], opacity),
             ));
         }
-        _ => {}
+        // A progress bar is no control kind -- nothing presses one -- so its
+        // parts are appended beside the kinds rather than among them.
+        _ => progress::append_parts(geo, view, idx, layout, opacity),
     }
 }
 

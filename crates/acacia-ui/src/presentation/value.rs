@@ -12,19 +12,36 @@ use acacia_ui_layout::DirtyFlags;
 
 use super::element_of;
 use crate::systems::controls::{
-    control_kind, set_checked, set_slider_value, slider_value, ControlKind,
+    control_kind, control_value, progress, set_checked, set_control_value, ControlKind,
 };
 use crate::MountedUiInstance;
 
-/// The node `element` names, when it is a control of `kind`.
-fn control_of(
+/// Resolve an element that offers a numeric value.
+fn numeric_of(
     state: &MountedUiInstance,
     element: UiElementId,
-    kind: ControlKind,
     refusal: UiCommandError,
 ) -> Result<u32, UiCommandError> {
     let node = element_of(state, element)?;
-    if control_kind(state.view(), node) != Some(kind) {
+    if control_kind(state.view(), node) != Some(ControlKind::Slider)
+        && !progress::is_progress(state.view(), node)
+    {
+        return Err(refusal);
+    }
+    Ok(node)
+}
+
+/// The node `element` names, when it is a control that is on or off.
+///
+/// A toggle and a radio hold the same thing and differ in what turning one on
+/// does to its neighbours, so both answer the checked facet.
+fn two_state_of(
+    state: &MountedUiInstance,
+    element: UiElementId,
+    refusal: UiCommandError,
+) -> Result<u32, UiCommandError> {
+    let node = element_of(state, element)?;
+    if !control_kind(state.view(), node).is_some_and(ControlKind::is_two_state) {
         return Err(refusal);
     }
     Ok(node)
@@ -46,21 +63,16 @@ fn element_node(
     Ok(node)
 }
 
-/// A slider's value, clamped into the range it was authored with.
+/// A numeric control's value, clamped into its authored range.
 pub fn presentation_number(
     state: &MountedUiInstance,
     element: UiElementId,
 ) -> Result<f64, UiCommandError> {
-    let node = control_of(
-        state,
-        element,
-        ControlKind::Slider,
-        UiCommandError::WrongValueKind,
-    )?;
-    Ok(f64::from(slider_value(state.view(), node)))
+    let node = numeric_of(state, element, UiCommandError::WrongValueKind)?;
+    Ok(f64::from(control_value(state.view(), node)))
 }
 
-/// Set a slider's value, clamped into its range, reporting whether it changed.
+/// Set a numeric control's value, clamped into its range, reporting whether it changed.
 ///
 /// The write ends in the same canonical formatting a pointer drag and a
 /// keyboard step end in, so a value set from a script and one dragged to the
@@ -70,16 +82,11 @@ pub fn set_presentation_number(
     element: UiElementId,
     value: f64,
 ) -> Result<bool, UiCommandError> {
-    let node = control_of(
-        state,
-        element,
-        ControlKind::Slider,
-        UiCommandError::PropertyNotWritable,
-    )?;
+    let node = numeric_of(state, element, UiCommandError::PropertyNotWritable)?;
     if !value.is_finite() {
         return Err(UiCommandError::WrongValueKind);
     }
-    Ok(set_slider_value(state, node, value as f32).is_some())
+    Ok(set_control_value(state, node, value as f32).is_some())
 }
 
 /// Whether a two-state control is checked.
@@ -87,27 +94,20 @@ pub fn presentation_checked(
     state: &MountedUiInstance,
     element: UiElementId,
 ) -> Result<bool, UiCommandError> {
-    let node = control_of(
-        state,
-        element,
-        ControlKind::Toggle,
-        UiCommandError::WrongValueKind,
-    )?;
+    let node = two_state_of(state, element, UiCommandError::WrongValueKind)?;
     Ok(state.is_checked(node))
 }
 
 /// Check or uncheck a two-state control, reporting whether it changed.
+///
+/// Checking a radio takes its group from whichever member held it, through the
+/// same write a press ends in: a group has one answer however it was set.
 pub fn set_presentation_checked(
     state: &mut MountedUiInstance,
     element: UiElementId,
     checked: bool,
 ) -> Result<bool, UiCommandError> {
-    let node = control_of(
-        state,
-        element,
-        ControlKind::Toggle,
-        UiCommandError::PropertyNotWritable,
-    )?;
+    let node = two_state_of(state, element, UiCommandError::PropertyNotWritable)?;
     Ok(set_checked(state, node, checked))
 }
 

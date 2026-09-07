@@ -13,11 +13,37 @@ fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
 }
 
 #[test]
-fn the_control_elements_the_input_path_drives_are_authorable() {
+fn the_control_elements_the_control_surface_owns_are_authorable() {
     let elements = names(UiAuthoringEntryKind::Element);
 
-    for control in ["button", "input", "toggle", "slider"] {
+    for control in [
+        "button",
+        "input",
+        "toggle",
+        "slider",
+        "radio",
+        "radio-group",
+        "progress",
+    ] {
         assert!(elements.iter().any(|name| name == control), "{control}");
+    }
+}
+
+#[test]
+fn every_control_attribute_the_control_surface_reads_is_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+
+    for stated in [
+        "name",
+        "value",
+        "checked",
+        "disabled",
+        "min",
+        "max",
+        "step",
+        "indeterminate",
+    ] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
 }
 

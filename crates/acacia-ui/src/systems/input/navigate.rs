@@ -85,7 +85,7 @@ pub(super) fn answering_canvas(
 /// keep them and focus stays where it is.
 pub(super) fn apply(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
@@ -94,20 +94,32 @@ pub(super) fn apply(
     if !is_sequential(step) && answers_directions(state.view(), state.focused_node) {
         return false;
     }
-    let Some(target) = focus_step(state, step) else {
+    let radio = !is_sequential(step)
+        && state
+            .focused_node
+            .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Radio));
+    let target = if radio {
+        radio_step(state.view(), state.focused_node.unwrap(), step)
+    } else {
+        focus_step(state, step)
+    };
+    let Some(target) = target else {
         return false;
     };
     let Some(previous) = reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard) else {
         return false;
     };
     push_focus_change(
-        stream,
+        stream.as_deref_mut(),
         canvas,
         window,
         modifiers,
         previous.map(|node| UiActionSource::new(state, node)),
         Some(UiActionSource::new(state, target)),
     );
+    if radio {
+        super::publish::invoke(state, stream, canvas, window, modifiers, target);
+    }
     true
 }
 
@@ -182,7 +194,7 @@ fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
     while let Some(node) = stack.pop() {
         stack.extend(view.children(node).iter().rev().copied());
         let index = focus::tab_index(view, node).unwrap_or(0);
-        if index < 0 || !focus::is_focusable(view, node) {
+        if index < 0 || !focus::is_focusable(view, node) || !radio_tab_stop(view, node) {
             continue;
         }
         let ranked = if index > 0 { (0, index) } else { (1, 0) };
@@ -191,6 +203,40 @@ fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
     }
     order.sort_by_key(|&(ranked, _)| ranked);
     order.into_iter().map(|(_, node)| node).collect()
+}
+
+fn eligible_radios(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
+    let scope = focus::active_trap(view).unwrap_or(view.root());
+    controls::radio::members(view, radio)
+        .into_iter()
+        .filter(|&node| in_scope(view, scope, node).is_some())
+        .collect()
+}
+
+fn radio_tab_stop(view: MountedDom<'_>, node: u32) -> bool {
+    if control_kind(view, node) != Some(ControlKind::Radio) {
+        return true;
+    }
+    let members = eligible_radios(view, node);
+    members
+        .iter()
+        .copied()
+        .find(|&member| view.is_checked(member))
+        .or_else(|| members.first().copied())
+        == Some(node)
+}
+
+fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> Option<u32> {
+    let members = eligible_radios(view, radio);
+    let current = members.iter().position(|&node| node == radio)?;
+    let next = match step {
+        UiFocusDirection::Right | UiFocusDirection::Down => (current + 1) % members.len(),
+        UiFocusDirection::Left | UiFocusDirection::Up => {
+            (current + members.len() - 1) % members.len()
+        }
+        _ => return None,
+    };
+    members.get(next).copied()
 }
 
 /// The nearest element `step`'s way by geometry, preferring the one most in

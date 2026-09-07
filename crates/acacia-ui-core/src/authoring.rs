@@ -60,8 +60,18 @@ const BOX_ELEMENTS: &[&str] = &[
 /// Elements that mount as boxes and carry authored text.
 const TEXT_ELEMENTS: &[&str] = &["label", "p", "h1", "h2", "h3", "strong", "em"];
 
-/// Elements the native input path drives.
-const CONTROL_ELEMENTS: &[&str] = &["button", "input", "toggle", "slider"];
+/// Elements the control surface owns: the ones the native input path drives,
+/// the group a set of radios answers as, and the bar that reports progress
+/// without taking any input at all.
+const CONTROL_ELEMENTS: &[&str] = &[
+    "button",
+    "input",
+    "toggle",
+    "slider",
+    "radio",
+    "radio-group",
+    "progress",
+];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
 /// it was written. The three are one manager told different things -- what a
@@ -120,6 +130,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "min",
     "max",
     "step",
+    "indeterminate",
     SELECTION_MODE_ATTRIBUTE,
 ];
 

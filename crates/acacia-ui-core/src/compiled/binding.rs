@@ -100,10 +100,12 @@ impl CompiledBindingTarget {
             Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
             Self::Value => match element.tag {
                 "input" => Some(CompiledBindingKind::Text),
-                "slider" => Some(CompiledBindingKind::Number),
+                "slider" | "progress" => Some(CompiledBindingKind::Number),
                 _ => None,
             },
-            Self::Checked => (element.tag == "toggle").then_some(CompiledBindingKind::Boolean),
+            Self::Checked => {
+                matches!(element.tag, "toggle" | "radio").then_some(CompiledBindingKind::Boolean)
+            }
             Self::Image => (element.tag == "img").then_some(CompiledBindingKind::Asset),
             Self::SelectedIndex => Some(CompiledBindingKind::Integer),
             Self::SelectedKey => Some(CompiledBindingKind::CollectionKey),

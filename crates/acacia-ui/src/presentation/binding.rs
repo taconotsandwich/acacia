@@ -18,7 +18,7 @@ use acacia_ui_core::{CompiledBindingKind, CompiledBindingTarget};
 
 use super::value::set_enabled_at;
 use crate::mounted::{MountedSelection, UiSelectionKey};
-use crate::systems::controls::{control_kind, set_checked, set_slider_value, ControlKind};
+use crate::systems::controls::{control_kind, set_checked, set_control_value, ControlKind};
 use crate::MountedUiInstance;
 
 /// One value a binding slot carries.
@@ -209,8 +209,11 @@ fn writable(
     }
     let offered = match target {
         CompiledBindingTarget::Text => true,
-        CompiledBindingTarget::Value => control == Some(ControlKind::Slider),
-        CompiledBindingTarget::Checked => control == Some(ControlKind::Toggle),
+        CompiledBindingTarget::Value => {
+            control == Some(ControlKind::Slider)
+                || crate::systems::controls::progress::is_progress(state.view(), element)
+        }
+        CompiledBindingTarget::Checked => control.is_some_and(ControlKind::is_two_state),
         CompiledBindingTarget::Image => state.view().node(element).tag == "img",
         CompiledBindingTarget::Visible
         | CompiledBindingTarget::Enabled
@@ -270,7 +273,7 @@ fn drive(
             state.write_text_at(element, text).unwrap_or(false)
         }
         (CompiledBindingTarget::Value, UiBindingValue::Number(number)) => {
-            set_slider_value(state, element, *number as f32).is_some()
+            set_control_value(state, element, *number as f32).is_some()
         }
         (CompiledBindingTarget::Checked, UiBindingValue::Boolean(checked)) => {
             set_checked(state, element, *checked)

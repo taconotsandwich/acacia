@@ -20,6 +20,7 @@ include!("paint_and_css.rs");
 include!("mounted_style.rs");
 include!("presentation_states.rs");
 include!("native_controls.rs");
+include!("radio_progress.rs");
 include!("semantics.rs");
 include!("controls_and_nine_slice.rs");
 include!("text_input_unicode.rs");

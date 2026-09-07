@@ -44,10 +44,14 @@ pub enum WindowAccessibilityRole {
     Button,
     /// Something that is on or off.
     CheckBox,
+    /// One choice among the several its group offers.
+    Radio,
     /// A number within a range.
     Slider,
     /// Editable text.
     TextInput,
+    /// A report of how far along work is.
+    Progress,
 }
 
 /// The value a node holds.

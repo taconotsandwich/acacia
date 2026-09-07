@@ -160,8 +160,10 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::Image => WindowAccessibilityRole::Image,
         UiSemanticRole::Button => WindowAccessibilityRole::Button,
         UiSemanticRole::CheckBox => WindowAccessibilityRole::CheckBox,
+        UiSemanticRole::Radio => WindowAccessibilityRole::Radio,
         UiSemanticRole::Slider => WindowAccessibilityRole::Slider,
         UiSemanticRole::TextInput => WindowAccessibilityRole::TextInput,
+        UiSemanticRole::Progress => WindowAccessibilityRole::Progress,
     }
 }
 
