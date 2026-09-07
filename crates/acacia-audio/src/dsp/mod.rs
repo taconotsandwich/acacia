@@ -63,33 +63,91 @@ impl DspParam {
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectType` enum mirror it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
 pub enum DspEffectKind {
-    LowPass,
-    HighPass,
-    BandPass,
-    Notch,
-    LowShelf,
-    HighShelf,
-    Peaking,
-    Gain,
-    Pan,
-    Delay,
-    Compressor,
-    Limiter,
-    Gate,
-    Reverb,
-    ConvolutionReverb,
-    Eq,
-    Chorus,
-    Flanger,
-    Phaser,
-    Tremolo,
-    Distortion,
-    Bitcrusher,
-    PitchShift,
+    LowPass = 0,
+    HighPass = 1,
+    BandPass = 2,
+    Notch = 3,
+    LowShelf = 4,
+    HighShelf = 5,
+    Peaking = 6,
+    Gain = 7,
+    Pan = 8,
+    Delay = 9,
+    Compressor = 10,
+    Limiter = 11,
+    Gate = 12,
+    Reverb = 13,
+    ConvolutionReverb = 14,
+    Eq = 15,
+    Chorus = 16,
+    Flanger = 17,
+    Phaser = 18,
+    Tremolo = 19,
+    Distortion = 20,
+    Bitcrusher = 21,
+    PitchShift = 22,
 }
 
 impl DspEffectKind {
+    pub const ALL: [Self; 23] = [
+        Self::LowPass,
+        Self::HighPass,
+        Self::BandPass,
+        Self::Notch,
+        Self::LowShelf,
+        Self::HighShelf,
+        Self::Peaking,
+        Self::Gain,
+        Self::Pan,
+        Self::Delay,
+        Self::Compressor,
+        Self::Limiter,
+        Self::Gate,
+        Self::Reverb,
+        Self::ConvolutionReverb,
+        Self::Eq,
+        Self::Chorus,
+        Self::Flanger,
+        Self::Phaser,
+        Self::Tremolo,
+        Self::Distortion,
+        Self::Bitcrusher,
+        Self::PitchShift,
+    ];
+
+    pub const fn params(self) -> &'static [DspParam] {
+        match self {
+            Self::LowPass => LowPass::PARAMS,
+            Self::HighPass => HighPass::PARAMS,
+            Self::BandPass => BandPass::PARAMS,
+            Self::Notch => Notch::PARAMS,
+            Self::LowShelf => LowShelf::PARAMS,
+            Self::HighShelf => HighShelf::PARAMS,
+            Self::Peaking => Peaking::PARAMS,
+            Self::Gain => Gain::PARAMS,
+            Self::Pan => Pan::PARAMS,
+            Self::Delay => Delay::PARAMS,
+            Self::Compressor => Compressor::PARAMS,
+            Self::Limiter => Limiter::PARAMS,
+            Self::Gate => Gate::PARAMS,
+            Self::Reverb => Reverb::PARAMS,
+            #[cfg(feature = "convolution")]
+            Self::ConvolutionReverb => ConvolutionReverb::PARAMS,
+            #[cfg(not(feature = "convolution"))]
+            Self::ConvolutionReverb => &[],
+            Self::Eq => Eq::PARAMS,
+            Self::Chorus => Chorus::PARAMS,
+            Self::Flanger => Flanger::PARAMS,
+            Self::Phaser => Phaser::PARAMS,
+            Self::Tremolo => Tremolo::PARAMS,
+            Self::Distortion => Distortion::PARAMS,
+            Self::Bitcrusher => Bitcrusher::PARAMS,
+            Self::PitchShift => PitchShift::PARAMS,
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::LowPass => "LowPass",
@@ -116,6 +174,19 @@ impl DspEffectKind {
             Self::Bitcrusher => "Bitcrusher",
             Self::PitchShift => "PitchShift",
         }
+    }
+}
+
+impl TryFrom<u8> for DspEffectKind {
+    type Error = crate::AudioError;
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        Self::ALL
+            .get(usize::from(value))
+            .copied()
+            .ok_or(crate::AudioError::InvalidParameter {
+                name: "effect kind",
+                reason: "unknown effect type",
+            })
     }
 }
 

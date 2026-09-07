@@ -112,7 +112,16 @@ fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_wor
 #[test]
 fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     let (mut mixer, receiver) = controls(1);
-    mixer.set_effect_param(BusId(0), 0, 0, 0.5).unwrap();
+    mixer
+        .set_effect_param(
+            crate::EffectSlot {
+                bus: BusId(0),
+                slot: 0,
+            },
+            0,
+            0.5,
+        )
+        .unwrap();
     let handle = loaded(&[1.0], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
@@ -132,7 +141,15 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
 #[test]
 fn completing_an_impulse_load_preserves_live_bypass() {
     let (mut mixer, receiver) = controls(8);
-    mixer.set_effect_bypass(BusId(0), 0, true).unwrap();
+    mixer
+        .set_effect_bypass(
+            crate::EffectSlot {
+                bus: BusId(0),
+                slot: 0,
+            },
+            true,
+        )
+        .unwrap();
     let handle = loaded(&[0.25], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     let mut engine = crate::MixerEngine::new_from_config(&AudioConfig::default());
@@ -153,4 +170,73 @@ fn completing_an_impulse_load_preserves_live_bypass() {
     engine.render(&mut output, 4, 2, 48_000);
     assert!((output[0] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
     assert!(engine.graph.buses[0].effects.bypass[0]);
+}
+
+#[test]
+fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_load() {
+    let (mut mixer, receiver) = controls(1);
+    let slot = EffectSlot {
+        bus: BusId(0),
+        slot: 0,
+    };
+    mixer.set_effect_param(slot, 0, 1.0).unwrap();
+    let clip = loaded(&[0.5, 0.25], 48_000).get().unwrap();
+    assert!(matches!(
+        mixer.set_impulse_response(slot, &clip),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    receiver.recv().unwrap();
+    mixer.set_impulse_response(slot, &clip).unwrap();
+    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    mixer.update_impulse_responses(|_| panic!("direct assignment must cancel pending asset load"));
+    let AudioCommand::SetBusEffect {
+        effect: Some(mut effect),
+        ..
+    } = receiver.recv().unwrap()
+    else {
+        panic!("prepared effect")
+    };
+    let mut signal = [1.0, 1.0, 0.0, 0.0];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        effect.process(&mut signal, 2, 2, 48_000)
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
+        assert!((actual - expected).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effects() {
+    let (mut mixer, receiver) = controls(8);
+    let slot = EffectSlot {
+        bus: BusId(0),
+        slot: 0,
+    };
+    mixer.set_effect_param(slot, 0, 0.25).unwrap();
+    mixer.set_effect_bypass(slot, true).unwrap();
+    let clip = loaded(&[1.0], 48_000).get().unwrap();
+    mixer.set_impulse_response(slot, &clip).unwrap();
+    receiver.recv().unwrap();
+    receiver.recv().unwrap();
+    let AudioCommand::SetBusEffect {
+        effect: Some(effect),
+        bypass,
+        ..
+    } = receiver.recv().unwrap()
+    else {
+        panic!("prepared effect")
+    };
+    assert!(bypass);
+    assert_eq!(effect.param(0), Some(0.25));
+    let other = mixer
+        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    assert!(mixer.set_impulse_response(other, &clip).is_err());
+    let bad = AudioClip::buffered(std::sync::Arc::from([1.0]), 0, 1, 1, 0.0);
+    assert!(matches!(
+        mixer.set_impulse_response(slot, &bad),
+        Err(AudioError::InvalidClipMetadata)
+    ));
 }

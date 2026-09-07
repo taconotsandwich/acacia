@@ -113,7 +113,16 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     h.mixer.update_snapshots().unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
-    h.mixer.set_effect_param(BusId(0), 0, 0, -3.0).unwrap();
+    h.mixer
+        .set_effect_param(
+            crate::EffectSlot {
+                bus: BusId(0),
+                slot: 0,
+            },
+            0,
+            -3.0,
+        )
+        .unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
     assert_eq!(

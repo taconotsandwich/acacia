@@ -96,6 +96,28 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_type_name_ref();
         fn acacia_asset_unload_label();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_add_effect();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_bypass();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_load_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_type();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_remove_effect();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_set_effect_bypass();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_set_effect_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_set_impulse_response();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_channels();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_duration();
@@ -1836,6 +1858,28 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_type_compatible_ref as *const () as usize);
     black_box(acacia_asset_type_name_ref as *const () as usize);
     black_box(acacia_asset_unload_label as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_add_effect as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_load_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_type as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_remove_effect as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_set_effect_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_set_effect_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_set_impulse_response as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_channels as *const () as usize);
     #[cfg(feature = "acacia-audio")]

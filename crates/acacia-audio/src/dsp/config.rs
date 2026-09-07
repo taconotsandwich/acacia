@@ -16,6 +16,7 @@ use super::{
 mod defaults;
 use defaults::*;
 mod build;
+mod construct;
 
 fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect> {
     for (index, value) in values.iter().copied().enumerate() {

@@ -319,6 +319,7 @@ dependencies = [
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio",
  "acacia-editor-protocol",
  "acacia-ui-api",
  "acacia-ui-style",

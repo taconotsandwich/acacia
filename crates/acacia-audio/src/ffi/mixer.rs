@@ -7,12 +7,17 @@ use acacia_scripting_core::StatusCode;
 pub(super) fn mutate(
     operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>,
 ) -> StatusCode {
+    change(operation).map_or_else(|status| status, |()| StatusCode::Ok)
+}
+
+pub(super) fn change<T>(
+    operation: impl FnOnce(&mut AudioMixer) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
     match write_resource::<AudioMixer, _>(operation) {
-        Ok(Ok(())) => StatusCode::Ok,
-        Ok(Err(error)) => status_from_audio_error(error),
+        Ok(result) => result.map_err(status_from_audio_error),
         Err(_) => {
             set_last_error("AudioMixer resource or world not found");
-            StatusCode::InternalError
+            Err(StatusCode::InternalError)
         }
     }
 }

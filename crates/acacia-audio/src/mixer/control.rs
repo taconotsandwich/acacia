@@ -42,6 +42,7 @@ impl EffectControl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EffectLoadState {
     Ready,
+    NeedsImpulse,
     Loading,
     Failed(String),
 }
@@ -285,6 +286,8 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 }
 
 mod effects;
+mod handles;
+pub use handles::EffectSlot;
 #[cfg(feature = "convolution")]
 mod impulse_response;
 mod snapshots;

@@ -1056,6 +1056,17 @@ acacia_status_code acacia_audio_vca_find(const uint8_t* name, int32_t len, uint3
 int32_t acacia_audio_vca_get_name(uint32_t vca, uint8_t* out, int32_t capacity);
 float acacia_audio_vca_get_volume(uint32_t vca);
 acacia_status_code acacia_audio_vca_set_volume(uint32_t vca, float volume, uint32_t fade_ms, uint8_t shape);
+acacia_status_code acacia_audio_bus_add_effect(uint32_t bus, uint8_t kind, uint32_t* out);
+acacia_status_code acacia_audio_bus_remove_effect(uint32_t bus, uint32_t slot);
+acacia_status_code acacia_audio_bus_set_effect_param(uint32_t bus, uint32_t slot, uint32_t index, float value);
+float acacia_audio_bus_get_effect_param(uint32_t bus, uint32_t slot, uint32_t index);
+acacia_status_code acacia_audio_bus_set_effect_bypass(uint32_t bus, uint32_t slot, uint8_t bypass);
+uint8_t acacia_audio_bus_get_effect_bypass(uint32_t bus, uint32_t slot);
+int32_t acacia_audio_bus_get_effect_count(uint32_t bus);
+int32_t acacia_audio_bus_get_effect_type(uint32_t bus, uint32_t slot);
+acacia_status_code acacia_audio_bus_set_impulse_response(uint32_t bus, uint32_t slot, uint64_t clip_handle);
+int32_t acacia_audio_bus_get_effect_load_state(uint32_t bus, uint32_t slot);
+int32_t acacia_audio_bus_get_effect_error(uint32_t bus, uint32_t slot, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

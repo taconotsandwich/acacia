@@ -43,7 +43,14 @@ impl AudioEvents {
                         .and_then(Option::as_ref)
                         .and_then(|e| e.values.get(*index as usize));
                     if current != Some(&value) {
-                        mixer.set_effect_param(bus, *slot as usize, *index as usize, value)?;
+                        mixer.set_effect_param(
+                            crate::EffectSlot {
+                                bus,
+                                slot: *slot as usize,
+                            },
+                            *index as usize,
+                            value,
+                        )?;
                     }
                 }
                 AutomationTarget::SendLevel { target_bus } => {

@@ -298,6 +298,28 @@ public class AudioApiTests
         Assert.Equal(36, Marshal.OffsetOf<FfiAudioBusMeter>(nameof(FfiAudioBusMeter.Rms)).ToInt32());
     }
 
+    [Fact]
+    public void AudioEffect_RejectsEmptyHandlesAndInvalidInputsBeforeNativeCalls()
+    {
+        var empty = default(AudioEffect);
+        Assert.Throws<InvalidOperationException>(() => empty.Bus);
+        Assert.Throws<InvalidOperationException>(() => empty.Type);
+        Assert.Throws<InvalidOperationException>(() => empty.LoadState);
+        Assert.Throws<InvalidOperationException>(() => empty.LoadError);
+        Assert.Throws<InvalidOperationException>(() => empty.Remove());
+        Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
+        Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));
+        var effect = new AudioEffect(AudioBusId.Master, 0);
+        Assert.Equal(0, effect.Slot);
+        Assert.Equal(AudioMixer.MasterBus, effect.Bus);
+        Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(-1, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetParameter(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectType)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetEffect(-1));
+        Assert.Throws<ArgumentNullException>(() => effect.SetImpulseResponse(null!));
+    }
+
     private sealed class TestAudioAsset : AudioAsset
     {
         internal TestAudioAsset()

@@ -4,7 +4,7 @@ use crate::dsp::DspEffectConfig;
 use crate::mixer::topology::{BusSend, SidechainDuck};
 
 impl AudioMixer {
-    pub fn set_effect(
+    pub(crate) fn set_effect(
         &mut self,
         bus: BusId,
         slot: usize,
@@ -46,11 +46,11 @@ impl AudioMixer {
 
     pub fn set_effect_param(
         &mut self,
-        bus: BusId,
-        slot: usize,
+        handle: EffectSlot,
         index: usize,
         value: f32,
     ) -> Result<(), AudioError> {
+        let EffectSlot { bus, slot } = handle;
         let bus_index = self.bus_index(bus)?;
         let value = self.clamp_effect_value(bus, slot, index, value)?;
         let effective = self.clamp_effect_value(
@@ -83,10 +83,10 @@ impl AudioMixer {
 
     pub fn set_effect_bypass(
         &mut self,
-        bus: BusId,
-        slot: usize,
+        handle: EffectSlot,
         bypass: bool,
     ) -> Result<(), AudioError> {
+        let EffectSlot { bus, slot } = handle;
         let bus_index = self.bus_index(bus)?;
         let effect = self.buses[bus_index]
             .effects

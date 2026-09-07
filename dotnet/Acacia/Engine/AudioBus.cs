@@ -142,6 +142,34 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
+    public int EffectCount
+    {
+        get
+        {
+            int count = NativeMethods.acacia_audio_bus_get_effect_count(Id.Value);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio effect count read failed"));
+            return count;
+        }
+    }
+
+    public unsafe AudioEffect AddEffect(AudioEffectType type)
+    {
+        if (!Enum.IsDefined(type))
+            throw new ArgumentOutOfRangeException(nameof(type));
+        uint slot;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&slot)), "Audio effect creation failed");
+        return new AudioEffect(Id, checked((int)slot));
+    }
+
+    public AudioEffect GetEffect(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        var effect = new AudioEffect(Id, slot);
+        _ = effect.Type;
+        return effect;
+    }
+
     public bool Equals(AudioBus? other) => other is not null && Id == other.Id;
 
     public override bool Equals(object? obj) => obj is AudioBus other && Equals(other);

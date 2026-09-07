@@ -12,6 +12,7 @@ use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod discovery;
+mod effects;
 mod global;
 mod listener;
 mod mixer;

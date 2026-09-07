@@ -1,0 +1,189 @@
+use acacia_audio::ffi::*;
+use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
+use acacia_ecs::World;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::StatusCode;
+
+#[test]
+fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
+    let config = AudioConfig::default();
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let audio = AudioState::new(tx, &config);
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    set_world_ptr(&mut world);
+    let mut slot = 100;
+    unsafe {
+        assert_eq!(
+            acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, std::ptr::null_mut()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
+        assert_eq!(
+            acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, &mut slot),
+            StatusCode::Ok
+        );
+    }
+    assert_eq!(slot, 0);
+    assert_eq!(acacia_audio_bus_get_effect_count(0), 1);
+    assert_eq!(
+        acacia_audio_bus_get_effect_type(0, slot),
+        i32::from(DspEffectKind::Gain as u8)
+    );
+    assert_eq!(
+        acacia_audio_bus_set_effect_param(0, slot, 0, -6.0),
+        StatusCode::PoolFull
+    );
+    assert_eq!(acacia_audio_bus_get_effect_param(0, slot, 0), 0.0);
+    assert_eq!(
+        acacia_audio_bus_remove_effect(0, slot),
+        StatusCode::PoolFull
+    );
+    assert_eq!(
+        acacia_audio_bus_set_effect_bypass(0, slot, 1),
+        StatusCode::PoolFull
+    );
+    assert_eq!(acacia_audio_bus_get_effect_bypass(0, slot), 0);
+    rx.recv().unwrap();
+    assert_eq!(
+        acacia_audio_bus_set_effect_param(0, slot, 0, -6.0),
+        StatusCode::Ok
+    );
+    assert_eq!(acacia_audio_bus_get_effect_param(0, slot, 0), -6.0);
+    let AudioCommand::SetBusEffectParam { value, .. } = rx.recv().unwrap() else {
+        panic!("parameter command")
+    };
+    assert_eq!(value, -6.0);
+    assert_eq!(
+        acacia_audio_bus_set_effect_param(0, slot, 0, f32::NAN),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_audio_bus_set_effect_param(0, slot, 99, 0.0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_audio_bus_set_effect_bypass(0, slot, 2),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_audio_bus_set_effect_bypass(0, slot, 1),
+        StatusCode::Ok
+    );
+    assert_eq!(acacia_audio_bus_get_effect_bypass(0, slot), 1);
+    rx.recv().unwrap();
+    assert_eq!(acacia_audio_bus_remove_effect(0, slot), StatusCode::Ok);
+    assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
+    assert!(acacia_audio_bus_get_effect_param(0, slot, 0).is_nan());
+    assert_eq!(acacia_audio_bus_get_effect_type(0, slot), -1);
+    assert_eq!(
+        acacia_audio_bus_remove_effect(0, slot),
+        StatusCode::InvalidArgument
+    );
+    rx.recv().unwrap();
+    unsafe {
+        assert_eq!(
+            acacia_audio_bus_add_effect(0, DspEffectKind::Pan as u8, &mut slot),
+            StatusCode::Ok
+        );
+    }
+    assert_eq!(slot, 0);
+    clear_world_ptr();
+}
+
+#[test]
+fn effect_creation_rejects_unknown_types_and_full_chains_without_overwriting_output() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(16);
+    let audio = AudioState::new(tx, &config);
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    set_world_ptr(&mut world);
+    let mut slot = 100;
+    unsafe {
+        assert_eq!(
+            acacia_audio_bus_add_effect(0, 255, &mut slot),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(slot, 100);
+        assert_eq!(
+            acacia_audio_bus_add_effect(u32::MAX, DspEffectKind::Gain as u8, &mut slot),
+            StatusCode::InvalidArgument
+        );
+        for expected in 0..8 {
+            assert_eq!(
+                acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, &mut slot),
+                StatusCode::Ok
+            );
+            assert_eq!(slot, expected);
+        }
+        assert_eq!(
+            acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, &mut slot),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(slot, 7);
+    }
+    clear_world_ptr();
+    assert_eq!(acacia_audio_bus_get_effect_count(0), -1);
+    assert_eq!(acacia_audio_bus_get_effect_bypass(0, 0), FFI_ERROR_BOOL);
+    assert_eq!(acacia_audio_bus_get_effect_load_state(0, 0), -1);
+}
+
+#[cfg(feature = "convolution")]
+#[test]
+fn convolution_exposes_waiting_loading_and_failed_states() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(tx, &config);
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let waiting = mixer
+        .add_effect(
+            acacia_audio::BusId(0),
+            &acacia_audio::DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb).unwrap(),
+        )
+        .unwrap();
+    let loading = mixer
+        .add_effect(
+            acacia_audio::BusId(0),
+            &acacia_audio::DspEffectConfig::ConvolutionReverb {
+                ir: "room".into(),
+                mix: 1.0,
+                gain_db: 0.0,
+            },
+        )
+        .unwrap();
+    let mut world = World::new();
+    world.insert_resource(mixer);
+    set_world_ptr(&mut world);
+    assert_eq!(
+        acacia_audio_bus_get_effect_load_state(0, waiting.slot as u32),
+        1
+    );
+    assert_eq!(
+        acacia_audio_bus_get_effect_load_state(0, loading.slot as u32),
+        2
+    );
+    clear_world_ptr();
+    world
+        .resource_mut::<AudioMixer>()
+        .update_impulse_responses(|path| {
+            assert_eq!(path, "room");
+            Err(acacia_audio::AudioError::Decode(
+                "missing room asset".into(),
+            ))
+        });
+    set_world_ptr(&mut world);
+    assert_eq!(
+        acacia_audio_bus_get_effect_load_state(0, loading.slot as u32),
+        3
+    );
+    let mut bytes = [0u8; 128];
+    let len = unsafe {
+        acacia_audio_bus_get_effect_error(0, loading.slot as u32, bytes.as_mut_ptr(), 128)
+    };
+    assert!(len > 0);
+    assert!(std::str::from_utf8(&bytes[..len as usize])
+        .unwrap()
+        .contains("missing room asset"));
+    clear_world_ptr();
+}

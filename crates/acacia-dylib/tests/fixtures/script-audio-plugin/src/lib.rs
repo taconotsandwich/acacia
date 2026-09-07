@@ -49,11 +49,11 @@ impl Update for AudioProbe {
         }
         {
             let mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
-            mixer
-                .set_effect(BusId(0), 0, Some(&DspEffectConfig::Gain { gain_db: 0.0 }))
+            let effect = mixer
+                .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
                 .expect("script installs an effect");
             mixer
-                .set_effect_param(BusId(0), 0, 0, -6.0)
+                .set_effect_param(effect, 0, -6.0)
                 .expect("script changes its parameter");
         }
         self.started = true;

@@ -74,7 +74,7 @@ pub use event::{
     EventInstance, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags,
     ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
 };
-pub use mixer::control::{BusInfo, VcaInfo};
+pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
 pub use mixer::{
     ActiveVoice, AudioDiagnosticsSnapshot, AudioMixer, Bus, MixerEngine, RenderLimits,
